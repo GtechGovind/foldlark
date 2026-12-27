@@ -91,6 +91,7 @@
   "window.key.right": "Right",
   "window.key.up": "Up",
   "window.folder_missing": "That folder is gone, so this is the nearest one.",
+  "window.folder": "Folder",
   "window.start_folder_missing": "That folder does not exist, so this is Home.",
   "window.session.crashed": "The app closed while it brought back your tabs, so it started without them.",
   "window.session.bring_back": "Bring them back",

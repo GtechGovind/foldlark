@@ -39,3 +39,16 @@ fn copy_and_move_use_the_other_side() {
     panes.switch_side();
     assert_eq!(panes.copy_target(), Err(PaneError::NotAFolder));
 }
+
+#[test]
+fn swapped_sides_keep_their_history_and_the_active_folder() {
+    let mut panes = Panes::new(folder(r"C:\a"));
+    assert!(!panes.swap());
+    panes.toggle_split();
+    panes.switch_side();
+    panes.active_mut().go(folder(r"C:\b"));
+    assert!(panes.swap());
+    assert_eq!((panes.active_side(), &panes.active().current().place), (Side::Left, &folder(r"C:\b")));
+    assert!(panes.active().can_go_back());
+    assert_eq!(panes.side(Side::Right).unwrap().current().place, folder(r"C:\a"));
+}

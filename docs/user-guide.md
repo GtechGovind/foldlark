@@ -93,11 +93,15 @@ folders come first. Folders hidden from Home are left out here too.
 | Open a folder or file | Enter, or a double-click |
 | Open a folder in a new tab | Ctrl+Enter, or a click with the middle button |
 | Back, forward | Alt+Left, Alt+Right, the side buttons of the mouse, or two fingers sideways on a touchpad |
+| Several places back or forward | Right-click the arrow in the title bar |
 | Up one folder | Alt+Up |
 | Home | Alt+Home |
 | Refresh | F5 |
 
-Backspace goes back. A setting changes it to go up. A folder remembers its scroll position and selection when you
+Drag the icon beside the name of the folder to take the folder itself to the other side or to another app.
+
+Backspace goes back. A setting changes it to go up. Another setting goes up when you double-click the empty part of a
+folder. A folder remembers its scroll position and selection when you
 come back to it.
 
 A folder updates by itself when its content changes. If Windows cannot watch a place, a note says "Press F5 to see
@@ -161,6 +165,7 @@ Everything here can also be reached from the right-click menu and from the searc
 | Copy the path as text | Ctrl+Shift+C |
 | Rename | F2 |
 | New folder | Ctrl+Shift+N |
+| Several folders, each inside the one before | Type a name such as `2026\May\Trip` for the new folder |
 | New file | **New** in the head, or the right-click menu |
 | Delete to the Recycle Bin | Delete |
 | Delete for good | Shift+Delete |
@@ -348,6 +353,7 @@ open in Foldlark. [privacy.md](privacy.md) has the details.
 | New window | Ctrl+N |
 | Two sides | Ctrl+Shift+P |
 | Go to the other side | F6 |
+| Swap the two sides | Ctrl+U |
 | Copy the selection to the other side | Shift+F5 |
 | Move the selection to the other side | Shift+F6 |
 
@@ -474,6 +480,7 @@ most room, the largest files and the newest.
 | Open with | One click, Two clicks | Two clicks |
 | Middle click a folder | New tab, New window | New tab |
 | Back and forward buttons | On, Off | On |
+| Double-click empty space to go up | On, Off | Off |
 | Scrolling on the stack opens it | On, Off | On |
 | Two fingers sideways go back | On, Off | On |
 | Swipe distance | Shortest to Longest | Short |
@@ -534,6 +541,7 @@ be changed in this version.
 | Ctrl+Shift+Page Up, Ctrl+Shift+Page Down | Move tab left, right |
 | Ctrl+Shift+P | Two sides |
 | F6 | Go to the other side |
+| Ctrl+U | Swap the two sides |
 | Alt+Left, Alt+Right | Back, forward |
 | Backspace | Back, or up if set so |
 | Alt+Up | Up one folder |

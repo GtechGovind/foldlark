@@ -68,8 +68,7 @@ impl MainWindow {
                 .disabled(is_off)
                 .on_click(cx.listener(move |this, _, window, cx| this.run_action(action, window, cx)))
         };
-        let back = button("back", "window.back", ActionId::GoBack, cx);
-        let forward = button("forward", "window.forward", ActionId::GoForward, cx);
+        let (back, forward) = (self.step_button(false, cx), self.step_button(true, cx));
         let new_tab = button("plus", "window.new_tab", ActionId::NewTab, cx).size(px(34.));
         let maximize = if window.is_maximized() { "window.restore_size" } else { "window.maximize" };
         let width = px(if is_small { 40. } else { 44. });

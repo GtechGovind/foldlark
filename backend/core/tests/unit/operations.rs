@@ -283,3 +283,27 @@ fn the_history_shows_a_restored_item_by_its_real_name() {
     mark_done(&store, ids[0], None, None).unwrap();
     assert_eq!(history(&store, 1).unwrap()[0].example, Path::new(r"C:\a.txt"));
 }
+
+#[test]
+fn a_new_folder_can_be_several_but_only_inside_the_open_one() {
+    use OperationError::*;
+    let names = |name: &str| super::names::nested_names(name);
+    assert_eq!(names(r"a\b c/d\"), Ok(vec!["a".into(), "b c".into(), "d".into()]));
+    assert_eq!(names("one"), Ok(vec!["one".into()]));
+    for (name, reason) in [
+        (r"..\a", LeavesFolder),
+        (r"a\..\b", LeavesFolder),
+        (r"a\.", LeavesFolder),
+        (r"C:\a", LeavesFolder),
+        ("d:", LeavesFolder),
+        (r"\a", LeavesFolder),
+        (r"\\server\share", LeavesFolder),
+        (r"a\\b", EmptyName),
+        ("", EmptyName),
+        (r"a\nul", ReservedName),
+        (r"a\b.", EndsWithDotOrSpace),
+        (r"a\b?", ForbiddenCharacter('?')),
+    ] {
+        assert_eq!(names(name), Err(reason), "{name}");
+    }
+}

@@ -114,6 +114,7 @@ impl MainWindow {
             }
             SplitPanes => self.toggle_split(window, cx),
             SwitchPane => self.switch_side(window, cx),
+            SwapPanes => self.swap_sides(window, cx),
             GoBack => self.go_to(Step::Back, window, cx),
             GoForward => self.go_to(Step::Forward, window, cx),
             GoUp => self.go_to(Step::Up, window, cx),

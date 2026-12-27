@@ -32,6 +32,7 @@ fn every_kind_of_work_goes_back_and_forth_also_after_a_restart() {
         move_to(&two, place.path("b")),
         Task::Rename { item: one, name: "ONE.txt".into() },
         Task::New { inside: place.path("a"), name: "New".into(), kind: ItemKind::Folder },
+        Task::Nest { folder: place.path("a/New"), names: vec!["x".into(), "y".into(), "z".into()] },
         delete(place.path("b/tree")),
     ];
     for task in work.clone() {

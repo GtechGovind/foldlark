@@ -84,6 +84,7 @@
     "transfers.error.in_use": "Another app is using it. Close that app and try again.",
     "transfers.error.into_itself": "A folder cannot go into itself.",
     "transfers.error.kept_both": "The new one is complete, but the old one could not be removed. Both are there.",
+    "transfers.error.leaves_folder": "A new folder can only be made inside this folder.",
     "transfers.error.missing": "It is no longer there.",
     "transfers.error.name_taken": "Something with this name is already there.",
     "transfers.error.name_too_long": "The name is too long.",

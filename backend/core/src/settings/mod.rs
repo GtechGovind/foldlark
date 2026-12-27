@@ -78,6 +78,8 @@ pub struct Settings {
     pub middle_click: OpensIn,
     /// The side buttons of the mouse go back and forward.
     pub side_buttons: bool,
+    /// A double click on the empty part of a folder goes to the folder above.
+    pub empty_goes_up: bool,
     /// Scrolling over the sheets behind a folder opens them.
     pub stack_scroll: bool,
     /// Two fingers sideways on a touchpad go back and forward.
@@ -155,6 +157,7 @@ impl Default for Settings {
             one_click: false,
             middle_click: OpensIn::default(),
             side_buttons: true,
+            empty_goes_up: false,
             stack_scroll: true,
             swipe: true,
             swipe_distance: 120,

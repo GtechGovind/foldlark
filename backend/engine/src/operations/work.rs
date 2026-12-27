@@ -12,7 +12,7 @@ use backend_core::{
     },
     store::Store,
 };
-use backend_system::operations::{OperationError, Outcome};
+use backend_system::operations::{self as system, OperationError, Outcome};
 
 use super::{
     Event, Failure, Operations, Question, Reply, Summary, Task,
@@ -69,6 +69,7 @@ impl<'a> Worker<'a> {
             Task::Again { items, moving } => self.bring(if moving { Mode::Move } else { Mode::Copy }, items),
             Task::Rename { item, name } => self.rename(&item, &name),
             Task::New { inside, name, kind } => self.make(&inside, &name, kind),
+            Task::Nest { folder, names } => self.nest(&folder, &names),
             Task::Delete { items, forever, ask } => self.delete(items, forever, ask),
             Task::Restore(items) => self.restore(&items),
             Task::EmptyRecycleBin(drive) => self.empty_bin(drive.as_deref()),
@@ -124,6 +125,49 @@ impl<'a> Worker<'a> {
             && self.summary.done == 1
         {
             self.summary.made = Some(path);
+        }
+    }
+
+    /// Folders that are there already are used. The new one becomes the first that is not.
+    fn nest(&mut self, folder: &Path, names: &[String]) {
+        if let Some(error) = names.iter().find_map(|name| names::check_name(name).err()) {
+            return self.refuse(error.code());
+        }
+        let Some(inside) = folder.parent() else { return };
+        let mut path = inside.to_path_buf();
+        let paths = names.iter().map(|name| {
+            path.push(name);
+            path.clone()
+        });
+        let paths: Vec<_> = paths.collect();
+        let is_folder = |path: &&ItemPath| matches!(look::look(path), Ok(Some(now)) if now.kind == ItemKind::Folder);
+        let there = paths.iter().take_while(is_folder).count();
+        let (known, new) = paths.split_at(there);
+        if !new.first().is_some_and(|first| matches!(look::look(first), Ok(None))) {
+            return self.refuse(CoreError::NameTaken.code());
+        }
+        // The first name can be the one it has.
+        let old = folder.file_name().map(|name| name.to_string_lossy()).unwrap_or_default();
+        let is_named = names::is_same_name(&names[0], &old);
+        let make = |path: &ItemPath| Step::New { path: path.clone(), kind: ItemKind::Folder };
+        let first = match &new[0] {
+            first if is_named => make(first),
+            to if known.is_empty() => Step::Rename { from: folder.into(), to: to.clone() },
+            to => Step::Move { from: folder.into(), to: to.clone(), replace: false },
+        };
+        // Undo takes the others away with the second one, so they need no steps of their own.
+        let steps = std::iter::once(first).chain(new.get(1).map(make)).collect();
+        if self.begin(OperationKind::New)
+            && self.run_units(&[Unit { from: folder.into(), to: None, steps }], &mut || {})
+            && self.summary.done == 1
+        {
+            let made = new.iter().skip(2).try_for_each(|path| {
+                system::create(path, ItemKind::Folder).map(|_| ()).map_err(|reason| (path, reason.code()))
+            });
+            if let Err((path, code)) = made {
+                self.summary.done = 0;
+                self.fail(path, None, code);
+            }
         }
     }
 
@@ -192,7 +236,12 @@ impl<'a> Worker<'a> {
             for (at, outcome) in ready.into_iter().zip(outcomes) {
                 let last = phase + 1 == units[order[at].0].steps.len();
                 if let Err(code) = self.settle_step(ids[at], &steps[at], outcome, last, &mut not_done) {
-                    failed[order[at].0] = Some(if phase > 0 { KEPT_BOTH } else { code });
+                    failed[order[at].0] = Some(match steps[at] {
+                        // Nothing old was to be removed.
+                        Step::New { .. } => code,
+                        _ if phase > 0 => KEPT_BOTH,
+                        _ => code,
+                    });
                 }
             }
             self.forget(&not_done);

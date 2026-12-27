@@ -104,6 +104,11 @@ pub enum Task {
         name: String,
         kind: ItemKind,
     },
+    /// Gives a folder that was just made its name, and makes the folders after the first inside it.
+    Nest {
+        folder: ItemPath,
+        names: Vec<String>,
+    },
     Delete {
         items: Vec<ItemPath>,
         forever: bool,

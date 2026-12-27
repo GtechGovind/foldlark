@@ -98,6 +98,14 @@ impl Panes {
         self.activate(self.other_side());
     }
 
+    /// Each side gets the folder of the other. The active folder stays active. False without a split.
+    pub fn swap(&mut self) -> bool {
+        let Some(right) = &mut self.right else { return false };
+        std::mem::swap(&mut self.left, right);
+        self.active = self.other_side();
+        true
+    }
+
     /// The history of one side, `None` when there is no such pane.
     pub fn side(&self, side: Side) -> Option<&History> {
         match side {

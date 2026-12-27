@@ -42,6 +42,7 @@ pub mod words;
 pub use cut::set_cut;
 pub use draw::icons::{file_icon, kind_icon};
 pub use facts::{FolderFacts, ShownAs};
+pub use input::drag::drag_items;
 
 use backend_core::{
     items::{ItemKind, ItemPath, Jump, SavedSelection, Selection},

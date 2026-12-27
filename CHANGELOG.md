@@ -18,6 +18,8 @@ The first version.
   tabs again.
 - **An address bar that helps.** It offers folders, names such as %APPDATA% and shell:Startup, network and Linux paths,
   and opens a terminal when you type its name. Ctrl+G finds a visited folder by pieces of its name.
+- **Quick ways around.** Right-click Back for a list of places, Ctrl+U swaps the two sides, the icon of the open
+  folder can be dragged, and a new folder named `a\b\c` makes all three.
 - **List and icons,** sorted by name, date, type or size, in groups by the date of the last change, with a filter
   that takes words, wildcards and regular expressions.
 - **Search by name on every drive while you type,** with Ctrl+K. The same box finds apps, pages of Windows Settings

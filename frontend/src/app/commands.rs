@@ -67,6 +67,11 @@ pub enum FileWork {
         item: ItemPath,
         name: String,
     },
+    /// The names for a folder that was just made, each inside the one before.
+    Nest {
+        folder: ItemPath,
+        names: Vec<String>,
+    },
     NewFolder {
         inside: ItemPath,
     },

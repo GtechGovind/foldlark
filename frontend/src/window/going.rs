@@ -18,6 +18,11 @@ pub enum Step {
     Back,
     Forward,
     Up,
+    /// Several steps at once, such as from the menu of the Back button.
+    Jump {
+        forward: bool,
+        steps: usize,
+    },
 }
 
 /// A step whose folder is still loading. Its log job ends with the load.
@@ -50,6 +55,7 @@ impl MainWindow {
             Step::Back => _ = history.back(),
             Step::Forward => _ = history.forward(),
             Step::Up => _ = history.up(),
+            Step::Jump { forward, steps } => _ = history.jump(forward, steps),
         }
         let place = history.current().place.clone();
         if place == before {
@@ -64,6 +70,16 @@ impl MainWindow {
         self.end_going(cx);
         if from_history {
             self.check_place(Missing::Nearest, window, cx);
+        }
+    }
+
+    /// The sides of this tab changed places.
+    pub(super) fn swap_going(&mut self, id: TabId) {
+        if let Some(going) = self.going.as_mut().filter(|going| going.key.0 == id) {
+            going.key.1 = match going.key.1 {
+                Side::Left => Side::Right,
+                Side::Right => Side::Left,
+            };
         }
     }
 

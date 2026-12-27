@@ -182,9 +182,13 @@ impl MainWindow {
 
     pub(super) fn address_box(&self, cx: &mut Context<Self>) -> AnyElement {
         let colors = colors(cx);
-        let (sign, name) = match self.address.typing {
-            Some(Typing::Visited) => ("clock", "window.address.visited"),
-            _ => ("folder", "window.address"),
+        let sign = |name, _: &mut Context<Self>| icon(name, px(20.)).text_color(colors.muted).into_any_element();
+        let (sign, name) = match (self.address.typing, self.current()) {
+            (Some(Typing::Visited), _) => (sign("clock", cx), "window.address.visited"),
+            (_, Some((_, Place::Folder(folder)))) => {
+                (self.folder_sign(&folder, cx).into_any_element(), "window.address")
+            }
+            _ => (sign("folder", cx), "window.address"),
         };
         div()
             .debug_selector(|| "address".into())
@@ -198,7 +202,7 @@ impl MainWindow {
             .border_2()
             .border_color(colors.accent)
             .capture_key_down(cx.listener(Self::address_key))
-            .child(icon(sign, px(20.)).text_color(colors.muted))
+            .child(sign)
             .child(
                 div()
                     .flex_1()

@@ -32,6 +32,7 @@ mod tests_session;
 #[cfg(test)]
 #[path = "../../tests/unit/window/start.rs"]
 mod tests_start;
+mod travel;
 mod words;
 
 use std::{
@@ -208,6 +209,11 @@ impl MainWindow {
                 }
             }
             Task::Rename { item, name } if ended.all_done => self.select_here(&item.with_file_name(name), false, cx),
+            Task::Nest { folder, names } if ended.all_done => {
+                if let Some(first) = names.first() {
+                    self.select_here(&folder.with_file_name(first), false, cx);
+                }
+            }
             // Pasting files again that were cut and have moved would only fail.
             Task::Move { items, .. } if ended.all_done => {
                 if let Ok(clearing) = Backend::engine(cx).shell.clear_cut_files(items.clone()) {

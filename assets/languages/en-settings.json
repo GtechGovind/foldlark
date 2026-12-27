@@ -129,6 +129,7 @@
   "settings.two_clicks": "Two clicks",
   "settings.middle_click": "Middle click a folder",
   "settings.side_buttons": "Back and forward buttons",
+  "settings.empty_goes_up": "Double-click empty space to go up",
   "settings.stack_scroll": "Scrolling on the stack opens it",
   "settings.touchpad": "Touchpad",
   "settings.swipe": "Two fingers sideways go back",

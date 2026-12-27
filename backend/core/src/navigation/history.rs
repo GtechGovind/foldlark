@@ -126,6 +126,24 @@ impl History {
         self.visits.get(at).map(|visit| &visit.place)
     }
 
+    /// Up to `most` places before the current one, or after it, the nearest first.
+    pub fn places(&self, forward: bool, most: usize) -> Vec<&Place> {
+        let (before, rest) = self.visits.split_at(self.current);
+        if forward {
+            rest.iter().skip(1).take(most).map(|visit| &visit.place).collect()
+        } else {
+            before.iter().rev().take(most).map(|visit| &visit.place).collect()
+        }
+    }
+
+    /// Goes several steps back or forward at once. False when there are not that many.
+    pub fn jump(&mut self, forward: bool, steps: usize) -> bool {
+        let to = if forward { self.current.checked_add(steps) } else { self.current.checked_sub(steps) };
+        let to = to.filter(|to| steps > 0 && *to < self.visits.len());
+        self.current = to.unwrap_or(self.current);
+        to.is_some()
+    }
+
     /// Whether Back does something.
     pub fn can_go_back(&self) -> bool {
         self.current > 0

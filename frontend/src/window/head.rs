@@ -99,6 +99,7 @@ impl MainWindow {
     fn title(&self, place: &Place, cx: &mut Context<Self>) -> impl IntoElement + use<> {
         let colors = colors(cx);
         let name = words::place_name(place, &self.sidebar.drives);
+        let folder = if let Place::Folder(folder) = place { Some(folder) } else { None };
         let texts = folder_texts(self.active_pane().map(|pane| pane.facts(cx)).unwrap_or_default()).join(", ");
         div()
             .flex_1()
@@ -106,6 +107,7 @@ impl MainWindow {
             .flex()
             .items_center()
             .gap(px(8.))
+            .children(folder.map(|folder| self.folder_sign(folder, cx)))
             .child(
                 pressable("name", with_shortcut(t("window.address.type"), ActionId::EditAddress), cx)
                     .debug_selector(|| "name".into())

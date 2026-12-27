@@ -64,3 +64,17 @@ fn a_deleted_folder_is_replaced_without_an_empty_step() {
     assert!(history.forward());
     assert_eq!(history.current().place, folder(r"C:\z"));
 }
+
+#[test]
+fn several_steps_at_once_lead_to_the_place_in_the_list() {
+    let mut history = History::new(folder(r"C:\a"));
+    for path in [r"C:\b", r"C:\c", r"C:\d"] {
+        history.go(folder(path));
+    }
+    assert_eq!(history.places(false, 2), [&folder(r"C:\c"), &folder(r"C:\b")]);
+    assert!(history.jump(false, 2) && !history.jump(false, 2) && !history.jump(false, 0));
+    assert_eq!(history.current().place, folder(r"C:\b"));
+    assert_eq!(history.places(true, 9), [&folder(r"C:\c"), &folder(r"C:\d")]);
+    assert!(!history.jump(true, usize::MAX) && history.jump(true, 2));
+    assert_eq!(history.current().place, folder(r"C:\d"));
+}

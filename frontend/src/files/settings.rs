@@ -25,6 +25,7 @@ pub struct Chosen {
     pub endings: bool,
     pub thumbnails: bool,
     pub one_click: bool,
+    pub empty_goes_up: bool,
     pub typing: Typing,
 }
 
@@ -34,6 +35,7 @@ impl Chosen {
             endings: settings.show_endings,
             thumbnails: settings.thumbnails,
             one_click: settings.one_click,
+            empty_goes_up: settings.empty_goes_up,
             typing: settings.typing,
         }
     }

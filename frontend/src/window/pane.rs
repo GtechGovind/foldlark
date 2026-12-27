@@ -190,6 +190,21 @@ impl MainWindow {
         self.focus_pane(window, cx);
     }
 
+    /// The folders change sides, and everything about them goes along.
+    pub(super) fn swap_sides(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        let Some(tab) = self.tabs.active_mut() else { return };
+        let id = tab.id();
+        if !tab.panes.swap() {
+            return;
+        }
+        let (left, right) = (self.panes.remove(&(id, Side::Left)), self.panes.remove(&(id, Side::Right)));
+        self.panes.extend(left.map(|pane| ((id, Side::Right), pane)));
+        self.panes.extend(right.map(|pane| ((id, Side::Left), pane)));
+        self.swap_going(id);
+        self.pane_changed(window, cx);
+        self.focus_pane(window, cx);
+    }
+
     /// Splits the tab, or keeps only the active pane.
     pub(super) fn toggle_split(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         let Some(tab) = self.tabs.active_mut() else { return };

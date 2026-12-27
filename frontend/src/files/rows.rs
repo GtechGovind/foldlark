@@ -186,6 +186,7 @@ impl FolderView {
         self.selection_changed(cx);
         if rename {
             self.start_rename(row, window, cx);
+            self.name_new();
         }
     }
 }

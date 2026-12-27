@@ -102,6 +102,9 @@ impl FolderView {
                 self.selection.clear();
                 self.selection_changed(cx);
             }
+            if self.chosen.empty_goes_up && is_left && event.click_count == 2 && !keys.modified() {
+                return self.ask(Command::Action(ActionId::GoUp), window, cx);
+            }
             self.pointer.press = Some(press);
             return;
         };
