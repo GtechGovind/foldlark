@@ -1,5 +1,5 @@
 //! Fails when a part uses another part it may not, or when a test sits between the code. The rules are in
-//! `.context/structure.md`.
+//! `docs/architecture.md`.
 
 use std::{collections::BTreeMap, fs, path::Path};
 
@@ -28,7 +28,7 @@ fn every_part_uses_only_what_it_may() {
 
     for (package, dependencies) in &packages {
         let allowed = MAY_USE.iter().find(|(part, _)| package.starts_with(part)).map(|(_, allowed)| *allowed);
-        let allowed = allowed.unwrap_or_else(|| panic!("{package} is not in structure.md"));
+        let allowed = allowed.unwrap_or_else(|| panic!("{package} is not in docs/architecture.md"));
         for dependency in dependencies.iter().filter(|name| OUR_PARTS.iter().any(|part| name.starts_with(part))) {
             assert!(allowed.contains(&dependency.as_str()), "{package} must not use {dependency}");
         }
