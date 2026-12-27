@@ -106,6 +106,8 @@ pub enum FileWork {
         items: Vec<ItemPath>,
         forever: bool,
     },
+    /// Of files with the same content, one that stays and those that go.
+    DeleteCopies(Vec<(ItemPath, Vec<ItemPath>)>),
     /// Items of the Recycle Bin, by their file inside the bin.
     Restore(Vec<ItemPath>),
     EmptyRecycleBin,

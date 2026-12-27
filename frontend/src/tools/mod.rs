@@ -1,12 +1,16 @@
 //! Tags, notes and collections on screen, and the pages that work on many files at once.
 
+mod duplicates;
 mod list_dialog;
 mod menu;
 mod note_dialog;
+mod page;
+mod rows;
 mod tags;
 #[cfg(test)]
 #[path = "../../tests/unit/tools/tags.rs"]
 mod tests;
+mod view;
 
 use std::{io, sync::Arc};
 
@@ -17,6 +21,7 @@ use gpui_component::WindowExt;
 
 pub use menu::{add_to_menu, list_menu};
 pub use tags::{about, sign, signs, spoken};
+pub use view::{ToolView, title, tool_icon};
 
 use crate::{
     app::{Backend, Command, Organising, Run},

@@ -14,6 +14,24 @@ pub enum Place {
     Folder(ItemPath),
     /// A tag, a collection or a saved search.
     List(ListId),
+    /// A page that works on many files at once.
+    Tool(Tool),
+}
+
+/// Such a page, and what it is about.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum Tool {
+    /// Files with the same content, in this folder and everything below it.
+    Duplicates(ItemPath),
+}
+
+impl Tool {
+    /// The folder it was opened from.
+    pub fn folder(&self) -> &ItemPath {
+        match self {
+            Self::Duplicates(folder) => folder,
+        }
+    }
 }
 
 impl Place {
@@ -140,6 +158,7 @@ fn above(place: &Place) -> Option<Place> {
     match place {
         Place::Home => None,
         Place::RecycleBin | Place::Settings | Place::List(_) => Some(Place::Home),
+        Place::Tool(tool) => Some(Place::Folder(tool.folder().clone())),
         Place::Folder(folder) => Some(folder.parent().map_or(Place::Home, |parent| Place::Folder(parent.to_owned()))),
     }
 }

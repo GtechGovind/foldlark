@@ -102,6 +102,7 @@ pub fn task_title(task: &Task) -> String {
         Task::New { name, .. } => t_with("transfers.task.new", name),
         Task::Delete { items, forever: true, .. } => t_with("transfers.task.delete", some(items)),
         Task::Delete { items, forever: false, .. } => t_with("transfers.task.recycle", some(items)),
+        Task::DeleteCopies { .. } => t("transfers.task.copies").into(),
         // Files in the bin have names that mean nothing to people.
         Task::Restore(items) if items.len() == 1 => t("transfers.task.restore_one").into(),
         Task::Restore(items) => t_with("transfers.task.restore", items.len()),
@@ -118,7 +119,7 @@ pub fn task_icon(task: &Task) -> &'static str {
         Task::Move { .. } | Task::Again { moving: true, .. } => "move",
         Task::Rename { .. } => "edit",
         Task::New { .. } => "plus",
-        Task::Delete { .. } | Task::EmptyRecycleBin(_) => "trash",
+        Task::Delete { .. } | Task::DeleteCopies { .. } | Task::EmptyRecycleBin(_) => "trash",
         Task::Restore(_) | Task::Undo(_) => "undo",
         Task::Redo(_) => "refresh",
     }
@@ -207,7 +208,7 @@ pub fn failure(failure: &Failure) -> String {
     fill("transfers.failure", &[&name(path), &error(failure.code)])
 }
 
-const ERRORS: [&str; 29] = [
+const ERRORS: [&str; 30] = [
     "transfers.error.access_denied",
     "transfers.error.already_exists",
     "transfers.error.bad_name",
@@ -233,6 +234,7 @@ const ERRORS: [&str; 29] = [
     "transfers.error.no_recycle_bin",
     "transfers.error.not_found",
     "transfers.error.not_settled",
+    "transfers.error.not_same",
     "transfers.error.path_too_long",
     "transfers.error.read_only_drive",
     "transfers.error.reserved_name",

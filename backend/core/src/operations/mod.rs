@@ -4,6 +4,7 @@
 
 pub mod conflicts;
 pub mod danger;
+pub mod duplicates;
 pub mod journal;
 #[cfg(test)]
 #[path = "../../tests/unit/operations/journal.rs"]

@@ -89,6 +89,7 @@ impl MainWindow {
             Place::Settings => Spot::Settings,
             Place::RecycleBin => Spot::RecycleBin,
             Place::List(_) => Spot::Organised,
+            Place::Tool(_) => return None,
             Place::Folder(folder) if self.sidebar.downloads.as_ref() == Some(folder) => Spot::Downloads,
             Place::Folder(folder) if self.sidebar.pins.iter().any(|pin| pin.path == *folder) => Spot::Pinned,
             Place::Folder(_) => Spot::Drives,

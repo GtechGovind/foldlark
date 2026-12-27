@@ -479,7 +479,7 @@ fn read(place: &Place, gather: Option<&Gather>, cancel: &Cancel, on_batch: OnBat
         return gather(cancel, on_batch);
     }
     match place {
-        Place::Home | Place::Settings | Place::List(_) => Ok(()),
+        Place::Home | Place::Settings | Place::List(_) | Place::Tool(_) => Ok(()),
         Place::Folder(folder) => list_folder(folder, &stopped, &mut |items| on_batch(items, Vec::new()))
             .map(drop)
             .map_err(|error| error.code()),

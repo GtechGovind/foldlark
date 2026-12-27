@@ -49,7 +49,7 @@ pub fn menu(items: &[ItemPath], place: &Place, now: &Situation, shown: Shown, ki
             vec![Row::action(ActionId::RestoreFromBin, "undo", "menus.restore", now)],
             vec![Row::action(ActionId::DeleteForever, "trash", "menus.delete_forever", now).danger()],
         ]),
-        (Place::Settings, _) | (Place::Home, []) => Menu::default(),
+        (Place::Settings | Place::Tool(_), _) | (Place::Home, []) => Menu::default(),
         (Place::Home, [first, ..]) => on_home(first, items, kind),
     }
 }
@@ -70,6 +70,7 @@ fn empty_space(folder: &ItemPath, now: &Situation, shown: Shown) -> Menu {
             Row::action(ActionId::ShowHidden, "eye", "menus.show_hidden", now).checked(shown.hidden),
             Row::action(ActionId::Refresh, "refresh", "menus.refresh", now),
         ],
+        vec![Row::action(ActionId::FindDuplicates, "copy", "menus.find_duplicates", now)],
         terminals(folder, ActionId::OpenTerminal.action().shortcut),
         vec![copy_folder_path(folder), show_in_explorer(folder), properties(folder)],
     ])

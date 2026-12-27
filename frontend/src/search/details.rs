@@ -207,6 +207,7 @@ fn sign_of(action: ActionId) -> &'static str {
         ActionId::NewFile => "file-plus",
         ActionId::Undo | ActionId::RestoreFromBin => "undo",
         ActionId::ShowUndoHistory => "history",
+        ActionId::FindDuplicates => "copy",
         _ => "terminal",
     }
 }

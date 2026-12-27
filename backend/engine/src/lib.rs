@@ -4,6 +4,7 @@
 //! and results arrive through the events of a [`Running`] job.
 
 pub mod drives;
+pub mod duplicates;
 pub mod explorer;
 pub mod files;
 pub mod home;
@@ -35,6 +36,7 @@ pub struct Engine {
     pub home: home::Home,
     pub media: media::Media,
     pub operations: operations::Operations,
+    pub duplicates: duplicates::Duplicates,
     pub organise: organise::Organise,
     pub search: search::Search,
     pub settings: settings::SettingsStore,
@@ -51,6 +53,7 @@ impl Engine {
             home: home::Home::new(&shared),
             media: media::Media::new(&shared),
             operations: operations::Operations::new(&shared),
+            duplicates: duplicates::Duplicates,
             organise: organise::Organise::new(&shared),
             search: search::Search::new(&shared),
             settings: settings::SettingsStore::new(&shared),

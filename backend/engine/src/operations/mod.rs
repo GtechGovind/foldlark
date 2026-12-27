@@ -6,6 +6,7 @@
 mod again;
 mod ask;
 mod bin;
+mod copies;
 mod delete;
 mod journal;
 #[cfg(test)]
@@ -22,7 +23,7 @@ mod settle_tests;
 mod talk;
 #[cfg(test)]
 #[path = "../../tests/unit/operations/test_place.rs"]
-mod test_place;
+pub(crate) mod test_place;
 #[cfg(test)]
 #[path = "../../tests/unit/operations.rs"]
 mod tests;
@@ -62,7 +63,7 @@ use backend_system::operations::has_recycle_bin;
 
 use crate::{Cancel, Running, Shared, organise::Organise};
 pub use again::{delete_for_good, retry};
-pub(crate) use look::drive_is_there;
+pub(crate) use look::{drive_is_there, is_cloud_only, is_gone, protected_places, real};
 use settle::Settled;
 use talk::Talk;
 use turns::Turns;
@@ -110,6 +111,11 @@ pub enum Task {
         forever: bool,
         /// Ask also when it only goes to the Recycle Bin.
         ask: bool,
+    },
+    /// Of files with the same content, one that stays and those that go. Each is compared again before.
+    DeleteCopies {
+        copies: Vec<(ItemPath, Vec<ItemPath>)>,
+        forever: bool,
     },
     /// Items of the Recycle Bin, by their file inside the bin.
     Restore(Vec<ItemPath>),

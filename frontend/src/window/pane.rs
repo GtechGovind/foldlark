@@ -5,6 +5,7 @@ use backend_core::{
     items::SavedSelection,
     navigation::{Place, Side, TabId},
 };
+use backend_engine::operations::Task as Work;
 use gpui::{
     AnyElement, App, AppContext, Context, Entity, FocusHandle, InteractiveElement, IntoElement, ParentElement, Role,
     StatefulInteractiveElement, Styled, Subscription, Task, Window, div, prelude::FluentBuilder, px,
@@ -16,6 +17,7 @@ use crate::{
     files::{FolderFacts, FolderView},
     home::HomeView,
     settings::SettingsView,
+    tools::ToolView,
     ui::{controls::icon_button, motion, text::t, theme::colors},
 };
 
@@ -26,7 +28,8 @@ pub struct Pane {
     pub folder: Option<Entity<FolderView>>,
     home: Option<Entity<HomeView>>,
     settings: Option<Entity<SettingsView>>,
-    /// Which of the three is on screen.
+    tool: Option<ToolView>,
+    /// Which of these is on screen.
     place: Place,
     /// Looks whether the folder exists. Dropping it cancels the look.
     pub check: Option<Task<()>>,
@@ -44,6 +47,7 @@ impl Pane {
             folder: None,
             home: None,
             settings: None,
+            tool: None,
             place: Place::Home,
             check: None,
             shown: 0,
@@ -54,7 +58,19 @@ impl Pane {
 
     /// The folder on screen, `None` on Home.
     pub fn shown_folder(&self) -> Option<&Entity<FolderView>> {
-        self.folder.as_ref().filter(|_| !matches!(self.place, Place::Home | Place::Settings))
+        self.folder.as_ref().filter(|_| !matches!(self.place, Place::Home | Place::Settings | Place::Tool(_)))
+    }
+
+    /// The page of a tool on screen.
+    pub fn shown_tool(&self) -> Option<&ToolView> {
+        self.tool.as_ref().filter(|_| matches!(self.place, Place::Tool(_)))
+    }
+
+    /// Also one that is not on screen: going back must not show what is gone.
+    pub fn work_ended(&self, task: &Work, cx: &mut App) {
+        if let Some(tool) = &self.tool {
+            tool.work_ended(task, cx);
+        }
     }
 
     pub fn facts(&self, cx: &App) -> FolderFacts {
@@ -102,6 +118,11 @@ impl MainWindow {
         pane.place = visit.place.clone();
         if pane.place == Place::Settings {
             pane.settings.get_or_insert_with(|| cx.new(|cx| SettingsView::new(run, window, cx)));
+        } else if let Place::Tool(tool) = &pane.place {
+            // Going back finds the page as it was.
+            if pane.tool.as_ref().is_none_or(|view| view.tool() != tool) {
+                pane.tool = Some(ToolView::new(tool.clone(), run, window, cx));
+            }
         } else if pane.place == Place::Home {
             match &pane.home {
                 Some(home) => home.update(cx, HomeView::refresh),
@@ -166,6 +187,8 @@ impl MainWindow {
         pane.focus.focus(window, cx);
         if let Some(folder) = pane.shown_folder().cloned() {
             folder.update(cx, |folder, cx| folder.focus(window, cx));
+        } else if let Some(tool) = pane.shown_tool().cloned() {
+            tool.focus(window, cx);
         }
     }
 
@@ -254,6 +277,7 @@ impl MainWindow {
             .child(motion::replace(
                 div().flex_1().min_h_0().map(|content| match pane.shown_folder() {
                     Some(folder) => content.child(folder.clone()),
+                    None if pane.shown_tool().is_some() => content.children(pane.shown_tool().map(ToolView::draw)),
                     None if pane.place == Place::Settings => content.children(pane.settings.clone()),
                     None => content.children(pane.home.clone()),
                 }),
@@ -307,6 +331,9 @@ impl MainWindow {
         match pane.shown_folder().cloned() {
             Some(folder) => folder.update(cx, |folder, cx| folder.action(action, window, cx)),
             None if action == ActionId::Refresh => {
+                if let Some(tool) = pane.shown_tool().cloned() {
+                    tool.refresh(cx);
+                }
                 pane.refresh_home(cx);
                 true
             }

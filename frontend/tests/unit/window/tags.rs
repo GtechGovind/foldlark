@@ -22,15 +22,25 @@ fn ask(view: &Entity<MainWindow>, what: Organising, cx: &mut VisualTestContext) 
     run(view, Command::Organise(what), cx);
 }
 
-fn hears(name: &str, cx: &mut VisualTestContext) -> bool {
-    spoken(cx).iter().any(|node| node.to_string().contains(&format!("\"{name}\"")))
+pub fn hears(name: &str, cx: &mut VisualTestContext) -> bool {
+    spoken(cx).iter().any(|node| node.to_string().contains(&format!("\"{name}")))
 }
 
 fn has_dialog(cx: &mut VisualTestContext) -> bool {
     cx.update(|window, cx| window.has_active_dialog(cx))
 }
 
-fn click(name: &'static str, cx: &mut VisualTestContext) {
+/// Waits for file work. On a busy PC Windows can take half a minute for one file.
+pub fn until_done(cx: &mut VisualTestContext, mut done: impl FnMut(&mut VisualTestContext) -> bool) {
+    let start = std::time::Instant::now();
+    while !done(cx) {
+        assert!(start.elapsed().as_secs() < 100, "the work never ended");
+        std::thread::sleep(std::time::Duration::from_millis(10));
+        cx.run_until_parked();
+    }
+}
+
+pub fn click(name: &'static str, cx: &mut VisualTestContext) {
     cx.run_until_parked();
     let at = cx.debug_bounds(name).expect(name).center();
     cx.simulate_click(at, Modifiers::default());

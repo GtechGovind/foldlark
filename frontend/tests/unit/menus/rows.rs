@@ -70,8 +70,8 @@ fn each_kind_of_item_has_its_own_rows() {
     assert_eq!(
         labels(&rows(&[], &folder, &folder_with(0), None)),
         words(
-            "new_folder new_file paste undo sort view show_hidden refresh open_terminal
-            open_terminal_as_admin copy_path show_in_explorer properties"
+            "new_folder new_file paste undo sort view show_hidden refresh find_duplicates
+            open_terminal open_terminal_as_admin copy_path show_in_explorer properties"
         )
     );
     let split = Situation { is_split: true, ..now };

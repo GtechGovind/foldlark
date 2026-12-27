@@ -20,6 +20,9 @@ mod tabs;
 #[path = "../../tests/unit/window.rs"]
 mod tests;
 #[cfg(test)]
+#[path = "../../tests/unit/window/duplicates.rs"]
+mod tests_duplicates;
+#[cfg(test)]
 #[path = "../../tests/unit/window/moves.rs"]
 mod tests_moves;
 #[cfg(test)]
@@ -207,6 +210,7 @@ impl MainWindow {
             }
             _ => {}
         }
+        self.panes.values().for_each(|pane| pane.work_ended(&ended.task, cx));
         // Windows does not tell when something in the Recycle Bin changes.
         let bins: Vec<_> = self
             .panes

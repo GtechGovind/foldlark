@@ -62,5 +62,6 @@
   "action.show_details": "Show or hide details",
   "action.open_terminal": "Open terminal here",
   "action.open_terminal_as_admin": "Open terminal here as administrator",
-  "action.show_help": "Keyboard shortcuts"
+  "action.show_help": "Keyboard shortcuts",
+  "action.find_duplicates": "Find duplicates"
 }

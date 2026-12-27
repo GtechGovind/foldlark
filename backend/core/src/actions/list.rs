@@ -130,6 +130,9 @@ actions! {
     RestoreFromBin    "action.restore_from_bin"    Files None, [Selection, RecycleBin];
     EmptyRecycleBin   "action.empty_recycle_bin"   Window None, [];
 
+    // Pages that work on many files at once.
+    FindDuplicates    "action.find_duplicates"     Window None, [Folder];
+
     // Undo.
     Undo              "action.undo"                Files ctrl("z"), [Undo];
     Redo              "action.redo"                Files ctrl("y"), [Redo];

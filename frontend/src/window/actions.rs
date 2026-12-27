@@ -6,7 +6,7 @@ use backend_core::{
     actions::{ActionId, Focus, Needs, Situation},
     items::{Item, ItemKind, ItemPath},
     logs::{Job, events},
-    navigation::{PaneError, Place, Tabs},
+    navigation::{PaneError, Place, Tabs, Tool},
     settings::{NewTab as NewTabShows, OpensIn},
 };
 use backend_engine::media::Wanted;
@@ -97,7 +97,10 @@ impl MainWindow {
             NewWindow => opening::open_tabs(Tabs::new(opening::start_place(cx)), None, None, cx),
             NewTab => {
                 let same = Backend::engine(cx).settings.read(|settings| settings.new_tab) == NewTabShows::SameFolder;
-                let here = self.current().map(|(_, place)| place).filter(|place| same && *place != Place::Settings);
+                let here = self
+                    .current()
+                    .map(|(_, place)| place)
+                    .filter(|place| same && !matches!(place, Place::Settings | Place::Tool(_)));
                 self.open_tab(here.unwrap_or(Place::Home), window, cx);
             }
             CloseTab => self.with_active_tab(Self::close_tab, window, cx),
@@ -118,6 +121,11 @@ impl MainWindow {
             GoHome => self.go_to(Step::To(Place::Home), window, cx),
             OpenRecycleBin => self.go_to(Step::To(Place::RecycleBin), window, cx),
             EditAddress => self.edit_address(window, cx),
+            FindDuplicates => {
+                if let Some((_, Place::Folder(folder))) = self.current() {
+                    self.go_to(Step::To(Place::Tool(Tool::Duplicates(folder))), window, cx);
+                }
+            }
             ShowUndoHistory => self.transfers.update(cx, |transfers, cx| transfers.show_history(window, cx)),
             _ => return false,
         }

@@ -31,6 +31,7 @@ pub fn place_name(place: &Place, drives: &[Drive]) -> String {
         Place::Folder(folder) => folder_name(folder, drives),
         // `MainWindow::place_name` knows the names of lists. This is for one that was removed.
         Place::List(_) => t("tools.list").into(),
+        Place::Tool(tool) => tools::title(tool).into(),
     }
 }
 
@@ -67,6 +68,7 @@ pub fn place_icon(place: &Place) -> Option<&'static str> {
         Place::Settings => Some("gear"),
         Place::RecycleBin => Some("trash"),
         Place::List(_) => Some("tag"),
+        Place::Tool(tool) => Some(tools::tool_icon(tool)),
         Place::Folder(folder) if folder.parent().is_none() => Some("drive"),
         Place::Folder(_) => None,
     }

@@ -6,6 +6,7 @@
 
 mod com;
 mod error;
+mod hash;
 mod items;
 mod listener;
 mod perform;
@@ -19,6 +20,7 @@ mod tests;
 mod tests_safety;
 
 pub use error::OperationError;
+pub use hash::{Fingerprint, fingerprint, hold, is_quick_enough, open_local, quick_fingerprint};
 pub use recycle_bin::{BinItem, empty_recycle_bin, has_recycle_bin, list_recycle_bin};
 
 pub(crate) use com::on_com_thread;
