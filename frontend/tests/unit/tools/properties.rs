@@ -254,3 +254,19 @@ fn a_file_that_is_gone_says_so(cx: &mut TestAppContext) {
     test.cx.simulate_keystrokes("escape");
     assert!(!test.shows("properties"));
 }
+
+#[gpui::test]
+fn a_download_shows_its_address_and_can_be_unblocked(cx: &mut TestAppContext) {
+    let folder = Folder::new();
+    let file = folder.file("a.txt", "1");
+    let mark = "[ZoneTransfer]\r\nZoneId=3\r\nHostUrl=https://example.com/a.txt\r\n";
+    fs::write(format!("{}:Zone.Identifier", file.display()), mark).unwrap();
+    let mut test = Test::new(vec![file.clone()], cx);
+    assert!(test.heard().contains("Downloaded from: https://example.com/a.txt"));
+    test.click("properties.blocked");
+    test.click("properties.blocked");
+    assert!(!test.view.read_with(test.cx, |view, _| view.can_save()), "there and back again");
+    test.click("properties.blocked");
+    test.click("properties-save");
+    assert_eq!(test.saved(), Some((vec![file], vec![(Field::Origin, None)], false)));
+}

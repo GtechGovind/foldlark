@@ -1,4 +1,5 @@
 {
+    "properties.blocked": "Blocked by Windows",
     "properties.cancel": "Cancel",
     "properties.changed": "Changed",
     "properties.close": "Close properties",
@@ -42,6 +43,8 @@
     "properties.on_disk": "Room on the drive",
     "properties.only_a_number": "Year and track need a number.",
     "properties.opened": "Opened",
+    "properties.origin.from": "Downloaded from",
+    "properties.origin.page": "On the page",
     "properties.page.details": "Details",
     "properties.page.general": "General",
     "properties.place": "Folder",

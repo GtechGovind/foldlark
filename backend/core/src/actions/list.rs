@@ -124,6 +124,7 @@ actions! {
     Rename            "action.rename"              Files key("f2"), [OneItem, Folder];
     Delete            "action.delete"              Files key("delete"), [Selection, Folder];
     DeleteForever     "action.delete_forever"      Files shift("delete"), [Selection];
+    CheckForViruses   "action.check_for_viruses"   Files None, [Folder];
     ShowProperties    "action.show_properties"     Files alt("enter"), [Folder];
     NewFolder         "action.new_folder"          Files ctrl_shift("n"), [Folder];
     NewFile           "action.new_file"            Files None, [Folder];

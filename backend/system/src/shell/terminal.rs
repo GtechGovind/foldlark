@@ -1,7 +1,7 @@
 //! Opens a terminal in a folder, as the user or as administrator.
 //!
-//! Windows Terminal comes first, and Windows PowerShell when it is not installed. A folder's name is
-//! never part of a command that could run something.
+//! Unless the user chose one, Windows Terminal comes first, and Windows PowerShell when it is not installed.
+//! A folder's name is never part of a command that could run something.
 
 use std::{
     env,
@@ -11,7 +11,10 @@ use std::{
     process::Command,
 };
 
-use backend_core::logs::{Job, events};
+use backend_core::{
+    logs::{Job, events},
+    settings::Terminal,
+};
 use windows::{
     Win32::{
         System::{
@@ -26,13 +29,23 @@ use windows::{
     core::{HSTRING, PCWSTR, w},
 };
 
-use super::ShellError;
+use super::{ShellError, registry::Key};
 use crate::operations::{on_com_thread, shell_path};
 
+const POWERSHELL: &str = r"System32\WindowsPowerShell\v1.0\powershell.exe";
+const PROMPT: &str = r"System32\cmd.exe";
+const WSL: &str = r"System32\wsl.exe";
+/// Where Windows keeps the Linux systems of this user.
+const LINUX: &str = r"Software\Microsoft\Windows\CurrentVersion\Lxss";
+/// Holds the folder for the command prompt, which would read a name in its command as commands.
+const FOLDER: &str = "FOLDLARK_FOLDER";
+/// It fills in the folder when it runs this. Unlike `cd`, this also works for network folders.
+const GO_THERE: &str = "pushd \"%FOLDLARK_FOLDER%\"";
+
 /// Opens a terminal in `folder`. As administrator, Windows first asks the user.
-pub fn open_terminal(folder: &Path, as_admin: bool) -> Result<(), ShellError> {
+pub fn open_terminal(folder: &Path, as_admin: bool, which: Terminal) -> Result<(), ShellError> {
     let job = Job::start(events::TERMINAL_OPEN);
-    let result = open(folder, as_admin);
+    let result = open(folder, as_admin, which);
     match result {
         Ok(()) => job.done(None),
         // The user said no to Windows' question.
@@ -42,14 +55,17 @@ pub fn open_terminal(folder: &Path, as_admin: bool) -> Result<(), ShellError> {
     result
 }
 
-fn open(folder: &Path, as_admin: bool) -> Result<(), ShellError> {
+fn open(folder: &Path, as_admin: bool, which: Terminal) -> Result<(), ShellError> {
     if !folder.metadata()?.is_dir() {
         return Err(ShellError::NotFound);
     }
     let folder = shell_path(folder)?;
-    let terminal = windows_terminal();
+    if which == Terminal::Linux && !has_linux(&Key::of_user()) {
+        return Err(ShellError::NoApp);
+    }
+    let terminal = windows_terminal().filter(|_| which == Terminal::Automatic);
     if as_admin {
-        let (program, arguments) = for_admin(&with_share(folder), terminal)?;
+        let (program, arguments) = for_admin(&with_share(folder), terminal, which)?;
         return on_com_thread(|| run_as_admin(&program, &arguments))?;
     }
     // Both start in the folder itself, so its name is not in the command at all.
@@ -58,12 +74,32 @@ fn open(folder: &Path, as_admin: bool) -> Result<(), ShellError> {
     {
         return Ok(());
     }
-    Command::new(powershell()?).current_dir(&folder).creation_flags(CREATE_NEW_CONSOLE.0).spawn()?;
+    let mut command = match which {
+        Terminal::Automatic | Terminal::PowerShell => Command::new(in_windows(POWERSHELL)?),
+        Terminal::CommandPrompt => command_prompt(&folder)?,
+        Terminal::Linux => Command::new(in_windows(WSL)?),
+    };
+    command.current_dir(&folder).creation_flags(CREATE_NEW_CONSOLE.0).spawn()?;
     Ok(())
 }
 
+fn command_prompt(folder: &Path) -> Result<Command, ShellError> {
+    let mut command = Command::new(in_windows(PROMPT)?);
+    // Only a network folder needs it. For others the prompt starts there by itself.
+    if matches!(folder.components().next(), Some(Component::Prefix(prefix)) if matches!(prefix.kind(), Prefix::UNC(..)))
+    {
+        command.env(FOLDER, folder).raw_arg(format!("/k {GO_THERE}"));
+    }
+    Ok(command)
+}
+
+/// Whether the user has a Linux system to start.
+fn has_linux(user: &Key) -> bool {
+    matches!(user.read(LINUX, "DefaultDistribution"), Ok(Some(_)))
+}
+
 /// The program and its arguments. An elevated program may ignore where it was started, so the folder is named.
-fn for_admin(folder: &Path, terminal: Option<PathBuf>) -> Result<(PathBuf, OsString), ShellError> {
+fn for_admin(folder: &Path, terminal: Option<PathBuf>, which: Terminal) -> Result<(PathBuf, OsString), ShellError> {
     let name = folder.to_str().ok_or(ShellError::Failed)?;
     match terminal {
         // For Windows Terminal a semicolon starts another command.
@@ -82,8 +118,20 @@ fn for_admin(folder: &Path, terminal: Option<PathBuf>) -> Result<(PathBuf, OsStr
                 quoted.push(sign);
             }
             let end = if name.ends_with('\\') { "." } else { "" };
-            let command = format!("-NoExit -Command \"Set-Location -LiteralPath '{quoted}{end}'\"");
-            Ok((powershell()?, command.into()))
+            // The other two start from PowerShell, which can be told a folder without running its name.
+            let command = match which {
+                Terminal::Automatic | Terminal::PowerShell => {
+                    format!("-NoExit -Command \"Set-Location -LiteralPath '{quoted}{end}'\"")
+                }
+                Terminal::CommandPrompt => format!(
+                    "-Command \"$env:{FOLDER} = '{quoted}'; & (Join-Path $env:SystemRoot '{PROMPT}') /k '{}'\"",
+                    GO_THERE.replace('"', "\\\"")
+                ),
+                Terminal::Linux => format!(
+                    "-Command \"Set-Location -LiteralPath '{quoted}{end}'; & (Join-Path $env:SystemRoot '{WSL}')\""
+                ),
+            };
+            Ok((in_windows(POWERSHELL)?, command.into()))
         }
     }
 }
@@ -111,10 +159,10 @@ fn windows_terminal() -> Option<PathBuf> {
     path.symlink_metadata().is_ok().then_some(path)
 }
 
-/// The full path, so that no other powershell.exe can take its place.
-fn powershell() -> Result<PathBuf, ShellError> {
+/// The full path of a program of Windows, so that no other one with its name can take its place.
+fn in_windows(program: &str) -> Result<PathBuf, ShellError> {
     let windows = PathBuf::from(env::var_os("SystemRoot").ok_or(ShellError::Failed)?);
-    Ok(windows.join(r"System32\WindowsPowerShell\v1.0\powershell.exe"))
+    Ok(windows.join(program))
 }
 
 /// A network drive's letter is often missing for an administrator, but its share is not.

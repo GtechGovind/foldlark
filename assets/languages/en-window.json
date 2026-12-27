@@ -128,6 +128,7 @@
   "window.details.items": "Items",
   "window.details.today": "Today",
   "window.details.yesterday": "Yesterday",
+  "window.no_linux": "No Linux system is installed. Choose another terminal in Settings.",
   "window.no_terminal": "The terminal could not be opened.",
   "window.key.enter": "Enter",
   "window.key.space": "Space",

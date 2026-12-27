@@ -50,12 +50,20 @@ impl Properties {
         if self.facts.as_ref().is_some_and(|facts| facts.folders > 0) {
             lines.push(("properties.contents", self.count()));
         }
+        let origin = self.facts.as_ref().and_then(|facts| facts.origin.as_ref());
+        for (label, address) in [
+            ("properties.origin.from", origin.and_then(|origin| origin.from.clone())),
+            ("properties.origin.page", origin.and_then(|origin| origin.page.clone())),
+        ] {
+            lines.extend(address.map(|address| (label, address)));
+        }
         if let Some(about) = &about {
             lines.extend(facts_of(about, Backend::engine(cx).files.clock_offset()));
         }
         let lines: Vec<_> = lines.into_iter().map(|(label, value)| fact(label, value, cx)).collect();
         let marks: Vec<_> = MARKS.iter().filter_map(|(field, label)| self.mark(field, label, cx)).collect();
-        div().children(lines).child(div().h(px(10.))).children(marks).children(self.inside_switch(cx))
+        let blocked = self.blocked(cx);
+        div().children(lines).child(div().h(px(10.))).children(blocked).children(marks).children(self.inside_switch(cx))
     }
 
     /// The folder that holds all of them.
@@ -95,6 +103,29 @@ impl Properties {
             (now == Value::Different).then(|| div().text_color(colors(cx).muted).child(t("properties.different")));
         let switch = div().debug_selector(move || label.into()).child(switch(label, is_on(&now), change, cx));
         Some(line(label, cx).child(switch).children(different))
+    }
+
+    /// Whether Windows holds the files back because they came from the internet. Off takes the mark away with Save.
+    fn blocked(&self, cx: &mut Context<Self>) -> Option<impl IntoElement + use<>> {
+        const LABEL: &str = "properties.blocked";
+        let facts = self.facts.as_ref()?;
+        let mark = self.before(&Field::Origin)?;
+        // A mark can also say that the place is trusted.
+        let is_blocked = facts
+            .origin
+            .as_ref()
+            .map_or(*mark == Value::Different || mark.text().is_some(), |origin| origin.is_blocked);
+        let this = cx.weak_entity();
+        let change = move |is_on: bool, _: &mut gpui::Window, cx: &mut gpui::App| {
+            // The window may be closing.
+            let _ = this.update(cx, |this, cx| {
+                if is_on { this.leave_as_it_was(&Field::Origin, cx) } else { this.change(Field::Origin, None, cx) }
+            });
+        };
+        is_blocked.then(|| {
+            let switch = switch(LABEL, !self.changes.contains_key(&Field::Origin), change, cx);
+            line(LABEL, cx).child(div().debug_selector(|| LABEL.into()).child(switch))
+        })
     }
 
     /// Only when there is something to change inside.

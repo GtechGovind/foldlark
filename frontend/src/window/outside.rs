@@ -136,7 +136,9 @@ impl MainWindow {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
-        let opened = Backend::engine(cx).shell.open_terminal(folder, as_admin);
+        let engine = Backend::engine(cx);
+        let which = engine.settings.read(|settings| settings.terminal);
+        let opened = engine.shell.open_terminal(folder, as_admin, which);
         self.tell_failures(opened, no_terminal, window, cx);
     }
 

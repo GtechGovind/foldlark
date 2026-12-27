@@ -196,6 +196,7 @@ fn about(items: &[ItemPath]) -> Vec<Row> {
     if let [item] = items {
         rows.push(show_in_explorer(item));
     }
+    rows.push(Row::ask("shield", "menus.check_for_viruses", Command::CheckForViruses(items.to_vec())));
     rows.push(properties(items));
     rows
 }

@@ -13,6 +13,7 @@ pub mod operations;
 pub mod properties;
 mod running;
 pub mod search;
+pub mod security;
 mod session;
 pub mod settings;
 mod shared;
@@ -34,6 +35,7 @@ pub struct Engine {
     pub operations: operations::Operations,
     pub properties: properties::Properties,
     pub search: search::Search,
+    pub security: security::Security,
     pub settings: settings::SettingsStore,
     pub shell: shell::Shell,
 }
@@ -50,6 +52,7 @@ impl Engine {
             operations: operations::Operations::new(&shared),
             properties: properties::Properties,
             search: search::Search::new(&shared),
+            security: security::Security,
             settings: settings::SettingsStore::new(&shared),
             shell: shell::Shell,
         }

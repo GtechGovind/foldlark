@@ -5,7 +5,10 @@
 
 use std::{io, path::PathBuf, sync::mpsc, thread, time::Duration};
 
-use backend_core::logs::{Job, events};
+use backend_core::{
+    logs::{Job, events},
+    settings::Terminal,
+};
 use backend_system::{
     apps::downloads_folder,
     input,
@@ -101,8 +104,8 @@ impl Shell {
     }
 
     /// Opens a terminal in `folder`. As administrator, Windows asks the user first.
-    pub fn open_terminal(&self, folder: PathBuf, as_admin: bool) -> io::Result<Running<&'static str>> {
-        once("terminal", move || shell::open_terminal(&folder, as_admin))
+    pub fn open_terminal(&self, folder: PathBuf, as_admin: bool, which: Terminal) -> io::Result<Running<&'static str>> {
+        once("terminal", move || shell::open_terminal(&folder, as_admin, which))
     }
 
     /// The user's Downloads folder, also when they moved it to another drive.

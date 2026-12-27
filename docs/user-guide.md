@@ -168,8 +168,12 @@ to get a menu when you let go.
 of Windows. The menu also has what Windows offers for the file type: Edit, Print, Play, Set as desktop background.
 
 **Terminal.** Opens Windows Terminal in the folder, or Windows PowerShell when Windows Terminal is not installed.
+Settings, page "Files and folders", can choose PowerShell, the command prompt or Linux instead.
 "Terminal as administrator" in the menu asks Windows for administrator rights for the terminal only. Foldlark itself
 never runs as administrator.
+
+**Check for viruses** lets Microsoft Defender look at the selected files and folders, and shows what it says. Nothing
+is removed: a button leads to Windows Security for that. With another antivirus, use the one you have.
 
 **Pin.** "Pin" in the right-click menu adds a file or folder to **Pinned** in the sidebar.
 
@@ -183,6 +187,8 @@ values" for the rest.
 
 - **Read-only**, **Hidden**, **Keep it smaller** (Windows' compression) and **Only for this account** (Windows'
   encryption, not part of Windows Home) are switches. For a folder they can also go for everything inside.
+- **Downloaded from** shows where a file from the internet came from. Turn off **Blocked by Windows** and save, and
+  Windows opens the file without its warning.
 - **Details** has the title, artist, stars, tags and more of photos, music, videos and documents.
 - Nothing changes until you press **Save**. A saved change is one line in the undo history. **Cancel** or Esc leaves
   everything as it was.

@@ -108,6 +108,7 @@ pub fn settings_problem(code: &str) -> &'static str {
 pub fn no_terminal(code: &str) -> &'static str {
     match code {
         "not_found" => "window.not_opened.missing",
+        "no_app" => "window.no_linux",
         _ => "window.no_terminal",
     }
 }

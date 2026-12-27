@@ -57,6 +57,8 @@ pub struct Settings {
     /// How wide the sidebar is, in pixels.
     pub sidebar_width: u16,
 
+    /// What "Terminal here" opens.
+    pub terminal: Terminal,
     /// What a new window without a folder shows.
     pub start_in: StartIn,
     pub home_continue: bool,
@@ -144,6 +146,7 @@ impl Default for Settings {
             row_height: 40,
             corners: 20,
             sidebar_width: 220,
+            terminal: Terminal::default(),
             start_in: StartIn::default(),
             home_continue: true,
             home_apps: true,
@@ -241,6 +244,20 @@ pub enum Backspace {
     Back,
     /// To the folder above, as in old versions of Windows.
     Up,
+}
+
+/// The program that opens for "Terminal here".
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum Terminal {
+    /// Windows Terminal, or Windows PowerShell when it is not installed.
+    #[default]
+    Automatic,
+    #[serde(rename = "powershell")]
+    PowerShell,
+    CommandPrompt,
+    /// The usual Linux system of the user, from the Windows Subsystem for Linux.
+    Linux,
 }
 
 /// The place of a new window.

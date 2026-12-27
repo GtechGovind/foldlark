@@ -19,7 +19,7 @@ use crate::{
     menus,
     preview::{self, is_shown_as_picture},
     settings,
-    tools::properties,
+    tools::{properties, scan},
     transfers,
     ui::text::t,
 };
@@ -48,6 +48,9 @@ impl MainWindow {
             Command::OpenWith(item) => self.choose_app(item, window, cx),
             Command::Preview(item) => self.show_preview(item, window, cx),
             Command::ShowProperties(items) => self.show_properties(items, window, cx),
+            Command::CheckForViruses(items) => {
+                scan::show(items, self.run.clone(), window, cx);
+            }
             Command::CopyPath(item) => menus::copy_paths(&[item], cx),
             Command::OpenTerminal { folder, as_admin } => self.open_terminal(folder, as_admin, window, cx),
             Command::StartApp(id) => {
@@ -164,6 +167,13 @@ impl MainWindow {
                     chosen.push(folder);
                 }
                 self.show_properties(chosen, window, cx);
+            }
+            (CheckForViruses, Some(folder)) => {
+                let mut chosen = items(self, cx);
+                if chosen.is_empty() {
+                    chosen.push(folder);
+                }
+                scan::show(chosen, self.run.clone(), window, cx);
             }
             (Paste, Some(to)) => self.paste(to, window, cx),
             (Delete | DeleteForever, _) => {

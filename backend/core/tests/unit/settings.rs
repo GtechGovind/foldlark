@@ -61,7 +61,7 @@ fn choices_are_plain_words_in_the_file() {
     let folder = TempFolder::new();
     let path = folder.0.join("settings.json");
     let words = r#"{ "new_tab": "same_folder", "from_outside": "window", "same_name": "keep_both",
-        "typing": "filter", "start_in": "downloads", "search_in": "folder" }"#;
+        "typing": "filter", "start_in": "downloads", "terminal": "command_prompt", "search_in": "folder" }"#;
     fs::write(&path, words).unwrap();
     let (file, problem) = SettingsFile::open(&path);
     let expected = Settings {
@@ -70,6 +70,7 @@ fn choices_are_plain_words_in_the_file() {
         same_name: SameName::KeepBoth,
         typing: Typing::Filter,
         start_in: StartIn::Downloads,
+        terminal: Terminal::CommandPrompt,
         search_in: SearchIn::Folder,
         ..Settings::default()
     };

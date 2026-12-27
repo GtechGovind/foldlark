@@ -26,6 +26,8 @@ pub enum Command {
     Preview(ItemPath),
     /// Everything about these items, with what can be changed.
     ShowProperties(Vec<ItemPath>),
+    /// Let the antivirus look at these items.
+    CheckForViruses(Vec<ItemPath>),
     /// Its path as text on the clipboard.
     CopyPath(ItemPath),
     /// A terminal in this folder.

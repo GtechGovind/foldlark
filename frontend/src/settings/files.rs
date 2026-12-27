@@ -1,6 +1,9 @@
 //! The page "Files and folders": what a folder shows, and how.
 
-use backend_core::{items::SortBy, settings::Settings};
+use backend_core::{
+    items::SortBy,
+    settings::{Settings, Terminal},
+};
 
 use super::options::{Control::*, Group, Page, Pick, Range, Setting, Words};
 
@@ -100,45 +103,75 @@ pub const PAGE: Page = Page {
                 ],
             },
         ],
-        &[Group {
-            title: "settings.layout",
-            rows: &[
-                Setting {
-                    label: "settings.open_as",
-                    control: Choice(&[
+        &[
+            Group {
+                title: "settings.layout",
+                rows: &[
+                    Setting {
+                        label: "settings.open_as",
+                        control: Choice(&[
+                            Pick {
+                                label: "settings.as_list",
+                                is_chosen: |now| !now.open_as_icons,
+                                choose: |new| new.open_as_icons = false,
+                            },
+                            Pick {
+                                label: "settings.as_icons",
+                                is_chosen: |now| now.open_as_icons,
+                                choose: |new| new.open_as_icons = true,
+                            },
+                        ]),
+                    },
+                    Setting {
+                        label: "settings.icon_size",
+                        control: Slider(Range {
+                            least: 64,
+                            most: 192,
+                            step: 8,
+                            is_doubling: false,
+                            read: |now| now.icon_size,
+                            write: |new, value| new.icon_size = value,
+                            words: Words::Pixels,
+                        }),
+                    },
+                    Setting {
+                        label: "settings.details",
+                        control: Switch(|now| now.show_details, |new, is_on| new.show_details = is_on),
+                    },
+                    Setting {
+                        label: "settings.free_space",
+                        control: Switch(|now| now.show_free_space, |new, is_on| new.show_free_space = is_on),
+                    },
+                ],
+            },
+            Group {
+                title: "settings.terminals",
+                rows: &[Setting {
+                    label: "settings.terminal",
+                    control: List(&[
                         Pick {
-                            label: "settings.as_list",
-                            is_chosen: |now| !now.open_as_icons,
-                            choose: |new| new.open_as_icons = false,
+                            label: "settings.terminal.automatic",
+                            is_chosen: |now| now.terminal == Terminal::Automatic,
+                            choose: |new| new.terminal = Terminal::Automatic,
                         },
                         Pick {
-                            label: "settings.as_icons",
-                            is_chosen: |now| now.open_as_icons,
-                            choose: |new| new.open_as_icons = true,
+                            label: "settings.terminal.powershell",
+                            is_chosen: |now| now.terminal == Terminal::PowerShell,
+                            choose: |new| new.terminal = Terminal::PowerShell,
+                        },
+                        Pick {
+                            label: "settings.terminal.prompt",
+                            is_chosen: |now| now.terminal == Terminal::CommandPrompt,
+                            choose: |new| new.terminal = Terminal::CommandPrompt,
+                        },
+                        Pick {
+                            label: "settings.terminal.linux",
+                            is_chosen: |now| now.terminal == Terminal::Linux,
+                            choose: |new| new.terminal = Terminal::Linux,
                         },
                     ]),
-                },
-                Setting {
-                    label: "settings.icon_size",
-                    control: Slider(Range {
-                        least: 64,
-                        most: 192,
-                        step: 8,
-                        is_doubling: false,
-                        read: |now| now.icon_size,
-                        write: |new, value| new.icon_size = value,
-                        words: Words::Pixels,
-                    }),
-                },
-                Setting {
-                    label: "settings.details",
-                    control: Switch(|now| now.show_details, |new, is_on| new.show_details = is_on),
-                },
-                Setting {
-                    label: "settings.free_space",
-                    control: Switch(|now| now.show_free_space, |new, is_on| new.show_free_space = is_on),
-                },
-            ],
-        }],
+                }],
+            },
+        ],
     ],
 };

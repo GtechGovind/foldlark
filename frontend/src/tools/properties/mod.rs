@@ -173,6 +173,12 @@ impl Properties {
         cx.notify();
     }
 
+    /// Forgets a wish.
+    fn leave_as_it_was(&mut self, field: &Field, cx: &mut Context<Self>) {
+        self.changes.remove(field);
+        cx.notify();
+    }
+
     fn can_save(&self) -> bool {
         !self.changes.is_empty() && !self.is_wrong
     }
