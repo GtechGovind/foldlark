@@ -1,22 +1,27 @@
 //! Where the menu lives in the window: opens it, fills in what comes later, and closes it.
 
-use std::{collections::HashMap, time::Duration};
+use std::{
+    collections::{HashMap, HashSet},
+    time::Duration,
+};
 
 use backend_core::{
     items::ItemPath,
     logs::{Job, events},
     navigation::Place,
+    settings::MenuEdit,
 };
 use backend_engine::{Running, shell::Offer};
 use gpui::{
-    App, Context, Entity, FutureExt, Global, KeyDownEvent, Pixels, Point, ScrollHandle, Task, WeakEntity, Window,
+    App, Context, Entity, FutureExt, Global, Pixels, Point, ScrollHandle, SharedString, Task, WeakEntity, Window,
     WindowId,
 };
 
 use super::{
     Request,
+    edit::{Plain, edited, kind_of},
+    editor::{Editing, Naming, ending},
     items::{Apps, Kind, apps_menu, menu},
-    keys,
     open::{Beside, Open},
     others, place,
     rows::Menu,
@@ -40,6 +45,12 @@ pub struct MenuLayer {
     pub(super) others: Vec<Task<()>>,
     /// How many rows they added the last time, so that there is room for them.
     pub(super) usual_others: Option<usize>,
+    /// Entries with a place of their own that did not come the last time. No room is kept for them.
+    pub(super) missed: HashSet<SharedString>,
+    /// The last menu that can be changed, before the user's changes.
+    pub(super) plain: Plain,
+    /// The user types another name for an entry.
+    pub(super) naming: Option<Naming>,
 }
 
 /// The layer of each window, so that a screen can open a menu without knowing the window's parts.
@@ -125,7 +136,9 @@ impl MenuLayer {
                 };
                 let filled = layer.update(cx, |layer, cx| {
                     if let Some(open) = &mut layer.open {
-                        open.menu.set_apps(apps_menu(found, &item));
+                        let apps = apps_menu(found, &item);
+                        open.menu.set_apps(apps.clone());
+                        layer.plain.menu.set_apps(apps);
                         cx.notify();
                     }
                 });
@@ -149,10 +162,22 @@ impl MenuLayer {
         if let [item] = &request.items[..] {
             menu.set_apps(apps_menu(Apps::Looking, item));
         }
-        let count = menu.all().count();
         let target = others::target(request);
         let room = target.as_ref().map_or(0, |_| self.room_for_others(cx));
+        let has_others = target.is_some() && Backend::engine(cx).settings.read(|settings| settings.other_menus);
+        if menu.is_empty() {
+            return;
+        }
+        self.plain = Plain { kind: kind_of(&request.items, &request.place, kind), menu };
+        let edit = Backend::engine(cx).settings.read(|settings| settings.menu(&self.plain.kind));
+        let is_awaited = |id: &str| has_others && !self.missed.contains(id);
+        let mut menu = edited(&self.plain.menu, &edit, false, &is_awaited);
+        ending(&mut menu, Editing { corner: request.position, run: request.run.clone() });
+        let count = menu.all().count();
         self.place(menu, room, request.position, request.run.clone(), window, cx);
+        if let Some(open) = &mut self.open {
+            open.edit = edit;
+        }
         if let Some(target) = target {
             self.ask_others(target, cx);
         }
@@ -195,6 +220,7 @@ impl MenuLayer {
             focus,
             before,
             run,
+            edit: MenuEdit::default(),
             _left: left,
         });
         cx.notify();
@@ -214,6 +240,7 @@ impl MenuLayer {
     fn forget(&mut self, cx: &mut Context<Self>) -> Option<Open> {
         self.looking = None;
         self.others.clear();
+        self.naming = None;
         let mut open = self.open.take()?;
         for picture in open.menu.take_pictures() {
             cx.drop_image(picture, None);
@@ -266,60 +293,5 @@ impl MenuLayer {
         let (choice, run) = (row.choice.clone(), open.run.clone());
         self.close(window, cx);
         carry_out(choice, run, window, cx);
-    }
-
-    /// All keys belong to the open menu.
-    pub(super) fn key(&mut self, event: &KeyDownEvent, window: &mut Window, cx: &mut Context<Self>) {
-        cx.stop_propagation();
-        let Some(open) = &mut self.open else { return };
-        open.crossing = None;
-        let key = match event.keystroke.key.as_str() {
-            "tab" if event.keystroke.modifiers.shift => "up",
-            "tab" => "down",
-            key => key,
-        };
-        let is_beside = open.beside.as_ref().is_some_and(|beside| beside.has_keyboard);
-        let at = match &open.beside {
-            Some(beside) if is_beside => beside.at,
-            _ => open.at,
-        };
-        let Some(menu) = (if is_beside { open.menu_beside() } else { Some(&open.menu) }) else { return };
-        let next = match key {
-            "up" | "down" => keys::vertical(menu, at, key == "down"),
-            "home" => keys::first(menu),
-            "end" => keys::last(menu),
-            "left" | "right" => keys::sideways(menu, at, key == "right"),
-            _ => None,
-        };
-        if let Some(next) = next {
-            return self.go(is_beside, next, cx);
-        }
-        match key {
-            "left" | "escape" if is_beside => open.beside = None,
-            "escape" => self.close(window, cx),
-            "right" | "enter" | "space" if !is_beside && open.go_beside() => {}
-            "enter" | "space" => {
-                if let Some(at) = at {
-                    self.choose(is_beside, at, window, cx);
-                }
-            }
-            _ => {}
-        }
-        cx.notify();
-    }
-
-    /// Lights a row and scrolls to it.
-    fn go(&mut self, is_beside: bool, at: usize, cx: &mut Context<Self>) {
-        let Some(open) = &mut self.open else { return };
-        match &mut open.beside {
-            Some(beside) if is_beside => beside.at = Some(at),
-            _ => (open.at, open.beside) = (Some(at), None),
-        }
-        let menu = if is_beside { open.menu_beside() } else { Some(&open.menu) };
-        let scroll = open.beside.as_ref().filter(|_| is_beside).map_or(&open.scroll, |beside| &beside.scroll);
-        if let Some(menu) = menu {
-            scroll.scroll_to_item(place::row_top(menu, at).1);
-        }
-        cx.notify();
     }
 }

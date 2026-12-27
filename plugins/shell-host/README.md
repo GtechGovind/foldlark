@@ -4,7 +4,8 @@ Runs code of other installed programs, so that it never runs inside the app. The
 
 What it does now:
 
-- Lists what other programs add to the right-click menu of files and folders, and carries out the chosen entry.
+- Lists what other programs add to the right-click menu of files and folders, and carries out the chosen
+  entry. That includes the commands of modern apps, which stand in the manifests of installed packages.
 - Lists the places of Windows' "Send to" folder and sends files there, or to a program they were dropped on.
 - Lists what other programs add after a drag with the right button.
 - Reads icons, small pictures and badges that other programs have for the files on screen.
@@ -21,7 +22,8 @@ an add-on is left out, and the settings name it. When one crashes, only this pro
 add-on at a time, finds the one that did it and turns it off. A file whose picture made it crash keeps its plain icon
 and is not tried again.
 
-It may read the list of installed add-ons in the registry, never write there. It touches files only when the user
+It may read the list of installed add-ons in the registry, never write there, and the
+manifests of installed packages. Add-ons that an administrator blocked are left out. It touches files only when the user
 chose an entry or a place.
 
 May use: plugins/api, core, system, index.

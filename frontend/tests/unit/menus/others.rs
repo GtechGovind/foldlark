@@ -30,8 +30,8 @@ fn rows_of_others_are_one_group_at_the_end() {
     let mut menu = Menu::new(vec![vec![Row::note("menus.open")]]);
     add(&mut menu, Vec::new(), true);
     assert_eq!(names(&menu.groups[1]), [WAITING]);
-    add(&mut menu, rows(&target(), vec![entry("Pack", Vec::new())]), true);
-    add(&mut menu, rows(&target(), vec![entry("Scan", Vec::new())]), false);
+    add(&mut menu, rows(&target(), "x", vec![entry("Pack", Vec::new())]), true);
+    add(&mut menu, rows(&target(), "x", vec![entry("Scan", Vec::new())]), false);
     assert_eq!(menu.groups.len(), 2);
     assert_eq!(names(&menu.groups[1]), ["Pack", "Scan"]);
     assert_eq!(menu.take_pictures().len(), 2);
@@ -47,7 +47,7 @@ fn a_list_in_a_list_becomes_a_part_with_a_name() {
     let deep = entry("Hash", vec![entry("One", Vec::new()), entry("Two", Vec::new())]);
     let mut blocked = entry("Last", Vec::new());
     (blocked.is_blocked, blocked.starts_group) = (true, true);
-    let rows = rows(&target(), vec![entry("Zip", vec![entry("Pack", Vec::new()), deep, blocked])]);
+    let rows = rows(&target(), "x", vec![entry("Zip", vec![entry("Pack", Vec::new()), deep, blocked])]);
     let mut beside = rows[0].sub.clone().unwrap();
     let groups: Vec<_> = beside.groups.iter().map(|group| names(group)).collect();
     assert_eq!(groups, [vec!["Pack"], vec!["Hash", "One", "Two"], vec!["Last"]]);

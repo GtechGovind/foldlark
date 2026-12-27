@@ -1,6 +1,7 @@
 //! The settings: one readable file that may be edited by hand.
 
 mod file;
+mod menus;
 #[cfg(test)]
 #[path = "../../tests/unit/settings.rs"]
 mod tests;
@@ -9,6 +10,7 @@ use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value};
 
 pub use file::{SettingsError, SettingsFile};
+pub use menus::{MenuEdit, can_shift};
 
 use crate::items::SortBy;
 
@@ -106,6 +108,8 @@ pub struct Settings {
     pub other_menus: bool,
     /// Add-ons of other programs that had trouble, or that the user turned off.
     pub add_ons: Vec<AddOn>,
+    /// What the user changed in right-click menus, for each kind of file.
+    pub menus: Vec<MenuEdit>,
 
     /// Search by our own list of names. Off means no list in memory and no work for it.
     pub index: bool,
@@ -174,6 +178,7 @@ impl Default for Settings {
             search_pages: true,
             other_menus: true,
             add_ons: Vec::new(),
+            menus: Vec::new(),
             index: true,
             index_skips: Vec::new(),
             keep_running: true,

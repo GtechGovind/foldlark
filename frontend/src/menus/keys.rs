@@ -1,6 +1,8 @@
-//! Where the arrow keys lead inside one menu. Greyed-out rows are skipped.
+//! What keys do in the open menu, and where the arrow keys lead. Greyed-out rows are skipped.
 
-use super::rows::Menu;
+use gpui::{Context, KeyDownEvent, Window};
+
+use super::{layer::MenuLayer, place, rows::Menu};
 
 /// The next row down, or up. The tiles count as one row. After the last comes the first.
 pub fn vertical(menu: &Menu, now: Option<usize>, is_down: bool) -> Option<usize> {
@@ -37,4 +39,61 @@ pub fn last(menu: &Menu) -> Option<usize> {
 
 fn free(menu: &Menu) -> impl Iterator<Item = usize> {
     menu.all().enumerate().filter(|(_, row)| row.blocked.is_none()).map(|(at, _)| at)
+}
+
+impl MenuLayer {
+    /// All keys belong to the open menu.
+    pub(super) fn key(&mut self, event: &KeyDownEvent, window: &mut Window, cx: &mut Context<Self>) {
+        cx.stop_propagation();
+        let Some(open) = &mut self.open else { return };
+        open.crossing = None;
+        let key = match event.keystroke.key.as_str() {
+            "tab" if event.keystroke.modifiers.shift => "up",
+            "tab" => "down",
+            key => key,
+        };
+        let is_beside = open.beside.as_ref().is_some_and(|beside| beside.has_keyboard);
+        let at = match &open.beside {
+            Some(beside) if is_beside => beside.at,
+            _ => open.at,
+        };
+        let Some(menu) = (if is_beside { open.menu_beside() } else { Some(&open.menu) }) else { return };
+        let next = match key {
+            "up" | "down" => vertical(menu, at, key == "down"),
+            "home" => first(menu),
+            "end" => last(menu),
+            "left" | "right" => sideways(menu, at, key == "right"),
+            _ => None,
+        };
+        if let Some(next) = next {
+            return self.go(is_beside, next, cx);
+        }
+        match key {
+            "left" | "escape" if is_beside => open.beside = None,
+            "escape" => self.close(window, cx),
+            "right" | "enter" | "space" if !is_beside && open.go_beside() => {}
+            "enter" | "space" => {
+                if let Some(at) = at {
+                    self.choose(is_beside, at, window, cx);
+                }
+            }
+            _ => {}
+        }
+        cx.notify();
+    }
+
+    /// Lights a row and scrolls to it.
+    fn go(&mut self, is_beside: bool, at: usize, cx: &mut Context<Self>) {
+        let Some(open) = &mut self.open else { return };
+        match &mut open.beside {
+            Some(beside) if is_beside => beside.at = Some(at),
+            _ => (open.at, open.beside) = (Some(at), None),
+        }
+        let menu = if is_beside { open.menu_beside() } else { Some(&open.menu) };
+        let scroll = open.beside.as_ref().filter(|_| is_beside).map_or(&open.scroll, |beside| &beside.scroll);
+        if let Some(menu) = menu {
+            scroll.scroll_to_item(place::row_top(menu, at).1);
+        }
+        cx.notify();
+    }
 }

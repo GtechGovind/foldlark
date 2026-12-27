@@ -28,6 +28,8 @@ pub struct Row {
     /// The icon of another program, in place of ours.
     pub picture: Option<Arc<RenderImage>>,
     pub label: &'static str,
+    /// What a row of another program is remembered by. Ours have their label.
+    pub id: Option<SharedString>,
     /// Shown instead of the label, for what has a name of its own, such as an app.
     pub name: Option<SharedString>,
     pub shortcut: Option<Shortcut<'static>>,
@@ -68,6 +70,10 @@ impl Menu {
         Self { tiles: Vec::new(), groups: groups.into_iter().filter(|group| !group.is_empty()).collect() }
     }
 
+    pub fn all_mut(&mut self) -> impl Iterator<Item = &mut Row> {
+        self.tiles.iter_mut().chain(self.groups.iter_mut().flatten())
+    }
+
     /// The tiles and then the rows, in the order they are counted in.
     pub fn all(&self) -> impl Iterator<Item = &Row> {
         self.tiles.iter().chain(self.groups.iter().flatten())
@@ -95,12 +101,12 @@ impl Menu {
 
     /// The icons of other programs, also in the menus beside.
     pub fn take_pictures(&mut self) -> Vec<Arc<RenderImage>> {
-        let rows = self.tiles.iter_mut().chain(self.groups.iter_mut().flatten());
-        rows.flat_map(|row| {
-            let beside = row.sub.as_mut().map(Self::take_pictures).unwrap_or_default();
-            row.picture.take().into_iter().chain(beside)
-        })
-        .collect()
+        self.all_mut()
+            .flat_map(|row| {
+                let beside = row.sub.as_mut().map(Self::take_pictures).unwrap_or_default();
+                row.picture.take().into_iter().chain(beside)
+            })
+            .collect()
     }
 }
 
@@ -110,6 +116,7 @@ impl Row {
             icon: Some(icon),
             picture: None,
             label,
+            id: None,
             name: None,
             shortcut: None,
             blocked: None,
@@ -118,6 +125,11 @@ impl Row {
             sub: None,
             choice,
         }
+    }
+
+    /// What the user's changes of the menu call this row.
+    pub fn id(&self) -> &str {
+        self.id.as_deref().unwrap_or(self.label)
     }
 
     pub fn ask(icon: &'static str, label: &'static str, command: Command) -> Self {

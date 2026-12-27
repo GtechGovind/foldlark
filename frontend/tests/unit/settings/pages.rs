@@ -86,7 +86,7 @@ fn every_control_changes_the_field_it_names_and_no_other() {
     }
     // No other field is without a control. Drives and add-ons have switches made from what is there, and the window
     // is moved.
-    fields.extend(["add_ons", "index_skips", "window"].map(String::from));
+    fields.extend(["add_ons", "index_skips", "menus", "window"].map(String::from));
     let mut every: Vec<_> = serde_json::to_value(&start).unwrap().as_object().unwrap().keys().cloned().collect();
     every.sort();
     fields.sort();

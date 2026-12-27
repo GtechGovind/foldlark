@@ -1,5 +1,6 @@
 //! What is known about the open menu and the one beside it.
 
+use backend_core::settings::MenuEdit;
 use gpui::{Bounds, FocusHandle, Pixels, Point, ScrollHandle, Subscription, Task, Window};
 
 use super::{keys, place, rows::Menu};
@@ -19,6 +20,8 @@ pub struct Open {
     /// What had the keyboard before. It gets it back.
     pub before: Option<FocusHandle>,
     pub run: Run,
+    /// The user's changes, for what comes later. Empty for menus that cannot be changed.
+    pub edit: MenuEdit,
     pub _left: Subscription,
 }
 

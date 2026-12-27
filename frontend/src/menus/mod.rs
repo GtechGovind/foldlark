@@ -5,6 +5,8 @@
 //! below our own rows.
 
 mod draw;
+mod edit;
+mod editor;
 mod items;
 mod keys;
 mod layer;
