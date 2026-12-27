@@ -4,8 +4,6 @@
 
 use std::{
     cell::Cell,
-    collections::{BTreeMap, HashMap, HashSet},
-    ffi::OsStr,
     fs,
     path::{Path, PathBuf},
     sync::{
@@ -16,14 +14,11 @@ use std::{
     time::{Duration, Instant, UNIX_EPOCH},
 };
 
-use backend_core::{
-    logs::{Job, events},
-    search::small_letter,
-};
+use backend_core::logs::{Job, events};
 
 use crate::{
     background::{self, Workers},
-    drive::list::{CLOSED, ListError, long_names, look_at},
+    drive::list::ListError,
     drive::refresh::Refresh,
     drive::watch::{Change, Heard, watch},
     drive::{Drive, Message},
@@ -36,8 +31,10 @@ use crate::{
 const COLLECT: Duration = Duration::from_millis(500);
 /// The same while nobody searches. Programs write to the same few files all the time, and that is one look then.
 const COLLECT_UNSEEN: Duration = Duration::from_secs(10);
-/// With more written files than this, listing their folder is less work than looking at each.
-const FEW: usize = 16;
+/// When programs change very many files, following them unseen takes one part in this many of the time...
+const SHARE: u32 = 20;
+/// ...but nothing waits longer than this, or too much would pile up.
+const COLLECT_MOST: Duration = Duration::from_secs(60);
 /// After a flood of changes the whole drive is read again, but that takes at most one part in this many of the time.
 const REST: u32 = 10;
 /// How old the saved copy may get while the index runs. The next start corrects it anyway.
@@ -67,7 +64,8 @@ pub fn follow(drive: &Drive, folder: &Path, workers: &Workers, messages: &Receiv
             drive.send(Message::WatchEnded);
         }
         background::begin();
-        let worker = Worker { drive, workers, scanned: Cell::new((Instant::now(), Duration::ZERO)) };
+        let worker =
+            Worker { drive, workers, scanned: Cell::new((Instant::now(), Duration::ZERO)), applying: Cell::default() };
         // Says whether watching began. Later changes wait until the scan is done, and a hint
         // from outside that came earlier is answered by the scan itself.
         let first = messages.iter().find(|message| !matches!(message, Message::Heard(Heard::Changes(_))));
@@ -130,11 +128,13 @@ fn save(drive: &Drive, file: &Path, saved: &mut Option<u64>) {
     }
 }
 
-struct Worker<'a> {
-    drive: &'a Drive,
+pub(super) struct Worker<'a> {
+    pub(super) drive: &'a Drive,
     workers: &'a Workers,
     /// When the last scan ended, and how long it took.
     scanned: Cell<(Instant, Duration)>,
+    /// How long the last changes took to apply.
+    applying: Cell<Duration>,
 }
 
 impl Worker<'_> {
@@ -166,7 +166,7 @@ impl Worker<'_> {
         read(&self.drive.names).count()
     }
 
-    fn refresh(&self, id: u32, path: PathBuf, everything: bool) -> Result<(), ListError> {
+    pub(super) fn refresh(&self, id: u32, path: PathBuf, everything: bool) -> Result<(), ListError> {
         let (names, not_counted) = (&self.drive.names, AtomicUsize::new(0));
         // Later looks at a forbidden folder must not count it again.
         let whole_drive = id == ROOT && everything;
@@ -188,8 +188,9 @@ impl Worker<'_> {
                 scan_at.get_or_insert(ended + took * REST);
             }
             if !changes.is_empty() {
-                let count = changes.len();
+                let (count, started) = (changes.len(), Instant::now());
                 self.apply(changes);
+                self.applying.set(started.elapsed());
                 self.drive.applied(count);
                 self.drive.is_right_now();
             }
@@ -217,7 +218,8 @@ impl Worker<'_> {
                 message => message.ok(),
             },
         };
-        let until = Instant::now() + if self.drive.is_wanted() { COLLECT } else { COLLECT_UNSEEN };
+        let unseen = (self.applying.get() * SHARE).clamp(COLLECT_UNSEEN, COLLECT_MOST);
+        let until = Instant::now() + if self.drive.is_wanted() { COLLECT } else { unseen };
         while let Some(message) = next {
             match message {
                 Message::Stop | Message::WatchEnded => return None,
@@ -231,137 +233,6 @@ impl Worker<'_> {
         Some((overflow, changes))
     }
 
-    /// Looks at the places where something changed. The disk decides, not the order of the reports,
-    /// so the index ends up right however the changes were mixed.
-    fn apply(&self, changes: Vec<Change>) {
-        let mut folders = Folders::new();
-        let mut written = HashSet::new();
-        let mut old_name = None;
-        for change in changes {
-            match change {
-                Change::Written(path) => _ = written.insert(self.long(path)),
-                Change::Touched(path) => add_parent(&mut folders, &self.long(path)),
-                Change::RenamedFrom(path) => {
-                    add_parent(&mut folders, &path);
-                    old_name = Some(path);
-                }
-                Change::Added(path) => {
-                    let path = self.long(path);
-                    add_parent(&mut folders, &path);
-                    self.forget(&path);
-                }
-                Change::RenamedTo(path) => {
-                    add_parent(&mut folders, &path);
-                    match old_name.take() {
-                        Some(old) if self.rename_folder(&old, &path) => {
-                            move_below(&mut folders, &old, &path);
-                            // An earlier refresh may already have seen a newer folder under the old name.
-                            // Then the wrong names were moved, so the inside is compared as well.
-                            folders.insert(path, true);
-                        }
-                        _ => self.forget(&path),
-                    }
-                }
-            }
-        }
-        self.look_at_written(&mut folders, written);
-        for (folder, everything) in folders {
-            if self.drive.is_stopping() {
-                return;
-            }
-            self.refresh_nearest(&folder, everything);
-        }
-    }
-
-    /// Most changes on a drive are programs that write to files which are there already. Looking at
-    /// one file is far less work than listing its folder. Folders that need a list are added to `folders`.
-    fn look_at_written(&self, folders: &mut Folders, written: HashSet<PathBuf>) {
-        let mut by_folder: HashMap<PathBuf, Vec<PathBuf>> = HashMap::new();
-        for path in written {
-            if let Some(folder) = path.parent().filter(|folder| !folders.contains_key(*folder)) {
-                by_folder.entry(folder.into()).or_default().push(path);
-            }
-        }
-        for (folder, files) in by_folder {
-            if files.len() > FEW || !files.iter().all(|file| self.look_at(file)) {
-                folders.entry(folder).or_default();
-            }
-        }
-    }
-
-    /// Brings one known entry up to date. False when it is not known or not there.
-    fn look_at(&self, path: &Path) -> bool {
-        let Some(entry) = look_at(&self.drive.root.join(path)) else { return false };
-        let names = read(&self.drive.names);
-        let known = names.find(path).filter(|id| names.block.exact(*id) == entry.name);
-        let Some(id) = known.filter(|id| names.same_kind(*id, entry.flags)) else { return false };
-        let same = names.is_same(id, &entry);
-        drop(names);
-        if !same {
-            // Only this thread changes the names, so the number still means the same entry.
-            write(&self.drive.names).update(id, &entry);
-        }
-        true
-    }
-
-    /// Refreshes `folder`, or the closest folder above it that is in the index and on the disk.
-    /// A closed folder is left alone: its parent tells whether it is still closed.
-    fn refresh_nearest(&self, folder: &Path, everything: bool) {
-        for path in folder.ancestors() {
-            let names = read(&self.drive.names);
-            let id = names.find(path).filter(|id| names.flags[*id as usize] & CLOSED == 0);
-            drop(names);
-            if let Some(id) = id
-                && self.refresh(id, self.drive.root.join(path), everything && path == folder) != Err(ListError::Missing)
-            {
-                return;
-            }
-        }
-    }
-
-    /// Another folder may now have this name, so what we know about its inside is worth nothing.
-    /// The refresh of its parent finds it again and reads it completely.
-    fn forget(&self, path: &Path) {
-        let names = read(&self.drive.names);
-        let id = names.find(path).filter(|id| *id != ROOT && names.is_folder(*id));
-        drop(names);
-        if let Some(id) = id {
-            let mut names = write(&self.drive.names);
-            let parent = names.parents[id as usize];
-            names.remove(parent, &[id]);
-        }
-    }
-
-    /// Renames a known folder in place, which saves reading it again. False when it is not one.
-    fn rename_folder(&self, old: &Path, new: &Path) -> bool {
-        let names = read(&self.drive.names);
-        let Some(id) = names.find(old).filter(|id| names.is_folder(*id) && old.parent() == new.parent()) else {
-            return false;
-        };
-        let same = names.find(new) == Some(id);
-        drop(names);
-        if !same {
-            self.forget(new);
-        }
-        if let Some(name) = new.file_name() {
-            write(&self.drive.names).rename_folder(id, name);
-        }
-        true
-    }
-
-    /// Windows may report the old short form of a name. Only those contain `~`.
-    fn long(&self, path: PathBuf) -> PathBuf {
-        if !path.as_os_str().as_encoded_bytes().contains(&b'~') {
-            return path;
-        }
-        // The item itself may be gone, but its folder usually is not.
-        let full = self.drive.root.join(&path);
-        let long = long_names(&full)
-            .or_else(|| Some(long_names(full.parent()?)?.join(full.file_name()?)))
-            .and_then(|long| Some(long.strip_prefix(&self.drive.root).ok()?.to_path_buf()));
-        long.unwrap_or(path)
-    }
-
     fn pack(&self) {
         let names = read(&self.drive.names);
         if names.removed > MANY_REMOVED + names.count() / 4 {
@@ -371,36 +242,4 @@ impl Worker<'_> {
             *write(&self.drive.names) = packed;
         }
     }
-}
-
-/// Folders to look at again, and for each whether to go into the folders it already has.
-/// In order, so a folder comes before those inside it.
-type Folders = BTreeMap<PathBuf, bool>;
-
-fn add_parent(folders: &mut Folders, path: &Path) {
-    if let Some(parent) = path.parent() {
-        folders.entry(parent.into()).or_default();
-    }
-}
-
-/// Changes seen inside a folder before it was renamed now belong to its new name.
-/// The old names stay too: they cost little, and another folder may have the old name by now.
-fn move_below(folders: &mut Folders, old: &Path, new: &Path) {
-    let moved: Vec<(PathBuf, bool)> =
-        folders.iter().filter_map(|(folder, everything)| Some((moved(folder, old, new)?, *everything))).collect();
-    for (folder, everything) in moved {
-        *folders.entry(folder).or_default() |= everything;
-    }
-}
-
-/// `path` with `new` in place of `old`, or `None` when it is somewhere else.
-/// Windows reports the capitals that a program used, so they are not compared.
-fn moved(path: &Path, old: &Path, new: &Path) -> Option<PathBuf> {
-    let small = |name: &OsStr| -> String { name.to_string_lossy().chars().map(small_letter).collect() };
-    let mut names = path.iter();
-    old.iter().all(|name| names.next().is_some_and(|other| small(other) == small(name))).then(|| {
-        let mut moved = new.to_path_buf();
-        moved.extend(names);
-        moved
-    })
 }

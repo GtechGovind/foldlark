@@ -12,7 +12,7 @@ Must never use: everything else.
   background mode, so everything else goes first, and they end with the scan.
 - `names/block.rs`: all names in one block, in small letters, with one bit per byte for capitals.
 - `names/mod.rs`: size, date and parent of each entry in lists side by side. Add, remove, rename.
-- `drive/watch.rs` and `drive/follow.rs`: hear about changes, collect them for half a second (ten while nobody
+- `drive/watch.rs`, `drive/follow.rs` and `drive/changes.rs`: hear about changes, collect them for half a second (ten or more while nobody
   searches), then look again: at the file alone when it was only written to, else at its folder. After too many
   changes the drive is read again, but for at most a tenth of the time.
 - `names/snapshot.rs`: the saved copy for the next start, with a version and a checksum. Written after the first scan,

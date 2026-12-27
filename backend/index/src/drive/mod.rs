@@ -1,5 +1,6 @@
 //! One drive or folder tree that is kept in the index.
 
+mod changes;
 pub(crate) mod follow;
 pub(crate) mod list;
 pub(crate) mod refresh;
