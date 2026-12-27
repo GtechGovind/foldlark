@@ -106,6 +106,7 @@ actions! {
     // Selecting.
     SelectAll         "action.select_all"          Files ctrl("a"), [];
     InvertSelection   "action.invert_selection"    Files ctrl_shift("a"), [];
+    SelectMatching    "action.select_matching"     Files ctrl_shift("l"), [];
     ClearSelection    "action.clear_selection"     Files key("escape"), [];
 
     // The selected items.
@@ -136,6 +137,10 @@ actions! {
     NewFile           "action.new_file"            Files None, [Folder];
     RestoreFromBin    "action.restore_from_bin"    Files None, [Selection, RecycleBin];
     EmptyRecycleBin   "action.empty_recycle_bin"   Window None, [];
+
+    // Collecting from many folders.
+    PutOnShelf        "action.put_on_shelf"        Files ctrl_shift("b"), [Selection, Folder];
+    ShowShelf         "action.show_shelf"          Window ctrl("b"), [];
 
     // Undo.
     Undo              "action.undo"                Files ctrl("z"), [Undo];

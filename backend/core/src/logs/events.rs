@@ -13,6 +13,7 @@ pub const APP_STOP: &str = "app.stop";
 pub const APP: &str = "app";
 pub const A11Y_CHECK: &str = "a11y.check";
 pub const ACTION_RUN: &str = "action.run";
+pub const BASKET_CHANGE: &str = "basket.change";
 pub const CHECKSUM_RUN: &str = "checksum.run";
 pub const DRAG_DROP: &str = "drag.drop";
 pub const DRIVES_LIST: &str = "drives.list";

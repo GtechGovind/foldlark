@@ -9,6 +9,7 @@ mod facts;
 mod filter;
 mod input;
 mod lines;
+mod pick;
 mod rows;
 mod scroll;
 mod settings;
@@ -42,6 +43,7 @@ pub mod words;
 pub use cut::set_cut;
 pub use draw::icons::{file_icon, kind_icon};
 pub use facts::{FolderFacts, ShownAs};
+pub use input::drag::drag_files;
 
 use backend_core::{
     items::{ItemKind, ItemPath, Jump, SavedSelection, Selection},
@@ -58,7 +60,7 @@ use crate::{
     app::{Backend, Command, Run},
     files::{
         draw::header::Columns, draw::pictures::Pictures, draw::states::State, filter::FilterBar, input::mouse::Pointer,
-        input::rename::Renaming, settings::Chosen, sizes::TEXT_LINE,
+        input::rename::Renaming, pick::PickBar, settings::Chosen, sizes::TEXT_LINE,
     },
     ui::theme::sizes,
 };
@@ -122,6 +124,7 @@ pub struct FolderView {
 
     pictures: Pictures,
     filter: Option<FilterBar>,
+    pick: Option<PickBar>,
     renaming: Option<Renaming>,
     pointer: Pointer,
     _release: Subscription,
@@ -170,6 +173,7 @@ impl FolderView {
             clock_offset: engine.files.clock_offset(),
             pictures: Pictures::default(),
             filter: None,
+            pick: None,
             renaming: None,
             pointer: Pointer::default(),
             _release: cx.on_release(|this, cx| this.pictures.clear(None, cx)),
@@ -185,6 +189,7 @@ impl FolderView {
         self.awaited = None;
         self.look.filter.clear();
         self.filter = None;
+        self.pick = None;
         self.renaming = None;
         self.pointer = Pointer::default();
         self.load(window, cx);
@@ -288,6 +293,7 @@ impl Render for FolderView {
             .text_size(px(self.text))
             .line_height(relative(TEXT_LINE))
             .children(self.filter.as_ref().map(|bar| self.filter_bar(bar, cx)))
+            .children(self.pick.as_ref().map(|bar| self.pick_bar(bar, cx)))
             .children(self.has_header().then(|| self.header(cx)))
             .child(self.list(window, cx))
             .children(self.slow_note(cx))

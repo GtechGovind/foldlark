@@ -90,5 +90,7 @@
   "menus.move_down": "Move down",
   "menus.drop.copy": "Copy here",
   "menus.drop.move": "Move here",
-  "menus.drop.cancel": "Cancel"
+  "menus.drop.cancel": "Cancel",
+  "menus.put_on_shelf": "Put on the shelf",
+  "menus.select_matching": "Select by name, type or date"
 }

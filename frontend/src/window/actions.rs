@@ -129,6 +129,7 @@ impl MainWindow {
             OpenRecycleBin => self.go_to(Step::To(Place::RecycleBin), window, cx),
             EditAddress => self.edit_address(window, cx),
             ShowUndoHistory => self.transfers.update(cx, |transfers, cx| transfers.show_history(window, cx)),
+            ShowShelf => self.toggle_shelf(window, cx),
             _ => return false,
         }
         true
@@ -164,7 +165,7 @@ impl MainWindow {
                     self.pin(&item, window, cx);
                 }
             }
-            (Cut | Copy, _) => self.put_on_clipboard(id == Cut, window, cx),
+            (Cut | Copy, _) => self.put_on_clipboard(items(self, cx), id == Cut, window, cx),
             (CopyPath, _) => menus::copy_paths(&items(self, cx), cx),
             (CopyName | CopyPathQuoted | CopyPathRelative | CopyPathNetwork | CopyPathLinux | CopyPathWeb, _) => {
                 if let Some(style) = menus::path_style(id) {
@@ -192,6 +193,7 @@ impl MainWindow {
                 let page = cx.new(|cx| tools::Checksums::new(items, run, window, cx));
                 self.show_tool(Tool::Checksums(page), window, cx);
             }
+            (PutOnShelf, _) => self.put_on_shelf(items(self, cx), cx),
             (CopyToOtherPane | MoveToOtherPane, _) => self.send_across(id == MoveToOtherPane, window, cx),
             _ => return false,
         }

@@ -19,7 +19,7 @@ use crate::files::{
     FolderView, draw::icons::kind_icon, draw::states::State, input::right_drag::RightDrag, words::Kind,
 };
 use crate::{
-    app::{Backend, Command, FileWork},
+    app::{Backend, Command, FileWork, Run},
     ui::{
         text::{number, t, t_with},
         theme::{colors, shadow},
@@ -67,6 +67,32 @@ pub struct Over {
     picture: Option<Arc<RenderImage>>,
 }
 
+/// Hands files to Windows until the user lets go.
+pub fn drag_files(files: Vec<ItemPath>, run: Run, window: &Window, cx: &mut App) {
+    let shell = Backend::engine(cx).shell;
+    // Not inside an event: Windows runs its own loop here, and the window has to keep drawing.
+    let drag = window.spawn(cx, async move |cx| {
+        if cx.update(|_, cx| cx.set_global(OwnDrag)).is_err() {
+            return;
+        }
+        let dragged = drag_with_windows(shell, &files);
+        // Also when the window is closed by now, or files of other apps would count as ours and be moved.
+        (**cx).update(|cx| {
+            if cx.has_global::<OwnDrag>() {
+                cx.remove_global::<OwnDrag>();
+            }
+        });
+        if dragged == Dragged::WantsMove {
+            // To the Recycle Bin, in case the other app's copy is not complete after all. A closed window has
+            // nobody to ask, and then the files stay.
+            let _ = cx.update(|window, cx| {
+                run(Command::Work(FileWork::Delete { items: files, forever: false }), window, cx);
+            });
+        }
+    });
+    drag.detach();
+}
+
 impl FolderView {
     /// Hands the selected files to Windows until the user lets go.
     pub(in crate::files) fn drag_out(&mut self, window: &Window, cx: &mut Context<Self>) {
@@ -74,29 +100,14 @@ impl FolderView {
         if files.is_empty() || !matches!(self.place, Place::Folder(_)) {
             return;
         }
-        let shell = Backend::engine(cx).shell;
-        // Not inside an event: Windows runs its own loop here, and the window has to keep drawing.
-        cx.spawn_in(window, async move |this, cx| {
-            let set = cx.update(|_, cx| cx.set_global(OwnDrag));
-            if set.is_err() {
-                return;
-            }
-            let dragged = drag_with_windows(shell, &files);
-            // Also when the pane is closed by now, or files of other apps would count as ours and be moved.
-            (**cx).update(|cx| {
-                if cx.has_global::<OwnDrag>() {
-                    cx.remove_global::<OwnDrag>();
-                }
-            });
-            // The pane may have closed during the drag.
-            let _ = this.update_in(cx, |this, window, cx| {
-                if dragged == Dragged::WantsMove {
-                    // To the Recycle Bin, in case the other app's copy is not complete after all.
-                    this.ask(Command::Work(FileWork::Delete { items: files, forever: false }), window, cx);
-                }
-            });
-        })
-        .detach();
+        drag_files(files, self.run.clone(), window, cx);
+    }
+
+    /// Files are held over something that lies on this pane.
+    pub fn files_elsewhere(&mut self, cx: &mut Context<Self>) {
+        if self.pointer.over.take().is_some() {
+            cx.notify();
+        }
     }
 
     pub(in crate::files) fn files_over(

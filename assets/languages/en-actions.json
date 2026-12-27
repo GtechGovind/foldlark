@@ -69,5 +69,8 @@
   "action.show_details": "Show or hide details",
   "action.open_terminal": "Open terminal here",
   "action.open_terminal_as_admin": "Open terminal here as administrator",
-  "action.show_help": "Keyboard shortcuts"
+  "action.show_help": "Keyboard shortcuts",
+  "action.select_matching": "Select by name, type or date",
+  "action.put_on_shelf": "Put on the shelf",
+  "action.show_shelf": "Show the shelf"
 }

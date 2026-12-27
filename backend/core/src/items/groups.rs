@@ -41,6 +41,11 @@ impl Today {
         Self { day: day_of(now, offset), offset }
     }
 
+    /// Whether `date` is one of the last `days`, today with them. A date in the future is too.
+    pub fn is_within(&self, days: i64, date: Option<SystemTime>) -> bool {
+        date.is_some_and(|date| day_of(date, self.offset) > self.day - days)
+    }
+
     /// The age of something changed at `date`. A date in the future counts as today.
     pub fn age(&self, date: Option<SystemTime>) -> Age {
         let Some(date) = date else { return Age::Unknown };

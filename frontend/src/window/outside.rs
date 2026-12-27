@@ -79,8 +79,13 @@ impl MainWindow {
         self.tell_failures(shown, not_opened, window, cx);
     }
 
-    pub(super) fn put_on_clipboard(&mut self, cut: bool, window: &mut Window, cx: &mut Context<Self>) {
-        let files = self.selected(cx);
+    pub(super) fn put_on_clipboard(
+        &mut self,
+        files: Vec<ItemPath>,
+        cut: bool,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
         if Backend::engine(cx).shell.put_on_clipboard(&files, cut).is_err() {
             return self.tell("window.clipboard_failed", window, cx);
         }

@@ -61,6 +61,7 @@ fn empty_space(folder: &ItemPath, now: &Situation, shown: Shown) -> Menu {
         vec![
             Row::sub("sort", "menus.sort", sort_menu(shown)),
             Row::sub("grid", "menus.view", view_menu(shown)),
+            Row::action(ActionId::SelectMatching, "check", "menus.select_matching", now),
             Row::action(ActionId::ShowHidden, "eye", "menus.show_hidden", now).checked(shown.hidden),
             Row::action(ActionId::Refresh, "refresh", "menus.refresh", now),
         ],
@@ -92,7 +93,8 @@ fn in_folder(folder: &ItemPath, items: &[ItemPath], now: &Situation, kind: Optio
     };
     let copy_path = Row::action(ActionId::CopyPath, "link", "menus.copy_path", now);
     let checksums = Row::action(ActionId::Checksums, "shield", "menus.checksums", now);
-    let more = [verbs(items, kind), vec![copy_path, selected_as(now), checksums]].concat();
+    let shelf = Row::action(ActionId::PutOnShelf, "shelf", "menus.put_on_shelf", now);
+    let more = [verbs(items, kind), vec![copy_path, selected_as(now), shelf, checksums]].concat();
     // In a selected folder, otherwise in the open one like the shortcut.
     let terminal = match items {
         [inner] if is_folder(items, kind) => terminals(inner, None),

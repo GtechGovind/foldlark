@@ -74,6 +74,17 @@ impl Selection {
         self.finish(job);
     }
 
+    /// Selects these items too. The first one gets the keyboard.
+    pub fn add(&mut self, items: impl IntoIterator<Item = usize>) {
+        let job = Job::start(events::SELECTION_CHANGE);
+        let mut items = items.into_iter().peekable();
+        if let Some(&first) = items.peek() {
+            self.start_at(first);
+        }
+        items.for_each(|item| self.mark(item));
+        self.finish(job);
+    }
+
     /// Selects nothing. The focus stays.
     pub fn clear(&mut self) {
         let job = Job::start(events::SELECTION_CHANGE);

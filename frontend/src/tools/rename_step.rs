@@ -7,9 +7,9 @@ use gpui_component::input::{InputEvent, InputState};
 use super::BatchRename;
 use crate::ui::text::t;
 
-/// The kinds of steps, in the order of the menu: icon, name and what a new one does.
 type NewStep = fn() -> RenameStep;
 
+/// The kinds of steps, in the order of the menu: icon, name and what a new one does.
 pub(super) const KINDS: [(&str, &str, NewStep); 6] = [
     ("replace", "tools.rename.replace", || RenameStep::Replace {
         find: String::new(),

@@ -162,6 +162,7 @@ impl FolderView {
         }
         self.find_awaited(window, cx);
         self.selection_changed(cx);
+        self.pick_again(cx);
     }
 
     /// Freeing 100,000 names takes longer than a frame may, so another thread does it.

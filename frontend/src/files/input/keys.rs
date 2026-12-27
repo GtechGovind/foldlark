@@ -33,6 +33,7 @@ impl FolderView {
             }
             ActionId::Refresh => self.refresh(window, cx),
             ActionId::SelectAll => self.selection.all(&self.rows.visible),
+            ActionId::SelectMatching => self.open_pick(window, cx),
             ActionId::InvertSelection => self.selection.invert(&self.rows.visible),
             ActionId::ClearSelection => self.selection.clear(),
             ActionId::Rename => {

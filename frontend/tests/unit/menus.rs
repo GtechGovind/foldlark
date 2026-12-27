@@ -181,8 +181,8 @@ fn a_folder_opens_in_a_tab_and_not_with_an_app(cx: &mut TestAppContext) {
 fn the_keyboard_skips_blocked_rows_and_escape_gives_focus_back(cx: &mut TestAppContext) {
     let mut test = Test::new(cx);
     test.show(Vec::new(), folder_with(0), point(px(40.), px(40.)));
-    // New folder, New file, then past Paste and Undo to Sort, View and Show hidden files.
-    test.cx.simulate_keystrokes("down down down down down enter");
+    // New folder, New file, then past Paste and Undo to Sort, View, Select and Show hidden files.
+    test.cx.simulate_keystrokes("down down down down down down enter");
     test.cx.run_until_parked();
     assert!(matches!(test.asked.borrow()[..], [Command::Action(ActionId::ShowHidden)]));
 

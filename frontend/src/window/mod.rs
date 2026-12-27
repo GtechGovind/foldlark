@@ -13,6 +13,8 @@ mod outside;
 mod pane;
 mod remember;
 mod sheets;
+mod shelf;
+mod shelf_draw;
 mod sidebar;
 mod spring;
 mod stack;
@@ -98,6 +100,7 @@ pub struct MainWindow {
     /// Opens what files are held over.
     spring: spring::Spring,
     tool: Option<tool::OpenTool>,
+    shelf: shelf::Shelf,
     _remembered: [Subscription; 2],
     _subscriptions: Vec<Subscription>,
 }
@@ -136,9 +139,11 @@ impl MainWindow {
                 cx.observe(&transfers, |_, _, cx| cx.notify()),
                 cx.subscribe(&preview, Self::preview_beside),
                 cx.subscribe_in(&transfers, window, Self::work_ended),
-                cx.observe_window_activation(window, |_, window, cx| {
+                cx.observe_window_activation(window, |this, window, cx| {
                     if window.is_window_active() {
                         opening::came_to_front(window, cx);
+                        // Other apps may have moved something meanwhile.
+                        this.check_shelf(cx);
                         // Another app may have put something else on the clipboard.
                         if !Backend::engine(cx).shell.can_paste() {
                             crate::files::set_cut(Vec::new(), cx);
@@ -159,6 +164,7 @@ impl MainWindow {
             details: details::Details::default(),
             spring: spring::Spring::default(),
             tool: None,
+            shelf: shelf::Shelf::new(cx),
             preview,
             run,
         };
@@ -214,6 +220,12 @@ impl MainWindow {
             }
             _ => {}
         }
+        if let Task::Move { items, .. } = &ended.task
+            && ended.all_done
+        {
+            self.take_off_shelf(items, window, cx);
+        }
+        self.check_shelf(cx);
         // Windows does not tell when something in the Recycle Bin changes.
         let bins: Vec<_> = self
             .panes
@@ -296,6 +308,7 @@ impl Render for MainWindow {
             let card = self.transfers.read(cx).card(cx);
             side.left(px(12.)).bottom(px(14.)).child(self.sidebar(card, cx))
         };
+        let shelf = self.shelf(window, cx);
         let (this, files, colors) = (cx.entity(), cx.entity(), colors(cx));
         div()
             .track_focus(&self.focus)
@@ -315,6 +328,7 @@ impl Render for MainWindow {
             // Below the title bar, so that popups of the stack do not lie under it.
             .child(div().absolute().top(px(TOP)).left_0().right_0().bottom_0().child(side).child(stack))
             .children(layout.is_small.then(|| self.transfers.read(cx).floating_card(cx)).flatten())
+            .children(shelf)
             .child(self.transfers.clone())
             .child(self.preview.clone())
             .child(self.palette.clone())

@@ -35,6 +35,10 @@ pub(super) struct Spring {
     held: Option<(Spot, Task<()>)>,
     opened_at: Option<Point<Pixels>>,
     before: Option<Before>,
+    /// Files are held over the window.
+    pub(super) has_files: bool,
+    /// They are over the shelf in the event that is going on.
+    pub(super) is_over_shelf: bool,
 }
 
 /// How the window was before the first thing opened.
@@ -73,6 +77,11 @@ impl MainWindow {
         cx: &mut Context<Self>,
     ) {
         self.spring.seen = None;
+        self.spring.is_over_shelf = false;
+        if !self.spring.has_files {
+            self.spring.has_files = true;
+            cx.notify();
+        }
         let at = event.event.position;
         cx.defer_in(window, move |this, window, cx| this.hold(at, window, cx));
     }
@@ -82,17 +91,28 @@ impl MainWindow {
         let dropped = this.clone();
         window.on_mouse_event(move |_: &MouseUpEvent, phase, _, cx| {
             if phase.capture() {
-                dropped.update(cx, |this, _| this.spring = Spring::default());
+                dropped.update(cx, |this, cx| {
+                    if std::mem::take(&mut this.spring).has_files {
+                        cx.notify();
+                    }
+                });
             }
         });
         window.on_mouse_event(move |event: &FileDropEvent, phase, window, cx| {
             if phase.capture() && matches!(event, FileDropEvent::Exited) {
-                this.update(cx, |this, cx| this.spring_back(window, cx));
+                this.update(cx, |this, cx| {
+                    this.spring_back(window, cx);
+                    cx.notify();
+                });
             }
         });
     }
 
     fn hold(&mut self, at: Point<Pixels>, window: &Window, cx: &mut Context<Self>) {
+        if self.spring.is_over_shelf {
+            self.files_over_shelf(cx);
+            self.spring.seen = None;
+        }
         let is_still = |opened: Point<Pixels>| (at.x - opened.x).abs() < MOVED && (at.y - opened.y).abs() < MOVED;
         if self.spring.opened_at.is_some_and(is_still) {
             return;
