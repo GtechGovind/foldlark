@@ -4,21 +4,14 @@
 //! then follows every change. Searches only read, so they never wait for the disk.
 
 mod drive;
-mod follow;
-mod list;
 mod live;
-mod name_block;
 mod names;
-mod refresh;
-mod search;
-mod snapshot;
 #[cfg(test)]
 #[path = "../tests/unit/lib/speed.rs"]
 mod speed;
 #[cfg(test)]
 #[path = "../tests/unit/lib.rs"]
 mod tests;
-mod watch;
 
 use std::{
     fs, io,
@@ -34,11 +27,11 @@ use std::{
 use backend_core::search::Words;
 use rayon::{ThreadPool, ThreadPoolBuilder};
 
-use crate::{drive::Drive, names::Names, watch::Signal};
+use crate::{drive::Drive, drive::watch::Signal, names::Names};
 
-pub use list::ListError;
+pub use drive::list::ListError;
 pub use live::search_folder;
-pub use search::{Found, Results, Scope};
+pub use names::search::{Found, Results, Scope};
 
 /// Why the index could not start.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -89,7 +82,7 @@ pub struct Index {
     // Drives are never taken out, so their place in the list can be used as a number.
     drives: RwLock<Vec<Arc<Drive>>>,
     threads: Mutex<Vec<Option<JoinHandle<()>>>>,
-    previous: search::Previous,
+    previous: names::search::Previous,
 }
 
 impl Index {
@@ -104,7 +97,7 @@ impl Index {
             pool: Arc::new(pool.map_err(|_| IndexError::NoThread)?),
             drives: RwLock::default(),
             threads: Mutex::default(),
-            previous: search::Previous::default(),
+            previous: names::search::Previous::default(),
         })
     }
 
@@ -134,7 +127,7 @@ impl Index {
         let (worker, folder, pool) = (drive.clone(), self.folder.clone(), self.pool.clone());
         let thread = thread::Builder::new()
             .name("index-drive".into())
-            .spawn(move || follow::follow(&worker, &folder, &pool, &messages))?;
+            .spawn(move || drive::follow::follow(&worker, &folder, &pool, &messages))?;
         match known {
             Some(at) => (drives[at], threads[at]) = (drive, Some(thread)),
             None => {
@@ -167,15 +160,15 @@ impl Index {
         stopped: &(dyn Fn() -> bool + Sync),
     ) -> Option<Results> {
         let drives = read(&self.drives).clone();
-        search::search(&drives, &self.previous, words, scope, limit, stopped)
+        names::search::search(&drives, &self.previous, words, scope, limit, stopped)
     }
 
     /// Says that something at `path` turned out to be different, such as a result that no longer exists.
     pub fn check(&self, path: &Path) {
         for drive in read(&self.drives).iter() {
             if let Ok(below) = path.strip_prefix(&drive.root) {
-                let change = watch::Change::Touched(below.into());
-                drive.send(drive::Message::Heard(watch::Heard::Changes(vec![change])));
+                let change = drive::watch::Change::Touched(below.into());
+                drive.send(drive::Message::Heard(drive::watch::Heard::Changes(vec![change])));
             }
         }
     }

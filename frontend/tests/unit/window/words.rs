@@ -36,18 +36,21 @@ fn every_reason_has_words() {
 /// Looks through the source, because a missing key would only show when its screen is open.
 #[test]
 fn every_text_of_these_folders_is_in_the_language_file() {
+    let src = Path::new(env!("CARGO_MANIFEST_DIR")).join("src");
+    let mut left: Vec<_> = ["window", "app", "ui"].map(|folder| src.join(folder)).into();
     let mut found = 0;
-    for folder in ["window", "app", "ui"] {
-        let folder = Path::new(env!("CARGO_MANIFEST_DIR")).join("src").join(folder);
-        for file in std::fs::read_dir(folder).unwrap() {
-            let text = std::fs::read_to_string(file.unwrap().path()).unwrap();
-            for key in text.split('"').filter(|part| {
-                part.strip_prefix("window.").is_some_and(|rest| !rest.is_empty()) && !part.contains(char::is_whitespace)
-            }) {
-                let key: &'static str = key.to_string().leak();
-                assert_ne!(t(key), key, "{key} has no text");
-                found += 1;
-            }
+    while let Some(path) = left.pop() {
+        if path.is_dir() {
+            left.extend(std::fs::read_dir(path).unwrap().map(|entry| entry.unwrap().path()));
+            continue;
+        }
+        let text = std::fs::read_to_string(path).unwrap();
+        for key in text.split('"').filter(|part| {
+            part.strip_prefix("window.").is_some_and(|rest| !rest.is_empty()) && !part.contains(char::is_whitespace)
+        }) {
+            let key: &'static str = key.to_string().leak();
+            assert_ne!(t(key), key, "{key} has no text");
+            found += 1;
         }
     }
     assert!(found > 50);

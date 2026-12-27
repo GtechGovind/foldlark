@@ -73,7 +73,7 @@ fn a_pane_that_closes_during_a_drag_forgets_the_drag(cx: &mut TestAppContext) {
     });
     drop(other);
     test.cx.run_until_parked();
-    assert!(!test.cx.update(|_, cx| drag::is_own_drag(cx)));
+    assert!(!test.cx.update(|_, cx| input::drag::is_own_drag(cx)));
 }
 
 #[gpui::test]
@@ -86,7 +86,7 @@ fn a_right_drag_let_go_outside_the_window_ends(cx: &mut TestAppContext) {
     assert!(test.view.read_with(test.cx, |view, _| view.pointer.over.is_some()));
     test.cx.simulate_mouse_move(from, None, Modifiers::default());
     assert!(test.view.read_with(test.cx, |view, _| view.pointer.over.is_none()));
-    assert!(!test.cx.update(|_, cx| cx.has_global::<right_drag::RightDrag>()));
+    assert!(!test.cx.update(|_, cx| cx.has_global::<input::right_drag::RightDrag>()));
 }
 
 #[gpui::test]

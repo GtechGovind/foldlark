@@ -9,7 +9,7 @@ use backend_core::{
 use backend_engine::files::{FolderEvent, Rows};
 use gpui::{AppContext, Context, Task, Window};
 
-use super::{FolderView, states::State};
+use super::{FolderView, draw::states::State};
 use crate::app::Backend;
 
 /// A folder that answers sooner than this never shows "Loading".

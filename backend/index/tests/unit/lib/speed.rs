@@ -12,11 +12,11 @@ use backend_core::search::Words;
 
 use crate::{
     drive::Drive,
-    list::{Entry, FOLDER},
+    drive::list::{Entry, FOLDER},
+    drive::watch::Signal,
+    names::search::{Previous, Results, Scope, now, search},
+    names::snapshot,
     names::{Names, ROOT},
-    search::{Previous, Results, Scope, now, search},
-    snapshot,
-    watch::Signal,
 };
 
 const NAMES: usize = 5_000_000;

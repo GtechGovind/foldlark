@@ -1,21 +1,13 @@
 //! Shows one folder: rows or icons, selecting, dragging and renaming in place.
 //!
 //! The engine sends finished rows, and the view keeps the last ones. What the user does is
-//! spread over the files here: `keys` and `mouse` select, `drag` and `rename` ask for changes.
+//! spread over `input`, and `draw` puts it on screen.
 
-mod drag;
+mod draw;
 mod filter;
-mod header;
-mod items;
-mod keys;
+mod input;
 mod lines;
-mod mouse;
-mod pictures;
-mod rename;
-mod right_drag;
 mod rows;
-mod select_box;
-mod states;
 #[cfg(test)]
 #[path = "../../tests/unit/files.rs"]
 mod tests;
@@ -48,7 +40,10 @@ use gpui::{
 
 use crate::{
     app::{Backend, Command, Run},
-    files::{filter::FilterBar, header::Columns, mouse::Pointer, pictures::Pictures, rename::Renaming, states::State},
+    files::{
+        draw::header::Columns, draw::pictures::Pictures, draw::states::State, filter::FilterBar, input::mouse::Pointer,
+        input::rename::Renaming,
+    },
 };
 
 /// The smallest, usual and largest icons, in pixels.
@@ -281,7 +276,7 @@ impl Render for FolderView {
             .children(self.filter.as_ref().map(|bar| self.filter_bar(bar, cx)))
             .children(self.icons.is_none().then(|| self.header(cx)))
             .child(self.list(cx))
-            .children(self.not_watched.then(|| states::note(crate::ui::text::t("files.not_watched"), cx)))
+            .children(self.not_watched.then(|| draw::states::note(crate::ui::text::t("files.not_watched"), cx)))
             .children(self.drop_label(cx))
             .children(self.drop_menu())
             .on_key_down(cx.listener(Self::key_down))

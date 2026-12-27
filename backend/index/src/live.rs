@@ -11,8 +11,8 @@ use backend_core::{
 };
 
 use crate::{
-    list::{CLOSED, FOLDER, ListError, item, list_folder},
-    search::{Found, now},
+    drive::list::{CLOSED, FOLDER, ListError, item, list_folder},
+    names::search::{Found, now},
 };
 
 /// Results are sent at least this often while there are any.

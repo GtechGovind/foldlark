@@ -8,13 +8,9 @@ mod going;
 mod opening;
 mod outside;
 mod pane;
-mod place_menu;
-mod sections;
 mod sidebar;
-mod sidebar_rows;
 mod status_bar;
-mod tab_bar;
-mod tab_moves;
+mod tabs;
 #[cfg(test)]
 #[path = "../../tests/unit/window.rs"]
 mod tests;

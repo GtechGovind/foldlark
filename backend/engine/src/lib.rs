@@ -1,6 +1,6 @@
 //! The one door between the window and everything else.
 //!
-//! Each area is one field of [`Engine`] and one file here. Methods return at once,
+//! Each area is one field of [`Engine`] and one file or folder here. Methods return at once,
 //! and results arrive through the events of a [`Running`] job.
 
 pub mod drives;

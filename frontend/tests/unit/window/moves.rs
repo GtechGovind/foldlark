@@ -11,7 +11,7 @@ use gpui::{Entity, TestAppContext, VisualTestContext, point, px, size};
 
 use super::{
     MainWindow,
-    sections::Section,
+    sidebar::sections::Section,
     tests::{messages, place, run, spoken, start, until, windows},
 };
 use crate::app::Command;

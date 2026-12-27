@@ -20,7 +20,7 @@ use gpui_component::WindowExt;
 
 use super::{
     MainWindow,
-    sections::{Section, Sections},
+    sidebar::sections::{Section, Sections},
     tests::{go, messages, place, run, spoken, start, until},
 };
 use crate::app::{Backend, Command};

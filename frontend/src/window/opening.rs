@@ -11,7 +11,7 @@ use gpui::{
 };
 use gpui_component::{Root, TitleBar};
 
-use super::{MainWindow, going::Missing, sections::Sections};
+use super::{MainWindow, going::Missing, sidebar::sections::Sections};
 use crate::app::Backend;
 use backend_core::items::ItemPath;
 

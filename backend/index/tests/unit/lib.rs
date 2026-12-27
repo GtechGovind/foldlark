@@ -13,12 +13,12 @@ use backend_core::search::Words;
 use crate::{
     Index,
     drive::Message,
-    list::{CLOSED, FOLDER, ListError, list_folder},
+    drive::list::{CLOSED, FOLDER, ListError, list_folder},
+    drive::refresh::Refresh,
+    drive::watch::Heard,
     live::search_folder,
+    names::snapshot::{self, SnapshotError},
     names::{Names, ROOT},
-    refresh::Refresh,
-    snapshot::{self, SnapshotError},
-    watch::Heard,
 };
 
 /// A new folder that is removed when the test ends.
