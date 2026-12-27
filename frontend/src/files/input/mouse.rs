@@ -78,8 +78,10 @@ impl FolderView {
     }
 
     pub(in crate::files) fn mouse_down(&mut self, event: &MouseDownEvent, window: &mut Window, cx: &mut Context<Self>) {
-        if !matches!(event.button, MouseButton::Left | MouseButton::Right) {
-            return;
+        match event.button {
+            MouseButton::Left | MouseButton::Right => {}
+            MouseButton::Middle => return self.open_aside(event.position, window, cx),
+            MouseButton::Navigate(_) => return,
         }
         self.end_rename(window, cx);
         self.focus(window, cx);
@@ -127,6 +129,17 @@ impl FolderView {
             self.selection_changed(cx);
         }
         self.pointer.press = Some(press);
+    }
+
+    /// A folder under the wheel opens in a tab or window of its own.
+    fn open_aside(&self, at: Point<Pixels>, window: &Window, cx: &mut Context<Self>) {
+        let item = self.row_at(at).map(|(row, _)| self.rows.visible[row]);
+        if let Some(item) = item.filter(|&item| self.is_folder(item))
+            && matches!(self.place, Place::Folder(_))
+            && let Some(folder) = self.path(item)
+        {
+            self.ask(Command::GoAside(Place::Folder(folder)), window, cx);
+        }
     }
 
     fn click(&mut self, row: usize, keys: Modifiers) {
