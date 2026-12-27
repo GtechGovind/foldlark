@@ -9,7 +9,7 @@ use backend_system::shell::{
     ShellError, pass_on,
     program::{self, installed_program},
     registry::Key,
-    takeover,
+    takeover, terminal_path,
 };
 
 pub use backend_system::shell::{explorer_words, takeover::Takeover, trim_memory};
@@ -98,6 +98,9 @@ fn is_used(root: &Key, program: &Path) -> Result<bool, ShellError> {
 fn uninstall_unused(root: &Key, program: &Path) -> Result<(), ShellError> {
     if !is_used(root, program)? {
         program::uninstall(program);
+        if let Some(folder) = program.parent().filter(|_| !program.exists()) {
+            terminal_path::remove(root, folder)?;
+        }
     }
     Ok(())
 }

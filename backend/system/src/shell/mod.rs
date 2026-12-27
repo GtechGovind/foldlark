@@ -17,6 +17,7 @@ pub mod program;
 pub mod registry;
 pub mod takeover;
 mod terminal;
+pub mod terminal_path;
 mod user;
 
 pub use apps::{App, apps_for, choose_app, open_with};

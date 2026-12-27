@@ -6,8 +6,8 @@ use windows::{
     Win32::{
         Foundation::{ERROR_FILE_NOT_FOUND, WIN32_ERROR},
         System::Registry::{
-            HKEY, HKEY_CURRENT_USER, KEY_READ, KEY_WRITE, REG_OPTION_NON_VOLATILE, REG_SAM_FLAGS, REG_SZ,
-            REG_VALUE_TYPE, RegCloseKey, RegCreateKeyExW, RegDeleteKeyW, RegDeleteTreeW, RegDeleteValueW,
+            HKEY, HKEY_CURRENT_USER, KEY_READ, KEY_WRITE, REG_EXPAND_SZ, REG_OPTION_NON_VOLATILE, REG_SAM_FLAGS,
+            REG_SZ, REG_VALUE_TYPE, RegCloseKey, RegCreateKeyExW, RegDeleteKeyW, RegDeleteTreeW, RegDeleteValueW,
             RegOpenKeyExW, RegQueryInfoKeyW, RegQueryValueExW, RegSetValueExW,
         },
     },
@@ -20,13 +20,32 @@ pub struct Key(HKEY);
 /// A value with its type, kept exactly as Windows stores it.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Value {
-    kind: REG_VALUE_TYPE,
-    data: Vec<u8>,
+    pub(super) kind: REG_VALUE_TYPE,
+    pub(super) data: Vec<u8>,
 }
 
 impl Value {
     pub fn text(text: &str) -> Self {
         Self { kind: REG_SZ, data: text.encode_utf16().chain([0]).flat_map(u16::to_le_bytes).collect() }
+    }
+
+    /// Text in which Windows fills in names such as `%USERPROFILE%`.
+    pub fn expandable(text: &str) -> Self {
+        Self { kind: REG_EXPAND_SZ, ..Self::text(text) }
+    }
+
+    /// The same kind of text with other words.
+    pub fn with_text(&self, text: &str) -> Self {
+        Self { kind: self.kind, ..Self::text(text) }
+    }
+
+    /// `None` when it is a number or damaged. Names such as `%USERPROFILE%` stay as they are.
+    pub fn as_text(&self) -> Option<String> {
+        if ![REG_SZ, REG_EXPAND_SZ].contains(&self.kind) {
+            return None;
+        }
+        let units: Vec<u16> = self.data.chunks_exact(2).map(|unit| u16::from_le_bytes([unit[0], unit[1]])).collect();
+        String::from_utf16(units.split(|unit| *unit == 0).next()?).ok()
     }
 }
 
