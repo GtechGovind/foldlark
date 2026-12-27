@@ -50,6 +50,7 @@ impl MainWindow {
             Command::Unpin(item) => self.unpin(&item, window, cx),
             Command::ShowMenu(position) => self.show_menu(position, window, cx),
             Command::EditSettingsFile => self.edit_settings(window, cx),
+            Command::QuitFully => cx.quit(),
             Command::Tell(key) => self.tell(key, window, cx),
         }
     }
