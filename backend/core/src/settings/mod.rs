@@ -86,6 +86,8 @@ pub struct Settings {
     pub swipe_distance: u16,
     pub backspace: Backspace,
     pub typing: Typing,
+    /// Keys that show or hide the app from everywhere.
+    pub summon: SummonKeys,
 
     pub ask_before_delete: bool,
     /// Off means that Delete removes for good. The app still asks first then.
@@ -160,6 +162,7 @@ impl Default for Settings {
             swipe_distance: 120,
             backspace: Backspace::default(),
             typing: Typing::default(),
+            summon: SummonKeys::default(),
             ask_before_delete: false,
             use_recycle_bin: true,
             same_name: SameName::default(),
@@ -280,6 +283,18 @@ pub enum Typing {
     Jump,
     /// Into the box that filters the folder.
     Filter,
+}
+
+/// The keys to choose from. None of them has Ctrl and Alt together, which is AltGr and types signs.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum SummonKeys {
+    #[default]
+    Off,
+    CtrlShiftSpace,
+    AltShiftSpace,
+    WindowsShiftE,
+    CtrlShiftF12,
 }
 
 /// What happens when a copied or moved file finds its name taken.

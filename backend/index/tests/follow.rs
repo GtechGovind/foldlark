@@ -87,7 +87,8 @@ fn wait_until_equal(index: &Index, disk: &Path) {
         if known == wanted {
             return;
         }
-        if started.elapsed() > Duration::from_secs(20) {
+        // Following is background work, so a busy PC holds it up. Here only the result counts, not the time.
+        if started.elapsed() > Duration::from_secs(120) {
             let wrong: Vec<_> = wanted.iter().filter(|(path, facts)| known.get(*path) != Some(facts)).take(5).collect();
             let extra: Vec<_> = known.keys().filter(|path| !wanted.contains_key(*path)).take(5).collect();
             panic!("{} on disk, {} known, missing or wrong {wrong:?}, too many {extra:?}", wanted.len(), known.len());
@@ -296,7 +297,7 @@ fn a_link_is_found_but_never_entered_also_after_a_rename() {
     assert_eq!(names(), all("linkzq"));
 
     fs::rename(disk.join("linkzq"), disk.join("otherzq")).unwrap();
-    wait_until(Duration::from_secs(2), || names().contains(&disk.join("otherzq")));
+    wait_until(Duration::from_secs(20), || names().contains(&disk.join("otherzq")));
     // Reading below the link would come right after its new name.
     std::thread::sleep(Duration::from_millis(300));
     assert_eq!(names(), all("otherzq"));

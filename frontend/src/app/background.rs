@@ -29,6 +29,11 @@ struct Background {
 
 impl Global for Background {}
 
+/// Whether later starts reach this copy, so that it is the one for the whole PC.
+pub fn is_reachable(cx: &App) -> bool {
+    cx.try_global::<Background>().is_some_and(|background| background.reachable)
+}
+
 pub fn set_reachable(reachable: bool, cx: &mut App) {
     cx.default_global::<Background>().reachable = reachable;
     if !reachable && cx.windows().is_empty() {

@@ -7,6 +7,7 @@ pub mod drives;
 pub mod explorer;
 pub mod files;
 pub mod home;
+pub mod hotkey;
 mod index;
 pub mod media;
 pub mod operations;

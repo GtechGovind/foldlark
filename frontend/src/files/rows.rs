@@ -179,7 +179,11 @@ impl FolderView {
 
     pub(super) fn find_awaited(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         let Some((name, _)) = &self.awaited else { return };
-        let Some(row) = self.rows.visible.iter().position(|&item| self.rows.items[item].name == *name) else { return };
+        let find =
+            |fits: &dyn Fn(&str) -> bool| self.rows.visible.iter().position(|&item| fits(&self.rows.items[item].name));
+        // A typed name may differ in capital letters, but one that fits exactly comes first.
+        let same_letters = |other: &str| other.len() == name.len() && other.to_lowercase() == name.to_lowercase();
+        let Some(row) = find(&|other| other == name).or_else(|| find(&same_letters)) else { return };
         let rename = self.awaited.take().is_some_and(|(_, rename)| rename);
         self.selection.click(&self.rows.visible, row);
         self.reveal(row);

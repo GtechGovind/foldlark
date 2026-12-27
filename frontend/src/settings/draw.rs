@@ -247,6 +247,7 @@ impl SettingsView {
             Part::IndexState => Some(self.index_state(cx)),
             Part::Explore => self.explore(cx),
             Part::Never => Some(self.never_list(label, cx)),
+            Part::Summon => Some(self.summon(label, cx)),
             Part::Shortcuts => Some(self.shortcut_list(label, cx)),
             Part::Takeover => Some(self.main_app(label, cx)),
             Part::Quit => Some(self.quit(label, cx)),

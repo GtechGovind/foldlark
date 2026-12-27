@@ -4392,6 +4392,16 @@ dependencies = [
 ]
 
 [[package]]
+name = "plugin-command-line"
+version = "0.1.0"
+dependencies = [
+ "backend-core",
+ "backend-system",
+ "serde_json",
+ "windows 0.62.2",
+]
+
+[[package]]
 name = "png"
 version = "0.18.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"

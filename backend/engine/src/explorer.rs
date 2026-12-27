@@ -12,7 +12,7 @@ use backend_system::shell::{
     takeover,
 };
 
-pub use backend_system::shell::{is_special, takeover::Takeover, trim_memory};
+pub use backend_system::shell::{explorer_words, takeover::Takeover, trim_memory};
 
 use crate::Running;
 

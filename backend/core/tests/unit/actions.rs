@@ -8,6 +8,17 @@ fn every_action_has_its_own_name_and_can_be_found() {
         assert!(action.name.len() > "action.".len() && action.name.starts_with("action."), "{:?}", action.id);
         assert!(names.insert(action.name), "{} is used twice", action.name);
         assert_eq!(action.id.action().id, action.id);
+        assert_eq!(action_named(action.short_name()).unwrap().id, action.id);
+    }
+}
+
+#[test]
+fn an_action_can_be_named_in_a_terminal() {
+    for name in ["copy_path", "copy-path", "Copy_Path"] {
+        assert_eq!(action_named(name).unwrap().id, ActionId::CopyPath);
+    }
+    for name in ["", "action.copy_path", "copy path", "no_such_action"] {
+        assert!(action_named(name).is_none());
     }
 }
 
