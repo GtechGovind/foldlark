@@ -47,12 +47,12 @@ pub fn file(kind: Rgba, size: Pixels, cx: &App) -> impl IntoElement {
     file_with("", kind, size, cx)
 }
 
-/// Like [`file`], with up to three letters on the badge that say the kind, such as "PDF".
+/// Like [`file`], with up to three letters or a sign on the badge that say the kind, such as "PDF".
 pub fn file_with(letters: &'static str, kind: Rgba, size: Pixels, cx: &App) -> impl IntoElement {
     let colors = colors(cx);
     // Parts of a drawing that is 30 wide.
     let part = |of: f32| size * (of / 30.);
-    let (width, text) = if letters.len() > 1 { (19., 7.5) } else { (12., 9.5) };
+    let (width, text) = if letters.chars().count() > 1 { (19., 7.5) } else { (12., 9.5) };
     let badge = div()
         .absolute()
         .left(part(1.5))
