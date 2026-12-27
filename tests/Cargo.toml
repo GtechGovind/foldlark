@@ -1,0 +1,12 @@
+[package]
+name = "app-tests"
+version.workspace = true
+edition.workspace = true
+publish.workspace = true
+
+[[test]]
+name = "structure"
+path = "structure.rs"
+
+[lints]
+workspace = true
