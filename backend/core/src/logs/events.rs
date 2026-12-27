@@ -1,0 +1,43 @@
+//! Every event the app may log. A story's log proof uses these names.
+//!
+//! A job adds its own ending: `folder.open` writes `folder.open.start`, then
+//! exactly one of `.done`, `.failed` or `.cancelled`.
+
+pub const APP_START: &str = "app.start";
+pub const APP_LOG_READY: &str = "app.log.ready";
+pub const APP_READY: &str = "app.ready";
+pub const APP_STOP: &str = "app.stop";
+
+// Jobs.
+pub const A11Y_CHECK: &str = "a11y.check";
+pub const ACTION_RUN: &str = "action.run";
+pub const DRAG_DROP: &str = "drag.drop";
+pub const DRIVES_LIST: &str = "drives.list";
+pub const FILE_OPEN: &str = "file.open";
+pub const FILTER_APPLY: &str = "filter.apply";
+pub const FOLDER_OPEN: &str = "folder.open";
+pub const FOLDER_WATCH: &str = "folder.watch";
+pub const HOME_OPEN: &str = "home.open";
+pub const HOME_RANK: &str = "home.rank";
+pub const INDEX_LOAD: &str = "index.load";
+pub const INDEX_RESCAN: &str = "index.rescan";
+pub const INDEX_SCAN: &str = "index.scan";
+pub const NAV_GO: &str = "nav.go";
+pub const OPERATION_RENAME: &str = "operation.rename";
+pub const OPERATION_RUN: &str = "operation.run";
+pub const PALETTE_OPEN: &str = "palette.open";
+pub const PANE_SPLIT: &str = "pane.split";
+pub const PREVIEW_OPEN: &str = "preview.open";
+pub const RECYCLE_RESTORE: &str = "recycle.restore";
+pub const SEARCH_RUN: &str = "search.run";
+pub const SELECTION_CHANGE: &str = "selection.change";
+pub const STORE_OPEN: &str = "store.open";
+pub const STORE_UPGRADE: &str = "store.upgrade";
+pub const TAB_OPEN: &str = "tab.open";
+pub const THEME_CHANGE: &str = "theme.change";
+pub const THUMBS_LOAD: &str = "thumbs.load";
+pub const UNDO_RUN: &str = "undo.run";
+
+// Single moments.
+pub const OPERATION_CONFLICT_ANSWERED: &str = "operation.conflict.answered";
+pub const OPERATION_CONFLICT_ASKED: &str = "operation.conflict.asked";

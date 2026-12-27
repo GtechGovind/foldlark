@@ -1,0 +1,3 @@
+# tools/bench
+
+Speed tests.

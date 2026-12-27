@@ -1,0 +1,11 @@
+[package]
+name = "logcheck"
+version.workspace = true
+edition.workspace = true
+publish.workspace = true
+
+[dev-dependencies]
+backend-core.workspace = true
+
+[lints]
+workspace = true

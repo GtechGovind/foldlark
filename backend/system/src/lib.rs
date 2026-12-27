@@ -1,0 +1,8 @@
+//! Everything that talks to Windows. Never call it from the window's thread.
+
+pub mod apps;
+pub mod drives;
+pub mod folders;
+pub mod media;
+pub mod operations;
+pub mod shell;

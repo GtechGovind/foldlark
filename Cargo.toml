@@ -1,0 +1,36 @@
+[workspace]
+resolver = "3"
+members = ["backend/core", "backend/engine", "backend/index", "backend/system", "tools/logcheck"]
+
+[workspace.package]
+version = "0.1.0"
+edition = "2024"
+publish = false
+
+[workspace.dependencies]
+backend-core = { path = "backend/core" }
+backend-system = { path = "backend/system" }
+
+# These versions and libraries are the ones GPUI already brings, so they add almost nothing.
+async-channel = "2"
+memchr = "2"
+rayon = "1"
+regex = { version = "1", default-features = false, features = ["std", "perf", "unicode-case", "unicode-perl"] }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+windows = "0.62"
+
+# The database. SQLite is compiled in, because the library cannot use the copy inside Windows.
+rusqlite = { version = "0.44", default-features = false, features = ["bundled"] }
+
+[workspace.lints.clippy]
+unwrap_used = "deny"
+expect_used = "deny"
+panic = "deny"
+
+# Small program first. opt-level stays at 3 because search and scrolling need it.
+[profile.release]
+lto = "fat"
+codegen-units = 1
+strip = true
+panic = "abort"

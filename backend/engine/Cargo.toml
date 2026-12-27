@@ -1,0 +1,12 @@
+[package]
+name = "backend-engine"
+version.workspace = true
+edition.workspace = true
+publish.workspace = true
+
+[dependencies]
+async-channel.workspace = true
+backend-core.workspace = true
+
+[lints]
+workspace = true
