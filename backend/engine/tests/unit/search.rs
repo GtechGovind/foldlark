@@ -39,7 +39,7 @@ fn wait_until(right: impl Fn() -> bool) {
     let started = std::time::Instant::now();
     while !right() {
         assert!(started.elapsed() < Duration::from_secs(10));
-        thread::sleep(CHECK);
+        thread::sleep(Duration::from_millis(20));
     }
 }
 
@@ -58,18 +58,23 @@ fn without_the_index_the_folder_is_searched_live() {
 #[test]
 fn the_index_answers_while_drives_are_read_and_forgets_a_deleted_file() {
     let (folder, engine) = TestFolder::new("index");
-    let index = Arc::new(Index::new(&folder.0.join("data/index")).unwrap());
-    *engine.search.0.index() = Indexing::On(index.clone());
+    // Without its thread, so none of this PC's drives is read.
+    let session = Session::new(&folder.0.join("data/index"), Vec::new(), Arc::new(find_drives)).unwrap();
+    let session = engine.search.0.index.use_for_test(session);
     let first = engine.search.files(Words::parse("report").unwrap(), Scope::Everywhere).unwrap();
     assert_eq!(first.next_blocking().unwrap().unwrap().state, State::ReadingDrives, "no drive is known yet");
 
-    index.add_drive(&folder.disk()).unwrap();
+    session.index.add_drive(&folder.disk()).unwrap();
     // The same job goes on until every name is there.
     let answer = std::iter::from_fn(|| first.next_blocking()).last().unwrap().unwrap();
     assert_eq!(answer.state, State::Complete);
     let names = || last(&engine, Scope::Everywhere).unwrap();
     wait_until(|| names().len() == 3);
     assert_eq!(last(&engine, Scope::Folder(folder.disk())).unwrap(), ["report.txt", "old report.txt"]);
+    let explored = |view| engine.search.explore(view).unwrap().next_blocking().unwrap().unwrap();
+    let Explored::Kinds(kinds) = explored(Explore::Kinds) else { panic!() };
+    assert_eq!(kinds, [KindShare { ending: "txt".into(), files: 3, bytes: 12 }]);
+    assert!(matches!(explored(Explore::Newest), Explored::Files(files) if files.len() == 3));
 
     let file = folder.disk().join("report.txt");
     let there = |path: &Path| engine.search.still_there(path.into()).unwrap().next_blocking().unwrap();
@@ -77,9 +82,7 @@ fn the_index_answers_while_drives_are_read_and_forgets_a_deleted_file() {
     fs::remove_file(&file).unwrap();
     assert!(!there(&file));
     wait_until(|| names().len() == 2);
-    drop(index);
-    engine.search.close();
-    assert!(!engine.search.has_index());
+    session.index.close();
     assert!(fs::read_dir(folder.0.join("data/index")).unwrap().count() > 0, "the names were saved");
 }
 
@@ -92,12 +95,19 @@ fn a_folder_behind_a_link_is_noticed() {
 }
 
 #[test]
-fn the_index_is_on_unless_the_setting_says_no() {
+fn the_settings_turn_the_index_on_and_off() {
     let (_folder, engine) = TestFolder::new("setting");
-    assert!(wants_index(&engine.settings));
-    engine.settings.change(|settings| drop(settings.other.insert("index".into(), false.into()))).unwrap();
-    assert!(!wants_index(&engine.settings));
+    engine.settings.change(|settings| settings.index = false).unwrap();
     engine.search.start(&engine.settings);
+    assert!(!engine.search.has_index());
+    assert_eq!(engine.search.info().state, IndexState::Off);
+    assert_eq!(engine.search.explore(Explore::Largest).unwrap().next_blocking(), Some(Err("index_is_off")));
+    engine.settings.change(|settings| settings.index = true).unwrap();
+    engine.search.follow(&engine.settings);
+    // Off again long before the quiet time ends, so this PC's drives are not read.
+    assert_eq!(engine.search.info().state, IndexState::Starting);
+    engine.settings.change(|settings| settings.index = false).unwrap();
+    engine.search.follow(&engine.settings);
     assert!(!engine.search.has_index());
 }
 

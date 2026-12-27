@@ -2,17 +2,13 @@
 
 use std::time::Duration;
 
-use backend_engine::search::Found;
+use backend_engine::search::{Explore, Explored, Found, KindShare};
 use gpui::{
     AnyElement, App, Context, Div, FontWeight, InteractiveElement, IntoElement, ParentElement,
     StatefulInteractiveElement, Styled, Task, div, px, relative,
 };
 
-use super::{
-    SettingsView,
-    controls::segments,
-    stand_in::{Explore, Explored, IndexControl, KindShare},
-};
+use super::{SettingsView, controls::segments};
 use crate::{
     app::{Backend, Command},
     ui::{

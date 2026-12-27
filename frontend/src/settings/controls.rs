@@ -22,7 +22,7 @@ use crate::{
         controls::{pressable, quiet},
         icons::icon,
         text::{shortcut, t},
-        theme::{accent_color, colors, shadow},
+        theme::{accent_color, colors},
     },
 };
 
@@ -84,7 +84,7 @@ pub fn segments<T: Copy + PartialEq + 'static>(
             .whitespace_nowrap()
             .cursor_pointer()
             .font_weight(FontWeight(if is_chosen { 640. } else { 480. }))
-            .when(is_chosen, |segment| segment.bg(colors.panel).shadow(shadow(false, cx)))
+            .when(is_chosen, |segment| segment.bg(colors.panel))
             .child(t(name))
             .on_click(move |_, window, cx| choose(value, window, cx))
     };

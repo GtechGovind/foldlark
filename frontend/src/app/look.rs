@@ -19,18 +19,18 @@ pub fn apply_look(cx: &mut App) {
 }
 
 /// Changes a setting, shows it in every window and saves it. The window does not wait for the disk.
-pub fn change_settings(change: impl FnOnce(&mut Settings) + Send + 'static, cx: &mut App) {
+pub fn change_settings(change: impl FnOnce(&mut Settings), cx: &mut App) {
     let saved = Backend::engine(cx).settings.change_later(change);
+    // Later, because the window that asks is busy with this right now.
+    cx.defer(|cx| {
+        apply_look(cx);
+        window::settings_changed(cx);
+    });
     let Ok(saved) = saved else { return window::tell("window.busy", cx) };
     cx.spawn(async move |cx| {
-        let problem = saved.next().await;
-        cx.update(|cx| {
-            apply_look(cx);
-            window::settings_changed(cx);
-            if let Some(code) = problem {
-                window::tell(window::settings_problem(code), cx);
-            }
-        });
+        if let Some(code) = saved.next().await {
+            cx.update(|cx| window::tell(window::settings_problem(code), cx));
+        }
     })
     .detach();
 }

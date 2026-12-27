@@ -445,6 +445,7 @@ dependencies = [
  "backend-core",
  "backend-index",
  "backend-system",
+ "serde_json",
 ]
 
 [[package]]
@@ -452,6 +453,7 @@ name = "backend-index"
 version = "0.1.0"
 dependencies = [
  "backend-core",
+ "backend-system",
  "memchr",
  "rayon",
  "windows 0.62.2",

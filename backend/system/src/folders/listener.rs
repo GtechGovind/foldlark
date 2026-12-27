@@ -11,18 +11,17 @@ use std::{
     mem::offset_of,
     os::windows::io::{AsRawHandle, FromRawHandle, OwnedHandle},
     path::Path,
-    time::Duration,
 };
 use windows::{
     Win32::{
-        Foundation::{ERROR_IO_INCOMPLETE, ERROR_NOTIFY_ENUM_DIR, HANDLE, WAIT_TIMEOUT},
+        Foundation::{ERROR_IO_INCOMPLETE, ERROR_NOTIFY_ENUM_DIR, HANDLE},
         Storage::FileSystem::*,
         System::{
-            IO::{CancelIoEx, GetOverlappedResult, GetOverlappedResultEx, OVERLAPPED},
+            IO::{CancelIoEx, GetOverlappedResult, OVERLAPPED},
             Threading::CreateEventW,
         },
     },
-    core::{HRESULT, PCWSTR},
+    core::PCWSTR,
 };
 
 /// Network drives refuse more than this.
@@ -37,7 +36,7 @@ pub struct Listener {
     changes: Buffer,
     waiting: bool,
     /// Signalled when changes arrive. Kept open for `request`.
-    _arrived: OwnedHandle,
+    arrived: OwnedHandle,
     place: Buffer,
     first_place: Vec<u16>,
 }
@@ -52,7 +51,7 @@ impl Listener {
             request: Box::new(OVERLAPPED { hEvent: HANDLE(arrived.as_raw_handle()), ..Default::default() }),
             changes: Buffer::new(CHANGES_SIZE),
             waiting: false,
-            _arrived: arrived,
+            arrived,
             place: Buffer::new(PLACE_SIZE),
             first_place: Vec::new(),
         };
@@ -61,17 +60,18 @@ impl Listener {
         Ok(listener)
     }
 
-    /// Adds changes to `joined` as they arrive. Returns false when none came within `limit`.
-    pub fn wait(&mut self, limit: Duration, joined: &mut Joined) -> Result<bool, FolderError> {
+    /// Is set when changes have arrived and can be taken.
+    pub fn arrived(&self) -> HANDLE {
+        HANDLE(self.arrived.as_raw_handle())
+    }
+
+    /// Adds the changes that have arrived to `joined`. Never waits.
+    pub fn take(&mut self, joined: &mut Joined) -> Result<(), FolderError> {
         let mut bytes = 0;
-        // Rounded up, or the last part of a millisecond would be spent asking over and over.
-        let limit = u32::try_from(limit.as_micros().div_ceil(1000)).unwrap_or(u32::MAX);
         // SAFETY: `request` belongs to the one request made in `ask`.
-        let result =
-            unsafe { GetOverlappedResultEx(self.handle(), &raw const *self.request, &mut bytes, limit, false) };
-        let timed_out = [HRESULT::from_win32(WAIT_TIMEOUT.0), ERROR_IO_INCOMPLETE.to_hresult()];
-        if result.as_ref().is_err_and(|error| timed_out.contains(&error.code())) {
-            return Ok(false);
+        let result = unsafe { GetOverlappedResult(self.handle(), &raw const *self.request, &mut bytes, false) };
+        if result.as_ref().is_err_and(|error| error.code() == ERROR_IO_INCOMPLETE.to_hresult()) {
+            return Ok(());
         }
         self.waiting = false;
         match result {
@@ -87,8 +87,7 @@ impl Listener {
                 joined.add(FILE_ACTION(u32_at(record, offset_of!(FILE_NOTIFY_INFORMATION, Action))), name);
             }
         }
-        self.ask()?;
-        Ok(true)
+        self.ask()
     }
 
     /// Moving a folder to the Recycle Bin is a rename, which Windows does not report to its watchers.

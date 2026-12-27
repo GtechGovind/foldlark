@@ -80,8 +80,10 @@ pub fn run() {
         cx.set_global(start::LaterStarts(listener));
         cx.on_window_closed(|cx, _| background::window_closed(cx)).detach();
         cx.on_app_quit(|cx| {
-            let search = Backend::engine(cx).search;
+            let (search, settings) = (Backend::engine(cx).search, Backend::engine(cx).settings);
             cx.background_executor().spawn(async move {
+                // Such as where the window was. Without a disk to write to, nothing more can be done.
+                let _ = settings.change(|_| ());
                 search.close();
                 logs::note(events::APP_STOP);
                 logs::flush(Duration::from_millis(500));

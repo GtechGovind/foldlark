@@ -2,6 +2,7 @@
 
 use std::time::{Duration, Instant};
 
+use backend_engine::search::{Explore, IndexInfo, IndexState};
 use gpui::{AnyElement, Context, IntoElement, ParentElement, StatefulInteractiveElement, Styled, Task, div, px};
 
 use super::{
@@ -9,7 +10,6 @@ use super::{
     controls::{button, switch},
     draw::row,
     explore::Explorer,
-    stand_in::{Explore, IndexControl, IndexInfo, IndexState},
 };
 use crate::{
     app::Backend,
@@ -22,6 +22,7 @@ use crate::{
 
 /// How often the numbers are read while drives are being read and the page is on the screen.
 const REFRESH: Duration = Duration::from_secs(1);
+
 #[derive(Default)]
 pub struct IndexPage {
     info: Option<IndexInfo>,
@@ -169,7 +170,7 @@ impl IndexPage {
 #[cfg(test)]
 impl SettingsView {
     /// Shows numbers without an index.
-    pub fn show_index(&mut self, info: IndexInfo, explored: super::stand_in::Explored, cx: &mut Context<Self>) {
+    pub fn show_index(&mut self, info: IndexInfo, explored: backend_engine::search::Explored, cx: &mut Context<Self>) {
         self.index.info = Some(info);
         self.index.read_at = Some(Instant::now() + REFRESH * 1000);
         self.index.explored.show(explored);
