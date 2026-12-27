@@ -7,14 +7,14 @@ use backend_core::{
     logs::{Job, events},
     navigation::Place,
 };
-use gpui::{Entity, TestAppContext, VisualTestContext, point, px, size};
+use gpui::{Entity, Modifiers, TestAppContext, VisualTestContext, point, px, size};
 
 use super::{
     MainWindow,
     sidebar::sections::Section,
     tests::{messages, place, run, spoken, start, until, windows},
 };
-use crate::app::Command;
+use crate::app::{Command, FileWork};
 
 /// Selects "b.txt" in the active pane, once the folder is loaded.
 fn select_b(view: &Entity<MainWindow>, cx: &mut VisualTestContext) {
@@ -173,4 +173,25 @@ fn file_work_shows_its_result_where_the_user_is(cx: &mut TestAppContext) {
 
     run(&view, Command::Action(ActionId::Undo), cx);
     until(cx, |_| one.join("New folder").is_dir());
+}
+
+#[gpui::test]
+fn a_small_window_shows_the_progress_card_beside_the_narrow_sidebar(cx: &mut TestAppContext) {
+    let (folder, view, cx) = start(cx, |folder| Place::Folder(folder.make("to")));
+    let (from, to) = (folder.make("from").join("a.txt"), folder.make("to"));
+    fs::write(&from, "new").unwrap();
+    fs::write(to.join("a.txt"), "old").unwrap();
+    cx.simulate_resize(size(px(700.), px(500.)));
+    // It waits for an answer, so it runs for as long as we look.
+    run(&view, Command::Work(FileWork::Copy { items: vec![from], to }), cx);
+    until(cx, |cx| cx.debug_bounds("transfers-conflict").is_some());
+    cx.simulate_keystrokes("escape");
+    until(cx, |cx| cx.debug_bounds("transfers-panel").is_some());
+    let panel = cx.debug_bounds("transfers-panel").unwrap();
+    assert!(panel.left() >= px(0.) && panel.right() <= px(700.) && panel.top() >= px(0.), "{panel:?}");
+    let hide = cx.debug_bounds("transfers-hide").unwrap().center();
+    cx.simulate_click(hide, Modifiers::default());
+    until(cx, |cx| cx.debug_bounds("transfers-card").is_some());
+    let card = cx.debug_bounds("transfers-card").unwrap();
+    assert!(card.left() >= px(60.) && card.right() <= px(700.) && card.bottom() <= px(500.), "{card:?}");
 }
