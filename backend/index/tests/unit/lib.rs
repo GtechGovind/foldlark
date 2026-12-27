@@ -16,9 +16,11 @@ use crate::{
     drive::list::{CLOSED, FOLDER, ListError, list_folder},
     drive::refresh::Refresh,
     drive::watch::Heard,
+    forget,
     live::search_folder,
     names::snapshot::{self, SnapshotError},
     names::{Names, ROOT},
+    saved_size,
 };
 
 /// A new folder that is removed when the test ends.
@@ -46,7 +48,7 @@ impl Drop for TestFolder {
 
 fn scan(root: &Path, names: &RwLock<Names>) {
     let pool = rayon::ThreadPoolBuilder::new().num_threads(4).build().unwrap();
-    let refresh = Refresh { names, pool: &pool, skipped: &AtomicUsize::new(0), stopped: &|| false };
+    let refresh = Refresh { names, pool: Some(&pool), skipped: &AtomicUsize::new(0), stopped: &|| false };
     refresh.folder(ROOT, root.into(), true).unwrap();
 }
 
@@ -113,7 +115,7 @@ fn a_name_that_was_added_twice_is_corrected() {
 fn an_overflow_reads_the_whole_drive_again() {
     let folder = TestFolder::new("rescan");
     folder.file("disk\\deep\\one.txt");
-    let index = Index::new(&folder.0.join("saved")).unwrap();
+    let index = Index::new(&folder.0.join("saved"));
     index.add_drive(&folder.0.join("disk")).unwrap();
     let wait_for_both = || {
         let started = Instant::now();
@@ -132,6 +134,62 @@ fn an_overflow_reads_the_whole_drive_again() {
     wait_for_both();
 }
 
+#[test]
+fn a_file_that_grows_is_looked_at_alone_and_new_folders_are_read_completely() {
+    let folder = TestFolder::new("grows");
+    folder.file("disk\\log.txt");
+    let index = Index::new(&folder.0.join("saved"));
+    index.add_drive(&folder.0.join("disk")).unwrap();
+    let size = |path: &str| {
+        let drive = index.drives.read().unwrap()[0].clone();
+        let names = drive.names.read().unwrap();
+        names.find(Path::new(path)).map(|id| names.item(id).size)
+    };
+    let wait_for = |path: &str, wanted: u64| {
+        let started = Instant::now();
+        while size(path) != Some(wanted) {
+            assert!(started.elapsed() < Duration::from_secs(10), "{path}: {:?}", size(path));
+            std::thread::sleep(Duration::from_millis(10));
+        }
+    };
+    wait_for("log.txt", 4);
+    fs::write(folder.0.join("disk\\log.txt"), "longer text").unwrap();
+    wait_for("log.txt", 11);
+    // Made elsewhere and moved in, so Windows tells about the top folder only.
+    folder.file("made\\a\\b\\deep.txt");
+    folder.file("made\\c\\other.txt");
+    fs::rename(folder.0.join("made"), folder.0.join("disk\\made")).unwrap();
+    wait_for("made\\a\\b\\deep.txt", 4);
+    wait_for("made\\c\\other.txt", 4);
+}
+
+#[test]
+fn closing_ends_the_threads_and_a_drive_that_is_left_out_leaves_nothing_behind() {
+    let folder = TestFolder::new("close");
+    folder.file("disk\\one.txt");
+    let (disk, saved) = (folder.0.join("disk"), folder.0.join("saved"));
+    let index = Index::new(&saved);
+    index.add_drive(&disk).unwrap();
+    let started = Instant::now();
+    while index.status()[0].names == 0 || index.status()[0].saved == 0 {
+        assert!(started.elapsed() < Duration::from_secs(10));
+        std::thread::sleep(Duration::from_millis(10));
+    }
+    let status = &index.status()[0];
+    assert!(status.memory > 0 && status.updated.is_some());
+    assert_eq!(status.saved, saved_size(&saved));
+    index.close();
+    assert!(!index.status()[0].followed);
+    assert!(index.workers.is_idle());
+
+    index.add_drive(&disk).unwrap();
+    index.leave_out(&disk);
+    assert_eq!((index.status()[0].names, saved_size(&saved)), (0, 0));
+    drop(index);
+    forget(&saved).unwrap();
+    assert!(!saved.exists());
+}
+
 /// Every Windows has these two, so the test needs no admin rights and no other program.
 #[test]
 fn links_are_not_entered_and_forbidden_folders_are_counted() {
@@ -144,7 +202,7 @@ fn links_are_not_entered_and_forbidden_folders_are_counted() {
 
     let (names, skipped) = (RwLock::new(Names::new()), AtomicUsize::new(0));
     let pool = rayon::ThreadPoolBuilder::new().num_threads(1).build().unwrap();
-    let refresh = Refresh { names: &names, pool: &pool, skipped: &skipped, stopped: &|| false };
+    let refresh = Refresh { names: &names, pool: Some(&pool), skipped: &skipped, stopped: &|| false };
     let result = refresh.folder(ROOT, drive.join("System Volume Information"), true);
     assert_eq!((result, skipped.into_inner()), (Err(ListError::Denied), 1));
 }

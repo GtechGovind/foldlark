@@ -9,15 +9,17 @@ use std::{
     path::PathBuf,
     sync::{
         Mutex, PoisonError, RwLock,
-        atomic::{AtomicBool, AtomicUsize, Ordering},
+        atomic::{AtomicBool, AtomicU32, AtomicU64, AtomicUsize, Ordering},
         mpsc::Sender,
     },
 };
 
-use crate::{
-    drive::watch::{Heard, Signal},
-    names::Names,
-};
+use backend_system::signal::Signal;
+
+use crate::{drive::watch::Heard, names::Names, names::search::now};
+
+/// Changes that may wait while the drive is read. With more, reading it once again is less work.
+const MOST_WAITING: usize = 100_000;
 
 /// What the drive's thread is told.
 pub enum Message {
@@ -29,21 +31,70 @@ pub enum Message {
 pub struct Drive {
     pub root: PathBuf,
     pub names: RwLock<Names>,
-    /// False while the drive is not connected. Its names stay in memory but are not searched.
+    /// False while the drive is not connected.
     pub online: AtomicBool,
     pub scanning: AtomicBool,
     /// Folders the last scan could not read.
     pub skipped: AtomicUsize,
+    /// Bytes of the saved copy on the disk.
+    pub saved: AtomicU64,
+    /// When the names were last known to be right, in seconds since 1970. Zero for never.
+    pub updated: AtomicU32,
+    /// Changes in `messages` that nobody has looked at yet.
+    waiting: AtomicUsize,
     /// Ends the watcher.
     pub stop: Signal,
     pub stopping: AtomicBool,
     pub messages: Mutex<Sender<Message>>,
+    /// The last [`Self::size`], for when the names are being changed.
+    size: Mutex<(usize, usize)>,
 }
 
 impl Drive {
+    pub fn new(root: PathBuf, names: Names, stop: Signal, messages: Sender<Message>) -> Self {
+        Self {
+            root,
+            names: RwLock::new(names),
+            online: AtomicBool::new(false),
+            scanning: AtomicBool::new(false),
+            skipped: AtomicUsize::new(0),
+            saved: AtomicU64::new(0),
+            updated: AtomicU32::new(0),
+            waiting: AtomicUsize::new(0),
+            stop,
+            stopping: AtomicBool::new(false),
+            messages: Mutex::new(messages),
+            size: Mutex::default(),
+        }
+    }
+
     /// False when the drive's thread has ended.
     pub fn send(&self, message: Message) -> bool {
         self.messages.lock().unwrap_or_else(PoisonError::into_inner).send(message).is_ok()
+    }
+
+    /// Passes on what the watcher heard, but never more than fits in a sensible amount of memory.
+    pub fn hear(&self, heard: Heard) -> bool {
+        let count = if let Heard::Changes(changes) = &heard { changes.len() } else { 0 };
+        if count > 0 && self.waiting.load(Ordering::Relaxed) > MOST_WAITING {
+            return self.send(Message::Heard(Heard::Overflow));
+        }
+        self.waiting.fetch_add(count, Ordering::Relaxed);
+        self.send(Message::Heard(heard))
+    }
+
+    /// `count` changes left the queue.
+    pub fn taken(&self, count: usize) {
+        self.waiting.fetch_sub(count, Ordering::Relaxed);
+    }
+
+    /// How many entries there are, and the bytes they take in memory. Never waits.
+    pub fn size(&self) -> (usize, usize) {
+        let mut last = self.size.lock().unwrap_or_else(PoisonError::into_inner);
+        if let Ok(names) = self.names.try_read() {
+            *last = (names.count(), names.memory());
+        }
+        *last
     }
 
     pub fn is_stopping(&self) -> bool {
@@ -52,6 +103,10 @@ impl Drive {
 
     pub fn is_online(&self) -> bool {
         self.online.load(Ordering::Acquire)
+    }
+
+    pub fn is_right_now(&self) {
+        self.updated.store(now(), Ordering::Relaxed);
     }
 
     /// Tells the drive's thread to save and end.

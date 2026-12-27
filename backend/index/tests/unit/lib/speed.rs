@@ -4,16 +4,16 @@
 use std::{
     fs,
     path::Path,
-    sync::{Arc, Mutex, RwLock, atomic::AtomicBool, mpsc::channel},
+    sync::{Arc, atomic::Ordering, mpsc::channel},
     time::{Duration, Instant},
 };
 
 use backend_core::search::Words;
+use backend_system::signal::Signal;
 
 use crate::{
     drive::Drive,
     drive::list::{Entry, FOLDER},
-    drive::watch::Signal,
     names::search::{Previous, Results, Scope, now, search},
     names::snapshot,
     names::{Names, ROOT},
@@ -90,26 +90,9 @@ fn made_up_names() -> Names {
 }
 
 fn drive(names: Names) -> Arc<Drive> {
-    Arc::new(Drive {
-        root: "R:\\".into(),
-        names: RwLock::new(names),
-        online: AtomicBool::new(true),
-        scanning: AtomicBool::default(),
-        skipped: Default::default(),
-        stop: Signal::new().unwrap(),
-        stopping: AtomicBool::default(),
-        messages: Mutex::new(channel().0),
-    })
-}
-
-fn memory(names: &Names) -> usize {
-    let block = &names.block;
-    let numbers = [&block.starts, &names.parents, &names.next, &names.sizes, &names.modified];
-    block.text.capacity()
-        + block.capitals.capacity() * 8
-        + numbers.iter().map(|list| list.capacity() * 4).sum::<usize>()
-        + names.flags.capacity()
-        + names.depths.capacity()
+    let drive = Drive::new("R:\\".into(), names, Signal::new().unwrap(), channel().0);
+    drive.online.store(true, Ordering::Release);
+    Arc::new(drive)
 }
 
 #[test]
@@ -117,7 +100,7 @@ fn memory(names: &Names) -> usize {
 fn speed_of_search_and_snapshot() {
     let eight = rayon::ThreadPoolBuilder::new().num_threads(8).build().unwrap();
     let names = made_up_names();
-    println!("{NAMES} names, {} MB of text, {} MB in all", names.block.text.len() >> 20, memory(&names) >> 20);
+    println!("{NAMES} names, {} MB of text, {} MB in all", names.block.text.len() >> 20, names.memory() >> 20);
 
     let file = std::env::temp_dir().join(format!("index-speed-{}.names", std::process::id()));
     let started = Instant::now();
@@ -180,7 +163,7 @@ fn speed_of_search_and_snapshot() {
 fn scan_of_real_drives() {
     let Ok(roots) = std::env::var("INDEX_SCAN_ROOTS") else { return };
     let folder = std::env::temp_dir().join(format!("index-scan-{}", std::process::id()));
-    let index = crate::Index::new(&folder).unwrap();
+    let index = crate::Index::new(&folder);
     let started = Instant::now();
     for root in roots.split(';') {
         index.add_drive(Path::new(root)).unwrap();
