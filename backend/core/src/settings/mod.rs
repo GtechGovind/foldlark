@@ -21,6 +21,8 @@ pub struct Settings {
     /// Files that Windows itself needs.
     pub show_protected: bool,
     pub show_endings: bool,
+    /// The branch of a Git repository, and marks on what differs from its last commit.
+    pub show_git: bool,
     pub sort_by: SortBy,
     pub sort_descending: bool,
     /// Folders come before files, in both directions.
@@ -101,6 +103,8 @@ pub struct Settings {
     pub search_apps: bool,
     /// Pages of Windows' own settings among the results of Ctrl K.
     pub search_pages: bool,
+    /// Files that Git ignores among the results of Ctrl K.
+    pub search_ignored: bool,
 
     /// Search by our own list of names. Off means no list in memory and no work for it.
     pub index: bool,
@@ -123,6 +127,7 @@ impl Default for Settings {
             show_hidden: false,
             show_protected: false,
             show_endings: true,
+            show_git: true,
             sort_by: SortBy::default(),
             sort_descending: false,
             folders_first: true,
@@ -167,6 +172,7 @@ impl Default for Settings {
             search_in: SearchIn::default(),
             search_apps: true,
             search_pages: true,
+            search_ignored: true,
             index: true,
             index_skips: Vec::new(),
             keep_running: true,
