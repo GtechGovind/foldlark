@@ -24,10 +24,13 @@ use backend_core::{
     items::ItemPath,
     logs::{Job, events::PREVIEW_OPEN},
 };
-use backend_engine::media::{self, PictureFacts, Wanted, is_picture};
+use backend_engine::{
+    Running,
+    media::{self, Picture, PictureFacts, Wanted, is_picture},
+};
 use gpui::{
-    AnyWindowHandle, Context, Entity, EventEmitter, FocusHandle, KeyDownEvent, SharedString, Subscription, Task,
-    Window, prelude::*,
+    AnyWindowHandle, AsyncWindowContext, Context, Entity, EventEmitter, FocusHandle, KeyDownEvent, SharedString,
+    Subscription, Task, WeakEntity, Window, prelude::*,
 };
 
 use crate::app::{Backend, Command, FileWork, Run};
@@ -38,6 +41,10 @@ use text::TextView;
 
 /// How many small pictures the strip can show.
 pub const AROUND: usize = strip::COUNT;
+
+/// Files that other programs draw as pages. Others may too, but then the panel changes its size.
+const PAGES: [&str; 13] =
+    ["doc", "docm", "docx", "odp", "ods", "odt", "pdf", "ppt", "pptm", "pptx", "xls", "xlsm", "xlsx"];
 
 /// Files that open sooner than this show no placeholder.
 const SLOW: Duration = Duration::from_millis(100);
@@ -99,7 +106,9 @@ impl Shown {
         match self.content {
             Content::Picture(_) => Kind::Picture,
             Content::Text(_) => Kind::Text,
-            Content::Opening | Content::Problem(_) if is_shown_as_picture(&self.path) => Kind::Picture,
+            Content::Opening | Content::Problem(_) if is_shown_as_picture(&self.path) || is_page(&self.path) => {
+                Kind::Picture
+            }
             Content::Opening | Content::Problem(_) => Kind::Text,
         }
     }
@@ -108,6 +117,12 @@ impl Shown {
 /// Whether files with this ending show as a picture, and so belong in the strip.
 pub fn is_shown_as_picture(path: &std::path::Path) -> bool {
     is_picture(path) || path.extension().is_some_and(|ending| ending.eq_ignore_ascii_case("svg"))
+}
+
+/// Whether a program such as Office may draw it.
+fn is_page(path: &std::path::Path) -> bool {
+    let ending = path.extension().unwrap_or_default();
+    PAGES.iter().any(|page| ending.eq_ignore_ascii_case(page))
 }
 
 impl EventEmitter<PreviewEvent> for Preview {}
@@ -137,6 +152,9 @@ impl Preview {
         let columns = text::columns(panel::body(Kind::Text, window).size.width, window, cx);
         let media = Backend::engine(cx).media;
         let opening = media.preview(path.clone(), edge, columns);
+        let page_size =
+            panel::body(Kind::Picture, window).size.map(|side| (f32::from(side) * window.scale_factor()) as u32);
+        let (page_size, shown_path) = ((page_size.width, page_size.height), path.clone());
         let facts = is_picture(&path).then(|| media.picture_facts(path.clone()).ok()).flatten();
         let facts = cx.spawn(async move |this, cx| {
             // Without them the header has only the name.
@@ -158,6 +176,11 @@ impl Preview {
             while let Some(preview) = opening.next().await {
                 let drawing = match preview {
                     media::Preview::Drawing(bytes) => Arc::<[u8]>::from(bytes),
+                    media::Preview::Problem("no_preview") => {
+                        let page = media.page(shown_path.clone(), page_size.0, page_size.1);
+                        Self::follow_page(this.clone(), page, edge, cx).await;
+                        continue;
+                    }
                     preview => {
                         // An error means that the preview has closed.
                         let _ = this.update_in(cx, |this, window, cx| this.fill(preview, edge, window, cx));
@@ -204,6 +227,30 @@ impl Preview {
             _facts: facts,
         });
         cx.notify();
+    }
+
+    /// Shows what another program draws, each time more of it is there.
+    async fn follow_page(
+        this: WeakEntity<Self>,
+        page: std::io::Result<Running<Result<Picture, &'static str>>>,
+        edge: u32,
+        cx: &mut AsyncWindowContext,
+    ) {
+        let mut code = Some("no_preview");
+        if let Ok(page) = page {
+            while let Some(drawn) = page.next().await {
+                code = drawn.as_ref().err().copied();
+                let Ok(picture) = drawn else { break };
+                // An error means that the preview has closed.
+                let _ = this.update_in(cx, |this, window, cx| {
+                    this.picture(edge, window, cx).update(cx, |view, cx| view.set_page(picture, cx));
+                    this.arrived();
+                });
+            }
+        }
+        if let Some(code) = code {
+            let _ = this.update(cx, |this, cx| this.fail(code, cx));
+        }
     }
 
     pub fn hide(&mut self, cx: &mut Context<Self>) {

@@ -13,7 +13,10 @@ use std::{
     time::{Duration, Instant},
 };
 
-use backend_core::actions::ActionId;
+use backend_core::{
+    actions::ActionId,
+    logs::{Job, events::MENU_OPEN},
+};
 use backend_engine::{
     Engine, Running,
     shell::{App as OtherApp, Offer, Verb},
@@ -80,16 +83,16 @@ impl Render for Host {
 
 type Asked = Rc<RefCell<Vec<Command>>>;
 
-struct Test<'a> {
-    cx: &'a mut VisualTestContext,
+pub(super) struct Test<'a> {
+    pub cx: &'a mut VisualTestContext,
     host: Entity<Host>,
     list: FocusHandle,
-    asked: Asked,
+    pub asked: Asked,
     folder: Temp,
 }
 
 impl<'a> Test<'a> {
-    fn new(cx: &'a mut TestAppContext) -> Self {
+    pub fn new(cx: &'a mut TestAppContext) -> Self {
         let folder = Temp::new();
         // The answers come from real threads.
         cx.executor().allow_parking();
@@ -108,7 +111,7 @@ impl<'a> Test<'a> {
         Self { cx, host, list, asked: Asked::default(), folder }
     }
 
-    fn show(&mut self, items: Vec<PathBuf>, now: Situation, at: Point<Pixels>) {
+    pub fn show(&mut self, items: Vec<PathBuf>, now: Situation, at: Point<Pixels>) {
         let request = self.request(items, now, at);
         self.cx.update(|window, cx| show(request, window, cx));
         self.cx.run_until_parked();
@@ -130,12 +133,12 @@ impl<'a> Test<'a> {
         Rc::new(move |command, _, _| asked.borrow_mut().push(command))
     }
 
-    fn sees(&mut self, label: &'static str) -> Option<Bounds<Pixels>> {
+    pub fn sees(&mut self, label: &'static str) -> Option<Bounds<Pixels>> {
         self.cx.debug_bounds(label)
     }
 
     /// Waits for a thread of the engine. The clock of the window stands still meanwhile.
-    fn wait(&mut self, what: &str, mut done: impl FnMut(&mut Self) -> bool) {
+    pub fn wait(&mut self, what: &str, mut done: impl FnMut(&mut Self) -> bool) {
         let limit = Instant::now() + Duration::from_secs(10);
         while !done(self) {
             assert!(Instant::now() < limit, "{what}");
@@ -237,7 +240,9 @@ fn a_slow_answer_does_not_hold_the_menu_or_move_its_rows(cx: &mut TestAppContext
     })
     .unwrap();
     test.cx.update(|window, cx| {
-        layer::with(window, cx, |layer, window, cx| layer.show_one(request, item, offers, window, cx));
+        layer::with(window, cx, |layer, window, cx| {
+            layer.show_one(request, item, offers, Job::start(MENU_OPEN), window, cx)
+        });
     });
     test.cx.run_until_parked();
     assert!(test.sees("menus.delete").is_none());
@@ -356,7 +361,9 @@ fn every_app_can_be_reached_in_a_low_window(cx: &mut TestAppContext) {
     })
     .unwrap();
     test.cx.update(|window, cx| {
-        layer::with(window, cx, |layer, window, cx| layer.show_one(request, item, offers, window, cx));
+        layer::with(window, cx, |layer, window, cx| {
+            layer.show_one(request, item, offers, Job::start(MENU_OPEN), window, cx)
+        });
     });
     test.wait("the menu opens", |test| test.sees("menus.open").is_some());
     test.cx.simulate_keystrokes("down down right");

@@ -204,6 +204,9 @@ fn right_click(
         cx.listener(move |this, event: &MouseDownEvent, window, cx| {
             // The empty part of the sidebar has a menu of its own.
             cx.stop_propagation();
+            if !Backend::engine(cx).menus.are_allowed() {
+                return;
+            }
             menus::open(menu(this, cx), event.position, this.run.clone(), window, cx);
         }),
     )

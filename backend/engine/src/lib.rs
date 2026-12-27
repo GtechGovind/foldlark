@@ -10,6 +10,7 @@ pub mod home;
 pub mod hotkey;
 mod index;
 pub mod media;
+pub mod menus;
 pub mod operations;
 mod running;
 pub mod search;
@@ -31,6 +32,7 @@ pub struct Engine {
     pub files: files::Files,
     pub home: home::Home,
     pub media: media::Media,
+    pub menus: menus::Menus,
     pub operations: operations::Operations,
     pub search: search::Search,
     pub settings: settings::SettingsStore,
@@ -41,14 +43,16 @@ impl Engine {
     /// `data` is the app's own folder. Nothing slow happens here: files open when first needed.
     pub fn new(data: &Path) -> Self {
         let shared = Shared::new(data);
+        let settings = settings::SettingsStore::new(&shared);
         Self {
             drives: drives::Drives,
             files: files::Files,
             home: home::Home::new(&shared),
             media: media::Media::new(&shared),
+            menus: menus::Menus::new(&shared, &settings),
             operations: operations::Operations::new(&shared),
             search: search::Search::new(&shared),
-            settings: settings::SettingsStore::new(&shared),
+            settings,
             shell: shell::Shell,
         }
     }

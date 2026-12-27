@@ -35,7 +35,7 @@ pub fn load_icon(of: IconOf, size: u32) -> Result<Pixels, MediaError> {
         IconOf::Program(path) => {
             // Only to be sure that it exists and is on this PC.
             open_shared(path)?;
-            match icon_inside(path, size) {
+            match icon_inside(path, 0, size) {
                 Some(icon) => from_icon(icon.0, size),
                 None => {
                     let ending = path.extension().unwrap_or_default().to_string_lossy();
@@ -68,11 +68,17 @@ impl Drop for Icon {
     }
 }
 
-/// The first icon stored in the file. It is read as data: no code of the file runs.
-fn icon_inside(path: &Path, size: u32) -> Option<Icon> {
+/// The icon with a number inside a program or an icon file. Below zero it is the name of a resource.
+pub fn load_icon_in(path: &Path, number: i32, size: u32) -> Result<Pixels, MediaError> {
+    let size = size.clamp(16, 256);
+    from_icon(icon_inside(path, number, size).ok_or(MediaError::NotFound)?.0, size)
+}
+
+/// An icon stored in the file. It is read as data: no code of the file runs.
+fn icon_inside(path: &Path, number: i32, size: u32) -> Option<Icon> {
     let mut icon = HICON::default();
     // SAFETY: the name lives during the call and `icon` is a local that Windows fills.
-    let result = unsafe { SHDefExtractIconW(&HSTRING::from(path), 0, 0, Some(&mut icon), None, size) };
+    let result = unsafe { SHDefExtractIconW(&HSTRING::from(path), number, 0, Some(&mut icon), None, size) };
     (result.is_ok() && !icon.is_invalid()).then_some(Icon(icon))
 }
 

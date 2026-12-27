@@ -445,6 +445,7 @@ dependencies = [
  "backend-core",
  "backend-index",
  "backend-system",
+ "plugin-api",
  "serde_json",
 ]
 
@@ -465,6 +466,7 @@ version = "0.1.0"
 dependencies = [
  "backend-core",
  "windows 0.62.2",
+ "windows-core 0.62.2",
 ]
 
 [[package]]
@@ -4399,6 +4401,17 @@ dependencies = [
  "backend-system",
  "serde_json",
  "windows 0.62.2",
+]
+
+[[package]]
+name = "plugin-shell-host"
+version = "0.1.0"
+dependencies = [
+ "backend-core",
+ "backend-system",
+ "plugin-api",
+ "windows 0.62.2",
+ "windows-core 0.62.2",
 ]
 
 [[package]]

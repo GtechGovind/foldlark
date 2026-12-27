@@ -60,6 +60,24 @@ pub fn beside(menu: &Menu, parent: Bounds<Pixels>, row_top: Pixels, window: Size
     main(menu, point(x, row_top - PADDING), window)
 }
 
+/// The corner of a menu that gets `more` rows later. They find room below, and nothing above them moves.
+pub fn corner(menu: &Menu, more: usize, at: Point<Pixels>, window: Size<Pixels>) -> Point<Pixels> {
+    let extra = if more == 0 { px(0.) } else { LINE + ROW * more };
+    let highest = (window.height - height(menu) - extra - EDGE).max(EDGE);
+    point(main(menu, at, window).left(), at.y.min(highest).max(EDGE))
+}
+
+/// A menu that stays at `corner`, however long it gets. What has no room is scrolled to.
+pub fn fixed(menu: &Menu, corner: Point<Pixels>, window: Size<Pixels>) -> Bounds<Pixels> {
+    let area = fitted(menu, window);
+    let room = window.height - corner.y - EDGE;
+    if corner.x + area.width + EDGE > window.width || room < ROW + PADDING * 2. {
+        // The window got smaller.
+        return main(menu, corner, window);
+    }
+    Bounds::new(corner, size(area.width, area.height.min(room)))
+}
+
 fn fitted(menu: &Menu, window: Size<Pixels>) -> Size<Pixels> {
     size(WIDTH.min(window.width - EDGE * 2.), height(menu).min(window.height - EDGE * 2.))
 }

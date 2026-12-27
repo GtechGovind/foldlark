@@ -91,6 +91,12 @@ impl PictureView {
         self.set_picture(picture, false, cx);
     }
 
+    /// What another program drew. It has no more pixels than these.
+    pub fn set_page(&mut self, picture: Picture, cx: &mut Context<Self>) {
+        self.more_pixels = Some(Task::ready(()));
+        self.set_picture(picture, true, cx);
+    }
+
     pub fn set_drawing(&mut self, svg: Arc<[u8]>, image: Arc<RenderImage>, cx: &mut Context<Self>) {
         self.drawing = Some(svg);
         self.turn(image, 0, true, cx);

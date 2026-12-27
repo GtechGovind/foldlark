@@ -51,7 +51,7 @@ fn each_kind_of_item_has_its_own_rows() {
     assert_eq!(
         labels(&rows(&one, &folder, &now, Some(&file))),
         words(
-            "cut copy rename delete open open_with preview verb.edit verb.print copy_path open_terminal
+            "cut copy rename delete open open_with preview verb.edit verb.print send_to copy_path open_terminal
             open_terminal_as_admin show_in_explorer
             properties"
         )
@@ -59,13 +59,13 @@ fn each_kind_of_item_has_its_own_rows() {
     assert_eq!(
         labels(&rows(&one, &folder, &now, Some(&inner))),
         words(
-            "cut copy rename delete open open_in_new_tab preview pin copy_path open_terminal
+            "cut copy rename delete open open_in_new_tab preview pin send_to copy_path open_terminal
             open_terminal_as_admin show_in_explorer properties"
         )
     );
     assert_eq!(
         labels(&rows(&two, &folder, &folder_with(2), None)),
-        words("cut copy rename delete open preview copy_path open_terminal open_terminal_as_admin")
+        words("cut copy rename delete open preview send_to copy_path open_terminal open_terminal_as_admin")
     );
     assert_eq!(
         labels(&rows(&[], &folder, &folder_with(0), None)),
@@ -92,7 +92,7 @@ fn the_recycle_bin_and_home_have_no_rows_that_make_no_sense() {
     assert!(in_bin.all().all(|row| row.blocked.is_none()));
     assert_eq!(labels(&rows(&[], &Place::RecycleBin, &bin, None)), ["select_all", "refresh", "empty_recycle_bin"]);
     let on_home = rows(&item, &Place::Home, &Situation::default(), None);
-    assert_eq!(labels(&on_home), words("open open_with show_in_folder copy_path show_in_explorer properties"));
+    assert_eq!(labels(&on_home), words("open open_with show_in_folder send_to copy_path show_in_explorer properties"));
     assert!(on_home.all().all(|row| row.blocked.is_none()));
     assert!(rows(&[], &Place::Home, &Situation::default(), None).is_empty());
 }

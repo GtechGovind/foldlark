@@ -1,9 +1,9 @@
 //! Draws the open menu and the one beside it.
 
 use gpui::{
-    AnyElement, Bounds, Context, Div, FontWeight, InteractiveElement, IntoElement, MouseDownEvent, ParentElement,
-    Pixels, Render, Rgba, Role, ScrollHandle, SharedString, Stateful, StatefulInteractiveElement, Styled, Window,
-    anchored, deferred, div, prelude::FluentBuilder, px, relative,
+    AnyElement, Bounds, Context, Div, FontWeight, InteractiveElement, IntoElement, MouseDownEvent, ObjectFit,
+    ParentElement, Pixels, Render, Rgba, Role, ScrollHandle, SharedString, Stateful, StatefulInteractiveElement,
+    Styled, StyledImage, Window, anchored, deferred, div, img, prelude::FluentBuilder, px, relative,
 };
 
 use super::{
@@ -30,7 +30,7 @@ struct Part<'a> {
 
 impl Render for MenuLayer {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
-        let Some(open) = &self.open else { return div() };
+        let Some(open) = &self.open else { return div().children(self.naming_box(cx)) };
         let (area, area_beside) = open.areas(window);
         let in_first = open.beside.as_ref().is_none_or(|beside| !beside.has_keyboard);
         let first = Part {
@@ -160,13 +160,13 @@ fn tile(row: &Row, at: usize, part: Part, cx: &mut Context<MenuLayer>) -> impl I
         .rounded(px(11.))
         .when(part.lit != Some(at), |tile| tile.bg(quiet))
         .children(row.icon.map(|name| icon(name, px(20.)).text_color(text_color(row, &colors(cx)))))
-        .child(div().text_size(px(12.)).line_height(relative(1.2)).child(t(row.label)))
+        .child(div().text_size(px(12.)).line_height(relative(1.2)).truncate().child(name(row)))
 }
 
 fn line_of(row: &Row, at: usize, part: Part, cx: &mut Context<MenuLayer>) -> impl IntoElement + use<> {
     let colors = colors(cx);
-    let has_icons = part.menu.all().any(|row| row.icon.is_some());
-    let hint = hint(row).filter(|_| row.name.is_none());
+    let has_icons = part.menu.all().any(|row| row.icon.is_some() || row.picture.is_some());
+    let hint = hint(row);
     part_of(row, at, part, cx)
         .h(ROW)
         .gap(px(13.))
@@ -197,6 +197,9 @@ fn mark(row: &Row, has_icons: bool, colors: &Colors) -> AnyElement {
             .font_weight(FontWeight(650.))
             .children(letter)
             .into_any_element();
+    }
+    if let Some(picture) = &row.picture {
+        return img(picture.clone()).size(px(19.)).flex_none().object_fit(ObjectFit::ScaleDown).into_any_element();
     }
     match row.icon {
         Some(name) => icon(name, px(19.)).text_color(text_color(row, colors)).into_any_element(),

@@ -4,6 +4,7 @@ pub(in crate::files) mod header;
 pub(in crate::files) mod icons;
 pub(in crate::files) mod items;
 mod list;
+mod others;
 pub(in crate::files) mod pictures;
 pub(in crate::files) mod states;
 mod waiting;
