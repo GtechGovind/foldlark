@@ -5,7 +5,8 @@ use std::{fs, io, path::Path, path::PathBuf, sync::Arc};
 use backend_system::media::load_thumbnails;
 
 use super::{
-    Media, OpenText, Parts, Picture, SystemWanted, is_picture,
+    Media, OpenText, Parts, Picture, SystemWanted, is_picture, is_viewed,
+    open::first_look,
     preview::{drawing, is_drawing},
 };
 use crate::{Cancel, Running};
@@ -45,6 +46,13 @@ fn look(parts: &Parts, path: &Path, edge: u32, columns: usize, rows: usize, canc
         // One picture says nothing about a mixed folder, and it may be a private one, such as a scanned letter.
         let first = pictures.first().filter(|_| pictures.len() * 2 > names.len())?;
         return picture(parts, first, edge, cancel);
+    }
+    if is_viewed(path) {
+        // Many cards at once must not all unpack their files at the same time.
+        let _turn = parts.picture_slots.take(cancel)?;
+        if let Some(picture) = first_look(parts, path, edge, cancel) {
+            return picture.ok().map(Glance::Picture);
+        }
     }
     if is_picture(path) {
         return picture(parts, path, edge, cancel);

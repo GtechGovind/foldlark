@@ -14,6 +14,7 @@ mod picture;
 #[path = "../../tests/unit/media/samples.rs"]
 mod samples;
 mod shared;
+mod sound;
 #[cfg(test)]
 #[path = "../../tests/unit/media.rs"]
 mod tests;
@@ -29,4 +30,5 @@ pub use icons::{IconOf, load_icon};
 pub(crate) use picture::from_shell_bitmap;
 pub use picture::{Pixels, load_far_picture, load_picture};
 pub use shared::SharedMemory;
+pub use sound::Speaker;
 pub use thumbnails::{Thumbnail, Wanted, load_thumbnails, saved_thumbnail};

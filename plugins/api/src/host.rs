@@ -121,7 +121,8 @@ impl Plugin {
     }
 
     /// For a plugin that opens risky files. It gets at most `memory` bytes, and reaches no network, no other
-    /// program and no file but the ones that [`Self::call_with`] hands over. So it writes no logs either.
+    /// program and no file but the ones that [`Self::call_with`] hands over. So it writes no logs either, and
+    /// questions to it are not logged: that is up to the caller.
     ///
     /// A bad file can end it, which says nothing about the next one. So it starts again as often as it is needed.
     pub fn locked(self, memory: usize) -> Self {
@@ -152,7 +153,8 @@ impl Plugin {
         is_stopped: &dyn Fn() -> bool,
         on_part: &mut dyn FnMut(P),
     ) -> Result<A, PluginError> {
-        let job = Job::start(events::PLUGIN_CALL);
+        // A video asks for each of its pictures. Its caller logs what matters.
+        let job = self.locked.is_none().then(|| Job::start(events::PLUGIN_CALL));
         let mut closed_before = false;
         let result = loop {
             let connection = match self.connection() {
@@ -187,13 +189,19 @@ impl Plugin {
                 }
             }
         };
-        match &result {
-            Ok(_) => job.done(None),
+        match (&result, job) {
+            (Ok(_), Some(job)) => job.done(None),
             // The log then says "cancelled".
-            Err(PluginError::Stopped) => drop(job),
-            Err(error) => job.failed(error.code()),
+            (Err(PluginError::Stopped), job) => drop(job),
+            (Err(error), Some(job)) => job.failed(error.code()),
+            (_, None) => {}
         }
         result
+    }
+
+    /// Whether the program runs now. For questions that are not worth a start.
+    pub fn is_running(&self) -> bool {
+        self.state().running.as_ref().is_some_and(|running| running.is_open())
     }
 
     /// The running program, or a new one.

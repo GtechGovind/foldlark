@@ -13,7 +13,9 @@ use backend_system::{
     media::{MediaError, PreviewFile, Wanted, load_far_picture, load_picture, load_thumbnails, saved_thumbnail},
 };
 
-use super::{OpenText, Parts, Picture, Rows, THUMBNAIL_EDGE, is_picture};
+use super::{
+    JsonLine, Model, OpenMedia, OpenText, Pages, Parts, Picture, Rows, THUMBNAIL_EDGE, Table, is_picture, open,
+};
 use crate::{Cancel, Events};
 
 /// A smaller picture file opens so fast that a small copy first would only flicker.
@@ -37,6 +39,22 @@ pub enum Preview {
     /// An SVG drawing, drawn by the window in any size. It names no other files.
     Drawing(Vec<u8>),
     Text(OpenText, Rows),
+    /// A PDF file or a font.
+    Pages(Pages),
+    /// All sizes of an icon, the largest first.
+    Sizes(Vec<Picture>),
+    Model(Model),
+    Media(OpenMedia),
+    /// Markdown, to be shown with its form. It names pictures and links that must not be followed unasked.
+    Written(String),
+    Table(Table),
+    /// JSON.
+    Tree(Vec<JsonLine>),
+    /// It opens only with a password. [`super::Media::unlock`] takes it.
+    Password {
+        /// The one before did not fit.
+        is_wrong: bool,
+    },
     /// Nothing to show, with a short fixed reason.
     Problem(&'static str),
 }
@@ -46,15 +64,46 @@ pub fn open(parts: &Parts, path: &Path, edge: u32, columns: usize, events: &Even
         Err(error) => Err(MediaError::from(error).code()),
         Ok(details) if details.is_dir() => Err("folder"),
         Ok(_) if is_drawing(path) => drawing(path).map(Preview::Drawing),
+        Ok(_) if let Some(shown) = viewed(parts, path, cancel) => shown,
         Ok(details) if is_picture(path) && details.len() >= FAR_FROM && is_on_network(path) => {
             far_picture(parts, path, &details, edge, events, cancel).map(Preview::Sharp)
         }
         Ok(details) if is_picture(path) => picture(parts, path, &details, edge, events, cancel).map(Preview::Sharp),
-        Ok(_) => text(path, columns, cancel),
+        Ok(_) => match open::formatted(path) {
+            Ok(Some(shown)) => Ok(shown),
+            Ok(None) => text(path, columns, cancel),
+            Err(error) => Err(error.code()),
+        },
     };
     if !cancel.is_stopped() {
         events.send(result.unwrap_or_else(Preview::Problem));
     }
+}
+
+/// Files that the locked program shows. Icons are shown without it too.
+fn viewed(parts: &Parts, path: &Path, cancel: &Cancel) -> Option<Result<Preview, &'static str>> {
+    open::viewed(parts, path, None, cancel).filter(|shown| shown.is_ok() || !is_picture(path))
+}
+
+/// The first thing to see of a file, for a small place.
+pub fn first_look(
+    parts: &Parts,
+    path: &Path,
+    edge: u32,
+    columns: usize,
+    cancel: &Cancel,
+) -> Result<Preview, &'static str> {
+    if is_drawing(path) {
+        return drawing(path).map(Preview::Drawing);
+    }
+    if let Some(picture) = open::first_look(parts, path, edge, cancel) {
+        return picture.map(Preview::Sharp);
+    }
+    if is_picture(path) {
+        let picture = load_picture(path, edge, &|| cancel.is_stopped());
+        return picture.map(|picture| Preview::Sharp(picture.into())).map_err(|error| error.code());
+    }
+    text(path, columns, cancel)
 }
 
 /// The sharp picture of a file on the network. Making a small copy would read the file twice, so it is only

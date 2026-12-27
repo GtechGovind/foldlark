@@ -445,6 +445,8 @@ dependencies = [
  "backend-core",
  "backend-index",
  "backend-system",
+ "memchr",
+ "plugin-api",
  "serde_json",
 ]
 
@@ -4395,6 +4397,7 @@ dependencies = [
 name = "plugin-viewer-host"
 version = "0.1.0"
 dependencies = [
+ "backend-engine",
  "backend-system",
  "memchr",
  "miniz_oxide 0.9.1",

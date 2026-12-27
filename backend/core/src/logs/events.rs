@@ -47,6 +47,8 @@ pub const TERMINAL_OPEN: &str = "terminal.open";
 pub const THEME_CHANGE: &str = "theme.change";
 pub const THUMBS_LOAD: &str = "thumbs.load";
 pub const UNDO_RUN: &str = "undo.run";
+/// A risky file went to the program that opens such files, locked away from everything else.
+pub const VIEWER_OPEN: &str = "viewer.open";
 
 // Single moments.
 pub const OPERATION_CONFLICT_ANSWERED: &str = "operation.conflict.answered";
