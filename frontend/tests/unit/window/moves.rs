@@ -75,22 +75,12 @@ fn the_shortcuts_of_the_window_work_in_the_file_list(cx: &mut TestAppContext) {
 }
 
 #[gpui::test]
-fn the_address_stays_readable_in_the_smallest_window(cx: &mut TestAppContext) {
+fn the_path_can_be_typed_in_the_smallest_window(cx: &mut TestAppContext) {
     let (_folder, _view, cx) = start(cx, |folder| Place::Folder(folder.make("one")));
     cx.simulate_resize(size(px(640.), px(400.)));
-    cx.run_until_parked();
+    cx.simulate_keystrokes("ctrl-l");
     let address = cx.debug_bounds("address").unwrap();
-    assert!(address.size.width > px(140.), "{address:?}");
-}
-
-#[gpui::test]
-fn a_long_address_shows_its_end_also_after_the_drive_got_its_name(cx: &mut TestAppContext) {
-    let (_folder, view, cx) = start(cx, |folder| Place::Folder(folder.make("a long name/another long name/the end")));
-    cx.simulate_resize(size(px(640.), px(400.)));
-    until(cx, |cx| view.read_with(cx, |view, _| !view.sidebar.drives.is_empty()));
-    cx.run_until_parked();
-    let (all, end) = (cx.debug_bounds("address").unwrap(), cx.debug_bounds("address-end").unwrap());
-    assert!(end.right() <= all.right(), "{end:?} is not inside {all:?}");
+    assert!(address.size.width > px(400.), "{address:?}");
 }
 
 #[gpui::test]

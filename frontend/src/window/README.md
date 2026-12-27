@@ -1,3 +1,3 @@
 # frontend/src/window
 
-Title bar, tabs, panes, address bar, sidebar, toolbar, status bar, terminal panel.
+Title bar with the tabs, sidebar, the stack of sheets with its head, panes and details, and the gestures that move the sheets.

@@ -9,13 +9,14 @@ use gpui::{
     AnyElement, App, AppContext, Context, Entity, FocusHandle, InteractiveElement, IntoElement, ParentElement, Role,
     StatefulInteractiveElement, Styled, Subscription, Task, Window, div, prelude::FluentBuilder, px,
 };
+use gpui_component::Sizable;
 
 use super::{MainWindow, words::place_name};
 use crate::{
     files::{FolderFacts, FolderView},
     home::HomeView,
     settings::SettingsView,
-    ui::{controls::icon_button, icons::icon, motion, text::t, theme::colors},
+    ui::{controls::icon_button, motion, text::t, theme::colors},
 };
 
 /// What one side of a tab shows. The views are made when first needed and then kept.
@@ -29,8 +30,10 @@ pub struct Pane {
     place: Place,
     /// Looks whether the folder exists. Dropping it cancels the look.
     pub check: Option<Task<()>>,
-    /// Counts the places shown, so that each one fades in once.
+    /// Counts the places shown, so that each one comes in once.
     shown: usize,
+    /// Whether the last step led into a folder of the one before, and not up or back.
+    is_deeper: bool,
     observed: Option<Subscription>,
 }
 
@@ -44,6 +47,7 @@ impl Pane {
             place: Place::Home,
             check: None,
             shown: 0,
+            is_deeper: true,
             observed: None,
         }
     }
@@ -94,6 +98,7 @@ impl MainWindow {
         let pane = self.panes.entry(key).or_insert_with(|| Pane::new(cx));
         pane.check = None;
         pane.shown += 1;
+        pane.is_deeper = !is_above(&visit.place, &pane.place);
         pane.place = visit.place.clone();
         if pane.place == Place::Settings {
             pane.settings.get_or_insert_with(|| cx.new(|cx| SettingsView::new(run, window, cx)));
@@ -124,11 +129,11 @@ impl MainWindow {
     /// The active pane shows something else, or another pane is active.
     fn pane_changed(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         self.address.stop();
-        self.read_free_space(window, cx);
         if let Some(panes) = self.active_panes() {
             window.set_window_title(&place_name(&panes.active().current().place, &self.sidebar.drives));
         }
-        self.show_address_end();
+        // The sheets behind are others now. Their folders are read again when they are opened.
+        self.close_fan(cx);
         self.details_follow(window, cx);
         cx.notify();
     }
@@ -205,14 +210,21 @@ impl MainWindow {
         let split = self.active_panes().is_some_and(|panes| panes.is_split());
         let sides = [Side::Left, Side::Right].into_iter().take(1 + usize::from(split));
         let panes: Vec<AnyElement> = sides.filter_map(|side| self.pane(side, split, cx)).collect();
-        div().id("panes").role(Role::Main).flex_1().min_w_0().min_h_0().flex().children(panes)
+        div()
+            .id("panes")
+            .role(Role::Main)
+            .flex_1()
+            .min_w_0()
+            .min_h_0()
+            .flex()
+            .when(split, |panes| panes.gap(px(12.)).px(px(12.)).pb(px(10.)))
+            .children(panes)
     }
 
     fn pane(&self, side: Side, split: bool, cx: &mut Context<Self>) -> Option<AnyElement> {
         let tab = self.tabs.active()?;
         let pane = self.panes.get(&(tab.id(), side))?;
         let is_active = tab.panes.active_side() == side;
-        let line = colors(cx).line;
         let label = match (side, is_active && split) {
             (Side::Left, false) => "window.pane.left",
             (Side::Left, true) => "window.pane.left_active",
@@ -232,7 +244,6 @@ impl MainWindow {
             .min_w_0()
             .flex()
             .flex_col()
-            .when(side == Side::Right, |pane| pane.border_l_1().border_color(line))
             .when(split, |element| element.child(self.pane_title(side, is_active, cx)))
             .child(motion::replace(
                 div().flex_1().min_h_0().map(|content| match pane.shown_folder() {
@@ -241,39 +252,45 @@ impl MainWindow {
                     None => content.children(pane.home.clone()),
                 }),
                 ("shown", pane.shown),
-                true,
+                pane.is_deeper,
                 cx,
             ));
         Some(element.into_any_element())
     }
 
     /// Which folder a side shows, and which one is active.
-    fn pane_title(&self, side: Side, is_active: bool, cx: &mut Context<Self>) -> impl IntoElement {
+    fn pane_title(&self, side: Side, is_active: bool, cx: &mut Context<Self>) -> impl IntoElement + use<> {
         let colors = colors(cx);
         let place = self.tabs.active().and_then(|tab| tab.panes.side(side)).map(|history| &history.current().place);
         let name = place.map(|place| place_name(place, &self.sidebar.drives)).unwrap_or_default();
-        let text = if is_active { colors.text } else { colors.muted };
+        let path = match place {
+            Some(Place::Folder(folder)) => folder.to_string_lossy().into_owned(),
+            _ => String::new(),
+        };
         div()
-            .h(px(36.))
+            .h(px(40.))
+            .mb(px(4.))
             .flex_none()
             .flex()
             .items_center()
             .gap(px(8.))
             .pl(px(14.))
-            .pr(px(6.))
-            .border_b_1()
-            .border_color(if is_active { colors.accent } else { colors.line })
-            .bg(if is_active { colors.panel } else { colors.background })
-            .text_size(px(13.))
-            .text_color(text)
+            .pr(px(5.))
+            .rounded(px(11.))
+            .bg(if is_active { colors.selected } else { colors.behind[1] })
             .child(
-                div().min_w_0().truncate().when(is_active, |name| name.font_weight(gpui::FontWeight(600.))).child(name),
+                div()
+                    .flex_none()
+                    .max_w(gpui::relative(0.6))
+                    .truncate()
+                    .font_weight(gpui::FontWeight(if is_active { 660. } else { 520. }))
+                    .child(name),
             )
-            .when(is_active, |title| title.child(icon("check", px(13.)).text_color(colors.accent_text)))
-            .child(div().flex_1())
+            .child(div().flex_1().min_w_0().truncate().text_color(colors.muted).child(path))
             .child(
                 icon_button(("close-pane", side as usize), "close", t("window.pane.close"))
-                    .size(px(28.))
+                    .with_size(px(20.))
+                    .size(px(30.))
                     .on_click(cx.listener(move |this, _, window, cx| this.close_side(side, window, cx))),
             )
     }
@@ -290,4 +307,9 @@ impl MainWindow {
             None => false,
         }
     }
+}
+
+/// Whether `place` is a folder around `from`.
+fn is_above(place: &Place, from: &Place) -> bool {
+    matches!((place, from), (Place::Folder(place), Place::Folder(from)) if from != place && from.starts_with(place))
 }
