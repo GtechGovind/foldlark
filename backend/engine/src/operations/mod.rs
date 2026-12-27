@@ -15,6 +15,7 @@ mod kill_tests;
 #[path = "../../tests/unit/operations/log.rs"]
 mod log_tests;
 mod look;
+mod rename_many;
 mod settle;
 #[cfg(test)]
 #[path = "../../tests/unit/operations/settle.rs"]
@@ -55,6 +56,7 @@ use backend_core::{
         conflicts::{Answer, Conflict},
         danger::Danger,
         journal::{HistoryEntry, OperationId},
+        rename_many::NewName,
         undo::UndoProblem,
     },
 };
@@ -62,6 +64,7 @@ use backend_system::operations::has_recycle_bin;
 
 use crate::{Cancel, Running, Shared};
 pub use again::{delete_for_good, retry};
+pub use rename_many::NAMES_CLASH;
 use settle::Settled;
 use talk::Talk;
 use turns::Turns;
@@ -98,6 +101,8 @@ pub enum Task {
         item: ItemPath,
         name: String,
     },
+    /// All or none: a name that cannot be given stops the others before anything has changed.
+    RenameMany(Vec<NewName>),
     /// Makes an empty item called `name`, or with a number when that is taken.
     New {
         inside: ItemPath,

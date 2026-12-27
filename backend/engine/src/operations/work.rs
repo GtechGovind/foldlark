@@ -68,6 +68,7 @@ impl<'a> Worker<'a> {
             Task::Move { items, to } => self.bring_into(Mode::Move, items, &to),
             Task::Again { items, moving } => self.bring(if moving { Mode::Move } else { Mode::Copy }, items),
             Task::Rename { item, name } => self.rename(&item, &name),
+            Task::RenameMany(items) => self.rename_many(&items),
             Task::New { inside, name, kind } => self.make(&inside, &name, kind),
             Task::Delete { items, forever, ask } => self.delete(items, forever, ask),
             Task::Restore(items) => self.restore(&items),

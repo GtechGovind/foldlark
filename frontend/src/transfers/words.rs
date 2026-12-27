@@ -99,6 +99,10 @@ pub fn task_title(task: &Task) -> String {
             fill(key, &[&what, &items.first().map(|(_, to)| folder(to)).unwrap_or_default()])
         }
         Task::Rename { item, .. } => t_with("transfers.task.rename", name(item)),
+        Task::RenameMany(items) => match items.as_slice() {
+            [(item, _)] => t_with("transfers.task.rename", name(item)),
+            many => t_with("transfers.task.rename", t_with("transfers.items", many.len())),
+        },
         Task::New { name, .. } => t_with("transfers.task.new", name),
         Task::Delete { items, forever: true, .. } => t_with("transfers.task.delete", some(items)),
         Task::Delete { items, forever: false, .. } => t_with("transfers.task.recycle", some(items)),
@@ -116,7 +120,7 @@ pub fn task_icon(task: &Task) -> &'static str {
     match task {
         Task::Copy { .. } | Task::Again { moving: false, .. } => "copy",
         Task::Move { .. } | Task::Again { moving: true, .. } => "move",
-        Task::Rename { .. } => "edit",
+        Task::Rename { .. } | Task::RenameMany(_) => "edit",
         Task::New { .. } => "plus",
         Task::Delete { .. } | Task::EmptyRecycleBin(_) => "trash",
         Task::Restore(_) | Task::Undo(_) => "undo",
@@ -207,7 +211,7 @@ pub fn failure(failure: &Failure) -> String {
     fill("transfers.failure", &[&name(path), &error(failure.code)])
 }
 
-const ERRORS: [&str; 29] = [
+const ERRORS: [&str; 30] = [
     "transfers.error.access_denied",
     "transfers.error.already_exists",
     "transfers.error.bad_name",
@@ -230,6 +234,7 @@ const ERRORS: [&str; 29] = [
     "transfers.error.missing",
     "transfers.error.name_taken",
     "transfers.error.name_too_long",
+    "transfers.error.names_clash",
     "transfers.error.no_recycle_bin",
     "transfers.error.not_found",
     "transfers.error.not_settled",

@@ -73,6 +73,8 @@ pub enum FileWork {
         item: ItemPath,
         name: String,
     },
+    /// All or none, each item with its new name.
+    RenameMany(Vec<(ItemPath, String)>),
     NewFolder {
         inside: ItemPath,
     },

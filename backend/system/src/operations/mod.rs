@@ -10,6 +10,7 @@ mod items;
 mod listener;
 mod perform;
 mod prepare;
+mod quick;
 mod recycle_bin;
 #[cfg(test)]
 #[path = "../../tests/unit/operations.rs"]
@@ -19,6 +20,7 @@ mod tests;
 mod tests_safety;
 
 pub use error::OperationError;
+pub use quick::rename_quickly;
 pub use recycle_bin::{BinItem, empty_recycle_bin, has_recycle_bin, list_recycle_bin};
 
 pub(crate) use com::on_com_thread;

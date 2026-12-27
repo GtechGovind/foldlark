@@ -104,6 +104,7 @@ impl Transfers {
             FileWork::Move { items, to } => Task::Move { items, to },
             FileWork::Link { .. } => return (self.run)(Command::Tell("transfers.no_links"), window, cx),
             FileWork::Rename { item, name } => Task::Rename { item, name },
+            FileWork::RenameMany(items) => Task::RenameMany(items),
             FileWork::NewFolder { inside } => {
                 Task::New { inside, name: t("transfers.new_folder").into(), kind: ItemKind::Folder }
             }

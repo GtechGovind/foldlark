@@ -87,6 +87,7 @@
     "transfers.error.missing": "It is no longer there.",
     "transfers.error.name_taken": "Something with this name is already there.",
     "transfers.error.name_too_long": "The name is too long.",
+    "transfers.error.names_clash": "Nothing was renamed, because some names are not possible any more.",
     "transfers.error.no_recycle_bin": "It cannot go to the Recycle Bin.",
     "transfers.error.not_found": "It is no longer there.",
     "transfers.error.not_settled": "The app could not find out how the last work ended.",

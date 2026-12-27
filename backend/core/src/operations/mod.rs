@@ -5,17 +5,20 @@
 pub mod conflicts;
 pub mod danger;
 pub mod journal;
+pub mod journal_many;
 #[cfg(test)]
 #[path = "../../tests/unit/operations/journal.rs"]
 mod journal_tests;
 pub mod names;
 mod paths;
+pub mod rename_many;
 mod rows;
 #[cfg(test)]
 #[path = "../../tests/unit/operations.rs"]
 mod tests;
 pub mod undo;
 
+pub use paths::is_same;
 pub(crate) use paths::parts;
 
 use crate::{

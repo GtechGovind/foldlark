@@ -24,7 +24,7 @@ pub struct OperationId(i64);
 
 /// One step in the journal.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
-pub struct StepId(i64);
+pub struct StepId(pub(super) i64);
 
 /// What the user did.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
