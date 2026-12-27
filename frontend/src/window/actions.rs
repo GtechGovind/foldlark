@@ -6,7 +6,7 @@ use backend_core::{
     actions::{ActionId, Focus, Needs, Situation},
     items::{Item, ItemKind, ItemPath},
     logs::{Job, events},
-    navigation::{PaneError, Place, Tabs, Tool},
+    navigation::{PaneError, Place, Side, Tabs, Tool},
     settings::{NewTab as NewTabShows, OpensIn},
 };
 use backend_engine::media::Wanted;
@@ -121,6 +121,7 @@ impl MainWindow {
             GoHome => self.go_to(Step::To(Place::Home), window, cx),
             OpenRecycleBin => self.go_to(Step::To(Place::RecycleBin), window, cx),
             EditAddress => self.edit_address(window, cx),
+            Compare => self.compare(window, cx),
             FindDuplicates => {
                 if let Some((_, Place::Folder(folder))) = self.current() {
                     self.go_to(Step::To(Place::Tool(Tool::Duplicates(folder))), window, cx);
@@ -185,6 +186,31 @@ impl MainWindow {
             _ => return false,
         }
         true
+    }
+
+    /// The two selected items, otherwise the folders of both sides.
+    fn compare(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        let selected = self.active_pane().and_then(Pane::shown_folder).and_then(|view| view.read(cx).two_selected());
+        let tool = match selected {
+            Some([(left, ItemKind::File), (right, ItemKind::File)]) => Tool::Files(left, right),
+            Some([(left, ItemKind::Folder), (right, ItemKind::Folder)]) => Tool::Compare(left, right),
+            Some(_) => return self.tell("window.not_alike", window, cx),
+            None => match self.both_folders() {
+                Some([left, right]) => Tool::Compare(left, right),
+                None => return self.tell(blocked(Needs::Two), window, cx),
+            },
+        };
+        self.go_to(Step::To(Place::Tool(tool)), window, cx);
+    }
+
+    /// The folders of both sides, the left one first.
+    fn both_folders(&self) -> Option<[ItemPath; 2]> {
+        let panes = self.active_panes()?;
+        let folder = |side| match &panes.side(side)?.current().place {
+            Place::Folder(folder) => Some(folder.clone()),
+            _ => None,
+        };
+        Some([folder(Side::Left)?, folder(Side::Right)?])
     }
 
     pub(super) fn send_across(&mut self, moving: bool, window: &mut Window, cx: &mut Context<Self>) {

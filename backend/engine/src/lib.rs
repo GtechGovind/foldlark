@@ -3,6 +3,7 @@
 //! Each area is one field of [`Engine`] and one file or folder here. Methods return at once,
 //! and results arrive through the events of a [`Running`] job.
 
+pub mod compare;
 pub mod drives;
 pub mod duplicates;
 pub mod explorer;
@@ -18,6 +19,7 @@ mod session;
 pub mod settings;
 mod shared;
 pub mod shell;
+mod trees;
 
 use std::{io, path::Path};
 
@@ -36,6 +38,7 @@ pub struct Engine {
     pub home: home::Home,
     pub media: media::Media,
     pub operations: operations::Operations,
+    pub compare: compare::Compare,
     pub duplicates: duplicates::Duplicates,
     pub organise: organise::Organise,
     pub search: search::Search,
@@ -53,6 +56,7 @@ impl Engine {
             home: home::Home::new(&shared),
             media: media::Media::new(&shared),
             operations: operations::Operations::new(&shared),
+            compare: compare::Compare,
             duplicates: duplicates::Duplicates,
             organise: organise::Organise::new(&shared),
             search: search::Search::new(&shared),

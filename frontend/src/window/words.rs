@@ -87,6 +87,7 @@ pub fn blocked(needs: Needs) -> &'static str {
         Needs::Up => "window.blocked.at_the_top",
         Needs::OtherPane => "window.blocked.not_split",
         Needs::OtherFolder => "window.blocked.not_a_folder",
+        Needs::Two => "window.blocked.not_two",
         Needs::Undo => "window.blocked.nothing_to_undo",
         Needs::Redo => "window.blocked.nothing_to_redo",
     }

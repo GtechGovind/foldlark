@@ -132,6 +132,7 @@ actions! {
 
     // Pages that work on many files at once.
     FindDuplicates    "action.find_duplicates"     Window None, [Folder];
+    Compare           "action.compare"             Window None, [Two];
 
     // Undo.
     Undo              "action.undo"                Files ctrl("z"), [Undo];

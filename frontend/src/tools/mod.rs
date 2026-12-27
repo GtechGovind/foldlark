@@ -1,11 +1,13 @@
 //! Tags, notes and collections on screen, and the pages that work on many files at once.
 
+mod compare;
 mod duplicates;
 mod list_dialog;
 mod menu;
 mod note_dialog;
 mod page;
 mod rows;
+mod side;
 mod tags;
 #[cfg(test)]
 #[path = "../../tests/unit/tools/tags.rs"]

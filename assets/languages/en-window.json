@@ -113,6 +113,8 @@
   "window.blocked.at_the_top": "Already at the top",
   "window.blocked.not_split": "Split the view first.",
   "window.blocked.not_a_folder": "Open a folder on the other side first.",
+  "window.blocked.not_two": "Select two items, or open two folders side by side.",
+  "window.not_alike": "Select two files or two folders. One of each cannot be compared.",
   "window.blocked.nothing_to_undo": "Nothing to undo",
   "window.blocked.nothing_to_redo": "Nothing to redo",
   "window.downloads": "Downloads",

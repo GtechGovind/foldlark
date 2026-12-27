@@ -21,12 +21,11 @@ use backend_system::{
 use crate::{
     Cancel, Events, Running,
     operations::{is_cloud_only, is_gone, protected_places, real},
+    trees::NOT_FOR_USERS,
 };
 
 /// The page hears this often how far the search is.
 const TELL_EVERY: Duration = Duration::from_millis(100);
-/// Places of Windows in the root of a drive.
-const NOT_FOR_USERS: [&str; 2] = ["$Recycle.Bin", "System Volume Information"];
 
 /// Finds files with the same content.
 #[derive(Clone, Copy)]

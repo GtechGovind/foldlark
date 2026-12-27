@@ -108,6 +108,8 @@ pub enum FileWork {
     },
     /// Of files with the same content, one that stays and those that go.
     DeleteCopies(Vec<(ItemPath, Vec<ItemPath>)>),
+    /// Copies each first path to its second one, and asks before it replaces.
+    CopyPairs(Vec<(ItemPath, ItemPath)>),
     /// Items of the Recycle Bin, by their file inside the bin.
     Restore(Vec<ItemPath>),
     EmptyRecycleBin,

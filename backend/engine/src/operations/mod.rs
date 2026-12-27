@@ -63,7 +63,7 @@ use backend_system::operations::has_recycle_bin;
 
 use crate::{Cancel, Running, Shared, organise::Organise};
 pub use again::{delete_for_good, retry};
-pub(crate) use look::{drive_is_there, is_cloud_only, is_gone, protected_places, real};
+pub(crate) use look::{drive_is_there, is_cloud_only, is_gone, is_identical, protected_places, real};
 use settle::Settled;
 use talk::Talk;
 use turns::Turns;

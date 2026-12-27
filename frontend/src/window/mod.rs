@@ -20,6 +20,9 @@ mod tabs;
 #[path = "../../tests/unit/window.rs"]
 mod tests;
 #[cfg(test)]
+#[path = "../../tests/unit/window/compare.rs"]
+mod tests_compare;
+#[cfg(test)]
 #[path = "../../tests/unit/window/duplicates.rs"]
 mod tests_duplicates;
 #[cfg(test)]

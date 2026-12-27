@@ -1,6 +1,6 @@
 //! What the window asks about the folder that is shown.
 
-use backend_core::items::{Item, ItemPath, SortOrder};
+use backend_core::items::{Item, ItemKind, ItemPath, SortOrder};
 
 use super::{FolderView, draw::states::State};
 
@@ -8,6 +8,13 @@ impl FolderView {
     /// Full paths of the selected items, in the order shown.
     pub fn selected(&self) -> Vec<ItemPath> {
         self.selection.selected(&self.rows.visible).filter_map(|item| self.path(item)).collect()
+    }
+
+    /// The two selected items, when they are two.
+    pub fn two_selected(&self) -> Option<[(ItemPath, ItemKind); 2]> {
+        let mut selected = self.selection.selected(&self.rows.visible).filter(|_| self.selection.count() == 2);
+        let mut next = || selected.next().and_then(|item| Some((self.path(item)?, self.rows.items[item].kind)));
+        Some([next()?, next()?])
     }
 
     /// What the buttons above the files show as chosen.

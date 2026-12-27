@@ -70,7 +70,10 @@ fn empty_space(folder: &ItemPath, now: &Situation, shown: Shown) -> Menu {
             Row::action(ActionId::ShowHidden, "eye", "menus.show_hidden", now).checked(shown.hidden),
             Row::action(ActionId::Refresh, "refresh", "menus.refresh", now),
         ],
-        vec![Row::action(ActionId::FindDuplicates, "copy", "menus.find_duplicates", now)],
+        vec![
+            Row::action(ActionId::FindDuplicates, "copy", "menus.find_duplicates", now),
+            Row::action(ActionId::Compare, "split", "menus.compare", now),
+        ],
         terminals(folder, ActionId::OpenTerminal.action().shortcut),
         vec![copy_folder_path(folder), show_in_explorer(folder), properties(folder)],
     ])
@@ -103,7 +106,9 @@ fn in_folder(
         Vec::new()
     };
     let copy_path = Row::action(ActionId::CopyPath, "link", "menus.copy_path", now);
-    let more = [verbs(items, kind), vec![copy_path]].concat();
+    let compare = Row::action(ActionId::Compare, "split", "menus.compare", now);
+    let compare = (items.len() == 2).then_some(compare);
+    let more = [verbs(items, kind), vec![copy_path], compare.into_iter().collect()].concat();
     // In a selected folder, otherwise in the open one like the shortcut.
     let terminal = match items {
         [inner] if is_folder(items, kind) => terminals(inner, None),

@@ -1,11 +1,12 @@
 //! What all pages of the tools have: a head, a message in the middle, and a line at the bottom.
 
+use backend_core::items::ItemPath;
 use gpui::{AnyElement, App, Div, FontWeight, Role, SharedString, Stateful, div, prelude::*, px};
 use gpui_component::button::Button;
 
 use crate::{
     transfers::parts::{bar, text},
-    ui::{icons::icon, theme::colors},
+    ui::{icons::icon, text::t_with, theme::colors},
 };
 
 /// The room at both sides.
@@ -37,6 +38,32 @@ pub fn head(title: &'static str, about: impl Into<SharedString>, buttons: Vec<An
                 .child(text("tool-about", about).truncate().text_color(colors(cx).muted)),
         )
         .children(buttons)
+}
+
+/// The names of the two things a page compares.
+pub fn both(two: &[ItemPath; 2]) -> String {
+    let [left, right] = two.each_ref().map(|path| path.to_string_lossy());
+    t_with("tools.compare.between", left).replacen("{}", &right, 1)
+}
+
+pub fn file_name(path: &ItemPath) -> String {
+    path.file_name().unwrap_or(path.as_os_str()).to_string_lossy().into_owned()
+}
+
+/// Why a page has nothing to show, as a key of the language file.
+pub fn reason(code: &str) -> &'static str {
+    match code {
+        "stopped" => "tools.stopped",
+        "not_found" | "missing" => "tools.problem.gone",
+        "access_denied" => "tools.problem.closed",
+        "drive_gone" => "tools.problem.drive_gone",
+        "in_use" => "tools.problem.in_use",
+        "not_text" => "tools.problem.not_text",
+        "too_large" => "tools.problem.too_large",
+        "cloud_unavailable" | "cloud_only" => "tools.problem.cloud",
+        "not_a_folder" => "tools.problem.not_a_folder",
+        _ => "tools.problem.unreadable",
+    }
 }
 
 /// A sign and a sentence where the list would be, with what the user can do about it.

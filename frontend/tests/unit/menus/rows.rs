@@ -65,12 +65,12 @@ fn each_kind_of_item_has_its_own_rows() {
     );
     assert_eq!(
         labels(&rows(&two, &folder, &folder_with(2), None)),
-        words("cut copy rename delete open preview copy_path open_terminal open_terminal_as_admin")
+        words("cut copy rename delete open preview copy_path compare open_terminal open_terminal_as_admin")
     );
     assert_eq!(
         labels(&rows(&[], &folder, &folder_with(0), None)),
         words(
-            "new_folder new_file paste undo sort view show_hidden refresh find_duplicates
+            "new_folder new_file paste undo sort view show_hidden refresh find_duplicates compare
             open_terminal open_terminal_as_admin copy_path show_in_explorer properties"
         )
     );

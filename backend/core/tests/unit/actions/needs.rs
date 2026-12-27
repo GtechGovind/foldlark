@@ -46,3 +46,14 @@ fn every_action_can_run_somewhere() {
         assert_eq!(blocked, None, "{:?}", action.id);
     }
 }
+
+#[test]
+fn comparing_needs_two_items_or_a_folder_on_both_sides() {
+    let compare = ActionId::Compare.action();
+    let mut now = Situation { in_folder: true, selected: 1, ..Situation::default() };
+    assert_eq!(compare.blocked_by(&now), Some(Needs::Two));
+    now.selected = 2;
+    assert_eq!(compare.blocked_by(&now), None);
+    (now.selected, now.other_in_folder) = (0, true);
+    assert_eq!(compare.blocked_by(&now), None);
+}

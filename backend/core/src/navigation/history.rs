@@ -1,5 +1,7 @@
 //! Back, Forward and Up for one pane.
 
+use std::path::Path;
+
 use crate::{
     items::{ItemPath, SavedSelection},
     organise::ListId,
@@ -23,13 +25,18 @@ pub enum Place {
 pub enum Tool {
     /// Files with the same content, in this folder and everything below it.
     Duplicates(ItemPath),
+    /// Two folders beside each other.
+    Compare(ItemPath, ItemPath),
+    /// Two files side by side.
+    Files(ItemPath, ItemPath),
 }
 
 impl Tool {
     /// The folder it was opened from.
-    pub fn folder(&self) -> &ItemPath {
+    pub fn folder(&self) -> &Path {
         match self {
-            Self::Duplicates(folder) => folder,
+            Self::Duplicates(folder) | Self::Compare(folder, _) => folder,
+            Self::Files(file, _) => file.parent().unwrap_or(file),
         }
     }
 }
@@ -158,7 +165,7 @@ fn above(place: &Place) -> Option<Place> {
     match place {
         Place::Home => None,
         Place::RecycleBin | Place::Settings | Place::List(_) => Some(Place::Home),
-        Place::Tool(tool) => Some(Place::Folder(tool.folder().clone())),
+        Place::Tool(tool) => Some(Place::Folder(tool.folder().to_owned())),
         Place::Folder(folder) => Some(folder.parent().map_or(Place::Home, |parent| Place::Folder(parent.to_owned()))),
     }
 }

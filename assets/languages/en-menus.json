@@ -80,5 +80,7 @@
   "menus.drop.copy": "Copy here",
   "menus.drop.move": "Move here",
   "menus.drop.cancel": "Cancel",
-  "menus.find_duplicates": "Find duplicates"
+  "menus.find_duplicates": "Find duplicates",
+  "menus.compare": "Compare",
+  "menus.why.not_two": "Select two items, or open two folders side by side"
 }

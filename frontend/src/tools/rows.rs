@@ -11,6 +11,8 @@ use gpui_component::scroll::Scrollbar;
 use crate::ui::theme::colors;
 
 pub const LINE: Pixels = px(48.);
+/// A line of a text.
+pub const THIN: Pixels = px(24.);
 const PAGE: usize = 10;
 
 pub struct Rows {
@@ -54,6 +56,12 @@ impl Rows {
         true
     }
 
+    /// Goes to a line, with some lines around it in sight.
+    pub fn go(&mut self, to: usize) {
+        self.at = to;
+        self.scroll.scroll_to_item(to, ScrollStrategy::Center);
+    }
+
     /// Stays on a line that exists after the lines have changed.
     pub fn settle(&mut self, count: usize, can_stop: impl Fn(usize) -> bool) {
         let at = self.at.min(count.saturating_sub(1));
@@ -81,6 +89,11 @@ impl Rows {
             .relative()
             .child(uniform_list("tool-lines", count, cx.processor(draw)).track_scroll(&self.scroll).size_full())
             .child(Scrollbar::vertical(&self.scroll))
+    }
+
+    /// One line of a text, without room around it.
+    pub fn thin_line(&self, at: usize, name: impl Into<SharedString>, window: &Window, cx: &App) -> Stateful<Div> {
+        self.line(at, name, false, window, cx).h(THIN).gap(px(8.)).px(px(4.)).rounded(px(4.))
     }
 
     /// One line, with a frame when the keyboard is on it.

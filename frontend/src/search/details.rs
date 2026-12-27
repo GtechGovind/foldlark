@@ -208,6 +208,7 @@ fn sign_of(action: ActionId) -> &'static str {
         ActionId::Undo | ActionId::RestoreFromBin => "undo",
         ActionId::ShowUndoHistory => "history",
         ActionId::FindDuplicates => "copy",
+        ActionId::Compare => "split",
         _ => "terminal",
     }
 }

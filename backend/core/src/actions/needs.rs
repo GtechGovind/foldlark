@@ -20,6 +20,8 @@ pub enum Needs {
     OtherPane,
     /// A real folder in the other pane, to copy or move to.
     OtherFolder,
+    /// Two selected items, or a real folder in both panes.
+    Two,
     Undo,
     Redo,
 }
@@ -58,6 +60,7 @@ impl Needs {
             Self::Up => now.can_go_up,
             Self::OtherPane => now.is_split,
             Self::OtherFolder => now.other_in_folder,
+            Self::Two => now.selected == 2 || now.in_folder && now.other_in_folder,
             Self::Undo => now.can_undo,
             Self::Redo => now.can_redo,
         }
@@ -76,6 +79,7 @@ impl Needs {
             Self::Up => "at_the_top",
             Self::OtherPane => "not_split",
             Self::OtherFolder => "not_a_folder",
+            Self::Two => "not_two",
             Self::Undo => "nothing_to_undo",
             Self::Redo => "nothing_to_redo",
         }
