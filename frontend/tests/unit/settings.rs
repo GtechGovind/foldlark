@@ -1,0 +1,400 @@
+//! The page in a window without a screen, with real settings in a folder of its own.
+//!
+//! Nothing here starts with Windows, takes the place of File Explorer or empties an index.
+
+#[path = "settings/pages.rs"]
+mod pages;
+
+use std::{
+    cell::RefCell,
+    fs,
+    path::PathBuf,
+    rc::Rc,
+    sync::atomic::{AtomicU32, Ordering},
+    time::{Duration, Instant},
+};
+
+use backend_core::{
+    items::{Item, ItemKind},
+    settings::{Accent, NewTab, Theme},
+};
+use backend_engine::Engine;
+use gpui::{
+    Bounds, IntoElement, KeyDownEvent, KeyUpEvent, Keystroke, Modifiers, MouseButton, ParentElement, Pixels, Render,
+    Styled, TestAppContext, VisualTestContext, div, point, px, size,
+};
+use gpui_component::Root;
+
+use super::{
+    stand_in::{Explored, IndexDrive, IndexInfo, IndexState, KindShare},
+    *,
+};
+use crate::{app::Command, menus};
+
+/// The sheet in a window of 1280 by 800, and in the smallest window.
+const SHEETS: [(f32, f32); 2] = [(1020., 730.), (372., 330.)];
+
+struct Folder(PathBuf);
+
+impl Folder {
+    fn new() -> Self {
+        static NEXT: AtomicU32 = AtomicU32::new(0);
+        let name = format!("explorer-settings-{}-{}", std::process::id(), NEXT.fetch_add(1, Ordering::Relaxed));
+        let folder = std::env::temp_dir().join(name);
+        fs::create_dir(&folder).unwrap();
+        Self(folder)
+    }
+}
+
+impl Drop for Folder {
+    fn drop(&mut self) {
+        let _ = fs::remove_dir_all(&self.0);
+    }
+}
+
+struct Host(Entity<SettingsView>);
+
+impl Render for Host {
+    fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        div().size_full().child(self.0.clone()).child(menus::layer(window, cx))
+    }
+}
+
+struct Test<'a> {
+    view: Entity<SettingsView>,
+    /// What the page asked the window for.
+    asked: Rc<RefCell<Vec<Command>>>,
+    cx: &'a mut VisualTestContext,
+    folder: Folder,
+}
+
+impl<'a> Test<'a> {
+    fn new(cx: &'a mut TestAppContext) -> Self {
+        let folder = Folder::new();
+        cx.executor().allow_parking();
+        cx.update(|cx| {
+            gpui_component::init(cx);
+            cx.set_reduce_motion(true);
+            Backend::install(Engine::new(&folder.0), cx);
+            theme::apply(&Settings::default(), cx);
+        });
+        let asked = Rc::new(RefCell::new(Vec::new()));
+        let heard = asked.clone();
+        let run: Run = Rc::new(move |command, _, _| heard.borrow_mut().push(command));
+        let mut view = None;
+        let (_, cx) = cx.add_window_view(|window, cx| {
+            let page = cx.new(|cx| SettingsView::new(run, window, cx));
+            view = Some(page.clone());
+            let host = cx.new(|_| Host(page));
+            Root::new(host, window, cx)
+        });
+        let mut test = Self { view: view.unwrap(), asked, cx, folder };
+        test.resize(SHEETS[0]);
+        test
+    }
+
+    fn resize(&mut self, (width, height): (f32, f32)) {
+        self.cx.simulate_resize(size(px(width), px(height)));
+        self.draw();
+    }
+
+    /// Twice, because the first time shows how much room there is.
+    fn draw(&mut self) {
+        for _ in 0..2 {
+            self.cx.update(|window, cx| {
+                window.refresh();
+                window.draw(cx).clear(cx);
+            });
+            self.cx.run_until_parked();
+        }
+    }
+
+    fn sees(&mut self, name: &str) -> Option<Bounds<Pixels>> {
+        self.cx.debug_bounds(Box::leak(name.to_string().into_boxed_str()))
+    }
+
+    fn click(&mut self, name: &str) {
+        let at = self.sees(name).unwrap_or_else(|| panic!("{name} is not there")).center();
+        self.cx.simulate_click(at, Modifiers::default());
+        self.draw();
+    }
+
+    fn press(&mut self, key: &'static str) {
+        let keystroke = Keystroke::parse(key).unwrap();
+        let down = KeyDownEvent { keystroke: keystroke.clone(), is_held: false, prefer_character_input: false };
+        self.cx.simulate_event(down);
+        self.cx.simulate_event(KeyUpEvent { keystroke });
+        self.draw();
+    }
+
+    fn open(&mut self, title: &str) {
+        let page = PAGES.iter().position(|page| page.title == title).unwrap();
+        self.view.update_in(self.cx, |view, window, cx| view.go(page, window, cx));
+        self.draw();
+    }
+
+    fn saved(&self) -> Settings {
+        let text = fs::read(self.folder.0.join("settings.json")).unwrap_or_default();
+        serde_json::from_slice(&text).unwrap_or_default()
+    }
+
+    /// Waits for the thread that saves.
+    fn until(&mut self, what: &str, is_so: impl Fn(&Settings) -> bool) {
+        let limit = Instant::now() + Duration::from_secs(20);
+        while !is_so(&self.saved()) || !self.view.read_with(self.cx, |view, _| is_so(&view.saved)) {
+            assert!(Instant::now() < limit, "{what}");
+            std::thread::sleep(Duration::from_millis(5));
+            self.cx.run_until_parked();
+        }
+        self.draw();
+    }
+}
+
+#[gpui::test]
+fn a_click_shows_at_once_and_is_saved(cx: &mut TestAppContext) {
+    let mut test = Test::new(cx);
+    test.click("settings.theme-settings.dark");
+    // Before any thread had time to save.
+    assert!(test.view.read_with(test.cx, |view, _| view.now.theme == Theme::Dark));
+    assert!(test.cx.update(|_, cx| theme::colors(cx).dark));
+    test.until("the theme is saved", |saved| saved.theme == Theme::Dark);
+    test.click("settings.accent.red");
+    test.until("the accent is saved", |saved| saved.accent == Accent::Red && saved.theme == Theme::Dark);
+
+    test.click("settings.files");
+    test.click("switch-Hidden files");
+    test.until("the switch is saved", |saved| saved.show_hidden);
+}
+
+#[gpui::test]
+fn a_list_opens_a_menu_with_the_values(cx: &mut TestAppContext) {
+    let mut test = Test::new(cx);
+    test.open("settings.home");
+    test.click("settings.new_tab");
+    assert!(test.sees("settings.same_folder").is_some());
+    test.cx.simulate_keystrokes("down down enter");
+    test.until("the choice is saved", |saved| saved.new_tab == NewTab::SameFolder);
+}
+
+#[gpui::test]
+fn the_keyboard_reaches_and_changes_controls(cx: &mut TestAppContext) {
+    let mut test = Test::new(cx);
+    test.open("settings.files");
+    test.click("switch-Hidden files");
+    test.until("on", |saved| saved.show_hidden);
+    test.press("space");
+    test.until("off again", |saved| !saved.show_hidden);
+    // The next stop is the next switch.
+    test.cx.simulate_keystrokes("tab");
+    test.press("enter");
+    test.until("endings", |saved| saved.show_endings != Settings::default().show_endings);
+}
+
+#[gpui::test]
+fn a_dragged_slider_changes_the_screen_and_is_saved_once_at_the_end(cx: &mut TestAppContext) {
+    let mut test = Test::new(cx);
+    let file = test.folder.0.join("settings.json");
+    let bar = test.sees("slider-settings.row_height").unwrap();
+    let at = |part: f32| point(bar.left() + bar.size.width * part, bar.center().y);
+    let none = Modifiers::default();
+    test.cx.simulate_mouse_down(at(0.4), MouseButton::Left, none);
+    for part in [0.5, 0.6, 0.7, 0.98] {
+        test.cx.simulate_mouse_move(at(part), MouseButton::Left, none);
+        test.draw();
+    }
+    let now = test.view.read_with(test.cx, |view, _| view.now.row_height);
+    assert!(now >= 58, "{now}");
+    assert_eq!(test.cx.update(|_, cx| theme::sizes(cx).row), f32::from(now));
+    std::thread::sleep(Duration::from_millis(100));
+    test.cx.run_until_parked();
+    assert!(!file.exists(), "nothing is written while the slider moves");
+    test.cx.simulate_mouse_up(at(0.98), MouseButton::Left, none);
+    test.until("the height is saved", |saved| saved.row_height == now);
+
+    // With the keyboard each step counts.
+    test.click("switch-Animations");
+    test.cx.simulate_keystrokes("tab left");
+    test.until("one step slower", |saved| saved.motion_speed == 90);
+}
+
+#[gpui::test]
+fn an_edit_from_elsewhere_moves_the_controls(cx: &mut TestAppContext) {
+    let mut test = Test::new(cx);
+    test.cx.update(|_, cx| app::change_settings(|settings| settings.corners = 4, cx));
+    test.until("the page follows", |saved| saved.corners == 4);
+    let slider = test.view.read_with(test.cx, |view, _| view.sliders["settings.corners"].0.clone());
+    assert_eq!(slider.read_with(test.cx, |slider, _| slider.value().end()), 4.);
+}
+
+#[gpui::test]
+fn the_search_shows_settings_of_all_pages(cx: &mut TestAppContext) {
+    let mut test = Test::new(cx);
+    test.click("settings-find");
+    test.cx.simulate_input("recycle");
+    test.draw();
+    assert!(test.sees("switch-Use the Recycle Bin").is_some());
+    assert!(test.sees("settings.theme-settings.dark").is_none());
+    test.click("switch-Use the Recycle Bin");
+    test.until("it works from here", |saved| !saved.use_recycle_bin);
+    test.click("settings.look");
+    assert!(test.sees("settings.theme-settings.dark").is_some());
+}
+
+#[gpui::test]
+fn reset_asks_first_and_keeps_what_it_does_not_know(cx: &mut TestAppContext) {
+    let mut test = Test::new(cx);
+    let change = |settings: &mut Settings| {
+        settings.corners = 4;
+        settings.other.insert("of_a_newer_version".into(), true.into());
+    };
+    test.cx.update(|_, cx| app::change_settings(change, cx));
+    test.until("changed", |saved| saved.corners == 4);
+    test.open("settings.windows");
+    test.click("settings.reset");
+    test.click("settings.reset.cancel");
+    assert_eq!(test.saved().corners, 4);
+    test.click("settings.reset");
+    test.click("settings.reset");
+    test.until("reset", |saved| saved.corners == 20 && saved.other.contains_key("of_a_newer_version"));
+}
+
+#[gpui::test]
+fn the_index_page_shows_drives_and_what_is_inside(cx: &mut TestAppContext) {
+    let mut test = Test::new(cx);
+    test.open("settings.search");
+    assert!(test.sees("settings.index.build").is_none(), "nothing to build while it is off");
+    let drive =
+        |root: &str| IndexDrive { root: root.into(), names: 600_000, reading: false, skipped: false, updated: None };
+    let info = IndexInfo {
+        state: IndexState::Ready,
+        names: 1_204_310,
+        memory: 90 << 20,
+        disk: 60 << 20,
+        drives: vec![drive(r"C:\"), drive(r"E:\")],
+    };
+    let kinds = vec![KindShare { ending: "pdf".into(), files: 12, bytes: 4096 }];
+    test.view.update(test.cx, |view, cx| view.show_index(info.clone(), Explored::Kinds(kinds.clone()), cx));
+    test.draw();
+    assert!(test.sees("settings.index.build").is_some());
+    assert!(test.sees("settings.explore-settings.explore.largest").is_some());
+    test.click("switch-Search in E:");
+    test.until("the drive is left out", |saved| saved.index_skips == ["E:"]);
+    // The real numbers came, and this test has no index.
+    test.view.update(test.cx, |view, cx| view.show_index(info, Explored::Kinds(kinds), cx));
+    test.draw();
+    test.click("switch-Search in E:");
+    test.until("and back in", |saved| saved.index_skips.is_empty());
+}
+
+#[gpui::test]
+fn a_file_of_the_index_is_shown_in_its_folder(cx: &mut TestAppContext) {
+    let mut test = Test::new(cx);
+    test.open("settings.search");
+    let info = IndexInfo { state: IndexState::Ready, names: 1, memory: 0, disk: 0, drives: Vec::new() };
+    let file = PathBuf::from(r"C:\a\large.iso");
+    let item = Item {
+        name: "large.iso".into(),
+        kind: ItemKind::File,
+        size: 7 << 30,
+        modified: None,
+        hidden: false,
+        system: false,
+        cloud_only: false,
+    };
+    let found = backend_engine::search::Found { path: file.clone(), item, rank: 0 };
+    test.view.update(test.cx, |view, cx| view.show_index(info, Explored::Files(vec![found]), cx));
+    test.draw();
+    test.click("settings-found-0");
+    assert!(matches!(&test.asked.borrow()[..], [Command::Reveal(shown)] if *shown == file));
+}
+
+#[gpui::test]
+fn nothing_is_read_again_for_a_page_that_is_not_on_the_screen(cx: &mut TestAppContext) {
+    let mut test = Test::new(cx);
+    test.open("settings.search");
+    test.open("settings.look");
+    test.cx.executor().advance_clock(Duration::from_secs(5));
+    test.cx.run_until_parked();
+    assert!(!test.view.read_with(test.cx, |view, _| view.index.is_watching()));
+}
+
+#[gpui::test]
+fn every_page_fits_in_a_large_and_in_the_smallest_window(cx: &mut TestAppContext) {
+    let mut test = Test::new(cx);
+    for sheet in SHEETS {
+        test.resize(sheet);
+        for page in PAGES {
+            test.open(page.title);
+            let content = test.sees("settings-content").unwrap();
+            assert!(content.right() <= px(sheet.0) && content.size.width > px(250.), "{content:?}");
+            assert!(test.sees("settings-find").unwrap().right() <= px(sheet.0));
+            assert!(test.sees(page.title).unwrap().right() <= content.left());
+            for setting in page.columns.into_iter().flatten().flat_map(|group| group.rows) {
+                let names = match &setting.control {
+                    Control::Switch(..) => vec![format!("switch-{}", t(setting.label))],
+                    Control::Choice(picks) => {
+                        picks.iter().map(|pick| format!("{}-{}", setting.label, pick.label)).collect()
+                    }
+                    Control::List(_) => vec![setting.label.to_string()],
+                    Control::Slider(_) => vec![format!("slider-{}", setting.label)],
+                    _ => Vec::new(),
+                };
+                for name in names {
+                    let area = test.sees(&name).unwrap_or_else(|| panic!("{name} is not drawn"));
+                    let fits = area.left() >= content.left() && area.right() <= content.right();
+                    assert!(fits && area.size.width >= px(26.), "{name} {area:?} in {content:?}");
+                }
+            }
+        }
+    }
+}
+
+#[gpui::test]
+fn the_shortcuts_fit_and_backspace_is_where_the_user_put_it(cx: &mut TestAppContext) {
+    let mut test = Test::new(cx);
+    for (width, height) in [(1280., 800.), (640., 400.)] {
+        test.resize((width, height));
+        test.cx.update(show_help);
+        test.draw();
+        let first = test.sees("settings.help.open").unwrap();
+        let other = test.sees("settings.help.search").unwrap();
+        assert!(first.left() >= px(0.) && first.right() < other.left() && other.right() <= px(width));
+        assert!(first.top() > px(0.) && first.bottom() < px(height), "{first:?}");
+        test.cx.simulate_keystrokes("escape");
+        test.draw();
+        assert!(test.sees("settings.help.open").is_none());
+    }
+}
+
+#[gpui::test]
+fn what_is_drawn_on_colours_can_be_seen(cx: &mut TestAppContext) {
+    fn light(color: gpui::Rgba) -> f32 {
+        let part = |part: f32| if part <= 0.04045 { part / 12.92 } else { ((part + 0.055) / 1.055).powf(2.4) };
+        0.2126 * part(color.r) + 0.7152 * part(color.g) + 0.0722 * part(color.b)
+    }
+    fn contrast(one: gpui::Rgba, other: gpui::Rgba) -> f32 {
+        let (one, other) = (light(one), light(other));
+        (one.max(other) + 0.05) / (one.min(other) + 0.05)
+    }
+    cx.update(|cx| {
+        gpui_component::init(cx);
+        for theme in [Theme::Light, Theme::Dark] {
+            for (accent, name) in controls::ACCENTS {
+                assert!(contrast(gpui::rgb(0xFF_FFFF), theme::accent_color(accent, false)) >= 4.5, "{name}");
+                theme::apply(&Settings { theme, accent, ..Settings::default() }, cx);
+                let (colors, quiet) = (theme::colors(cx), crate::ui::controls::quiet(cx));
+                for (text, behind) in [
+                    (colors.text, colors.frame),
+                    (colors.text, quiet),
+                    (colors.text, colors.selected),
+                    (colors.danger, quiet),
+                    (colors.success, colors.panel),
+                    (colors.muted, quiet),
+                ] {
+                    let contrast = contrast(text, behind);
+                    assert!(contrast >= 4.5, "{theme:?} {name}: {text:?} on {behind:?} has {contrast}");
+                }
+            }
+        }
+    });
+}

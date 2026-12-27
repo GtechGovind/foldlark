@@ -1,0 +1,285 @@
+//! Draws the page: its head, the list of pages, and the groups with their settings.
+
+use gpui::{
+    AnyElement, App, Context, Div, FontWeight, InteractiveElement, IntoElement, ParentElement, Pixels, Render, Role,
+    StatefulInteractiveElement, Styled, Window, div, prelude::FluentBuilder, px,
+};
+use gpui_component::{ElementExt, input::Input};
+
+use super::{
+    PAGES, SettingsView, controls,
+    options::{Control, Group, Part, Setting},
+};
+use crate::ui::{
+    controls::{pressable, quiet},
+    icons::icon,
+    text::t,
+    theme::colors,
+};
+
+/// How much fits side by side.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Room {
+    /// The list of pages and two columns.
+    Wide,
+    Middle,
+    /// Of the list only the icons are left.
+    Narrow,
+}
+
+impl Room {
+    pub fn of(width: Pixels) -> Self {
+        match f32::from(width) {
+            960.0.. => Self::Wide,
+            620.0.. => Self::Middle,
+            _ => Self::Narrow,
+        }
+    }
+}
+
+impl Render for SettingsView {
+    fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        if PAGES[self.page].title == "settings.search" {
+            self.index_is_shown(cx);
+        }
+        let view = cx.weak_entity();
+        div()
+            .size_full()
+            .flex()
+            .flex_col()
+            .text_color(colors(cx).text)
+            .on_prepaint(move |bounds, _, cx| {
+                let room = Room::of(bounds.size.width);
+                // Drawn again only when the window got so much wider or narrower that the layout changes.
+                if view.upgrade().is_some_and(|view| view.read(cx).room != room) {
+                    let view = view.clone();
+                    cx.defer(move |cx| {
+                        let _ = view.update(cx, |view, cx| {
+                            view.room = room;
+                            cx.notify();
+                        });
+                    });
+                }
+            })
+            .child(self.head(cx))
+            .child(div().flex_1().min_h_0().flex().child(self.pages(cx)).child(self.content(cx)))
+    }
+}
+
+impl SettingsView {
+    fn head(&self, cx: &App) -> Div {
+        let colors = colors(cx);
+        div()
+            .h(px(68.))
+            .flex_none()
+            .flex()
+            .items_center()
+            .gap(px(16.))
+            .pl(px(24.))
+            .pr(px(14.))
+            .child(
+                div()
+                    .id("settings-title")
+                    .role(Role::Heading)
+                    .aria_label(t("settings.title"))
+                    .flex_1()
+                    .text_size(px(24.))
+                    .font_weight(FontWeight(680.))
+                    .child(t("settings.title")),
+            )
+            .child(
+                div()
+                    .debug_selector(|| "settings-find".into())
+                    .w(px(250.))
+                    .min_w(px(120.))
+                    .h(px(38.))
+                    .flex()
+                    .items_center()
+                    .px(px(12.))
+                    .rounded(px(11.))
+                    .bg(quiet(cx))
+                    .child(
+                        Input::new(&self.find)
+                            .appearance(false)
+                            .px_0()
+                            .aria_label(t("settings.find"))
+                            .prefix(icon("search", px(18.)).mr(px(4.)).text_color(colors.muted)),
+                    ),
+            )
+    }
+
+    fn pages(&self, cx: &mut Context<Self>) -> impl IntoElement + use<> {
+        let colors = colors(cx);
+        let is_narrow = self.room == Room::Narrow;
+        let entries = PAGES.iter().enumerate().map(|(number, page)| {
+            let is_open = number == self.page && self.wanted.is_empty();
+            pressable(page.title, t(page.title), cx)
+                .debug_selector(|| page.title.into())
+                .role(Role::Tab)
+                .aria_selected(is_open)
+                .h(px(40.))
+                .flex_none()
+                .px(px(14.))
+                .gap(px(12.))
+                .rounded(px(11.))
+                .cursor_pointer()
+                .font_weight(FontWeight(if is_open { 640. } else { 500. }))
+                .when(is_open, |entry| entry.bg(colors.selected))
+                .child(icon(page.icon, px(20.)).text_color(if is_open { colors.accent_text } else { colors.text }))
+                .when(!is_narrow, |entry| entry.child(div().min_w_0().truncate().child(t(page.title))))
+                .on_click(cx.listener(move |view, _, window, cx| view.go(number, window, cx)))
+        });
+        div()
+            .id("settings-pages")
+            .role(Role::TabList)
+            .aria_label(t("settings.sections"))
+            .w(px(if is_narrow { 66. } else { 226. }))
+            .flex_none()
+            .pt(px(4.))
+            .pl(px(14.))
+            .flex()
+            .flex_col()
+            .gap(px(3.))
+            .overflow_y_scroll()
+            .children(entries)
+    }
+
+    fn content(&self, cx: &mut Context<Self>) -> impl IntoElement + use<> {
+        let page = PAGES[self.page];
+        let (title, columns) = if self.wanted.is_empty() {
+            let columns = page.columns.map(|groups| {
+                let groups: Vec<_> = groups.iter().map(|group| self.group(group, cx)).collect();
+                column(groups)
+            });
+            let two = if self.room == Room::Wide {
+                div().flex().gap(px(56.)).children(columns)
+            } else {
+                div().flex().flex_col().gap(px(26.)).children(columns)
+            };
+            (t(page.title), two)
+        } else {
+            (t("settings.find"), column(self.found(cx)))
+        };
+        let side = if self.room == Room::Narrow { px(16.) } else { px(40.) };
+        div()
+            // Each page has its own place, so none opens half scrolled.
+            .id(("settings-content", if self.wanted.is_empty() { self.page } else { PAGES.len() }))
+            .debug_selector(|| "settings-content".into())
+            .flex_1()
+            .min_w_0()
+            .overflow_y_scroll()
+            .pl(side)
+            .pr(px(if self.room == Room::Narrow { 16. } else { 30. }))
+            .pb(px(26.))
+            .text_size(px(15.))
+            .child(
+                div()
+                    .id("settings-page-title")
+                    .role(Role::Heading)
+                    .aria_label(title)
+                    .pt(px(8.))
+                    .pb(px(18.))
+                    .text_size(px(20.))
+                    .font_weight(FontWeight(680.))
+                    .child(title),
+            )
+            .child(columns)
+    }
+
+    /// The settings of all pages that match, under the names of their pages.
+    fn found(&self, cx: &mut Context<Self>) -> Vec<AnyElement> {
+        let mut found = Vec::new();
+        for page in PAGES {
+            let groups = page.columns.into_iter().flatten();
+            let rows: Vec<_> = groups.flat_map(|group| group.rows).filter(|row| row.is_about(&self.wanted)).collect();
+            if !rows.is_empty() {
+                let rows = rows.into_iter().filter_map(|row| self.setting(row, cx)).collect();
+                found.push(titled(t(page.title), rows, cx));
+            }
+        }
+        if found.is_empty() {
+            let none = div().text_color(colors(cx).muted).child(t("settings.found_none"));
+            found.push(none.into_any_element());
+        }
+        found
+    }
+
+    fn group(&self, group: &'static Group, cx: &mut Context<Self>) -> AnyElement {
+        let rows: Vec<_> = group.rows.iter().filter_map(|row| self.setting(row, cx)).collect();
+        if rows.is_empty() {
+            return div().into_any_element();
+        }
+        titled(t(group.title), rows, cx)
+    }
+
+    fn setting(&self, setting: &'static Setting, cx: &mut Context<Self>) -> Option<AnyElement> {
+        let label = setting.label;
+        let control = match &setting.control {
+            Control::Switch(read, write) => {
+                let (write, view) = (*write, cx.weak_entity());
+                let change = move |is_on, _: &mut Window, cx: &mut App| {
+                    // The page may be closed by now.
+                    let _ = view.update(cx, |view, cx| view.change(move |settings| write(settings, is_on), cx));
+                };
+                controls::switch(t(label), read(&self.now), change, cx).into_any_element()
+            }
+            Control::Choice(picks) => {
+                let now = picks.iter().position(|pick| (pick.is_chosen)(&self.now));
+                let values = picks.iter().enumerate().map(|(number, pick)| (number, pick.label));
+                let view = cx.weak_entity();
+                let choose = move |number: usize, _: &mut Window, cx: &mut App| {
+                    let _ = view.update(cx, |view, cx| view.change(picks[number].choose, cx));
+                };
+                controls::segments(label, now, values, choose, cx).into_any_element()
+            }
+            Control::List(picks) => controls::list(label, picks, &self.now, cx).into_any_element(),
+            Control::Slider(range) => controls::slider(self, label, range, cx).into_any_element(),
+            Control::Accent => controls::dots(self.now.accent, cx).into_any_element(),
+            Control::Part(part) => return self.part(*part, label, cx),
+        };
+        Some(row(t(label), control).into_any_element())
+    }
+
+    fn part(&self, part: Part, label: &'static str, cx: &mut Context<Self>) -> Option<AnyElement> {
+        match part {
+            Part::Sample => Some(self.sample(cx)),
+            Part::Drives => self.index_drives(cx),
+            Part::IndexState => Some(self.index_state(cx)),
+            Part::Explore => self.explore(cx),
+            Part::Never => Some(self.never_list(label, cx)),
+            Part::Shortcuts => Some(self.shortcut_list(label, cx)),
+            Part::Takeover => Some(self.main_app(label, cx)),
+            Part::Quit => Some(self.quit(label, cx)),
+            Part::Version => Some(self.version(label)),
+            Part::SettingsFile => Some(self.settings_file(label, cx)),
+            Part::Reset => Some(self.reset_all(label, cx)),
+        }
+    }
+}
+
+/// A name with its control at the right, or below it when there is no room.
+pub fn row(name: impl IntoElement, control: impl IntoElement) -> Div {
+    div()
+        .min_h(px(46.))
+        .py(px(2.))
+        .flex()
+        .flex_wrap()
+        .items_center()
+        .justify_between()
+        .gap_x(px(16.))
+        .gap_y(px(4.))
+        .font_weight(FontWeight(500.))
+        .child(div().min_w_0().child(name))
+        .child(control)
+}
+
+fn column(groups: Vec<AnyElement>) -> Div {
+    div().flex_1().min_w_0().flex().flex_col().gap(px(26.)).children(groups)
+}
+
+fn titled(title: &'static str, rows: Vec<AnyElement>, cx: &App) -> AnyElement {
+    let title = (!title.is_empty()).then(|| {
+        div().pb(px(4.)).text_size(px(13.)).font_weight(FontWeight(640.)).text_color(colors(cx).muted).child(title)
+    });
+    div().children(title).children(rows).into_any_element()
+}
