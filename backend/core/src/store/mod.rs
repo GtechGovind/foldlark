@@ -17,7 +17,7 @@ use std::{
 };
 
 pub use error::StoreError;
-pub use home::SavedHome;
+pub use home::{SavedHome, SavedPin};
 
 /// The open database. Keep one per app and use it from one thread at a time.
 #[derive(Debug)]

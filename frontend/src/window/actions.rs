@@ -13,7 +13,7 @@ use backend_engine::media::Wanted;
 use gpui::{Anchor, Context, Pixels, Point, Window};
 use gpui_component::{WindowExt, notification::Notification};
 
-use super::{MainWindow, going::Step, opening, pane::Pane, words::blocked};
+use super::{MainWindow, going::Step, opening, pane::Pane, session, words::blocked};
 use crate::{
     app::{self, Backend, Command, FileWork},
     menus,
@@ -39,7 +39,7 @@ impl MainWindow {
             }
             Command::GoAside(place) => match Backend::engine(cx).settings.read(|settings| settings.middle_click) {
                 OpensIn::Tab => self.open_behind(place, cx),
-                OpensIn::Window => opening::open_tabs(Tabs::new(place), None, None, cx),
+                OpensIn::Window => opening::open_tabs(Tabs::new(place), None, cx),
             },
             Command::Reveal(item) => self.reveal(&item, window, cx),
             Command::Open(items) => self.open_items(items, false, window, cx),
@@ -93,12 +93,15 @@ impl MainWindow {
             OpenSettings => self.show_settings(window, cx),
             ShowHelp => settings::show_help(window, cx),
             ShowDetails => app::change_settings(|settings| settings.show_details = !settings.show_details, cx),
-            NewWindow => opening::open_tabs(Tabs::new(opening::start_place(cx)), None, None, cx),
+            NewWindow => opening::open_tabs(Tabs::new(opening::start_place(cx)), None, cx),
             NewTab => {
                 let same = Backend::engine(cx).settings.read(|settings| settings.new_tab) == NewTabShows::SameFolder;
                 let here = self.current().map(|(_, place)| place).filter(|place| same && *place != Place::Settings);
                 self.open_tab(here.unwrap_or(Place::Home), window, cx);
             }
+            ReopenTab => self.reopen_tab(window, cx),
+            // Later, because it may add to this window too.
+            BringBackSession => cx.defer(session::bring_back_last),
             CloseTab => self.with_active_tab(Self::close_tab, window, cx),
             NextTab => self.change_tab(|tabs| tabs.activate_next(), window, cx),
             PreviousTab => self.change_tab(|tabs| tabs.activate_previous(), window, cx),
@@ -117,6 +120,7 @@ impl MainWindow {
             GoHome => self.go_to(Step::To(Place::Home), window, cx),
             OpenRecycleBin => self.go_to(Step::To(Place::RecycleBin), window, cx),
             EditAddress => self.edit_address(window, cx),
+            FindVisited => self.find_visited(window, cx),
             ShowUndoHistory => self.transfers.update(cx, |transfers, cx| transfers.show_history(window, cx)),
             _ => return false,
         }
@@ -266,6 +270,7 @@ impl MainWindow {
         let history = panes.active();
         let place = &history.current().place;
         let transfers = self.transfers.read(cx);
+        let (can_reopen, can_bring_back) = session::can_bring_back(cx);
         Situation {
             selected: pane.facts(cx).selected,
             in_folder: matches!(place, Place::Folder(_)),
@@ -278,6 +283,8 @@ impl MainWindow {
             other_in_folder: panes.copy_target().is_ok(),
             can_undo: transfers.can_undo(),
             can_redo: transfers.can_redo(),
+            can_reopen,
+            can_bring_back,
         }
     }
 

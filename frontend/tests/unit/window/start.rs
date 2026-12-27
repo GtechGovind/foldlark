@@ -104,7 +104,7 @@ fn folders_open_here_and_more_of_them_in_tabs(cx: &mut TestAppContext) {
 #[gpui::test]
 fn the_first_frame_ends_the_start_job(cx: &mut TestAppContext) {
     let (_folder, _view, cx) = start(cx, |_| Place::Home);
-    cx.update(|_, cx| cx.defer(|cx| super::open(Place::Home, Job::start(events::APP), cx)));
+    cx.update(|_, cx| cx.defer(|cx| super::open(Place::Home, Job::start(events::APP), cx).detach()));
     cx.run_until_parked();
     let all = windows(cx);
     assert_eq!(all.len(), 2);

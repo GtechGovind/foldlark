@@ -6,12 +6,12 @@ use backend_core::{
     settings::{Blur, OpensIn, Settings, StartIn},
 };
 use gpui::{
-    AnyWindowHandle, App, AppContext, Context, Global, Pixels, Point, Styled, WeakEntity, Window,
-    WindowBackgroundAppearance, WindowOptions, px, size,
+    AnyWindowHandle, App, AppContext, DisplayId, Global, Pixels, Point, Styled, Task, WeakEntity, Window,
+    WindowBackgroundAppearance, WindowBounds, WindowOptions, px, size,
 };
 use gpui_component::{Root, TitleBar};
 
-use super::{MainWindow, going::Missing, remember, sidebar::sections::Sections};
+use super::{MainWindow, going::Missing, remember, session, sidebar::sections::Sections};
 use crate::{app::Backend, files::FolderView, transfers};
 use backend_core::items::ItemPath;
 
@@ -22,8 +22,9 @@ struct OpenWindows(Vec<(AnyWindowHandle, WeakEntity<MainWindow>)>);
 impl Global for OpenWindows {}
 
 /// Opens a window at `place`. `start` is the start-up job, ended by the first frame.
-pub fn open(place: Place, start: Job, cx: &mut App) {
-    open_tabs(Tabs::new(place), Some(start), None, cx);
+pub fn open(place: Place, start: Job, cx: &mut App) -> Task<bool> {
+    let bounds = remember::place(None, cx);
+    open_window(New { tabs: Tabs::new(place), start: Some(start), bounds, is_restored: false }, cx)
 }
 
 /// What a new window without a folder shows.
@@ -34,9 +35,29 @@ pub fn start_place(cx: &App) -> Place {
     folder.map_or(Place::Home, Place::Folder)
 }
 
+/// A window that is to open.
+pub(super) struct New {
+    pub tabs: Tabs,
+    /// The start-up job, ended by the first frame.
+    pub start: Option<Job>,
+    /// Windows chooses the place without it.
+    pub bounds: Option<(WindowBounds, Option<DisplayId>)>,
+    /// Its folders were open the last time, so they may be gone.
+    pub is_restored: bool,
+}
+
 /// Opens a window around `tabs`, with its corner at `at` on the screen.
-pub(super) fn open_tabs(tabs: Tabs, start: Option<Job>, at: Option<Point<Pixels>>, cx: &mut App) {
-    let place = remember::place(at, cx);
+pub(super) fn open_tabs(tabs: Tabs, at: Option<Point<Pixels>>, cx: &mut App) {
+    let bounds = remember::place(at, cx);
+    open_window(New { tabs, start: None, bounds, is_restored: false }, cx).detach();
+}
+
+/// Opens a window. The task ends when it is there, with false when Windows did not give one.
+pub(super) fn open_window(new: New, cx: &mut App) -> Task<bool> {
+    if !new.is_restored {
+        session::opens_anew(cx);
+    }
+    let place = &new.bounds;
     let options = WindowOptions {
         window_background: Backend::engine(cx).settings.read(material),
         window_bounds: place.map(|(bounds, _)| bounds),
@@ -45,7 +66,7 @@ pub(super) fn open_tabs(tabs: Tabs, start: Option<Job>, at: Option<Point<Pixels>
         ..TitleBar::window_options()
     };
     let opened = cx.open_window(options, |window, cx| {
-        let view = cx.new(|cx| MainWindow::new(tabs, start, window, cx));
+        let view = cx.new(|cx| MainWindow::new(new, window, cx));
         let handle = window.window_handle();
         let windows = &mut cx.default_global::<OpenWindows>().0;
         windows.retain(|(_, view)| view.upgrade().is_some());
@@ -55,19 +76,20 @@ pub(super) fn open_tabs(tabs: Tabs, start: Option<Job>, at: Option<Point<Pixels>
     });
     cx.spawn(async move |cx| {
         // The start-up job was dropped, which logs it. Without a window there is nothing to tell the user in.
-        if opened.await.is_err() {
+        let is_open = opened.await.is_ok();
+        if !is_open {
             cx.update(|cx| {
                 if cx.windows().is_empty() && !transfers::is_working(cx) {
                     cx.quit();
                 }
             });
         }
+        is_open
     })
-    .detach();
 }
 
 /// Remembers which window was used last.
-pub(super) fn came_to_front(window: &Window, cx: &mut Context<MainWindow>) {
+pub(super) fn came_to_front(window: &Window, cx: &mut App) {
     let handle = window.window_handle();
     let windows = &mut cx.default_global::<OpenWindows>().0;
     if let Some(at) = windows.iter().position(|(other, _)| *other == handle) {
@@ -99,7 +121,7 @@ pub fn open_from_outside(folder: ItemPath, cx: &mut App) {
             return;
         }
     }
-    open(place, Job::start(backend_core::logs::events::APP), cx);
+    open(place, Job::start(backend_core::logs::events::APP), cx).detach();
 }
 
 /// Selects this item of the folder that was just opened.

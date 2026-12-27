@@ -70,6 +70,7 @@ pub fn run() {
     };
     let start = start::start_logs(data.join("logs"));
     let engine = Engine::new(&data);
+    engine.last_session.prepare();
     let mut app = gpui_platform::application().with_assets(ui::icons::Icons).with_quit_mode(QuitMode::Explicit);
     if ask == Ask::Ready {
         app = app.with_windowing(WindowingRequest::Headless);
@@ -83,10 +84,12 @@ pub fn run() {
         cx.set_global(start::LaterStarts(listener));
         cx.on_window_closed(|cx, _| background::window_closed(cx)).detach();
         cx.on_app_quit(|cx| {
-            let (search, settings) = (Backend::engine(cx).search, Backend::engine(cx).settings);
+            crate::window::quit(cx);
+            let Engine { search, settings, last_session, .. } = Backend::engine(cx);
             cx.background_executor().spawn(async move {
                 // Such as where the window was. Without a disk to write to, nothing more can be done.
                 let _ = settings.change(|_| ());
+                last_session.finish();
                 search.close();
                 logs::note(events::APP_STOP);
                 logs::flush(Duration::from_millis(500));

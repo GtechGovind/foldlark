@@ -64,6 +64,7 @@ pub fn after_first_frame(cx: &mut App) {
         return;
     }
     background::follow(cx);
+    window::open_waiting(cx);
     if let Some(code) = std::mem::take(&mut cx.global_mut::<Working>().problem) {
         window::tell(window::settings_problem(code), cx);
     }
@@ -141,11 +142,26 @@ pub fn open_window(ask: Ask, job: Job, cx: &mut App) {
         Ask::Select(item) => (Some(item.parent().unwrap_or(&item).to_owned()), Some(item)),
     };
     match folder {
-        Some(folder) if !cx.windows().is_empty() => window::open_from_outside(folder, cx),
-        folder => window::open(folder.map_or_else(|| window::start_place(cx), Place::Folder), job, cx),
-    }
-    if let Some(item) = item {
-        window::select_from_outside(&item, cx);
+        Some(folder) if !cx.windows().is_empty() => {
+            window::open_from_outside(folder, cx);
+            if let Some(item) = item {
+                window::select_from_outside(&item, cx);
+            }
+        }
+        Some(folder) => {
+            let opened = window::open(Place::Folder(folder), job, cx);
+            cx.spawn(async move |cx| {
+                // The item can be selected only once there is a window.
+                if opened.await
+                    && let Some(item) = item
+                {
+                    cx.update(|cx| window::select_from_outside(&item, cx));
+                }
+            })
+            .detach();
+        }
+        None if cx.windows().is_empty() => window::open_first(job, cx),
+        None => window::open(window::start_place(cx), job, cx).detach(),
     }
     cx.activate(true);
 }

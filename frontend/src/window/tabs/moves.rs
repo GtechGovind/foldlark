@@ -67,6 +67,9 @@ impl MainWindow {
 
     /// Dropping the views cancels what they still load. After the last tab the window closes.
     pub(in crate::window) fn close_tab(&mut self, id: TabId, window: &mut Window, cx: &mut Context<Self>) {
+        if let Some(tab) = self.tabs.get(id) {
+            self.keep_closed(tab, cx);
+        }
         self.take_tab(id, window, cx);
     }
 
@@ -102,7 +105,7 @@ impl MainWindow {
         }
         self.remember_positions(id, cx);
         if let Some(tab) = self.take_tab(id, window, cx) {
-            opening::open_tabs(Tabs::from_tab(tab), None, at, cx);
+            opening::open_tabs(Tabs::from_tab(tab), at, cx);
         }
     }
 

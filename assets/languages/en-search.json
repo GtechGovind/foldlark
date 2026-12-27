@@ -90,6 +90,8 @@
   "search.blocked.not_a_folder": "Open a folder in the other pane first",
   "search.blocked.nothing_to_undo": "There is nothing to undo",
   "search.blocked.nothing_to_redo": "There is nothing to redo",
+  "search.blocked.no_closed_tab": "No tab was closed",
+  "search.blocked.nothing_to_bring_back": "Your last tabs are open already",
   "search.copy_path": "Copy path",
   "search.preview": "Preview",
   "search.look_everywhere": "Look on every drive",

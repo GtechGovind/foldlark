@@ -20,6 +20,10 @@ pub enum Needs {
     OtherFolder,
     Undo,
     Redo,
+    /// A tab that was closed.
+    ClosedTab,
+    /// Windows of the last time that did not come back by themselves.
+    LastSession,
 }
 
 /// What is true in the active pane right now.
@@ -37,6 +41,8 @@ pub struct Situation {
     pub other_in_folder: bool,
     pub can_undo: bool,
     pub can_redo: bool,
+    pub can_reopen: bool,
+    pub can_bring_back: bool,
 }
 
 impl Needs {
@@ -55,6 +61,8 @@ impl Needs {
             Self::OtherFolder => now.other_in_folder,
             Self::Undo => now.can_undo,
             Self::Redo => now.can_redo,
+            Self::ClosedTab => now.can_reopen,
+            Self::LastSession => now.can_bring_back,
         }
     }
 
@@ -73,6 +81,8 @@ impl Needs {
             Self::OtherFolder => "not_a_folder",
             Self::Undo => "nothing_to_undo",
             Self::Redo => "nothing_to_redo",
+            Self::ClosedTab => "no_closed_tab",
+            Self::LastSession => "nothing_to_bring_back",
         }
     }
 }

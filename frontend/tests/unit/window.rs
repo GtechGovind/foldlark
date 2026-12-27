@@ -90,7 +90,7 @@ pub fn start(
             cx,
         );
         Backend::install(Engine::new(&folder.make("data")), cx);
-        opening::open_tabs(Tabs::new(place), None, None, cx);
+        opening::open_tabs(Tabs::new(place), None, cx);
     });
     cx.run_until_parked();
     let (window, view) = windows(cx).remove(0);

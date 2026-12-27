@@ -1,6 +1,6 @@
 //! One or two folders side by side in a tab.
 
-use super::{History, Place};
+use super::{History, Place, SavedPane};
 use crate::{
     items::ItemPath,
     logs::{Job, events},
@@ -48,6 +48,19 @@ impl Panes {
     /// A single pane that shows `place`.
     pub fn new(place: Place) -> Self {
         Self { left: History::new(place), right: None, active: Side::Left }
+    }
+
+    /// The panes that were saved. `None` when there is nothing to show in them.
+    pub fn restore(saved: Vec<SavedPane>, active: usize) -> Option<Self> {
+        let mut histories = saved.into_iter().filter_map(History::restore);
+        let (left, right) = (histories.next()?, histories.next());
+        let active = if right.is_some() && active > 0 { Side::Right } else { Side::Left };
+        Some(Self { left, right, active })
+    }
+
+    /// The history of each pane, to save them.
+    pub fn save(&self) -> Vec<SavedPane> {
+        [Some(&self.left), self.right.as_ref()].into_iter().flatten().map(History::save).collect()
     }
 
     /// Splits in two, both on the current place, or goes back to only the active pane.

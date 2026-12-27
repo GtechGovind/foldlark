@@ -50,7 +50,7 @@ impl MainWindow {
 
     /// A pin without its menu and without dragging.
     pub(in crate::window) fn pin_link(&self, at: usize, cx: &mut Context<Self>) -> Option<Stateful<Div>> {
-        let Pin { path, kind, state } = self.sidebar.pins.get(at)?.clone();
+        let Pin { path, kind, state, .. } = self.sidebar.pins.get(at)?.clone();
         let colors = colors(cx);
         let is_folder = kind != ItemKind::File;
         let name = words::folder_name(&path, &self.sidebar.drives);

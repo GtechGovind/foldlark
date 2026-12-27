@@ -40,6 +40,8 @@ pub const ALL: &[&str] = &[
     CREATE TABLE home_apps (id TEXT PRIMARY KEY, name TEXT NOT NULL, used INTEGER) STRICT;
     CREATE TABLE home_pins (path BLOB NOT NULL, folder INTEGER NOT NULL) STRICT;
     CREATE TABLE home_never (kind TEXT NOT NULL, what BLOB NOT NULL) STRICT;",
+    // 3: pins in groups. Without a name a pin is in none.
+    "ALTER TABLE home_pins ADD COLUMN in_group TEXT;",
 ];
 
 /// Brings the database to the newest version. All missing upgrades are saved together, or none.

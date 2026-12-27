@@ -64,9 +64,21 @@ Both the scrolling and the Alt key can be turned off with "Scrolling on the stac
 
 ### Typing a path
 
-Press Alt+D, Ctrl+L or F4, or click the name in the head. Type a full path, such as `D:\Photos`. While you type, up
-to eight folders that fit are offered: the arrow keys choose one, Tab writes it into the box, Enter goes there, and
-Esc ends typing. If nothing is at the path, the box stays open so that you can correct it.
+Press Alt+D, Ctrl+L or F4, or click the name in the head. Type a path, such as `D:\Photos`. While you type, up to
+eight names that fit are offered: the arrow keys choose one, Tab writes it into the box, Enter goes there, and Esc
+ends typing. If nothing is at the path, the box stays open so that you can correct it.
+
+The box also knows:
+
+- A name in the open folder, without a path.
+- Names of Windows, such as `%APPDATA%` and `shell:Startup`. Places without a folder, such as the Control Panel, open
+  in File Explorer.
+- PCs in the network, such as `\\nas`, with their shared folders, and Linux paths, such as `/home`.
+- `cmd`, `powershell` and `wt`, which open that terminal in the open folder. A file with the same name is offered
+  below it.
+
+Press Ctrl+G to find a folder you visited by pieces of its name: `wor pho` finds `D:\Work\Photos`. The most used
+folders come first. Folders hidden from Home are left out here too.
 
 ## Folders
 
@@ -99,8 +111,8 @@ gone, the nearest folder above it that still exists is offered.
 - **Icons** (Ctrl+2) shows tiles. Pictures show a small copy of themselves. Ctrl with the mouse wheel changes the
   size.
 - **Sort and group** in the head sorts by name, date, type or size, and can divide the folder by the date of the last
-  change: Today, Yesterday, Earlier this week, Last week, Earlier this month, then by month. Ctrl+G turns the groups
-  on and off.
+  change: Today, Yesterday, Earlier this week, Last week, Earlier this month, then by month. Ctrl+Shift+G turns the
+  groups on and off.
 - Ctrl+H shows or hides hidden files, Ctrl+Shift+H protected Windows files, and Ctrl+Shift+E the endings of file
   names.
 
@@ -326,6 +338,7 @@ open in Foldlark. [privacy.md](privacy.md) has the details.
 |---|---|
 | New tab | Ctrl+T |
 | Close tab | Ctrl+W, or a click with the middle button |
+| Reopen the tab closed last | Ctrl+Shift+T |
 | Next, previous tab | Ctrl+Tab, Ctrl+Shift+Tab |
 | Move the tab left, right | Ctrl+Shift+Page Up, Ctrl+Shift+Page Down |
 | New window | Ctrl+N |
@@ -340,8 +353,12 @@ the title bar to give it its own window.
 
 Each side of a split tab has its own folder and its own history. Ctrl+Shift+P again keeps only the active side.
 
-Open tabs are not restored when the app is started again. A new window opens where the last one was, with the same
-size.
+The next start brings back your windows and tabs, with both sides, the way back, scroll position and selection. A tab
+whose folder is gone opens at the nearest folder that still exists. Settings, page "Start and Home", can start with
+Home or Downloads instead. "Bring back the tabs of last time" in the search box then still opens them.
+
+If the app closes unexpectedly while it brings tabs back, the next start opens Home and offers them with a button.
+Ctrl+Shift+T opens up to 25 closed tabs again, the newest first.
 
 ## Recycle Bin
 
@@ -422,7 +439,7 @@ Animations on, the app follows the animation setting of Windows.
 
 | Setting | Choices | Default |
 |---|---|---|
-| Open with | Home, Downloads | Home |
+| Open with | Last tabs, Home, Downloads | Last tabs |
 | Start with Windows | On, Off | Off |
 | Keep ready in the background | On, Off | On |
 | Continue, Apps, Recent files | On, Off for each part of Home | On |
@@ -508,6 +525,7 @@ be changed in this version.
 | Ctrl+N | New window |
 | Ctrl+T | New tab |
 | Ctrl+W | Close tab |
+| Ctrl+Shift+T | Reopen the tab closed last |
 | Ctrl+Tab, Ctrl+Shift+Tab | Next, previous tab |
 | Ctrl+Shift+Page Up, Ctrl+Shift+Page Down | Move tab left, right |
 | Ctrl+Shift+P | Two sides |
@@ -517,10 +535,11 @@ be changed in this version.
 | Alt+Up | Up one folder |
 | Alt+Home | Home |
 | Alt+D, Ctrl+L, F4 | Type a folder path |
+| Ctrl+G | Go to a visited folder |
 | F5 | Refresh |
 | Ctrl+1, Ctrl+2 | Show as list, as icons |
 | Ctrl+F | Filter this folder |
-| Ctrl+G | Group by last change |
+| Ctrl+Shift+G | Group by last change |
 | Alt+P | Show or hide details |
 | Ctrl+H | Show or hide hidden files |
 | Ctrl+Shift+H | Show or hide protected Windows files |
@@ -555,7 +574,7 @@ while you type in a text box.
 
 ### Without a shortcut
 
-These actions are in menus and in the search box: Duplicate tab, Pin or unpin tab, Move tab to a new window, Recycle
+These actions are in menus and in the search box: Bring back the tabs of last time, Duplicate tab, Pin or unpin tab, Move tab to a new window, Recycle
 Bin, Larger icons, Smaller icons, Sort by name, date, type or size, Open with, Open terminal here as administrator,
 Open in File Explorer, Pin, New file, Restore, Empty Recycle Bin, Undo history.
 

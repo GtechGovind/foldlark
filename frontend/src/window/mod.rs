@@ -12,6 +12,7 @@ mod opening;
 mod outside;
 mod pane;
 mod remember;
+mod session;
 mod sheets;
 mod sidebar;
 mod stack;
@@ -26,18 +27,24 @@ mod tests_moves;
 #[path = "../../tests/unit/window/places.rs"]
 mod tests_places;
 #[cfg(test)]
+#[path = "../../tests/unit/window/session.rs"]
+mod tests_session;
+#[cfg(test)]
 #[path = "../../tests/unit/window/start.rs"]
 mod tests_start;
 mod words;
 
-use std::{collections::HashMap, rc::Rc};
+use std::{
+    collections::{HashMap, HashSet},
+    rc::Rc,
+};
 
 use backend_core::{
     actions::{ActionId, Focus},
     items::ItemPath,
     logs::Job,
-    navigation::{Panes, Place, Side, TabId, Tabs},
-    settings::Backspace,
+    navigation::{Panes, Place, Side, Tab, TabId, Tabs},
+    settings::{Backspace, WindowPlace},
 };
 use backend_engine::operations::Task;
 use gpui::{
@@ -46,6 +53,7 @@ use gpui::{
 };
 
 pub use opening::{open, open_from_outside, select_from_outside, settings_changed, start_place, tell};
+pub use session::{open_first, open_waiting, quit};
 pub use words::settings_problem;
 
 use crate::{
@@ -74,6 +82,10 @@ pub struct MainWindow {
     tabs: Tabs,
     /// What each visited pane shows. Kept while its tab is open, so switching tabs costs nothing.
     panes: HashMap<(TabId, Side), Pane>,
+    /// Tabs that were brought back and not shown yet, so their folders may be gone.
+    unchecked: HashSet<TabId>,
+    /// Where the window is, for the next start.
+    place: Option<WindowPlace>,
     /// The tab under the pointer while it is dragged.
     dragged: Option<TabId>,
     going: Option<Going>,
@@ -93,12 +105,13 @@ pub struct MainWindow {
     palette: Entity<Palette>,
     transfers: Entity<Transfers>,
     details: details::Details,
-    _remembered: [Subscription; 2],
+    _remembered: [Subscription; 3],
     _subscriptions: Vec<Subscription>,
 }
 
 impl MainWindow {
-    fn new(tabs: Tabs, start: Option<Job>, window: &mut Window, cx: &mut Context<Self>) -> Self {
+    fn new(opened: opening::New, window: &mut Window, cx: &mut Context<Self>) -> Self {
+        let opening::New { tabs, start, is_restored, .. } = opened;
         let this = cx.weak_entity();
         let run: Run = Rc::new(move |command, window, cx| {
             let this = this.clone();
@@ -113,6 +126,8 @@ impl MainWindow {
         let mut main = Self {
             start,
             focus: cx.focus_handle(),
+            unchecked: if is_restored { tabs.all().iter().map(Tab::id).collect() } else { HashSet::new() },
+            place: remember::now(window),
             tabs,
             panes: HashMap::new(),
             dragged: None,
@@ -155,7 +170,7 @@ impl MainWindow {
             preview,
             run,
         };
-        let from_command = main.start.is_some();
+        let from_command = main.start.is_some() && !is_restored;
         main.show_tab(window, cx);
         if from_command {
             main.check_place(Missing::Home, window, cx);

@@ -32,3 +32,11 @@ fn a_local_drive_keeps_its_letter() {
     let folder = env::temp_dir();
     assert_eq!(with_share(folder.clone()), folder);
 }
+
+#[test]
+fn a_named_terminal_needs_a_folder_too() {
+    let missing = env::temp_dir().join("no-such-folder-7f3a");
+    for terminal in [Terminal::CommandPrompt, Terminal::PowerShell, Terminal::WindowsTerminal] {
+        assert_eq!(open_named_terminal(&missing, terminal), Err(ShellError::NotFound));
+    }
+}

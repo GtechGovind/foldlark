@@ -84,7 +84,7 @@ pub fn new_menu() -> Menu {
 }
 
 /// `run` hears which action of this tab was chosen.
-pub fn tab_menu(is_pinned: bool, run: Heard<ActionId>) -> Menu {
+pub fn tab_menu(is_pinned: bool, now: &Situation, run: Heard<ActionId>) -> Menu {
     let row = |id: ActionId, icon, label| {
         let run = run.clone();
         Row { shortcut: id.action().shortcut, ..Row::run(icon, label, move |window, cx| run(id, window, cx)) }
@@ -96,7 +96,10 @@ pub fn tab_menu(is_pinned: bool, run: Heard<ActionId>) -> Menu {
             row(ActionId::PinTab, icon, pin),
             row(ActionId::MoveTabToWindow, "window", "menus.tab.to_window"),
         ],
-        vec![row(ActionId::CloseTab, "close", "menus.tab.close")],
+        vec![
+            Row::action(ActionId::ReopenTab, "undo", "menus.tab.reopen", now),
+            row(ActionId::CloseTab, "close", "menus.tab.close"),
+        ],
     ])
 }
 

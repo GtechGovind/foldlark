@@ -33,6 +33,8 @@ pub enum Missing {
     Nearest,
     /// Home, for a folder in the command that started the app.
     Home,
+    /// Like [`Self::Nearest`], but a tab that comes back stays at a drive that is only not there now.
+    Restored,
 }
 
 impl MainWindow {
@@ -95,7 +97,18 @@ impl MainWindow {
 
     /// Finds out whether the active pane's folder exists, and goes elsewhere when it does not.
     pub(super) fn check_place(&mut self, missing: Missing, window: &mut Window, cx: &mut Context<Self>) {
-        let Some(key) = self.active_key() else { return };
+        if let Some(key) = self.active_key() {
+            self.check_pane(key, missing, window, cx);
+        }
+    }
+
+    pub(super) fn check_pane(
+        &mut self,
+        key: (TabId, Side),
+        missing: Missing,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
         let Some(Place::Folder(folder)) = self.place_of(key).cloned() else { return };
         // Without a thread the pane itself says that the folder is gone.
         let Ok(look) = Backend::engine(cx).drives.look(vec![folder]) else { return };
@@ -125,16 +138,15 @@ impl MainWindow {
     ) {
         let (place, file, message) = match (found, missing) {
             (Found::Folder, Missing::Home) => return Backend::engine(cx).home.opened(&folder, true),
-            (Found::Folder, Missing::Nearest) => return,
+            (Found::Folder, _) => return,
+            (Found::Gone { nearest: None }, Missing::Restored) => return,
             // The app was started with a file: show where it is.
             (Found::File, _) => {
                 let name = folder.file_name().map(|name| name.to_string_lossy().into_owned());
                 (folder.parent().map(|parent| Place::Folder(parent.to_owned())), name, None)
             }
             (Found::Gone { .. }, Missing::Home) => (Some(Place::Home), None, Some("window.start_folder_missing")),
-            (Found::Gone { nearest }, Missing::Nearest) => {
-                (nearest.map(Place::Folder), None, Some("window.folder_missing"))
-            }
+            (Found::Gone { nearest }, _) => (nearest.map(Place::Folder), None, Some("window.folder_missing")),
         };
         self.change_history(key, |history| history.replace(place.unwrap_or(Place::Home)));
         self.show_place(key, window, cx);

@@ -14,6 +14,10 @@ The first version.
   sight. Scrolling over the sheets behind slides them apart and shows their folders.
 - **Tabs and two sides.** Tabs can be pinned, duplicated and dragged between windows. A tab can show two folders
   side by side, with keys to copy and move between them.
+- **Everything comes back.** The next start opens your windows and tabs as they were, and Ctrl+Shift+T opens closed
+  tabs again.
+- **An address bar that helps.** It offers folders, names such as %APPDATA% and shell:Startup, network and Linux paths,
+  and opens a terminal when you type its name. Ctrl+G finds a visited folder by pieces of its name.
 - **List and icons,** sorted by name, date, type or size, in groups by the date of the last change, with a filter
   that takes words, wildcards and regular expressions.
 - **Search by name on every drive while you type,** with Ctrl+K. The same box finds apps, pages of Windows Settings

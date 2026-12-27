@@ -31,7 +31,8 @@ pub fn page_name(code: &'static str) -> &'static str {
 pub fn reason_key(needs: Needs) -> &'static str {
     key_for!(needs.code(), "blocked",
         "nothing_selected" "not_one_selected" "not_in_folder" "not_in_recycle_bin" "nothing_to_paste" "nothing_behind"
-        "nothing_ahead" "at_the_top" "not_split" "not_a_folder" "nothing_to_undo" "nothing_to_redo")
+        "nothing_ahead" "at_the_top" "not_split" "not_a_folder" "nothing_to_undo" "nothing_to_redo"
+        "no_closed_tab" "nothing_to_bring_back")
 }
 
 /// Such as "changed 2 hours ago".

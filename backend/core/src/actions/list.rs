@@ -64,6 +64,8 @@ actions! {
     NewWindow         "action.new_window"          Window ctrl("n"), [];
     NewTab            "action.new_tab"             Window ctrl("t"), [];
     CloseTab          "action.close_tab"           Window ctrl("w"), [];
+    ReopenTab         "action.reopen_tab"          Window ctrl_shift("t"), [ClosedTab];
+    BringBackSession  "action.bring_back_session"  Window None, [LastSession];
     NextTab           "action.next_tab"            Window ctrl("tab"), [];
     PreviousTab       "action.previous_tab"        Window ctrl_shift("tab"), [];
     MoveTabLeft       "action.move_tab_left"       Window ctrl_shift("pageup"), [];
@@ -85,6 +87,7 @@ actions! {
     GoHome            "action.go_home"             Window alt("home"), [];
     OpenRecycleBin    "action.open_recycle_bin"    Window None, [];
     EditAddress       "action.edit_address"        Window alt("d"), [];
+    FindVisited       "action.find_visited"        Window ctrl("g"), [];
     Refresh           "action.refresh"             Window key("f5"), [];
 
     // How the folder looks.
@@ -97,7 +100,7 @@ actions! {
     SortByType        "action.sort_by_type"        Window None, [];
     SortBySize        "action.sort_by_size"        Window None, [];
     FilterFolder      "action.filter_folder"       Window ctrl("f"), [];
-    GroupByDate       "action.group_by_date"       Window ctrl("g"), [Folder];
+    GroupByDate       "action.group_by_date"       Window ctrl_shift("g"), [Folder];
     ShowDetails       "action.show_details"        Window alt("p"), [];
     ShowHidden        "action.show_hidden"         Window ctrl("h"), [];
     ShowSystem        "action.show_system"         Window ctrl_shift("h"), [];

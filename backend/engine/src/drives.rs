@@ -13,6 +13,7 @@ use std::{
 
 use backend_core::{
     items::{Item, ItemKind, SortOrder, sort_items},
+    logs::{Job, events},
     navigation::nearest_folder,
 };
 use backend_system::{
@@ -107,6 +108,31 @@ impl Drives {
     }
 }
 
+impl Drives {
+    /// All folders inside `folder`, for the tree. The error is a short code.
+    pub fn all_folders_in(
+        &self,
+        folder: PathBuf,
+        show_hidden: bool,
+    ) -> io::Result<Running<Result<Vec<PathBuf>, &'static str>>> {
+        Running::start("tree", move |events, cancel| {
+            let job = Job::start(events::TREE_EXPAND);
+            match folders_up_to(usize::MAX, &folder, show_hidden, cancel) {
+                Ok(Some(inside)) => {
+                    job.done(Some(inside.folders.len() as u64));
+                    events.send(Ok(inside.folders));
+                }
+                // Cancelled, so nobody waits for an answer.
+                Ok(None) => {}
+                Err(error) => {
+                    job.failed(error.code());
+                    events.send(Err(error.code()));
+                }
+            }
+        })
+    }
+}
+
 fn send_drives(known: &Mutex<Vec<Drive>>, events: &Events<Vec<Drive>>, stopped: &dyn Fn() -> bool) {
     let mut seen: Vec<PathBuf> = Vec::new();
     let send = |change: &mut dyn FnMut(&mut Vec<Drive>)| {
@@ -143,7 +169,7 @@ fn merge(drives: &mut Vec<Drive>, news: Drive) {
     }
 }
 
-fn find(path: &Path) -> Found {
+pub(crate) fn find(path: &Path) -> Found {
     let Ok(long) = long_path(path) else { return Found::Gone { nearest: None } };
     match fs::metadata(&long) {
         Ok(data) if data.is_dir() => Found::Folder,
@@ -157,8 +183,17 @@ fn find(path: &Path) -> Found {
     }
 }
 
-/// `None` when it was cancelled.
 fn folders_in(folder: &Path, show_hidden: bool, cancel: &Cancel) -> Result<Option<Inside>, FolderError> {
+    folders_up_to(MOST_FOLDERS, folder, show_hidden, cancel)
+}
+
+/// `None` when it was cancelled.
+fn folders_up_to(
+    most: usize,
+    folder: &Path,
+    show_hidden: bool,
+    cancel: &Cancel,
+) -> Result<Option<Inside>, FolderError> {
     let mut items = Vec::new();
     let mut paths = Vec::new();
     for entry in fs::read_dir(long_path(folder)?)? {
@@ -185,8 +220,8 @@ fn folders_in(folder: &Path, show_hidden: bool, cancel: &Cancel) -> Result<Optio
     }
     let sorted = sort_items(&items, SortOrder::default(), &|| cancel.is_stopped());
     Ok(sorted.map(|sorted| Inside {
-        folders: sorted.iter().take(MOST_FOLDERS).map(|at| paths[*at].clone()).collect(),
-        has_more: sorted.len() > MOST_FOLDERS,
+        folders: sorted.iter().take(most).map(|at| paths[*at].clone()).collect(),
+        has_more: sorted.len() > most,
     }))
 }
 

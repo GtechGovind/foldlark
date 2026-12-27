@@ -37,12 +37,14 @@ cannot read it unless they are administrators. Nothing in it is encrypted by the
 | File or folder | What it holds | Limit |
 |---|---|---|
 | `settings.json` | Your settings, the size and place of the last window, and the order of the sidebar sections. Readable text. | One small file |
+| `session.json` | The open windows and tabs, with the folders of their way back and the names of selected files, and the last closed tabs. Readable text. | One small file |
 | `app.db` | The undo history, what Home remembers, your pins and your "never suggest" rules. See below. | Grows with the undo history |
 | `index\*.names` | One file per drive with the name, size, date and folder of every file on it. No file contents. | Grows with the number of files |
 | `thumbnails\*.thumb` | Small copies of your pictures, about 256 pixels on the longest side. The file names are numbers, not the names of your pictures. | 256 MB, oldest removed first |
 | `logs\app.log` | What the app did and how long it took, without names. See [Logs](#logs). | 5 files of 10 MB |
 
-Beside these there can be short-lived or rescue files: `settings.json.new` while saving, `settings.json.broken-1`
+Beside these there can be short-lived or rescue files: `settings.json.new` and `session.json.new` while saving,
+`session.opening` while tabs are brought back, `settings.json.broken-1`
 when a hand-edited file could not be read, `app.db-wal` and `app.db-shm` from the database, and `app.db.damaged-1`
 when the database was damaged and replaced.
 

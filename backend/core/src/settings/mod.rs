@@ -57,7 +57,7 @@ pub struct Settings {
     /// How wide the sidebar is, in pixels.
     pub sidebar_width: u16,
 
-    /// What a new window without a folder shows.
+    /// What the first window shows. Later ones open Home, or Downloads if that is chosen.
     pub start_in: StartIn,
     pub home_continue: bool,
     pub home_apps: bool,
@@ -247,7 +247,9 @@ pub enum Backspace {
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum StartIn {
+    /// The windows and tabs that were open the last time.
     #[default]
+    LastTime,
     Home,
     Downloads,
 }

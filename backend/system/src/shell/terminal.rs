@@ -11,7 +11,10 @@ use std::{
     process::Command,
 };
 
-use backend_core::logs::{Job, events};
+use backend_core::{
+    logs::{Job, events},
+    navigation::Terminal,
+};
 use windows::{
     Win32::{
         System::{
@@ -31,8 +34,17 @@ use crate::operations::{on_com_thread, shell_path};
 
 /// Opens a terminal in `folder`. As administrator, Windows first asks the user.
 pub fn open_terminal(folder: &Path, as_admin: bool) -> Result<(), ShellError> {
+    logged(|| open(folder, as_admin))
+}
+
+/// Opens the terminal the user named in `folder`.
+pub fn open_named_terminal(folder: &Path, terminal: Terminal) -> Result<(), ShellError> {
+    logged(|| open_named(folder, terminal))
+}
+
+fn logged(work: impl FnOnce() -> Result<(), ShellError>) -> Result<(), ShellError> {
     let job = Job::start(events::TERMINAL_OPEN);
-    let result = open(folder, as_admin);
+    let result = work();
     match result {
         Ok(()) => job.done(None),
         // The user said no to Windows' question.
@@ -58,7 +70,28 @@ fn open(folder: &Path, as_admin: bool) -> Result<(), ShellError> {
     {
         return Ok(());
     }
-    Command::new(powershell()?).current_dir(&folder).creation_flags(CREATE_NEW_CONSOLE.0).spawn()?;
+    start_console(&powershell()?, &folder)
+}
+
+fn open_named(folder: &Path, terminal: Terminal) -> Result<(), ShellError> {
+    if !folder.metadata()?.is_dir() {
+        return Err(ShellError::NotFound);
+    }
+    let folder = shell_path(folder)?;
+    match terminal {
+        Terminal::CommandPrompt => start_console(&system_folder()?.join("cmd.exe"), &folder),
+        Terminal::PowerShell => start_console(&powershell()?, &folder),
+        Terminal::WindowsTerminal => {
+            let terminal = windows_terminal().ok_or(ShellError::NoApp)?;
+            Command::new(terminal).args(["-d", "."]).current_dir(&folder).spawn()?;
+            Ok(())
+        }
+    }
+}
+
+/// In a window of its own. It starts in the folder, so the folder's name is not in the command.
+fn start_console(program: &Path, folder: &Path) -> Result<(), ShellError> {
+    Command::new(program).current_dir(folder).creation_flags(CREATE_NEW_CONSOLE.0).spawn()?;
     Ok(())
 }
 
@@ -113,8 +146,11 @@ fn windows_terminal() -> Option<PathBuf> {
 
 /// The full path, so that no other powershell.exe can take its place.
 fn powershell() -> Result<PathBuf, ShellError> {
-    let windows = PathBuf::from(env::var_os("SystemRoot").ok_or(ShellError::Failed)?);
-    Ok(windows.join(r"System32\WindowsPowerShell\v1.0\powershell.exe"))
+    Ok(system_folder()?.join(r"WindowsPowerShell\v1.0\powershell.exe"))
+}
+
+fn system_folder() -> Result<PathBuf, ShellError> {
+    Ok(PathBuf::from(env::var_os("SystemRoot").ok_or(ShellError::Failed)?).join("System32"))
 }
 
 /// A network drive's letter is often missing for an administrator, but its share is not.

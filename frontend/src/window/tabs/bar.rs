@@ -186,7 +186,13 @@ impl MainWindow {
                             this.run_action(action, window, cx);
                         });
                     });
-                    menus::open(menus::tab_menu(pinned, heard), event.position, this.run.clone(), window, cx);
+                    menus::open(
+                        menus::tab_menu(pinned, &this.situation(false, cx), heard),
+                        event.position,
+                        this.run.clone(),
+                        window,
+                        cx,
+                    );
                 }),
             )
             .on_mouse_up(

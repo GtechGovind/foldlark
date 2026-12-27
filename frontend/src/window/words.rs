@@ -72,6 +72,8 @@ pub fn blocked(needs: Needs) -> &'static str {
         Needs::OtherFolder => "window.blocked.not_a_folder",
         Needs::Undo => "window.blocked.nothing_to_undo",
         Needs::Redo => "window.blocked.nothing_to_redo",
+        Needs::ClosedTab => "window.blocked.no_closed_tab",
+        Needs::LastSession => "window.blocked.nothing_to_bring_back",
     }
 }
 

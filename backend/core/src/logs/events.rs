@@ -31,6 +31,7 @@ pub const INDEX_LOAD: &str = "index.load";
 pub const INDEX_RESCAN: &str = "index.rescan";
 pub const INDEX_SCAN: &str = "index.scan";
 pub const NAV_GO: &str = "nav.go";
+pub const NAV_SUGGEST: &str = "nav.suggest";
 pub const OPERATION_RENAME: &str = "operation.rename";
 pub const OPERATION_RUN: &str = "operation.run";
 pub const PALETTE_OPEN: &str = "palette.open";
@@ -39,6 +40,8 @@ pub const PLUGIN_CALL: &str = "plugin.call";
 pub const PREVIEW_OPEN: &str = "preview.open";
 pub const RECYCLE_RESTORE: &str = "recycle.restore";
 pub const SEARCH_RUN: &str = "search.run";
+pub const SESSION_RESTORE: &str = "session.restore";
+pub const SESSION_SAVE: &str = "session.save";
 pub const SELECTION_CHANGE: &str = "selection.change";
 pub const STORE_OPEN: &str = "store.open";
 pub const STORE_UPGRADE: &str = "store.upgrade";
@@ -46,6 +49,7 @@ pub const TAB_OPEN: &str = "tab.open";
 pub const TERMINAL_OPEN: &str = "terminal.open";
 pub const THEME_CHANGE: &str = "theme.change";
 pub const THUMBS_LOAD: &str = "thumbs.load";
+pub const TREE_EXPAND: &str = "tree.expand";
 pub const UNDO_RUN: &str = "undo.run";
 
 // Single moments.

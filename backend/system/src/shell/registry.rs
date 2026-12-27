@@ -4,14 +4,14 @@
 
 use windows::{
     Win32::{
-        Foundation::{ERROR_FILE_NOT_FOUND, WIN32_ERROR},
+        Foundation::{ERROR_FILE_NOT_FOUND, ERROR_NO_MORE_ITEMS, WIN32_ERROR},
         System::Registry::{
-            HKEY, HKEY_CURRENT_USER, KEY_READ, KEY_WRITE, REG_OPTION_NON_VOLATILE, REG_SAM_FLAGS, REG_SZ,
-            REG_VALUE_TYPE, RegCloseKey, RegCreateKeyExW, RegDeleteKeyW, RegDeleteTreeW, RegDeleteValueW,
-            RegOpenKeyExW, RegQueryInfoKeyW, RegQueryValueExW, RegSetValueExW,
+            HKEY, HKEY_CURRENT_USER, HKEY_LOCAL_MACHINE, KEY_READ, KEY_WRITE, REG_OPTION_NON_VOLATILE, REG_SAM_FLAGS,
+            REG_SZ, REG_VALUE_TYPE, RegCloseKey, RegCreateKeyExW, RegDeleteKeyW, RegDeleteTreeW, RegDeleteValueW,
+            RegEnumKeyExW, RegOpenKeyExW, RegQueryInfoKeyW, RegQueryValueExW, RegSetValueExW,
         },
     },
-    core::{HSTRING, Result},
+    core::{HSTRING, PWSTR, Result},
 };
 
 /// An open key. Paths are below it.
@@ -28,12 +28,47 @@ impl Value {
     pub fn text(text: &str) -> Self {
         Self { kind: REG_SZ, data: text.encode_utf16().chain([0]).flat_map(u16::to_le_bytes).collect() }
     }
+
+    /// What it says, when it is a text.
+    pub fn as_text(&self) -> Option<String> {
+        if self.kind != REG_SZ {
+            return None;
+        }
+        let units: Vec<u16> = self.data.as_chunks().0.iter().map(|unit| u16::from_le_bytes(*unit)).collect();
+        String::from_utf16(units.split(|unit| *unit == 0).next()?).ok()
+    }
 }
 
 impl Key {
     /// The settings of the signed-in user. Needs no admin rights.
     pub fn of_user() -> Self {
         Self(HKEY_CURRENT_USER)
+    }
+
+    /// The settings of this PC, only for reading.
+    pub fn of_machine() -> Self {
+        Self(HKEY_LOCAL_MACHINE)
+    }
+
+    /// The names of the keys in the key at `path`. Empty when there is no such key.
+    pub fn names(&self, path: &str) -> Result<Vec<String>> {
+        let Some(key) = self.open(path)? else { return Ok(Vec::new()) };
+        // Windows allows no longer name. One more for the zero at the end.
+        let mut name = [0_u16; 256];
+        let mut names = Vec::new();
+        for at in 0.. {
+            let mut length = name.len() as u32;
+            // SAFETY: the key is open, and Windows writes at most `length` signs to `name`.
+            let result = unsafe {
+                RegEnumKeyExW(key.0, at, Some(PWSTR(name.as_mut_ptr())), &mut length, None, None, None, None)
+            };
+            if result == ERROR_NO_MORE_ITEMS {
+                break;
+            }
+            result.ok()?;
+            names.push(String::from_utf16_lossy(&name[..length as usize]));
+        }
+        Ok(names)
     }
 
     /// `None` when there is no such key.

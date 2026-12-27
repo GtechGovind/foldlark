@@ -86,6 +86,7 @@ impl MainWindow {
                 self.show_place((id, side), window, cx);
             }
         }
+        self.check_restored(window, cx);
         self.pane_changed(window, cx);
         self.focus_pane(window, cx);
     }

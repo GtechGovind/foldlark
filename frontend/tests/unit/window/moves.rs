@@ -89,7 +89,7 @@ fn a_start_with_a_folder_that_is_gone_shows_home_and_a_file_its_folder(cx: &mut 
     let one = with_files(folder.make("one"));
     for (named, shown) in [(folder.0.join("gone"), Place::Home), (one.join("b.txt"), Place::Folder(one.clone()))] {
         let old: Vec<_> = windows(cx).into_iter().map(|(_, view)| view).collect();
-        cx.update(|_, cx| cx.defer(move |cx| super::open(Place::Folder(named), Job::start(events::APP), cx)));
+        cx.update(|_, cx| cx.defer(move |cx| super::open(Place::Folder(named), Job::start(events::APP), cx).detach()));
         cx.run_until_parked();
         let (_, view) = windows(cx).into_iter().find(|(_, view)| !old.contains(view)).unwrap();
         until(cx, |cx| place(&view, cx) == shown);

@@ -297,3 +297,33 @@ fn the_real_windows_lists_make_a_page_and_stopping_works() {
     assert_eq!(count, 2);
     drop(folder.home().page().unwrap());
 }
+
+#[test]
+fn pins_stay_together_in_their_groups() {
+    let folder = TestFolder::new();
+    let paths = ["a", "b", "c", "d"].map(|name| folder.file(name));
+    let home = folder.home();
+    for path in &paths {
+        finish(home.pin(path));
+    }
+    let shown = |home: &Home| -> Vec<String> {
+        let name = |pin: &Pin| pin.path.file_name().unwrap().to_string_lossy().into_owned();
+        home.pins().iter().map(|pin| format!("{}{}", pin.group.as_deref().unwrap_or(""), name(pin))).collect()
+    };
+    finish(home.group_pin(&paths[0], Some("W-".into())));
+    finish(home.group_pin(&paths[2], Some("W-".into())));
+    assert_eq!(shown(&home), ["b", "d", "W-a", "W-c"]);
+    // A pin joins the group it is dropped in, and leaves it the same way.
+    finish(home.move_pin(&paths[1], 3));
+    assert_eq!(shown(&home), ["d", "W-a", "W-c", "W-b"]);
+    finish(home.move_pin(&paths[0], 0));
+    assert_eq!(shown(&home), ["a", "d", "W-c", "W-b"]);
+    finish(home.rename_group("W-", Some("X-".into())));
+    // It survives a restart.
+    let again = folder.home();
+    again.watch_pins().recv_blocking().unwrap();
+    assert_eq!(shown(&again), ["a", "d", "X-c", "X-b"]);
+    finish(again.rename_group("X-", None));
+    finish(again.group_pin(&paths[0], Some("  ".into())));
+    assert_eq!(shown(&again), ["d", "c", "b", "a"]);
+}
