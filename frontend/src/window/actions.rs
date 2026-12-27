@@ -1,19 +1,24 @@
 //! Carries out every [`Command`] and every action.
 
+use std::path::Path;
+
 use backend_core::{
     actions::{ActionId, Focus, Needs, Situation},
-    items::ItemPath,
+    items::{Item, ItemKind, ItemPath},
     logs::{Job, events},
     navigation::{PaneError, Place, Tabs},
     settings::{NewTab as NewTabShows, OpensIn},
 };
+use backend_engine::media::Wanted;
 use gpui::{Anchor, Context, Pixels, Point, Window};
 use gpui_component::{WindowExt, notification::Notification};
 
-use super::{MainWindow, going::Step, opening, words::blocked};
+use super::{MainWindow, going::Step, opening, pane::Pane, words::blocked};
 use crate::{
     app::{self, Backend, Command, FileWork},
-    menus, settings, transfers,
+    menus,
+    preview::{self, is_shown_as_picture},
+    settings, transfers,
     ui::text::t,
 };
 
@@ -39,10 +44,7 @@ impl MainWindow {
             Command::Reveal(item) => self.reveal(&item, window, cx),
             Command::Open(items) => self.open_items(items, false, window, cx),
             Command::OpenWith(item) => self.choose_app(item, window, cx),
-            Command::Preview(item) => {
-                self.previewed = Some(item.clone());
-                self.preview.update(cx, |preview, cx| preview.show(item, window, cx));
-            }
+            Command::Preview(item) => self.show_preview(item, window, cx),
             Command::CopyPath(item) => menus::copy_paths(&[item], cx),
             Command::OpenTerminal { folder, as_admin } => self.open_terminal(folder, as_admin, window, cx),
             Command::StartApp(id) => {
@@ -203,9 +205,23 @@ impl MainWindow {
         if self.preview.read(cx).is_open() {
             self.preview.update(cx, |preview, cx| preview.hide(cx));
         } else if let Some(item) = self.selected(cx).into_iter().next() {
-            self.previewed = Some(item.clone());
-            self.preview.update(cx, |preview, cx| preview.show(item, window, cx));
+            self.show_preview(item, window, cx);
         }
+    }
+
+    /// With the pictures around it, when it is one of the open folder.
+    pub(super) fn show_preview(&mut self, item: ItemPath, window: &mut Window, cx: &mut Context<Self>) {
+        self.previewed = Some(item.clone());
+        let fits =
+            |item: &Item| item.kind == ItemKind::File && !item.cloud_only && is_shown_as_picture(Path::new(&item.name));
+        let folder = self.active_pane().and_then(Pane::shown_folder).filter(|_| is_shown_as_picture(&item));
+        let around = folder.map(|folder| folder.read(cx).around(preview::AROUND, fits)).unwrap_or_default();
+        let around = if around.len() > 1 && around.iter().any(|(path, _)| *path == item) { around } else { Vec::new() };
+        let small = |(path, item): (ItemPath, Item)| Wanted { id: 0, path, size: item.size, modified: item.modified };
+        self.preview.update(cx, |preview, cx| {
+            preview.show(item, window, cx);
+            preview.show_around(around.into_iter().map(small).collect(), cx);
+        });
     }
 
     pub(super) fn show_palette(&mut self, window: &mut Window, cx: &mut Context<Self>) {

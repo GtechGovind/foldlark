@@ -223,7 +223,14 @@ impl MainWindow {
     /// The arrows of the preview move the selection, and the preview follows the selection.
     fn preview_beside(&mut self, _: Entity<Preview>, event: &PreviewEvent, cx: &mut Context<Self>) {
         if let Some(folder) = self.active_pane().and_then(Pane::shown_folder).cloned() {
-            folder.update(cx, |folder, cx| folder.select_beside(*event == PreviewEvent::Next, cx));
+            folder.update(cx, |folder, cx| match event {
+                PreviewEvent::Go(item) => {
+                    if let Some(name) = item.file_name() {
+                        folder.select_name(name.to_string_lossy().into_owned(), false, cx);
+                    }
+                }
+                beside => folder.select_beside(*beside == PreviewEvent::Next, cx),
+            });
         }
     }
 

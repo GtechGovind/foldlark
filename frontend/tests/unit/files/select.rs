@@ -26,6 +26,27 @@ fn clicks_select_as_in_file_explorer(cx: &mut TestAppContext) {
 }
 
 #[gpui::test]
+fn the_files_around_one_are_found_for_the_preview(cx: &mut TestAppContext) {
+    let names: Vec<_> = (1..=9).flat_map(|at| [format!("{at}.png"), format!("{at}.txt")]).collect();
+    let mut test = Test::with(named(&names.iter().map(String::as_str).collect::<Vec<_>>()), cx);
+    let mut around = |row: Option<usize>| {
+        match row {
+            Some(row) => test.click(row, Modifiers::default()),
+            None => test.cx.simulate_keystrokes("end"),
+        }
+        test.view.read_with(test.cx, |view, _| {
+            let found = view.around(5, |item| item.name.ends_with("png")).into_iter();
+            found.map(|(_, item)| item.name.trim_end_matches(".png").to_owned()).collect::<Vec<_>>().join(" ")
+        })
+    };
+    assert_eq!(around(Some(0)), "1 2 3 4 5");
+    assert_eq!(around(Some(8)), "3 4 5 6 7");
+    // Beside a file that does not fit.
+    assert_eq!(around(Some(9)), "4 5 6 7 8");
+    assert_eq!(around(None), "5 6 7 8 9");
+}
+
+#[gpui::test]
 fn the_keyboard_moves_selects_and_jumps(cx: &mut TestAppContext) {
     let mut test = Test::with(named(&["apple.txt", "bean.txt", "beet.txt", "corn.txt"]), cx);
     test.cx.simulate_keystrokes("down down");

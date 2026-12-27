@@ -95,11 +95,11 @@ fn quitting_during_work_asks_first(cx: &mut TestAppContext) {
     let mut test = Test::new(&place, cx);
     waiting(&place, &mut test);
     test.press("escape");
-    test.cx.update(|window, cx| quit(window, cx));
+    test.cx.update(quit);
     assert!(test.heard().contains("Stop the work and quit?"));
     test.click("transfers-stay");
     assert!(test.cx.update(|_, cx| is_working(cx)) && !test.shows("transfers-stay"));
-    test.cx.update(|window, cx| quit(window, cx));
+    test.cx.update(quit);
     test.click("transfers-quit");
     test.ended();
     assert_eq!(place.read("to/a.txt"), "old!");

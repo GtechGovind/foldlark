@@ -182,6 +182,23 @@ impl FolderView {
         Some((self.path(item)?, self.rows.items[item].clone()))
     }
 
+    /// Up to `count` files that `fits`, around the one that has the keyboard and with it, in the order shown.
+    pub fn around(&self, count: usize, fits: impl Fn(&Item) -> bool) -> Vec<(ItemPath, Item)> {
+        // More are not looked at, so that a very large folder does not hold up the window.
+        const MOST: usize = 2000;
+        let visible = &self.rows.visible;
+        let Some(here) = self.selection.focused_row(visible) else { return Vec::new() };
+        let fits = |row: &usize| fits(&self.rows.items[visible[*row]]);
+        let mut before: Vec<_> = (0..here).rev().take(MOST).filter(fits).take(count).collect();
+        let mut rows: Vec<_> = (here..visible.len()).take(MOST).filter(fits).take(count).collect();
+        // The one in the middle, unless one of the ends is near.
+        before.truncate((count / 2).max(count.saturating_sub(rows.len())));
+        rows.splice(0..0, before.into_iter().rev());
+        rows.truncate(count);
+        let of = |row: usize| Some((self.path(visible[row])?, self.rows.items[visible[row]].clone()));
+        rows.into_iter().filter_map(of).collect()
+    }
+
     /// What the status bar and the menus need to know.
     pub fn facts(&self) -> FolderFacts {
         FolderFacts {

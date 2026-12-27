@@ -139,7 +139,8 @@ impl<'a> Test<'a> {
     }
 
     pub fn ended(&mut self) {
-        self.until("everything ends", |view| view.running() == 0);
+        // With the new history, which moves what is in the panel.
+        self.until("everything ends", |view| view.running() == 0 && view.history.reader.is_none());
     }
 
     pub fn draw(&mut self) {

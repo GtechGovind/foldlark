@@ -148,8 +148,7 @@ impl MainWindow {
             && let Some(item) = folder.read(cx).selected().pop()
             && self.previewed.as_ref() != Some(&item)
         {
-            self.previewed = Some(item.clone());
-            self.preview.update(cx, |preview, cx| preview.show(item, window, cx));
+            self.show_preview(item, window, cx);
         }
         cx.notify();
     }

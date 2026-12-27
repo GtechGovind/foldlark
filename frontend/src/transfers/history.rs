@@ -40,7 +40,8 @@ pub struct HistoryList {
     dialog: Option<DialogId>,
     /// Why it could not be read last time.
     problem: Option<&'static str>,
-    reader: Option<gpui::Task<()>>,
+    /// While it is being read.
+    pub reader: Option<gpui::Task<()>>,
 }
 
 /// A line of the list. The titles are as high as the entries, so only what is on screen is drawn.
@@ -113,6 +114,7 @@ impl Transfers {
             };
             // The window may be closed by now.
             let _ = this.update(cx, |this, cx| {
+                this.history.reader = None;
                 match answer {
                     Ok(history) => {
                         this.history.entries = history.entries;
