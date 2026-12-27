@@ -7,12 +7,13 @@ needed, asks it questions, and ends it when it misbehaves. This page shows how t
 
 ## State of this version
 
-`plugins/api` (package `plugin-api`) is complete and has tests with real processes. The other folders under
-`plugins` hold a `README.md` with the job each plugin will have. No plugin program is built yet, and
-`backend-engine` does not call one yet. This page describes the interface as it is in the code.
+`plugins/api` (package `plugin-api`) is complete and has tests with real processes. A folder under `plugins` with a
+`Cargo.toml` is a plugin that works, such as `plugins/updater`. The others hold only a `README.md` with the job the
+plugin will have. This page describes the interface as it is in the code.
 
 Plugins are part of this repository and are built with the app. There is no way to load a plugin from another
-place.
+place. [plugins/extensions](../plugins/extensions/README.md) has the design for add-ons of other people, and says why they
+are not built yet.
 
 ## What a plugin may use
 
