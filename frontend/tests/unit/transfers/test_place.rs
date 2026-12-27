@@ -61,8 +61,9 @@ impl Drop for Folder {
 struct Host(Entity<Transfers>);
 
 impl gpui::Render for Host {
-    fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
-        gpui::div().size_full().flex().flex_col().child(self.0.clone())
+    fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        let card = self.0.read(cx).card(cx);
+        gpui::div().size_full().relative().child(gpui::div().w(px(196.)).children(card)).child(self.0.clone())
     }
 }
 

@@ -2,8 +2,10 @@
 
 mod confirm;
 mod conflict;
-mod draw;
 mod history;
+mod panel;
+mod parts;
+mod stopped;
 #[cfg(test)]
 #[path = "../../tests/unit/transfers/test_place.rs"]
 mod test_place;
@@ -14,15 +16,14 @@ mod tests;
 #[path = "../../tests/unit/transfers/ask.rs"]
 mod tests_ask;
 mod words;
+mod work;
 
 use std::{path::Path, rc::Rc, time::Duration};
 
 use backend_core::items::{ItemKind, ItemPath};
-use backend_engine::operations::{
-    Event, Failure, Job, Progress, Question, Reply, Summary, Task, delete_for_good, retry,
-};
-use gpui::{Context, EventEmitter, SharedString, Window};
-use gpui_component::{WindowExt, dialog::DialogId};
+use backend_engine::operations::{Event, Progress, Question, Reply, Summary, Task};
+use gpui::{Context, EventEmitter, SharedString, WeakEntity, Window};
+use gpui_component::WindowExt;
 
 use crate::{
     app::{Backend, Command, FileWork, Run},
@@ -30,27 +31,26 @@ use crate::{
 };
 use conflict::Asked;
 use history::HistoryList;
+use work::Work;
 
 /// Work that ends sooner is not shown, because it would only flash.
 const SHOW_AFTER: Duration = Duration::from_millis(400);
 
-/// Trying again would end the same way.
-const HOPELESS: [&str; 10] = [
-    "bad_name",
-    "deleted_for_good",
-    "empty_name",
-    "ends_with_dot_or_space",
-    "file_too_large",
-    "forbidden_character",
-    "into_itself",
-    "missing",
-    "name_too_long",
-    "reserved_name",
-];
+/// Whether the panel is in sight.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Panel {
+    Closed,
+    /// Opened by itself, because something has to be told. It closes when that is settled.
+    Told,
+    /// Opened by the user, who closes it too.
+    Asked,
+}
 
-/// The docked panel. Empty when nothing runs and nothing went wrong.
+/// File work and its panel. The window places the small card of it in the sidebar.
 pub struct Transfers {
+    this: WeakEntity<Self>,
     run: Run,
+    panel: Panel,
     works: Vec<Work>,
     next_id: usize,
     history: HistoryList,
@@ -68,33 +68,17 @@ pub struct Ended {
 
 impl EventEmitter<Ended> for Transfers {}
 
-/// One job, and afterwards what went wrong with it.
-struct Work {
-    id: usize,
-    task: Task,
-    /// `None` once it has ended.
-    job: Option<Rc<Job>>,
-    shown: bool,
-    waiting: bool,
-    /// Cancelled, but Windows has not stopped yet.
-    stopping: bool,
-    progress: Progress,
-    conflict: Option<Asked>,
-    /// An open yes or no question.
-    dialog: Option<DialogId>,
-    failures: Vec<Failure>,
-    summary: Summary,
-    /// What the buttons do after it ended: try again, and delete what the Recycle Bin refused.
-    again: Option<Rc<Task>>,
-    for_good: Option<Rc<Task>>,
-    /// Dropping them stops the job.
-    _readers: [gpui::Task<()>; 2],
-}
-
 impl Transfers {
     pub fn new(run: Run, window: &mut Window, cx: &mut Context<Self>) -> Self {
-        let mut this =
-            Self { run, works: Vec::new(), next_id: 0, history: HistoryList::default(), notices: Vec::new() };
+        let mut this = Self {
+            this: cx.weak_entity(),
+            run,
+            panel: Panel::Closed,
+            works: Vec::new(),
+            next_id: 0,
+            history: HistoryList::default(),
+            notices: Vec::new(),
+        };
         // Reading it also settles what a crash cut off.
         this.read_history(window, cx);
         this
@@ -165,6 +149,7 @@ impl Transfers {
             // Windows gave us no thread.
             work.summary.problem = Some("failed");
             work.find_ways_out();
+            self.panel = self.panel.told();
         }
         self.works.push(work);
         cx.notify();
@@ -185,6 +170,7 @@ impl Transfers {
             Event::Ask(_) if work.stopping => {}
             Event::Ask(Question::Conflict { conflict, waiting, for_good }) => {
                 work.conflict = Some(Asked::new(id, conflict, waiting, for_good, cx));
+                self.show_conflict(id, window, cx);
             }
             Event::Ask(question) => {
                 let steps = confirm::steps(&question);
@@ -213,8 +199,14 @@ impl Transfers {
             }
             work.summary = summary;
             work.find_ways_out();
-            if !work.has_news() {
+            if stopped::needs_dialog(work) {
+                stopped::open(cx.weak_entity(), work, window, cx);
+            }
+            if work.has_news() {
+                self.panel = self.panel.told();
+            } else {
                 self.works.retain(|work| work.id != id);
+                self.close_empty_panel();
             }
         }
         self.read_history(window, cx);
@@ -244,20 +236,54 @@ impl Transfers {
     }
 
     /// Stops running work, or closes the message of work that has ended.
-    fn close(&mut self, id: usize, cx: &mut Context<Self>) {
+    fn close(&mut self, id: usize, window: &mut Window, cx: &mut Context<Self>) {
         let Some(work) = self.work(id) else { return };
         if let Some(job) = &work.job {
             job.stop();
             work.stopping = true;
+            self.close_question(id, window, cx);
         } else {
             self.works.retain(|work| work.id != id);
+            self.close_empty_panel();
         }
         cx.notify();
+    }
+
+    /// Shows the question about two items with one name, unless it is in sight already.
+    fn show_conflict(&mut self, id: usize, window: &mut Window, cx: &mut Context<Self>) {
+        if self.work(id).is_some_and(|work| work.conflict.is_some() && work.dialog.is_none()) {
+            let dialog = conflict::open(cx.weak_entity(), id, window, cx);
+            if let Some(work) = self.work(id) {
+                work.dialog = Some(dialog);
+            }
+            self.close_empty_panel();
+        }
+    }
+
+    /// The user looks at the files first. The panel leads back to the question.
+    fn put_off(&mut self, id: usize, cx: &mut Context<Self>) {
+        if let Some(work) = self.work(id) {
+            work.dialog = None;
+            self.panel = self.panel.told();
+            cx.notify();
+        }
+    }
+
+    fn show_panel(&mut self, panel: Panel, cx: &mut Context<Self>) {
+        self.panel = panel;
+        cx.notify();
+    }
+
+    fn close_empty_panel(&mut self) {
+        if self.panel == Panel::Told && self.notices.is_empty() && !self.works.iter().any(Work::is_visible) {
+            self.panel = Panel::Closed;
+        }
     }
 
     /// Does `task` in place of the ended work with this id.
     fn instead(&mut self, id: usize, task: Task, window: &mut Window, cx: &mut Context<Self>) {
         self.works.retain(|work| work.id != id);
+        self.close_empty_panel();
         self.begin(task, window, cx);
     }
 
@@ -266,36 +292,19 @@ impl Transfers {
         self.works.iter().filter(|work| work.job.is_some()).count()
     }
 
-    fn tell_damaged(&mut self, copy: &Path) {
-        self.notices.push(t_with("transfers.history.damaged", copy.display()).into());
+    fn tell_damaged(&mut self, copy: &Path, cx: &mut Context<Self>) {
+        self.tell(t_with("transfers.history.damaged", copy.display()), cx);
+    }
+
+    fn tell(&mut self, notice: String, cx: &mut Context<Self>) {
+        self.notices.push(notice.into());
+        self.show_panel(self.panel.told(), cx);
     }
 }
 
-impl Work {
-    /// Whether the user has to know how it ended. Work that simply worked needs no message.
-    fn has_news(&self) -> bool {
-        let end = &self.summary;
-        !self.failures.is_empty()
-            || end.problem.is_some()
-            || end.history_problem.is_some()
-            || end.identical > 0
-            || end.cannot_undo > 0
-            || (end.cancelled && end.done > 0)
-    }
-
-    fn find_ways_out(&mut self) {
-        let can_change = |code: &str| !HOPELESS.contains(&code);
-        let failures: Vec<_> = self.failures.iter().filter(|failure| can_change(failure.code)).cloned().collect();
-        self.again = if self.failures.is_empty() {
-            self.summary.problem.filter(|code| can_change(code)).map(|_| self.task.clone())
-        } else {
-            (!failures.is_empty()).then(|| retry(&self.task, &failures)).flatten()
-        }
-        .map(Rc::new);
-        self.for_good = delete_for_good(&self.failures).map(Rc::new);
-    }
-
-    fn is_visible(&self) -> bool {
-        self.shown || self.job.is_none() || !self.failures.is_empty()
+impl Panel {
+    /// What the user opened stays theirs.
+    fn told(self) -> Self {
+        if self == Self::Closed { Self::Told } else { self }
     }
 }
