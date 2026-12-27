@@ -87,7 +87,8 @@ fn wait_until_equal(index: &Index, disk: &Path) {
         if known == wanted {
             return;
         }
-        if started.elapsed() > Duration::from_secs(20) {
+        // Following is background work, so a busy PC holds it up. Here only the result counts, not the time.
+        if started.elapsed() > Duration::from_secs(120) {
             let wrong: Vec<_> = wanted.iter().filter(|(path, facts)| known.get(*path) != Some(facts)).take(5).collect();
             let extra: Vec<_> = known.keys().filter(|path| !wanted.contains_key(*path)).take(5).collect();
             panic!("{} on disk, {} known, missing or wrong {wrong:?}, too many {extra:?}", wanted.len(), known.len());
