@@ -27,6 +27,8 @@ pub const HOME_OPEN: &str = "home.open";
 pub const HOME_RANK: &str = "home.rank";
 pub const HOME_SAVE: &str = "home.save";
 pub const HOME_WINDOWS: &str = "home.windows";
+/// What changed while the app was closed was looked up, without reading the whole drive.
+pub const INDEX_CATCH_UP: &str = "index.catch_up";
 pub const INDEX_LOAD: &str = "index.load";
 pub const INDEX_RESCAN: &str = "index.rescan";
 pub const INDEX_SCAN: &str = "index.scan";

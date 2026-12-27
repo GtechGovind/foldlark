@@ -321,8 +321,8 @@ fn the_log_shows_scan_load_and_search_and_no_names() {
     drop(index);
     let index = folder.index();
     ready(&index);
-    // Ready means loaded. Closing now would cancel the scan that follows.
-    wait_until(Duration::from_secs(30), || logged(&logs_folder).contains("index.rescan.done"));
+    // Windows' own list says what changed meanwhile, so the drive is not read again.
+    wait_until(Duration::from_secs(30), || logged(&logs_folder).contains("index.catch_up.done"));
     drop(index);
     // A damaged copy is thrown away and built again.
     for saved in fs::read_dir(folder.0.join("saved")).unwrap() {
@@ -343,12 +343,40 @@ fn the_log_shows_scan_load_and_search_and_no_names() {
         "search.run.done",
         "index.load.start",
         "index.load.done",
-        "index.rescan.done",
+        "index.catch_up.done",
         "index.load.failed",
     ] {
         let at = rest.find(event).unwrap_or_else(|| panic!("{event} is missing"));
         rest = &rest[at..];
     }
+    assert!(!text.contains("index.rescan.start"));
     assert!(text.contains("\"code\":\"damaged\""));
     assert!(!text.contains("secret") && !text.contains(MARK));
+}
+
+#[test]
+fn changes_while_it_was_closed_are_known_at_the_next_start() {
+    let folder = TestFolder::new("closed");
+    let disk = folder.disk();
+    let mut numbers = Numbers(11);
+    (0..8).for_each(|at| fs::create_dir_all(disk.join(format!("{MARK}{at}")).join("inzq")).unwrap());
+    changes(&disk, &mut numbers, 200);
+    for _ in 0..4 {
+        let index = folder.index();
+        wait_until_equal(&index, &disk);
+        changes(&disk, &mut numbers, 100);
+        index.close();
+        changes(&disk, &mut numbers, 300);
+    }
+    // Two folders change places. Both names are as before, but not what is inside.
+    let (one, other) = (disk.join("onezq"), disk.join("otherzq"));
+    fs::create_dir_all(one.join("firstzq")).unwrap();
+    fs::create_dir_all(other.join("secondzq")).unwrap();
+    let index = folder.index();
+    wait_until_equal(&index, &disk);
+    index.close();
+    fs::rename(&one, disk.join("asidezq")).unwrap();
+    fs::rename(&other, &one).unwrap();
+    fs::rename(disk.join("asidezq"), &other).unwrap();
+    wait_until_equal(&folder.index(), &disk);
 }
