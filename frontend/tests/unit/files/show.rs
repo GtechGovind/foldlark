@@ -179,3 +179,16 @@ fn a_frame_of_100_000_items_is_quick(cx: &mut TestAppContext) {
         assert!(cfg!(debug_assertions) || slowest < Duration::from_millis(16));
     }
 }
+
+#[gpui::test]
+fn a_name_that_pretends_is_shown_as_it_is(cx: &mut TestAppContext) {
+    let test = Test::with(named(&["photo.jpg.exe", "photo_\u{202e}gpj.exe", "photo.jpg"]), cx);
+    test.view.update(test.cx, |view, _| {
+        view.chosen.endings = false;
+        let shown: Vec<_> = (0..3).map(|at| view.name_and_warning(at)).collect();
+        assert_eq!(shown[0].0, "photo.jpg.exe");
+        assert_eq!(shown[1].0, "photo_gpj.exe");
+        assert_eq!(shown[2].0, "photo");
+        assert!(shown[0].1 && shown[1].1 && !shown[2].1);
+    });
+}

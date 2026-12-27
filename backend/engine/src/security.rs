@@ -1,18 +1,35 @@
-//! Whether files can be trusted: what the antivirus says about them.
+//! Whether files can be trusted: who may use them, who signed them, and what the antivirus says.
 
-use std::io;
+use std::{io, path::Path};
 
 use backend_core::{
     items::ItemPath,
     logs::{Job, events},
 };
-use backend_system::security::{self, ScanError, Verdict};
+use backend_system::{
+    operations::OperationError,
+    security::{self, ScanError, Verdict},
+};
+
+pub use backend_system::security::{Access, Level, Right, Signature};
 
 use crate::Running;
+
+/// Files that Windows checks for a signature.
+const SIGNED: [&str; 14] =
+    ["exe", "dll", "sys", "msi", "msix", "appx", "cat", "ocx", "cpl", "scr", "ps1", "psm1", "vbs", "js"];
 
 /// Questions about safety. Nothing is changed by them.
 #[derive(Clone, Copy)]
 pub struct Security;
+
+/// What is known about one item.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Trust {
+    pub access: Access,
+    /// `None` for a kind of file that is never signed.
+    pub signature: Option<Signature>,
+}
 
 /// How a scan goes.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -28,6 +45,20 @@ pub enum Scan {
 }
 
 impl Security {
+    /// Reads who can do what with `item`, and who signed it. Sends one answer, or the reason why not.
+    pub fn read(&self, item: ItemPath) -> io::Result<Running<Result<Trust, &'static str>>> {
+        let job = Job::start(events::SECURITY_READ);
+        Running::start("security", move |events, _| {
+            let access = security::access(&item).map_err(|error: OperationError| error.code());
+            match &access {
+                Ok(_) => job.done(None),
+                Err(code) => job.failed(code),
+            }
+            let signature = access.is_ok().then(|| signature(&item)).flatten();
+            events.send(access.map(|access| Trust { access, signature }));
+        })
+    }
+
     /// Lets the antivirus look at `items`, with everything inside folders. Dropping the job stops it.
     pub fn scan(&self, items: Vec<ItemPath>) -> io::Result<Running<Scan>> {
         let job = Job::start(events::SECURITY_SCAN);
@@ -54,6 +85,11 @@ impl Security {
             events.send(Scan::Done);
         })
     }
+}
+
+fn signature(item: &Path) -> Option<Signature> {
+    let ending = item.extension()?.to_str()?;
+    SIGNED.iter().any(|known| known.eq_ignore_ascii_case(ending)).then(|| security::signature(item)).flatten()
 }
 
 #[cfg(test)]

@@ -2,7 +2,7 @@
 
 use std::time::{SystemTime, UNIX_EPOCH};
 
-use backend_core::items::{Age, Item, ItemKind, calendar, day_of};
+use backend_core::items::{Age, Disguise, Item, ItemKind, calendar, day_of, disguise};
 use gpui::{Rgba, SharedString};
 
 use crate::ui::{
@@ -246,6 +246,14 @@ pub fn age(age: Age) -> SharedString {
         Age::Unknown => "files.group.unknown",
     };
     SharedString::new_static(t(key))
+}
+
+/// What to say about a file whose name pretends to be another kind.
+pub fn pretends(name: &str) -> Option<&'static str> {
+    Some(t(match disguise(name)? {
+        Disguise::Program => "properties.pretends.program",
+        Disguise::TurnedLetters => "properties.pretends.turned",
+    }))
 }
 
 const LONG_MONTHS: [&str; 12] = [

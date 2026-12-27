@@ -349,3 +349,27 @@ fn how_a_file_is_kept_is_told_in_plain_words(cx: &mut TestAppContext) {
     let heard = test.heard();
     assert!(heard.contains("One file with 2 names.") && heard.contains("More data is hidden in it: note"), "{heard}");
 }
+
+#[gpui::test]
+fn the_safety_page_says_who_can_do_what(cx: &mut TestAppContext) {
+    let folder = Folder::new();
+    let file = folder.file("photo.jpg.exe", "no program");
+    let mut test = Test::new(vec![file], cx);
+    assert!(test.shows("properties-pretends"));
+    test.click("properties.page.safety");
+    test.until("the rights are read", |view| matches!(view.safety, safety::Safety::Known(_)));
+    let heard = test.heard();
+    assert!(heard.contains("Signed by: Nobody") && heard.contains("You can: do everything"), "{heard}");
+    assert!(heard.contains(": do everything") && test.shows("rights-change"));
+}
+
+#[gpui::test]
+fn a_page_that_cannot_be_read_gives_the_reason(cx: &mut TestAppContext) {
+    let folder = Folder::new();
+    let file = folder.file("a.txt", "1");
+    let mut test = Test::new(vec![file.clone()], cx);
+    fs::remove_file(&file).unwrap();
+    test.click("properties.page.safety");
+    test.until("the reason is here", |view| matches!(view.safety, safety::Safety::Failed("not_found")));
+    assert!(test.shows("properties-problem"));
+}

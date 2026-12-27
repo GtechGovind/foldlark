@@ -5,6 +5,7 @@
 //! filter leaves of `sorted`). Both row lists hold positions in `items`, so sorting
 //! and filtering never move an item, and the selection stays on the same files.
 
+mod disguise;
 mod filter;
 mod groups;
 mod jump;
@@ -17,6 +18,7 @@ mod sort;
 #[path = "../../tests/unit/items/speed.rs"]
 mod speed;
 
+pub use disguise::{Disguise, disguise};
 pub use filter::{Filter, FilterError, Filtered, Show};
 pub use groups::{Age, Group, Today, calendar, day_of, group_items, groups};
 pub use jump::Jump;

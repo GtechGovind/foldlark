@@ -70,6 +70,7 @@ impl Properties {
             (None, Some(_)) => match self.page {
                 Page::General => self.general(cx).into_any_element(),
                 Page::Details => self.details_page(cx).into_any_element(),
+                Page::Safety => self.safety_page(cx),
             },
         };
         div()
@@ -119,8 +120,11 @@ impl Properties {
     fn pages(&self, cx: &Context<Self>) -> impl IntoElement + use<> {
         let colors = colors(cx);
         let has_details = self.details.iter().flatten().next().is_some();
-        let pages =
-            [(Page::General, "properties.page.general", true), (Page::Details, "properties.page.details", has_details)];
+        let pages = [
+            (Page::General, "properties.page.general", true),
+            (Page::Details, "properties.page.details", has_details),
+            (Page::Safety, "properties.page.safety", self.items.len() == 1),
+        ];
         let pages = pages.into_iter().filter(|(_, _, is_there)| *is_there).map(|(page, label, _)| {
             let is_open = self.page == page;
             pressable(label, t(label), cx)
@@ -134,10 +138,7 @@ impl Properties {
                 .font_weight(FontWeight(if is_open { 640. } else { 480. }))
                 .when(is_open, |tab| tab.bg(colors.selected))
                 .child(t(label))
-                .on_click(cx.listener(move |this, _, _, cx| {
-                    this.page = page;
-                    cx.notify();
-                }))
+                .on_click(cx.listener(move |this, _, window, cx| this.open_page(page, window, cx)))
         });
         div().id("properties-pages").role(Role::TabList).flex().flex_none().gap(px(4.)).px(px(18.)).children(pages)
     }
@@ -188,7 +189,7 @@ impl Properties {
             )
     }
 
-    fn problem(&self, code: &'static str, cx: &Context<Self>) -> impl IntoElement + use<> {
+    pub(super) fn problem(&self, code: &'static str, cx: &Context<Self>) -> impl IntoElement + use<> {
         let text = transfers::error(code);
         div()
             .id("properties-problem")

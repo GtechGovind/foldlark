@@ -6,6 +6,7 @@
 mod details;
 mod draw;
 mod general;
+mod safety;
 mod special;
 #[cfg(test)]
 #[path = "../../../tests/unit/tools/properties.rs"]
@@ -31,6 +32,7 @@ use crate::{
 enum Page {
     General,
     Details,
+    Safety,
 }
 
 /// A box to type in. It is made once its value is known.
@@ -56,6 +58,8 @@ pub struct Properties {
     /// Something typed that cannot be saved.
     is_wrong: bool,
     boxes: Vec<TextBox>,
+    safety: safety::Safety,
+    safety_reader: Task<()>,
     dialog: Option<DialogId>,
     /// Dropping it stops the reading.
     _reader: Task<()>,
@@ -102,9 +106,19 @@ impl Properties {
             inside: false,
             is_wrong: false,
             boxes: Vec::new(),
+            safety: safety::Safety::default(),
+            safety_reader: Task::ready(()),
             dialog: None,
             _reader: reader,
         }
+    }
+
+    fn open_page(&mut self, page: Page, window: &Window, cx: &mut Context<Self>) {
+        self.page = page;
+        if page == Page::Safety {
+            self.read_safety(window, cx);
+        }
+        cx.notify();
     }
 
     fn hear(&mut self, event: Event, window: &mut Window, cx: &mut Context<Self>) {

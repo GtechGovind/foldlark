@@ -9,6 +9,7 @@ use gpui::{Context, IntoElement, div, prelude::*, px};
 use super::{
     Properties,
     draw::{fact, is_on, line},
+    safety::warning,
 };
 use crate::{
     app::Backend,
@@ -66,7 +67,14 @@ impl Properties {
         let lines: Vec<_> = lines.map(|(at, (label, value))| div().id(at).child(fact(label, value, cx))).collect();
         let marks: Vec<_> = MARKS.iter().filter_map(|(field, label)| self.mark(field, label, cx)).collect();
         let blocked = self.blocked(cx);
-        div().children(lines).child(div().h(px(10.))).child(self.special(cx)).children(blocked).children(marks)
+        let warning = self.items.iter().find_map(|item| warning(item, cx));
+        div()
+            .children(warning)
+            .children(lines)
+            .child(div().h(px(10.)))
+            .child(self.special(cx))
+            .children(blocked)
+            .children(marks)
     }
 
     /// How the one item is kept, when that is not the usual way.

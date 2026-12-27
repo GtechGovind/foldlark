@@ -2,7 +2,10 @@
 
 use std::{ops::Range, time::SystemTime};
 
-use backend_core::{items::SortBy, navigation::Place};
+use backend_core::{
+    items::{ItemKind, SortBy},
+    navigation::Place,
+};
 use gpui::{
     AccessibleAction, AnyElement, Context, Div, FontWeight, InteractiveElement, IntoElement, ParentElement, Role,
     SharedString, Stateful, StatefulInteractiveElement, Styled, Window, div, prelude::FluentBuilder, px,
@@ -13,9 +16,12 @@ use crate::files::{
     FolderView,
     cut::{has_cut, is_cut},
     sizes::{GAP, SIDE},
-    words::{changed, deleted, size_of, type_of},
+    words::{changed, deleted, pretends, size_of, type_of},
 };
-use crate::ui::theme::{Colors, colors};
+use crate::ui::{
+    icons::icon,
+    theme::{Colors, colors},
+};
 
 /// The keyboard's frame and that of a drop. Always there, so that nothing moves when it gets its colour.
 const FRAME: f32 = 2.;
@@ -173,6 +179,7 @@ impl FolderView {
             .id(("item", position))
             .role(Role::ListBoxOption)
             .aria_label(name)
+            .when_some(self.pretends(position), |item, text| item.aria_description(text))
             .aria_selected(self.selection.is_selected(position))
             .aria_position_in_set(row + 1)
             .when(has_keyboard, |item| item.aria_active_descendant())
@@ -200,11 +207,44 @@ impl FolderView {
     fn name(&self, position: usize, name: SharedString, cx: &mut Context<Self>) -> AnyElement {
         match self.rename_box(position, cx) {
             Some(renaming) => renaming,
-            None => div().min_w_0().truncate().child(name).into_any_element(),
+            None => match self.pretends(position) {
+                Some(text) => div()
+                    .flex()
+                    .items_center()
+                    .gap(px(6.))
+                    .min_w_0()
+                    .child(
+                        div()
+                            .id(("pretends", position))
+                            .flex_none()
+                            .child(icon("warning", px(15.)).text_color(colors(cx).danger))
+                            .tooltip(move |window, cx| Tooltip::new(text).build(window, cx)),
+                    )
+                    .child(div().min_w_0().truncate().child(name))
+                    .into_any_element(),
+                None => div().min_w_0().truncate().child(name).into_any_element(),
+            },
         }
     }
 
+    /// The warning about a file whose name pretends to be another kind.
+    fn pretends(&self, position: usize) -> Option<&'static str> {
+        let item = &self.rows.items[position];
+        (item.kind == ItemKind::File).then(|| pretends(&item.name)).flatten()
+    }
+
     fn shown_name(&self, position: usize) -> SharedString {
-        SharedString::new(self.rows.items[position].shown_name(self.chosen.endings))
+        let item = &self.rows.items[position];
+        if self.pretends(position).is_some() {
+            // The whole name, with its letters in their real order.
+            let is_turning = |sign: char| matches!(sign, '\u{202a}'..='\u{202e}' | '\u{2066}'..='\u{2069}');
+            return SharedString::from(item.name.replace(is_turning, ""));
+        }
+        SharedString::new(item.shown_name(self.chosen.endings))
+    }
+
+    #[cfg(test)]
+    pub(in crate::files) fn name_and_warning(&self, position: usize) -> (SharedString, bool) {
+        (self.shown_name(position), self.pretends(position).is_some())
     }
 }

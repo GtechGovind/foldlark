@@ -175,6 +175,10 @@ never runs as administrator.
 **Check for viruses** lets Microsoft Defender look at the selected files and folders, and shows what it says. Nothing
 is removed: a button leads to Windows Security for that. With another antivirus, use the one you have.
 
+**Names that pretend.** A warning sign stands before a program whose name looks like another kind of file, such as
+`photo.jpg.exe`, and before a name with hidden signs that turn its letters around. Such a name is always shown in
+full and in its real order.
+
 **Pin.** "Pin" in the right-click menu adds a file or folder to **Pinned** in the sidebar.
 
 **Open in File Explorer** in the right-click menu shows the folder or item there.
@@ -194,6 +198,8 @@ values" for the rest.
 - **On the drive** says when a file is kept in a special way: smaller, with empty parts, under several names, with
   hidden data, or only in the cloud.
 - **Details** has the title, artist, stars, tags and more of photos, music, videos and documents.
+- **Safety** says who made a program and whether it is still as they made it, and who can do what with the item.
+  **Change in Windows** opens the window of Windows for that.
 - Nothing changes until you press **Save**. A saved change is one line in the undo history. **Cancel** or Esc leaves
   everything as it was.
 - **Windows properties** opens the window of Windows, with the pages that other programs add to it.
