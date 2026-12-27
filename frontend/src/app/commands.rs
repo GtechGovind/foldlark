@@ -15,6 +15,8 @@ pub enum Command {
     /// Show a place in the active pane.
     Go(Place),
     GoInNewTab(Place),
+    /// After a click with the middle button: in a tab or a window, as the user set.
+    GoAside(Place),
     /// Go to the folder that holds this item, and select it.
     Reveal(ItemPath),
     /// Open files with their default app. Folders open here.

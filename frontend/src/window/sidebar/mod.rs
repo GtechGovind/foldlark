@@ -130,7 +130,7 @@ impl MainWindow {
             .children(sections)
             .context_menu(move |menu, _, _| hidden_menu(menu, &state, &this));
         div()
-            .w(px(220.))
+            .w(px(sizes(cx).sidebar))
             .h_full()
             .flex_none()
             .flex()

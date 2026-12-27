@@ -134,7 +134,7 @@ impl MainWindow {
                     }
                 }),
                 cx.observe_window_bounds(window, |this, window, cx| {
-                    if !Layout::of(window).is_small {
+                    if !Layout::of(window, cx).is_small {
                         this.sidebar.popup = None;
                     }
                     this.details_follow(window, cx);
@@ -257,7 +257,7 @@ impl Render for MainWindow {
                 app::after_first_frame(cx);
             });
         }
-        let layout = Layout::of(window);
+        let layout = Layout::of(window, cx);
         let front = self.front(f32::from(layout.sheets.size.width), window, cx);
         let stack = self.stack(&layout, front, window, cx);
         let side = div().absolute().top(px(6.));

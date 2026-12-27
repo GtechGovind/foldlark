@@ -46,7 +46,8 @@ impl MainWindow {
                     MouseButton::Navigate(NavigationDirection::Forward) => ActionId::GoForward,
                     _ => return,
                 };
-                if !this.is_covered(window, cx) {
+                let is_on = Backend::engine(cx).settings.read(|settings| settings.side_buttons);
+                if is_on && !this.is_covered(window, cx) {
                     this.run_action(action, window, cx);
                 }
             });
@@ -78,7 +79,7 @@ impl MainWindow {
 
     /// Whether a scroll here, or with Alt anywhere, is about the sheets behind.
     fn is_for_fan(&self, up: bool, event: &ScrollEvent, window: &Window, cx: &App) -> bool {
-        let layout = Layout::of(window);
+        let layout = Layout::of(window, cx);
         if self.lines_behind(layout.is_small).is_empty()
             || !Backend::engine(cx).settings.read(|settings| settings.stack_scroll)
         {
@@ -118,14 +119,15 @@ impl MainWindow {
         let Point { x, y } = self.fingers;
         if self.gesture == Gesture::Undecided && x.abs().max(y.abs()) >= DECIDES {
             let swipes = Backend::engine(cx).settings.read(|settings| settings.swipe);
-            self.gesture = if x.abs() > 1.5 * y.abs() && swipes && Layout::of(window).sheets.contains(&event.position) {
-                Gesture::Sheet
-            } else if self.is_for_fan(y > 0., event, window, cx) {
-                self.load_fan(cx);
-                Gesture::Fan
-            } else {
-                Gesture::Content
-            };
+            self.gesture =
+                if x.abs() > 1.5 * y.abs() && swipes && Layout::of(window, cx).sheets.contains(&event.position) {
+                    Gesture::Sheet
+                } else if self.is_for_fan(y > 0., event, window, cx) {
+                    self.load_fan(cx);
+                    Gesture::Fan
+                } else {
+                    Gesture::Content
+                };
         }
         match self.gesture {
             Gesture::Undecided | Gesture::Content => return false,

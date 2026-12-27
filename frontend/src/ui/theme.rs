@@ -63,6 +63,8 @@ pub struct Sizes {
     pub row: f32,
     /// How round a sheet is. Smaller things are rounder in proportion.
     pub corners: f32,
+    /// How wide the sidebar is.
+    pub sidebar: f32,
     /// From 0 to 1.
     shadow: f32,
 }
@@ -134,6 +136,7 @@ pub fn apply(settings: &Settings, cx: &mut App) {
         text: f32::from(settings.text_size.clamp(12, 20)),
         row: f32::from(settings.row_height.clamp(28, 60)),
         corners: f32::from(settings.corners.min(28)),
+        sidebar: f32::from(settings.sidebar_width.clamp(180, 360)),
         shadow: f32::from(settings.shadow.min(100)) / 100.,
     });
     Theme::change(if dark { ThemeMode::Dark } else { ThemeMode::Light }, None, cx);

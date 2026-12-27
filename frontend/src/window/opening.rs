@@ -3,7 +3,7 @@
 use backend_core::{
     logs::Job,
     navigation::{Place, Tabs},
-    settings::{Blur, Settings},
+    settings::{Blur, OpensIn, Settings, StartIn},
 };
 use gpui::{
     AnyWindowHandle, App, AppContext, Bounds, Context, Global, Pixels, Point, Styled, WeakEntity, Window,
@@ -24,6 +24,14 @@ impl Global for OpenWindows {}
 /// Opens a window at `place`. `start` is the start-up job, ended by the first frame.
 pub fn open(place: Place, start: Job, cx: &mut App) {
     open_tabs(Tabs::new(place), Some(start), None, cx);
+}
+
+/// What a new window without a folder shows.
+pub fn start_place(cx: &App) -> Place {
+    let engine = Backend::engine(cx);
+    let downloads = engine.settings.read(|settings| settings.start_in == StartIn::Downloads);
+    let folder = if downloads { engine.shell.downloads() } else { None };
+    folder.map_or(Place::Home, Place::Folder)
 }
 
 /// Opens a window around `tabs`, with its corner at `at` on the screen.
@@ -72,10 +80,11 @@ pub(super) fn windows(cx: &App) -> Vec<(AnyWindowHandle, WeakEntity<MainWindow>)
     all.iter().rev().filter(|(_, view)| view.upgrade().is_some()).cloned().collect()
 }
 
-/// Opens the folder of a later start in a new tab of the window used last.
+/// Opens the folder of a later start in a new tab of the window used last, or in a window of its own.
 pub fn open_from_outside(folder: ItemPath, cx: &mut App) {
     let place = Place::Folder(folder);
-    for (handle, view) in windows(cx) {
+    let in_tab = Backend::engine(cx).settings.read(|settings| settings.from_outside == OpensIn::Tab);
+    for (handle, view) in windows(cx).into_iter().filter(|_| in_tab) {
         let opened = handle.update(cx, |_, window, cx| {
             view.update(cx, |this, cx| {
                 this.tabs.open(place.clone(), true);
