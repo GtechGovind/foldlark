@@ -4,6 +4,8 @@
 //! exactly one of `.done`, `.failed` or `.cancelled`.
 
 pub const APP_LOG_READY: &str = "app.log.ready";
+/// No window is open any more, but the app stays ready.
+pub const APP_BACKGROUND: &str = "app.background";
 pub const APP_READY: &str = "app.ready";
 pub const APP_STOP: &str = "app.stop";
 
@@ -13,6 +15,10 @@ pub const A11Y_CHECK: &str = "a11y.check";
 pub const ACTION_RUN: &str = "action.run";
 pub const DRAG_DROP: &str = "drag.drop";
 pub const DRIVES_LIST: &str = "drives.list";
+/// Opening folders was switched to our app or back.
+pub const DEFAULT_SWITCH: &str = "default.switch";
+pub const EXPLORER_REFRESH: &str = "explorer.refresh";
+pub const EXPLORER_START: &str = "explorer.start_with_windows";
 pub const FILE_OPEN: &str = "file.open";
 pub const FILTER_APPLY: &str = "filter.apply";
 pub const FOLDER_OPEN: &str = "folder.open";

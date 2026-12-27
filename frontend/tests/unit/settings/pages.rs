@@ -84,8 +84,8 @@ fn every_control_changes_the_field_it_names_and_no_other() {
         assert_eq!(names.join(" "), expected, "{label}");
         fields.extend(names);
     }
-    // No field is without a control. The drives have switches of their own, made from what is there.
-    fields.push("index_skips".into());
+    // No other field is without a control. The drives have switches made from what is there, and the window is moved.
+    fields.extend(["index_skips", "window"].map(String::from));
     let mut every: Vec<_> = serde_json::to_value(&start).unwrap().as_object().unwrap().keys().cloned().collect();
     every.sort();
     fields.sort();

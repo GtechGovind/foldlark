@@ -14,7 +14,6 @@ mod options;
 mod preview;
 mod sample;
 mod search;
-mod stand_in;
 mod takeover;
 mod windows;
 mod work;
@@ -32,7 +31,6 @@ use self::{
     index::IndexPage,
     never::NeverList,
     options::{Control, Page, Range},
-    stand_in::{IndexControl, TryOut},
     takeover::MainApp,
 };
 use crate::{
@@ -169,7 +167,6 @@ impl SettingsView {
         }
         let new = settings.read(Settings::clone);
         if (new.index, &new.index_skips) != (self.saved.index, &self.saved.index_skips) {
-            Backend::engine(cx).search.follow(&settings);
             self.read_index(cx);
         }
         self.saved = new.clone();

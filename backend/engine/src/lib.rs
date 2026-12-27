@@ -4,12 +4,15 @@
 //! and results arrive through the events of a [`Running`] job.
 
 pub mod drives;
+pub mod explorer;
 pub mod files;
 pub mod home;
+mod index;
 pub mod media;
 pub mod operations;
 mod running;
 pub mod search;
+mod session;
 pub mod settings;
 mod shared;
 pub mod shell;

@@ -1,5 +1,7 @@
 //! The rows of the sidebar: fixed places, pins and drives.
 
+use std::rc::Rc;
+
 use backend_core::{
     actions::ActionId,
     items::{ItemKind, ItemPath},
@@ -10,14 +12,15 @@ use backend_engine::{
     home::{Pin, PinState},
 };
 use gpui::{
-    AnyElement, AppContext, Context, Div, FontWeight, InteractiveElement, IntoElement, MouseButton, ParentElement,
-    SharedString, Stateful, StatefulInteractiveElement, Styled, Svg, div, prelude::FluentBuilder, px,
+    AnyElement, App, AppContext, Context, Div, FontWeight, InteractiveElement, IntoElement, MouseButton,
+    MouseDownEvent, ParentElement, SharedString, Stateful, StatefulInteractiveElement, Styled, Svg, Window, div,
+    prelude::FluentBuilder, px,
 };
-use gpui_component::menu::{ContextMenuExt, PopupMenuItem};
 
 use crate::window::{MainWindow, going::Step, tabs::bar::DragLabel, words};
 use crate::{
     app::{Backend, Command},
+    menus,
     ui::{
         controls::{pressable, with_shortcut},
         icons::{file, folder, icon},
@@ -91,29 +94,15 @@ impl MainWindow {
             .on_drop(cx.listener(move |this, dragged: &DraggedPin, window, cx| {
                 this.move_pin(&dragged.0, at, window, cx);
             }));
-        let (this, last) = (cx.weak_entity(), self.sidebar.pins.len() - 1);
-        let menu = move |menu, _: &mut gpui::Window, _: &mut Context<gpui_component::menu::PopupMenu>| {
-            let entry = |label, change: fn(&mut Self, &ItemPath, usize, &mut gpui::Window, &mut Context<Self>)| {
-                let (this, item) = (this.clone(), item.clone());
-                PopupMenuItem::new(t(label)).on_click(move |_, window, cx| {
-                    // The window may be closing.
-                    let _ = this.update(cx, |this, cx| change(this, &item, at, window, cx));
-                })
-            };
-            let menu: gpui_component::menu::PopupMenu = menu;
-            menu.item(
-                entry("window.move_up", |this, item, at, window, cx| {
-                    this.move_pin(item, at.saturating_sub(1), window, cx);
-                })
-                .disabled(at == 0),
-            )
-            .item(
-                entry("window.move_down", |this, item, at, window, cx| this.move_pin(item, at + 1, window, cx))
-                    .disabled(at == last),
-            )
-            .item(entry("window.unpin", |this, item, _, window, cx| this.unpin(item, window, cx)))
-        };
-        Some(row.context_menu(menu).into_any_element())
+        let row = right_click(row, cx, move |this, cx| {
+            let (view, path) = (cx.weak_entity(), item.clone());
+            let move_to = Rc::new(move |to, window: &mut Window, cx: &mut App| {
+                // The window may be closing.
+                let _ = view.update(cx, |this, cx| this.move_pin(&path, to, window, cx));
+            });
+            menus::pin_menu(&item, at, this.sidebar.pins.len(), move_to)
+        });
+        Some(row.into_any_element())
     }
 
     pub(in crate::window) fn drive_row(&self, drive: &Drive, cx: &mut Context<Self>) -> AnyElement {
@@ -150,6 +139,10 @@ impl MainWindow {
             .child(row_name(name.into()))
             .children(end.map(|end| note(end, cx)))
             .map(|row| opens(row, place, cx))
+            .map(|row| {
+                let root = drive.root.clone();
+                right_click(row, cx, move |_, _| menus::drive_menu(&root))
+            })
             .into_any_element()
     }
 
@@ -200,7 +193,23 @@ impl MainWindow {
     }
 }
 
-/// Click opens the place here, and a middle click in a new tab.
+/// Opens this menu with the right button.
+fn right_click(
+    row: Stateful<Div>,
+    cx: &mut Context<MainWindow>,
+    menu: impl Fn(&MainWindow, &mut Context<MainWindow>) -> menus::Menu + 'static,
+) -> Stateful<Div> {
+    row.on_mouse_down(
+        MouseButton::Right,
+        cx.listener(move |this, event: &MouseDownEvent, window, cx| {
+            // The empty part of the sidebar has a menu of its own.
+            cx.stop_propagation();
+            menus::open(menu(this, cx), event.position, this.run.clone(), window, cx);
+        }),
+    )
+}
+
+/// Click opens the place here, and a middle click aside.
 pub(super) fn opens(row: Stateful<Div>, place: Place, cx: &mut Context<MainWindow>) -> Stateful<Div> {
     let in_tab = place.clone();
     row.on_click(cx.listener(move |this, _, window, cx| {
@@ -211,7 +220,7 @@ pub(super) fn opens(row: Stateful<Div>, place: Place, cx: &mut Context<MainWindo
     }))
     .on_mouse_up(
         MouseButton::Middle,
-        cx.listener(move |this, _, window, cx| this.run(Command::GoInNewTab(in_tab.clone()), window, cx)),
+        cx.listener(move |this, _, window, cx| this.run(Command::GoAside(in_tab.clone()), window, cx)),
     )
 }
 

@@ -4,8 +4,10 @@ use super::{
     FolderError,
     joined::Joined,
     listener::Listener,
+    notice::Notice,
     path::{long_path, open_folder},
 };
+use crate::signal::{Signal, wait_any};
 use backend_core::{
     items::Item,
     logs::{Job, events},
@@ -14,12 +16,12 @@ use std::{
     path::{Path, PathBuf},
     time::{Duration, Instant},
 };
-use windows::Win32::Storage::FileSystem::FILE_FLAGS_AND_ATTRIBUTES;
+use windows::Win32::{Foundation::HANDLE, Storage::FileSystem::FILE_FLAGS_AND_ATTRIBUTES};
 
 /// Changes this close together arrive as one update. Leaves half of the 200 ms goal for drawing.
 const JOIN: Duration = Duration::from_millis(100);
-/// How often we check whether to stop, and whether the folder was moved.
-const CHECK: Duration = Duration::from_millis(50);
+/// Where Windows does not tell us about the folder above, we look this often whether ours was moved.
+const LOOK: Duration = Duration::from_secs(5);
 
 /// What must happen to a listed folder to make it current again.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -48,6 +50,8 @@ pub enum Change {
 /// Stays on one thread, because Windows ends the watch when the thread that opened it ends.
 pub struct FolderWatch {
     path: PathBuf,
+    /// Hears when a folder beside this one, or this one itself, gets another place.
+    beside: Option<Notice>,
     listener: Listener,
     job: Job,
 }
@@ -56,8 +60,13 @@ impl FolderWatch {
     /// Starts keeping changes. Logs `folder.watch`, so the caller must not.
     pub fn open(folder: &Path) -> Result<Self, FolderError> {
         let job = Job::start(events::FOLDER_WATCH);
-        match long_path(folder).and_then(|path| Ok((Listener::open(&path)?, path))) {
-            Ok((listener, path)) => Ok(Self { path, listener, job }),
+        let opened = long_path(folder).and_then(|path| {
+            // First, so that a move right after opening is heard too.
+            let beside = path.parent().and_then(|above| Notice::of_folders(above).ok());
+            Ok((beside, Listener::open(&path)?, path))
+        });
+        match opened {
+            Ok((beside, listener, path)) => Ok(Self { path, beside, listener, job }),
             Err(error) => {
                 job.failed(error.code());
                 Err(error)
@@ -65,11 +74,11 @@ impl FolderWatch {
         }
     }
 
-    /// Sends updates until `stopped`. `NotFound` means the folder was deleted, moved or renamed.
-    pub fn run(self, stopped: &dyn Fn() -> bool, on_update: &mut dyn FnMut(Update)) -> Result<(), FolderError> {
-        let Self { path, listener, job } = self;
+    /// Sends updates until `stop` is set. `NotFound` means the folder was deleted, moved or renamed.
+    pub fn run(self, stop: &Signal, on_update: &mut dyn FnMut(Update)) -> Result<(), FolderError> {
+        let Self { path, beside, listener, job } = self;
         let mut updates = 0;
-        let ended = follow(listener, &path, stopped, &mut |update| {
+        let ended = follow(listener, beside.as_ref(), &path, stop, &mut |update| {
             // Only the first is logged. Watching the log's own folder would otherwise never end.
             if updates == 0 {
                 let count = if let Update::Changes(changes) = &update { changes.len() } else { 1 };
@@ -97,27 +106,41 @@ impl FolderWatch {
 /// Takes the listener, because a deleted folder may keep existing until its handle is closed.
 fn follow(
     mut listener: Listener,
+    beside: Option<&Notice>,
     folder: &Path,
-    stopped: &dyn Fn() -> bool,
+    stop: &Signal,
     on_update: &mut dyn FnMut(Update),
 ) -> Result<(), FolderError> {
     let mut joined = Joined::default();
-    let mut send_at = None;
-    while !stopped() {
-        let wait = send_at.map_or(CHECK, |at: Instant| at.saturating_duration_since(Instant::now()).min(CHECK));
-        if listener.wait(wait, &mut joined)? {
-            send_at.get_or_insert_with(|| Instant::now() + JOIN);
-        } else if listener.was_moved() {
-            return Err(FolderError::NotFound);
+    let mut send_at: Option<Instant> = None;
+    // The top folder of a drive cannot be moved.
+    let look = (beside.is_none() && folder.parent().is_some()).then_some(LOOK);
+    let handles = [Some(stop.handle()), Some(listener.arrived()), beside.map(Notice::handle)];
+    let handles: Vec<HANDLE> = handles.into_iter().flatten().collect();
+    loop {
+        // Without news this sleeps, so an open folder costs nothing.
+        match wait_any(&handles, send_at.map(|at| at.saturating_duration_since(Instant::now())).or(look)) {
+            Some(0) => return Ok(()),
+            Some(1) => {
+                listener.take(&mut joined)?;
+                send_at.get_or_insert_with(|| Instant::now() + JOIN);
+            }
+            woken => {
+                if let (Some(_), Some(beside)) = (woken, beside) {
+                    beside.listen_again();
+                }
+                if listener.was_moved() {
+                    return Err(FolderError::NotFound);
+                }
+            }
         }
         if send_at.is_some_and(|at| at <= Instant::now()) {
             send_at = None;
-            if let Some(update) = std::mem::take(&mut joined).into_update(folder, stopped) {
+            if let Some(update) = std::mem::take(&mut joined).into_update(folder, &|| stop.is_set()) {
                 on_update(update);
             }
         }
     }
-    Ok(())
 }
 
 #[cfg(test)]

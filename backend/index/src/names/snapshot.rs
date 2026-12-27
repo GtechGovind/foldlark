@@ -14,15 +14,13 @@ use std::{
     path::Path,
 };
 
-use rayon::prelude::*;
-
 use crate::names::Names;
 
 const MAGIC: u64 = u64::from_le_bytes(*b"NAMEIDX\0");
 /// Change this number whenever the lists or the way names are written change.
 const VERSION: u64 = 1;
 const HEAD: usize = 7;
-/// Read and checked in pieces of this size, on all processors.
+/// Read and checked in pieces of this size, so that each is still in the processor's cache.
 const PIECE: usize = 4 << 20;
 
 /// Why a saved copy could not be used.
@@ -54,8 +52,11 @@ pub fn file_name(root: &Path) -> String {
     format!("{:016x}.names", sum(root.as_os_str().as_encoded_bytes()))
 }
 
-/// Writes next to the old copy and then swaps, so a crash leaves one good copy.
-pub fn save(names: &Names, path: &Path) -> io::Result<()> {
+/// Writes next to the old copy and then swaps, so a crash leaves one good copy. Returns its size.
+pub fn save(names: &Names, path: &Path) -> io::Result<u64> {
+    if let Some(folder) = path.parent() {
+        fs::create_dir_all(folder)?;
+    }
     let extra = extra(names);
     let lists = lists(names);
     let mut head = [
@@ -67,8 +68,9 @@ pub fn save(names: &Names, path: &Path) -> io::Result<()> {
         names.removed as u64,
         0,
     ];
-    let sums = lists.iter().copied().chain([extra.as_slice()]).flat_map(sums).collect();
-    head[HEAD - 1] = total(&head, sums);
+    let all = || lists.iter().copied().chain([extra.as_slice()]);
+    head[HEAD - 1] = total(&head, all().flat_map(|list| list.chunks(PIECE).map(sum)).collect());
+    let size = size_of_val(&head) + all().map(<[u8]>::len).sum::<usize>();
 
     let new = path.with_extension("new");
     let written = File::create(&new).and_then(|mut file| {
@@ -81,7 +83,7 @@ pub fn save(names: &Names, path: &Path) -> io::Result<()> {
         // A half copy after a full disk is of no use. If it cannot be removed, the next save replaces it.
         let _ = fs::remove_file(&new);
     }
-    swapped
+    swapped.map(|()| size as u64)
 }
 
 /// Loads a saved copy, or says why it must be thrown away.
@@ -124,18 +126,14 @@ pub fn load(path: &Path) -> Result<Names, SnapshotError> {
     let mut extra = vec![0; extra_length as usize];
 
     let mut at = size_of_val(&head) as u64;
-    let mut pieces = Vec::new();
+    let mut sums = Vec::new();
     for list in lists_mut(&mut names).into_iter().chain([extra.as_mut_slice()]) {
         for piece in list.chunks_mut(PIECE) {
-            let start = at;
+            read_exact(&file, piece, at)?;
             at += piece.len() as u64;
-            pieces.push((start, piece));
+            sums.push(sum(piece));
         }
     }
-    let sums = pieces
-        .into_par_iter()
-        .map(|(start, piece)| read_exact(&file, piece, start).map(|()| sum(piece)))
-        .collect::<io::Result<Vec<u64>>>()?;
     head[HEAD - 1] = 0;
     if total(&head, sums) != wanted || add_extra(&mut names, &extra).is_none() {
         return Err(SnapshotError::Damaged);
@@ -209,10 +207,6 @@ fn number(rest: &mut &[u8]) -> Option<u32> {
     let (first, after) = rest.split_first_chunk()?;
     *rest = after;
     Some(u32::from_le_bytes(*first))
-}
-
-fn sums(list: &[u8]) -> Vec<u64> {
-    list.par_chunks(PIECE).map(sum).collect()
 }
 
 fn total(head: &[u64; HEAD], mut sums: Vec<u64>) -> u64 {

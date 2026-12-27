@@ -2,14 +2,16 @@
 
 use std::io;
 
-use backend_engine::Running;
+use backend_engine::{
+    Running,
+    explorer::{self, Takeover},
+};
 use gpui::{AnyElement, Context, IntoElement, ParentElement, StatefulInteractiveElement, Styled, Task, div, px};
 
 use super::{
     SettingsView,
     controls::{button, switch},
     draw::row,
-    stand_in::explorer::{self, Takeover},
 };
 use crate::{
     app::Command,
@@ -125,8 +127,9 @@ impl SettingsView {
     }
 
     pub(super) fn quit(&self, label: &'static str, cx: &mut Context<Self>) -> AnyElement {
-        // Becomes `Command::QuitFully`, which also ends the copy in the background.
-        let quit = button(None, "settings.quit.do", t(label), cx).on_click(|_, _, cx| cx.quit());
+        let quit = button(None, "settings.quit.do", t(label), cx).on_click(cx.listener(|view, _, window, cx| {
+            (view.run.clone())(Command::QuitFully, window, cx);
+        }));
         row(t(label), quit).into_any_element()
     }
 

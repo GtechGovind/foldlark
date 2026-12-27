@@ -5,7 +5,7 @@ use std::{
     fs, io,
     path::{Path, PathBuf},
     sync::{
-        Arc, Mutex, MutexGuard, PoisonError, Weak,
+        Arc, Mutex, PoisonError,
         atomic::{AtomicBool, Ordering},
     },
     thread,
@@ -16,45 +16,41 @@ use backend_core::{
     logs::{Job, events},
     search::{Words, rank, small_letter},
 };
-use backend_index::{Index, search_folder};
+use backend_index::search_folder;
 use backend_system::{
     apps::{list_apps, load_app_icon},
-    drives::{DriveKind, DriveState, list_drives, watch_drives},
     folders::{list_folder, long_path},
 };
 
-pub use backend_index::{Found, Scope};
+pub use crate::index::{IndexDrive, IndexInfo, IndexState};
+pub use backend_index::{Explore, Explored, Found, KindShare, Scope};
 pub use backend_system::{
     apps::{App, SETTINGS_PAGES, SettingsPage},
     media::Pixels,
 };
 
-use crate::{Cancel, Events, Running, Shared, settings::SettingsStore};
+use crate::{
+    Cancel, Events, Running, Shared,
+    index::Indexing,
+    session::{Session, find_drives},
+    settings::SettingsStore,
+};
 
 /// More than anyone reads. One more letter finds the rest.
 const LIMIT: usize = 200;
 /// While drives are being read, new names are looked for this often.
 const LOOK_AGAIN: Duration = Duration::from_secs(1);
-/// How often a waiting worker checks whether to stop.
-const CHECK: Duration = Duration::from_millis(20);
+/// The same before the first names are there, which takes a moment when the saved ones are loaded.
+const LOOK_SOON: Duration = Duration::from_millis(50);
 
 /// The Ctrl K box.
 #[derive(Clone)]
 pub struct Search(Arc<Inner>);
 
 struct Inner {
-    /// Where the index keeps its saved names.
-    folder: PathBuf,
     started: AtomicBool,
-    index: Mutex<Indexing>,
+    index: Indexing,
     apps: Mutex<Apps>,
-}
-
-#[derive(Clone)]
-enum Indexing {
-    Off,
-    Starting,
-    On(Arc<Index>),
 }
 
 /// The installed apps, in order of name.
@@ -84,14 +80,13 @@ type Send<'a> = &'a Events<Result<Answer, &'static str>>;
 impl Search {
     pub(crate) fn new(shared: &Shared) -> Self {
         Self(Arc::new(Inner {
-            folder: shared.data.join("index"),
             started: AtomicBool::new(false),
-            index: Mutex::new(Indexing::Off),
+            index: Indexing::new(&shared.data.join("index")),
             apps: Mutex::default(),
         }))
     }
 
-    /// Loads the apps and starts the index, unless the setting "index" is false.
+    /// Loads the apps and, when the settings want it, starts the index a few seconds later.
     /// Returns at once. Call it after the first frame. Later calls do nothing.
     pub fn start(&self, settings: &SettingsStore) {
         if self.0.started.swap(true, Ordering::Relaxed) {
@@ -101,37 +96,66 @@ impl Search {
         // On its own thread, so the index does not wait for it.
         // Opening the box lists them again, and tells the user when that fails.
         let _ = thread::Builder::new().name("apps".into()).spawn(move || inner.load_apps(&|| false));
-        if !wants_index(settings) {
+        self.follow(settings);
+        if !self.has_index() {
+            self.0.index.measure();
+        }
+    }
+
+    /// Brings the index in line with the settings `index` and `index_skips`. Call it when they change.
+    /// Turning it off frees its memory and ends its threads. Returns at once. Does nothing before [`Self::start`].
+    pub fn follow(&self, settings: &SettingsStore) {
+        if !self.0.started.load(Ordering::Relaxed) {
             return;
         }
-        *self.0.index() = Indexing::Starting;
-        let inner = Arc::downgrade(&self.0);
-        let worker = thread::Builder::new().name("search-start".into()).spawn(move || {
-            start_index(&inner);
-            follow_drives(&inner);
-        });
-        if worker.is_err() {
-            *self.0.index() = Indexing::Off;
-            Job::start(events::INDEX_LOAD).failed("no_thread");
-        }
+        let (on, skips) = settings.read(|settings| (settings.index, settings.index_skips.clone()));
+        self.0.index.follow(on, skips);
+    }
+
+    /// How the index is doing. Cheap, and never waits.
+    pub fn info(&self) -> IndexInfo {
+        self.0.index.info()
+    }
+
+    /// Reads every drive anew in the background. An error when the index is off.
+    pub fn rebuild(&self) -> io::Result<()> {
+        self.0.index.rebuild()
+    }
+
+    /// Deletes the saved names in the background. An error while the index is on.
+    pub fn forget(&self) -> io::Result<()> {
+        self.0.index.forget()
+    }
+
+    /// What the index knows about all drives, at most 200 rows. The error is a short code.
+    pub fn explore(&self, view: Explore) -> io::Result<Running<Result<Explored, &'static str>>> {
+        let inner = self.0.clone();
+        Running::start("explore", move |events, cancel| {
+            let Some(session) = inner.index.session() else {
+                events.send(Err("index_is_off"));
+                return;
+            };
+            if let Some(explored) = session.index.explore(view, LIMIT, &|| cancel.is_stopped()) {
+                events.send(Ok(explored));
+            }
+        })
     }
 
     /// Whether searching everywhere is fast.
     pub fn has_index(&self) -> bool {
-        !matches!(*self.0.index(), Indexing::Off)
+        self.0.index.session().is_some()
     }
 
     /// Saves the names and ends the index. This waits for the disk, so call it from a worker when the app closes.
     pub fn close(&self) {
-        let index = std::mem::replace(&mut *self.0.index(), Indexing::Off);
-        drop(index);
+        self.0.index.close();
     }
 
     /// Finds files and folders. Drop the job when the words change.
     pub fn files(&self, words: Words, scope: Scope) -> io::Result<Running<Result<Answer, &'static str>>> {
         let inner = self.0.clone();
-        Running::start("search", move |events, cancel| match inner.index_for(&scope, cancel) {
-            Some(index) => search_index(&index, &words, &scope, events, cancel),
+        Running::start("search", move |events, cancel| match inner.index_for(&scope) {
+            Some(session) => search_index(&session, &words, &scope, events, cancel),
             None => search_live(&words, &scope, events, cancel),
         })
     }
@@ -170,9 +194,8 @@ impl Search {
             let found = fs::symlink_metadata(long_path(&path).unwrap_or_else(|_| path.clone()));
             // Any other error means it is there but closed to us. Opening it says why.
             let gone = found.is_err_and(|error| error.kind() == io::ErrorKind::NotFound);
-            let index = inner.index().clone();
-            if let (true, Indexing::On(index)) = (gone, index) {
-                index.check(&path);
+            if let (true, Some(session)) = (gone, inner.index.session()) {
+                session.index.check(&path);
             }
             events.send(!gone);
         })
@@ -180,29 +203,18 @@ impl Search {
 }
 
 impl Inner {
-    fn index(&self) -> MutexGuard<'_, Indexing> {
-        self.index.lock().unwrap_or_else(PoisonError::into_inner)
-    }
-
     /// The index when it can answer for `scope`. `None` means the folder must be read itself.
-    fn index_for(&self, scope: &Scope, cancel: &Cancel) -> Option<Arc<Index>> {
-        let index = loop {
-            match self.index().clone() {
-                Indexing::Off => return None,
-                Indexing::On(index) => break index,
-                Indexing::Starting if cancel.is_stopped() => return None,
-                Indexing::Starting => {}
-            }
-            thread::sleep(CHECK);
-        };
-        let (Scope::Folder(folder) | Scope::Below(folder)) = scope else { return Some(index) };
+    fn index_for(&self, scope: &Scope) -> Option<Arc<Session>> {
+        let session = self.index.session()?;
+        session.hurry();
+        let (Scope::Folder(folder) | Scope::Below(folder)) = scope else { return Some(session) };
         // While its drive is still being read, one folder is found faster and completely on the disk.
         let whole_drive = folder.parent().is_none() && matches!(scope, Scope::Below(_));
-        let known = index.status().iter().any(|drive| {
+        let known = session.index.status().iter().any(|drive| {
             folder.starts_with(&drive.root) && drive.followed && (whole_drive || drive.online && !drive.scanning)
         });
         // The index does not go into links. A search that starts inside one must read the folder itself.
-        (known && !folder.ancestors().any(is_link)).then_some(index)
+        (known && !folder.ancestors().any(is_link)).then_some(session)
     }
 
     /// `None` when `stopped` ended it early.
@@ -225,68 +237,17 @@ fn is_link(folder: &Path) -> bool {
     found.is_some_and(|found| found.file_type().is_symlink())
 }
 
-fn wants_index(settings: &SettingsStore) -> bool {
-    settings.read(|settings| settings.other.get("index").is_none_or(|on| *on != false))
-}
-
-fn start_index(inner: &Weak<Inner>) {
-    let Some(inner) = inner.upgrade() else { return };
-    let index = match Index::new(&inner.folder) {
-        Ok(index) => Indexing::On(Arc::new(index)),
-        Err(error) => {
-            // Folders are searched live then.
-            Job::start(events::INDEX_LOAD).failed(error.code());
-            Indexing::Off
-        }
-    };
-    let mut now = inner.index();
-    // The app may have been closed in the meantime.
-    if matches!(*now, Indexing::Starting) {
-        *now = index;
-    }
-}
-
-/// Adds each drive when it comes, until the engine is gone. The index notices by itself when one goes.
-fn follow_drives(inner: &Weak<Inner>) {
-    let ended = |inner: &Weak<Inner>| inner.strong_count() == 0;
-    watch_drives(&|| ended(inner), &mut || {
-        let inner = inner.clone();
-        // On its own thread, because a sleeping drive takes long to answer.
-        let worker = thread::Builder::new().name("index-drives".into()).spawn(move || {
-            // A failure is logged there, and the next change tries again.
-            let _ = list_drives(&|| ended(&inner), &mut |drive| {
-                let here = matches!(drive.kind, DriveKind::Fixed | DriveKind::Removable);
-                let index = inner.upgrade().map(|inner| inner.index().clone());
-                if let (true, DriveState::Ready(_), Some(Indexing::On(index))) = (here, drive.state, index)
-                    && let Err(error) = index.add_drive(&drive.root)
-                {
-                    Job::start(events::INDEX_SCAN).failed(error.code());
-                }
-            });
-        });
-        if worker.is_err() {
-            Job::start(events::INDEX_SCAN).failed("no_thread");
-        }
-    });
-}
-
-fn search_index(index: &Index, words: &Words, scope: &Scope, events: Send, cancel: &Cancel) {
+fn search_index(session: &Session, words: &Words, scope: &Scope, events: Send, cancel: &Cancel) {
+    let Ok(stop) = cancel.signal() else { return };
     loop {
-        let drives = index.status();
         // Asked before the search, so the last answer has every name.
-        let reading =
-            drives.is_empty() || drives.iter().any(|drive| drive.followed && (drive.scanning || !drive.online));
-        let Some(results) = index.search(words, scope, LIMIT, &|| cancel.is_stopped()) else { return };
+        let reading = session.is_reading();
+        let has_names = session.index.status().iter().any(|drive| drive.online);
+        let Some(results) = session.index.search(words, scope, LIMIT, &|| cancel.is_stopped()) else { return };
         let state = if reading { State::ReadingDrives } else { State::Complete };
         let answer = Answer { found: results.found, total: results.total, state };
-        if !events.send(Ok(answer)) || !reading {
+        if !events.send(Ok(answer)) || !reading || stop.wait(if has_names { LOOK_AGAIN } else { LOOK_SOON }) {
             return;
-        }
-        for _ in 0..LOOK_AGAIN.as_millis() / CHECK.as_millis() {
-            if cancel.is_stopped() {
-                return;
-            }
-            thread::sleep(CHECK);
         }
     }
 }
@@ -309,7 +270,9 @@ fn search_live(words: &Words, scope: &Scope, events: Send, cancel: &Cancel) {
             search_folder(folder, words, &stopped, &mut add).map(drop).map_err(|error| error.code())
         }
         Scope::Everywhere => {
-            for drive in ready_drives(&stopped) {
+            let mut drives = Vec::new();
+            find_drives(&stopped, &mut |drive| drives.push(drive));
+            for drive in drives {
                 // One drive that cannot be read must not hide the others. It is logged there.
                 let _ = search_folder(&drive, words, &stopped, &mut add);
             }
@@ -357,17 +320,6 @@ fn search_inside(
         }
     }
     Ok(())
-}
-
-fn ready_drives(stopped: &dyn Fn() -> bool) -> Vec<PathBuf> {
-    let mut roots = Vec::new();
-    // A failure is logged there.
-    let _ = list_drives(stopped, &mut |drive| {
-        if matches!((drive.kind, &drive.state), (DriveKind::Fixed | DriveKind::Removable, DriveState::Ready(_))) {
-            roots.push(drive.root);
-        }
-    });
-    roots
 }
 
 #[cfg(test)]

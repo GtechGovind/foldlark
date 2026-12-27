@@ -12,7 +12,7 @@ use backend_core::{
     actions::{ActionId, Focus},
     logs::{Job, events},
     navigation::{Place, Side},
-    settings::Backspace,
+    settings::{Backspace, NewTab, OpensIn, Settings},
 };
 use backend_engine::Running;
 use gpui::{Entity, Modifiers, MouseButton, NavigationDirection, TestAppContext, VisualTestContext, point, px};
@@ -304,4 +304,32 @@ fn help_opens_and_closes_by_key_and_settings_once_as_a_tab(cx: &mut TestAppConte
     cx.simulate_keystrokes("ctrl-, ctrl-shift-tab ctrl-,");
     assert_eq!(place(&view, cx), Place::Settings);
     assert_eq!(view.read_with(cx, |view, _| view.tabs.all().len()), 2);
+}
+
+#[gpui::test]
+fn the_window_obeys_what_the_user_set(cx: &mut TestAppContext) {
+    let (folder, view, cx) = start(cx, |folder| Place::Folder(folder.make("one")));
+    let one = Place::Folder(folder.0.join("one"));
+    let tabs = |cx: &mut VisualTestContext| view.read_with(cx, |view, _| view.tabs.all().len());
+    let set = |change: fn(&mut Settings), cx: &mut VisualTestContext| {
+        cx.update(|_, cx| Backend::engine(cx).settings.change(change)).unwrap();
+    };
+    cx.simulate_keystrokes("ctrl-t");
+    assert_eq!(place(&view, cx), Place::Home);
+    cx.simulate_keystrokes("ctrl-w");
+    set(|settings| settings.new_tab = NewTab::SameFolder, cx);
+    cx.simulate_keystrokes("ctrl-t");
+    assert_eq!((place(&view, cx), tabs(cx)), (one.clone(), 2));
+
+    run(&view, Command::GoAside(Place::RecycleBin), cx);
+    assert_eq!((place(&view, cx), tabs(cx), cx.windows().len()), (one.clone(), 3, 1));
+    set(|settings| settings.middle_click = OpensIn::Window, cx);
+    run(&view, Command::GoAside(Place::RecycleBin), cx);
+    assert_eq!((tabs(cx), cx.windows().len()), (3, 2));
+
+    let inside = folder.make("one/inside");
+    go(&view, &inside, cx);
+    set(|settings| settings.side_buttons = false, cx);
+    press_side_button(NavigationDirection::Back, cx);
+    assert_eq!(place(&view, cx), Place::Folder(inside));
 }

@@ -11,6 +11,7 @@ mod head;
 mod opening;
 mod outside;
 mod pane;
+mod remember;
 mod sheets;
 mod sidebar;
 mod stack;
@@ -44,7 +45,7 @@ use gpui::{
     Subscription, Window, canvas, div, prelude::*, px,
 };
 
-pub use opening::{open, open_from_outside, settings_changed, tell};
+pub use opening::{open, open_from_outside, select_from_outside, settings_changed, start_place, tell};
 pub use words::settings_problem;
 
 use crate::{
@@ -92,6 +93,7 @@ pub struct MainWindow {
     palette: Entity<Palette>,
     transfers: Entity<Transfers>,
     details: details::Details,
+    _remembered: [Subscription; 2],
     _subscriptions: Vec<Subscription>,
 }
 
@@ -124,6 +126,7 @@ impl MainWindow {
             fingers: Point::default(),
             previewed: None,
             palette: cx.new(|cx| Palette::new(run.clone(), window, cx)),
+            _remembered: remember::follow(window, cx),
             _subscriptions: vec![
                 cx.observe(&transfers, |_, _, cx| cx.notify()),
                 cx.subscribe(&preview, Self::preview_beside),
@@ -134,7 +137,7 @@ impl MainWindow {
                     }
                 }),
                 cx.observe_window_bounds(window, |this, window, cx| {
-                    if !Layout::of(window).is_small {
+                    if !Layout::of(window, cx).is_small {
                         this.sidebar.popup = None;
                     }
                     this.details_follow(window, cx);
@@ -257,7 +260,7 @@ impl Render for MainWindow {
                 app::after_first_frame(cx);
             });
         }
-        let layout = Layout::of(window);
+        let layout = Layout::of(window, cx);
         let front = self.front(f32::from(layout.sheets.size.width), window, cx);
         let stack = self.stack(&layout, front, window, cx);
         let side = div().absolute().top(px(6.));

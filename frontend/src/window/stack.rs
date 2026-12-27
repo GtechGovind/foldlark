@@ -40,10 +40,10 @@ pub struct Layout {
 }
 
 impl Layout {
-    pub fn of(window: &Window) -> Self {
+    pub fn of(window: &Window, cx: &App) -> Self {
         let all = window.viewport_size();
         let is_small = all.width < px(SMALL);
-        let (left, right, bottom) = if is_small { (64., 12., 12.) } else { (244., 16., 14.) };
+        let (left, right, bottom) = if is_small { (64., 12., 12.) } else { (24. + sizes(cx).sidebar, 16., 14.) };
         let top = TOP + 6.;
         let room = size(all.width - px(left + right), all.height - px(top + bottom));
         Self { is_small, sheets: Bounds::new(point(px(left), px(top)), room) }
