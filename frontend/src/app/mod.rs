@@ -28,9 +28,9 @@ use crate::ui;
 use command_line::Wish;
 
 /// The variable with another data folder, for tests.
-const DATA: &str = "RUST_EXPLORER_DATA";
+const DATA: &str = "FOLDLARK_DATA";
 /// The name of the app's folder and of the pipe between its copies.
-const NAME: &str = "RustExplorer";
+const NAME: &str = "Foldlark";
 
 /// The one engine, for every screen: `Backend::engine(cx)`.
 pub struct Backend(Engine);
@@ -75,7 +75,7 @@ pub fn run() {
         app = app.with_windowing(WindowingRequest::Headless);
     }
     app.run(move |cx: &mut App| {
-        cx.set_app_identity(NAME, "Rust Explorer");
+        cx.set_app_identity(NAME, NAME);
         gpui_component::init(cx);
         ui::theme::allow_mica(instance::can_draw_mica(), cx);
         Backend::install(engine, cx);

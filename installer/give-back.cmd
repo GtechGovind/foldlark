@@ -1,12 +1,12 @@
 @echo off
-rem Lets folders, drives and Win+E open again in whatever opened them before Rust Explorer took over.
+rem Lets folders, drives and Win+E open again in whatever opened them before Foldlark took over.
 rem Works without the app. Changes only what the app wrote, and only for the signed-in user.
 rem Tests give another place in the registry than HKCU.
 setlocal
 set "ROOT=%~1"
 if "%ROOT%"=="" set "ROOT=HKCU"
 set "CLASSES=%ROOT%\Software\Classes"
-set "BEFORE=%ROOT%\Software\RustExplorer\Before"
+set "BEFORE=%ROOT%\Software\Foldlark\Before"
 
 call :give "Directory\shell\open" "Directory\shell"
 call :give "Directory\shell\explore"
@@ -23,7 +23,7 @@ exit /b 0
 
 :give
 rem %1 is the way to open a folder. %2 is the key that says which way a double-click uses.
-reg query "%CLASSES%\%~1\command" /ve 2>nul | findstr /i /c:"\RustExplorer.exe" >nul || exit /b 0
+reg query "%CLASSES%\%~1\command" /ve 2>nul | findstr /i /c:"\Foldlark.exe" >nul || exit /b 0
 reg query "%BEFORE%\%~1" >nul 2>&1
 if errorlevel 1 (
     reg delete "%CLASSES%\%~1" /f >nul

@@ -17,7 +17,7 @@ while it runs.
 
 ## What it touches
 
-- It writes only in a new folder `rust-explorer-bench-…` in your temporary folder, and removes everything but `results`.
+- It writes only in a new folder `foldlark-bench-…` in your temporary folder, and removes everything but `results`.
 - It closes only windows that it opened. It never ends File Explorer. Other programs are ended after each run, so one
   that you have open is left out.
 - Our app gets a folder of its own for its data. Your settings and your running copy are not touched.
@@ -53,7 +53,7 @@ you share them.
 ## What it cannot compare fairly
 
 - **File Explorer already runs.** It is a part of the Windows shell, so it never starts from nothing. Compare it with
-  "Rust Explorer, already running", and compare programs that start from nothing with each other.
+  "Foldlark, already running", and compare programs that start from nothing with each other.
 - **Memory and processor of File Explorer.** On some versions of Windows a window has its own process, on others it is
   in the one that also has the desktop and the taskbar. Then the table says "not comparable". A part of the work is
   always done by the shell, so the table also shows what the window added there. That number moves by itself too.

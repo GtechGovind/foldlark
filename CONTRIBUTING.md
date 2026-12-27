@@ -11,8 +11,8 @@ You need Windows 10 or 11, Git, and:
    "Desktop development with C++".
 
 ```text
-git clone https://github.com/GtechGovind/explorer
-cd explorer
+git clone https://github.com/GtechGovind/foldlark
+cd foldlark
 cargo run -p frontend
 ```
 
@@ -20,7 +20,7 @@ The first build takes some minutes. To keep your own settings and your running c
 another folder for its data:
 
 ```text
-$env:RUST_EXPLORER_DATA = "$env:TEMP\explorer-data"
+$env:FOLDLARK_DATA = "$env:TEMP\foldlark-data"
 cargo run -p frontend
 ```
 

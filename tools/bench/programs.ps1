@@ -11,22 +11,22 @@ function New-Program([string] $name, [string] $start, [hashtable] $more = @{}) {
 
 function Get-Programs {
     # A copy with an old date. A newer one would replace the program that this user has installed.
-    $copy = "$temp\program\RustExplorer.exe"
+    $copy = "$temp\program\Foldlark.exe"
     $null = New-Item -ItemType Directory (Split-Path $copy)
     Copy-Item $App $copy
     (Get-Item $copy).LastWriteTime = '2000-01-01'
     foreach ($data in 'data from nothing', 'data ready') { $null = New-Item -ItemType Directory "$temp\$data" }
     [IO.File]::WriteAllText("$temp\data from nothing\settings.json", '{"keep_running": false}')
     $ctrlK = 0x11, 0x4B
-    New-Program 'Rust Explorer, from nothing' $copy @{ Data = "$temp\data from nothing"; Find = $ctrlK }
+    New-Program 'Foldlark, from nothing' $copy @{ Data = "$temp\data from nothing"; Find = $ctrlK }
     # The same file under another name, so that the two can be told apart.
-    $ready = "$temp\program\RustExplorerReady.exe"
+    $ready = "$temp\program\FoldlarkReady.exe"
     Copy-Item $copy $ready
-    New-Program 'Rust Explorer, already running' $ready @{ Data = "$temp\data ready"; Stays = $true; Find = $ctrlK }
+    New-Program 'Foldlark, already running' $ready @{ Data = "$temp\data ready"; Stays = $true; Find = $ctrlK }
 
     $opens = (Get-Item 'HKCU:\Software\Classes\Directory\shell\open\command' -ErrorAction Ignore)
-    if ($opens -and $opens.GetValue('') -match 'RustExplorer') {
-        Write-Warning 'File Explorer is left out, because Rust Explorer opens folders now. Switch that off in its settings.'
+    if ($opens -and $opens.GetValue('') -match 'Foldlark') {
+        Write-Warning 'File Explorer is left out, because Foldlark opens folders now. Switch that off in its settings.'
     }
     else {
         $ctrlE = 0x11, 0x45

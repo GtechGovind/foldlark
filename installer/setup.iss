@@ -1,9 +1,9 @@
 ; Setup and clean uninstall, for the signed-in user only. Made by package.ps1 with Inno Setup 6.
 ; package.ps1 gives Version, Architecture (x64 or arm64), Files (what to install) and Out (where Setup.exe goes).
 
-#define Name "Rust Explorer"
-#define Folder "RustExplorer"
-#define Program "RustExplorer.exe"
+#define Name "Foldlark"
+#define Folder "Foldlark"
+#define Program "Foldlark.exe"
 
 [Setup]
 ; Never change the id: Windows and Setup know the installed app by it.
@@ -11,8 +11,8 @@ AppId={{0B8E5A5E-6B0C-4E0B-9B7E-3C1D5D0F7A21}
 AppName={#Name}
 AppVersion={#Version}
 AppPublisher={#Name} contributors
-AppPublisherURL=https://github.com/GtechGovind/explorer
-AppSupportURL=https://github.com/GtechGovind/explorer/issues
+AppPublisherURL=https://github.com/GtechGovind/foldlark
+AppSupportURL=https://github.com/GtechGovind/foldlark/issues
 VersionInfoVersion={#Version}
 ; The app itself uses this place too, so there is no choice of folder. See backend/system/src/shell/program.rs.
 DefaultDirName={userpf}\{#Folder}

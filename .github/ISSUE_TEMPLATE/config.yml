@@ -1,5 +1,5 @@
 blank_issues_enabled: false
 contact_links:
   - name: A security problem
-    url: https://github.com/GtechGovind/explorer/security/advisories/new
+    url: https://github.com/GtechGovind/foldlark/security/advisories/new
     about: Please report it privately, not as an issue.

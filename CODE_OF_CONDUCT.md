@@ -13,6 +13,6 @@ That full text counts in issues, pull requests and every other place of the proj
 ## When somebody does not keep to it
 
 Report a comment on GitHub with "Report content" in its menu. To tell the people who look after the project privately,
-use the [private form](https://github.com/GtechGovind/explorer/security/advisories/new) and write "conduct" in the
+use the [private form](https://github.com/GtechGovind/foldlark/security/advisories/new) and write "conduct" in the
 title. They read every report, tell nobody who sent it, and may warn somebody, remove what was written, or close the
 project to them.

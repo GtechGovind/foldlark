@@ -3,7 +3,7 @@
 ## Report a problem
 
 Please do not open a public issue. Use
-[Report a vulnerability](https://github.com/GtechGovind/explorer/security/advisories/new) on GitHub. Only you and the
+[Report a vulnerability](https://github.com/GtechGovind/foldlark/security/advisories/new) on GitHub. Only you and the
 people who look after the project can read it.
 
 Tell us the version, what somebody could do with the problem, and how to see it. A small example helps most. We will
@@ -27,11 +27,11 @@ The app never runs as administrator, sends nothing, and changes the registry onl
 Each release has the file `SHA256SUMS.txt`. In PowerShell:
 
 ```text
-Get-FileHash RustExplorer-0.1.0-x64-setup.exe
+Get-FileHash Foldlark-0.1.0-x64-setup.exe
 ```
 
 If you have the GitHub command line, it also proves that GitHub built the file from this code:
 
 ```text
-gh attestation verify RustExplorer-0.1.0-x64-setup.exe --repo GtechGovind/explorer
+gh attestation verify Foldlark-0.1.0-x64-setup.exe --repo GtechGovind/foldlark
 ```

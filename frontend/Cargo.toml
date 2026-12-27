@@ -7,7 +7,7 @@ publish.workspace = true
 
 # The program's file name. It changes once the app has a name.
 [[bin]]
-name = "explorer"
+name = "foldlark"
 path = "src/main.rs"
 
 [dependencies]
