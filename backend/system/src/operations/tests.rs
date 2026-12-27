@@ -215,6 +215,18 @@ fn rename_changes_capitals_but_never_replaces() {
 }
 
 #[test]
+fn a_folder_that_windows_marked_as_special_can_be_renamed_too() {
+    let temp = Temp::new();
+    let folder = temp.path("special");
+    fs::create_dir(&folder).unwrap();
+    let mut marked = fs::metadata(&folder).unwrap().permissions();
+    marked.set_readonly(true);
+    fs::set_permissions(&folder, marked).unwrap();
+    let renamed = rename(&folder, OsStr::new("new")).unwrap();
+    assert!(renamed.is_dir() && !folder.exists());
+}
+
+#[test]
 fn new_items_are_empty_and_never_replace() {
     let temp = Temp::new();
     let (folder, file) = (temp.path("New folder"), temp.path("New file.txt"));

@@ -3,6 +3,7 @@
 use std::{
     ffi::OsStr,
     fs, io,
+    os::windows::fs::MetadataExt,
     path::{Path, PathBuf},
     sync::atomic::{AtomicBool, Ordering},
 };
@@ -10,7 +11,10 @@ use std::{
 use backend_core::items::ItemKind;
 use windows::{
     Win32::{
-        Storage::FileSystem::{FILE_ATTRIBUTE_DIRECTORY, FILE_ATTRIBUTE_NORMAL, MOVE_FILE_FLAGS, MoveFileExW},
+        Storage::FileSystem::{
+            FILE_ATTRIBUTE_DIRECTORY, FILE_ATTRIBUTE_NORMAL, FILE_ATTRIBUTE_READONLY, FILE_ATTRIBUTE_SYSTEM,
+            MOVE_FILE_FLAGS, MoveFileExW,
+        },
         UI::Shell::{IFileOperation, IShellItem},
     },
     core::{HSTRING, PCWSTR},
@@ -22,7 +26,7 @@ use super::{
     OperationError, Transfer,
     items::{check_name, item_at, item_in},
     listener::{ItemListener, Replacement},
-    perform::{Message, Step},
+    perform::Step,
     recycle_bin::bin_capacity,
 };
 
@@ -59,9 +63,8 @@ impl<'a> Prepare<'a> {
             }
             Step::Move(transfer) => {
                 let name = check_transfer(transfer, Some(&transfer.from), &mut listener)?;
-                if !transfer.replace && move_on_drive(transfer) {
-                    let _ =
-                        listener.messages.send(Message::Moved { index: listener.index, now_at: transfer.to.clone() });
+                if !transfer.replace && move_on_drive(&transfer.from, &transfer.to) {
+                    listener.moved(&transfer.to);
                     return Ok(false);
                 }
                 let (item, folder) = (self.source(&transfer.from)?, self.target(&transfer.to)?);
@@ -85,6 +88,10 @@ impl<'a> Prepare<'a> {
                 // Changing only capital letters finds the item itself, which is fine.
                 if !same_place(item, &to) {
                     check_free(&to)?;
+                }
+                if move_on_drive(item, &to) {
+                    listener.moved(&to);
+                    return Ok(false);
                 }
                 unsafe { engine.RenameItem(&self.source(item)?, &name, &listener.into_sink())? };
             }
@@ -150,7 +157,12 @@ impl<'a> Prepare<'a> {
 ///
 /// Windows' copy engine also updates the Quick Access list for every folder it moves, and waits
 /// without end when another program holds that list. False means that nothing was changed.
-fn move_on_drive(Transfer { from, to, .. }: &Transfer) -> bool {
+fn move_on_drive(from: &Path, to: &Path) -> bool {
+    // Windows marks special folders such as Documents this way, and must hear itself that they move.
+    let special = FILE_ATTRIBUTE_READONLY.0 | FILE_ATTRIBUTE_SYSTEM.0;
+    if !fs::symlink_metadata(from).is_ok_and(|item| !item.is_dir() || item.file_attributes() & special == 0) {
+        return false;
+    }
     let (Ok(from), Ok(to)) = (long_path(from), long_path(to)) else { return false };
     // SAFETY: both texts live until the call returns. Without flags it fails for another drive or a taken name.
     unsafe { MoveFileExW(&HSTRING::from(from.as_path()), &HSTRING::from(to.as_path()), MOVE_FILE_FLAGS(0)) }.is_ok()

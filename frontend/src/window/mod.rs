@@ -27,11 +27,12 @@ mod words;
 use std::{collections::HashMap, rc::Rc};
 
 use backend_core::{
-    actions::Focus,
+    actions::{ActionId, Focus},
     items::ItemPath,
     logs::Job,
     navigation::{Panes, Place, Side, TabId, Tabs},
 };
+use backend_engine::operations::Task;
 use gpui::{
     AppContext, Context, Entity, FocusHandle, IntoElement, MouseButton, NavigationDirection, ParentElement, Render,
     ScrollHandle, Styled, Subscription, Window, div, prelude::*, px,
@@ -41,11 +42,11 @@ pub use opening::{open, open_from_outside, settings_changed, tell};
 pub use words::settings_problem;
 
 use crate::{
-    app::{self, Run},
+    app::{self, Backend, Run},
     menus,
     preview::{Preview, PreviewEvent},
     search::Palette,
-    transfers::Transfers,
+    transfers::{Ended, Transfers},
     ui::theme::{self, colors},
 };
 use address_bar::AddressBar;
@@ -109,11 +110,13 @@ impl MainWindow {
             _subscriptions: vec![
                 cx.observe_in(&transfers, window, Self::transfers_changed),
                 cx.subscribe(&preview, Self::preview_beside),
+                cx.subscribe_in(&transfers, window, Self::work_ended),
                 cx.observe_window_activation(window, |_, window, cx| {
                     if window.is_window_active() {
                         opening::came_to_front(window, cx);
                     }
                 }),
+                cx.observe_window_bounds(window, |this, _, _| this.show_address_end()),
                 cx.observe_window_appearance(window, |_, _, cx| {
                     let theme = app::Backend::engine(cx).settings.read(|settings| settings.theme);
                     theme::apply(theme, cx);
@@ -159,6 +162,48 @@ impl MainWindow {
         }
         self.transfers_running = running;
         cx.notify();
+    }
+
+    /// Shows the result of file work where the user is looking. It never takes them to another place.
+    fn work_ended(&mut self, _: &Entity<Transfers>, ended: &Ended, window: &mut Window, cx: &mut Context<Self>) {
+        match &ended.task {
+            // Ready to type a better name.
+            Task::New { .. } => {
+                if let Some(made) = &ended.made {
+                    self.select_here(made, true, cx);
+                }
+            }
+            Task::Rename { item, name } if ended.all_done => self.select_here(&item.with_file_name(name), false, cx),
+            // Pasting files again that were cut and have moved would only fail.
+            Task::Move { items, .. } if ended.all_done => {
+                if let Ok(clearing) = Backend::engine(cx).shell.clear_cut_files(items.clone()) {
+                    cx.background_spawn(async move { while clearing.next().await.is_some() {} }).detach();
+                }
+            }
+            _ => {}
+        }
+        // Windows does not tell when something in the Recycle Bin changes.
+        let bins: Vec<_> = self
+            .panes
+            .iter()
+            .filter_map(|(key, pane)| {
+                (*self.place_of(*key)? == Place::RecycleBin).then(|| pane.shown_folder().cloned())?
+            })
+            .collect();
+        for bin in bins {
+            bin.update(cx, |bin, cx| bin.action(ActionId::Refresh, window, cx));
+        }
+    }
+
+    fn select_here(&self, item: &ItemPath, rename: bool, cx: &mut Context<Self>) {
+        let shown = self.current().is_some_and(
+            |(_, place)| matches!(&place, Place::Folder(folder) if Some(folder.as_path()) == item.parent()),
+        );
+        if let (true, Some(name), Some(view)) =
+            (shown, item.file_name(), self.active_pane().and_then(Pane::shown_folder).cloned())
+        {
+            view.update(cx, |view, cx| view.select_name(name.to_string_lossy().into_owned(), rename, cx));
+        }
     }
 
     /// The arrows of the preview move the selection, and the preview follows the selection.

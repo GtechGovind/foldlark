@@ -1,16 +1,295 @@
 //! Copies, moves, deletes and renames, with undo.
+//!
+//! `core::operations` decides, `system::operations` does the work, and this part joins them. Every step goes
+//! the same way: save it in the journal, do it, mark how it ended.
 
-use crate::Shared;
+#[path = "operations_again.rs"]
+mod again;
+#[path = "operations_ask.rs"]
+mod ask;
+#[path = "operations_delete.rs"]
+mod delete;
+#[path = "operations_journal.rs"]
+mod journal;
+#[cfg(test)]
+#[path = "operations_kill_tests.rs"]
+mod kill_tests;
+#[cfg(test)]
+#[path = "operations_log_tests.rs"]
+mod log_tests;
+#[path = "operations_look.rs"]
+mod look;
+#[path = "operations_settle.rs"]
+mod settle;
+#[path = "operations_talk.rs"]
+mod talk;
+#[cfg(test)]
+#[path = "operations_test_place.rs"]
+mod test_place;
+#[cfg(test)]
+#[path = "operations_tests.rs"]
+mod tests;
+#[path = "operations_transfer.rs"]
+mod transfer;
+#[path = "operations_turns.rs"]
+mod turns;
+#[path = "operations_undo.rs"]
+mod undo;
+#[cfg(test)]
+#[path = "operations_undo_tests.rs"]
+mod undo_tests;
+#[path = "operations_windows.rs"]
+mod windows;
+#[path = "operations_work.rs"]
+mod work;
+
+use std::{
+    io,
+    path::{Path, PathBuf},
+    sync::{
+        Arc, Mutex, PoisonError,
+        mpsc::{Sender, channel},
+    },
+    time::Duration,
+};
+
+use backend_core::{
+    items::{ItemKind, ItemPath},
+    operations::{
+        conflicts::{Answer, Conflict},
+        danger::Danger,
+        journal::{HistoryEntry, OperationId},
+        undo::UndoProblem,
+    },
+};
+use backend_system::operations::has_recycle_bin;
+
+use crate::{Cancel, Running, Shared};
+pub use again::{delete_for_good, retry};
+use settle::Settled;
+use talk::Talk;
+use turns::Turns;
+pub use undo::{next_redo, next_undo};
+use work::Worker;
 
 /// Everything that changes files. Nothing else in the app may.
 #[derive(Clone)]
 pub struct Operations {
-    #[expect(dead_code, reason = "used once operations are built")]
     shared: Shared,
+    turns: Turns,
+    settled: Arc<Mutex<Settled>>,
+    /// Tests turn this off to work as on a USB drive.
+    has_bin: fn(&Path) -> bool,
+}
+
+/// One thing to do.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum Task {
+    Copy {
+        items: Vec<ItemPath>,
+        to: ItemPath,
+    },
+    Move {
+        items: Vec<ItemPath>,
+        to: ItemPath,
+    },
+    /// Items that failed before, each with its full new path.
+    Again {
+        items: Vec<(ItemPath, ItemPath)>,
+        moving: bool,
+    },
+    Rename {
+        item: ItemPath,
+        name: String,
+    },
+    /// Makes an empty item called `name`, or with a number when that is taken.
+    New {
+        inside: ItemPath,
+        name: String,
+        kind: ItemKind,
+    },
+    Delete {
+        items: Vec<ItemPath>,
+        forever: bool,
+    },
+    /// Items of the Recycle Bin, by their file inside the bin.
+    Restore(Vec<ItemPath>),
+    /// Of one drive, such as `C:\`, or of all.
+    EmptyRecycleBin(Option<ItemPath>),
+    /// The given entry of the history, or the newest one.
+    Undo(Option<OperationId>),
+    Redo(Option<OperationId>),
+}
+
+/// What a job tells the window.
+#[derive(Clone, Debug)]
+pub enum Event {
+    /// Other work has to finish first.
+    Waiting,
+    Progress(Progress),
+    /// Something to ask the user. Answer with [`Job::reply`]. Other files go on meanwhile.
+    Ask(Question),
+    /// Items that did not work. The rest goes on.
+    Failed(Vec<Failure>),
+    /// Always the last event.
+    Finished(Summary),
+}
+
+/// How far a job is. Items count everything inside folders too.
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+pub struct Progress {
+    pub items_done: u64,
+    pub items_total: u64,
+    pub bytes_done: u64,
+    pub bytes_total: u64,
+    /// Bytes in a second, over the last few seconds.
+    pub speed: u64,
+    pub left: Option<Duration>,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum Question {
+    /// Two items want one name. Answer with [`Reply::Conflict`].
+    Conflict {
+        conflict: Conflict,
+        /// Open questions, with this one.
+        waiting: usize,
+        /// Replacing cannot be undone here, because the place has no Recycle Bin.
+        for_good: bool,
+    },
+    Delete(DeleteQuestion),
+    EmptyRecycleBin,
+    /// `Changed` or `FolderMissing`, for `count` items such as `example`.
+    Undo {
+        problem: UndoProblem,
+        count: usize,
+        example: ItemPath,
+    },
+}
+
+/// A delete that needs a clear yes. With `dangers`, ask twice.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct DeleteQuestion {
+    pub example: ItemPath,
+    /// The items that were chosen.
+    pub chosen: usize,
+    /// All items, with everything inside folders.
+    pub count: u64,
+    pub bytes: u64,
+    /// False when there is more than was counted.
+    pub counted_all: bool,
+    pub permanent: bool,
+    /// Permanent only because the place has no Recycle Bin.
+    pub no_bin: bool,
+    pub dangers: Vec<Danger>,
+}
+
+/// The user's answer to a [`Question`].
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Reply {
+    Conflict { answer: Answer, same_for_the_rest: bool },
+    Yes,
+    No,
+}
+
+/// One item that did not work.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Failure {
+    pub path: ItemPath,
+    /// Where it should have gone.
+    pub to: Option<ItemPath>,
+    pub code: &'static str,
+}
+
+/// How a job ended.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct Summary {
+    pub done: usize,
+    /// Left alone because the user said so.
+    pub skipped: usize,
+    /// Left alone because the same content was there already.
+    pub identical: usize,
+    pub failed: usize,
+    /// Undo steps that were for good and cannot go back.
+    pub cannot_undo: usize,
+    pub cancelled: bool,
+    /// Why the whole job ended early or never began.
+    pub problem: Option<&'static str>,
+    /// The work is done, but undo may not know all of it.
+    pub history_problem: Option<&'static str>,
+    /// The new file or folder, to select it.
+    pub made: Option<ItemPath>,
+    /// The entry that Undo or Redo worked on. Trying again must not take another one.
+    pub reversed: Option<OperationId>,
+}
+
+/// The undo history and what the user must be told about it.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct History {
+    /// Newest first.
+    pub entries: Vec<HistoryEntry>,
+    /// The history was damaged and starts again. The old file is kept here. Said once.
+    pub damaged_copy: Option<PathBuf>,
+    /// Items that were cut off when the app was closed last time. Said once.
+    pub unfinished: usize,
+}
+
+/// The window's side of one operation. Dropping it cancels the work.
+pub struct Job {
+    running: Running<Event>,
+    replies: Sender<Reply>,
+    stop: Cancel,
+}
+
+impl Job {
+    /// The next event, or `None` after [`Event::Finished`].
+    pub async fn next(&self) -> Option<Event> {
+        self.running.next().await
+    }
+
+    /// Like [`Self::next`], for tests. Never call it from the window.
+    pub fn next_blocking(&self) -> Option<Event> {
+        self.running.next_blocking()
+    }
+
+    /// Answers the last question.
+    pub fn reply(&self, reply: Reply) {
+        // The job may have ended meanwhile. Then the answer changes nothing.
+        let _ = self.replies.send(reply);
+    }
+
+    /// Stops the work, and still tells how it ended.
+    pub fn stop(&self) {
+        self.stop.stop();
+    }
 }
 
 impl Operations {
     pub(crate) fn new(shared: &Shared) -> Self {
-        Self { shared: shared.clone() }
+        Self { shared: shared.clone(), turns: Turns::default(), settled: Arc::default(), has_bin: has_recycle_bin }
+    }
+
+    /// Does `task` when all earlier ones are done.
+    pub fn start(&self, task: Task) -> io::Result<Job> {
+        let (replies, inbox) = channel();
+        let stop = Cancel::default();
+        let (this, worker_stop, turn) = (self.clone(), stop.clone(), self.turns.join());
+        let running = Running::start("operation", move |events, cancel| {
+            let talk = Talk::new(events, cancel, worker_stop, inbox);
+            Worker::new(&this, &talk, turn).run(task);
+        })?;
+        Ok(Job { running, replies, stop })
+    }
+
+    /// The newest `limit` entries, or the reason they cannot be read. Sends one answer.
+    pub fn history(&self, limit: usize) -> io::Result<Running<Result<History, &'static str>>> {
+        let this = self.clone();
+        Running::start("history", move |events, cancel| {
+            events.send(this.read_history(limit, cancel));
+        })
+    }
+
+    fn settled(&self) -> std::sync::MutexGuard<'_, Settled> {
+        self.settled.lock().unwrap_or_else(PoisonError::into_inner)
     }
 }

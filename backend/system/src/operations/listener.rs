@@ -76,6 +76,12 @@ impl Replacement {
 }
 
 impl ItemListener {
+    /// Tells that this item is done already, without the engine.
+    pub fn moved(&self, to: &Path) {
+        // Nobody listens any more after a cancel.
+        let _ = self.messages.send(Message::Moved { index: self.index, now_at: to.to_owned() });
+    }
+
     /// The object to give to Windows with the item.
     pub fn into_sink(self) -> IFileOperationProgressSink {
         static TABLE: IFileOperationProgressSink_Vtbl =

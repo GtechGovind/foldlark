@@ -162,3 +162,25 @@ fn closing_the_last_tab_closes_only_its_window(cx: &mut TestAppContext) {
     cx.run_until_parked();
     assert_eq!(cx.windows().len(), 1);
 }
+
+#[gpui::test]
+fn file_work_shows_its_result_where_the_user_is(cx: &mut TestAppContext) {
+    let (folder, view, cx) = start(cx, |folder| Place::Folder(with_files(folder.make("one"))));
+    let one = folder.0.join("one");
+    let selected = |cx: &mut VisualTestContext| cx.update(|_, cx| view.update(cx, |view, cx| view.selected(cx)));
+    until(cx, |cx| view.read_with(cx, |view, cx| view.active_pane().unwrap().facts(cx).shown > 0));
+
+    run(&view, Command::Action(ActionId::NewFolder), cx);
+    until(cx, |cx| selected(cx) == [one.join("New folder")]);
+    until(cx, |cx| {
+        cx.update(|window, cx| {
+            view.update(cx, |view, cx| view.focus_now(window, cx) == backend_core::actions::Focus::TextBox)
+        })
+    });
+    cx.simulate_input("Better");
+    cx.simulate_keystrokes("enter");
+    until(cx, |cx| one.join("Better").is_dir() && selected(cx) == [one.join("Better")]);
+
+    run(&view, Command::Action(ActionId::Undo), cx);
+    until(cx, |_| one.join("New folder").is_dir());
+}
