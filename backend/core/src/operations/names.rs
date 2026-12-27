@@ -27,6 +27,11 @@ pub fn check_name(name: &str) -> Result<(), OperationError> {
     Ok(())
 }
 
+/// Whether Windows takes both for one name in a folder.
+pub fn is_same_name(a: &str, b: &str) -> bool {
+    a.eq_ignore_ascii_case(b) || !(a.is_ascii() || b.is_ascii()) && fold(a) == fold(b)
+}
+
 /// Splits a name into the part F2 selects and its ending with the dot. Folders have no ending.
 pub fn split_ending(name: &str, kind: ItemKind) -> (&str, &str) {
     match name.rfind('.') {

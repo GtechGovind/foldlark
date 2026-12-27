@@ -1,7 +1,7 @@
 use super::{
     conflicts::{Answer, Conflict, Conflicts, Decision},
     danger::{Danger, DeleteRequest, ProtectedPlaces, check_delete},
-    names::{check_name, keep_both_name, rename_step, split_ending},
+    names::{check_name, is_same_name, keep_both_name, rename_step, split_ending},
     *,
 };
 use std::time::{Duration, UNIX_EPOCH};
@@ -282,4 +282,14 @@ fn the_history_shows_a_restored_item_by_its_real_name() {
     let ids = plan(&store, operation, &[step]).unwrap();
     mark_done(&store, ids[0], None, None).unwrap();
     assert_eq!(history(&store, 1).unwrap()[0].example, Path::new(r"C:\a.txt"));
+}
+
+#[test]
+fn names_are_compared_as_windows_does() {
+    for (a, b) in [("Photo.JPG", "photo.jpg"), ("ÜBER.txt", "über.TXT"), ("a", "a")] {
+        assert!(is_same_name(a, b), "{a} {b}");
+    }
+    for (a, b) in [("straße", "STRASSE"), ("a", "ä"), ("a.txt", "a")] {
+        assert!(!is_same_name(a, b), "{a} {b}");
+    }
 }

@@ -4,7 +4,7 @@ use backend_core::{
     navigation::Place,
     operations::{
         OperationError,
-        names::{check_name, split_ending},
+        names::{check_name, is_same_name, split_ending},
     },
 };
 use gpui::{
@@ -132,7 +132,7 @@ impl FolderView {
         let Some(renaming) = &mut self.renaming else { return };
         let name = renaming.input.read(cx).value();
         let is_taken = |(position, item): (usize, &backend_core::items::Item)| {
-            position != renaming.item && item.name.eq_ignore_ascii_case(&name)
+            position != renaming.item && is_same_name(&item.name, &name)
         };
         renaming.problem = match check_name(&name) {
             Err(error) => Some(Problem { text: explain(&error), is_final: true }),

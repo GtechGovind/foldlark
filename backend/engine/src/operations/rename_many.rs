@@ -142,7 +142,8 @@ impl Worker<'_> {
                     }
                 }
                 Look::Blocked(code) => {
-                    let group = Renames::new(plain[group.clone()].to_vec(), &[0..group.len()]);
+                    let whole = 0..group.len();
+                    let group = Renames::new(plain[group].to_vec(), std::slice::from_ref(&whole));
                     for (from, to) in group.items(0..group.steps.len()) {
                         self.fail(&from, Some(&to), code);
                     }
