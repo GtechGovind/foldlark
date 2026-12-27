@@ -6,6 +6,7 @@
 mod cache;
 mod com;
 mod error;
+mod facts;
 mod file;
 mod icons;
 mod picture;
@@ -20,6 +21,7 @@ mod thumbnails;
 pub use cache::ThumbnailCache;
 pub(crate) use com::use_com;
 pub use error::MediaError;
+pub use facts::{PictureFacts, picture_facts};
 pub use file::PreviewFile;
 pub(crate) use icons::prepare_icons;
 pub use icons::{IconOf, load_icon};

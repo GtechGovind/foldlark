@@ -4,6 +4,7 @@
 mod actions;
 mod address_bar;
 mod details;
+mod details_panel;
 mod gestures;
 mod going;
 mod head;
@@ -133,6 +134,9 @@ impl MainWindow {
                     }
                 }),
                 cx.observe_window_bounds(window, |this, window, cx| {
+                    if !Layout::of(window).is_small {
+                        this.sidebar.popup = None;
+                    }
                     this.details_follow(window, cx);
                 }),
                 cx.observe_window_appearance(window, |_, _, cx| app::apply_look(cx)),
@@ -256,6 +260,12 @@ impl Render for MainWindow {
         let layout = Layout::of(window);
         let front = self.front(f32::from(layout.sheets.size.width), window, cx);
         let stack = self.stack(&layout, front, window, cx);
+        let side = div().absolute().top(px(6.));
+        let side = if layout.is_small {
+            side.left(px(10.)).bottom(px(12.)).child(self.rail(cx))
+        } else {
+            side.left(px(12.)).bottom(px(14.)).child(self.sidebar(None, cx))
+        };
         let (this, colors) = (cx.entity(), colors(cx));
         div()
             .track_focus(&self.focus)
@@ -271,7 +281,7 @@ impl Render for MainWindow {
             .child(canvas(|_, _, _| {}, move |_, (), window, _| Self::watch_mouse(this, window)).absolute())
             .child(self.title_bar(&layout, window, cx))
             // Below the title bar, so that popups of the stack do not lie under it.
-            .child(div().absolute().top(px(TOP)).left_0().right_0().bottom_0().child(self.sidebar(cx)).child(stack))
+            .child(div().absolute().top(px(TOP)).left_0().right_0().bottom_0().child(side).child(stack))
             .child(self.transfers.clone())
             .child(self.preview.clone())
             .child(self.palette.clone())
