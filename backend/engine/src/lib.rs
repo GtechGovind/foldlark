@@ -16,6 +16,7 @@ mod session;
 pub mod settings;
 mod shared;
 pub mod shell;
+pub mod views;
 
 use std::path::Path;
 
@@ -34,12 +35,14 @@ pub struct Engine {
     pub search: search::Search,
     pub settings: settings::SettingsStore,
     pub shell: shell::Shell,
+    pub views: views::Views,
 }
 
 impl Engine {
     /// `data` is the app's own folder. Nothing slow happens here: files open when first needed.
     pub fn new(data: &Path) -> Self {
         let shared = Shared::new(data);
+        let settings = settings::SettingsStore::new(&shared);
         Self {
             drives: drives::Drives,
             files: files::Files,
@@ -47,8 +50,9 @@ impl Engine {
             media: media::Media::new(&shared),
             operations: operations::Operations::new(&shared),
             search: search::Search::new(&shared),
-            settings: settings::SettingsStore::new(&shared),
             shell: shell::Shell,
+            views: views::Views::new(&shared, &settings),
+            settings,
         }
     }
 }

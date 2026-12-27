@@ -74,7 +74,7 @@ impl MenuLayer {
         // When no thread can start, the menu opens with what is known.
         let offers = one.and_then(|item| Some((Backend::engine(cx).shell.offers(item.clone()).ok()?, item)));
         let Some((offers, item)) = offers else {
-            let menu = menu(&request.items, &request.place, &request.now, request.shown, None);
+            let menu = menu(&request.items, &request.place, &request.now, &request.shown, None);
             return self.open(menu, request.position, request.run, window, cx);
         };
         self.show_one(request, item, offers, window, cx);
@@ -97,7 +97,7 @@ impl MenuLayer {
                 _ => None,
             };
             let opened = layer.update_in(cx, |layer, window, cx| {
-                let mut menu = menu(&request.items, &request.place, &request.now, request.shown, kind.as_ref());
+                let mut menu = menu(&request.items, &request.place, &request.now, &request.shown, kind.as_ref());
                 menu.set_apps(apps_menu(Apps::Looking, &item));
                 layer.place(menu, request.position, request.run, window, cx);
             });

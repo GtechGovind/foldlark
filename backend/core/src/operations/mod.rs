@@ -9,7 +9,7 @@ pub mod journal;
 #[path = "../../tests/unit/operations/journal.rs"]
 mod journal_tests;
 pub mod names;
-mod paths;
+pub(crate) mod paths;
 mod rows;
 #[cfg(test)]
 #[path = "../../tests/unit/operations.rs"]

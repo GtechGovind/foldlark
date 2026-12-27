@@ -1,8 +1,8 @@
 //! What the window asks about the folder that is shown.
 
 use backend_core::{
-    items::{Group, Item, ItemPath, SortBy, SortOrder},
-    settings::ViewAs,
+    items::{Group, Item, ItemPath, Kind, SortBy, SortOrder},
+    settings::{ViewAs, ViewSource},
 };
 
 use super::{FolderView, draw::states::State};
@@ -15,7 +15,13 @@ impl FolderView {
 
     /// What the buttons above the files show as chosen.
     pub fn view(&self) -> ShownAs {
-        ShownAs { view_as: self.view_as, order: self.look.order, group: self.look.group }
+        ShownAs {
+            view_as: self.view_as,
+            order: self.look.order,
+            group: self.look.group,
+            source: self.origin.source.clone().unwrap_or_default(),
+            content: self.origin.content,
+        }
     }
 
     /// The one selected item, for the panel beside the files.
@@ -66,12 +72,16 @@ impl FolderView {
 }
 
 /// How the folder is drawn.
-#[derive(Clone, Copy, Debug)]
+#[derive(Clone, Debug)]
 pub struct ShownAs {
     pub view_as: ViewAs,
     pub order: SortOrder,
     /// Divided by this column.
     pub group: Option<SortBy>,
+    /// Where this comes from.
+    pub source: ViewSource,
+    /// What most files are.
+    pub content: Option<Kind>,
 }
 
 #[derive(Clone, Copy, Debug, Default)]

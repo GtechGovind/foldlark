@@ -38,6 +38,17 @@ impl Default for Columns {
 }
 
 impl Columns {
+    pub fn from_saved([date, kind, size]: [u16; 3]) -> Self {
+        let [date, kind, size] = [date, kind, size].map(|width| f32::from(width).clamp(NARROWEST, WIDEST));
+        Self { date, kind, size }
+    }
+
+    /// `None` when they are as wide as usual.
+    pub fn to_save(self) -> Option<[u16; 3]> {
+        let widths = |columns: Self| [columns.date, columns.kind, columns.size].map(|width| width.round() as u16);
+        (widths(self) != widths(Self::default())).then(|| widths(self))
+    }
+
     pub fn of(&mut self, column: SortBy) -> Option<&mut f32> {
         match column {
             SortBy::Name => None,
@@ -177,7 +188,7 @@ impl FolderView {
         let widest = (now + self.name_width() - NARROWEST_NAME).clamp(NARROWEST, WIDEST);
         if let Some(own) = self.columns.of(by) {
             *own = width.clamp(NARROWEST, widest);
-            cx.notify();
+            self.view_changes(cx);
         }
     }
 

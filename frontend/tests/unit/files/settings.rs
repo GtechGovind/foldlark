@@ -9,7 +9,7 @@ use super::*;
 
 impl Test<'_> {
     /// Changes the settings as the settings page does, and tells the view.
-    fn change(&mut self, change: impl FnOnce(&mut Settings) + Send + 'static) {
+    pub fn change(&mut self, change: impl FnOnce(&mut Settings) + Send + 'static) {
         self.cx.update(|_, cx| Backend::engine(cx).settings.change(change).unwrap());
         self.cx.update(|_, cx| {
             let settings = Backend::engine(cx).settings.read(Settings::clone);
@@ -19,7 +19,7 @@ impl Test<'_> {
         self.cx.run_until_parked();
     }
 
-    fn saved<T>(&mut self, read: impl FnOnce(&Settings) -> T) -> T {
+    pub fn saved<T>(&mut self, read: impl FnOnce(&Settings) -> T) -> T {
         self.cx.update(|_, cx| Backend::engine(cx).settings.read(read))
     }
 }
@@ -54,6 +54,7 @@ fn an_open_folder_follows_the_settings(cx: &mut TestAppContext) {
 #[gpui::test]
 fn what_is_changed_in_the_list_is_saved(cx: &mut TestAppContext) {
     let mut test = Test::with(many(10), cx);
+    test.change(|settings| settings.remember_views = false);
     test.act(ActionId::SortByDate);
     test.act(ActionId::ShowEndings);
     test.act(ActionId::ViewIcons);

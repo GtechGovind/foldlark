@@ -337,7 +337,7 @@ fn open_with_works_when_windows_could_not_be_asked(cx: &mut TestAppContext) {
     // The file is missing, so Windows' chooser does not open.
     let item = [PathBuf::from(r"C:\no-such-7f3a\notes.txt")];
     let place = Place::Folder(r"C:\no-such-7f3a".into());
-    test.open(items::menu(&item, &place, &folder_with(1), Shown::default(), None), Point::default());
+    test.open(items::menu(&item, &place, &folder_with(1), &Shown::default(), None), Point::default());
     let row = test.sees("menus.open_with").unwrap();
     test.cx.simulate_click(row.center(), Modifiers::default());
     test.wait("the user is told", |test| !test.asked.borrow().is_empty());

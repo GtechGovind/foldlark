@@ -36,8 +36,8 @@ cannot read it unless they are administrators. Nothing in it is encrypted by the
 
 | File or folder | What it holds | Limit |
 |---|---|---|
-| `settings.json` | Your settings, the size and place of the last window, and the order of the sidebar sections. Readable text. | One small file |
-| `app.db` | The undo history, what Home remembers, your pins and your "never suggest" rules. See below. | Grows with the undo history |
+| `settings.json` | Your settings, the folders that have a rule for their view, the size and place of the last window, and the order of the sidebar sections. Readable text. | One small file |
+| `app.db` | The undo history, what Home remembers, how you left each folder, your pins and your "never suggest" rules. See below. | Grows with the undo history |
 | `index\*.names` | One file per drive with the name, size, date and folder of every file on it. No file contents. | Grows with the number of files |
 | `thumbnails\*.thumb` | Small copies of your pictures, about 256 pixels on the longest side. The file names are numbers, not the names of your pictures. | 256 MB, oldest removed first |
 | `logs\app.log` | What the app did and how long it took, without names. See [Logs](#logs). | 5 files of 10 MB |
@@ -55,6 +55,9 @@ when the database was damaged and replaced.
   paths. This version never trims the history.
 - **What you opened** (`home_uses`). The path of each file and folder you opened in Foldlark, when, and whether it
   was edited afterwards. Entries older than 90 days are removed.
+- **How you left each folder** (`folder_views`). The path of each folder whose view you changed, with its order,
+  groups, view and column widths. The newest 5,000 are kept. **Forget this view** removes one, and with the setting
+  "Remember the view of each folder" off nothing is added.
 - **A copy of Windows' recent items** (`home_uses`, `home_apps`). Home reads the list of recently used files that
   Windows keeps, and when apps were last started, and stores a copy so that the page appears at once. The copy is
   replaced each time Home asks Windows again. The app only reads these lists of Windows. It never changes them. When

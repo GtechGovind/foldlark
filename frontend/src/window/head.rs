@@ -175,7 +175,7 @@ impl MainWindow {
     /// How the folder is sorted and divided.
     fn arrange_button(&self, cx: &mut Context<Self>) -> Button {
         let button = icon_button("arrange", "sort", t("window.tool.arrange"));
-        opens(button, cx, |this, cx| menus::arrange_menu(this.shown(cx)))
+        opens(button, cx, |this, cx| menus::arrange_menu(&this.shown(cx)))
     }
 
     /// Every tool that a narrow window has no room for.
@@ -185,7 +185,7 @@ impl MainWindow {
             let row = |(icon, label, action): Tool| Row::action(action, icon, label, &now);
             let edit = [EDIT[0], EDIT[2], EDIT[3]].map(row).into();
             let view = [VIEW[2], VIEW[3]].map(row).into();
-            let sort = Row::sub("sort", "window.tool.arrange", menus::arrange_menu(this.shown(cx)));
+            let sort = Row::sub("sort", "window.tool.arrange", menus::arrange_menu(&this.shown(cx)));
             Menu::new(vec![edit, view, vec![sort]])
         })
     }

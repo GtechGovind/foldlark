@@ -106,8 +106,12 @@ gone, the nearest folder above it that still exists is offered.
 - Ctrl+H shows or hides hidden files, Ctrl+Shift+H protected Windows files, and Ctrl+Shift+E the endings of file
   names.
 
-The order, the groups and the view are the same for every folder. They are not remembered for each folder
-separately.
+Each folder remembers its order, its groups, its view and the width of its columns, and opens as you left it. In
+**Sort and group**, under **View**, the last line says where the view of the open folder comes from: from all folders,
+from this folder, or from a rule. In its menu you can use the view for this folder and all below it, for all folders
+with the same kind of files, such as pictures, or for every folder. **Forget this view** and **Remove this rule** go
+back to what counts without it. Of several rules, the one for the closest folder wins, and a folder you changed
+yourself comes before all rules. A setting turns the memory off. Then a change counts for every folder.
 
 ### Filter
 

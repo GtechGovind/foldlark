@@ -27,7 +27,7 @@ pub struct Kind {
 
 /// The menu for `items`, or for the place itself when there are none.
 /// Without a `kind`, one item can be a file or a folder.
-pub fn menu(items: &[ItemPath], place: &Place, now: &Situation, shown: Shown, kind: Option<&Kind>) -> Menu {
+pub fn menu(items: &[ItemPath], place: &Place, now: &Situation, shown: &Shown, kind: Option<&Kind>) -> Menu {
     match (place, items) {
         (Place::Folder(folder), []) => empty_space(folder, now, shown),
         (Place::Folder(folder), _) => in_folder(folder, items, now, kind),
@@ -47,7 +47,7 @@ pub fn menu(items: &[ItemPath], place: &Place, now: &Situation, shown: Shown, ki
     }
 }
 
-fn empty_space(folder: &ItemPath, now: &Situation, shown: Shown) -> Menu {
+fn empty_space(folder: &ItemPath, now: &Situation, shown: &Shown) -> Menu {
     Menu::new(vec![
         vec![
             Row::action(ActionId::NewFolder, "folder-plus", "menus.new_folder", now),

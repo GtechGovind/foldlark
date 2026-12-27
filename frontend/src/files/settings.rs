@@ -1,11 +1,9 @@
-//! Follows the settings that change how folders look, and saves what the user changes in the list itself.
-
-use std::time::Duration;
+//! Follows the settings that change how folders look, and carries out what the user changes in the list itself.
 
 use backend_core::{
     actions::ActionId,
     items::{Column, Common, Show, SortBy, SortOrder},
-    settings::{Settings, Typing, ViewAs},
+    settings::{Settings, Typing, ViewAs, ViewSource},
 };
 use backend_engine::files::Look;
 use gpui::Context;
@@ -15,9 +13,6 @@ use crate::{
     app::{Backend, change_settings},
     ui::theme::sizes,
 };
-
-/// Zooming with the wheel changes the size many times. It is saved once, this long after the last change.
-const RESTED: Duration = Duration::from_millis(400);
 
 /// The settings that need no new rows.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -56,7 +51,11 @@ pub fn look_of(settings: &Settings) -> Look {
 }
 
 pub fn icons_of(settings: &Settings) -> f32 {
-    f32::from(settings.icon_size).clamp(ICONS[0], ICONS[2])
+    clamp_icons(settings.icon_size)
+}
+
+pub fn clamp_icons(size: u16) -> f32 {
+    f32::from(size).clamp(ICONS[0], ICONS[2])
 }
 
 impl FolderView {
@@ -64,10 +63,12 @@ impl FolderView {
     pub fn settings_changed(&mut self, cx: &mut Context<Self>) {
         let settings = Backend::engine(cx).settings.read(Settings::clone);
         let sizes = sizes(cx);
+        // What the user or a rule says about this folder is stronger.
+        let is_usual = !settings.remember_views || matches!(self.origin.source, None | Some(ViewSource::Usual));
         // The file keeps whole pixels, and our own size comes back from it after zooming.
-        let is_ours = self.saver.is_some() || self.icon_size.round() == icons_of(&settings);
+        let is_ours = !is_usual || self.saver.is_some() || self.icon_size.round() == icons_of(&settings);
         let icons = if is_ours { self.icon_size } else { icons_of(&settings) };
-        let view_as = if settings.open_as == self.seen.open_as { self.view_as } else { settings.open_as };
+        let view_as = if !is_usual || settings.open_as == self.seen.open_as { self.view_as } else { settings.open_as };
         let now = (sizes.row, sizes.text, view_as, icons);
         if now != (self.row, self.text, self.view_as, self.icon_size) {
             self.keep_first_row(|this| (this.row, this.text, this.view_as, this.icon_size) = now);
@@ -79,17 +80,24 @@ impl FolderView {
         self.chosen = chosen;
         let (old, mut look) = (look_of(&self.seen), look_of(&settings));
         look.filter.clone_from(&self.look.filter);
-        if (look.order.by, look.order.descending) == (old.order.by, old.order.descending) {
+        if !is_usual {
+            look.order = self.look.order;
+        } else if (look.order.by, look.order.descending) == (old.order.by, old.order.descending) {
             look.order = SortOrder { folders_first: look.order.folders_first, ..self.look.order };
         }
-        if look.group == old.group {
+        if !is_usual || look.group == old.group {
             look.group = self.look.group;
             look.folded.clone_from(&self.look.folded);
         }
+        let is_ruled_anew =
+            (settings.remember_views, &settings.view_rules) != (self.seen.remember_views, &self.seen.view_rules);
         self.seen = settings;
         if look != self.look {
             self.look = look;
             self.look_again(cx);
+        }
+        if is_ruled_anew {
+            self.find_view_again();
         }
         cx.notify();
     }
@@ -100,7 +108,7 @@ impl FolderView {
         order.descending = if order.by == by { !order.descending } else { matches!(by, SortBy::Date | SortBy::Size) };
         (order.by, order.then) = (by, None);
         let SortOrder { by, descending, .. } = *order;
-        self.save(move |settings| (settings.sort_by, settings.sort_descending) = (by, descending), cx);
+        self.view_changed(move |settings| (settings.sort_by, settings.sort_descending) = (by, descending), cx);
         self.look_again(cx);
     }
 
@@ -114,6 +122,8 @@ impl FolderView {
             let descending = is_same.map_or(matches!(by, SortBy::Date | SortBy::Size), |then| !then.descending);
             order.then = Some(Column { by, descending });
         }
+        let SortOrder { by, descending, .. } = *order;
+        self.view_changed(move |settings| (settings.sort_by, settings.sort_descending) = (by, descending), cx);
         self.look_again(cx);
     }
 
@@ -122,7 +132,7 @@ impl FolderView {
         let group = (self.look.group != Some(by)).then_some(by);
         self.look.group = group;
         self.look.folded.clear();
-        self.save(move |settings| settings.group_by = group, cx);
+        self.view_changed(move |settings| settings.group_by = group, cx);
         self.look_again(cx);
     }
 
@@ -146,6 +156,10 @@ impl FolderView {
 
     /// The order stays, so the list stays where it is too.
     fn fold_changed(&mut self, cx: &mut Context<Self>) {
+        // How all folders look does not say which groups are folded.
+        if self.seen.remember_views {
+            self.view_changed(|_| {}, cx);
+        }
         self.look_again(cx);
         self.look_changed = false;
     }
@@ -171,17 +185,10 @@ impl FolderView {
         }
     }
 
-    /// Other folders open the same way. Of two side by side, each keeps its own.
-    fn save(&self, change: impl FnOnce(&mut Settings), cx: &mut Context<Self>) {
-        if !self.is_split {
-            change_settings(change, cx);
-        }
-    }
-
     pub(super) fn show_as(&mut self, view_as: ViewAs, cx: &mut Context<Self>) {
         self.keep_first_row(|this| this.view_as = view_as);
         self.pictures.rows_changed();
-        self.save(move |settings| settings.open_as = view_as, cx);
+        self.view_changed(move |settings| settings.open_as = view_as, cx);
         cx.notify();
     }
 
@@ -190,14 +197,6 @@ impl FolderView {
         let Some(icons) = self.icons() else { return };
         let icons = (icons * by).clamp(ICONS[0], ICONS[2]);
         self.keep_first_row(|this| this.icon_size = icons);
-        self.saver = Some(cx.spawn(async move |this, cx| {
-            cx.background_executor().timer(RESTED).await;
-            // Closing the pane drops this task, so the view is still here.
-            let _ = this.update(cx, |this, cx| {
-                this.saver = None;
-                change_settings(move |settings| settings.icon_size = icons.round() as u16, cx);
-            });
-        }));
-        cx.notify();
+        self.view_changes(cx);
     }
 }

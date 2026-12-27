@@ -91,6 +91,10 @@ actions! {
     ViewDetails       "action.view_details"        Window ctrl("1"), [];
     ViewIcons         "action.view_icons"          Window ctrl("2"), [];
     ViewNames         "action.view_names"          Window ctrl("3"), [];
+    ViewBelow         "action.view_below"          Window None, [Folder];
+    ViewSameContent   "action.view_same_content"   Window None, [Folder];
+    ViewEverywhere    "action.view_everywhere"     Window None, [Folder];
+    ResetView         "action.reset_view"          Window None, [Folder];
     LargerIcons       "action.larger_icons"        Window None, [];
     SmallerIcons      "action.smaller_icons"       Window None, [];
     SortByName        "action.sort_by_name"        Window None, [];

@@ -9,7 +9,7 @@ use backend_core::{
 use backend_engine::files::{FolderEvent, Rows};
 use gpui::{AppContext, Context, Task, Window};
 
-use super::{FolderView, draw::states::State};
+use super::{FolderView, draw::states::State, views::Origin};
 use crate::app::Backend;
 
 /// A folder that answers sooner than this never shows placeholders.
@@ -32,12 +32,15 @@ impl FolderView {
         (self.is_patient, self.rises) = (false, false);
         (self.bin_size, self.has_focused_row) = (0, false);
         self.loads += 1;
+        self.origin = Origin::default();
         cx.notify();
         if matches!(self.place, Place::Home | Place::Settings) {
             self.reader = Task::ready(());
             return;
         }
-        let (events, folder) = match Backend::engine(cx).files.open(&self.place, self.look.clone()) {
+        let engine = Backend::engine(cx);
+        let views = Some(engine.views.clone());
+        let (events, folder) = match engine.files.open(&self.place, self.look.clone(), views) {
             Ok(opened) => opened,
             Err(_) => return self.state = State::Failed { code: "other", above: None },
         };
@@ -89,6 +92,7 @@ impl FolderView {
 
     pub(super) fn folder_event(&mut self, event: FolderEvent, window: &mut Window, cx: &mut Context<Self>) {
         match event {
+            FolderEvent::View(found) => self.take_view(found, cx),
             FolderEvent::Rows(rows) => self.show(rows, window, cx),
             FolderEvent::NotWatched => self.not_watched = true,
             FolderEvent::Failed { code, above } => {

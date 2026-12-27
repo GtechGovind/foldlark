@@ -10,7 +10,7 @@ use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value};
 
 pub use file::{SettingsError, SettingsFile};
-pub use views::ViewAs;
+pub use views::{Applies, View, ViewAs, ViewRule, ViewSource, main_kind, rule_for};
 
 use crate::items::SortBy;
 
@@ -33,6 +33,10 @@ pub struct Settings {
     pub open_as: ViewAs,
     /// How large those icons are, in pixels.
     pub icon_size: u16,
+    /// A folder opens as it was left. Off means that a change in one folder is for all of them.
+    pub remember_views: bool,
+    /// Views for many folders at once.
+    pub view_rules: Vec<ViewRule>,
     pub thumbnails: bool,
     /// The panel beside the files with what is selected.
     pub show_details: bool,
@@ -131,6 +135,8 @@ impl Default for Settings {
             group_by: None,
             open_as: ViewAs::default(),
             icon_size: 96,
+            remember_views: true,
+            view_rules: Vec::new(),
             thumbnails: true,
             show_details: true,
             show_free_space: true,

@@ -119,6 +119,8 @@
   "files.type.folder": "Folder",
   "files.type.image": "Picture",
   "files.type.none": "File",
+  "files.view.mixed": "The files in this folder are of many kinds.",
+  "files.view.no_rule": "This folder has a name that no rule can have.",
   "files.type.other": "{} file",
   "files.type.pdf": "PDF",
   "files.type.sheet": "Spreadsheet",

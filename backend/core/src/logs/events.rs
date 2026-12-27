@@ -49,6 +49,8 @@ pub const THUMBS_LOAD: &str = "thumbs.load";
 pub const UNDO_RUN: &str = "undo.run";
 /// Another order or other groups.
 pub const VIEW_ARRANGE: &str = "view.arrange";
+/// Finding the view that a folder opens with.
+pub const VIEW_RULE: &str = "view.rule";
 
 // Single moments.
 pub const OPERATION_CONFLICT_ANSWERED: &str = "operation.conflict.answered";

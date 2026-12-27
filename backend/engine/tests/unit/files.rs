@@ -26,7 +26,7 @@ impl TestFolder {
     }
 
     fn open(&self, look: Look) -> (Running<FolderEvent>, OpenFolder) {
-        Files.open(&Place::Folder(self.0.clone()), look).unwrap()
+        Files.open(&Place::Folder(self.0.clone()), look, None).unwrap()
     }
 }
 
@@ -146,7 +146,7 @@ fn a_folder_that_can_no_longer_be_followed_stays_on_screen() {
     assert_eq!(names(&rows_when(&running, |rows| rows.items.len() == 2)), ["a.txt", "b.txt"]);
     while let Some(event) = running.next_blocking() {
         match event {
-            FolderEvent::Rows(_) => {}
+            FolderEvent::View(_) | FolderEvent::Rows(_) => {}
             FolderEvent::NotWatched => return,
             FolderEvent::Failed { code, .. } => panic!("{code}"),
         }
@@ -203,6 +203,8 @@ fn deleted_items_with_the_same_name_stay_apart() {
             messages: mpsc::channel().1,
             events,
             cancel,
+            views: None,
+            is_view_found: false,
         };
         folder.replace_bin(vec![item(3), item(2)], vec![place("three"), place("two")]);
     })

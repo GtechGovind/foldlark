@@ -23,6 +23,7 @@ use backend_core::{
     },
     logs::{Job, events},
     navigation::{Place, nearest_folder},
+    settings::View,
 };
 use backend_system::{
     apps::start_of_today,
@@ -30,7 +31,10 @@ use backend_system::{
     operations::{OperationError, list_recycle_bin},
 };
 
-use crate::{Cancel, Events, Running};
+use crate::{
+    Cancel, Events, Running,
+    views::{Found, Views},
+};
 
 /// While a slow folder loads, its rows are sent again this often.
 const SHOW_EVERY: Duration = Duration::from_millis(200);
@@ -85,6 +89,9 @@ pub struct InBin {
 
 #[derive(Debug)]
 pub enum FolderEvent {
+    /// How this folder is shown. Comes before its first rows, which follow it already, and after
+    /// [`OpenFolder::find_view`].
+    View(Found),
     Rows(Rows),
     /// The folder is shown, but later changes will not appear by themselves.
     NotWatched,
@@ -102,6 +109,7 @@ pub struct OpenFolder(Sender<Message>);
 
 enum Message {
     Look(Look),
+    FindView,
     ListAgain,
     /// "Today" has become "Yesterday".
     NewDay,
@@ -112,7 +120,14 @@ enum Message {
 
 impl Files {
     /// Lists a folder or the Recycle Bin and keeps sending rows until one of the two is dropped.
-    pub fn open(&self, place: &Place, look: Look) -> io::Result<(Running<FolderEvent>, OpenFolder)> {
+    ///
+    /// With `views`, a folder opens with its own view, and `look` only says which items are shown.
+    pub fn open(
+        &self,
+        place: &Place,
+        look: Look,
+        views: Option<Views>,
+    ) -> io::Result<(Running<FolderEvent>, OpenFolder)> {
         let (ask, messages) = mpsc::channel();
         let (place, updates) = (place.clone(), ask.clone());
         let running = Running::start("folder", move |events, cancel| {
@@ -133,6 +148,8 @@ impl Files {
                 messages,
                 events,
                 cancel,
+                views,
+                is_view_found: false,
             };
             folder.set_look(look);
             let failed = folder.run(is_watched).err();
@@ -156,6 +173,11 @@ impl OpenFolder {
     /// Orders and filters the rows in another way.
     pub fn look(&self, look: Look) {
         self.send(Message::Look(look));
+    }
+
+    /// Looks up the view of the folder again, after it was forgotten or a rule changed.
+    pub fn find_view(&self) {
+        self.send(Message::FindView);
     }
 
     /// Reads the folder again and keeps what is on screen until then.
@@ -212,6 +234,8 @@ struct Folder<'a> {
     messages: Receiver<Message>,
     events: &'a Events<FolderEvent>,
     cancel: &'a Cancel,
+    views: Option<Views>,
+    is_view_found: bool,
 }
 
 impl Folder<'_> {
@@ -226,6 +250,12 @@ impl Folder<'_> {
                     self.set_look(look);
                     // Someone who types faster than we filter only needs the last result.
                     self.take_looks();
+                    self.send(None);
+                }
+                Message::FindView => {
+                    self.is_view_found = false;
+                    self.find_view();
+                    self.sort();
                     self.send(None);
                 }
                 Message::NewDay => {
@@ -275,6 +305,7 @@ impl Folder<'_> {
         read(&place, cancel, &mut |items, bin| {
             Arc::make_mut(&mut self.rows.items).extend(items);
             Arc::make_mut(&mut self.rows.bin).extend(bin);
+            self.find_view();
             self.take_looks();
             if shown_at.is_none_or(|at: Instant| at.elapsed() >= SHOW_EVERY) {
                 self.sort();
@@ -283,9 +314,25 @@ impl Folder<'_> {
             }
         })?;
         self.rows.is_loading = false;
+        // An empty folder sends no items, but may have a view of its own.
+        self.find_view();
         self.sort();
         self.send(None);
         Ok(())
+    }
+
+    /// Takes over the view of this folder, once, when its first items say what is inside.
+    fn find_view(&mut self) {
+        if self.is_view_found {
+            return;
+        }
+        self.is_view_found = true;
+        let Some(views) = &self.views else { return };
+        let found = views.find(&self.place, &self.rows.items);
+        let View { group_by, folded, .. } = &found.view;
+        self.look.order = found.view.order();
+        (self.look.group, self.look.folded) = (*group_by, folded.clone());
+        self.events.send(FolderEvent::View(found));
     }
 
     fn list_again(&mut self) -> Result<(), &'static str> {

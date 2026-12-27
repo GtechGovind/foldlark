@@ -249,6 +249,8 @@ impl MainWindow {
             view_as: view.view_as,
             order: view.order,
             group: view.group,
+            source: view.source,
+            content: view.content,
             hidden,
             details,
         })

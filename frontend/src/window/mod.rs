@@ -46,7 +46,7 @@ use gpui::{
 };
 
 pub use opening::{open, open_from_outside, select_from_outside, settings_changed, start_place, tell};
-pub use words::settings_problem;
+pub use words::{settings_problem, view_problem};
 
 use crate::{
     app::{self, Backend, Run},

@@ -122,6 +122,10 @@ pub const PAGE: Page = Page {
             title: "settings.layout",
             rows: &[
                 Setting {
+                    label: "settings.remember_views",
+                    control: Switch(|now| now.remember_views, |new, is_on| new.remember_views = is_on),
+                },
+                Setting {
                     label: "settings.open_as",
                     control: List(&[
                         Pick {

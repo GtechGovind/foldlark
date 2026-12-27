@@ -45,7 +45,7 @@ impl FolderView {
                     self.start_rename(row, window, cx);
                 }
             }
-            _ => return false,
+            _ => return self.view_action(action, cx),
         }
         self.selection_changed(cx);
         true

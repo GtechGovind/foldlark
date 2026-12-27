@@ -38,8 +38,12 @@ mod tests_settings;
 #[path = "../../tests/unit/files/show.rs"]
 mod tests_show;
 #[cfg(test)]
+#[path = "../../tests/unit/files/views.rs"]
+mod tests_views;
+#[cfg(test)]
 #[path = "../../tests/unit/files/work.rs"]
 mod tests_work;
+mod views;
 pub mod words;
 
 pub use cut::set_cut;
@@ -61,7 +65,7 @@ use crate::{
     app::{Backend, Command, Run},
     files::{
         draw::header::Columns, draw::pictures::Pictures, draw::states::State, filter::FilterBar, input::mouse::Pointer,
-        input::rename::Renaming, settings::Chosen, sizes::TEXT_LINE,
+        input::rename::Renaming, settings::Chosen, sizes::TEXT_LINE, views::Origin,
     },
     ui::theme::sizes,
 };
@@ -119,7 +123,7 @@ pub struct FolderView {
     seen: Settings,
     /// One of two folders side by side. It leaves out the column names and the type.
     is_split: bool,
-    /// Saves the size of the icons when zooming has come to rest.
+    /// Saves the size of the icons and the columns when they have come to rest.
     saver: Option<Task<()>>,
     columns: Columns,
     clock_offset: i64,
@@ -128,6 +132,8 @@ pub struct FolderView {
     filter: Option<FilterBar>,
     renaming: Option<Renaming>,
     pointer: Pointer,
+    /// Where the view of the open folder comes from.
+    origin: Origin,
     _release: Subscription,
 }
 
@@ -177,7 +183,11 @@ impl FolderView {
             filter: None,
             renaming: None,
             pointer: Pointer::default(),
-            _release: cx.on_release(|this, cx| this.pictures.clear(None, cx)),
+            origin: Origin::default(),
+            _release: cx.on_release(|this, cx| {
+                this.save_now(cx);
+                this.pictures.clear(None, cx);
+            }),
         };
         view.load(window, cx);
         view
@@ -185,6 +195,7 @@ impl FolderView {
 
     /// Shows `visit.place`, then puts back its scroll and selection.
     pub fn open(&mut self, visit: &Visit, window: &mut Window, cx: &mut Context<Self>) {
+        self.save_now(cx);
         self.place = visit.place.clone();
         self.restore = Some((visit.scroll, visit.selection.clone()));
         self.awaited = None;
@@ -240,6 +251,7 @@ impl FolderView {
     fn look_again(&mut self, cx: &mut Context<Self>) {
         self.look_changed = true;
         self.rises = false;
+        self.origin.has_asked |= self.origin.source.is_none();
         if let Some(folder) = &self.folder {
             folder.look(self.look.clone());
         } else if self.not_watched && self.state == State::Ready {

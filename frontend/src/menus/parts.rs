@@ -14,6 +14,7 @@ use super::{
     Shown,
     items::{properties, terminals},
     rows::{Choice, Menu, Row},
+    views::rule_row,
 };
 use crate::app::Command;
 
@@ -27,7 +28,7 @@ pub enum Dropped {
     Move,
 }
 
-pub fn sort_menu(shown: Shown) -> Menu {
+pub fn sort_menu(shown: &Shown) -> Menu {
     let now = shown.order.by;
     let by = |by, id, icon, label| match by == now {
         // Choosing the same column again would turn the order around.
@@ -57,7 +58,7 @@ pub fn sort_menu(shown: Shown) -> Menu {
 }
 
 /// Choosing the one that is on again ends it.
-fn group_menu(shown: Shown) -> Menu {
+fn group_menu(shown: &Shown) -> Menu {
     let by = |by, id, icon, label| act(id, icon, label).checked(shown.group == Some(by));
     let fold = Row {
         blocked: shown.group.is_none().then_some(""),
@@ -74,7 +75,7 @@ fn group_menu(shown: Shown) -> Menu {
     ])
 }
 
-pub fn view_menu(shown: Shown) -> Menu {
+pub fn view_menu(shown: &Shown) -> Menu {
     Menu::new(vec![
         vec![
             act(ActionId::ViewDetails, "list", "menus.view.list").checked(shown.view_as == ViewAs::Rows),
@@ -86,11 +87,12 @@ pub fn view_menu(shown: Shown) -> Menu {
             act(ActionId::SmallerIcons, "zoom-out", "menus.view.smaller"),
         ],
         vec![act(ActionId::ShowDetails, "panel", "menus.view.details").checked(shown.details)],
+        vec![rule_row(shown)],
     ])
 }
 
 /// How a folder is sorted, grouped and shown, for a button above the files.
-pub fn arrange_menu(shown: Shown) -> Menu {
+pub fn arrange_menu(shown: &Shown) -> Menu {
     let mut menu = sort_menu(shown);
     menu.groups.push(vec![Row::sub("grid", "menus.view", view_menu(shown))]);
     menu
@@ -165,6 +167,6 @@ fn going(folder: &ItemPath) -> Vec<Row> {
 }
 
 /// An action that is possible in every folder.
-fn act(id: ActionId, icon: &'static str, label: &'static str) -> Row {
+pub fn act(id: ActionId, icon: &'static str, label: &'static str) -> Row {
     Row::action(id, icon, label, &Situation { in_folder: true, ..Situation::default() })
 }

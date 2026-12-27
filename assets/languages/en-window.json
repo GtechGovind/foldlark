@@ -93,6 +93,8 @@
   "window.settings.read_only": "The settings file is read-only, so changes are not kept.",
   "window.settings.disk_full": "The disk is full, so the settings could not be saved.",
   "window.settings.failed": "The settings could not be read or saved.",
+  "window.view.disk_full": "The disk is full, so this view is not remembered.",
+  "window.view.failed": "This view could not be remembered.",
   "window.not_opened.missing": "It is no longer there. It may have been moved or deleted.",
   "window.not_opened.denied": "Windows does not let you open this.",
   "window.not_opened.no_app": "No app on this PC can open this.",

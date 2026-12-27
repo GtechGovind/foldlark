@@ -68,6 +68,7 @@
   "settings.group_name": "First letter",
   "settings.folders_first": "Folders first",
   "settings.layout": "Layout",
+  "settings.remember_views": "Remember the view of each folder",
   "settings.open_as": "New folders open as",
   "settings.as_list": "List",
   "settings.as_names": "Only names",
