@@ -107,7 +107,7 @@ pub fn allow_mica(allowed: bool, cx: &mut App) {
 fn solid(blur: Blur, see_through: u16) -> f32 {
     let most = match blur {
         Blur::Off => 0,
-        Blur::Low => 10,
+        Blur::Low => 4,
         Blur::Medium | Blur::High => 60,
     };
     1. - f32::from(see_through.min(most)) / 100.
