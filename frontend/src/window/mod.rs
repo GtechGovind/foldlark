@@ -4,6 +4,7 @@
 mod actions;
 mod address_bar;
 mod details;
+mod details_panel;
 mod going;
 mod opening;
 mod outside;
@@ -279,7 +280,12 @@ impl Render for MainWindow {
                     .flex_1()
                     .min_h_0()
                     .flex()
-                    .child(self.sidebar(cx))
+                    // In a small window only its icons fit.
+                    .child(if f32::from(window.viewport_size().width) < 900. {
+                        div().pt(px(6.)).pb(px(12.)).px(px(10.)).child(self.rail(cx))
+                    } else {
+                        div().pt(px(6.)).pb(px(14.)).px(px(12.)).child(self.sidebar(None, cx))
+                    })
                     .child(
                         div()
                             .flex_1()
