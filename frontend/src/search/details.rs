@@ -16,7 +16,7 @@ use super::{
 };
 use crate::{
     app::Command,
-    home::words::color,
+    files::file_icon,
     ui::{
         controls::pressable,
         icons::{self, icon},
@@ -136,7 +136,7 @@ impl Palette {
                 _ => line("grid", colors.muted),
             },
             Choice::File(found) if found.item.kind == ItemKind::Folder => icons::folder(size, cx).into_any_element(),
-            Choice::File(found) => icons::file(color(&found.path, &colors), size, cx).into_any_element(),
+            Choice::File(found) => file_icon(&found.path, size.into(), cx),
         }
     }
 }

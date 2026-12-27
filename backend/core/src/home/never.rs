@@ -79,9 +79,11 @@ impl Blocked {
         blocked
     }
 
-    /// `key` comes from [`path_key`].
+    /// `key` comes from [`path_key`]. Names that start with a dot belong to programs: nobody works on them,
+    /// and the picture on Home could show a secret.
     pub(super) fn has_item(&self, key: &str, kind: ItemKind) -> bool {
-        self.items.contains(key)
+        key.contains(r"\.")
+            || self.items.contains(key)
             || self.folders.iter().any(|folder| key == folder || is_below(key, folder))
             || (kind == ItemKind::File && !self.file_types.is_empty() && self.file_types.contains(ending(key)))
     }

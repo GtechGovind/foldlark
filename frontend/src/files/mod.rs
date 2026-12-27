@@ -40,6 +40,7 @@ mod tests_work;
 pub mod words;
 
 pub use cut::set_cut;
+pub use draw::icons::{file_icon, kind_icon};
 pub use facts::{FolderFacts, ShownAs};
 
 use backend_core::{

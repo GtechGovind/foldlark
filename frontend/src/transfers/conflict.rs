@@ -27,6 +27,7 @@ use super::{
 };
 use crate::{
     app::Backend,
+    files::file_icon,
     preview::to_image,
     ui::{
         controls::{component_icon, pressable, quiet, text_button},
@@ -237,7 +238,7 @@ fn side(
             img(picture.clone()).size_full().rounded(px(9.)).object_fit(ObjectFit::Cover).into_any_element()
         }
         None if stamp.kind == ItemKind::Folder => icons::folder(px(64.), cx).into_any_element(),
-        None => icons::file(colors.document, px(64.), cx).into_any_element(),
+        None => file_icon(&asked.conflict.to, 64., cx),
     };
     let path = if at == 0 { &asked.conflict.from } else { &asked.conflict.to };
     let size = if stamp.kind == ItemKind::Folder { t("transfers.folder").into() } else { size(stamp.size) };

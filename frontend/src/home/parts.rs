@@ -12,10 +12,10 @@ use gpui_component::ElementExt;
 use super::{
     AppCard, CARD_CORNERS, DriveRow, HomeView, Item,
     menu::{Target, opens_menu},
-    words,
 };
 use crate::{
     app::Command,
+    files::file_icon,
     preview::Cover,
     ui::{
         controls::{pressable, quiet},
@@ -129,7 +129,7 @@ pub(super) fn draw_row(item: &Rc<Item>, place: usize, cx: &Context<HomeView>) ->
     let (path, kind) = (item.path.clone(), item.kind);
     let sign = match kind {
         ItemKind::Folder => icons::folder(px(30.), cx).into_any_element(),
-        ItemKind::File => icons::file(words::color(&item.path, &colors), px(30.), cx).into_any_element(),
+        ItemKind::File => file_icon(&item.path, 30., cx),
     };
     let label = format!("{}, {}, {}, {}", item.name, item.reason, item.place, item.when);
     let muted = |text: &SharedString| div().text_color(colors.muted).child(text.clone());

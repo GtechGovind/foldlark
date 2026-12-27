@@ -7,14 +7,11 @@ use backend_core::{
     items::{ItemPath, day_of},
 };
 use backend_engine::home::{Drive, DriveKind, DriveState};
-use gpui::{Rgba, SharedString};
+use gpui::SharedString;
 
 use crate::{
     files::words::date,
-    ui::{
-        text::{size, t, t_with},
-        theme::Colors,
-    },
+    ui::text::{size, t, t_with},
 };
 
 /// The one plain reason under a suggestion.
@@ -126,23 +123,6 @@ pub fn drive(drive: &Drive) -> (SharedString, SharedString) {
         DriveState::NotAnswering => t("home.drive.silent").into(),
     };
     (format!("{own_name} ({})", letter.trim_end_matches('\\')).into(), state)
-}
-
-/// The colour of a file's sheet, by its ending.
-pub fn color(path: &Path, colors: &Colors) -> Rgba {
-    let ending = path.extension().unwrap_or_default().to_string_lossy().to_lowercase();
-    match ending.as_str() {
-        "jpg" | "jpeg" | "png" | "gif" | "webp" | "bmp" | "heic" | "tif" | "tiff" | "svg" | "psd" | "ico" => {
-            colors.image
-        }
-        "mp4" | "mkv" | "mov" | "avi" | "webm" | "wmv" | "mp3" | "wav" | "flac" | "m4a" | "ogg" => colors.video,
-        "xls" | "xlsx" | "xlsm" | "csv" | "ods" => colors.sheet,
-        "pdf" => colors.pdf,
-        "zip" | "7z" | "rar" | "tar" | "gz" | "iso" => colors.archive,
-        "rs" | "py" | "js" | "ts" | "tsx" | "jsx" | "c" | "h" | "cpp" | "cs" | "java" | "go" | "html" | "css"
-        | "json" | "toml" | "yaml" | "yml" | "xml" | "sql" | "sh" | "ps1" | "bat" => colors.code,
-        _ => colors.document,
-    }
 }
 
 #[cfg(test)]

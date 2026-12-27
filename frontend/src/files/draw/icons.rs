@@ -1,5 +1,7 @@
 //! What an item looks like: the icon of its kind, its Windows icon, or a picture of what is inside.
 
+use std::path::Path;
+
 use gpui::{
     AnyElement, App, Context, IntoElement, ObjectFit, ParentElement, Rgba, Styled, StyledImage, Window, div, img, px,
 };
@@ -107,6 +109,12 @@ impl FolderView {
     fn cloud(&self, size: f32, frame: &Frame) -> impl IntoElement + use<> {
         icon("cloud", px(size)).absolute().bottom_0().right_0().text_color(frame.colors.muted)
     }
+}
+
+/// Our own icon for the file at `path`, by its ending. Every screen shows the same one.
+pub fn file_icon(path: &Path, size: f32, cx: &App) -> AnyElement {
+    let ending = path.extension().unwrap_or_default().to_string_lossy();
+    kind_icon(Kind::of_ending(&ending), size, cx)
 }
 
 /// Our own icon for this kind of item.

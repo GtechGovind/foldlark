@@ -11,7 +11,7 @@ use gpui::{
 use super::{draw, to_image};
 use crate::{
     app::Backend,
-    home::words::color,
+    files::file_icon,
     ui::{
         icons,
         motion::waiting,
@@ -160,9 +160,7 @@ impl Render for Cover {
                 .into_any_element(),
             Inside::Icon => {
                 let icon = match &self.of {
-                    Some((path, ItemKind::File, _)) => {
-                        icons::file(color(path, &colors), px(ICON), cx).into_any_element()
-                    }
+                    Some((path, ItemKind::File, _)) => file_icon(path, ICON, cx),
                     _ => icons::folder(px(ICON), cx).into_any_element(),
                 };
                 full.flex().items_center().justify_center().child(icon).into_any_element()

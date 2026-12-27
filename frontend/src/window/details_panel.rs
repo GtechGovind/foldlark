@@ -18,7 +18,10 @@ use super::{
 };
 use crate::{
     app::Backend,
-    files::words::{Kind, size_of, type_of},
+    files::{
+        kind_icon,
+        words::{Kind, size_of, type_of},
+    },
     ui::{
         controls::pressable,
         icons, motion,
@@ -119,7 +122,7 @@ impl MainWindow {
                 return frame.child(icons::folder(px(76.), cx)).into_any_element();
             }
             Inside::Closed => {
-                let sign = icons::file(kind.color(&colors), px(76.), cx);
+                let sign = kind_icon(kind, 76., cx);
                 return if is_page { paper(frame) } else { frame }.child(sign).into_any_element();
             }
             Inside::Image(image) => {
