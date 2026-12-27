@@ -3,9 +3,10 @@
 use std::rc::Rc;
 
 use backend_core::{
-    actions::ActionId,
+    actions::{ActionId, own::OwnCommand},
     items::{ItemPath, PathStyle},
     navigation::Place,
+    operations::pictures::PictureChange,
 };
 use gpui::{App, Pixels, Point, Window};
 
@@ -43,6 +44,8 @@ pub enum Command {
     OpenSettingsPage(&'static str),
     /// Change files. The transfers screen asks what must be asked, then does it.
     Work(FileWork),
+    /// Runs a command that the user added, on what is selected.
+    RunOwn(OwnCommand),
     Pin(ItemPath),
     Unpin(ItemPath),
     /// The right-click menu for what is selected in the active pane.
@@ -88,6 +91,12 @@ pub enum FileWork {
         inside: ItemPath,
         name: String,
         content: Vec<u8>,
+    },
+    /// New pictures beside the old ones, or in their place.
+    Pictures {
+        items: Vec<ItemPath>,
+        change: PictureChange,
+        replace: bool,
     },
     /// To the Recycle Bin, or for good when `forever`.
     Delete {

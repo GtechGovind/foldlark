@@ -16,6 +16,7 @@ mod kill_tests;
 mod log_tests;
 mod look;
 mod new_names;
+mod pictures;
 mod rename_many;
 mod save;
 mod settle;
@@ -58,6 +59,7 @@ use backend_core::{
         conflicts::{Answer, Conflict},
         danger::Danger,
         journal::{HistoryEntry, OperationId},
+        pictures::PictureChange,
         rename_many::NewName,
         undo::UndoProblem,
     },
@@ -117,6 +119,12 @@ pub enum Task {
         inside: ItemPath,
         name: String,
         content: Vec<u8>,
+    },
+    /// New files beside the old ones, or in their place. The old ones go to the Recycle Bin then.
+    Pictures {
+        items: Vec<ItemPath>,
+        change: PictureChange,
+        replace: bool,
     },
     Delete {
         items: Vec<ItemPath>,

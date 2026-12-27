@@ -3,7 +3,7 @@
 use gpui::Entity;
 
 use super::*;
-use crate::tools::Checksums;
+use crate::tools::{Checksums, OwnCommands, Pictures};
 
 impl MainWindow {
     pub(crate) fn batch_rename(&self) -> Option<Entity<BatchRename>> {
@@ -12,6 +12,14 @@ impl MainWindow {
 
     pub(crate) fn checksums(&self) -> Option<Entity<Checksums>> {
         self.tool().and_then(|tool| if let Tool::Checksums(page) = tool { Some(page.clone()) } else { None })
+    }
+
+    pub(crate) fn pictures(&self) -> Option<Entity<Pictures>> {
+        self.tool().and_then(|tool| if let Tool::Pictures(page) = tool { Some(page.clone()) } else { None })
+    }
+
+    pub(crate) fn own_commands(&self) -> Option<Entity<OwnCommands>> {
+        self.tool().and_then(|tool| if let Tool::OwnCommands(page) = tool { Some(page.clone()) } else { None })
     }
 
     pub(crate) fn can_undo(&self, cx: &Context<Self>) -> bool {

@@ -6,6 +6,7 @@
 //! and filtering never move an item, and the selection stays on the same files.
 
 mod basket;
+mod export;
 mod filter;
 mod groups;
 mod jump;
@@ -20,6 +21,7 @@ mod sort;
 mod speed;
 
 pub use basket::{Basket, Held};
+pub use export::{Heads, ListForm, ListRow, write_items};
 pub use filter::{Filter, FilterError, Filtered, Show};
 pub use groups::{Age, Group, Today, calendar, day_of, group_items, groups};
 pub use jump::Jump;

@@ -11,6 +11,7 @@ pub mod home;
 mod index;
 pub mod media;
 pub mod operations;
+mod own;
 mod path_text;
 mod running;
 pub mod search;

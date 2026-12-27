@@ -16,7 +16,7 @@ use windows::{
 };
 
 /// Bigger pictures are refused. Some codecs unpack the whole picture, here at most 1 GB.
-const MAX_SOURCE_PIXELS: u64 = 250_000_000;
+pub(super) const MAX_SOURCE_PIXELS: u64 = 250_000_000;
 /// The longest side we return, which keeps the result under 256 MB.
 const MAX_SIDE: u32 = 8192;
 /// Windows knows HEIC and AVIF, but the video codec inside them is a separate install.
@@ -46,7 +46,7 @@ pub fn load_picture(path: &Path, longest: u32, stopped: &dyn Fn() -> bool) -> Re
 }
 
 /// Windows can always open some kinds, so an unknown content there means a broken file.
-fn builtin_is_damaged(path: &Path, error: MediaError) -> MediaError {
+pub(super) fn builtin_is_damaged(path: &Path, error: MediaError) -> MediaError {
     if error == MediaError::NoCodec && has_built_in_codec(path) { MediaError::Damaged } else { error }
 }
 
@@ -131,7 +131,7 @@ fn decode(file: &File, longest: u32, stopped: &dyn Fn() -> bool) -> Result<Pixel
 }
 
 /// What Windows says about a file while reading it. Anything unexpected means the file is broken.
-fn picture_error(error: windows::core::Error) -> MediaError {
+pub(super) fn picture_error(error: windows::core::Error) -> MediaError {
     match error.code() {
         // Windows Server names codecs that it does not have, and they fail to start.
         WINCODEC_ERR_COMPONENTNOTFOUND | WINCODEC_ERR_COMPONENTINITIALIZEFAILURE | VIDEO_CODEC_NOT_FOUND => {
@@ -144,7 +144,7 @@ fn picture_error(error: windows::core::Error) -> MediaError {
 }
 
 /// How the camera was held: 1 to 8 as cameras write it, 1 when nothing is written.
-fn orientation(frame: &IWICBitmapFrameDecode) -> u16 {
+pub(super) fn orientation(frame: &IWICBitmapFrameDecode) -> u16 {
     let mut value = PROPVARIANT::default();
     // SAFETY: `value` is a valid empty value for Windows to fill, and it frees itself.
     let found = unsafe {
@@ -201,7 +201,7 @@ fn read(
 
 /// # Safety
 /// `source` must be a finished source of 4 bytes per pixel.
-unsafe fn copy(source: &IWICBitmapSource, stopped: &dyn Fn() -> bool) -> Result<Pixels, MediaError> {
+pub(super) unsafe fn copy(source: &IWICBitmapSource, stopped: &dyn Fn() -> bool) -> Result<Pixels, MediaError> {
     let (width, height) = size_of(source)?;
     let stride = width * 4;
     let mut rgba = vec![0; stride as usize * height as usize];
@@ -216,7 +216,7 @@ unsafe fn copy(source: &IWICBitmapSource, stopped: &dyn Fn() -> bool) -> Result<
     Ok(Pixels { width, height, rgba })
 }
 
-fn size_of(source: &IWICBitmapSource) -> Result<(u32, u32), MediaError> {
+pub(super) fn size_of(source: &IWICBitmapSource) -> Result<(u32, u32), MediaError> {
     let (mut width, mut height) = (0, 0);
     // SAFETY: both pointers are to locals.
     unsafe { source.GetSize(&mut width, &mut height) }.map_err(picture_error)?;
@@ -224,7 +224,7 @@ fn size_of(source: &IWICBitmapSource) -> Result<(u32, u32), MediaError> {
 }
 
 /// The size that fits in `longest` with the same shape. Never bigger than the original.
-fn fit(width: u32, height: u32, longest: u32) -> (u32, u32) {
+pub(super) fn fit(width: u32, height: u32, longest: u32) -> (u32, u32) {
     let side = width.max(height);
     let longest = longest.clamp(1, MAX_SIDE);
     if side <= longest {
@@ -237,7 +237,7 @@ fn fit(width: u32, height: u32, longest: u32) -> (u32, u32) {
     (scale(width), scale(height))
 }
 
-fn transform(orientation: u16) -> WICBitmapTransformOptions {
+pub(super) fn transform(orientation: u16) -> WICBitmapTransformOptions {
     let (turn, mirror) = match orientation {
         2 => (WICBitmapTransformRotate0, true),
         3 => (WICBitmapTransformRotate180, false),

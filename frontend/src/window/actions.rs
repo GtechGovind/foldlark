@@ -56,6 +56,7 @@ impl MainWindow {
             }
             Command::OpenSettingsPage(address) => cx.open_url(address),
             Command::Work(work) => self.work(work, window, cx),
+            Command::RunOwn(command) => self.run_own(command, window, cx),
             Command::Pin(item) => self.pin(&item, window, cx),
             Command::Unpin(item) => self.unpin(&item, window, cx),
             Command::ShowMenu(position) => self.show_menu(position, window, cx),
@@ -87,6 +88,7 @@ impl MainWindow {
             return job.failed("tool_open");
         }
         if self.file_action(id, window, cx)
+            || self.many_action(id, window, cx)
             || self.folder_action(id, window, cx)
             || self.active_pane().is_none_or(|pane| pane.shown_folder().is_none())
         {

@@ -25,13 +25,7 @@ impl Worker<'_> {
         }
         let step = Step::New { path: path.clone(), kind: ItemKind::File };
         let Some(ids) = self.plan(std::slice::from_ref(&step)) else { return };
-        let written = OpenOptions::new().write(true).create_new(true).open(&path).and_then(|mut file| {
-            file.write_all(content).inspect_err(|_| {
-                // Half a file is worse than none, and nobody else can have put anything into it.
-                let _ = fs::remove_file(&path);
-            })
-        });
-        match written {
+        match write_new(&path, content) {
             Ok(()) => {
                 self.mark(ids[0], &step, None);
                 self.summary.done = 1;
@@ -39,10 +33,21 @@ impl Worker<'_> {
             }
             Err(error) => {
                 self.forget(&ids);
-                self.fail(&path, None, OperationError::from(error).code());
+                self.fail(&path, None, error.code());
             }
         }
     }
+}
+
+/// Writes a file that must not be there yet, all of it or nothing.
+pub fn write_new(path: &Path, content: &[u8]) -> Result<(), OperationError> {
+    let mut file = OpenOptions::new().write(true).create_new(true).open(path)?;
+    file.write_all(content).map_err(|error| {
+        drop(file);
+        // Half a file is worse than none, and nobody else can have put anything into it.
+        let _ = fs::remove_file(path);
+        error.into()
+    })
 }
 
 #[cfg(test)]

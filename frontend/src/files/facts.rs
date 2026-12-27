@@ -21,6 +21,15 @@ impl FolderView {
         self.selection.selected(&self.rows.visible).filter_map(item).collect()
     }
 
+    /// The selected items, or all that are shown when nothing is selected. In the order shown.
+    pub fn listed(&self) -> Vec<(ItemPath, Item)> {
+        let item = |at: usize| Some((self.path(at)?, self.rows.items[at].clone()));
+        match self.selection.count() {
+            0 => self.rows.visible.iter().copied().filter_map(item).collect(),
+            _ => self.selection.selected(&self.rows.visible).filter_map(item).collect(),
+        }
+    }
+
     /// What the buttons above the files show as chosen.
     pub fn view(&self) -> ShownAs {
         ShownAs { icons: self.icons.is_some(), order: self.look.order, is_grouped: self.look.is_grouped }

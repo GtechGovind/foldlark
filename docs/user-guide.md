@@ -175,6 +175,21 @@ checksum from elsewhere to see at once whether a file matches. **Save the list**
 beside them, which other programs can read too. Choose "Checksums" on such a list to check its files. A file that
 changes while it is read gets no checksum, and the page says so.
 
+**Change pictures.** "Change pictures" in the right-click menu makes the selected pictures smaller, turns them, saves
+them as JPEG, PNG or TIFF, or removes the place, the camera and other details. The new pictures lie beside the old
+ones. With **Replace the originals** the old ones go to the Recycle Bin, and on a drive without one nothing is
+replaced. Another file type keeps only the date, camera, title, author, copyright and keywords. Animations and scans
+with several pages are left as they are.
+
+**Your commands.** "Your commands" in the right-click menu starts programs of your choice, and Ctrl K finds them too.
+"Edit commands" opens the page to add them: a name, a program and its arguments. `{items}` stands for all selected
+items, `{item}` starts the program once for each of them, and `{folder}` is the open folder. Put quotation marks around
+an argument with spaces. File names are always handed over whole. Programs such as `cmd`, which would read a name as a
+command, get none: write a script file and start that.
+
+**List of files.** The right-click menu saves the names, sizes and dates of the selected files, or of all that are
+shown, as text, CSV or JSON in the open folder, or prints them.
+
 **Cut and copy** use the Windows clipboard, so files can be pasted into other programs and from them. Cut files look
 paler until they are pasted.
 

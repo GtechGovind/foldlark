@@ -8,6 +8,7 @@ mod details_panel;
 mod gestures;
 mod going;
 mod head;
+mod many;
 mod opening;
 mod outside;
 mod pane;
@@ -207,6 +208,11 @@ impl MainWindow {
             Task::Rename { item, name } if ended.all_done => self.select_here(&item.with_file_name(name), false, cx),
             Task::Save { .. } if ended.all_done => {
                 self.tell("tools.saved", window, cx);
+                if let Some(made) = &ended.made {
+                    self.select_here(made, false, cx);
+                }
+            }
+            Task::Pictures { .. } => {
                 if let Some(made) = &ended.made {
                     self.select_here(made, false, cx);
                 }

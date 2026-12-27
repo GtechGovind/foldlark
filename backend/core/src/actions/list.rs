@@ -130,6 +130,12 @@ actions! {
     Paste             "action.paste"               Files ctrl("v"), [Clipboard, Folder];
     Rename            "action.rename"              Files key("f2"), [Selection, Folder];
     Checksums         "action.checksums"           Files None, [Selection, Folder];
+    ChangePictures    "action.change_pictures"     Files None, [Selection, Folder];
+    EditCommands      "action.edit_commands"       Window None, [];
+    SaveListAsText    "action.save_list_as_text"   Window None, [Folder];
+    SaveListAsCsv     "action.save_list_as_csv"    Window None, [Folder];
+    SaveListAsJson    "action.save_list_as_json"   Window None, [Folder];
+    PrintList         "action.print_list"          Window None, [Folder];
     Delete            "action.delete"              Files key("delete"), [Selection, Folder];
     DeleteForever     "action.delete_forever"      Files shift("delete"), [Selection];
     ShowProperties    "action.show_properties"     Files alt("enter"), [Folder];

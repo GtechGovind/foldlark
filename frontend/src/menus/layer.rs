@@ -14,6 +14,7 @@ use super::{
     items::{Apps, Kind, apps_menu, menu},
     keys,
     open::{Beside, Open},
+    own::add_rows,
     place,
     rows::Menu,
     work::carry_out,
@@ -64,6 +65,16 @@ pub fn with(
     }
 }
 
+/// The menu with what the settings add to it.
+fn whole(request: &Request, kind: Option<&Kind>, cx: &App) -> Menu {
+    let mut menu = menu(&request.items, &request.place, &request.now, request.shown, kind);
+    if matches!(request.place, Place::Folder(_)) {
+        let own = Backend::engine(cx).settings.read(|settings| settings.own_commands.clone());
+        add_rows(&mut menu, &request.items, &request.now, &own);
+    }
+    menu
+}
+
 impl MenuLayer {
     /// Opens the menu, at the latest after [`PATIENCE`].
     pub fn show(&mut self, request: Request, window: &mut Window, cx: &mut Context<Self>) {
@@ -74,7 +85,7 @@ impl MenuLayer {
         // When no thread can start, the menu opens with what is known.
         let offers = one.and_then(|item| Some((Backend::engine(cx).shell.offers(item.clone()).ok()?, item)));
         let Some((offers, item)) = offers else {
-            let menu = menu(&request.items, &request.place, &request.now, request.shown, None);
+            let menu = whole(&request, None, cx);
             return self.open(menu, request.position, request.run, window, cx);
         };
         self.show_one(request, item, offers, window, cx);
@@ -97,7 +108,7 @@ impl MenuLayer {
                 _ => None,
             };
             let opened = layer.update_in(cx, |layer, window, cx| {
-                let mut menu = menu(&request.items, &request.place, &request.now, request.shown, kind.as_ref());
+                let mut menu = whole(&request, kind.as_ref(), cx);
                 menu.set_apps(apps_menu(Apps::Looking, &item));
                 layer.place(menu, request.position, request.run, window, cx);
             });

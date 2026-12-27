@@ -26,6 +26,9 @@ pub fn retry(task: &Task, failures: &[Failure]) -> Option<Task> {
             let items: Vec<_> = again.filter_map(new_name).collect();
             (!items.is_empty()).then_some(Task::RenameMany(items))
         }
+        Task::Pictures { change, replace, .. } => {
+            Some(Task::Pictures { items: paths()?, change: *change, replace: *replace })
+        }
         Task::Delete { forever, .. } => Some(Task::Delete { items: paths()?, forever: *forever, ask: false }),
         Task::Restore(_) => Some(Task::Restore(paths()?)),
         other => Some(other.clone()),

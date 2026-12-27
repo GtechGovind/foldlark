@@ -13,6 +13,7 @@ pub mod journal_many;
 mod journal_tests;
 pub mod names;
 mod paths;
+pub mod pictures;
 pub mod rename_many;
 pub mod rename_rules;
 mod rows;

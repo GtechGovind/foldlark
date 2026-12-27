@@ -5,6 +5,14 @@ mod checksums_draw;
 #[cfg(test)]
 #[path = "../../tests/unit/tools/checksums.rs"]
 mod checksums_tests;
+mod own_commands;
+#[cfg(test)]
+#[path = "../../tests/unit/tools/own_commands.rs"]
+mod own_commands_tests;
+mod pictures;
+#[cfg(test)]
+#[path = "../../tests/unit/tools/pictures.rs"]
+mod pictures_tests;
 mod presets;
 mod rename;
 mod rename_cards;
@@ -22,6 +30,8 @@ use gpui::{
 use gpui_component::input::Input;
 
 pub use checksums::Checksums;
+pub use own_commands::OwnCommands;
+pub use pictures::Pictures;
 pub use rename::BatchRename;
 
 use crate::ui::{controls::quiet, text::t, theme::colors};
@@ -31,6 +41,8 @@ use crate::ui::{controls::quiet, text::t, theme::colors};
 pub enum Tool {
     Rename(Entity<BatchRename>),
     Checksums(Entity<Checksums>),
+    Pictures(Entity<Pictures>),
+    OwnCommands(Entity<OwnCommands>),
 }
 
 impl Tool {
@@ -39,6 +51,8 @@ impl Tool {
         match self {
             Self::Rename(page) => page.update(cx, |page, cx| page.focus(window, cx)),
             Self::Checksums(page) => page.update(cx, |page, cx| page.focus(window, cx)),
+            Self::Pictures(page) => page.update(cx, |page, cx| page.focus(window, cx)),
+            Self::OwnCommands(page) => page.update(cx, |page, cx| page.focus(window, cx)),
         }
     }
 
@@ -46,6 +60,8 @@ impl Tool {
         match self {
             Self::Rename(page) => page.clone().into_any_element(),
             Self::Checksums(page) => page.clone().into_any_element(),
+            Self::Pictures(page) => page.clone().into_any_element(),
+            Self::OwnCommands(page) => page.clone().into_any_element(),
         }
     }
 }
