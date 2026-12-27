@@ -186,9 +186,10 @@ impl MainWindow {
     fn work_ended(&mut self, _: &Entity<Transfers>, ended: &Ended, window: &mut Window, cx: &mut Context<Self>) {
         match &ended.task {
             // Ready to type a better name.
-            Task::New { .. } => {
+            Task::New { .. } | Task::NewFrom { .. } | Task::Admin(_) => {
                 if let Some(made) = &ended.made {
-                    self.select_here(made, true, cx);
+                    // Another name would need admin rights again.
+                    self.select_here(made, !matches!(ended.task, Task::Admin(_)), cx);
                 }
             }
             Task::Rename { item, name } if ended.all_done => self.select_here(&item.with_file_name(name), false, cx),

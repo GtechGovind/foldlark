@@ -2,23 +2,30 @@
 
 use std::rc::Rc;
 
-use backend_engine::operations::{Failure, Job, Progress, Question, Summary, Task, delete_for_good, retry};
+use backend_engine::operations::{Failure, Job, Progress, Question, Summary, Task, as_admin, delete_for_good, retry};
 use gpui_component::dialog::DialogId;
 
 use super::conflict::Asked;
 
 /// Trying again would end the same way.
-const HOPELESS: [&str; 10] = [
+const HOPELESS: [&str; 17] = [
     "bad_name",
     "deleted_for_good",
     "empty_name",
     "ends_with_dot_or_space",
     "file_too_large",
     "forbidden_character",
+    "has_links",
+    "has_other_names",
     "into_itself",
     "missing",
     "name_too_long",
+    "not_local",
+    "plugin_missing",
+    "plugin_other_version",
     "reserved_name",
+    "too_many",
+    "windows_folder",
 ];
 
 /// One job, and afterwards what went wrong with it.
@@ -39,9 +46,11 @@ pub struct Work {
     pub dialog: Option<DialogId>,
     pub failures: Vec<Failure>,
     pub summary: Summary,
-    /// What the buttons do after it ended: try again, and delete what the Recycle Bin refused.
+    /// What the buttons do after it ended: try again, delete what the Recycle Bin refused, and do with admin
+    /// rights what Windows refused.
     pub again: Option<Rc<Task>>,
     pub for_good: Option<Rc<Task>>,
+    pub as_admin: Option<Rc<Task>>,
     /// Dropping them stops the job.
     pub _readers: [gpui::Task<()>; 2],
 }
@@ -68,6 +77,7 @@ impl Work {
         }
         .map(Rc::new);
         self.for_good = delete_for_good(&self.failures).map(Rc::new);
+        self.as_admin = as_admin(&self.task, &self.failures).map(Rc::new);
     }
 
     pub fn is_visible(&self) -> bool {

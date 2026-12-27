@@ -12,7 +12,7 @@ use backend_core::{
 };
 use backend_engine::operations::{Failure, Task};
 
-use super::Work;
+use super::{Work, admin};
 use crate::{
     files::words::date,
     ui::text::{number, size, t, t_with},
@@ -78,7 +78,7 @@ fn left(time: Duration) -> String {
 }
 
 /// One item by its name, more of them by their number.
-fn some(items: &[ItemPath]) -> String {
+pub fn some(items: &[ItemPath]) -> String {
     match items {
         [one] => name(one),
         many => t_with("transfers.items", many.len()),
@@ -99,7 +99,7 @@ pub fn task_title(task: &Task) -> String {
             fill(key, &[&what, &items.first().map(|(_, to)| folder(to)).unwrap_or_default()])
         }
         Task::Rename { item, .. } => t_with("transfers.task.rename", name(item)),
-        Task::New { name, .. } => t_with("transfers.task.new", name),
+        Task::New { name, .. } | Task::NewFrom { name, .. } => t_with("transfers.task.new", name),
         Task::Delete { items, forever: true, .. } => t_with("transfers.task.delete", some(items)),
         Task::Delete { items, forever: false, .. } => t_with("transfers.task.recycle", some(items)),
         // Files in the bin have names that mean nothing to people.
@@ -108,6 +108,7 @@ pub fn task_title(task: &Task) -> String {
         Task::EmptyRecycleBin(_) => t("transfers.task.empty_bin").into(),
         Task::Undo(_) => t("transfers.task.undo").into(),
         Task::Redo(_) => t("transfers.task.redo").into(),
+        Task::Admin(task) => admin::title(task),
     }
 }
 
@@ -117,10 +118,11 @@ pub fn task_icon(task: &Task) -> &'static str {
         Task::Copy { .. } | Task::Again { moving: false, .. } => "copy",
         Task::Move { .. } | Task::Again { moving: true, .. } => "move",
         Task::Rename { .. } => "edit",
-        Task::New { .. } => "plus",
+        Task::New { .. } | Task::NewFrom { .. } => "plus",
         Task::Delete { .. } | Task::EmptyRecycleBin(_) => "trash",
         Task::Restore(_) | Task::Undo(_) => "undo",
         Task::Redo(_) => "refresh",
+        Task::Admin(_) => "shield",
     }
 }
 
@@ -188,7 +190,9 @@ pub(super) fn detail(work: &Work) -> String {
     let end = &work.summary;
     let mut lines = Vec::new();
     if end.cancelled {
-        lines.push(t_with("transfers.end.cancelled", end.done));
+        // Undo does not know what was done with admin rights.
+        let key = if matches!(work.task, Task::Admin(_)) { "transfers.end.stopped" } else { "transfers.end.cancelled" };
+        lines.push(t_with(key, end.done));
     }
     lines.extend(end.problem.map(|code| error(code).to_string()));
     let counts = [
@@ -207,7 +211,7 @@ pub fn failure(failure: &Failure) -> String {
     fill("transfers.failure", &[&name(path), &error(failure.code)])
 }
 
-const ERRORS: [&str; 29] = [
+const ERRORS: [&str; 39] = [
     "transfers.error.access_denied",
     "transfers.error.already_exists",
     "transfers.error.bad_name",
@@ -224,6 +228,8 @@ const ERRORS: [&str; 29] = [
     "transfers.error.file_too_large",
     "transfers.error.folder_missing",
     "transfers.error.forbidden_character",
+    "transfers.error.has_links",
+    "transfers.error.has_other_names",
     "transfers.error.in_use",
     "transfers.error.into_itself",
     "transfers.error.kept_both",
@@ -232,11 +238,19 @@ const ERRORS: [&str; 29] = [
     "transfers.error.name_too_long",
     "transfers.error.no_recycle_bin",
     "transfers.error.not_found",
+    "transfers.error.not_local",
     "transfers.error.not_settled",
     "transfers.error.path_too_long",
+    "transfers.error.plugin_broken",
+    "transfers.error.plugin_missing",
+    "transfers.error.plugin_other_version",
+    "transfers.error.plugin_too_slow",
     "transfers.error.read_only_drive",
     "transfers.error.reserved_name",
+    "transfers.error.rights_left",
+    "transfers.error.too_many",
     "transfers.error.too_new",
+    "transfers.error.windows_folder",
 ];
 
 /// What a code of the engine means.

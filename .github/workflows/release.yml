@@ -44,7 +44,7 @@ jobs:
 
       # No cache here: what we give to people is built only from the tag and Cargo.lock.
       - run: rustup target add $env:TARGET
-      - run: cargo build --release --locked -p frontend --target $env:TARGET
+      - run: cargo build --release --locked -p frontend -p plugin-admin-helper --target $env:TARGET
 
       # Code signing, once the owner has chosen a way: sign target/<target>/release/foldlark.exe here.
 

@@ -20,7 +20,8 @@ Only the newest one.
 - A way for another user of the PC to reach your files through the app.
 - Private data in the logs. They must never hold names, paths or search words.
 
-The app never runs as administrator, sends nothing, and changes the registry only for the signed-in user.
+The app never runs as administrator. A small program does single jobs with admin rights, after our question and the one
+of Windows; [its README](plugins/admin-helper/README.md) says who could attack it. The app sends nothing, and changes the registry only for the signed-in user.
 
 ## Check what you downloaded
 

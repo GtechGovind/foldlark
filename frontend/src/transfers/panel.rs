@@ -245,12 +245,14 @@ impl Transfers {
         };
         let again = |task| button("transfers-retry", "transfers.retry", task).icon(component_icon("refresh"));
         let for_good = |task| button("transfers-for-good", "transfers.delete_for_good", task);
+        let as_admin = |task| button("transfers-as-admin", "transfers.as_admin", task).icon(component_icon("shield"));
         let answer = work.has_hidden_question().then(|| {
             text_button(("transfers-answer", id), t("transfers.answer"), true, cx)
                 .debug_selector(|| "transfers-answer".into())
                 .on_click(cx.listener(move |this, _, window, cx| this.show_conflict(id, window, cx)))
         });
-        let ways = work.again.iter().map(again).chain(work.for_good.iter().map(for_good));
+        let ways = work.again.iter().map(again);
+        let ways = ways.chain(work.for_good.iter().map(for_good)).chain(work.as_admin.iter().map(as_admin));
         answer.into_iter().chain(ways).collect()
     }
 

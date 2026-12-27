@@ -1,5 +1,6 @@
 //! Copies, moves, deletes and undo: questions, progress and history.
 
+mod admin;
 mod confirm;
 mod conflict;
 mod history;
@@ -143,6 +144,7 @@ impl Transfers {
             summary: Summary::default(),
             again: None,
             for_good: None,
+            as_admin: None,
             _readers: [gpui::Task::ready(()), gpui::Task::ready(())],
         };
         if let Some(job) = job {

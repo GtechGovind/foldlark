@@ -3,7 +3,8 @@
 Makes the files of a release: the installer and the zip.
 
 .DESCRIPTION
-Build the program first: cargo build --release --locked -p frontend
+Build the programs first: cargo build --release --locked -p frontend -p plugin-admin-helper
+The plugins are taken from the folder of the program.
 
 The installer needs Inno Setup 6 (https://jrsoftware.org/isinfo.php). GitHub's Windows machines have it. With
 -ZipOnly it is not needed. Nothing is installed or changed on this PC.
@@ -33,6 +34,8 @@ $null = New-Item -ItemType Directory $files
 
 # The same names as in backend/system/src/shell/program.rs.
 Copy-Item $Program "$files\Foldlark.exe"
+# Plugins keep their name, because the app looks for them beside itself.
+Copy-Item (Join-Path (Split-Path $Program) 'foldlark-admin-helper.exe') $files
 Copy-Item "$PSScriptRoot\give-back.cmd" "$files\Give folders back to File Explorer.cmd"
 Copy-Item "$root\LICENSE" "$files\LICENSE.txt"
 & "$root\tools\licences.ps1" -Out "$files\LICENCES OF OTHERS.txt" -Target $target

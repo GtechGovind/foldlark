@@ -31,6 +31,8 @@
   "menus.verb.play": "Play",
   "menus.verb.wallpaper": "Set as desktop background",
   "menus.verb.pin_to_home": "Pin in File Explorer",
+  "menus.verb.run_as_admin": "Run as administrator",
+  "menus.verb.run_as_user": "Run as another user",
   "menus.why.nothing_selected": "Nothing selected",
   "menus.why.not_one_selected": "Select just one",
   "menus.why.not_in_folder": "Only in a folder",
