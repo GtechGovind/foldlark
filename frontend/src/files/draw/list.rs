@@ -153,12 +153,12 @@ impl FolderView {
                 Some(Line::Items { rows, .. }) if self.is_sideways() => {
                     self.short_row(rows.start, &frame, window, cx).into_any_element()
                 }
-                Some(Line::Items { rows, .. }) if self.icons().is_none() => {
+                Some(Line::Items { rows, .. }) if !self.is_grid() => {
                     self.row(rows.start, &frame, window, cx).into_any_element()
                 }
                 // A row of icons hangs down over its other lines. The one at the top may hang from above.
                 Some(Line::Items { rows, above }) if above == 0 || at == top => {
-                    let tiles: Vec<_> = rows.map(|row| self.tile_of(row, &frame, window, cx)).collect();
+                    let tiles: Vec<_> = rows.map(|row| self.any_tile(row, &frame, window, cx)).collect();
                     let row = div()
                         .absolute()
                         .left_0()

@@ -10,7 +10,7 @@ use crate::files::{
     FolderView,
     draw::items::Frame,
     draw::pictures::Found,
-    sizes::ROW_ICON,
+    sizes::{ROW_ICON, Tile},
     words::{Kind, KindLook},
 };
 use crate::ui::{
@@ -64,13 +64,13 @@ impl FolderView {
     pub(in crate::files) fn tile_picture(
         &self,
         position: usize,
+        tile: &Tile,
         frame: &Frame,
         window: &Window,
         cx: &Context<Self>,
     ) -> AnyElement {
         let item = &self.rows.items[position];
         let kind = Kind::of(item);
-        let tile = self.tile(self.icon_size);
         let (width, height) = tile.thumbnail;
         let shows_inside = kind.is_picture() && self.chosen.thumbnails && !item.cloud_only;
         match self.found(position, window, cx) {

@@ -21,6 +21,8 @@ impl FolderView {
         match action {
             ActionId::ViewDetails => self.show_as(ViewAs::Rows, cx),
             ActionId::ViewIcons => self.show_as(ViewAs::Icons, cx),
+            ActionId::ViewTiles => self.show_as(ViewAs::Tiles, cx),
+            ActionId::ViewFlat => self.toggle_flat(cx),
             ActionId::ViewNames => self.show_as(ViewAs::Names, cx),
             ActionId::LargerIcons => self.zoom(ZOOM, cx),
             ActionId::SmallerIcons => self.zoom(1. / ZOOM, cx),
@@ -78,6 +80,8 @@ impl FolderView {
             if let Some(row) = self.selection.focused_row(&self.rows.visible) {
                 self.selection.toggle(&self.rows.visible, row);
             }
+        } else if !keys.modified() && self.key_in_place(key, cx) {
+            // A folder opened or closed in the list.
         } else if let Some(row) = self.row_for(key) {
             self.go_to(row, keys);
         } else {
@@ -96,7 +100,7 @@ impl FolderView {
         cx.stop_propagation();
     }
 
-    fn go_to(&mut self, row: usize, keys: Modifiers) {
+    pub(in crate::files) fn go_to(&mut self, row: usize, keys: Modifiers) {
         self.restore = None;
         let visible = &self.rows.visible;
         match (keys.shift, keys.control) {
@@ -138,8 +142,8 @@ impl FolderView {
             }),
             "left" if column > 0 => go(&|now| self.row_beside(now, -column)),
             "right" if column > 0 => go(&|now| self.row_beside(now, column)),
-            "left" if self.icons().is_some() => go(&|now| now.saturating_sub(1)),
-            "right" if self.icons().is_some() => go(&|now| (now + 1).min(last)),
+            "left" if self.is_grid() => go(&|now| now.saturating_sub(1)),
+            "right" if self.is_grid() => go(&|now| (now + 1).min(last)),
             _ => None,
         }
     }

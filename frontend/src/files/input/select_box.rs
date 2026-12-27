@@ -59,7 +59,7 @@ impl FolderView {
             if to < 0. { 0..0 } else { (from.max(0.) / size) as usize..((to / size) as usize + 1).min(most) }
         };
         let down = lines(from.y, to.y, height, self.line_count());
-        let sideways = if self.icons().is_some() { lines(from.x, to.x, self.tile_step(), across) } else { 0..1 };
+        let sideways = if self.is_grid() { lines(from.x, to.x, self.tile_step(), across) } else { 0..1 };
         let first = down.start;
         let rows: Vec<usize> = down
             .filter_map(|line| match self.line(line) {

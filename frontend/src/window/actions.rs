@@ -247,6 +247,7 @@ impl MainWindow {
             Backend::engine(cx).settings.read(|settings| (settings.show_hidden, settings.show_details));
         view.map_or_else(Default::default, |view| menus::Shown {
             view_as: view.view_as,
+            is_flat: view.is_flat,
             order: view.order,
             group: view.group,
             source: view.source,

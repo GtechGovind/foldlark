@@ -23,6 +23,8 @@ pub enum ViewAs {
     /// Many columns of names, which scroll sideways.
     Names,
     Icons,
+    /// A small picture with what matters most beside it.
+    Tiles,
 }
 
 /// Everything about how one folder is shown. A missing field means its default.

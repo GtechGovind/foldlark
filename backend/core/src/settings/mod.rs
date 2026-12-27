@@ -38,6 +38,14 @@ pub struct Settings {
     /// Views for many folders at once.
     pub view_rules: Vec<ViewRule>,
     pub thumbnails: bool,
+    /// Dates and times in full, as Windows writes them, and no words such as "Yesterday".
+    pub full_dates: bool,
+    /// What was changed today stands out.
+    pub mark_new: bool,
+    /// Large files stand out.
+    pub mark_large: bool,
+    /// Each kind of file has its sign and colour beside its type.
+    pub mark_types: bool,
     /// The panel beside the files with what is selected.
     pub show_details: bool,
     /// Free space beside each drive.
@@ -138,6 +146,10 @@ impl Default for Settings {
             remember_views: true,
             view_rules: Vec::new(),
             thumbnails: true,
+            full_dates: false,
+            mark_new: false,
+            mark_large: false,
+            mark_types: false,
             show_details: true,
             show_free_space: true,
             accent: Accent::default(),

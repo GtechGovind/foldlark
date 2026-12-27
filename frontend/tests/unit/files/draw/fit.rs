@@ -2,7 +2,7 @@ use gpui::TestAppContext;
 
 use super::*;
 use crate::files::tests::{Test, TestFolder, item, named, names, rows};
-use backend_core::actions::ActionId;
+use backend_core::{actions::ActionId, navigation::Place};
 use backend_engine::files::FolderEvent;
 
 const LONG: &str = "Minutes of the meeting about the new building in the old town, second version.docx";

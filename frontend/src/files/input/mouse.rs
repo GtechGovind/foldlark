@@ -69,14 +69,13 @@ impl FolderView {
         }
         let height = self.line_height();
         let Some(Line::Items { rows, above }) = self.line(self.line_at(place)?) else { return None };
-        let column = if self.icons().is_some() { (x / self.tile_step()) as usize } else { 0 };
+        let column = if self.is_grid() { (x / self.tile_step()) as usize } else { 0 };
         let row = rows.start + column;
         if row >= rows.end {
             return None;
         }
-        if let Some(icons) = self.icons() {
+        if let Some(tile) = self.grid() {
             // Between the tiles is empty space.
-            let tile = self.tile(icons);
             let is_on_it = x % self.tile_step() < tile.width && y % height + above as f32 * height < tile.height;
             return is_on_it.then_some((row, true));
         }

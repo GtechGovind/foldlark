@@ -17,6 +17,7 @@ impl FolderView {
     pub fn view(&self) -> ShownAs {
         ShownAs {
             view_as: self.view_as,
+            is_flat: self.look.is_flat,
             order: self.look.order,
             group: self.look.group,
             source: self.origin.source.clone().unwrap_or_default(),
@@ -80,6 +81,8 @@ impl FolderView {
 #[derive(Clone, Debug)]
 pub struct ShownAs {
     pub view_as: ViewAs,
+    /// Everything below the folder is shown too.
+    pub is_flat: bool,
     pub order: SortOrder,
     /// Divided by this column.
     pub group: Option<SortBy>,

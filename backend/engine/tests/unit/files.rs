@@ -9,10 +9,10 @@ use std::{
 };
 
 /// A folder of its own for each test, removed afterwards.
-struct TestFolder(PathBuf);
+pub(super) struct TestFolder(pub PathBuf);
 
 impl TestFolder {
-    fn new(files: &[&str]) -> Self {
+    pub fn new(files: &[&str]) -> Self {
         static NEXT: AtomicU32 = AtomicU32::new(0);
         let name = format!("engine-files-{}-{}", std::process::id(), NEXT.fetch_add(1, Ordering::Relaxed));
         let folder = Self(std::env::temp_dir().join(name));
@@ -201,10 +201,15 @@ fn deleted_items_with_the_same_name_stay_apart() {
             waiting: VecDeque::new(),
             cost: Arc::default(),
             messages: mpsc::channel().1,
+            ask: mpsc::channel().0,
             events,
             cancel,
             views: None,
             is_view_found: false,
+            is_listed: true,
+            numbers: HashMap::new(),
+            reading: Reading::default(),
+            moved: None,
         };
         folder.replace_bin(vec![item(3), item(2)], vec![place("three"), place("two")]);
     })

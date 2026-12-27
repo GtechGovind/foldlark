@@ -3,10 +3,13 @@
 //! One thread owns each open folder and sends finished rows. Items, order and filter always
 //! come together in one event, so rows can never point into another list.
 
+mod below;
+mod below_changes;
+
 use std::{
     collections::{HashMap, HashSet, VecDeque},
     io,
-    path::Path,
+    path::{Path, PathBuf},
     sync::{
         Arc,
         atomic::{AtomicU64, Ordering},
@@ -18,8 +21,8 @@ use std::{
 
 use backend_core::{
     items::{
-        Common, Filter, Filtered, Group, Item, ItemPath, Show, SortBy, SortOrder, Today, fold, group_items, groups,
-        remove_items, sort_items,
+        Common, Filter, Filtered, Group, Item, ItemKind, ItemPath, Show, SortBy, SortOrder, Today, fold, group_items,
+        groups, remove_items, sort_items,
     },
     logs::{Job, events},
     navigation::{Place, nearest_folder},
@@ -30,6 +33,10 @@ use backend_system::{
     folders::{Change, FolderWatch, Update, list_folder},
     operations::{OperationError, list_recycle_bin},
 };
+
+pub use backend_system::dates::full_date;
+use below::Reading;
+pub use below::{Below, MOST};
 
 use crate::{
     Cancel, Events, Running,
@@ -59,6 +66,10 @@ pub struct Look {
     pub show: Show,
     /// What the user typed in the filter bar.
     pub filter: String,
+    /// Folders that are open in place, as paths from this one.
+    pub open: Vec<PathBuf>,
+    /// Everything below this folder is shown in one list.
+    pub is_flat: bool,
 }
 
 /// Rows that are ready to draw.
@@ -77,6 +88,7 @@ pub struct Rows {
     pub is_loading: bool,
     /// Set when the folder itself changed: where each item of the rows before is now.
     pub places: Option<Vec<Option<usize>>>,
+    pub below: Below,
 }
 
 /// The two places of a deleted item.
@@ -109,12 +121,17 @@ pub struct OpenFolder(Sender<Message>);
 
 enum Message {
     Look(Look),
+    StopReading,
     FindView,
     ListAgain,
     /// "Today" has become "Yesterday".
     NewDay,
     Update(Update),
     WatchEnded(&'static str),
+    /// Too much happened in the folders inside.
+    BelowAgain,
+    /// They cannot be followed any more.
+    BelowEnded,
     Stop,
 }
 
@@ -129,7 +146,7 @@ impl Files {
         views: Option<Views>,
     ) -> io::Result<(Running<FolderEvent>, OpenFolder)> {
         let (ask, messages) = mpsc::channel();
-        let (place, updates) = (place.clone(), ask.clone());
+        let (place, updates, own) = (place.clone(), ask.clone(), ask.clone());
         let running = Running::start("folder", move |events, cancel| {
             let cost = Arc::new(AtomicU64::new(0));
             let is_watched = match &place {
@@ -146,10 +163,15 @@ impl Files {
                 waiting: VecDeque::new(),
                 cost,
                 messages,
+                ask: own,
                 events,
                 cancel,
                 views,
                 is_view_found: false,
+                is_listed: false,
+                numbers: HashMap::new(),
+                reading: Reading::default(),
+                moved: None,
             };
             folder.set_look(look);
             let failed = folder.run(is_watched).err();
@@ -178,6 +200,11 @@ impl OpenFolder {
     /// Looks up the view of the folder again, after it was forgotten or a rule changed.
     pub fn find_view(&self) {
         self.send(Message::FindView);
+    }
+
+    /// Stops reading the folders inside this one. What is here already stays.
+    pub fn stop_reading(&self) {
+        self.send(Message::StopReading);
     }
 
     /// Reads the folder again and keeps what is on screen until then.
@@ -232,10 +259,18 @@ struct Folder<'a> {
     /// Milliseconds the last change took.
     cost: Arc<AtomicU64>,
     messages: Receiver<Message>,
+    ask: Sender<Message>,
     events: &'a Events<FolderEvent>,
     cancel: &'a Cancel,
     views: Option<Views>,
     is_view_found: bool,
+    /// The folder itself has been read. Folders inside it come after that.
+    is_listed: bool,
+    /// The position of each folder in `rows.below.folders`.
+    numbers: HashMap<PathBuf, u32>,
+    reading: Reading,
+    /// Where the items of the last rows are now, when some were taken out since.
+    moved: Option<Vec<Option<usize>>>,
 }
 
 impl Folder<'_> {
@@ -244,8 +279,27 @@ impl Folder<'_> {
         if !is_watched {
             self.events.send(FolderEvent::NotWatched);
         }
-        while let Some(message) = self.waiting.pop_front().or_else(|| self.next_message()) {
+        loop {
+            let message = match self.waiting.pop_front() {
+                Some(message) => message,
+                // Between two folders, whatever the user does comes first.
+                None if self.reading.has_more() => match self.messages.try_recv() {
+                    Ok(message) => message,
+                    Err(_) if self.cancel.is_stopped() => break,
+                    Err(_) => {
+                        self.read_next();
+                        continue;
+                    }
+                },
+                None => match self.next_message() {
+                    Some(message) => message,
+                    None => break,
+                },
+            };
             match message {
+                Message::StopReading => self.stop_reading(),
+                Message::BelowAgain => self.read_below_again(),
+                Message::BelowEnded => _ = self.events.send(FolderEvent::NotWatched),
                 Message::Look(look) => {
                     self.set_look(look);
                     // Someone who types faster than we filter only needs the last result.
@@ -262,10 +316,14 @@ impl Folder<'_> {
                     self.sort();
                     self.send(None);
                 }
-                Message::ListAgain | Message::Update(Update::ListAgain) => self.list_again()?,
-                Message::Update(Update::Changes(changes)) => {
+                Message::ListAgain => self.list_again()?,
+                Message::Update(update) => {
                     let started = Instant::now();
-                    self.change(changes);
+                    match update {
+                        Update::Below(changes) => self.change_below(changes),
+                        Update::Changes(changes) => self.change(in_top(changes)),
+                        Update::ListAgain => self.list_again()?,
+                    }
                     self.cost.store(started.elapsed().as_millis() as u64, Ordering::Relaxed);
                 }
                 Message::WatchEnded("not_found") => return Err("not_found"),
@@ -316,6 +374,8 @@ impl Folder<'_> {
         self.rows.is_loading = false;
         // An empty folder sends no items, but may have a view of its own.
         self.find_view();
+        self.is_listed = true;
+        self.show_below(&self.look.open.clone(), self.look.is_flat);
         self.sort();
         self.send(None);
         Ok(())
@@ -349,10 +409,13 @@ impl Folder<'_> {
             return Ok(());
         }
         let names: HashSet<&str> = items.iter().map(|item| item.name.as_str()).collect();
-        let gone = self.rows.items.iter().filter(|item| !names.contains(item.name.as_str()));
+        let top = |item: &usize| self.rows.below.folder(*item) == Path::new("");
+        let own = (0..self.rows.items.len()).filter(top).map(|item| &self.rows.items[item]);
+        let gone = own.filter(|item| !names.contains(item.name.as_str()));
         let mut changes: Vec<Change> = gone.map(|item| Change::Removed(item.name.clone())).collect();
         changes.extend(items.into_iter().map(Change::Changed));
-        self.change(changes);
+        self.change(in_top(changes));
+        self.read_below_again();
         Ok(())
     }
 
@@ -376,43 +439,55 @@ impl Folder<'_> {
         self.send(Some(places));
     }
 
-    fn change(&mut self, changes: Vec<Change>) {
+    /// Each change with the position of its folder in `rows.below.folders`.
+    fn change(&mut self, changes: Vec<(u32, Change)>) {
         let mut asked = HashSet::new();
-        for change in &changes {
+        for (folder, change) in &changes {
             match change {
-                Change::Added(item) | Change::Changed(item) => _ = asked.insert(item.name.as_str()),
-                Change::Renamed { from, to } => asked.extend([from.as_str(), to.name.as_str()]),
-                Change::Removed(name) => _ = asked.insert(name),
+                Change::Added(item) | Change::Changed(item) => _ = asked.insert((*folder, item.name.as_str())),
+                Change::Renamed { from, to } => {
+                    asked.extend([(*folder, from.as_str()), (*folder, to.name.as_str())]);
+                }
+                Change::Removed(name) => _ = asked.insert((*folder, name.as_str())),
             }
         }
+        // Folders inside that are gone under their name, and those that are new.
+        let (mut gone_folders, mut new_folders) = (HashSet::new(), Vec::new());
+        let below = &self.rows.below;
+        let path = |folder: u32, name: &str| below.folders.get(folder as usize).map(|folder| folder.join(name));
         let items = Arc::make_mut(&mut self.rows.items);
-        let mut found: HashMap<String, usize> = HashMap::new();
+        let count = items.len();
+        let mut found: HashMap<(u32, String), usize> = HashMap::new();
         for (position, item) in items.iter().enumerate() {
-            if asked.contains(item.name.as_str()) {
-                found.insert(item.name.clone(), position);
+            let folder = below.at(position);
+            if asked.contains(&(folder, item.name.as_str())) {
+                found.insert((folder, item.name.clone()), position);
             }
         }
         let mut gone = Vec::new();
         // A file that only grows stays where it is when names give the order.
         let mut is_order_same = self.look.order.by == SortBy::Name && self.look.group.is_none();
-        for change in changes {
+        let mut within = Vec::new();
+        for (folder, change) in changes {
             is_order_same &= matches!(
                 &change,
-                Change::Changed(item) if found.get(&item.name).is_some_and(|at| items[*at].kind == item.kind)
+                Change::Changed(item) if found.get(&(folder, item.name.clone())).is_some_and(|at| items[*at].kind == item.kind)
             );
             let (item, position) = match change {
                 Change::Removed(name) => {
-                    gone.extend(found.remove(&name));
+                    gone_folders.extend(path(folder, &name));
+                    gone.extend(found.remove(&(folder, name)));
                     continue;
                 }
                 Change::Added(item) | Change::Changed(item) => {
-                    let position = found.get(&item.name).copied();
+                    let position = found.get(&(folder, item.name.clone())).copied();
                     (item, position)
                 }
                 // The row stays the same row, so it stays selected.
                 Change::Renamed { from, to } => {
-                    let replaced = found.get(&to.name).copied();
-                    let position = found.remove(&from);
+                    gone_folders.extend(path(folder, &from));
+                    let replaced = found.get(&(folder, to.name.clone())).copied();
+                    let position = found.remove(&(folder, from));
                     if position.is_some() {
                         gone.extend(replaced);
                     }
@@ -420,14 +495,26 @@ impl Folder<'_> {
                 }
             };
             let position = position.unwrap_or(items.len());
-            found.insert(item.name.clone(), position);
-            if position == items.len() { items.push(item) } else { items[position] = item }
+            found.insert((folder, item.name.clone()), position);
+            if item.kind == ItemKind::Folder {
+                new_folders.push((folder, item.name.clone()));
+            }
+            if position == items.len() {
+                items.push(item);
+                within.push(folder);
+            } else {
+                items[position] = item;
+            }
         }
-        let places = remove_items(items, &gone);
+        self.add_within(&within);
+        // Also when nothing is gone: these rows are the old ones, and not a new list.
+        self.moved.get_or_insert_with(|| (0..count).map(Some).collect());
+        self.remove(&gone);
+        self.folders_changed(&gone_folders, &new_folders);
         if !is_order_same {
             self.sort();
         }
-        self.send(Some(places));
+        self.send(None);
     }
 
     /// Takes the newest look and keeps everything else for later.
@@ -447,7 +534,10 @@ impl Folder<'_> {
         }
         let is_order_new = (look.order, look.group) != (self.look.order, self.look.group);
         self.look = look;
-        if is_order_new && !self.rows.items.is_empty() {
+        // While the folder itself is being read, those inside wait.
+        if self.is_listed && self.show_below(&self.look.open.clone(), self.look.is_flat) {
+            self.sort();
+        } else if is_order_new && !self.rows.items.is_empty() {
             let job = Job::start(events::VIEW_ARRANGE);
             self.sort();
             job.done(Some(self.sorted.len() as u64));
@@ -462,6 +552,7 @@ impl Folder<'_> {
                 Some(by) => group_items(&self.rows.items, &mut self.sorted, by, self.look.order, today()),
                 None => Vec::new(),
             };
+            self.put_below();
         }
     }
 
@@ -474,6 +565,8 @@ impl Folder<'_> {
         let filtered = self.filter.apply(&self.rows.items, &self.sorted, self.look.show, &|| cancel.is_stopped());
         let Some(filtered) = filtered else { return };
         let Filtered { mut visible, filtered_out } = filtered;
+        self.hide_below_hidden(&mut visible);
+        let places = places.or_else(|| self.moved.take());
         let mut groups = match self.look.group {
             Some(by) => groups(&self.rows.items, &visible, by, &self.ranks, today()),
             None => Vec::new(),
@@ -482,6 +575,11 @@ impl Folder<'_> {
         let rows = Rows { visible, groups, filtered_out, places, ..self.rows.clone() };
         self.events.send(FolderEvent::Rows(rows));
     }
+}
+
+/// Changes in the open folder itself.
+fn in_top(changes: Vec<Change>) -> Vec<(u32, Change)> {
+    changes.into_iter().map(|change| (0, change)).collect()
 }
 
 fn today() -> Today {

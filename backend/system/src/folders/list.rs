@@ -11,6 +11,7 @@ use backend_core::{
 };
 use std::{
     ffi::OsString,
+    fs,
     mem::offset_of,
     os::windows::{ffi::OsStringExt, io::AsRawHandle},
     path::Path,
@@ -42,7 +43,7 @@ pub fn list_folder(
     on_batch: &mut dyn FnMut(Vec<Item>),
 ) -> Result<Option<u64>, FolderError> {
     let job = Job::start(events::FOLDER_OPEN);
-    let result = read(folder, &job, stopped, on_batch);
+    let result = read(folder, Some(&job), stopped, on_batch);
     match &result {
         Ok(Some(count)) => job.done(Some(*count)),
         Ok(None) => drop(job),
@@ -51,9 +52,25 @@ pub fn list_folder(
     result
 }
 
+/// Sends every item of one of many folders. The caller logs all of them together.
+///
+/// Without `follows_links`, a folder that is only a link to another one counts as empty, so nobody goes in circles.
+pub fn list_one_of_many(
+    folder: &Path,
+    follows_links: bool,
+    stopped: &dyn Fn() -> bool,
+    on_batch: &mut dyn FnMut(Vec<Item>),
+) -> Result<(), FolderError> {
+    let is_link = || fs::symlink_metadata(folder).is_ok_and(|found| found.is_symlink());
+    if !follows_links && is_link() {
+        return Ok(());
+    }
+    read(folder, None, stopped, on_batch).map(drop)
+}
+
 fn read(
     folder: &Path,
-    job: &Job,
+    job: Option<&Job>,
     stopped: &dyn Fn() -> bool,
     on_batch: &mut dyn FnMut(Vec<Item>),
 ) -> Result<Option<u64>, FolderError> {
@@ -90,10 +107,10 @@ fn read(
         if !batch.is_empty() && (first || !more || batch.len() >= BATCH) {
             on_batch(std::mem::take(&mut batch));
         }
-        if first {
+        if first && let Some(job) = job {
             job.step(".first_rows", Some(count));
-            first = false;
         }
+        first = false;
         if !more {
             return Ok(Some(count));
         }

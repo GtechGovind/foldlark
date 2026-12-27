@@ -68,6 +68,8 @@
   "menus.view.list": "List",
   "menus.view.icons": "Icons",
   "menus.view.names": "Only names",
+  "menus.view.tiles": "Tiles",
+  "menus.view.flat": "Everything below",
   "menus.view.larger": "Larger",
   "menus.view.smaller": "Smaller",
   "menus.view.details": "Details panel",

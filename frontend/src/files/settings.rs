@@ -21,6 +21,10 @@ pub struct Chosen {
     pub thumbnails: bool,
     pub one_click: bool,
     pub typing: Typing,
+    pub full_dates: bool,
+    pub mark_new: bool,
+    pub mark_large: bool,
+    pub mark_types: bool,
 }
 
 impl Chosen {
@@ -30,6 +34,10 @@ impl Chosen {
             thumbnails: settings.thumbnails,
             one_click: settings.one_click,
             typing: settings.typing,
+            full_dates: settings.full_dates,
+            mark_new: settings.mark_new,
+            mark_large: settings.mark_large,
+            mark_types: settings.mark_types,
         }
     }
 }
@@ -47,6 +55,8 @@ pub fn look_of(settings: &Settings) -> Look {
         folded: Vec::new(),
         show: Show { hidden: settings.show_hidden, system: settings.show_protected },
         filter: String::new(),
+        open: Vec::new(),
+        is_flat: false,
     }
 }
 
@@ -83,6 +93,10 @@ impl FolderView {
         self.chosen = chosen;
         let (old, mut look) = (look_of(&self.seen), look_of(&settings));
         look.filter.clone_from(&self.look.filter);
+        look.is_flat = self.look.is_flat;
+        if self.view_as == ViewAs::Rows {
+            look.open.clone_from(&self.look.open);
+        }
         if !is_usual {
             look.order = self.look.order;
         } else if (look.order.by, look.order.descending) == (old.order.by, old.order.descending) {
@@ -202,6 +216,7 @@ impl FolderView {
             this.measure_names(cx);
         });
         self.pictures.rows_changed();
+        self.close_in_place(cx);
         self.view_changed(move |settings| settings.open_as = view_as, cx);
         cx.notify();
     }

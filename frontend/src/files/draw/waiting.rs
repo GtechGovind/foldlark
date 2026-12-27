@@ -4,6 +4,7 @@
 
 use std::time::Duration;
 
+use backend_core::{items::SortBy, settings::ViewAs};
 use gpui::{
     Animation, AnimationExt, AnyElement, App, Context, FontWeight, InteractiveElement, IntoElement, ParentElement,
     Role, StatefulInteractiveElement, Styled, div, prelude::FluentBuilder, px, relative,
@@ -12,7 +13,7 @@ use gpui::{
 use crate::files::{
     FolderView,
     draw::states::State,
-    sizes::{BETWEEN, GAP, ROW_ICON, SIDE},
+    sizes::{BETWEEN, GAP, ROW_ICON, SIDE, TILE_SIDE},
 };
 use crate::ui::{
     controls::{quiet, text_button},
@@ -20,7 +21,6 @@ use crate::ui::{
     text::{t, t_with},
     theme::colors,
 };
-use backend_core::items::SortBy;
 
 /// Seconds until a place counts as slow and can be stopped.
 const SLOW: u64 = 5;
@@ -42,27 +42,26 @@ impl FolderView {
 
     /// Placeholders below the items that are here already.
     pub(in crate::files) fn waiting_rows(&self) -> usize {
-        match (self.waited(), self.icons()) {
+        match (self.waited(), self.is_grid()) {
             (None, _) => 0,
-            (Some(_), None) => NAMES.len(),
-            (Some(_), Some(_)) => ICON_ROWS,
+            (Some(_), false) => NAMES.len(),
+            (Some(_), true) => ICON_ROWS,
         }
     }
 
     pub(in crate::files) fn waiting_row(&self, at: usize, cx: &App) -> AnyElement {
         let color = colors(cx).line;
         let bar = |width: f32| div().w(px(width)).h(px(11.)).rounded(px(6.)).bg(color);
-        if let Some(icons) = self.icons() {
-            let tile = self.tile(icons);
+        if let Some(tile) = self.grid() {
+            let is_beside = self.view_as == ViewAs::Tiles;
             let (width, height) = tile.thumbnail;
             let tiles = (0..self.in_a_row()).map(|_| {
                 div()
                     .w(px(tile.width))
                     .h(px(tile.height))
                     .flex_none()
-                    .pt(px(14.))
                     .flex()
-                    .flex_col()
+                    .map(|place| if is_beside { place.px(px(TILE_SIDE)) } else { place.pt(px(14.)).flex_col() })
                     .items_center()
                     .gap(px(17.))
                     .child(div().w(px(width)).h(px(height)).rounded(px(8.)).bg(quiet(cx)))

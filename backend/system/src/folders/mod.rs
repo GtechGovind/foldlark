@@ -15,7 +15,7 @@ pub(crate) mod test_folder;
 mod watch;
 
 pub use error::FolderError;
-pub use list::list_folder;
+pub use list::{list_folder, list_one_of_many};
 pub use notice::{Notice, Woken};
 pub use path::long_path;
 pub use watch::{Change, FolderWatch, Update};

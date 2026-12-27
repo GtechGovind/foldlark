@@ -1,6 +1,7 @@
 //! Everything that talks to Windows. Never call it from the window's thread.
 
 pub mod apps;
+pub mod dates;
 pub mod drives;
 pub mod folders;
 pub mod input;

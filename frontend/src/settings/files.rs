@@ -143,6 +143,11 @@ pub const PAGE: Page = Page {
                             is_chosen: |now| now.open_as == ViewAs::Icons,
                             choose: |new| new.open_as = ViewAs::Icons,
                         },
+                        Pick {
+                            label: "settings.as_tiles",
+                            is_chosen: |now| now.open_as == ViewAs::Tiles,
+                            choose: |new| new.open_as = ViewAs::Tiles,
+                        },
                     ]),
                 },
                 Setting {
@@ -156,6 +161,22 @@ pub const PAGE: Page = Page {
                         write: |new, value| new.icon_size = value,
                         words: Words::Pixels,
                     }),
+                },
+                Setting {
+                    label: "settings.full_dates",
+                    control: Switch(|now| now.full_dates, |new, is_on| new.full_dates = is_on),
+                },
+                Setting {
+                    label: "settings.mark_new",
+                    control: Switch(|now| now.mark_new, |new, is_on| new.mark_new = is_on),
+                },
+                Setting {
+                    label: "settings.mark_large",
+                    control: Switch(|now| now.mark_large, |new, is_on| new.mark_large = is_on),
+                },
+                Setting {
+                    label: "settings.mark_types",
+                    control: Switch(|now| now.mark_types, |new, is_on| new.mark_types = is_on),
                 },
                 Setting {
                     label: "settings.details",

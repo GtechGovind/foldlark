@@ -40,6 +40,8 @@ pub use work::{choose_app, copy_paths, problem, show_properties};
 #[derive(Clone, Debug, Default)]
 pub struct Shown {
     pub view_as: ViewAs,
+    /// Everything below the folder is shown too.
+    pub is_flat: bool,
     pub order: SortOrder,
     /// Divided by this column.
     pub group: Option<SortBy>,

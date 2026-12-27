@@ -9,6 +9,7 @@ mod facts;
 mod filter;
 mod input;
 mod lines;
+mod nested;
 mod rows;
 mod scroll;
 mod settings;
@@ -28,6 +29,9 @@ mod tests_loading;
 #[cfg(test)]
 #[path = "../../tests/unit/files/names.rs"]
 mod tests_names;
+#[cfg(test)]
+#[path = "../../tests/unit/files/nested.rs"]
+mod tests_nested;
 #[cfg(test)]
 #[path = "../../tests/unit/files/select.rs"]
 mod tests_select;
@@ -206,6 +210,8 @@ impl FolderView {
         self.restore = Some((visit.scroll, visit.selection.clone()));
         self.awaited = None;
         self.look.filter.clear();
+        self.look.open.clear();
+        self.look.is_flat = false;
         self.filter = None;
         self.renaming = None;
         self.pointer = Pointer::default();
@@ -218,7 +224,10 @@ impl FolderView {
         if let Some(waiting) = &self.restore {
             return waiting.clone();
         }
-        (self.scrolled(), self.selection.save(&self.rows.items))
+        // It is put back by name, and those of other folders may be the same.
+        let is_alone = self.look.open.is_empty() && !self.look.is_flat;
+        let saved = if is_alone { self.selection.save(&self.rows.items) } else { SavedSelection::default() };
+        (self.scrolled(), saved)
     }
 
     /// Selects this item by its name when it appears, and scrolls to it. With `rename`, starts renaming it.
@@ -280,7 +289,10 @@ impl FolderView {
     /// The full path of an item, by its position in the item list.
     fn path(&self, item: usize) -> Option<ItemPath> {
         match &self.place {
-            Place::Folder(folder) => self.rows.items.get(item).map(|item| folder.join(&item.name)),
+            Place::Folder(folder) => {
+                let name = &self.rows.items.get(item)?.name;
+                Some(folder.join(self.rows.below.folder(item)).join(name))
+            }
             Place::RecycleBin => self.rows.bin.get(item).map(|item| item.path.clone()),
             Place::Home | Place::Settings => None,
         }
@@ -314,6 +326,7 @@ impl Render for FolderView {
             .children(self.has_header().then(|| self.header(cx)))
             .child(self.list(window, cx))
             .children(self.slow_note(cx))
+            .children(self.below_note(cx))
             .children(self.not_watched.then(|| self.note("files.not_watched", cx)))
             .children(self.moving_line(cx))
             .children(self.drop_label(cx))

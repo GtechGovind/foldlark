@@ -2,7 +2,7 @@
 
 use std::{ops::Range, time::SystemTime};
 
-use backend_core::{items::SortBy, navigation::Place};
+use backend_core::items::SortBy;
 use gpui::{
     AccessibleAction, AnyElement, Context, Div, FontWeight, InteractiveElement, IntoElement, ParentElement, Role,
     SharedString, Stateful, StatefulInteractiveElement, Styled, Window, div, prelude::FluentBuilder, px,
@@ -12,21 +12,25 @@ use gpui_component::tooltip::Tooltip;
 use crate::files::{
     FolderView,
     cut::{has_cut, is_cut},
-    draw::fit::{Measure, fitted},
+    draw::{
+        dates::Dates,
+        fit::{Measure, fitted},
+    },
     sizes::{GAP, ROW_ICON, SIDE, TILE_SIDE},
-    words::{changed, deleted, size_of, type_of},
+    words::{size_of, type_of},
 };
 use crate::ui::theme::{Colors, colors};
 
 /// The keyboard's frame and that of a drop. Always there, so that nothing moves when it gets its colour.
-const FRAME: f32 = 2.;
+pub const FRAME: f32 = 2.;
 
 /// What all items of one frame share.
 pub struct Frame {
     pub colors: Colors,
-    now: SystemTime,
+    pub now: SystemTime,
+    pub dates: Dates,
     /// The row with the keyboard, if it is on screen and the list has the keyboard.
-    focused: Option<usize>,
+    pub focused: Option<usize>,
     /// Whether that row says so.
     is_keyboard_used: bool,
     /// Whether any files were cut, here or elsewhere.
@@ -41,6 +45,7 @@ impl Frame {
         Self {
             colors: colors(cx),
             now: SystemTime::now(),
+            dates: view.dates(),
             focused: focused.map(|row| rows.start + row),
             is_keyboard_used: window.last_input_was_keyboard(),
             has_cut: has_cut(cx),
@@ -62,37 +67,34 @@ impl FolderView {
         let is_strong = self.is_strong(position);
         let color = if is_strong { frame.colors.text } else { frame.colors.muted };
         let cell = |width: f32| div().w(px(width)).flex_none().truncate().text_size(px(self.text)).text_color(color);
-        let in_bin = self.place == Place::RecycleBin;
-        let date = |width| {
-            cell(width).child(if in_bin {
-                deleted(item.modified, frame.now, self.clock_offset)
-            } else {
-                changed(item.modified, frame.now, self.clock_offset, self.has_day_titles())
-            })
-        };
+        let marked = |by, width, text| self.marked(cell(width), by, item, text, frame);
+        let date = |width| marked(SortBy::Date, width, frame.dates.text(item, frame.now));
         let kind = |width| match self.rows.bin.get(position) {
             Some(place) => self.origin(position, &place.original, cell(width)),
-            None => cell(width).child(type_of(item)).into_any_element(),
+            None => marked(SortBy::Type, width, type_of(item)),
         };
         let name = self.shown_name(position);
+        let within = self.indent(position);
         self.option(row, name.clone(), frame, cx)
             .w_full()
             .h(px(self.row))
             .rounded(px(11.))
             .gap(px(GAP))
             .px(px(SIDE - FRAME))
+            .pl(px(SIDE - FRAME + within))
+            .children(self.chevron(row, frame, cx))
             .child(self.row_picture(position, ROW_ICON, frame, window, cx))
             .child(
-                div()
-                    .flex_1()
-                    .min_w_0()
-                    .text_size(px(self.name_text()))
-                    .font_weight(self.name_weight(position))
-                    .child(self.name(position, name, self.name_width() - ROW_ICON - GAP, frame, cx)),
+                div().flex_1().min_w_0().text_size(px(self.name_text())).font_weight(self.name_weight(position)).child(
+                    self.name_and_folder(position, name, self.name_width() - ROW_ICON - GAP - within, frame, cx),
+                ),
             )
             .children(self.column_width(SortBy::Type).map(kind))
             .children(self.column_width(SortBy::Date).map(date))
-            .children(self.column_width(SortBy::Size).map(|width| cell(width).text_right().child(size_of(item))))
+            .children(
+                self.column_width(SortBy::Size)
+                    .map(|width| self.marked(cell(width).text_right(), SortBy::Size, item, size_of(item), frame)),
+            )
     }
 
     /// Where a deleted item was: the last two folders, and all of them at the pointer.
@@ -135,7 +137,7 @@ impl FolderView {
                     .flex_none()
                     .flex()
                     .items_center()
-                    .child(self.tile_picture(position, frame, window, cx)),
+                    .child(self.tile_picture(position, &tile, frame, window, cx)),
             )
             .child(
                 div()
@@ -180,6 +182,8 @@ impl FolderView {
         };
         div()
             .id(("item", position))
+            .group("row")
+            .relative()
             .role(Role::ListBoxOption)
             .aria_label(name)
             .aria_selected(self.selection.is_selected(position))

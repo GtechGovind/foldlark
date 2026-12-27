@@ -25,6 +25,8 @@
   "action.view_details": "Show as list",
   "action.view_icons": "Show as icons",
   "action.view_names": "Show only names",
+  "action.view_tiles": "Show as tiles",
+  "action.view_flat": "Show everything in the folders below",
   "action.view_below": "Use this view here and in all folders below",
   "action.view_same_content": "Use this view for all folders with the same kind of files",
   "action.view_everywhere": "Use this view for all folders",

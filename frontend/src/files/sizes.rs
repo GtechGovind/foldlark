@@ -21,6 +21,9 @@ pub const NAMES_WIDTH: f32 = 236.;
 pub const NAMES_GAP: f32 = 8.;
 /// Inside a tile, left and right of the name.
 pub const TILE_SIDE: f32 = 10.;
+/// The picture in a tile with facts, and how wide that tile is.
+const FACT_PICTURE: (f32, f32) = (64., 48.);
+const FACT_WIDTH: f32 = 264.;
 /// Between two icons in the icon view.
 pub const BETWEEN: f32 = 6.;
 /// The title of a group above icons. Lines are made to come close to it.
@@ -46,6 +49,31 @@ impl FolderView {
     /// The size of the icons, or `None` for lines.
     pub(super) fn icons(&self) -> Option<f32> {
         (self.view_as == ViewAs::Icons).then_some(self.icon_size)
+    }
+
+    /// The tile of the views that have several items beside each other.
+    pub(super) fn grid(&self) -> Option<Tile> {
+        match self.view_as {
+            ViewAs::Rows | ViewAs::Names => None,
+            ViewAs::Icons => Some(self.tile(self.icon_size)),
+            ViewAs::Tiles => Some(self.fact_tile()),
+        }
+    }
+
+    pub(super) fn is_grid(&self) -> bool {
+        matches!(self.view_as, ViewAs::Icons | ViewAs::Tiles)
+    }
+
+    /// The tile with a picture on the left, and three lines of text beside it.
+    pub(super) fn fact_tile(&self) -> Tile {
+        let height = FACT_PICTURE.1;
+        Tile {
+            width: FACT_WIDTH,
+            height: (3. * self.text * TEXT_LINE).round().max(height) + 20.,
+            picture: height,
+            icon: height,
+            thumbnail: FACT_PICTURE,
+        }
     }
 
     /// Columns of names go on to the right, not down.
@@ -77,7 +105,7 @@ impl FolderView {
         match self.view_as {
             ViewAs::Rows => self.text + 0.5,
             ViewAs::Names => self.text,
-            ViewAs::Icons => self.tile_text(),
+            ViewAs::Icons | ViewAs::Tiles => self.tile_text(),
         }
     }
 
@@ -97,23 +125,23 @@ impl FolderView {
 
     /// Between the pane and the first item on a line.
     pub(super) fn left(&self) -> f32 {
-        self.edge() + if self.icons().is_some() { 4. } else { 0. }
+        self.edge() + if self.is_grid() { 4. } else { 0. }
     }
 
     /// Above the first line. A title brings its own room.
     pub(super) fn top(&self) -> f32 {
-        if self.icons().is_some() && self.rows.groups.is_empty() { 8. } else { 0. }
+        if self.is_grid() && self.rows.groups.is_empty() { 8. } else { 0. }
     }
 
     pub(super) fn in_a_row(&self) -> usize {
-        let Some(icons) = self.icons() else { return 1 };
+        let Some(tile) = self.grid() else { return 1 };
         let room = self.width - 2. * self.left() + BETWEEN;
-        ((room / (self.tile(icons).width + BETWEEN)) as usize).max(1)
+        ((room / (tile.width + BETWEEN)) as usize).max(1)
     }
 
     /// From one tile to the next.
     pub(super) fn tile_step(&self) -> f32 {
-        self.icons().map_or(self.width, |icons| self.tile(icons).width + BETWEEN)
+        self.grid().map_or(self.width, |tile| tile.width + BETWEEN)
     }
 
     /// From one row to the next, or from one row of icons to the next.
@@ -122,12 +150,13 @@ impl FolderView {
             ViewAs::Rows => self.row,
             ViewAs::Names => (self.row * NAMES_LINE).round(),
             ViewAs::Icons => self.tile(self.icon_size).height + BETWEEN,
+            ViewAs::Tiles => self.fact_tile().height + BETWEEN,
         }
     }
 
     /// Lines that one row of icons takes. Only titles need lines lower than that.
     pub(super) fn lines_in_row(&self) -> usize {
-        if self.icons().is_none() || self.rows.groups.is_empty() {
+        if !self.is_grid() || self.rows.groups.is_empty() {
             return 1;
         }
         ((self.row_step() / TITLE).round() as usize).max(1)

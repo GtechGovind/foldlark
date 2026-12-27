@@ -51,6 +51,8 @@ pub const UNDO_RUN: &str = "undo.run";
 pub const VIEW_ARRANGE: &str = "view.arrange";
 /// Finding the view that a folder opens with.
 pub const VIEW_RULE: &str = "view.rule";
+/// One walk through everything below a folder.
+pub const VIEW_FLAT: &str = "view.flat";
 
 // Single moments.
 pub const OPERATION_CONFLICT_ANSWERED: &str = "operation.conflict.answered";

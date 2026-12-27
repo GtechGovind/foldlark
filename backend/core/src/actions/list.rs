@@ -91,6 +91,8 @@ actions! {
     ViewDetails       "action.view_details"        Window ctrl("1"), [];
     ViewIcons         "action.view_icons"          Window ctrl("2"), [];
     ViewNames         "action.view_names"          Window ctrl("3"), [];
+    ViewTiles         "action.view_tiles"          Window ctrl("4"), [];
+    ViewFlat          "action.view_flat"           Window None, [Folder];
     ViewBelow         "action.view_below"          Window None, [Folder];
     ViewSameContent   "action.view_same_content"   Window None, [Folder];
     ViewEverywhere    "action.view_everywhere"     Window None, [Folder];

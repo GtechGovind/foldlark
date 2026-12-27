@@ -100,11 +100,19 @@ gone, the nearest folder above it that still exists is offered.
 - **Icons** (Ctrl+2) shows tiles. Pictures show a small copy of themselves. Ctrl with the mouse wheel changes the
   size. A long name takes up to three lines.
 - **Only names** (Ctrl+3) shows many columns of names, which scroll sideways.
+- **Tiles** (Ctrl+4) show a small picture and beside it the name, the type, the size and the date.
+- In the list, a folder opens in place: click the arrow before it, or press the Right key. Right again goes into it.
+  Left closes it, or goes to the folder around the item. In other views, open folders close.
+- **Everything below** in the **View** menu lists all files and folders at any depth in one list. It fills in while it
+  reads, and a button stops a long search. Links to other folders are not followed, and the list ends at 500,000 items.
+  It counts for the open folder until you leave it.
 - **Sort and group** in the head sorts by name, date, type or size, and can divide the folder by any of them: by the
   last change (Today, Yesterday, Earlier this week, then by month), by type, by size, or by first letter. Ctrl+G turns
   the groups by date on and off. **Folders first** can be turned off, so that files and folders are sorted together. A
   click on the title of a group folds it, and **Fold or unfold all** does it for all.
 - A name that is too long loses its middle, never its ending. The pointer shows it whole.
+- In the settings under **Files and folders** you can have dates in full, as Windows writes them. You can also mark
+  what changed today, files over 1 GB, and each type of file. Every mark is a sign with a colour.
 - Ctrl+H shows or hides hidden files, Ctrl+Shift+H protected Windows files, and Ctrl+Shift+E the endings of file
   names.
 
@@ -526,7 +534,8 @@ be changed in this version.
 | Alt+Home | Home |
 | Alt+D, Ctrl+L, F4 | Type a folder path |
 | F5 | Refresh |
-| Ctrl+1, Ctrl+2, Ctrl+3 | Show as list, as icons, only names |
+| Ctrl+1, Ctrl+2, Ctrl+3, Ctrl+4 | Show as list, as icons, only names, as tiles |
+| Right, Left | In the list, open or close a folder in place |
 | Ctrl+F | Filter this folder |
 | Ctrl+G | Group by last change |
 | Alt+P | Show or hide details |

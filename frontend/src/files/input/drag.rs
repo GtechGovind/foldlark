@@ -16,7 +16,8 @@ use gpui::{
 };
 
 use crate::files::{
-    FolderView, draw::icons::kind_icon, draw::states::State, input::right_drag::RightDrag, words::Kind,
+    FolderView, draw::icons::kind_icon, draw::pictures::key_in, draw::states::State, input::right_drag::RightDrag,
+    words::Kind,
 };
 use crate::{
     app::{Backend, Command, FileWork},
@@ -137,9 +138,13 @@ impl FolderView {
             None => Err("files.drop.not_here"),
         };
         let first = files.first().map_or("".as_ref(), |file| file.as_path());
-        let is_here = matches!(&self.place, Place::Folder(here) if first.parent() == Some(here));
-        let first = name_of(first);
-        let picture = if is_here { self.pictures.get(&first).image() } else { None };
+        let within = match &self.place {
+            Place::Folder(here) => first.parent().and_then(|folder| folder.strip_prefix(&**here).ok()),
+            _ => None,
+        };
+        let name = name_of(first);
+        let picture = within.and_then(|folder| self.pictures.get(key_in(folder, &name)).image());
+        let first = name;
         Over { at, folder, how, count: files.len(), first, picture }
     }
 

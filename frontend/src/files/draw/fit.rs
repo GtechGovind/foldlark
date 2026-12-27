@@ -2,10 +2,7 @@
 
 use std::{cell::RefCell, time::SystemTime};
 
-use backend_core::{
-    items::{Item, SortBy},
-    navigation::Place,
-};
+use backend_core::items::{Item, SortBy};
 use gpui::{
     App, AppContext, Context, FontWeight, IndentAdjustment, LineFragment, LineWrapperHandle, Pixels, SharedString,
     TruncateFrom, font, px,
@@ -13,7 +10,7 @@ use gpui::{
 
 use crate::files::{
     FolderView,
-    words::{changed, deleted, size_of, type_of},
+    words::{size_of, type_of},
 };
 use crate::ui::{text::t, theme::FONT};
 
@@ -138,12 +135,11 @@ impl FolderView {
     }
 
     fn fit(&mut self, columns: Vec<SortBy>, cx: &mut Context<Self>) {
-        let (items, offset, has_title) = (self.rows.items.clone(), self.clock_offset, self.has_day_titles());
-        let (in_bin, now) = (self.place == Place::RecycleBin, SystemTime::now());
+        let (items, dates, now) = (self.rows.items.clone(), self.dates(), SystemTime::now());
+        let signs = [SortBy::Type, SortBy::Date, SortBy::Size].map(|by| (by, self.sign_width(by)));
         let texts = cx.background_spawn(async move {
             let text = move |by, item: &Item| match by {
-                SortBy::Date if in_bin => deleted(item.modified, now, offset),
-                SortBy::Date => changed(item.modified, now, offset, has_title),
+                SortBy::Date => dates.text(item, now),
                 SortBy::Size => size_of(item),
                 _ => type_of(item),
             };
@@ -161,7 +157,8 @@ impl FolderView {
                         SortBy::Size => "files.column.size",
                         _ => "files.column.type",
                     });
-                    let widths = texts.iter().map(|text| measure.width(text));
+                    let sign = signs.iter().find(|(other, _)| *other == by).map_or(0., |(_, width)| *width);
+                    let widths = texts.iter().map(|text| measure.width(text) + sign);
                     let width = widths.fold(measure.width(title) + ARROW, f32::max);
                     this.set_column(by, width.ceil() + 2., cx);
                 }

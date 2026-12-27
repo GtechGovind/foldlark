@@ -78,6 +78,13 @@ impl FolderView {
 
     /// Gives up on a slow place. What is here already stays.
     pub(super) fn stop(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        // Only the folders below are left to read. The engine goes on watching what is here.
+        if self.rows.below.is_flat
+            && let Some(folder) = &self.folder
+        {
+            folder.stop_reading();
+            return self.focus(window, cx);
+        }
         self.folder = None;
         (self.reader, self.waiter) = (Task::ready(()), Task::ready(()));
         if self.rows.items.is_empty() {
@@ -185,7 +192,8 @@ impl FolderView {
 
     pub(super) fn find_awaited(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         let Some((name, _)) = &self.awaited else { return };
-        let Some(row) = self.rows.visible.iter().position(|&item| self.rows.items[item].name == *name) else { return };
+        let is_awaited = |&item: &usize| self.rows.items[item].name == *name && self.is_at_top(item);
+        let Some(row) = self.rows.visible.iter().position(is_awaited) else { return };
         let rename = self.awaited.take().is_some_and(|(_, rename)| rename);
         self.selection.click(&self.rows.visible, row);
         self.reveal(row);
