@@ -146,8 +146,7 @@ How they talk:
 - The plugin runs in a Windows job object that is closed with the app. When the app ends or crashes, Windows ends
   its plugins.
 
-`plugins/api` is complete and tested. In this version the other plugin folders hold only a description of their job,
-and `backend-engine` does not call a plugin yet. [plugins.md](plugins.md) explains how to write one.
+The `README.md` in each folder under `plugins` says what that plugin does and what it may touch. [plugins.md](plugins.md) explains how to write one.
 
 ## The index
 

@@ -28,6 +28,10 @@ pub const PAGE: Page = Page {
                         label: "settings.show_protected",
                         control: Switch(|now| now.show_protected, |new, is_on| new.show_protected = is_on),
                     },
+                    Setting {
+                        label: "settings.show_git",
+                        control: Switch(|now| now.show_git, |new, is_on| new.show_git = is_on),
+                    },
                 ],
             },
             Group {

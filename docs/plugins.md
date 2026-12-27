@@ -7,9 +7,8 @@ needed, asks it questions, and ends it when it misbehaves. This page shows how t
 
 ## State of this version
 
-`plugins/api` (package `plugin-api`) is complete and has tests with real processes. The other folders under
-`plugins` hold a `README.md` with the job each plugin will have. No plugin program is built yet, and
-`backend-engine` does not call one yet. This page describes the interface as it is in the code.
+`plugins/api` (package `plugin-api`) is complete and has tests with real processes. Each folder under `plugins` has a
+`README.md` with its job. A folder without a `Cargo.toml` is not built yet. `plugins/git` is a small complete example.
 
 Plugins are part of this repository and are built with the app. There is no way to load a plugin from another
 place.

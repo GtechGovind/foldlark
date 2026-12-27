@@ -7,6 +7,7 @@ mod cut;
 mod draw;
 mod facts;
 mod filter;
+mod git;
 mod input;
 mod lines;
 mod rows;
@@ -19,6 +20,9 @@ mod tests;
 #[cfg(test)]
 #[path = "../../tests/unit/files/change.rs"]
 mod tests_change;
+#[cfg(test)]
+#[path = "../../tests/unit/files/git.rs"]
+mod tests_git;
 #[cfg(test)]
 #[path = "../../tests/unit/files/groups.rs"]
 mod tests_groups;
@@ -42,6 +46,7 @@ pub mod words;
 pub use cut::set_cut;
 pub use draw::icons::{file_icon, kind_icon};
 pub use facts::{FolderFacts, ShownAs};
+pub use git::Branch;
 
 use backend_core::{
     items::{ItemKind, ItemPath, Jump, SavedSelection, Selection},
@@ -57,8 +62,8 @@ use gpui::{
 use crate::{
     app::{Backend, Command, Run},
     files::{
-        draw::header::Columns, draw::pictures::Pictures, draw::states::State, filter::FilterBar, input::mouse::Pointer,
-        input::rename::Renaming, settings::Chosen, sizes::TEXT_LINE,
+        draw::header::Columns, draw::pictures::Pictures, draw::states::State, filter::FilterBar, git::Git,
+        input::mouse::Pointer, input::rename::Renaming, settings::Chosen, sizes::TEXT_LINE,
     },
     ui::theme::sizes,
 };
@@ -120,6 +125,7 @@ pub struct FolderView {
     columns: Columns,
     clock_offset: i64,
 
+    git: Git,
     pictures: Pictures,
     filter: Option<FilterBar>,
     renaming: Option<Renaming>,
@@ -168,6 +174,7 @@ impl FolderView {
             saver: None,
             columns: Columns::default(),
             clock_offset: engine.files.clock_offset(),
+            git: Git::default(),
             pictures: Pictures::default(),
             filter: None,
             renaming: None,

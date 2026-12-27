@@ -24,6 +24,10 @@ pub const PAGE: Page = Page {
                         label: "settings.search_pages",
                         control: Switch(|now| now.search_pages, |new, is_on| new.search_pages = is_on),
                     },
+                    Setting {
+                        label: "settings.search_ignored",
+                        control: Switch(|now| now.search_ignored, |new, is_on| new.search_ignored = is_on),
+                    },
                 ],
             },
             Group {

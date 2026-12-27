@@ -21,6 +21,9 @@ The first version.
 - **Copy, move, rename and delete with undo.** Undo still works after a restart, and each entry of the history can
   be taken back on its own. Nothing is replaced without asking, and a replaced file goes to the Recycle Bin.
 - **Recycle Bin** with restore, delete for good and empty.
+- **Git.** The head shows the branch, and marks show what is new, changed, ready for the next commit or in conflict.
+  Ignored files are pale, and the search can leave them out. Git itself is not needed, and a strange repository cannot
+  start anything.
 - **Preview with Space** for pictures and for text of any size, and a details panel beside the files.
 - **Home** shows the files, folders and apps you may need next, and says why. Anything can be hidden from it for
   good.

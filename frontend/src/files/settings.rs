@@ -89,6 +89,7 @@ impl FolderView {
             look.is_grouped = self.look.is_grouped;
         }
         self.seen = settings;
+        self.go_on_with_git(cx);
         if look != self.look {
             self.look = look;
             self.look_again(cx);

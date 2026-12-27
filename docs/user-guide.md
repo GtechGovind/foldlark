@@ -107,6 +107,22 @@ gone, the nearest folder above it that still exists is offered.
 The order, the groups and the view are the same for every folder. They are not remembered for each folder
 separately.
 
+### Git
+
+In a folder of a Git repository, the head shows the branch, and each item that differs from the last commit has a mark:
+
+| Mark | Meaning |
+|---|---|
+| Pencil | Changed since the last commit |
+| Plus | Not in Git yet |
+| Check mark | Ready for the next commit |
+| Warning sign | Two versions to join |
+| Pale name | Ignored by Git |
+
+A folder has the mark of what is inside it. The head also says how many files of the last commit are missing here. The
+marks follow every change by themselves. Foldlark only reads the repository, never changes it, and does not need Git.
+A switch in Settings, page "Files and folders", turns this off.
+
 ### Filter
 
 Ctrl+F opens the filter bar. It narrows the open folder while you type:
@@ -410,6 +426,7 @@ Animations on, the app follows the animation setting of Windows.
 | Hidden files | On, Off | Off |
 | File name endings | On, Off | On |
 | Protected Windows files | On, Off | Off |
+| Git branch and changes | On, Off | On |
 | Sort by | Name, Changed, Type or Size, in either direction | Name, A to Z |
 | Group by | Nothing, Last change | Nothing |
 | Folders first | On, Off | On |
@@ -439,6 +456,7 @@ Animations on, the app follows the animation setting of Windows.
 | Look in | One switch for each drive | All on |
 | Apps | Show apps among the results | On |
 | Windows settings | Show pages of Windows Settings among the results | On |
+| Files that Git ignores | Show them among the results | On |
 | Starts in | Everywhere, The open folder | Everywhere |
 | Find files by name at once | The list of all file names: On, Off | On |
 

@@ -26,6 +26,9 @@ Files that are only online, such as OneDrive files that are not on the PC, are n
 comparisons, because reading would download them (`backend/system/src/media/file.rs`,
 `backend/engine/src/operations/look.rs`). Opening or copying such a file downloads it, as in File Explorer.
 
+In a Git repository, `foldlark-git.exe` reads Git's own files and compares your files with the last commit. It runs no
+other program, uses no network and stores nothing (`plugins/git`).
+
 An SVG drawing is shown without loading anything it links to. Links to other files or computers are removed before
 it is drawn (`backend/engine/src/media/preview.rs`).
 

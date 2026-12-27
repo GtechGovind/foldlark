@@ -6,6 +6,7 @@
 pub mod drives;
 pub mod explorer;
 pub mod files;
+pub mod git;
 pub mod home;
 mod index;
 pub mod media;
@@ -16,6 +17,7 @@ mod session;
 pub mod settings;
 mod shared;
 pub mod shell;
+mod unignored;
 
 use std::path::Path;
 
@@ -28,6 +30,7 @@ pub(crate) use shared::Shared;
 pub struct Engine {
     pub drives: drives::Drives,
     pub files: files::Files,
+    pub git: git::Git,
     pub home: home::Home,
     pub media: media::Media,
     pub operations: operations::Operations,
@@ -40,13 +43,15 @@ impl Engine {
     /// `data` is the app's own folder. Nothing slow happens here: files open when first needed.
     pub fn new(data: &Path) -> Self {
         let shared = Shared::new(data);
+        let git = git::Git::new(data);
         Self {
             drives: drives::Drives,
             files: files::Files,
+            git: git.clone(),
             home: home::Home::new(&shared),
             media: media::Media::new(&shared),
             operations: operations::Operations::new(&shared),
-            search: search::Search::new(&shared),
+            search: search::Search::new(&shared, git),
             settings: settings::SettingsStore::new(&shared),
             shell: shell::Shell,
         }
