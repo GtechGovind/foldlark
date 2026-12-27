@@ -93,7 +93,7 @@ fn what_another_program_changed_after_us_stays() {
 #[test]
 fn a_missing_part_or_program_is_broken() {
     let root = TestKey::new();
-    let gone = std::env::temp_dir().join(r"no-such-folder-7f3a\RustExplorer.exe");
+    let gone = std::env::temp_dir().join(r"no-such-folder-7f3a\Foldlark.exe");
     take_over(&root.0, &gone).unwrap();
     assert_eq!(state(&root.0, &gone).unwrap(), Takeover::Broken);
     give_back(&root.0, &gone).unwrap();
@@ -113,7 +113,7 @@ fn the_script_gives_back_without_the_app() {
         assert!(std::process::Command::new(&script).arg(place).status().unwrap().success());
     };
     // The script knows our program by its name.
-    let program = Path::new(r"C:\some folder\RustExplorer\RustExplorer.exe");
+    let program = Path::new(r"C:\some folder\Foldlark\Foldlark.exe");
     let root = TestKey::new();
     other_manager(&root);
     root.0.create(OWN).unwrap();
@@ -126,5 +126,5 @@ fn the_script_gives_back_without_the_app() {
     take_over(&root.0, program).unwrap();
     run(&root);
     assert_eq!(state(&root.0, program).unwrap(), Takeover::Off);
-    assert!(!root.all().contains("RustExplorer.exe") && !root.all().contains("open"), "{}", root.all());
+    assert!(!root.all().contains("Foldlark.exe") && !root.all().contains("open"), "{}", root.all());
 }

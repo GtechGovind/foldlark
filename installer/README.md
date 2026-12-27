@@ -21,19 +21,19 @@ A tag such as `v0.1.0` starts `.github/workflows/release.yml`, which does all of
 4. It asks whether settings, undo history and the list of names go too. Without an answer, as in a silent uninstall,
    they stay.
 
-The zip needs no installation. It keeps settings in the same place, `%LOCALAPPDATA%\RustExplorer`, and not beside the
+The zip needs no installation. It keeps settings in the same place, `%LOCALAPPDATA%\Foldlark`, and not beside the
 program. When it opens folders or starts with Windows, it uses its copy described below.
 
 ## Opening folders instead of File Explorer
 
-The switch in Settings copies the program to `%LOCALAPPDATA%\Programs\RustExplorer` and registers that copy for
+The switch in Settings copies the program to `%LOCALAPPDATA%\Programs\Foldlark` and registers that copy for
 the signed-in user, without admin rights. What was registered before is kept in
-`HKCU\Software\RustExplorer\Before`.
+`HKCU\Software\Foldlark\Before`.
 
 Ways back:
 
 1. The same switch in Settings.
-2. `RustExplorer.exe --give-back`. It opens no window. The uninstaller calls this too.
+2. `Foldlark.exe --give-back`. It opens no window. The uninstaller calls this too.
 3. `give-back.cmd`, when the app does not start or is gone. Double-click it. The app also puts it beside its
    program, as `Give folders back to File Explorer.cmd`.
 

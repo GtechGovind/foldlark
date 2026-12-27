@@ -1,9 +1,9 @@
 ; Setup and clean uninstall, for the signed-in user only. Made by package.ps1 with Inno Setup 6.
 ; package.ps1 gives Version, Architecture (x64 or arm64), Files (what to install) and Out (where Setup.exe goes).
 
-#define Name "Rust Explorer"
-#define Folder "RustExplorer"
-#define Program "RustExplorer.exe"
+#define Name "Foldlark"
+#define Folder "Foldlark"
+#define Program "Foldlark.exe"
 
 [Setup]
 ; Never change the id: Windows and Setup know the installed app by it.

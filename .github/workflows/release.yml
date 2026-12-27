@@ -46,9 +46,9 @@ jobs:
       - run: rustup target add $env:TARGET
       - run: cargo build --release --locked -p frontend --target $env:TARGET
 
-      # Code signing, once the owner has chosen a way: sign target/<target>/release/explorer.exe here.
+      # Code signing, once the owner has chosen a way: sign target/<target>/release/foldlark.exe here.
 
-      - run: ./installer/package.ps1 -Out out -Architecture $env:ARCHITECTURE -Program "target/$env:TARGET/release/explorer.exe"
+      - run: ./installer/package.ps1 -Out out -Architecture $env:ARCHITECTURE -Program "target/$env:TARGET/release/foldlark.exe"
 
       # Then sign out/*-setup.exe here, before its checksum is made. Inno Setup can sign the uninstaller
       # inside it too, with "SignTool" in installer/setup.iss.

@@ -11,9 +11,9 @@ BEGIN
     BEGIN
         BLOCK "040904B0"
         BEGIN
-            VALUE "FileDescription", "Rust Explorer"
-            VALUE "ProductName", "Rust Explorer"
-            VALUE "OriginalFilename", "explorer.exe"
+            VALUE "FileDescription", "Foldlark"
+            VALUE "ProductName", "Foldlark"
+            VALUE "OriginalFilename", "Foldlark.exe"
             VALUE "LegalCopyright", "Licensed under Apache 2.0"
             VALUE "FileVersion", VERSION_TEXT
             VALUE "ProductVersion", VERSION_TEXT

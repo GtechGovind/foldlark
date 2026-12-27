@@ -20,7 +20,7 @@ The first build takes some minutes. To keep your own settings and your running c
 another folder for its data:
 
 ```text
-$env:RUST_EXPLORER_DATA = "$env:TEMP\explorer-data"
+$env:FOLDLARK_DATA = "$env:TEMP\foldlark-data"
 cargo run -p frontend
 ```
 

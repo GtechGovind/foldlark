@@ -19,16 +19,16 @@ use windows::{
 use super::registry::{Key, Value};
 
 const RUN: &str = r"Software\Microsoft\Windows\CurrentVersion\Run";
-const NAME: &str = "RustExplorer";
+const NAME: &str = "Foldlark";
 /// Not "explorer.exe", so that nobody mistakes it for the one of Windows.
-const FILE: &str = "RustExplorer.exe";
+const FILE: &str = "Foldlark.exe";
 /// Lies beside the program, for when the app does not start any more.
 const WAY_BACK: &str = "Give folders back to File Explorer.cmd";
 /// What the installer puts beside the program.
 const UNINSTALLER: &str = "unins000.exe";
 const WAY_BACK_SCRIPT: &str = include_str!("../../../../installer/give-back.cmd");
 
-/// Where the copy belongs: `%LOCALAPPDATA%\Programs\RustExplorer\RustExplorer.exe`.
+/// Where the copy belongs: `%LOCALAPPDATA%\Programs\Foldlark\Foldlark.exe`.
 pub fn installed_program() -> Result<PathBuf> {
     // SAFETY: Windows allocates the text. It is copied and then freed once.
     let programs = unsafe {

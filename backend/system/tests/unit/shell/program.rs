@@ -30,7 +30,7 @@ impl Drop for Temp {
 fn a_newer_program_replaces_the_copy_and_an_older_one_does_not() {
     let temp = Temp::new("newer");
     let (old, new) = (temp.file("old.exe", "old", 100), temp.file("new.exe", "new", 50));
-    let to = temp.0.join(r"Programs\RustExplorer\RustExplorer.exe");
+    let to = temp.0.join(r"Programs\Foldlark\Foldlark.exe");
     for (from, text) in [(&old, "old"), (&new, "new"), (&old, "new"), (&to, "new")] {
         install(from, &to).unwrap();
         assert_eq!(fs::read_to_string(&to).unwrap(), text);
@@ -50,7 +50,7 @@ fn a_newer_program_replaces_the_copy_and_an_older_one_does_not() {
 #[test]
 fn a_program_that_runs_is_replaced_too() {
     let temp = Temp::new("running");
-    let to = temp.0.join(r"app\RustExplorer.exe");
+    let to = temp.0.join(r"app\Foldlark.exe");
     let system = PathBuf::from(std::env::var_os("SystemRoot").unwrap()).join("System32");
     let small = temp.0.join("small.exe");
     fs::copy(system.join("PING.EXE"), &small).unwrap();
@@ -75,12 +75,12 @@ fn a_program_that_runs_is_replaced_too() {
 #[test]
 fn starting_with_windows_changes_only_our_own_value() {
     let root = TestKey::new();
-    let program = Path::new(r"C:\a b\RustExplorer.exe");
+    let program = Path::new(r"C:\a b\Foldlark.exe");
     root.0.write(RUN, "Other", Some(&Value::text("other.exe"))).unwrap();
     let before = root.all();
     start_with_windows(&root.0, program, true).unwrap();
     assert!(starts_with_windows(&root.0, program).unwrap());
-    assert_eq!(root.0.read(RUN, NAME).unwrap(), Some(Value::text(r#""C:\a b\RustExplorer.exe" --background"#)));
+    assert_eq!(root.0.read(RUN, NAME).unwrap(), Some(Value::text(r#""C:\a b\Foldlark.exe" --background"#)));
     start_with_windows(&root.0, program, false).unwrap();
     assert_eq!(root.all(), before);
     // Someone else's value with our name stays.

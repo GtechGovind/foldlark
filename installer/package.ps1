@@ -13,7 +13,7 @@ powershell -ExecutionPolicy Bypass -File installer\package.ps1 -Out target\relea
 #>
 param(
     [Parameter(Mandatory)] [string] $Out,
-    [string] $Program = "$PSScriptRoot\..\target\release\explorer.exe",
+    [string] $Program = "$PSScriptRoot\..\target\release\foldlark.exe",
     [ValidateSet('x64', 'arm64')] [string] $Architecture = 'x64',
     [switch] $ZipOnly
 )
@@ -32,12 +32,12 @@ if (Test-Path $files) { Remove-Item -Recurse $files }
 $null = New-Item -ItemType Directory $files
 
 # The same names as in backend/system/src/shell/program.rs.
-Copy-Item $Program "$files\RustExplorer.exe"
+Copy-Item $Program "$files\Foldlark.exe"
 Copy-Item "$PSScriptRoot\give-back.cmd" "$files\Give folders back to File Explorer.cmd"
 Copy-Item "$root\LICENSE" "$files\LICENSE.txt"
 & "$root\tools\licences.ps1" -Out "$files\LICENCES OF OTHERS.txt" -Target $target
 
-$zip = Join-Path $Out "RustExplorer-$version-$Architecture.zip"
+$zip = Join-Path $Out "Foldlark-$version-$Architecture.zip"
 if (Test-Path $zip) { Remove-Item $zip }
 Compress-Archive -Path "$files\*" -DestinationPath $zip
 

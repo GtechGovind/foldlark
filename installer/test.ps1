@@ -10,11 +10,11 @@ param([Parameter(Mandatory)] [string] $Setup)
 $ErrorActionPreference = 'Stop'
 if (-not $env:GITHUB_ACTIONS) { throw 'This changes the registry of the user. It runs only on GitHub.' }
 
-$app = "$env:LOCALAPPDATA\Programs\RustExplorer"
-$program = "$app\RustExplorer.exe"
-$data = "$env:LOCALAPPDATA\RustExplorer"
+$app = "$env:LOCALAPPDATA\Programs\Foldlark"
+$program = "$app\Foldlark.exe"
+$data = "$env:LOCALAPPDATA\Foldlark"
 $classes = 'HKCU:\Software\Classes'
-$before = 'HKCU:\Software\RustExplorer\Before'
+$before = 'HKCU:\Software\Foldlark\Before'
 $run = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Run'
 
 function Assert([bool] $right, [string] $what) {
@@ -56,7 +56,7 @@ function Set-TakenOver {
     Set-Default $winE "`"$program`""
     Set-ItemProperty $winE DelegateExecute ''
     if (-not (Test-Path $run)) { $null = New-Item -Force $run }
-    Set-ItemProperty $run RustExplorer "`"$program`" --background"
+    Set-ItemProperty $run Foldlark "`"$program`" --background"
 }
 
 function Assert-GivenBack {
@@ -66,7 +66,7 @@ function Assert-GivenBack {
     $winE = "$classes\CLSID\{52205fd8-5dfb-447d-801a-d0b52f2e83e1}\shell\opennewwindow\command"
     Assert (-not (Get-Default $winE)) 'Win+E belongs to Windows again'
     Assert (-not (Test-Path $before)) 'the notes about it are gone'
-    Assert ($null -eq (Get-Item $run).GetValue('RustExplorer')) 'it does not start with Windows any more'
+    Assert ($null -eq (Get-Item $run).GetValue('Foldlark')) 'it does not start with Windows any more'
 }
 
 function Start-Hidden {
@@ -77,7 +77,7 @@ function Start-Hidden {
 }
 
 Install-App
-Assert (Test-Path "$env:APPDATA\Microsoft\Windows\Start Menu\Programs\Rust Explorer.lnk") 'it is in the Start menu'
+Assert (Test-Path "$env:APPDATA\Microsoft\Windows\Start Menu\Programs\Foldlark.lnk") 'it is in the Start menu'
 $copy = Start-Hidden
 Install-App
 Assert $copy.HasExited 'Setup ended the old copy'

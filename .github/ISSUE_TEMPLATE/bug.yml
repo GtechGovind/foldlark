@@ -26,7 +26,7 @@ body:
     id: version
     attributes:
       label: Version of the app
-      description: Right-click RustExplorer.exe, then Properties, then Details.
+      description: Right-click Foldlark.exe, then Properties, then Details.
       placeholder: 0.1.0
     validations:
       required: true
@@ -53,5 +53,5 @@ body:
     attributes:
       label: Pictures and logs, if you have them
       description: |
-        Logs are in %LOCALAPPDATA%\RustExplorer\logs. They hold no names of files or folders. Look into them before
+        Logs are in %LOCALAPPDATA%\Foldlark\logs. They hold no names of files or folders. Look into them before
         you share them, and check that a picture shows nothing private.

@@ -1,6 +1,6 @@
 <#
 .SYNOPSIS
-Compares Rust Explorer with File Explorer and other file managers on this PC.
+Compares Foldlark with File Explorer and other file managers on this PC.
 
 .DESCRIPTION
 How it measures, and what it cannot compare fairly, is in README.md beside this file. Read it before you share a
@@ -18,7 +18,7 @@ powershell -ExecutionPolicy Bypass -File tools\bench\bench.ps1 -Keyboard -Also '
 #Requires -PSEdition Desktop
 param(
     # Our release build, from: cargo build --release --locked -p frontend
-    [string] $App = "$PSScriptRoot\..\..\target\release\explorer.exe",
+    [string] $App = "$PSScriptRoot\..\..\target\release\foldlark.exe",
     [ValidateRange(1, 1000)] [int] $Runs = 15,
     [int[]] $Folders = (10000, 100000),
     [int] $CopyFiles = 5000,
@@ -40,7 +40,7 @@ $quiet = 1000
 $limit = 120000
 $id = Get-Random -Minimum 100000 -Maximum 999999
 # Not from TEMP, which can hold a short form of the name that Windows does not give back.
-$temp = Join-Path "$([Environment]::GetFolderPath('LocalApplicationData'))\Temp" "rust-explorer-bench-$id"
+$temp = Join-Path "$([Environment]::GetFolderPath('LocalApplicationData'))\Temp" "foldlark-bench-$id"
 $results = Join-Path $temp 'results'
 $null = New-Item -ItemType Directory $results
 $numbers = [Collections.Generic.List[object]]::new()
@@ -59,7 +59,7 @@ function New-Files([string] $folder, [int] $count, [int] $bytes) {
 function Open-Folder($program, [string] $folder, [string] $picture) {
     $start = [Diagnostics.ProcessStartInfo]::new($program.Start, ($program.Arguments -f $folder))
     $start.UseShellExecute = $false
-    if ($program.Data) { $start.EnvironmentVariables['RUST_EXPLORER_DATA'] = $program.Data }
+    if ($program.Data) { $start.EnvironmentVariables['FOLDLARK_DATA'] = $program.Data }
     $title = if ($program.Class) { Split-Path -Leaf $folder }
     $file = if ($picture) { "$results\$picture.png" }
     $seen = [Watch]::Start($start, $program.Path, $program.Class, $title, $quiet, $limit, $file)
