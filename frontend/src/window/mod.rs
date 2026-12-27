@@ -5,6 +5,7 @@ mod actions;
 mod address_bar;
 mod details;
 mod details_panel;
+mod from_outside;
 mod gestures;
 mod going;
 mod head;
@@ -45,7 +46,8 @@ use gpui::{
     Subscription, Window, canvas, div, prelude::*, px,
 };
 
-pub use opening::{open, open_from_outside, select_from_outside, settings_changed, start_place, tell};
+pub use from_outside::{can_run_from_outside, open_from_outside, run_from_outside};
+pub use opening::{open, open_on, settings_changed, start_place, tell};
 pub use words::settings_problem;
 
 use crate::{
