@@ -10,6 +10,7 @@ use backend_core::{
 use backend_engine::{
     drives::{Drive, DriveKind, DriveState},
     home::{Pin, PinState},
+    places::CloudRoot,
 };
 use gpui::{
     AnyElement, App, AppContext, Context, Div, FontWeight, InteractiveElement, IntoElement, MouseButton,
@@ -103,6 +104,18 @@ impl MainWindow {
             menus::pin_menu(&item, at, this.sidebar.pins.len(), move_to)
         });
         Some(row.into_any_element())
+    }
+
+    pub(in crate::window) fn cloud_row(&self, root: &CloudRoot, cx: &mut Context<Self>) -> AnyElement {
+        let (name, folder) = (SharedString::from(&root.name), root.folder.clone());
+        let place = Place::Folder(folder.clone());
+        let is_here = self.is_here(&place);
+        self.row(SharedString::from(format!("cloud-{name}")), name.clone(), name.clone(), is_here, cx)
+            .child(sign("cloud", is_here, cx))
+            .child(row_name(name))
+            .map(|row| opens(row, place, cx))
+            .map(|row| right_click(row, cx, move |_, _| menus::drive_menu(&folder, false)))
+            .into_any_element()
     }
 
     pub(in crate::window) fn drive_row(&self, drive: &Drive, cx: &mut Context<Self>) -> AnyElement {

@@ -8,11 +8,11 @@ use std::{
 use backend_core::navigation::Tool;
 use backend_engine::sizes::{Changed, Changes, What};
 use gpui::{
-    AnyElement, App, Context, FontWeight, InteractiveElement, IntoElement, KeyDownEvent, ParentElement, Render,
+    AnyElement, App, Context, FontWeight, InteractiveElement, IntoElement, ParentElement, Render,
     StatefulInteractiveElement, Styled, Task, Window, div, prelude::FluentBuilder, px, uniform_list,
 };
 
-use super::parts::{note, page, waiting};
+use super::parts::{arrows, note, page, waiting};
 use crate::{
     app::{Backend, Command, Run},
     files::words::deleted as when,
@@ -185,14 +185,7 @@ impl Render for ChangesView {
             let _ = view.update(cx, |view, cx| view.choose(back, cx));
         };
         let back = choice("tools.changes.since", self.back, BACK, choose, cx).into_any_element();
-        let page = page(Tool::Changes, vec![back], cx).on_key_down(|event: &KeyDownEvent, window, cx| {
-            match event.keystroke.key.as_str() {
-                "down" => window.focus_next(cx),
-                "up" => window.focus_prev(cx),
-                _ => return,
-            }
-            cx.stop_propagation();
-        });
+        let page = arrows(page(Tool::Changes, vec![back], cx));
         if matches!(self.list, List::Waiting) {
             return page.child(waiting(cx));
         }

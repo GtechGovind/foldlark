@@ -28,7 +28,7 @@ pub(super) enum Target {
 }
 
 /// Whether a key opens the menu of what has the keyboard.
-pub(super) fn opens_menu(event: &KeyDownEvent) -> bool {
+pub(crate) fn opens_menu(event: &KeyDownEvent) -> bool {
     let key = &event.keystroke;
     key.key == "menu" || key.key == "f10" && key.modifiers.shift
 }

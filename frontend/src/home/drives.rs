@@ -1,7 +1,7 @@
 //! The drives on Home: their space, a hint when a disk is failing, and Eject.
 
 use backend_engine::{
-    eject::{Care, Health},
+    eject::Care,
     home::{Drive, DriveKind, DriveState},
 };
 use gpui::Context;
@@ -89,11 +89,7 @@ impl HomeView {
     /// The text of the hint, and whether the drive can be ejected.
     pub(super) fn care_of(&self, row: &DriveRow) -> (Option<&'static str>, bool) {
         let care = self.care.iter().find(|care| care.root == row.drive.root);
-        let hint = care.and_then(|care| match care.health? {
-            Health::Good => None,
-            Health::Warning => Some("home.drive.warning"),
-            Health::Bad => Some("home.drive.bad"),
-        });
+        let hint = care.and_then(|care| words::health_hint(care.health?));
         (hint, care.is_some_and(|care| care.can_eject))
     }
 }

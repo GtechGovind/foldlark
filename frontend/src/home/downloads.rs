@@ -9,10 +9,10 @@ use gpui::{ClickEvent, Context, FontWeight, IntoElement, ParentElement, SharedSt
 use super::{HomeView, menu::Target, parts::press, words};
 use crate::{
     app::{Backend, Command, FileWork},
-    files::{file_icon, words::size},
+    files::file_icon,
     ui::{
         controls::text_button,
-        text::{t, t_with},
+        text::{size, t, t_with},
         theme::colors,
     },
 };

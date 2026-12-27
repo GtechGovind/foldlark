@@ -8,6 +8,7 @@ use backend_core::{actions::ActionId, items::ItemPath, navigation::Place};
 use backend_engine::{
     drives::{Drive, DriveKind},
     home::Pin,
+    places::CloudRoot,
 };
 use gpui::{
     AnyElement, App, AppContext, Context, InteractiveElement, IntoElement, ParentElement, Role,
@@ -36,11 +37,14 @@ pub struct Sidebar {
     pub pins: Vec<Pin>,
     /// Kept up to date by the engine, sorted by letter.
     pub drives: Vec<Drive>,
+    /// The folders of cloud services that are set up now.
+    pub cloud: Vec<CloudRoot>,
     downloads: Option<ItemPath>,
     /// The list beside the rail of a small window.
     pub popup: Option<rail::Popup>,
     _drives: Task<()>,
     _pins: Task<()>,
+    _cloud: Task<()>,
 }
 
 /// A section on its way to another position.
@@ -76,14 +80,31 @@ impl Sidebar {
                 }
             }
         });
+        let cloud = match engine.places.cloud() {
+            Ok(roots) => cx.spawn(async move |this, cx| {
+                while let Some(roots) = roots.next().await {
+                    let update = this.update(cx, |this, cx| {
+                        this.sidebar.cloud = roots;
+                        cx.notify();
+                    });
+                    if update.is_err() {
+                        return;
+                    }
+                }
+            }),
+            // As with the drives.
+            Err(_) => Task::ready(()),
+        };
         Self {
             sections: engine.settings.read(Sections::read),
             pins: engine.home.pins(),
             drives: Vec::new(),
+            cloud: Vec::new(),
             downloads: engine.shell.downloads(),
             popup: None,
             _drives: drives,
             _pins: pins,
+            _cloud: cloud,
         }
     }
 }
@@ -163,11 +184,14 @@ impl MainWindow {
                 let drives = self.sidebar.drives.iter();
                 let own: Vec<&Drive> =
                     drives.filter(|drive| (drive.kind == DriveKind::Network) == is_elsewhere).collect();
+                let cloud = if is_elsewhere { self.sidebar.cloud.as_slice() } else { &[] };
                 // Most people have no network places, so an empty title would only be in the way.
-                if own.is_empty() {
+                if own.is_empty() && cloud.is_empty() {
                     return Vec::new();
                 }
-                own.into_iter().map(|drive| self.drive_row(drive, cx)).collect()
+                let mut rows: Vec<_> = cloud.iter().map(|root| self.cloud_row(root, cx)).collect();
+                rows.extend(own.into_iter().map(|drive| self.drive_row(drive, cx)));
+                rows
             }
         };
         let title = self.section_title(shown, cx).into_any_element();

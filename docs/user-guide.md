@@ -91,6 +91,16 @@ A slow place, such as a sleeping drive or a network folder, shows placeholders a
 **Stop** and **Keep waiting**. A folder that cannot be opened says why and offers **Try again**. If the folder is
 gone, the nearest folder above it that still exists is offered.
 
+### Places of Windows
+
+"This PC", "Network", "Libraries" and "Control Panel" are in the search box, and their names can be typed into the
+address bar, as can "Desktop", "Recycle Bin" and names that Windows knows, such as `shell:Downloads` or `%TEMP%`.
+This PC shows your own folders and all drives with their type and space. What only Windows can open, such as a part of
+the Control Panel, says "Opens in Windows".
+
+The folders of OneDrive, Dropbox, iCloud and other cloud services appear in the sidebar under "Elsewhere" as soon as
+they are set up, and go when they are removed. Google Drive has a drive letter and is among the drives.
+
 ### List and icons
 
 - **List** (Ctrl+1) has the columns Name, Changed, Type and Size. Click a column name to sort by it, and click again
@@ -382,7 +392,8 @@ When it is on:
 
 - Folders and drives that other programs open, and Win+E, open in Foldlark. "From other apps" in Settings decides
   whether they open in a new tab or a new window.
-- The Control Panel, phones, libraries, zip files and network places still open in File Explorer.
+- When another program opens the Control Panel, a phone, a library, a zip file or a network place, that still opens in
+  File Explorer.
 - The desktop and the taskbar stay with Windows. File Explorer is not changed or removed, and still opens with
   Win+R and `explorer`.
 
@@ -578,14 +589,14 @@ while you type in a text box.
 ### Without a shortcut
 
 These actions are in menus and in the search box: Duplicate tab, Pin or unpin tab, Move tab to a new window, Recycle
-Bin, What changed, Larger icons, Smaller icons, Sort by name, date, type or size, Open with, Open terminal here as administrator,
+Bin, This PC, Network, Libraries, Control Panel, What changed, Larger icons, Smaller icons, Sort by name, date, type or size, Open with, Open terminal here as administrator,
 Open in File Explorer, Pin, New file, Restore, Empty Recycle Bin, Undo history.
 
 ## Known limits
 
 - Windows only, for PCs with an Intel or AMD processor. The app is in English.
 - Zip files and other archives open in File Explorer or in their own app. Foldlark does not look into them.
-- Phones, cameras, the Control Panel and libraries are shown by File Explorer.
+- Phones and cameras are shown by File Explorer, and so are the parts of the Control Panel.
 - Items that other programs add to the right-click menu of File Explorer are not shown.
 - A shortcut to a file cannot be made yet. Holding Alt while dragging, and "Make a shortcut here", only show a
   message.

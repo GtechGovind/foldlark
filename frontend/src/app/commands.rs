@@ -37,6 +37,8 @@ pub enum Command {
     OpenSettingsPage(&'static str),
     /// Change files. The transfers screen asks what must be asked, then does it.
     Work(FileWork),
+    /// A place that only File Explorer can show: a path, or a name such as `shell:AppsFolder`.
+    ShowInExplorer(ItemPath),
     /// Make the drive with this top folder safe to take out.
     Eject(ItemPath),
     Pin(ItemPath),

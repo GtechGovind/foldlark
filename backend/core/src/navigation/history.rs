@@ -15,6 +15,11 @@ pub enum Place {
 /// A page of its own that is neither a folder nor about one.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub enum Tool {
+    /// All drives with their space.
+    ThisPc,
+    Network,
+    Libraries,
+    ControlPanel,
     /// Files and folders that came, went or got a new name.
     Changes,
 }

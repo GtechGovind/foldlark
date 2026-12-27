@@ -20,6 +20,8 @@
   "window.address.type": "Type a path",
   "window.address.example": "Type a path, such as D:\\Photos",
   "window.address.not_a_path": "Type a full path, such as D:\\Photos.",
+  "window.desktop": "Desktop",
+  "window.only_explorer": "Only File Explorer can show this place.",
   "window.address.missing": "There is nothing at this path. Check the spelling.",
   "window.address.suggestions": "Folders that fit",
   "window.address.beside": "Folders beside {}",

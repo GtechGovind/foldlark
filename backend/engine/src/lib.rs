@@ -11,6 +11,7 @@ pub mod home;
 mod index;
 pub mod media;
 pub mod operations;
+pub mod places;
 mod running;
 pub mod search;
 mod session;
@@ -34,6 +35,7 @@ pub struct Engine {
     pub home: home::Home,
     pub media: media::Media,
     pub operations: operations::Operations,
+    pub places: places::Places,
     pub search: search::Search,
     pub settings: settings::SettingsStore,
     pub shell: shell::Shell,
@@ -50,6 +52,7 @@ impl Engine {
             home: home::Home::new(&shared),
             media: media::Media::new(&shared),
             operations: operations::Operations::new(&shared),
+            places: places::Places,
             search,
             settings: settings::SettingsStore::new(&shared),
             shell: shell::Shell,

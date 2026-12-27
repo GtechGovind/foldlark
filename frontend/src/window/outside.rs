@@ -4,7 +4,8 @@ use std::io;
 
 use backend_core::{items::ItemPath, navigation::Place};
 use backend_engine::{Running, drives::Found};
-use gpui::{Context, Window};
+use gpui::{Anchor, Context, Window};
+use gpui_component::{WindowExt, notification::Notification};
 
 use super::{
     MainWindow,
@@ -12,8 +13,9 @@ use super::{
     words::{no_terminal, not_opened, settings_problem},
 };
 use crate::{
-    app::{Backend, FileWork},
+    app::{Backend, Command, FileWork},
     files,
+    ui::{controls::text_button, text::t},
 };
 
 impl MainWindow {
@@ -72,6 +74,29 @@ impl MainWindow {
     pub(super) fn choose_app(&mut self, item: ItemPath, window: &mut Window, cx: &mut Context<Self>) {
         let chosen = Backend::engine(cx).shell.choose_app(item);
         self.tell_failures(chosen, not_opened, window, cx);
+    }
+
+    /// Says that a place cannot be shown here, with a button that opens it in File Explorer.
+    pub(super) fn offer_explorer(&mut self, place: ItemPath, window: &mut Window, cx: &mut Context<Self>) {
+        struct Offer;
+        let run = self.run.clone();
+        let offer = Notification::new()
+            .id::<Offer>()
+            .message(t("window.only_explorer"))
+            .placement(Anchor::BottomCenter)
+            .autohide(false)
+            .action(move |_, _, cx| {
+                let (run, place) = (run.clone(), place.clone());
+                text_button("open-in-explorer", t("menus.show_in_explorer"), false, cx).on_click(cx.listener(
+                    move |offer, _, window, cx| {
+                        offer.dismiss(window, cx);
+                        let (run, place) = (run.clone(), place.clone());
+                        // The window may be busy with this click.
+                        window.defer(cx, move |window, cx| run(Command::ShowInExplorer(place), window, cx));
+                    },
+                ))
+            });
+        window.push_notification(offer, cx);
     }
 
     pub(super) fn show_in_explorer(&mut self, place: ItemPath, window: &mut Window, cx: &mut Context<Self>) {

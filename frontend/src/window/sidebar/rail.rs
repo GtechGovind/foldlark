@@ -156,7 +156,11 @@ impl MainWindow {
             List::Pinned => (0..self.sidebar.pins.len())
                 .filter_map(|at| self.pin_link(at, cx).map(IntoElement::into_any_element))
                 .collect(),
-            List::Drives => self.sidebar.drives.iter().map(|drive| self.drive_row(drive, cx)).collect(),
+            List::Drives => {
+                let mut rows: Vec<_> = self.sidebar.drives.iter().map(|drive| self.drive_row(drive, cx)).collect();
+                rows.extend(self.sidebar.cloud.iter().map(|root| self.cloud_row(root, cx)));
+                rows
+            }
         };
         let nothing = rows.is_empty().then(|| {
             let text = t("window.section.empty");

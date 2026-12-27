@@ -5,6 +5,7 @@ pub mod drives;
 pub mod folders;
 pub mod input;
 pub mod media;
+pub mod network;
 pub mod operations;
 pub mod security;
 pub mod shell;

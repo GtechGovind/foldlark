@@ -6,6 +6,7 @@ use backend_core::{
     home::{Never, Reason, When},
     items::{ItemPath, day_of},
 };
+use backend_engine::eject::Health;
 use backend_engine::home::{Drive, DriveKind, DriveState};
 use gpui::SharedString;
 
@@ -99,6 +100,15 @@ pub fn hidden(rule: &Never) -> SharedString {
         Never::Item(path) | Never::Folder(path) => path.to_string_lossy().into_owned().into(),
         Never::App(id) => id.clone().into(),
         Never::FileType(ending) => t_with("home.never.type_name", ending).into(),
+    }
+}
+
+/// What to tell the user about the state of a disk. Nothing while it is good.
+pub(crate) fn health_hint(health: Health) -> Option<&'static str> {
+    match health {
+        Health::Good => None,
+        Health::Warning => Some("home.drive.warning"),
+        Health::Bad => Some("home.drive.bad"),
     }
 }
 

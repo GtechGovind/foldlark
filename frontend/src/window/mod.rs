@@ -29,7 +29,7 @@ mod tests_places;
 #[cfg(test)]
 #[path = "../../tests/unit/window/start.rs"]
 mod tests_start;
-mod words;
+pub(crate) mod words;
 
 use std::{collections::HashMap, rc::Rc};
 

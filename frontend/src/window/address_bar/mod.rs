@@ -4,9 +4,12 @@ pub(in crate::window) mod menu;
 
 use backend_core::{
     items::ItemPath,
-    navigation::{Place, typed_path},
+    navigation::{Place, Tool, typed_path},
 };
-use backend_engine::drives::{Found, Inside};
+use backend_engine::{
+    drives::{Found, Inside},
+    places::Typed,
+};
 use gpui::{
     AnyElement, AppContext, Context, Entity, InteractiveElement, IntoElement, KeyDownEvent, ParentElement, Role,
     StatefulInteractiveElement, Styled, Subscription, Task, Window, div, prelude::FluentBuilder, px,
@@ -88,6 +91,21 @@ fn typed_parts(text: &str) -> Option<(ItemPath, String)> {
     Some((typed_path(&format!(r"{folder}\"))?, name.trim_end_matches('"').to_lowercase()))
 }
 
+/// A place by the name it has on screen. The desktop has no page, but Windows knows its folder.
+fn place_named(text: &str) -> Option<Place> {
+    const PLACES: [Place; 7] = [
+        Place::Home,
+        Place::RecycleBin,
+        Place::Settings,
+        Place::Tool(Tool::ThisPc),
+        Place::Tool(Tool::Network),
+        Place::Tool(Tool::Libraries),
+        Place::Tool(Tool::ControlPanel),
+    ];
+    let text = text.trim().to_lowercase();
+    PLACES.into_iter().find(|place| words::place_name(place, &[]).to_lowercase() == text)
+}
+
 impl MainWindow {
     /// Turns the head into a text box.
     pub(in crate::window) fn edit_address(&mut self, window: &mut Window, cx: &mut Context<Self>) {
@@ -108,7 +126,7 @@ impl MainWindow {
     }
 
     fn go_to_typed(&mut self, text: &str, window: &mut Window, cx: &mut Context<Self>) {
-        let Some(path) = typed_path(text) else { return self.tell("window.address.not_a_path", window, cx) };
+        let Some(path) = typed_path(text) else { return self.go_to_named(text, window, cx) };
         let Ok(look) = Backend::engine(cx).drives.look(vec![path]) else {
             return self.tell("window.busy", window, cx);
         };
@@ -121,6 +139,38 @@ impl MainWindow {
                     Found::File => this.reveal(&path, window, cx),
                     // The text stays, so a small mistake can be corrected.
                     Found::Gone { .. } => return this.tell("window.address.missing", window, cx),
+                }
+                this.stop_typing(window, cx);
+            });
+        }));
+    }
+
+    /// For text that is no path: a place by its name on screen, or by one that Windows knows.
+    fn go_to_named(&mut self, text: &str, window: &mut Window, cx: &mut Context<Self>) {
+        let is_desktop = text.trim().eq_ignore_ascii_case(t("window.desktop"));
+        let text = if is_desktop { "shell:Desktop" } else { text };
+        if let Some(place) = place_named(text) {
+            self.go_to(Step::To(place), window, cx);
+            return self.stop_typing(window, cx);
+        }
+        let text = text.trim().to_owned();
+        // A name alone would be taken for a file in whatever folder the program last used.
+        let is_name = text.starts_with("::{") || text.contains('%') || text.to_lowercase().starts_with("shell:");
+        if !is_name {
+            return self.tell("window.address.not_a_path", window, cx);
+        }
+        let Ok(find) = Backend::engine(cx).places.find(text.clone()) else {
+            return self.tell("window.busy", window, cx);
+        };
+        self.address.looking = Some(cx.spawn_in(window, async move |this, cx| {
+            let Some(found) = find.next().await else { return };
+            // The window may be closed by now.
+            let _ = this.update_in(cx, |this, window, cx| {
+                match found {
+                    Typed::File(path) => this.reveal(&path, window, cx),
+                    Typed::Here(place) => this.go_to(Step::To(place), window, cx),
+                    Typed::Elsewhere => this.offer_explorer(text.into(), window, cx),
+                    Typed::Nothing => return this.tell("window.address.missing", window, cx),
                 }
                 this.stop_typing(window, cx);
             });

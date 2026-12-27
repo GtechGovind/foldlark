@@ -2,7 +2,7 @@
 
 use backend_core::navigation::Tool;
 use gpui::{
-    AnyElement, App, Div, FontWeight, InteractiveElement, IntoElement, ParentElement, Role, Stateful,
+    AnyElement, App, Div, FontWeight, InteractiveElement, IntoElement, KeyDownEvent, ParentElement, Role, Stateful,
     StatefulInteractiveElement, Styled, div, px,
 };
 
@@ -47,6 +47,18 @@ pub fn page(tool: Tool, tools: Vec<AnyElement>, cx: &App) -> Stateful<Div> {
         .text_color(colors(cx).text)
         .text_size(px(sizes(cx).text))
         .child(head)
+}
+
+/// Lets the arrow keys walk from row to row, like Tab.
+pub fn arrows(page: Stateful<Div>) -> Stateful<Div> {
+    page.on_key_down(|event: &KeyDownEvent, window, cx| {
+        match event.keystroke.key.as_str() {
+            "down" => window.focus_next(cx),
+            "up" => window.focus_prev(cx),
+            _ => return,
+        }
+        cx.stop_propagation();
+    })
 }
 
 /// One line that a screen reader says by itself when it appears.

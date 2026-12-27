@@ -53,6 +53,7 @@ impl MainWindow {
             }
             Command::OpenSettingsPage(address) => cx.open_url(address),
             Command::Work(work) => self.work(work, window, cx),
+            Command::ShowInExplorer(place) => self.show_in_explorer(place, window, cx),
             Command::Eject(root) => self.eject(root, window, cx),
             Command::Pin(item) => self.pin(&item, window, cx),
             Command::Unpin(item) => self.unpin(&item, window, cx),
@@ -117,6 +118,10 @@ impl MainWindow {
             GoUp => self.go_to(Step::Up, window, cx),
             GoHome => self.go_to(Step::To(Place::Home), window, cx),
             OpenRecycleBin => self.go_to(Step::To(Place::RecycleBin), window, cx),
+            ShowThisPc => self.go_to(Step::To(Place::Tool(Tool::ThisPc)), window, cx),
+            ShowNetwork => self.go_to(Step::To(Place::Tool(Tool::Network)), window, cx),
+            ShowLibraries => self.go_to(Step::To(Place::Tool(Tool::Libraries)), window, cx),
+            ShowControlPanel => self.go_to(Step::To(Place::Tool(Tool::ControlPanel)), window, cx),
             ShowChanges => self.go_to(Step::To(Place::Tool(Tool::Changes)), window, cx),
             EditAddress => self.edit_address(window, cx),
             ShowUndoHistory => self.transfers.update(cx, |transfers, cx| transfers.show_history(window, cx)),

@@ -9,6 +9,7 @@ mod drives;
 mod menu;
 mod message;
 mod parts;
+pub(crate) use menu::opens_menu;
 #[cfg(test)]
 #[path = "../../tests/unit/home.rs"]
 mod tests;
