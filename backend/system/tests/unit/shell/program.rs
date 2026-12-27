@@ -37,6 +37,11 @@ fn a_newer_program_replaces_the_copy_and_an_older_one_does_not() {
     }
     let folder = to.parent().unwrap();
     assert_eq!(fs::read_dir(folder).unwrap().count(), 2);
+    // What the installer made is not ours to remove.
+    fs::write(folder.join(UNINSTALLER), "").unwrap();
+    uninstall(&to);
+    assert!(to.exists());
+    fs::remove_file(folder.join(UNINSTALLER)).unwrap();
     uninstall(&to);
     assert!(!folder.exists());
     uninstall(&to);

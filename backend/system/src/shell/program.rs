@@ -24,6 +24,8 @@ const NAME: &str = "RustExplorer";
 const FILE: &str = "RustExplorer.exe";
 /// Lies beside the program, for when the app does not start any more.
 const WAY_BACK: &str = "Give folders back to File Explorer.cmd";
+/// What the installer puts beside the program.
+const UNINSTALLER: &str = "unins000.exe";
 const WAY_BACK_SCRIPT: &str = include_str!("../../../../installer/give-back.cmd");
 
 /// Where the copy belongs: `%LOCALAPPDATA%\Programs\RustExplorer\RustExplorer.exe`.
@@ -66,7 +68,11 @@ pub fn install(from: &Path, to: &Path) -> io::Result<()> {
 }
 
 /// Removes the copy. One that still runs stays, and so does a folder with anything else in it.
+/// A program that the installer put there is left to its uninstaller.
 pub fn uninstall(program: &Path) {
+    if program.with_file_name(UNINSTALLER).exists() {
+        return;
+    }
     if fs::remove_file(program).is_ok()
         && let Some(folder) = program.parent()
     {

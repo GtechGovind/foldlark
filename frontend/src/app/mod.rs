@@ -27,6 +27,8 @@ pub use start::follow_settings;
 use crate::ui;
 use command_line::Wish;
 
+/// The variable with another data folder, for tests.
+const DATA: &str = "RUST_EXPLORER_DATA";
 /// The name of the app's folder and of the pipe between its copies.
 const NAME: &str = "RustExplorer";
 
@@ -106,7 +108,7 @@ pub fn run() {
 ///
 /// Speed tests give another folder, so that they touch neither the user's data nor their running copy.
 fn data_folder() -> (PathBuf, String) {
-    if let Some(folder) = std::env::var_os("RUST_EXPLORER_DATA") {
+    if let Some(folder) = std::env::var_os(DATA) {
         let name = folder.to_string_lossy().replace(['\\', '/', ':'], "-");
         return (folder.into(), name);
     }

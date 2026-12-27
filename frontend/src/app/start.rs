@@ -75,7 +75,10 @@ pub fn start_work(cx: &mut App) {
     let engine = Backend::engine(cx);
     cx.set_global(Working { problem: engine.settings.problem() });
     engine.search.start(&engine.settings);
-    explorer::refresh_program();
+    // A copy for a test must not replace the program of the user.
+    if std::env::var_os(super::DATA).is_none() {
+        explorer::refresh_program();
+    }
     if let Some(listener) = listener {
         follow_later_starts(listener, cx);
     }

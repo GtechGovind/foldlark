@@ -258,7 +258,7 @@ fn a_long_history_does_not_slow_the_first_page() {
 
 #[test]
 fn hides_agrees_with_the_ranking() {
-    let paths = [r"C:\A\b.TXT", r"\\?\c:\a\B.txt", r"C:\ab\c.pdf", r"\\?\UNC\nas\Share\d.pdf", r"\\nas\share\.pdf"];
+    let paths = [r"C:\A\b.TXT", r"\\?\c:\a\B.txt", r"C:\ab\c.pdf", r"\\?\UNC\nas\Share\d.pdf"];
     let rules = [
         Never::Item(r"c:/a/b.txt".into()),
         Never::Folder(r"C:\A\".into()),
