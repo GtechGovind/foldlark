@@ -1,6 +1,6 @@
 [workspace]
 resolver = "3"
-members = ["backend/core", "backend/engine", "backend/index", "backend/system", "frontend", "plugins/api", "tests", "tools/logcheck"]
+members = ["backend/core", "backend/engine", "backend/index", "backend/system", "frontend", "plugins/api", "plugins/command-line", "tests", "tools/logcheck"]
 
 [workspace.package]
 version = "0.1.0"
