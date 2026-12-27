@@ -65,7 +65,7 @@ fn rows_come_sorted_and_follow_the_asked_order() {
     let folder = TestFolder::new(&["b10.txt", "b2.txt", "a.zip"]);
     let (running, open) = folder.open(Look::default());
     assert_eq!(names(&rows_when(&running, |rows| !rows.is_loading)), ["a.zip", "b2.txt", "b10.txt"]);
-    open.look(Look { order: SortOrder { by: SortBy::Type, descending: true }, ..Look::default() });
+    open.look(Look { order: SortOrder { by: SortBy::Type, descending: true, folders_first: true }, ..Look::default() });
     let rows = rows_when(&running, |_| true);
     assert_eq!(names(&rows), ["a.zip", "b2.txt", "b10.txt"]);
     assert!(rows.places.is_none());
@@ -195,6 +195,7 @@ fn deleted_items_with_the_same_name_stay_apart() {
             sorted: Vec::new(),
             filter: Filter::default(),
             waiting: VecDeque::new(),
+            cost: Arc::default(),
             messages: mpsc::channel().1,
             events,
             cancel,

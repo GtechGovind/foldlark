@@ -1,12 +1,12 @@
-//! The colours of the canvas design. Views take colours only from here.
+//! The colours, sizes and shadows of the design. Views take them only from here.
 //!
 //! The same colours go into the component library, so its boxes and menus match.
 
 use backend_core::{
     logs::{Job, events},
-    settings,
+    settings::{self, Accent, Blur, Settings},
 };
-use gpui::{App, Global, Hsla, Rgba, WindowAppearance, rgb};
+use gpui::{App, BoxShadow, Global, Hsla, Rgba, WindowAppearance, point, px, rgb};
 use gpui_component::theme::{Theme, ThemeMode};
 
 pub const FONT: &str = "Segoe UI Variable Text";
@@ -14,23 +14,31 @@ pub const MONO: &str = "Cascadia Mono";
 
 #[derive(Clone, Copy, Debug)]
 pub struct Colors {
+    /// Around the sheets: title bar and sidebar. Lets a little of the desktop through where Windows draws it.
+    pub frame: Rgba,
+    /// The two sheets behind the open folder, the farther one first.
+    pub behind: [Rgba; 2],
+    /// An area set into a sheet, such as the details panel.
     pub background: Rgba,
-    /// The title bar. Lets a little of Mica through where Windows draws it.
-    pub title_bar: Rgba,
-    /// The sidebar. Mica shines through it too, but less.
-    pub sidebar: Rgba,
+    /// The sheet with the content.
     pub panel: Rgba,
+    /// Under the pointer, and quiet buttons.
     pub raised: Rgba,
     pub line: Rgba,
     pub text: Rgba,
     pub muted: Rgba,
-    /// Folder yellow, the only accent. Put `on_accent` text on it.
+    /// Main buttons and progress. Put `on_accent` text on it.
     pub accent: Rgba,
     pub on_accent: Rgba,
-    /// Accent for text and lines, dark enough in the light theme.
+    /// Accent for text and lines.
     pub accent_text: Rgba,
     pub selected: Rgba,
     pub danger: Rgba,
+    pub success: Rgba,
+    pub folder_back: Rgba,
+    pub folder_front: Rgba,
+    pub page: Rgba,
+    pub page_edge: Rgba,
     pub document: Rgba,
     pub image: Rgba,
     pub video: Rgba,
@@ -48,51 +56,89 @@ pub fn colors(cx: &App) -> Colors {
     *cx.global::<Colors>()
 }
 
-/// Whether Windows can draw Mica behind our windows.
+/// The sizes the user can change, in pixels.
+#[derive(Clone, Copy, Debug)]
+pub struct Sizes {
+    pub text: f32,
+    pub row: f32,
+    /// How round a sheet is. Smaller things are rounder in proportion.
+    pub corners: f32,
+    /// How wide the sidebar is.
+    pub sidebar: f32,
+    /// From 0 to 1.
+    shadow: f32,
+}
+
+impl Global for Sizes {}
+
+/// The sizes in use now.
+pub fn sizes(cx: &App) -> Sizes {
+    *cx.global::<Sizes>()
+}
+
+/// Under a sheet, or with `high` under something that lies above everything.
+pub fn shadow(high: bool, cx: &App) -> Vec<BoxShadow> {
+    let strength = sizes(cx).shadow;
+    if strength == 0. {
+        return Vec::new();
+    }
+    let dark = colors(cx).dark;
+    let (down, blur, solid) = if high { (24., 30., 0.52) } else { (10., 15., 0.28) };
+    let color = if dark { rgb(0x00_0000) } else { rgb(0x18_3050) };
+    let solid = strength * solid * if dark { 1.8 } else { 1. };
+    vec![BoxShadow {
+        color: Hsla::from(Rgba { a: solid.min(1.), ..color }),
+        offset: point(px(0.), px(down)),
+        blur_radius: px(blur),
+        spread_radius: px(0.),
+        inset: false,
+    }]
+}
+
+/// Whether Windows can draw something soft behind our windows.
 struct Mica(bool);
 
 impl Global for Mica {}
 
-/// Without this call, and with `false`, the title bar has a plain colour.
+/// Without this call, and with `false`, the frame has a plain colour.
 pub fn allow_mica(allowed: bool, cx: &mut App) {
     cx.set_global(Mica(allowed));
 }
 
-/// How much of Mica the user wants to see.
-struct Chosen(settings::Glass);
-
-impl Global for Chosen {}
-
-pub fn set_glass(glass: settings::Glass, cx: &mut App) {
-    cx.set_global(Chosen(glass));
+/// How solid the frame is. Other windows can shine through a low blur, so less of them may show.
+fn solid(blur: Blur, see_through: u16) -> f32 {
+    let most = match blur {
+        Blur::Off => 0,
+        Blur::Low => 4,
+        Blur::Medium | Blur::High => 60,
+    };
+    1. - f32::from(see_through.min(most)) / 100.
 }
 
-/// How solid the title bar and the sidebar are.
-fn solid(glass: settings::Glass) -> (f32, f32) {
-    match glass {
-        settings::Glass::Off => (1., 1.),
-        settings::Glass::Subtle => (0.7, 0.85),
-        settings::Glass::Strong => (0.4, 0.55),
-    }
-}
-
-/// Follows the setting, and Windows when it is automatic. Call it again when either changes.
-pub fn apply(theme: settings::Theme, cx: &mut App) {
+/// Follows the settings, and Windows when the theme is automatic. Call it again when either changes.
+pub fn apply(settings: &Settings, cx: &mut App) {
     let windows_is_dark = matches!(cx.window_appearance(), WindowAppearance::Dark | WindowAppearance::VibrantDark);
-    let dark = match theme {
+    let dark = match settings.theme {
         settings::Theme::Automatic => windows_is_dark,
         settings::Theme::Light => false,
         settings::Theme::Dark => true,
     };
     let changed = cx.try_global::<Colors>().is_some_and(|colors| colors.dark != dark);
     let job = changed.then(|| Job::start(events::THEME_CHANGE));
-    let mut colors = if dark { dark_colors() } else { light_colors() };
+    let mut colors = colors_of(dark, settings.accent, settings.accent_folders);
     // Mica is always in Windows' own theme. Under the other one, texts would be hard to read.
     if dark == windows_is_dark && cx.try_global::<Mica>().is_some_and(|mica| mica.0) {
-        let glass = cx.try_global::<Chosen>().map_or_else(settings::Glass::default, |chosen| chosen.0);
-        (colors.title_bar.a, colors.sidebar.a) = solid(glass);
+        colors.frame.a = solid(settings.blur, settings.see_through);
     }
     cx.set_global(colors);
+    // The file may be edited by hand, so nothing in it may make the app unusable.
+    cx.set_global(Sizes {
+        text: f32::from(settings.text_size.clamp(12, 20)),
+        row: f32::from(settings.row_height.clamp(28, 60)),
+        corners: f32::from(settings.corners.min(28)),
+        sidebar: f32::from(settings.sidebar_width.clamp(180, 360)),
+        shadow: f32::from(settings.shadow.min(100)) / 100.,
+    });
     Theme::change(if dark { ThemeMode::Dark } else { ThemeMode::Light }, None, cx);
     Theme::update(cx, |theme| give_to_components(theme, &colors));
     cx.refresh_windows();
@@ -101,55 +147,97 @@ pub fn apply(theme: settings::Theme, cx: &mut App) {
     }
 }
 
+/// The accent, dark enough on white or light enough on dark.
+pub fn accent_color(accent: Accent, dark: bool) -> Rgba {
+    rgb(match (accent, dark) {
+        (Accent::Blue, false) => 0x1F_4FE0,
+        (Accent::Teal, false) => 0x09_6557,
+        (Accent::Green, false) => 0x1A_693B,
+        (Accent::Orange, false) => 0x9C_460B,
+        (Accent::Red, false) => 0xB3_2929,
+        (Accent::Purple, false) => 0x6B_4FC0,
+        (Accent::Blue, true) => 0x9D_B9FF,
+        (Accent::Teal, true) => 0x6F_D9C6,
+        (Accent::Green, true) => 0x8A_D8A4,
+        (Accent::Orange, true) => 0xFF_BC8A,
+        (Accent::Red, true) => 0xFF_B4AB,
+        (Accent::Purple, true) => 0xCB_B8FF,
+    })
+}
+
+fn colors_of(dark: bool, accent: Accent, accent_folders: bool) -> Colors {
+    let mut colors = if dark { dark_colors() } else { light_colors() };
+    colors.accent = accent_color(accent, dark);
+    colors.accent_text = colors.accent;
+    colors.selected = mix(colors.accent, colors.panel, if dark { 0.16 } else { 0.12 });
+    if accent_folders {
+        colors.folder_back = mix(colors.accent, rgb(0x00_0000), 0.85);
+        colors.folder_front = mix(colors.accent, rgb(0xFF_FFFF), 0.75);
+    }
+    colors
+}
+
+/// `part` of one colour with the rest of the other.
+fn mix(one: Rgba, other: Rgba, part: f32) -> Rgba {
+    let mix = |one: f32, other: f32| one * part + other * (1. - part);
+    Rgba { r: mix(one.r, other.r), g: mix(one.g, other.g), b: mix(one.b, other.b), a: 1. }
+}
+
 fn dark_colors() -> Colors {
+    let accent = accent_color(Accent::Blue, true);
     Colors {
-        background: rgb(0x10_1316),
-        title_bar: rgb(0x10_1316),
-        sidebar: rgb(0x17_1B1F),
-        panel: rgb(0x17_1B1F),
-        raised: rgb(0x20_262B),
-        line: rgb(0x2B_3238),
-        text: rgb(0xEC_EFF1),
-        muted: rgb(0xA0_ABB4),
-        accent: rgb(0xF4_CB45),
-        on_accent: rgb(0x1A_1500),
-        accent_text: rgb(0xF4_CB45),
-        selected: Rgba { a: 0.13, ..rgb(0xF4_CB45) },
-        danger: rgb(0xFF_8585),
-        document: rgb(0x7F_B0FF),
-        image: rgb(0x5C_C8B0),
-        video: rgb(0xC9_9BFF),
-        code: rgb(0xFF_9F66),
-        sheet: rgb(0x85_CF76),
-        pdf: rgb(0xFF_8585),
-        archive: rgb(0xC2_B08F),
+        frame: rgb(0x0A_111C),
+        behind: [rgb(0x12_1C2B), rgb(0x19_263A)],
+        background: rgb(0x12_1C2B),
+        panel: rgb(0x21_3047),
+        raised: rgb(0x2A_3B56),
+        line: rgb(0x34_455F),
+        text: rgb(0xED_F2F9),
+        muted: rgb(0xA9_B8CD),
+        accent,
+        on_accent: rgb(0x0A_111C),
+        accent_text: accent,
+        selected: rgb(0x2F_4570),
+        danger: rgb(0xFF_B4AB),
+        success: rgb(0x8A_D8A4),
+        folder_back: rgb(0xE0_A526),
+        folder_front: rgb(0xFF_D466),
+        page: rgb(0xFF_FFFF),
+        page_edge: rgb(0x7F_8EA3),
+        document: rgb(0x2B_63C6),
+        image: rgb(0x0B_7A68),
+        video: rgb(0x6B_4FC0),
+        code: rgb(0x5B_4BB7),
+        sheet: rgb(0x1E_7A45),
+        pdf: rgb(0xC6_2F2F),
+        archive: rgb(0x7A_5200),
         dark: true,
     }
 }
 
 fn light_colors() -> Colors {
+    let accent = accent_color(Accent::Blue, false);
     Colors {
-        background: rgb(0xF3_F5F6),
-        title_bar: rgb(0xF3_F5F6),
-        sidebar: rgb(0xFF_FFFF),
+        frame: rgb(0xD5_E1EC),
+        behind: [rgb(0xE3_EBF3), rgb(0xEF_F4F9)],
+        background: rgb(0xE3_EBF3),
         panel: rgb(0xFF_FFFF),
-        raised: rgb(0xE6_EAED),
-        line: rgb(0xD3_DADF),
-        text: rgb(0x14_181B),
-        muted: rgb(0x52_5D66),
-        accent: rgb(0xF4_CB45),
-        on_accent: rgb(0x1A_1500),
-        accent_text: rgb(0x76_5800),
-        selected: Rgba { a: 0.30, ..rgb(0xF4_CB45) },
-        danger: rgb(0xB9_2F2F),
-        document: rgb(0x1F_5FC4),
-        image: rgb(0x0B_7A64),
-        video: rgb(0x7A_3FC0),
-        code: rgb(0xB4_500F),
-        sheet: rgb(0x2F_7A22),
-        pdf: rgb(0xB9_2F2F),
-        archive: rgb(0x6F_5D3A),
+        raised: rgb(0xEE_F3F8),
+        line: rgb(0xD5_DEE8),
+        text: rgb(0x0F_1B2A),
+        muted: rgb(0x4C_5C73),
+        accent,
+        on_accent: rgb(0xFF_FFFF),
+        accent_text: accent,
+        selected: rgb(0xE3_EBFF),
+        danger: rgb(0xB3_261E),
+        success: rgb(0x1B_6E3C),
+        folder_back: rgb(0xF2_B632),
+        folder_front: rgb(0xFF_D466),
+        page: rgb(0xFF_FFFF),
+        page_edge: rgb(0x8C_9AAB),
         dark: false,
+        ..dark_colors()
     }
 }
 
@@ -178,9 +266,11 @@ fn give_to_components(theme: &mut Theme, ours: &Colors) {
     to.button_primary_foreground = color(ours.on_accent);
     to.ring = color(ours.accent_text);
     to.caret = color(ours.accent_text);
-    to.selection = color(ours.selected);
-    to.title_bar = color(ours.background);
-    to.title_bar_border = color(ours.background);
+    // Text that is selected in a box, also on a selected row.
+    to.selection = color(ours.accent).opacity(0.35);
+    to.overlay = color(Rgba { a: 0.34, ..rgb(0x0A_1424) });
+    to.title_bar = color(ours.frame);
+    to.title_bar_border = color(ours.frame);
     to.danger = color(ours.danger);
 }
 

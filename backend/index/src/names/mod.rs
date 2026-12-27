@@ -4,6 +4,7 @@
 //! and children link to the next one, so a folder can be found, renamed or removed without a search.
 
 pub(crate) mod block;
+pub(crate) mod explore;
 pub(crate) mod search;
 pub(crate) mod snapshot;
 
@@ -212,7 +213,15 @@ impl Names {
         copy
     }
 
-    fn size(&self, id: u32) -> u64 {
+    /// Bytes in memory. The few large sizes and odd names are left out.
+    pub fn memory(&self) -> usize {
+        let numbers = [&self.parents, &self.next, &self.sizes, &self.modified];
+        let numbers: usize = numbers.iter().map(|list| list.capacity() * 4).sum();
+        self.block.memory() + numbers + self.flags.capacity() + self.depths.capacity()
+    }
+
+    /// Bytes. Zero for folders.
+    pub fn size(&self, id: u32) -> u64 {
         match self.sizes[id as usize] {
             _ if self.is_folder(id) => 0,
             LARGE => self.large_sizes.get(&id).copied().unwrap_or(LARGE.into()),

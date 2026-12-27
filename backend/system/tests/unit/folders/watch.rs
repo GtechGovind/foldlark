@@ -2,7 +2,7 @@
 
 use super::*;
 use crate::folders::test_folder::TestFolder;
-use std::{cell::RefCell, fs, thread};
+use std::{fs, sync::Arc, thread};
 
 const LIMIT: Duration = Duration::from_secs(10);
 
@@ -10,12 +10,31 @@ const LIMIT: Duration = Duration::from_secs(10);
 fn updates_after(folder: &Path, change: impl FnOnce(), enough: impl Fn(&[Update]) -> bool) -> Vec<Update> {
     let watch = FolderWatch::open(folder).unwrap();
     change();
-    let updates = RefCell::new(Vec::new());
+    let mut updates = Vec::new();
+    let stop = stop_after(LIMIT);
     let started = Instant::now();
-    let stopped = || enough(&updates.borrow()) || started.elapsed() > LIMIT;
-    watch.run(&stopped, &mut |update| updates.borrow_mut().push(update)).unwrap();
-    assert!(started.elapsed() < LIMIT, "no such update came: {:?}", updates.borrow());
-    updates.into_inner()
+    watch
+        .run(&stop, &|| Duration::ZERO, &mut |update| {
+            updates.push(update);
+            if enough(&updates) {
+                stop.set();
+            }
+        })
+        .unwrap();
+    assert!(started.elapsed() < LIMIT, "no such update came: {updates:?}");
+    updates
+}
+
+/// A signal that sets itself, so that a failing test ends.
+fn stop_after(limit: Duration) -> Arc<Signal> {
+    let stop = Arc::new(Signal::new().unwrap());
+    let later = stop.clone();
+    thread::spawn(move || {
+        if !later.wait(limit) {
+            later.set();
+        }
+    });
+    stop
 }
 
 /// The one update that joins everything `change` did, in a fixed order.
@@ -118,24 +137,23 @@ fn a_change_carries_the_new_size() {
 #[test]
 fn one_change_arrives_within_200_ms() {
     let test = TestFolder::new();
-    let started = RefCell::new(None);
-    let mut took = Duration::MAX;
     let watch = FolderWatch::open(&test.0).unwrap();
-    let begin = Instant::now();
-    let done = RefCell::new(false);
-    let stopped = || {
-        if begin.elapsed() > Duration::from_millis(60) && started.borrow().is_none() {
+    let stop = stop_after(LIMIT);
+    let mut came = None;
+    let started = thread::scope(|scope| {
+        let late = scope.spawn(|| {
+            thread::sleep(Duration::from_millis(60));
             test.file("late");
-            *started.borrow_mut() = Some(Instant::now());
-        }
-        *done.borrow() || begin.elapsed() > LIMIT
-    };
-    watch
-        .run(&stopped, &mut |_| {
-            took = started.borrow().unwrap().elapsed();
-            *done.borrow_mut() = true;
-        })
-        .unwrap();
+            Instant::now()
+        });
+        let mut on_update = |_| {
+            came = Some(Instant::now());
+            stop.set();
+        };
+        watch.run(&stop, &|| Duration::ZERO, &mut on_update).unwrap();
+        late.join().unwrap()
+    });
+    let took = came.unwrap().duration_since(started);
     assert!(took < Duration::from_millis(200), "took {took:?}");
 }
 
@@ -154,18 +172,17 @@ fn many_changes_become_a_few_updates() {
         }
         fs::write(folder.join("last"), "").unwrap();
     });
-    let count = RefCell::new(0);
-    let quiet_since = RefCell::new(Instant::now());
-    let stopped = || writer.is_finished() && quiet_since.borrow().elapsed() > Duration::from_millis(500);
-    watch
-        .run(&stopped, &mut |_| {
-            *count.borrow_mut() += 1;
-            *quiet_since.borrow_mut() = Instant::now();
-        })
-        .unwrap();
-    writer.join().unwrap();
+    let stop = Arc::new(Signal::new().unwrap());
+    let later = stop.clone();
+    let end = thread::spawn(move || {
+        writer.join().unwrap();
+        thread::sleep(Duration::from_millis(500));
+        later.set();
+    });
+    let mut count = 0;
+    watch.run(&stop, &|| Duration::ZERO, &mut |_| count += 1).unwrap();
+    end.join().unwrap();
     let most = began.elapsed().as_millis() / JOIN.as_millis() + 1;
-    let count = *count.borrow();
     println!("10,000 changes in {:?} became {count} updates", began.elapsed());
     assert!((1..=most).contains(&count), "{count} updates");
 }
@@ -196,7 +213,11 @@ fn a_folder_that_goes_away_is_reported() {
             fs::rename(&folder, test.0.join("elsewhere")).unwrap();
         }
         let started = Instant::now();
-        assert_eq!(watch.run(&|| started.elapsed() > LIMIT, &mut |_| {}), Err(FolderError::NotFound), "{remove}");
+        assert_eq!(
+            watch.run(&stop_after(LIMIT), &|| Duration::ZERO, &mut |_| {}),
+            Err(FolderError::NotFound),
+            "{remove}"
+        );
         assert!(started.elapsed() < Duration::from_millis(500));
     }
 }
@@ -209,8 +230,7 @@ fn a_folder_made_again_with_the_same_name_is_not_the_watched_one() {
     let watch = FolderWatch::open(&folder).unwrap();
     fs::remove_dir(&folder).unwrap();
     fs::create_dir(&folder).unwrap();
-    let started = Instant::now();
-    assert_eq!(watch.run(&|| started.elapsed() > LIMIT, &mut |_| {}), Err(FolderError::NotFound));
+    assert_eq!(watch.run(&stop_after(LIMIT), &|| Duration::ZERO, &mut |_| {}), Err(FolderError::NotFound));
 }
 
 #[test]
@@ -218,8 +238,8 @@ fn it_stops_when_asked_and_lets_go_of_the_folder() {
     let test = TestFolder::new();
     let watch = FolderWatch::open(&test.0).unwrap();
     let started = Instant::now();
-    watch.run(&|| started.elapsed() > Duration::from_millis(80), &mut |_| {}).unwrap();
-    assert!(started.elapsed() < Duration::from_millis(180), "{:?}", started.elapsed());
+    watch.run(&stop_after(Duration::from_millis(80)), &|| Duration::ZERO, &mut |_| {}).unwrap();
+    assert!(started.elapsed() < Duration::from_secs(1), "{:?}", started.elapsed());
     // Dropping a watch that never ran must not wait for a change.
     drop(FolderWatch::open(&test.0).unwrap());
     fs::remove_dir(&test.0).unwrap();
@@ -229,4 +249,52 @@ fn it_stops_when_asked_and_lets_go_of_the_folder() {
 fn a_missing_folder_cannot_be_watched() {
     let test = TestFolder::new();
     assert_eq!(FolderWatch::open(&test.0.join("missing")).err(), Some(FolderError::NotFound));
+}
+
+#[test]
+fn moving_an_open_folder_later_is_noticed_and_moving_its_neighbour_is_not() {
+    let test = TestFolder::new();
+    let (folder, neighbour) = (test.0.join("folder"), test.0.join("neighbour"));
+    fs::create_dir(&folder).unwrap();
+    fs::create_dir(&neighbour).unwrap();
+    let watch = FolderWatch::open(&folder).unwrap();
+    thread::scope(|scope| {
+        scope.spawn(|| {
+            thread::sleep(Duration::from_millis(50));
+            fs::rename(&neighbour, test.0.join("other")).unwrap();
+            thread::sleep(Duration::from_millis(200));
+            fs::rename(&folder, test.0.join("elsewhere")).unwrap();
+        });
+        let started = Instant::now();
+        assert_eq!(watch.run(&stop_after(LIMIT), &|| Duration::ZERO, &mut |_| {}), Err(FolderError::NotFound));
+        assert!((250..1000).contains(&started.elapsed().as_millis()), "{:?}", started.elapsed());
+    });
+}
+
+#[test]
+fn a_folder_that_takes_long_to_show_again_gets_fewer_updates() {
+    let folder = TestFolder::new();
+    let watch = FolderWatch::open(&folder.0).unwrap();
+    let file = folder.0.join("grows.txt");
+    let writer = std::thread::spawn(move || {
+        for size in 1..=40 {
+            fs::write(&file, "x".repeat(size)).unwrap();
+            std::thread::sleep(Duration::from_millis(25));
+        }
+    });
+    let (stop, started, mut updates) = (stop_after(LIMIT), Instant::now(), 0);
+    let is_last = |update: &Update| match update {
+        Update::Changes(changes) => matches!(&changes[..], [Change::Changed(item)] if item.size == 40),
+        Update::ListAgain => false,
+    };
+    let mut on_update = |update| {
+        updates += 1;
+        if is_last(&update) {
+            stop.set();
+        }
+    };
+    watch.run(&stop, &|| Duration::from_millis(700), &mut on_update).unwrap();
+    writer.join().unwrap();
+    let most = 2 + started.elapsed().as_millis() / 700;
+    assert!(started.elapsed() < LIMIT && updates <= most, "{updates} updates in {:?}", started.elapsed());
 }

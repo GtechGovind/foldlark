@@ -3,7 +3,7 @@ use super::*;
 use std::{cell::Cell, time::Duration};
 
 fn sorted(items: &[Item], by: SortBy, descending: bool) -> Vec<&str> {
-    let rows = sort_items(items, SortOrder { by, descending }, &|| false).unwrap();
+    let rows = sort_items(items, SortOrder { by, descending, folders_first: true }, &|| false).unwrap();
     rows.into_iter().map(|row| items[row].name.as_str()).collect()
 }
 
@@ -49,11 +49,21 @@ fn other_columns_fall_back_to_the_name() {
 }
 
 #[test]
+fn folders_can_be_sorted_among_the_files() {
+    let items = [file("c.txt"), folder("b"), file("a.txt"), folder("d")];
+    for (descending, expected) in [(false, ["a.txt", "b", "c.txt", "d"]), (true, ["d", "c.txt", "b", "a.txt"])] {
+        let order = SortOrder { by: SortBy::Name, descending, folders_first: false };
+        let rows = sort_items(&items, order, &|| false).unwrap();
+        assert_eq!(rows.iter().map(|&row| items[row].name.as_str()).collect::<Vec<_>>(), expected);
+    }
+}
+
+#[test]
 fn equal_items_keep_the_order_they_came_in() {
     // More than one piece, so joining the pieces is tested too.
     let items: Vec<Item> = (0..PIECE * 2 + 10).map(|n| file(if n % 2 == 0 { "b" } else { "a" })).collect();
     for descending in [false, true] {
-        let rows = sort_items(&items, SortOrder { by: SortBy::Name, descending }, &|| false).unwrap();
+        let rows = sort_items(&items, SortOrder { descending, ..SortOrder::default() }, &|| false).unwrap();
         let (first, second) = rows.split_at(items.len() / 2);
         assert!(first.is_sorted() && second.is_sorted());
         assert_eq!(items[first[0]].name, if descending { "b" } else { "a" });

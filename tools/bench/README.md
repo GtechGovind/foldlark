@@ -1,3 +1,76 @@
 # tools/bench
 
-Speed tests.
+Compares our release build with File Explorer and with other file managers that are installed. Anyone can run it.
+
+```text
+cargo build --release --locked -p frontend
+Set-ExecutionPolicy -Scope Process Bypass
+tools\bench\bench.ps1
+```
+
+This takes about half an hour. With `-Keyboard` it also copies files and searches, which needs the keyboard and the
+clipboard for some minutes. A quick look: `tools\bench\bench.ps1 -Runs 3 -Folders 1000 -IdleSeconds 10`.
+
+Before you start: restart the PC, wait some minutes, plug it in, and close everything else. Start it in
+a PowerShell window, not in the background, and then leave mouse, keyboard and screen alone. Windows flash in front
+while it runs.
+
+## What it touches
+
+- It writes only in a new folder `foldlark-bench-…` in your temporary folder, and removes everything but `results`.
+- It closes only windows that it opened. It never ends File Explorer. Other programs are ended after each run, so one
+  that you have open is left out.
+- Our app gets a folder of its own for its data. Your settings and your running copy are not touched.
+- Keys are sent only while its own window has the keyboard. With `-Keyboard`, what is in the clipboard is lost.
+
+## How it measures
+
+**One end point for all: the screen.** The script starts a program with a folder and looks at its window on the screen
+again and again. The result is the time of the last visible change. It counts once the window stays the same for a
+second and the program has nothing left to do, or after ten seconds without a change. No program can report its own time, and none is asked to help.
+
+- *Window shows* is the first moment a window is on screen, even an empty one. *Ready* is the last visible change.
+  Compare *ready*.
+- The window is kept in front of all others. If something covers it for five seconds, there is no result.
+- A change of less than 1 point in 5,000 is ignored, or a blinking text cursor would never end.
+- The table also shows the longest time between two looks at the screen. A difference smaller than that means nothing.
+
+**Runs.** One start of each program is not counted. Then each has its turn in every round, each round begins with
+another one, and the table shows the median, the middle half and the lowest and highest of 15 runs.
+
+| Test | What happens |
+|---|---|
+| Start | The program is started with a folder of 20 files |
+| Many files | The same with 10,000 and with 100,000 files, all empty and with the same ending |
+| Idle | A window with 20 files is open and at rest. Processor time and private memory over one minute. For our app also without a window |
+| Copy | 5,000 files of 4 KB are in the clipboard, and Ctrl+V is pressed in an empty folder. Ends when every file is there in full. `robocopy` runs as a reference |
+| Find | The name of one file among 10,000 is typed in the search box. Ends with the last visible change |
+
+`results` holds the table, every number, and a picture of each program after its first run. Look at the pictures: they
+show whether every program really showed the same folder. They also show your name and your sidebar, so check them before
+you share them.
+
+## What it cannot compare fairly
+
+- **File Explorer already runs.** It is a part of the Windows shell, so it never starts from nothing. Compare it with
+  "Foldlark, already running", and compare programs that start from nothing with each other.
+- **Memory and processor of File Explorer.** On some versions of Windows a window has its own process, on others it is
+  in the one that also has the desktop and the taskbar. Then the table says "not comparable". A part of the work is
+  always done by the shell, so the table also shows what the window added there. That number moves by itself too.
+- **Search is not the same work.** Our app looks in a list of all names on all drives, which it made before. File
+  Explorer looks in one folder and may read it from the disk. The time to make our list is not in the result.
+- **After a restart of the PC** everything is slower, because nothing is in memory yet. The script cannot measure that.
+- **Windows differ in size and content.** A preview, a sidebar or an effect that one program shows costs it time.
+- **Movements count.** A program that lets its window or its files glide in is ready when they stand still.
+- **Memory has two numbers.** The first is what is in memory now, as in the Task Manager. The second also counts what
+  Windows moved out because nobody used it. Our app asks for that when its last window closes, so without a window the
+  first number is very small. Always give both.
+- **Memory of the graphics card** is not counted for any program.
+- **Virus protection** reads every program and file. It costs an unknown program more than a known one. The report says
+  whether it was on.
+- **Other file managers.** The script knows how to open a folder in Total Commander, Double Commander, FreeCommander,
+  XYplorer and OneCommander, from their manuals. Any other that takes a folder as its only argument works with
+  `-Also 'C:\path\program.exe'`. Copy works in them only if Ctrl+V pastes, and Find is only for ours and File Explorer. Apps from the Store, such as
+  Files, are not started by a program file, so the script cannot follow them yet.
+
+A number from one PC is about that PC. Share the whole report, not only the best line.

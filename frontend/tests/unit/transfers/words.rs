@@ -6,8 +6,7 @@ fn values_with_brackets_do_not_move_the_others() {
 }
 
 #[test]
-fn sizes_and_times_are_short() {
-    assert_eq!((size(0), size(1536), size(1024 * 1024 - 1)), ("0 bytes".into(), "1.5 KB".into(), "1.0 MB".into()));
+fn times_are_short() {
     let now = SystemTime::UNIX_EPOCH + Duration::from_secs(1_000 * DAY);
     let before = |seconds| now - Duration::from_secs(seconds);
     assert_eq!(ago(before(5), now), "Just now");
@@ -28,4 +27,15 @@ fn every_code_of_the_engine_has_words() {
     }
     assert_eq!(error("something new"), t("transfers.error.failed"));
     assert_ne!(error("disk_full"), error("something new"));
+}
+
+#[test]
+fn days_follow_the_users_time() {
+    let noon = SystemTime::UNIX_EPOCH + Duration::from_secs(1_000 * DAY + 12 * HOUR);
+    let days = [0, 1, 5].map(|days| day(noon - Duration::from_secs(days * DAY), noon, 0));
+    assert_eq!(days[..2], ["Today", "Yesterday"]);
+    assert!(!days[2].is_empty() && days[2] != "Today");
+    // Shortly before midnight is yesterday, even a few minutes later.
+    let midnight = SystemTime::UNIX_EPOCH + Duration::from_secs(1_000 * DAY);
+    assert_eq!(day(midnight - Duration::from_secs(60), midnight + Duration::from_secs(60), 0), "Yesterday");
 }

@@ -189,7 +189,7 @@ fn speed_of_a_folder_with_100_000_files() {
 /// One test, because a program has one log. Other tests write to it too, so jobs are found by their count.
 #[test]
 fn the_log_proves_each_story() {
-    use crate::{drives::list_drives, folders::FolderWatch};
+    use crate::{drives::list_drives, folders::FolderWatch, signal::Signal};
     use backend_core::logs::{flush, start_logging};
 
     let (logs, test) = (TestFolder::new(), TestFolder::new());
@@ -203,8 +203,8 @@ fn the_log_proves_each_story() {
     for number in 0..77 {
         test.file(&format!("private {number}"));
     }
-    let changed = Cell::new(false);
-    watch.run(&|| changed.get(), &mut |_| changed.set(true)).unwrap();
+    let changed = Signal::new().unwrap();
+    watch.run(&changed, &|| Duration::ZERO, &mut |_| changed.set()).unwrap();
     list_drives(&|| false, &mut |_| {}).unwrap();
     flush(Duration::from_secs(5));
     let log = fs::read_to_string(logs.0.join("test.log")).unwrap();

@@ -24,6 +24,8 @@ impl Folder {
         static NEXT: AtomicU32 = AtomicU32::new(0);
         let name = format!("transfers-view-{}-{}", std::process::id(), NEXT.fetch_add(1, Ordering::Relaxed));
         let root = std::env::temp_dir().join(name);
+        // Left by an earlier run with the same process id, whose database was still open.
+        let _ = fs::remove_dir_all(&root);
         fs::create_dir(&root).unwrap();
         let long = fs::canonicalize(&root).unwrap();
         Self(PathBuf::from(long.to_str().unwrap().trim_start_matches(r"\\?\")))
@@ -42,7 +44,10 @@ impl Folder {
     }
 
     pub fn read(&self, name: &str) -> String {
-        fs::read_to_string(self.0.join(name)).unwrap_or_else(|_| "nothing".into())
+        match fs::read_to_string(self.0.join(name)) {
+            Err(error) if error.kind() == std::io::ErrorKind::NotFound => "nothing".into(),
+            text => text.unwrap_or_else(|error| format!("cannot read it: {error}")),
+        }
     }
 }
 
@@ -61,8 +66,9 @@ impl Drop for Folder {
 struct Host(Entity<Transfers>);
 
 impl gpui::Render for Host {
-    fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
-        gpui::div().size_full().flex().flex_col().child(self.0.clone())
+    fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        let card = self.0.read(cx).card(cx);
+        gpui::div().size_full().relative().child(gpui::div().w(px(196.)).children(card)).child(self.0.clone())
     }
 }
 
@@ -77,17 +83,27 @@ impl<'a> Test<'a> {
     pub fn new(place: &Folder, cx: &'a mut TestAppContext) -> Self {
         // The engine answers from its own threads.
         cx.executor().allow_parking();
+        cx.update(|cx| {
+            gpui_component::init(cx);
+            cx.set_reduce_motion(true);
+            ui::theme::apply(
+                &backend_core::settings::Settings { theme: backend_core::settings::Theme::Dark, ..Default::default() },
+                cx,
+            );
+            Backend::install(Engine::new(&place.folder("data")), cx);
+            // Later starts can open a window, as in the running app.
+            cx.on_window_closed(|cx, _| _ = window_closed(true, cx)).detach();
+        });
+        Self::window(cx)
+    }
+
+    /// A window of its own, in the same app.
+    pub fn window(cx: &'a mut TestAppContext) -> Self {
         let asked = Rc::new(RefCell::new(Vec::new()));
         let run: Run = {
             let asked = asked.clone();
             Rc::new(move |command, _, _| asked.borrow_mut().push(command))
         };
-        cx.update(|cx| {
-            gpui_component::init(cx);
-            cx.set_reduce_motion(true);
-            ui::theme::apply(backend_core::settings::Theme::Dark, cx);
-            Backend::install(Engine::new(&place.folder("data")), cx);
-        });
         let mut view = None;
         let (_, cx) = cx.add_window_view(|window, cx| {
             let transfers = cx.new(|cx| Transfers::new(run, window, cx));
@@ -104,13 +120,19 @@ impl<'a> Test<'a> {
         self.view.update_in(self.cx, |view, window, cx| view.start(work, window, cx));
     }
 
-    /// Waits for work on other threads.
+    /// Waits for work on other threads, and draws the window.
     pub fn until(&mut self, what: &str, is_so: impl Fn(&Transfers) -> bool) {
+        self.wait(what, is_so);
+        self.draw();
+    }
+
+    /// The same, also when the window is closed.
+    pub fn wait(&mut self, what: &str, is_so: impl Fn(&Transfers) -> bool) {
         let started = Instant::now();
         loop {
             self.cx.run_until_parked();
             if self.view.read_with(self.cx, |view, _| is_so(view)) {
-                return self.draw();
+                return;
             }
             // Windows sometimes holds a delete or rename back for 30 to 90 seconds.
             assert!(started.elapsed() < Duration::from_secs(200), "waited in vain: {what}");
@@ -119,7 +141,8 @@ impl<'a> Test<'a> {
     }
 
     pub fn ended(&mut self) {
-        self.until("everything ends", |view| view.running() == 0);
+        // With the new history, which moves what is in the panel.
+        self.until("everything ends", |view| view.running() == 0 && view.history.reader.is_none());
     }
 
     pub fn draw(&mut self) {
@@ -164,6 +187,6 @@ impl Drop for Test<'_> {
         // Running work and the engine hold the database open, and the folder is removed next.
         self.view.update(self.cx, |view, _| view.works.clear());
         self.cx.run_until_parked();
-        self.cx.update(|_, cx| Backend::install(Engine::new(Path::new("")), cx));
+        self.cx.cx.update(|cx| Backend::install(Engine::new(Path::new("")), cx));
     }
 }

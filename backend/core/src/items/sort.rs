@@ -1,6 +1,7 @@
-//! Puts a folder's items in order: folders first, then by the chosen column.
+//! Puts a folder's items in order: folders first if the user likes that, then by the chosen column.
 
 use super::{Item, ItemKind, names::push_sort_text};
+use serde::{Deserialize, Serialize};
 use std::{
     cmp::Ordering,
     collections::{HashMap, HashSet},
@@ -8,7 +9,8 @@ use std::{
 };
 
 /// The column a folder is sorted by.
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
 pub enum SortBy {
     #[default]
     Name,
@@ -17,11 +19,19 @@ pub enum SortBy {
     Size,
 }
 
-/// The column and its direction. Folders come first in both directions.
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+/// The column and its direction.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct SortOrder {
     pub by: SortBy,
     pub descending: bool,
+    /// Folders come before files in both directions. Otherwise they are sorted among them.
+    pub folders_first: bool,
+}
+
+impl Default for SortOrder {
+    fn default() -> Self {
+        Self { by: SortBy::default(), descending: false, folders_first: true }
+    }
 }
 
 /// Items read between two looks at `stopped`.
@@ -66,7 +76,8 @@ pub fn sort_items(items: &[Item], order: SortOrder, stopped: &dyn Fn() -> bool) 
 
     let names_descend = order.descending && order.by == SortBy::Name;
     let compare = |a: &Key, b: &Key| {
-        a.kind.cmp(&b.kind).then(a.rank.cmp(&b.rank)).then_with(|| {
+        let kinds = if order.folders_first { a.kind.cmp(&b.kind) } else { Ordering::Equal };
+        kinds.then(a.rank.cmp(&b.rank)).then_with(|| {
             let names = compare_names(a, b, &text, items);
             if names_descend { names.reverse() } else { names }
         })

@@ -4,14 +4,14 @@ use std::{path::Path, time::SystemTime};
 
 use backend_core::{
     home::{Never, Reason, When},
-    items::ItemPath,
+    items::{ItemPath, day_of},
 };
 use backend_engine::home::{Drive, DriveKind, DriveState};
-use gpui::{Rgba, SharedString};
+use gpui::SharedString;
 
-use crate::ui::{
-    text::{t, t_with},
-    theme::Colors,
+use crate::{
+    files::words::date,
+    ui::text::{size, t, t_with},
 };
 
 /// The one plain reason under a suggestion.
@@ -53,22 +53,34 @@ pub fn detail(reason: &Reason, is_app: bool) -> &'static str {
     }
 }
 
-/// How long ago, in as few letters as possible.
-///
-/// `reason` counts days by the calendar, so its number wins: "2 days ago" next to "1 d" looks wrong.
-pub fn age(used: Option<SystemTime>, now: SystemTime, reason: &Reason) -> SharedString {
-    if let Reason::Edited(When::DaysAgo(days)) | Reason::Opened(When::DaysAgo(days)) = reason {
-        return t_with("home.age.days", days).into();
+/// Below a card: its folder and how long ago it was used, or why it is here.
+pub fn line(
+    folder: &SharedString,
+    reason: &SharedString,
+    used: Option<SystemTime>,
+    now: SystemTime,
+    offset: i64,
+) -> SharedString {
+    if used.is_none() || folder.is_empty() {
+        return reason.clone();
     }
-    let Some(used) = used else { return SharedString::default() };
-    // A time in the future means that a clock was corrected.
-    let minutes = now.duration_since(used).unwrap_or_default().as_secs() / 60;
-    match minutes {
-        0 => t("home.age.now").into(),
-        1..60 => t_with("home.age.minutes", minutes).into(),
-        60..1440 => t_with("home.age.hours", minutes / 60).into(),
-        _ => t_with("home.age.days", minutes / 1440).into(),
+    t_with("home.line", folder).replacen("{}", &date(used, now, offset), 1).into()
+}
+
+/// The time of something today, such as "16:24", or else its day. `offset` is what the user's clock adds.
+pub fn when(used: Option<SystemTime>, now: SystemTime, offset: i64) -> SharedString {
+    match used {
+        Some(used) if day_of(used, offset) == day_of(now, offset) => clock(used, offset),
+        used => date(used, now, offset),
     }
+    .into()
+}
+
+/// The time on the user's clock, such as "18:31".
+pub fn clock(time: SystemTime, offset: i64) -> String {
+    let seconds = time.duration_since(SystemTime::UNIX_EPOCH).unwrap_or_default().as_secs() as i64 + offset;
+    let minutes = seconds.rem_euclid(24 * 60 * 60) / 60;
+    format!("{:02}:{:02}", minutes / 60, minutes % 60)
 }
 
 /// The last part of a path, or all of it for a drive or network folder.
@@ -111,37 +123,6 @@ pub fn drive(drive: &Drive) -> (SharedString, SharedString) {
         DriveState::NotAnswering => t("home.drive.silent").into(),
     };
     (format!("{own_name} ({})", letter.trim_end_matches('\\')).into(), state)
-}
-
-/// Bytes the way Windows shows them.
-fn size(bytes: u64) -> String {
-    let mut size = bytes as f64;
-    let mut unit = "B";
-    for next in ["KB", "MB", "GB", "TB"] {
-        if size < 1024.0 {
-            break;
-        }
-        size /= 1024.0;
-        unit = next;
-    }
-    if size < 10.0 && unit != "B" { format!("{size:.1} {unit}") } else { format!("{size:.0} {unit}") }
-}
-
-/// The colour of a file's sheet, by its ending.
-pub fn color(path: &Path, colors: &Colors) -> Rgba {
-    let ending = path.extension().unwrap_or_default().to_string_lossy().to_lowercase();
-    match ending.as_str() {
-        "jpg" | "jpeg" | "png" | "gif" | "webp" | "bmp" | "heic" | "tif" | "tiff" | "svg" | "psd" | "ico" => {
-            colors.image
-        }
-        "mp4" | "mkv" | "mov" | "avi" | "webm" | "wmv" | "mp3" | "wav" | "flac" | "m4a" | "ogg" => colors.video,
-        "xls" | "xlsx" | "xlsm" | "csv" | "ods" => colors.sheet,
-        "pdf" => colors.pdf,
-        "zip" | "7z" | "rar" | "tar" | "gz" | "iso" => colors.archive,
-        "rs" | "py" | "js" | "ts" | "tsx" | "jsx" | "c" | "h" | "cpp" | "cs" | "java" | "go" | "html" | "css"
-        | "json" | "toml" | "yaml" | "yml" | "xml" | "sql" | "sh" | "ps1" | "bat" => colors.code,
-        _ => colors.document,
-    }
 }
 
 #[cfg(test)]

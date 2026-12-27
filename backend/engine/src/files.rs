@@ -9,6 +9,7 @@ use std::{
     path::Path,
     sync::{
         Arc,
+        atomic::{AtomicU64, Ordering},
         mpsc::{self, Receiver, RecvTimeoutError, Sender},
     },
     thread,
@@ -17,7 +18,8 @@ use std::{
 
 use backend_core::{
     items::{
-        Filter, Filtered, Group, Item, ItemPath, Show, SortOrder, Today, group_items, groups, remove_items, sort_items,
+        Filter, Filtered, Group, Item, ItemPath, Show, SortBy, SortOrder, Today, group_items, groups, remove_items,
+        sort_items,
     },
     logs::{Job, events},
     navigation::{Place, nearest_folder},
@@ -32,6 +34,9 @@ use crate::{Cancel, Events, Running};
 
 /// While a slow folder loads, its rows are sent again this often.
 const SHOW_EVERY: Duration = Duration::from_millis(200);
+
+/// Showing changes may take one part in this many of the time. With 100,000 items it is slow work.
+const SHARE: u32 = 20;
 
 const DAY: u64 = 24 * 60 * 60;
 
@@ -109,8 +114,9 @@ impl Files {
         let (ask, messages) = mpsc::channel();
         let (place, updates) = (place.clone(), ask.clone());
         let running = Running::start("folder", move |events, cancel| {
+            let cost = Arc::new(AtomicU64::new(0));
             let is_watched = match &place {
-                Place::Folder(folder) => watch(folder, updates, cancel),
+                Place::Folder(folder) => watch(folder, updates, cost.clone(), cancel),
                 _ => true,
             };
             let mut folder = Folder {
@@ -120,6 +126,7 @@ impl Files {
                 sorted: Vec::new(),
                 filter: Filter::default(),
                 waiting: VecDeque::new(),
+                cost,
                 messages,
                 events,
                 cancel,
@@ -166,15 +173,18 @@ impl Drop for OpenFolder {
 }
 
 /// Follows `folder` on a thread of its own. Returns once no change can be missed, false if it cannot be followed.
-fn watch(folder: &Path, updates: Sender<Message>, cancel: &Cancel) -> bool {
+/// `cost` is how many milliseconds the last change took to show.
+fn watch(folder: &Path, updates: Sender<Message>, cost: Arc<AtomicU64>, cancel: &Cancel) -> bool {
     let (ready, wait) = mpsc::channel();
-    let (folder, cancel) = (folder.to_owned(), cancel.clone());
+    let Ok(stop) = cancel.signal() else { return false };
+    let folder = folder.to_owned();
     let thread = thread::Builder::new().name("folder watch".into()).spawn(move || {
         let watch = FolderWatch::open(&folder);
         // Failed sends below mean the folder was closed.
         let _ = ready.send(watch.is_ok());
         let Ok(watch) = watch else { return };
-        let ended = watch.run(&|| cancel.is_stopped(), &mut |update| _ = updates.send(Message::Update(update)));
+        let rest = || Duration::from_millis(cost.load(Ordering::Relaxed)) * SHARE;
+        let ended = watch.run(&stop, &rest, &mut |update| _ = updates.send(Message::Update(update)));
         if let Err(error) = ended {
             let _ = updates.send(Message::WatchEnded(error.code()));
         }
@@ -192,6 +202,8 @@ struct Folder<'a> {
     filter: Filter,
     /// Changes that came while the folder was being read.
     waiting: VecDeque<Message>,
+    /// Milliseconds the last change took.
+    cost: Arc<AtomicU64>,
     messages: Receiver<Message>,
     events: &'a Events<FolderEvent>,
     cancel: &'a Cancel,
@@ -216,7 +228,11 @@ impl Folder<'_> {
                     self.send(None);
                 }
                 Message::ListAgain | Message::Update(Update::ListAgain) => self.list_again()?,
-                Message::Update(Update::Changes(changes)) => self.change(changes),
+                Message::Update(Update::Changes(changes)) => {
+                    let started = Instant::now();
+                    self.change(changes);
+                    self.cost.store(started.elapsed().as_millis() as u64, Ordering::Relaxed);
+                }
                 Message::WatchEnded("not_found") => return Err("not_found"),
                 // Following it ended, but the folder may still be there. Listing says the real reason when not.
                 Message::WatchEnded(_) => {
@@ -324,7 +340,13 @@ impl Folder<'_> {
             }
         }
         let mut gone = Vec::new();
+        // A file that only grows stays where it is when names give the order.
+        let mut is_order_same = self.look.order.by == SortBy::Name && !self.look.is_grouped;
         for change in changes {
+            is_order_same &= matches!(
+                &change,
+                Change::Changed(item) if found.get(&item.name).is_some_and(|at| items[*at].kind == item.kind)
+            );
             let (item, position) = match change {
                 Change::Removed(name) => {
                     gone.extend(found.remove(&name));
@@ -349,7 +371,9 @@ impl Folder<'_> {
             if position == items.len() { items.push(item) } else { items[position] = item }
         }
         let places = remove_items(items, &gone);
-        self.sort();
+        if !is_order_same {
+            self.sort();
+        }
         self.send(Some(places));
     }
 
@@ -416,7 +440,7 @@ fn above(place: &Place, code: &str) -> Option<ItemPath> {
 fn read(place: &Place, cancel: &Cancel, on_batch: &mut dyn FnMut(Vec<Item>, Vec<InBin>)) -> Result<(), &'static str> {
     let stopped = || cancel.is_stopped();
     match place {
-        Place::Home => Ok(()),
+        Place::Home | Place::Settings => Ok(()),
         Place::Folder(folder) => list_folder(folder, &stopped, &mut |items| on_batch(items, Vec::new()))
             .map(drop)
             .map_err(|error| error.code()),

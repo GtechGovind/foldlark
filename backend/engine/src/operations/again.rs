@@ -18,7 +18,7 @@ pub fn retry(task: &Task, failures: &[Failure]) -> Option<Task> {
         Task::Copy { .. } => pairs(false),
         Task::Move { .. } => pairs(true),
         Task::Again { moving, .. } => pairs(*moving),
-        Task::Delete { forever, .. } => Some(Task::Delete { items: paths()?, forever: *forever }),
+        Task::Delete { forever, .. } => Some(Task::Delete { items: paths()?, forever: *forever, ask: false }),
         Task::Restore(_) => Some(Task::Restore(paths()?)),
         other => Some(other.clone()),
     }
@@ -28,7 +28,7 @@ pub fn retry(task: &Task, failures: &[Failure]) -> Option<Task> {
 pub fn delete_for_good(failures: &[Failure]) -> Option<Task> {
     let refused = failures.iter().filter(|failure| failure.code == NO_BIN);
     let items: Vec<_> = refused.map(|failure| failure.path.clone()).collect();
-    (!items.is_empty()).then_some(Task::Delete { items, forever: true })
+    (!items.is_empty()).then_some(Task::Delete { items, forever: true, ask: false })
 }
 
 const NO_BIN: &str = "no_recycle_bin";

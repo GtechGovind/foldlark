@@ -13,7 +13,7 @@ use gpui::{
 };
 
 use super::{
-    panel,
+    panel::{self, CORNERS, Kind},
     pixels::{draw, to_image, turned},
 };
 use crate::{
@@ -187,7 +187,7 @@ impl PictureView {
 
     /// The picture never leaves the panel: its edge stops at the panel's edge.
     fn keep_inside(&mut self, window: &Window) {
-        let (body, shown) = (panel::body(window).size, self.size(window));
+        let (body, shown) = (panel::body(Kind::Picture, window).size, self.size(window));
         let stop = |moved: Pixels, shown: Pixels, body: Pixels| {
             let most = ((shown - body) / 2.).max(px(0.));
             moved.clamp(-most, most)
@@ -203,7 +203,7 @@ impl PictureView {
     /// The size on screen now.
     pub(super) fn size(&self, window: &Window) -> Size<Pixels> {
         let Some(image) = &self.image else { return Size::default() };
-        let (body, pixels) = (panel::body(window).size, image.size(0));
+        let (body, pixels) = (panel::body(Kind::Picture, window).size, image.size(0));
         let (width, height) = (i32::from(pixels.width).max(1) as f32, i32::from(pixels.height).max(1) as f32);
         let mut scale = (f32::from(body.width) / width).min(f32::from(body.height) / height);
         if !self.fills && self.longest() < self.edge {
@@ -251,7 +251,7 @@ impl PictureView {
 
     fn wheel(&mut self, event: &ScrollEvent, window: &mut Window, cx: &mut Context<Self>) {
         let turned = f32::from(event.delta.pixel_delta(LINE).y);
-        let at = event.position - panel::body(window).center();
+        let at = event.position - panel::body(Kind::Picture, window).center();
         // One notch of a normal wheel is three lines and zooms by one step.
         self.zoom_by(ZOOM_STEP.powf(turned / f32::from(LINE * 3.)), at, window, cx);
         cx.stop_propagation();
@@ -273,12 +273,14 @@ impl Render for PictureView {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         // Here, because zooming, a larger window and a picture that arrives late can all need them.
         self.get_more_pixels(window, cx);
-        let body = panel::body(window).size;
+        let body = panel::body(Kind::Picture, window).size;
         let shown = self.size(window);
         // The window may have become larger or smaller.
         self.keep_inside(window);
         let left = (body.width - shown.width) / 2. + self.moved.x;
         let top = (body.height - shown.height) / 2. + self.moved.y;
+        // Not when zoomed, where the edge of the picture is out of sight, and not for a small one.
+        let corners = if self.zoom == 1. && shown.width > px(200.) { CORNERS } else { 0. };
         div()
             .id("preview-picture")
             .role(Role::Image)
@@ -292,11 +294,9 @@ impl Render for PictureView {
                 cx.listener(|this, event: &gpui::MouseDownEvent, _, _| this.dragged_from = Some(event.position)),
             )
             .on_mouse_move(cx.listener(Self::drag))
-            .children(
-                self.image
-                    .clone()
-                    .map(|image| img(image).absolute().left(left).top(top).w(shown.width).h(shown.height)),
-            )
+            .children(self.image.clone().map(|image| {
+                img(image).rounded(px(corners)).absolute().left(left).top(top).w(shown.width).h(shown.height)
+            }))
     }
 }
 

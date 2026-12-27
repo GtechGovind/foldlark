@@ -1,3 +1,12 @@
 # frontend/src/transfers
 
-Progress, conflicts, undo history.
+Copies, moves, deletes and undo: their questions, progress and history.
+
+- `mod.rs`: starts work and hears from it. `work.rs`: one job, and how it ended.
+- `keep.rs`: work goes on when its window closes. Another window takes it over, now or once one opens.
+- `panel.rs`: the small card for the sidebar, and the panel it opens.
+- `confirm.rs`, `conflict.rs`, `stopped.rs`: the questions.
+- `history.rs`: what can be undone, by days.
+- `parts.rs`, `words.rs`: what they share.
+
+Nothing stops by itself: without a window, questions and bad news wait for the next one.

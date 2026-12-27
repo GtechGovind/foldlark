@@ -29,7 +29,7 @@ impl TestFolder {
     }
 
     fn index(&self) -> Index {
-        let index = Index::new(&self.0.join("saved")).unwrap();
+        let index = Index::new(&self.0.join("saved"));
         index.add_drive(&self.disk()).unwrap();
         index
     }

@@ -107,6 +107,8 @@ pub enum Task {
     Delete {
         items: Vec<ItemPath>,
         forever: bool,
+        /// Ask also when it only goes to the Recycle Bin.
+        ask: bool,
     },
     /// Items of the Recycle Bin, by their file inside the bin.
     Restore(Vec<ItemPath>),
@@ -257,6 +259,8 @@ impl Job {
     /// Stops the work, and still tells how it ended.
     pub fn stop(&self) {
         self.stop.stop();
+        // Wakes a job that waits for an answer. It looks at `stop` first, so the answer itself does not count.
+        let _ = self.replies.send(Reply::No);
     }
 }
 

@@ -106,6 +106,11 @@ impl NameBlock {
         self.odd.remove(&id);
     }
 
+    /// Bytes in memory.
+    pub fn memory(&self) -> usize {
+        self.text.capacity() + self.capitals.capacity() * 8 + self.starts.capacity() * 4
+    }
+
     fn finish(&mut self, start: u32) {
         push(&mut self.text, 0);
         self.make_room_for_bits(self.text.len());
@@ -119,7 +124,7 @@ impl NameBlock {
     }
 }
 
-/// Adds to a list that grows by an eighth. Doubling would waste up to half of the index's memory.
+/// Adds to a list that grows by a small part. Doubling would waste up to half of the index's memory.
 pub fn push<T>(list: &mut Vec<T>, value: T) {
     make_room(list, 1);
     list.push(value);
@@ -127,7 +132,7 @@ pub fn push<T>(list: &mut Vec<T>, value: T) {
 
 fn make_room<T>(list: &mut Vec<T>, more: usize) {
     if list.capacity() - list.len() < more {
-        list.reserve_exact(more + list.len() / 8 + 1024);
+        list.reserve_exact(more + list.len() / 32 + 1024);
     }
 }
 

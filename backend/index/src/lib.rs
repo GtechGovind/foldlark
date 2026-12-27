@@ -3,6 +3,7 @@
 //! Each drive has its own names and its own thread, which loads the saved copy, scans the drive and
 //! then follows every change. Searches only read, so they never wait for the disk.
 
+mod background;
 mod drive;
 mod live;
 mod names;
@@ -17,46 +18,21 @@ use std::{
     fs, io,
     path::{Path, PathBuf},
     sync::{
-        Arc, Mutex, MutexGuard, PoisonError, RwLock, RwLockReadGuard, RwLockWriteGuard,
-        atomic::{AtomicBool, AtomicUsize, Ordering},
-        mpsc::channel,
+        Arc, Mutex, MutexGuard, PoisonError, RwLock, RwLockReadGuard, RwLockWriteGuard, atomic::Ordering, mpsc::channel,
     },
     thread::{self, JoinHandle},
+    time::{Duration, SystemTime},
 };
 
 use backend_core::search::Words;
-use rayon::{ThreadPool, ThreadPoolBuilder};
+use backend_system::signal::Signal;
 
-use crate::{drive::Drive, drive::watch::Signal, names::Names};
+use crate::{background::Workers, drive::Drive, names::Names, names::snapshot};
 
 pub use drive::list::ListError;
 pub use live::search_folder;
+pub use names::explore::{Explore, Explored, KindShare};
 pub use names::search::{Found, Results, Scope};
-
-/// Why the index could not start.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum IndexError {
-    /// The folder for the saved names cannot be used.
-    NoFolder,
-    /// Windows gave no thread or signal.
-    NoThread,
-}
-
-impl IndexError {
-    /// A short fixed reason for the log.
-    pub fn code(self) -> &'static str {
-        match self {
-            Self::NoFolder => "no_folder",
-            Self::NoThread => "no_thread",
-        }
-    }
-}
-
-impl From<io::Error> for IndexError {
-    fn from(_: io::Error) -> Self {
-        Self::NoThread
-    }
-}
 
 /// How one drive is doing.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -73,37 +49,44 @@ pub struct DriveStatus {
     pub names: usize,
     /// Folders that Windows did not let us read.
     pub skipped: usize,
+    /// Bytes of its names in memory.
+    pub memory: usize,
+    /// Bytes of its saved names on the disk.
+    pub saved: u64,
+    /// When the names were last known to be right.
+    pub updated: Option<SystemTime>,
 }
 
 /// The names of all drives. Dropping it saves them and ends its threads.
 pub struct Index {
     folder: PathBuf,
-    pool: Arc<ThreadPool>,
+    workers: Arc<Workers>,
     // Drives are never taken out, so their place in the list can be used as a number.
     drives: RwLock<Vec<Arc<Drive>>>,
     threads: Mutex<Vec<Option<JoinHandle<()>>>>,
+    /// Held while a drive is added or let go, which may take a while. `threads` never is.
+    changing: Mutex<()>,
     previous: names::search::Previous,
 }
 
 impl Index {
     /// An empty index that keeps its saved names in `folder`.
-    pub fn new(folder: &Path) -> Result<Self, IndexError> {
-        fs::create_dir_all(folder).map_err(|_| IndexError::NoFolder)?;
-        // Half of the processors stay free for the user.
-        let half = thread::available_parallelism().map_or(1, |all| (all.get() / 2).max(1));
-        let pool = ThreadPoolBuilder::new().num_threads(half).thread_name(|_| "index-scan".into()).build();
-        Ok(Self {
+    pub fn new(folder: &Path) -> Self {
+        Self {
             folder: folder.into(),
-            pool: Arc::new(pool.map_err(|_| IndexError::NoThread)?),
+            workers: Arc::default(),
             drives: RwLock::default(),
             threads: Mutex::default(),
+            changing: Mutex::default(),
             previous: names::search::Previous::default(),
-        })
+        }
     }
 
     /// Adds a drive, or brings one back that was away. Returns at once: the work runs on its own thread.
     /// Does nothing when the drive is already followed.
-    pub fn add_drive(&self, root: &Path) -> Result<(), IndexError> {
+    /// Fails when Windows gives no thread or signal.
+    pub fn add_drive(&self, root: &Path) -> io::Result<()> {
+        let _one = lock(&self.changing);
         let mut threads = self.threads();
         let mut drives = write(&self.drives);
         let known = drives.iter().position(|drive| drive.root == root);
@@ -111,23 +94,18 @@ impl Index {
             return Ok(());
         }
         let (sender, messages) = channel();
+        let stop = Signal::new()?;
         let old = known.map(|at| &drives[at]);
-        let drive = Arc::new(Drive {
-            root: root.into(),
-            stop: Signal::new()?,
-            online: AtomicBool::new(old.is_some_and(|old| old.is_online())),
-            names: RwLock::new(
-                old.map_or_else(Names::new, |old| std::mem::replace(&mut *write(&old.names), Names::new())),
-            ),
-            scanning: AtomicBool::new(false),
-            skipped: AtomicUsize::new(0),
-            stopping: AtomicBool::new(false),
-            messages: Mutex::new(sender),
-        });
-        let (worker, folder, pool) = (drive.clone(), self.folder.clone(), self.pool.clone());
+        let names = old.map_or_else(Names::new, |old| std::mem::replace(&mut *write(&old.names), Names::new()));
+        let drive = Arc::new(Drive::new(root.into(), names, stop, sender));
+        if let Some(old) = old {
+            drive.online.store(old.is_online(), Ordering::Release);
+            drive.saved.store(old.saved.load(Ordering::Relaxed), Ordering::Relaxed);
+        }
+        let (worker, folder, workers) = (drive.clone(), self.folder.clone(), self.workers.clone());
         let thread = thread::Builder::new()
             .name("index-drive".into())
-            .spawn(move || drive::follow::follow(&worker, &folder, &pool, &messages))?;
+            .spawn(move || drive::follow::follow(&worker, &folder, &workers, &messages))?;
         match known {
             Some(at) => (drives[at], threads[at]) = (drive, Some(thread)),
             None => {
@@ -140,14 +118,37 @@ impl Index {
 
     /// Hides a drive's results and lets go of it, so it can be ejected. Its names are saved.
     pub fn remove_drive(&self, root: &Path) {
-        let mut threads = self.threads();
+        let _one = lock(&self.changing);
         let drives = read(&self.drives).clone();
         if let Some(at) = drives.iter().position(|drive| drive.root == root) {
             drives[at].online.store(false, Ordering::Release);
             drives[at].end();
-            join(threads[at].take());
+            let thread = self.threads()[at].take();
+            join(thread);
             drives[at].online.store(false, Ordering::Release);
+            // Adding it again loads the saved copy.
+            *write(&drives[at].names) = Names::new();
         }
+    }
+
+    /// Like [`Self::remove_drive`], and also deletes what was saved about it.
+    pub fn leave_out(&self, root: &Path) {
+        self.remove_drive(root);
+        if let Some(drive) = read(&self.drives).iter().find(|drive| drive.root == root) {
+            drive.saved.store(0, Ordering::Relaxed);
+        }
+        // Usually there is none. One that cannot be deleted now goes with `forget`.
+        let _ = fs::remove_file(self.folder.join(snapshot::file_name(root)));
+    }
+
+    /// Saves the names and ends all threads. Waits for them.
+    pub fn close(&self) {
+        // All are told first, so they save at the same time.
+        for drive in read(&self.drives).iter() {
+            drive.end();
+        }
+        let threads: Vec<_> = self.threads().iter_mut().map(Option::take).collect();
+        threads.into_iter().for_each(join);
     }
 
     /// The best `limit` results, best first, or `None` when `stopped` said so.
@@ -160,7 +161,18 @@ impl Index {
         stopped: &(dyn Fn() -> bool + Sync),
     ) -> Option<Results> {
         let drives = read(&self.drives).clone();
+        drives.iter().for_each(|drive| drive.want());
         names::search::search(&drives, &self.previous, words, scope, limit, stopped)
+    }
+
+    /// Whether something changed that [`Self::search`] cannot find yet. It will within two seconds of a search.
+    pub fn is_behind(&self) -> bool {
+        read(&self.drives).iter().any(|drive| drive.is_online() && drive.is_behind())
+    }
+
+    /// The first `limit` rows of a list about all drives, or `None` when `stopped` said so.
+    pub fn explore(&self, view: Explore, limit: usize, stopped: &dyn Fn() -> bool) -> Option<Explored> {
+        names::explore::explore(&read(&self.drives).clone(), view, limit, stopped)
     }
 
     /// Says that something at `path` turned out to be different, such as a result that no longer exists.
@@ -168,41 +180,62 @@ impl Index {
         for drive in read(&self.drives).iter() {
             if let Ok(below) = path.strip_prefix(&drive.root) {
                 let change = drive::watch::Change::Touched(below.into());
-                drive.send(drive::Message::Heard(drive::watch::Heard::Changes(vec![change])));
+                drive.hear(drive::watch::Heard::Changes(vec![change]));
             }
         }
     }
 
-    /// How each drive is doing, in the order they were added.
+    /// How each drive is doing, in the order they were added. Never waits for the disk.
     pub fn status(&self) -> Vec<DriveStatus> {
         let threads = self.threads();
         let drives = read(&self.drives);
+        let time = |seconds: u32| SystemTime::UNIX_EPOCH + Duration::from_secs(seconds.into());
         let status = |(drive, thread): (&Arc<Drive>, &Option<JoinHandle<()>>)| DriveStatus {
             root: drive.root.clone(),
             online: drive.is_online(),
             scanning: drive.scanning.load(Ordering::Acquire),
             followed: thread.as_ref().is_some_and(|thread| !thread.is_finished()),
-            names: read(&drive.names).count(),
+            names: drive.size().0,
             skipped: drive.skipped.load(Ordering::Relaxed),
+            memory: drive.size().1,
+            saved: drive.saved.load(Ordering::Relaxed),
+            updated: Some(drive.updated.load(Ordering::Relaxed)).filter(|time| *time != 0).map(time),
         };
         drives.iter().zip(threads.iter()).map(status).collect()
     }
 
     fn threads(&self) -> MutexGuard<'_, Vec<Option<JoinHandle<()>>>> {
-        self.threads.lock().unwrap_or_else(PoisonError::into_inner)
+        lock(&self.threads)
     }
 }
 
 impl Drop for Index {
     fn drop(&mut self) {
-        // All are told first, so they save at the same time.
-        for drive in read(&self.drives).iter() {
-            drive.end();
-        }
-        for thread in self.threads().iter_mut() {
-            join(thread.take());
-        }
+        self.close();
     }
+}
+
+/// Deletes all saved names in `folder`. Only while no index uses it.
+pub fn forget(folder: &Path) -> io::Result<()> {
+    for (path, _) in saved_files(folder) {
+        fs::remove_file(path)?;
+    }
+    // Only goes when it is empty, and an empty folder that stays does no harm.
+    let _ = fs::remove_dir(folder);
+    Ok(())
+}
+
+/// Bytes of all saved names in `folder`.
+pub fn saved_size(folder: &Path) -> u64 {
+    saved_files(folder).map(|(_, size)| size).sum()
+}
+
+/// Copies that were cut off while saving count too.
+fn saved_files(folder: &Path) -> impl Iterator<Item = (PathBuf, u64)> {
+    let ours = |path: &Path| path.extension().is_some_and(|ending| ending == "names" || ending == "new");
+    let entries = fs::read_dir(folder).into_iter().flatten().flatten();
+    let files = entries.filter_map(|entry| Some((entry.path(), entry.metadata().ok()?.len())));
+    files.filter(move |(path, _)| ours(path))
 }
 
 fn join(thread: Option<JoinHandle<()>>) {
@@ -210,6 +243,10 @@ fn join(thread: Option<JoinHandle<()>>) {
         // It only returns an error after a panic, and then there is nothing left to save.
         let _ = thread.join();
     }
+}
+
+fn lock<T>(lock: &Mutex<T>) -> MutexGuard<'_, T> {
+    lock.lock().unwrap_or_else(PoisonError::into_inner)
 }
 
 /// A lock is still good after a panic elsewhere, so searches go on.

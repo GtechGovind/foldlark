@@ -14,6 +14,7 @@ use crate::ui::text::t;
 pub fn place_name(place: &Place, drives: &[Drive]) -> String {
     match place {
         Place::Home => t("window.home").into(),
+        Place::Settings => t("settings.title").into(),
         Place::RecycleBin => t("window.recycle_bin").into(),
         Place::Folder(folder) => folder_name(folder, drives),
     }
@@ -49,6 +50,7 @@ pub fn drive_name(drive: &Drive) -> String {
 pub fn place_icon(place: &Place) -> Option<&'static str> {
     match place {
         Place::Home => Some("home"),
+        Place::Settings => Some("gear"),
         Place::RecycleBin => Some("trash"),
         Place::Folder(folder) if folder.parent().is_none() => Some("drive"),
         Place::Folder(_) => None,

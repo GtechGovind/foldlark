@@ -5,15 +5,22 @@ use std::{
     path::Path,
     sync::{Mutex, PoisonError},
     thread,
+    time::{Duration, Instant},
 };
 
-use backend_system::media::{MediaError, PreviewFile, Wanted, load_picture, load_thumbnails};
+use backend_system::{
+    apps::is_on_network,
+    media::{MediaError, PreviewFile, Wanted, load_far_picture, load_picture, load_thumbnails, saved_thumbnail},
+};
 
 use super::{OpenText, Parts, Picture, Rows, THUMBNAIL_EDGE, is_picture};
 use crate::{Cancel, Events};
 
 /// A smaller picture file opens so fast that a small copy first would only flicker.
 const SMALL_COPY_FROM: u64 = 256 << 10;
+/// From this size on, a picture on the network is read with progress.
+const FAR_FROM: u64 = 1 << 20;
+const PROGRESS_EVERY: Duration = Duration::from_millis(100);
 /// Drawings are read whole.
 const MAX_SVG: u64 = 16 << 20;
 
@@ -22,6 +29,11 @@ pub enum Preview {
     /// A small copy to look at while the sharp picture is made.
     Small(Picture),
     Sharp(Picture),
+    /// How much of a far away file is here, a few times a second.
+    Progress {
+        done: u64,
+        total: u64,
+    },
     /// An SVG drawing, drawn by the window in any size. It names no other files.
     Drawing(Vec<u8>),
     Text(OpenText, Rows),
@@ -33,8 +45,9 @@ pub fn open(parts: &Parts, path: &Path, edge: u32, columns: usize, events: &Even
     let result = match fs::metadata(path) {
         Err(error) => Err(MediaError::from(error).code()),
         Ok(details) if details.is_dir() => Err("folder"),
-        Ok(_) if path.extension().is_some_and(|ending| ending.eq_ignore_ascii_case("svg")) => {
-            drawing(path).map(Preview::Drawing)
+        Ok(_) if is_drawing(path) => drawing(path).map(Preview::Drawing),
+        Ok(details) if is_picture(path) && details.len() >= FAR_FROM && is_on_network(path) => {
+            far_picture(parts, path, &details, edge, events, cancel).map(Preview::Sharp)
         }
         Ok(details) if is_picture(path) => picture(parts, path, &details, edge, events, cancel).map(Preview::Sharp),
         Ok(_) => text(path, columns, cancel),
@@ -42,6 +55,33 @@ pub fn open(parts: &Parts, path: &Path, edge: u32, columns: usize, events: &Even
     if !cancel.is_stopped() {
         events.send(result.unwrap_or_else(Preview::Problem));
     }
+}
+
+/// The sharp picture of a file on the network. Making a small copy would read the file twice, so it is only
+/// shown when it was made before.
+fn far_picture(
+    parts: &Parts,
+    path: &Path,
+    details: &fs::Metadata,
+    edge: u32,
+    events: &Events<Preview>,
+    cancel: &Cancel,
+) -> Result<Picture, &'static str> {
+    let total = details.len();
+    let wanted = Wanted { path: path.into(), size: total, modified: details.modified().ok() };
+    if let Some(small) = parts.saved().ok().and_then(|saved| saved_thumbnail(&wanted, THUMBNAIL_EDGE, saved)) {
+        events.send(Preview::Small(small.into()));
+    }
+    let mut last = Instant::now();
+    let mut progress = |done| {
+        if last.elapsed() >= PROGRESS_EVERY {
+            last = Instant::now();
+            events.send(Preview::Progress { done, total });
+        }
+    };
+    load_far_picture(path, edge, &|| cancel.is_stopped(), &mut progress)
+        .map(Picture::from)
+        .map_err(|error| error.code())
 }
 
 /// Makes the sharp picture. A big file gets its small copy at the same time, which is ready much sooner.
@@ -86,7 +126,11 @@ fn text(path: &Path, columns: usize, cancel: &Cancel) -> Result<Preview, &'stati
     Ok(Preview::Text(text, rows))
 }
 
-fn drawing(path: &Path) -> Result<Vec<u8>, &'static str> {
+pub fn is_drawing(path: &Path) -> bool {
+    path.extension().is_some_and(|ending| ending.eq_ignore_ascii_case("svg"))
+}
+
+pub fn drawing(path: &Path) -> Result<Vec<u8>, &'static str> {
     let read = || -> Result<Vec<u8>, MediaError> {
         let file = PreviewFile::open(path)?;
         if file.size() > MAX_SVG {

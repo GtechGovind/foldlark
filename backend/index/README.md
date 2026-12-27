@@ -7,15 +7,23 @@ Must never use: everything else.
 
 - `lib.rs`: the `Index` that the engine uses. One thread for each drive, and one that waits for its changes.
 - `drive/list.rs`: reads one folder from the disk.
-- `drive/refresh.rs`: makes the index equal to the disk, on half of the processors. The first scan is the same work.
+- `drive/refresh.rs`: makes the index equal to the disk. The first scan is the same work.
+- `background.rs`: the few threads that read whole drives. They and the thread of each drive run in Windows'
+  background mode, so everything else goes first, and they end with the scan.
 - `names/block.rs`: all names in one block, in small letters, with one bit per byte for capitals.
 - `names/mod.rs`: size, date and parent of each entry in lists side by side. Add, remove, rename.
-- `drive/watch.rs` and `drive/follow.rs`: hear about changes, collect them for half a second, then look at those folders again.
-- `names/snapshot.rs`: the saved copy for the next start, with a version and a checksum.
+- `drive/watch.rs`, `drive/follow.rs` and `drive/changes.rs`: hear about changes, collect them for half a second (ten or more while nobody
+  searches), then look again: at the file alone when it was only written to, else at its folder. After too many
+  changes the drive is read again, but for at most a tenth of the time.
+- `names/snapshot.rs`: the saved copy for the next start, with a version and a checksum. Written after the first scan,
+  every six hours while there are changes, and at the end.
 - `names/search.rs`: the best results from memory. `live.rs`: the same search on the disk, when the index is off.
+- `names/explore.rs`: kinds of files, the largest and the newest.
 
 Reports of changes only say where to look. What is on the disk decides, so mixed or missing reports cannot leave
 the index wrong.
+
+Nothing here looks again and again: every thread sleeps until Windows or the engine wakes it. `close` ends them all.
 
 It does not notice that a drive was plugged in: the engine calls `add_drive` again. Call `remove_drive` before
 ejecting a drive, because following a drive keeps it open.

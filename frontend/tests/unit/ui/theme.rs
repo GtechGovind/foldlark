@@ -17,35 +17,60 @@ fn contrast(one: Rgba, other: Rgba) -> f32 {
     (one.max(other) + 0.05) / (one.min(other) + 0.05)
 }
 
+const ACCENTS: [Accent; 6] = [Accent::Blue, Accent::Teal, Accent::Green, Accent::Orange, Accent::Red, Accent::Purple];
+
 #[test]
-fn texts_can_be_read_in_both_themes() {
-    for (name, colors, mica) in [("dark", dark_colors(), rgb(0x20_2020)), ("light", light_colors(), rgb(0xF3_F3F3))] {
-        let (title_bar, sidebar) = solid(settings::Glass::Strong);
-        let with_mica = over(Rgba { a: title_bar, ..colors.title_bar }, mica);
-        let sidebar = over(Rgba { a: sidebar, ..colors.sidebar }, mica);
-        let selected = over(colors.selected, colors.panel);
-        for behind in [colors.background, colors.panel, colors.raised, selected, with_mica, sidebar] {
-            for text in [colors.text, colors.muted, colors.accent_text, colors.danger] {
-                let contrast = contrast(text, behind);
-                assert!(contrast >= 4.5, "{name}: {text:?} on {behind:?} has {contrast}");
+fn texts_can_be_read_in_both_themes_with_every_accent() {
+    for (dark, mica) in [(true, rgb(0x20_2020)), (false, rgb(0xF3_F3F3))] {
+        for accent in ACCENTS {
+            let colors = colors_of(dark, accent, false);
+            // Mica is a tint of the theme. Through a low blur anything can shine, also black and white.
+            let frames = [(Blur::High, mica), (Blur::Low, rgb(0x00_0000)), (Blur::Low, rgb(0xFF_FFFF))]
+                .map(|(blur, desktop)| over(Rgba { a: solid(blur, 100), ..colors.frame }, desktop));
+            let sheets = [colors.background, colors.panel, colors.raised, colors.selected];
+            for behind in sheets.into_iter().chain(colors.behind).chain(frames) {
+                for text in [colors.text, colors.muted, colors.danger] {
+                    let contrast = contrast(text, behind);
+                    assert!(contrast >= 4.5, "dark {dark}: {text:?} on {behind:?} has {contrast}");
+                }
             }
+            for behind in sheets {
+                let contrast = contrast(colors.accent_text, behind);
+                assert!(contrast >= 4.5, "dark {dark}, {accent:?} on {behind:?} has {contrast}");
+            }
+            assert!(contrast(colors.on_accent, colors.accent) >= 4.5, "{accent:?}");
         }
-        assert!(contrast(colors.on_accent, colors.accent) >= 4.5);
     }
 }
 
 #[gpui::test]
 fn the_theme_follows_the_setting_and_mica_only_shows_in_windows_own_theme(cx: &mut gpui::TestAppContext) {
+    let with = |theme| Settings { theme, ..Settings::default() };
     cx.update(|cx| {
         gpui_component::init(cx);
         allow_mica(true, cx);
-        apply(settings::Theme::Automatic, cx);
+        apply(&with(settings::Theme::Automatic), cx);
         // The test window system is light.
-        assert!(!colors(cx).dark && colors(cx).title_bar.a < 1.);
-        apply(settings::Theme::Dark, cx);
-        assert!(colors(cx).dark && colors(cx).title_bar.a == 1.);
+        assert!(!colors(cx).dark && colors(cx).frame.a < 1.);
+        apply(&Settings { blur: Blur::Off, ..Settings::default() }, cx);
+        assert_eq!(colors(cx).frame.a, 1.);
+        apply(&with(settings::Theme::Dark), cx);
+        assert!(colors(cx).dark && colors(cx).frame.a == 1.);
         allow_mica(false, cx);
-        apply(settings::Theme::Light, cx);
-        assert!(!colors(cx).dark && colors(cx).title_bar.a == 1.);
+        apply(&with(settings::Theme::Light), cx);
+        assert!(!colors(cx).dark && colors(cx).frame.a == 1.);
+    });
+}
+
+#[gpui::test]
+fn a_wild_edit_of_the_file_cannot_make_the_app_unusable(cx: &mut gpui::TestAppContext) {
+    cx.update(|cx| {
+        gpui_component::init(cx);
+        let wild = Settings { text_size: 0, row_height: 9999, corners: 9999, see_through: 9999, ..Settings::default() };
+        allow_mica(true, cx);
+        apply(&wild, cx);
+        let sizes = sizes(cx);
+        assert_eq!((sizes.text, sizes.row, sizes.corners), (12., 60., 28.));
+        assert!(colors(cx).frame.a > 0.39);
     });
 }

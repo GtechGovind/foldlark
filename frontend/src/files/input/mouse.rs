@@ -7,13 +7,8 @@ use gpui::{
 
 use crate::app::Command;
 use crate::files::{
-    FolderView, ICONS,
-    draw::header::{Resize, SIDE},
-    draw::items::{PAD, ROW},
-    input::drag::Over,
-    input::right_drag::DropMenu,
-    input::select_box::SelectionBox,
-    lines::Line,
+    FolderView, draw::header::Resize, input::drag::Over, input::right_drag::DropMenu, input::select_box::SelectionBox,
+    lines::Line, sizes::SIDE,
 };
 use backend_core::{actions::ActionId, navigation::Place};
 
@@ -41,56 +36,18 @@ pub struct Press {
     pub keep: bool,
     /// The row to select when the button is let go without a drag.
     pub then_click: Option<(usize, Modifiers)>,
+    /// One click opens, and this one was on a name.
+    pub then_open: bool,
 }
 
 impl FolderView {
-    pub(in crate::files) fn in_a_row(&self) -> usize {
-        self.icons.map_or(1, |icon| (((self.width - 2. * PAD - self.gutter()) / (icon + 40.)) as usize).max(1))
-    }
-
-    /// Tiles share the width evenly, so there is no ragged edge.
-    pub(in crate::files) fn tile_width(&self) -> f32 {
-        ((self.width - 2. * PAD - self.gutter()) / self.in_a_row() as f32).max(1.)
-    }
-
-    pub(in crate::files) fn row_height(&self) -> f32 {
-        self.icons.map_or(ROW, |icon| icon + 66.)
-    }
-
-    /// The first item on screen stays there when another number of icons fits.
-    pub(in crate::files) fn set_width(&mut self, width: f32) {
-        self.keep_first_row(|this| this.width = width);
-    }
-
-    /// Makes the icons larger or smaller.
-    pub(in crate::files) fn zoom(&mut self, by: f32, cx: &mut Context<Self>) {
-        self.keep_first_row(|this| {
-            this.icons = this.icons.map(|icon| (icon * by).clamp(ICONS[0], ICONS[2]));
-            this.last_icons = this.icons.unwrap_or(this.last_icons);
-        });
-        cx.notify();
-    }
-
-    pub(in crate::files) fn show_icons(&mut self, icons: Option<f32>, cx: &mut Context<Self>) {
-        self.keep_first_row(|this| this.icons = icons);
-        cx.notify();
-    }
-
-    fn keep_first_row(&mut self, change: impl FnOnce(&mut Self)) {
-        let top = (self.scrolled() / self.row_height()) as usize;
-        let first = self.rows_from(top).start;
-        change(self);
-        // At the very top, the title stays in view as well.
-        self.scroll_to(if top == 0 { 0. } else { self.line_of(first) as f32 * self.row_height() });
-    }
-
     pub(in crate::files) fn list_bounds(&self) -> Bounds<Pixels> {
         self.scroll.0.borrow().base_handle.bounds()
     }
 
     /// From a point in the window to a point in the whole content.
     pub(in crate::files) fn in_content(&self, at: Point<Pixels>) -> Point<Pixels> {
-        at - self.list_bounds().origin - point(px(PAD), px(PAD)) + point(px(0.), px(self.scrolled()))
+        at - self.list_bounds().origin - point(px(self.left()), px(self.top())) + point(px(0.), px(self.scrolled()))
     }
 
     /// The row at a point in the window, and whether it is on its name or icon.
@@ -104,26 +61,27 @@ impl FolderView {
         if x < 0. || y < 0. {
             return None;
         }
-        let Some(Line::Items(rows)) = self.line((y / self.row_height()) as usize) else { return None };
-        let x = x - self.gutter();
-        if x < 0. {
-            return None;
-        }
-        let column = if self.icons.is_some() { (x / self.tile_width()) as usize } else { 0 };
+        let height = self.line_height();
+        let Some(Line::Items { rows, above }) = self.line((y / height) as usize) else { return None };
+        let column = if self.icons.is_some() { (x / self.tile_step()) as usize } else { 0 };
         let row = rows.start + column;
         if row >= rows.end {
             return None;
         }
-        if self.icons.is_some() {
-            let edge = |position: f32, size: f32| (4. ..size - 4.).contains(&(position % size));
-            return (edge(x, self.tile_width()) && edge(y, self.row_height())).then_some((row, true));
+        if let Some(icons) = self.icons {
+            // Between the tiles is empty space.
+            let tile = self.tile(icons);
+            let is_on_it = x % self.tile_step() < tile.width && y % height + above as f32 * height < tile.height;
+            return is_on_it.then_some((row, true));
         }
         Some((row, x < SIDE + self.name_width()))
     }
 
     pub(in crate::files) fn mouse_down(&mut self, event: &MouseDownEvent, window: &mut Window, cx: &mut Context<Self>) {
-        if !matches!(event.button, MouseButton::Left | MouseButton::Right) {
-            return;
+        match event.button {
+            MouseButton::Left | MouseButton::Right => {}
+            MouseButton::Middle => return self.open_aside(event.position, window, cx),
+            MouseButton::Navigate(_) => return,
         }
         self.end_rename(window, cx);
         self.focus(window, cx);
@@ -131,8 +89,14 @@ impl FolderView {
         self.awaited = None;
         let keys = event.modifiers;
         let is_left = event.button == MouseButton::Left;
-        let mut press =
-            Press { at: event.position, button: event.button, on_item: false, keep: keys.control, then_click: None };
+        let mut press = Press {
+            at: event.position,
+            button: event.button,
+            on_item: false,
+            keep: keys.control,
+            then_click: None,
+            then_open: false,
+        };
         let Some((row, on_name)) = self.row_at(event.position) else {
             if !keys.control && !keys.shift {
                 self.selection.clear();
@@ -142,6 +106,12 @@ impl FolderView {
             return;
         };
         let is_selected = self.selection.is_selected(self.rows.visible[row]);
+        let opens = self.chosen.one_click && is_left && on_name && !keys.modified() && self.place != Place::RecycleBin;
+        if opens && event.click_count > 1 {
+            // The first click has opened it already.
+            return;
+        }
+        press.then_open = opens;
         // When the rows moved between the two clicks, another item is here now, and this is its first click.
         if is_left && event.click_count == 2 && !keys.modified() && is_selected {
             // Items in the bin have to be restored first.
@@ -159,6 +129,17 @@ impl FolderView {
             self.selection_changed(cx);
         }
         self.pointer.press = Some(press);
+    }
+
+    /// A folder under the wheel opens in a tab or window of its own.
+    fn open_aside(&self, at: Point<Pixels>, window: &Window, cx: &mut Context<Self>) {
+        let item = self.row_at(at).map(|(row, _)| self.rows.visible[row]);
+        if let Some(item) = item.filter(|&item| self.is_folder(item))
+            && matches!(self.place, Place::Folder(_))
+            && let Some(folder) = self.path(item)
+        {
+            self.ask(Command::GoAside(Place::Folder(folder)), window, cx);
+        }
     }
 
     fn click(&mut self, row: usize, keys: Modifiers) {
@@ -247,6 +228,9 @@ impl FolderView {
         if let Some((row, keys)) = press.then_click {
             self.click(row, keys);
             self.selection_changed(cx);
+        }
+        if press.then_open {
+            self.ask(Command::Action(ActionId::Open), window, cx);
         }
         if press.button == MouseButton::Right {
             self.ask(Command::ShowMenu(event.position), window, cx);

@@ -17,7 +17,7 @@ use super::{
 };
 
 impl Worker<'_> {
-    pub fn delete(&mut self, items: Vec<ItemPath>, forever: bool) {
+    pub fn delete(&mut self, items: Vec<ItemPath>, forever: bool, ask: bool) {
         let items = look::without_nested(items);
         let Some(example) = items.first().cloned() else { return };
         let to_bin = self.can_recycle(&items);
@@ -28,7 +28,7 @@ impl Worker<'_> {
         let count = look::count(&items, most, &|| self.talk.stopped());
         let request = DeleteRequest { items: &real, count: count.items, has_bin, skip_bin: forever };
         let check = check_delete(request, &look::protected_places());
-        if check.permanent || !check.dangers.is_empty() {
+        if ask || check.permanent || !check.dangers.is_empty() {
             let question = DeleteQuestion {
                 example,
                 chosen: items.len(),

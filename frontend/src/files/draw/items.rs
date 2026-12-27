@@ -1,226 +1,179 @@
-//! Draws the items on screen, as rows or as icons.
+//! Draws one item, as a row or as a tile with an icon.
 
 use std::{ops::Range, time::SystemTime};
 
 use backend_core::{items::SortBy, navigation::Place};
 use gpui::{
-    AccessibleAction, AnyElement, Context, Div, ExternalPaths, InteractiveElement, IntoElement, ParentElement, Role,
-    SharedString, Stateful, StatefulInteractiveElement, Styled, StyledImage, Window, canvas, div, img,
-    prelude::FluentBuilder, px, uniform_list,
+    AccessibleAction, AnyElement, Context, Div, FontWeight, InteractiveElement, IntoElement, ParentElement, Role,
+    SharedString, Stateful, StatefulInteractiveElement, Styled, Window, div, prelude::FluentBuilder, px,
 };
-use gpui_component::scroll::Scrollbar;
+use gpui_component::tooltip::Tooltip;
 
 use crate::files::{
     FolderView,
-    draw::header::{GAP, SIDE},
-    draw::pictures::{ROW_ICON, picture_name},
-    lines::Line,
-    words::{Kind, age, date, size_of, type_of},
+    cut::{has_cut, is_cut},
+    sizes::{GAP, SIDE},
+    words::{changed, deleted, size_of, type_of},
 };
-use crate::ui::{
-    icons,
-    text::{number, t},
-    theme::{MONO, colors},
-};
+use crate::ui::theme::{Colors, colors};
 
-pub const ROW: f32 = 36.;
-/// Around the rows.
-pub const PAD: f32 = 6.;
+/// The keyboard's frame and that of a drop. Always there, so that nothing moves when it gets its colour.
+const FRAME: f32 = 2.;
+
+/// What all items of one frame share.
+pub struct Frame {
+    pub colors: Colors,
+    now: SystemTime,
+    /// The row with the keyboard, if it is on screen and the list has the keyboard.
+    focused: Option<usize>,
+    /// Whether that row says so.
+    is_keyboard_used: bool,
+    /// Whether any files were cut, here or elsewhere.
+    has_cut: bool,
+}
+
+impl Frame {
+    pub fn new(view: &FolderView, rows: Range<usize>, window: &Window, cx: &Context<FolderView>) -> Self {
+        let on_screen = view.rows.visible.get(rows.clone()).unwrap_or_default();
+        let focused = view.focus.is_focused(window).then(|| view.selection.focused_row(on_screen)).flatten();
+        Self {
+            colors: colors(cx),
+            now: SystemTime::now(),
+            focused: focused.map(|row| rows.start + row),
+            is_keyboard_used: window.last_input_was_keyboard(),
+            has_cut: has_cut(cx),
+        }
+    }
+}
 
 impl FolderView {
-    pub(in crate::files) fn list(&self, cx: &mut Context<Self>) -> impl IntoElement + use<> {
-        let colors = colors(cx);
-        let rows = uniform_list(
-            "rows",
-            self.line_count(),
-            cx.processor(|this, lines: Range<usize>, window, cx| {
-                let first = this.rows_from(lines.start).start;
-                let last = lines.end.checked_sub(1).map_or(0, |last| this.rows_from(last).end);
-                this.drawn(first..last.max(first), window, cx);
-                let focused =
-                    this.focus.is_focused(window).then(|| this.selection.focused_row(&this.rows.visible)).flatten();
-                lines.map(|line| this.draw_line(line, focused, window, cx)).collect()
-            }),
-        )
-        .track_scroll(&self.scroll)
-        .size_full()
-        .p(px(PAD));
-        let view = cx.entity();
-        let place = match &self.place {
-            Place::Folder(folder) => folder.file_name().unwrap_or(folder.as_os_str()).to_string_lossy().into_owned(),
-            _ => t("files.bin").to_owned(),
-        };
-        div()
-            .id("list")
-            .role(Role::ListBox)
-            .aria_label(place)
-            .aria_size_of_set(self.rows.visible.len())
-            .track_focus(&self.focus)
-            .tab_index(0)
-            .key_context("FileList")
-            .flex_1()
-            .min_h_0()
-            .relative()
-            .overflow_hidden()
-            .on_any_mouse_down(cx.listener(Self::mouse_down))
-            .on_drag_move::<ExternalPaths>(cx.listener(Self::files_over))
-            .on_drop::<ExternalPaths>(cx.listener(Self::files_dropped))
-            .on_file_drop_exit(cx.listener(|this, _, _, cx| {
-                this.pointer.over = None;
-                cx.notify();
-            }))
-            .child(match self.message(cx) {
-                Some(message) => message,
-                None => rows.into_any_element(),
-            })
-            .child(
-                // The mouse may leave the list while it draws a box or drags files.
-                canvas(
-                    {
-                        let view = view.clone();
-                        move |bounds, _, cx| {
-                            let width = f32::from(bounds.size.width);
-                            if view.read(cx).width != width {
-                                cx.defer(move |cx| {
-                                    view.update(cx, |this, cx| {
-                                        this.set_width(width);
-                                        cx.notify();
-                                    });
-                                });
-                            }
-                        }
-                    },
-                    move |_, (), window, _| Self::follow_mouse(&view, window),
-                )
-                .absolute()
-                .size_full(),
-            )
-            .children(self.box_bounds().map(|bounds| {
-                div()
-                    .absolute()
-                    .left(bounds.origin.x)
-                    .top(bounds.origin.y)
-                    .w(bounds.size.width)
-                    .h(bounds.size.height)
-                    .border_1()
-                    .border_color(colors.accent)
-                    .bg(colors.selected)
-            }))
-            .child(Scrollbar::vertical(&self.scroll))
-            // Always there, so the rows do not move when the keyboard comes in.
-            .border_1()
-            .border_color(gpui::transparent_black())
-            // The row with the keyboard has its own frame, so one around the list would only be loud.
-            .when(self.selection.focused_row(&self.rows.visible).is_none(), |list| {
-                list.focus_visible(|list| list.border_color(colors.accent_text))
-            })
-    }
-
-    fn draw_line(&self, at: usize, focused: Option<usize>, window: &Window, cx: &mut Context<Self>) -> AnyElement {
-        let tiles = match self.line(at) {
-            Some(Line::Items(rows)) if self.icons.is_none() => {
-                return self.row(rows.start, focused, window, cx).into_any_element();
-            }
-            Some(Line::Items(rows)) => rows,
-            Some(Line::Title(group)) => {
-                return self.group_title(group, cx).h(px(ROW)).items_end().pb(px(6.)).into_any_element();
-            }
-            None => return div().into_any_element(),
-        };
-        let title = self.group_beside(at).map(|group| self.group_title(group, cx).pt(px(14.)));
-        div()
-            .w_full()
-            .h(px(self.row_height()))
-            .flex()
-            .when(self.gutter() > 0., |line| line.child(div().w(px(self.gutter())).flex_none().children(title)))
-            .children(tiles.map(|row| self.tile(row, focused, window, cx)).collect::<Vec<_>>())
-            .into_any_element()
-    }
-
-    /// Such as "Yesterday 12".
-    fn group_title(&self, group: usize, cx: &Context<Self>) -> Div {
-        let colors = colors(cx);
-        let Some(group) = self.rows.groups.get(group) else { return div() };
-        let name = SharedString::from(age(group.age));
-        div()
-            .flex()
-            .gap(px(8.))
-            .px(px(SIDE))
-            .text_size(px(12.5))
-            .child(
-                div()
-                    .id("group")
-                    .role(Role::Heading)
-                    .aria_label(name.clone())
-                    .truncate()
-                    .font_weight(gpui::FontWeight(600.))
-                    .child(name),
-            )
-            .child(div().text_color(colors.muted).child(number(group.items)))
-    }
-
-    fn row(&self, row: usize, focused: Option<usize>, window: &Window, cx: &mut Context<Self>) -> Stateful<Div> {
-        let colors = colors(cx);
+    pub(in crate::files) fn row(
+        &self,
+        row: usize,
+        frame: &Frame,
+        window: &Window,
+        cx: &mut Context<Self>,
+    ) -> Stateful<Div> {
         let position = self.rows.visible[row];
         let item = &self.rows.items[position];
-        let shown = date(item.modified, SystemTime::now(), self.clock_offset);
-        let quiet = |width: f32| div().w(px(width)).flex_none().truncate().text_size(px(13.)).text_color(colors.muted);
-        let kind = match self.rows.bin.get(position) {
-            Some(place) => place.original.parent().map(|folder| folder.display().to_string()).unwrap_or_default(),
-            None => type_of(item),
+        let is_strong = self.is_strong(position);
+        let color = if is_strong { frame.colors.text } else { frame.colors.muted };
+        let cell = |width: f32| div().w(px(width)).flex_none().truncate().text_size(px(self.text)).text_color(color);
+        let in_bin = self.place == Place::RecycleBin;
+        let date = |width| {
+            cell(width).child(if in_bin {
+                deleted(item.modified, frame.now, self.clock_offset)
+            } else {
+                changed(item.modified, frame.now, self.clock_offset, !self.rows.groups.is_empty())
+            })
         };
-        self.option(row, focused, window, cx)
+        let kind = |width| match self.rows.bin.get(position) {
+            Some(place) => self.origin(position, &place.original, cell(width)),
+            None => cell(width).child(type_of(item)).into_any_element(),
+        };
+        let name = self.shown_name(position);
+        self.option(row, name.clone(), frame, cx)
             .w_full()
-            .h(px(ROW))
+            .h(px(self.row))
+            .rounded(px(11.))
             .gap(px(GAP))
-            .px(px(SIDE))
+            .px(px(SIDE - FRAME))
+            .child(self.row_picture(position, frame, window, cx))
             .child(
                 div()
                     .flex_1()
                     .min_w_0()
+                    .text_size(px(self.text + 0.5))
+                    .font_weight(self.name_weight(position))
+                    .child(self.name(position, name, cx)),
+            )
+            .children(self.column_width(SortBy::Type).map(kind))
+            .children(self.column_width(SortBy::Date).map(date))
+            .children(self.column_width(SortBy::Size).map(|width| cell(width).text_right().child(size_of(item))))
+    }
+
+    /// Where a deleted item was: the last two folders, and all of them at the pointer.
+    fn origin(&self, position: usize, original: &std::path::Path, cell: Div) -> AnyElement {
+        let Some(folder) = original.parent() else { return cell.into_any_element() };
+        let names: Vec<_> = folder.iter().map(|name| name.to_string_lossy()).collect();
+        // The first two are the drive and its root.
+        let from = names.len().saturating_sub(2).max(2);
+        let short = if names.len() > 2 { names[from..].join("\\") } else { folder.display().to_string() };
+        let full = SharedString::from(folder.display().to_string());
+        cell.id(("origin", position))
+            .text_size(px(self.text - 1.))
+            .child(short)
+            .tooltip(move |window, cx| Tooltip::new(full.clone()).build(window, cx))
+            .into_any_element()
+    }
+
+    pub(in crate::files) fn tile_of(
+        &self,
+        row: usize,
+        frame: &Frame,
+        window: &Window,
+        cx: &mut Context<Self>,
+    ) -> Stateful<Div> {
+        let position = self.rows.visible[row];
+        let tile = self.tile(self.icons.unwrap_or(self.last_icons));
+        let name = self.shown_name(position);
+        self.option(row, name.clone(), frame, cx)
+            .w(px(tile.width))
+            .h(px(tile.height))
+            .flex_none()
+            .flex_col()
+            .rounded(px(14.))
+            .pt(px(12. - FRAME))
+            .px(px(10. - FRAME))
+            .gap(px(9.))
+            .child(
+                div()
+                    .h(px(tile.picture))
+                    .flex_none()
                     .flex()
                     .items_center()
-                    .gap(px(11.))
-                    .child(self.picture(position, ROW_ICON, cx))
-                    .child(self.name(position, cx)),
+                    .child(self.tile_picture(position, frame, window, cx)),
             )
-            .children(self.column_width(SortBy::Date).map(|width| quiet(width).child(shown)))
-            .children(self.column_width(SortBy::Type).map(|width| quiet(width).child(kind)))
-            .children(
-                self.column_width(SortBy::Size)
-                    .map(|width| quiet(width).text_right().text_size(px(12.5)).font_family(MONO).child(size_of(item))),
+            .child(
+                div()
+                    .w_full()
+                    .text_center()
+                    .text_size(px(self.tile_text()))
+                    .font_weight(self.name_weight(position))
+                    .child(self.name(position, name, cx)),
             )
     }
 
-    fn tile(&self, row: usize, focused: Option<usize>, window: &Window, cx: &mut Context<Self>) -> Div {
-        let position = self.rows.visible[row];
-        let size = self.icons.unwrap_or(ROW_ICON);
-        // The gap belongs to the tile, so a box can start between two of them.
-        div().w(px(self.tile_width())).h_full().flex_none().p(px(4.)).child(
-            self.option(row, focused, window, cx)
-                .size_full()
-                .flex_col()
-                .justify_center()
-                .gap(px(10.))
-                .px(px(8.))
-                .text_size(px(13.))
-                .child(self.picture(position, size, cx))
-                .child(div().w_full().h(px(20.)).flex().justify_center().text_center().child(self.name(position, cx))),
-        )
+    /// Selected, or being renamed.
+    fn is_strong(&self, position: usize) -> bool {
+        self.selection.is_selected(position) || self.is_renamed(position)
+    }
+
+    fn name_weight(&self, position: usize) -> FontWeight {
+        FontWeight(if self.selection.is_selected(position) && !self.is_renamed(position) { 620. } else { 500. })
     }
 
     /// What a row and a tile share: selection, the keyboard's place and a name for screen readers.
-    fn option(&self, row: usize, focused: Option<usize>, window: &Window, cx: &mut Context<Self>) -> Stateful<Div> {
-        let colors = colors(cx);
+    fn option(&self, row: usize, name: SharedString, frame: &Frame, cx: &mut Context<Self>) -> Stateful<Div> {
+        let colors = frame.colors;
         let position = self.rows.visible[row];
-        let is_selected = self.selection.is_selected(position);
-        let has_keyboard = focused == Some(row);
+        let has_keyboard = frame.focused == Some(row);
         let is_target = self.is_drop_target(position);
+        let is_strong = self.is_strong(position) || is_target;
+        let is_cut = || self.path(position).is_some_and(|path| is_cut(&path, cx));
+        let is_pale = self.rows.items[position].hidden || (frame.has_cut && is_cut());
+        let edge = if is_target {
+            colors.accent.into()
+        } else if has_keyboard && frame.is_keyboard_used && !self.is_renamed(position) {
+            colors.accent_text.into()
+        } else {
+            gpui::transparent_black()
+        };
         div()
             .id(("item", position))
             .role(Role::ListBoxOption)
-            .aria_label(self.shown_name(position))
-            .aria_selected(is_selected)
+            .aria_label(name)
+            .aria_selected(self.selection.is_selected(position))
             .aria_position_in_set(row + 1)
             .when(has_keyboard, |item| item.aria_active_descendant())
             .on_a11y_action(AccessibleAction::Click, {
@@ -236,42 +189,22 @@ impl FolderView {
             })
             .flex()
             .items_center()
-            .rounded(px(7.))
-            .border_1()
-            .border_color(gpui::transparent_black())
-            .map(|item| if is_selected { item.bg(colors.selected) } else { item.hover(|item| item.bg(colors.raised)) })
-            .when(is_target, |item| item.bg(colors.selected).border_color(colors.accent))
-            .when(has_keyboard && window.last_input_was_keyboard(), |item| item.border_color(colors.accent_text))
+            .border_2()
+            .border_color(edge)
+            // As in File Explorer.
+            .when(is_pale, |item| item.opacity(0.55))
+            .when(self.chosen.one_click, |item| item.cursor_pointer())
+            .map(|item| if is_strong { item.bg(colors.selected) } else { item.hover(|item| item.bg(colors.raised)) })
     }
 
-    fn name(&self, position: usize, cx: &mut Context<Self>) -> AnyElement {
+    fn name(&self, position: usize, name: SharedString, cx: &mut Context<Self>) -> AnyElement {
         match self.rename_box(position, cx) {
             Some(renaming) => renaming,
-            None => div().min_w_0().truncate().child(self.shown_name(position)).into_any_element(),
+            None => div().min_w_0().truncate().child(name).into_any_element(),
         }
     }
 
     fn shown_name(&self, position: usize) -> SharedString {
-        SharedString::new(self.rows.items[position].shown_name(self.endings))
-    }
-
-    fn picture(&self, position: usize, size: f32, cx: &Context<Self>) -> AnyElement {
-        let item = &self.rows.items[position];
-        let kind = Kind::of(item);
-        // Hidden files look paler, as in File Explorer.
-        let opacity = if item.hidden { 0.5 } else { 1. };
-        let picture = match self.pictures.get(picture_name(&self.rows, position)) {
-            Some(image) => img(image).size(px(size)).object_fit(gpui::ObjectFit::ScaleDown).into_any_element(),
-            None if kind == Kind::Folder => icons::folder(px(size), cx).into_any_element(),
-            None => icons::file(kind.color(&colors(cx)), px(size)).into_any_element(),
-        };
-        let cloud = item.cloud_only.then(|| {
-            icons::icon("cloud", px((size / 3.).clamp(11., 24.)))
-                .absolute()
-                .bottom_0()
-                .right_0()
-                .text_color(colors(cx).muted)
-        });
-        div().relative().flex_none().size(px(size)).opacity(opacity).child(picture).children(cloud).into_any_element()
+        SharedString::new(self.rows.items[position].shown_name(self.chosen.endings))
     }
 }

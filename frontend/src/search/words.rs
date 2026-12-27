@@ -1,11 +1,8 @@
-//! Words for what the box shows: names of Settings pages, reasons, shortcuts, sizes and dates.
+//! Words for what the box shows: names of Settings pages, reasons and dates.
 
 use std::{ops::Range, time::SystemTime};
 
-use backend_core::{
-    actions::{Needs, Shortcut},
-    search::small_letter,
-};
+use backend_core::{actions::Needs, search::small_letter};
 
 use crate::ui::text::{t, t_with};
 
@@ -35,37 +32,6 @@ pub fn reason_key(needs: Needs) -> &'static str {
     key_for!(needs.code(), "blocked",
         "nothing_selected" "not_one_selected" "not_in_folder" "not_in_recycle_bin" "nothing_to_paste" "nothing_behind"
         "nothing_ahead" "at_the_top" "not_split" "not_a_folder" "nothing_to_undo" "nothing_to_redo")
-}
-
-/// Such as "Ctrl Shift N".
-pub fn shortcut(keys: &Shortcut<'static>) -> String {
-    let held = [(keys.ctrl, "search.key.ctrl"), (keys.alt, "search.key.alt"), (keys.shift, "search.key.shift")];
-    let mut text: String = held.into_iter().filter(|(on, _)| *on).flat_map(|(_, key)| [t(key), " "]).collect();
-    #[rustfmt::skip]
-    let key = key_for!(keys.key, "key",
-        "delete" "enter" "escape" "home" "left" "pagedown" "pageup" "right" "space" "tab" "up");
-    if key == keys.key {
-        text.push_str(&key.to_uppercase())
-    } else {
-        text.push_str(t(key))
-    }
-    text
-}
-
-/// Such as "64 KB".
-pub fn size(bytes: u64) -> String {
-    let units = ["search.size.kb", "search.size.mb", "search.size.gb", "search.size.tb"];
-    if bytes < 1024 {
-        return t_with("search.size.bytes", bytes);
-    }
-    let (mut value, mut unit) = (bytes as f64 / 1024.0, 0);
-    // What would be written as 1024 is one of the next unit.
-    while value >= 1023.5 && unit + 1 < units.len() {
-        value /= 1024.0;
-        unit += 1;
-    }
-    let digits = usize::from(value < 9.95 && unit > 0);
-    t_with(units[unit], format_args!("{value:.digits$}"))
 }
 
 /// Such as "changed 2 hours ago".

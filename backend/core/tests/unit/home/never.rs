@@ -50,6 +50,14 @@ fn folder_rules_hold_for_network_drive_and_foreign_names() {
 }
 
 #[test]
+fn files_of_programs_are_never_suggested() {
+    for path in [r"C:\Users\Me\.tool.json", r"C:\Users\Me\.ssh\config"] {
+        let home = rank_all(&known(&[opened(path, now())], &NeverSuggest::default()));
+        assert_eq!(home, Suggestions::default(), "{path}");
+    }
+}
+
+#[test]
 fn an_excluded_folder_is_not_named_counted_or_even_looked_at() {
     let history = [
         with("Writer", edited(r"C:\Work\Secret\plan.docx", now())),

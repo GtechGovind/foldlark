@@ -2,8 +2,11 @@
 
 mod confirm;
 mod conflict;
-mod draw;
 mod history;
+mod keep;
+mod panel;
+mod parts;
+mod stopped;
 #[cfg(test)]
 #[path = "../../tests/unit/transfers/test_place.rs"]
 mod test_place;
@@ -13,16 +16,22 @@ mod tests;
 #[cfg(test)]
 #[path = "../../tests/unit/transfers/ask.rs"]
 mod tests_ask;
+#[cfg(test)]
+#[path = "../../tests/unit/transfers/keep.rs"]
+mod tests_keep;
 mod words;
+mod work;
 
 use std::{path::Path, rc::Rc, time::Duration};
 
-use backend_core::items::{ItemKind, ItemPath};
-use backend_engine::operations::{
-    Event, Failure, Job, Progress, Question, Reply, Summary, Task, delete_for_good, retry,
+use backend_core::{
+    items::{ItemKind, ItemPath},
+    operations::conflicts::Answer,
+    settings::SameName,
 };
-use gpui::{Context, EventEmitter, SharedString, Window};
-use gpui_component::{WindowExt, dialog::DialogId};
+use backend_engine::operations::{Event, Progress, Question, Reply, Summary, Task};
+use gpui::{AnyWindowHandle, Context, EventEmitter, SharedString, WeakEntity, Window};
+use gpui_component::WindowExt;
 
 use crate::{
     app::{Backend, Command, FileWork, Run},
@@ -30,27 +39,29 @@ use crate::{
 };
 use conflict::Asked;
 use history::HistoryList;
+pub use keep::{is_working, quit, window_closed};
+use work::Work;
 
 /// Work that ends sooner is not shown, because it would only flash.
 const SHOW_AFTER: Duration = Duration::from_millis(400);
 
-/// Trying again would end the same way.
-const HOPELESS: [&str; 10] = [
-    "bad_name",
-    "deleted_for_good",
-    "empty_name",
-    "ends_with_dot_or_space",
-    "file_too_large",
-    "forbidden_character",
-    "into_itself",
-    "missing",
-    "name_too_long",
-    "reserved_name",
-];
+/// Whether the panel is in sight.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Panel {
+    Closed,
+    /// Opened by itself, because something has to be told. It closes when that is settled.
+    Told,
+    /// Opened by the user, who closes it too.
+    Asked,
+}
 
-/// The docked panel. Empty when nothing runs and nothing went wrong.
+/// File work and its panel. The window places the small card of it in the sidebar.
 pub struct Transfers {
+    this: WeakEntity<Self>,
     run: Run,
+    /// It may be closed while the work goes on.
+    window: AnyWindowHandle,
+    panel: Panel,
     works: Vec<Work>,
     next_id: usize,
     history: HistoryList,
@@ -68,35 +79,21 @@ pub struct Ended {
 
 impl EventEmitter<Ended> for Transfers {}
 
-/// One job, and afterwards what went wrong with it.
-struct Work {
-    id: usize,
-    task: Task,
-    /// `None` once it has ended.
-    job: Option<Rc<Job>>,
-    shown: bool,
-    waiting: bool,
-    /// Cancelled, but Windows has not stopped yet.
-    stopping: bool,
-    progress: Progress,
-    conflict: Option<Asked>,
-    /// An open yes or no question.
-    dialog: Option<DialogId>,
-    failures: Vec<Failure>,
-    summary: Summary,
-    /// What the buttons do after it ended: try again, and delete what the Recycle Bin refused.
-    again: Option<Rc<Task>>,
-    for_good: Option<Rc<Task>>,
-    /// Dropping them stops the job.
-    _readers: [gpui::Task<()>; 2],
-}
-
 impl Transfers {
     pub fn new(run: Run, window: &mut Window, cx: &mut Context<Self>) -> Self {
-        let mut this =
-            Self { run, works: Vec::new(), next_id: 0, history: HistoryList::default(), notices: Vec::new() };
+        let mut this = Self {
+            this: cx.weak_entity(),
+            run,
+            window: window.window_handle(),
+            panel: Panel::Closed,
+            works: Vec::new(),
+            next_id: 0,
+            history: HistoryList::default(),
+            notices: Vec::new(),
+        };
         // Reading it also settles what a crash cut off.
-        this.read_history(window, cx);
+        this.read_history(cx);
+        this.join(window, cx);
         this
     }
 
@@ -113,16 +110,21 @@ impl Transfers {
             FileWork::NewFile { inside } => {
                 Task::New { inside, name: t("transfers.new_file").into(), kind: ItemKind::File }
             }
-            FileWork::Delete { items, forever } => Task::Delete { items, forever },
+            FileWork::Delete { items, forever } => {
+                let (use_bin, ask) = Backend::engine(cx)
+                    .settings
+                    .read(|settings| (settings.use_recycle_bin, settings.ask_before_delete));
+                Task::Delete { items, forever: forever || !use_bin, ask }
+            }
             FileWork::Restore(items) => Task::Restore(items),
             FileWork::EmptyRecycleBin => Task::EmptyRecycleBin(None),
             FileWork::Undo => Task::Undo(None),
             FileWork::Redo => Task::Redo(None),
         };
-        self.begin(task, window, cx);
+        self.begin(task, cx);
     }
 
-    fn begin(&mut self, task: Task, window: &mut Window, cx: &mut Context<Self>) {
+    fn begin(&mut self, task: Task, cx: &mut Context<Self>) {
         let id = self.next_id;
         self.next_id += 1;
         let job = Backend::engine(cx).operations.start(task.clone()).map(Rc::new).ok();
@@ -134,6 +136,7 @@ impl Transfers {
             waiting: false,
             stopping: false,
             progress: Progress::default(),
+            question: None,
             conflict: None,
             dialog: None,
             failures: Vec::new(),
@@ -143,13 +146,7 @@ impl Transfers {
             _readers: [gpui::Task::ready(()), gpui::Task::ready(())],
         };
         if let Some(job) = job {
-            let reader = cx.spawn_in(window, async move |this, cx| {
-                while let Some(event) = job.next().await {
-                    if this.update_in(cx, |this, window, cx| this.heard(id, event, window, cx)).is_err() {
-                        return;
-                    }
-                }
-            });
+            let reader = keep::listen(id, job, cx);
             let timer = cx.spawn(async move |this, cx| {
                 cx.background_executor().timer(SHOW_AFTER).await;
                 // The window may be closed by now.
@@ -165,6 +162,7 @@ impl Transfers {
             // Windows gave us no thread.
             work.summary.problem = Some("failed");
             work.find_ways_out();
+            self.panel = self.panel.told();
         }
         self.works.push(work);
         cx.notify();
@@ -174,7 +172,8 @@ impl Transfers {
         self.works.iter_mut().find(|work| work.id == id)
     }
 
-    fn heard(&mut self, id: usize, event: Event, window: &mut Window, cx: &mut Context<Self>) {
+    /// Without a window, questions and bad news wait for the next one.
+    fn heard(&mut self, id: usize, event: Event, window: Option<&mut Window>, cx: &mut Context<Self>) {
         cx.notify();
         let Some(work) = self.work(id) else { return };
         work.waiting = matches!(event, Event::Waiting);
@@ -183,45 +182,74 @@ impl Transfers {
             Event::Progress(progress) => work.progress = progress,
             Event::Failed(failures) => work.failures.extend(failures),
             Event::Ask(_) if work.stopping => {}
-            Event::Ask(Question::Conflict { conflict, waiting, for_good }) => {
-                work.conflict = Some(Asked::new(id, conflict, waiting, for_good, cx));
-            }
             Event::Ask(question) => {
-                let steps = confirm::steps(&question);
-                let dialog = confirm::open(cx.weak_entity(), id, steps, window, cx);
-                if let Some(work) = self.work(id) {
-                    work.dialog = Some(dialog);
+                if let Some(reply) = settled(&question, cx) {
+                    work.job.iter().for_each(|job| job.reply(reply));
+                    return;
+                }
+                work.question = Some(question);
+                if let Some(window) = window {
+                    self.ask(id, window, cx);
                 }
             }
             Event::Finished(summary) => self.finished(id, summary, window, cx),
         }
     }
 
-    fn finished(&mut self, id: usize, summary: Summary, window: &mut Window, cx: &mut Context<Self>) {
-        self.close_question(id, window, cx);
-        if let Some(work) = self.work(id) {
-            let all_done = summary.done > 0
-                && summary.failed == 0
-                && summary.skipped == 0
-                && summary.problem.is_none()
-                && !summary.cancelled;
-            cx.emit(Ended { task: work.task.clone(), made: summary.made.clone(), all_done });
-            work.job = None;
-            // Trying again later must not take back something newer.
-            if let (Task::Undo(id) | Task::Redo(id), Some(reversed)) = (&mut work.task, summary.reversed) {
-                *id = Some(reversed);
+    /// Shows the open question of this work.
+    fn ask(&mut self, id: usize, window: &mut Window, cx: &mut Context<Self>) {
+        let Some(work) = self.work(id) else { return };
+        match work.question.clone() {
+            None => {}
+            Some(Question::Conflict { conflict, waiting, for_good }) => {
+                work.conflict = Some(Asked::new(id, conflict, waiting, for_good, cx));
+                self.show_conflict(id, window, cx);
             }
-            work.summary = summary;
-            work.find_ways_out();
-            if !work.has_news() {
-                self.works.retain(|work| work.id != id);
+            Some(question) => {
+                let dialog = confirm::open(cx.weak_entity(), id, confirm::steps(&question), window, cx);
+                if let Some(work) = self.work(id) {
+                    work.dialog = Some(dialog);
+                }
             }
         }
-        self.read_history(window, cx);
+    }
+
+    fn finished(&mut self, id: usize, summary: Summary, window: Option<&mut Window>, cx: &mut Context<Self>) {
+        let Some(work) = self.work(id) else { return };
+        work.question = None;
+        let all_done = summary.done > 0
+            && summary.failed == 0
+            && summary.skipped == 0
+            && summary.problem.is_none()
+            && !summary.cancelled;
+        let ended = Ended { task: work.task.clone(), made: summary.made.clone(), all_done };
+        work.job = None;
+        // Trying again later must not take back something newer.
+        if let (Task::Undo(id) | Task::Redo(id), Some(reversed)) = (&mut work.task, summary.reversed) {
+            *id = Some(reversed);
+        }
+        work.summary = summary;
+        work.find_ways_out();
+        let has_news = work.has_news();
+        cx.emit(ended);
+        if let Some(window) = window {
+            self.close_question(id, window, cx);
+            if let Some(work) = self.work(id).filter(|work| stopped::needs_dialog(work)) {
+                stopped::open(cx.weak_entity(), work, window, cx);
+            }
+        }
+        if has_news {
+            self.panel = self.panel.told();
+        } else {
+            self.works.retain(|work| work.id != id);
+            self.close_empty_panel();
+        }
+        self.read_history(cx);
     }
 
     fn close_question(&mut self, id: usize, window: &mut Window, cx: &mut Context<Self>) {
         let Some(work) = self.work(id) else { return };
+        work.question = None;
         if let Some(asked) = work.conflict.take() {
             asked.free(window, cx);
         }
@@ -244,21 +272,55 @@ impl Transfers {
     }
 
     /// Stops running work, or closes the message of work that has ended.
-    fn close(&mut self, id: usize, cx: &mut Context<Self>) {
+    fn close(&mut self, id: usize, window: &mut Window, cx: &mut Context<Self>) {
         let Some(work) = self.work(id) else { return };
         if let Some(job) = &work.job {
             job.stop();
             work.stopping = true;
+            self.close_question(id, window, cx);
         } else {
             self.works.retain(|work| work.id != id);
+            self.close_empty_panel();
         }
         cx.notify();
     }
 
+    /// Shows the question about two items with one name, unless it is in sight already.
+    fn show_conflict(&mut self, id: usize, window: &mut Window, cx: &mut Context<Self>) {
+        if self.work(id).is_some_and(|work| work.conflict.is_some() && work.dialog.is_none()) {
+            let dialog = conflict::open(cx.weak_entity(), id, window, cx);
+            if let Some(work) = self.work(id) {
+                work.dialog = Some(dialog);
+            }
+            self.close_empty_panel();
+        }
+    }
+
+    /// The user looks at the files first. The panel leads back to the question.
+    fn put_off(&mut self, id: usize, cx: &mut Context<Self>) {
+        if let Some(work) = self.work(id) {
+            work.dialog = None;
+            self.panel = self.panel.told();
+            cx.notify();
+        }
+    }
+
+    fn show_panel(&mut self, panel: Panel, cx: &mut Context<Self>) {
+        self.panel = panel;
+        cx.notify();
+    }
+
+    fn close_empty_panel(&mut self) {
+        if self.panel == Panel::Told && self.notices.is_empty() && !self.works.iter().any(Work::is_visible) {
+            self.panel = Panel::Closed;
+        }
+    }
+
     /// Does `task` in place of the ended work with this id.
-    fn instead(&mut self, id: usize, task: Task, window: &mut Window, cx: &mut Context<Self>) {
+    fn instead(&mut self, id: usize, task: Task, cx: &mut Context<Self>) {
         self.works.retain(|work| work.id != id);
-        self.begin(task, window, cx);
+        self.close_empty_panel();
+        self.begin(task, cx);
     }
 
     /// Jobs that are running now, for the status bar.
@@ -266,36 +328,33 @@ impl Transfers {
         self.works.iter().filter(|work| work.job.is_some()).count()
     }
 
-    fn tell_damaged(&mut self, copy: &Path) {
-        self.notices.push(t_with("transfers.history.damaged", copy.display()).into());
+    fn tell_damaged(&mut self, copy: &Path, cx: &mut Context<Self>) {
+        self.tell(t_with("transfers.history.damaged", copy.display()), cx);
+    }
+
+    fn tell(&mut self, notice: String, cx: &mut Context<Self>) {
+        self.notices.push(notice.into());
+        self.show_panel(self.panel.told(), cx);
     }
 }
 
-impl Work {
-    /// Whether the user has to know how it ended. Work that simply worked needs no message.
-    fn has_news(&self) -> bool {
-        let end = &self.summary;
-        !self.failures.is_empty()
-            || end.problem.is_some()
-            || end.history_problem.is_some()
-            || end.identical > 0
-            || end.cannot_undo > 0
-            || (end.cancelled && end.done > 0)
+impl Panel {
+    /// What the user opened stays theirs.
+    fn told(self) -> Self {
+        if self == Self::Closed { Self::Told } else { self }
     }
+}
 
-    fn find_ways_out(&mut self) {
-        let can_change = |code: &str| !HOPELESS.contains(&code);
-        let failures: Vec<_> = self.failures.iter().filter(|failure| can_change(failure.code)).cloned().collect();
-        self.again = if self.failures.is_empty() {
-            self.summary.problem.filter(|code| can_change(code)).map(|_| self.task.clone())
-        } else {
-            (!failures.is_empty()).then(|| retry(&self.task, &failures)).flatten()
-        }
-        .map(Rc::new);
-        self.for_good = delete_for_good(&self.failures).map(Rc::new);
-    }
-
-    fn is_visible(&self) -> bool {
-        self.shown || self.job.is_none() || !self.failures.is_empty()
-    }
+/// The answer that the user gave for all times in Settings. What cannot come back is always asked.
+fn settled(question: &Question, cx: &gpui::App) -> Option<Reply> {
+    let Question::Conflict { for_good, .. } = question else { return None };
+    let answer = match Backend::engine(cx).settings.read(|settings| settings.same_name) {
+        SameName::Ask => return None,
+        SameName::KeepBoth => Answer::KeepBoth,
+        SameName::Skip => Answer::Skip,
+        SameName::NewerOnly if !for_good => Answer::NewerOnly,
+        SameName::Replace if !for_good => Answer::Replace,
+        SameName::NewerOnly | SameName::Replace => return None,
+    };
+    Some(Reply::Conflict { answer, same_for_the_rest: false })
 }

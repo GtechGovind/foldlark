@@ -57,10 +57,12 @@ impl Drives {
     /// Sends all drives by letter, and again each time one answers, comes or goes.
     pub fn watch(&self) -> io::Result<Running<Vec<Drive>>> {
         Running::start("drives", |events, cancel| {
+            // Without a signal Windows is out of memory, and the sidebar shows no drives.
+            let Ok(stop) = cancel.signal() else { return };
             let known = Mutex::new(Vec::new());
             let round = AtomicUsize::new(0);
             thread::scope(|scope| {
-                watch_drives(&|| cancel.is_stopped(), &mut || {
+                watch_drives(&stop, &mut || {
                     let this = round.fetch_add(1, Ordering::Relaxed) + 1;
                     let (known, round) = (&known, &round);
                     let stopped = move || cancel.is_stopped() || round.load(Ordering::Relaxed) != this;

@@ -18,8 +18,25 @@ fn app(name: &str) -> App {
     App { name: name.into(), launch_id: name.into() }
 }
 
+fn from<'a>() -> From<'a> {
+    static NOW: std::sync::LazyLock<Situation> = std::sync::LazyLock::new(Situation::default);
+    From {
+        words: None,
+        only: None,
+        now: &NOW,
+        has_apps: true,
+        has_pages: true,
+        apps: &[],
+        files: &[],
+        recent: &[],
+        often: &[],
+        is_waiting: false,
+    }
+}
+
 fn list(typed: &str, only: Option<Kind>, apps: &[App], files: &[Found]) -> Vec<String> {
-    let rows = rows(Words::parse(typed).as_ref(), only, &Situation::default(), apps, files);
+    let words = Words::parse(typed);
+    let rows = rows(&From { words: words.as_ref(), only, apps, files, ..from() });
     rows.iter().map(|row| row.choice().map_or("-", Choice::name).to_owned()).collect()
 }
 
@@ -41,9 +58,45 @@ fn a_group_alone_shows_everything_in_it() {
 
 #[test]
 fn nothing_typed_lists_the_commands_and_those_that_can_run_come_first() {
-    let rows = rows(None, None, &Situation::default(), &[app("x")], &[]);
+    let rows = rows(&From { apps: &[app("x")], ..from() });
     let commands: Vec<&Choice> = rows.iter().filter_map(Row::choice).collect();
     assert_eq!(commands.len(), ACTIONS.len() - 1);
     assert!(commands.is_sorted_by_key(|choice| choice.is_blocked()));
     assert!(commands[commands.len() - 1].is_blocked());
+}
+
+#[test]
+fn files_and_folders_are_groups_and_a_long_one_tells_how_many_there_are() {
+    let mut files: Vec<Found> = (0..20).map(|number| file(&format!("zq{number}"))).collect();
+    files[3].item.kind = ItemKind::Folder;
+    let words = Words::parse("zq");
+    let from = From { words: words.as_ref(), files: &files, ..from() };
+    let titles = |rows: Vec<Row>| {
+        let title = |row: &Row| if let Row::Title(kind, all) = row { Some((*kind, *all)) } else { None };
+        rows.iter().filter_map(title).collect::<Vec<_>>()
+    };
+    let all = rows(&from);
+    assert_eq!(all.len(), 1 + FEW_FILES + 1 + 1);
+    assert_eq!(titles(all), [(Kind::Files, Some(19)), (Kind::Folders, None)]);
+    let alone = rows(&From { only: Some(Kind::Files), ..from });
+    assert_eq!((alone.len(), titles(alone)), (20, vec![(Kind::Files, None)]));
+}
+
+#[test]
+fn what_was_used_before_comes_first_while_nothing_is_typed() {
+    let (recent, often) = (["zq".into()], [Choice::App(app("two"))]);
+    let start = rows(&From { recent: &recent, often: &often, ..from() });
+    let names: Vec<_> = start.iter().take(4).map(|row| row.choice().map_or("-", Choice::name)).collect();
+    assert_eq!(names, ["-", "zq", "-", "two"]);
+    let words = Words::parse("zq");
+    assert!(rows(&From { words: words.as_ref(), recent: &recent, often: &often, ..from() }).is_empty());
+}
+
+#[test]
+fn placeholders_stand_for_files_that_are_not_here_yet() {
+    let words = Words::parse("zq");
+    let count = |from: &From| rows(from).iter().filter(|row| matches!(row, Row::Waiting(_))).count();
+    let slow = From { words: words.as_ref(), is_waiting: true, ..from() };
+    assert_eq!(count(&slow), WAITING);
+    assert_eq!(count(&From { files: &[file("zq")], ..slow }), 0);
 }

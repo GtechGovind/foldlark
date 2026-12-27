@@ -72,7 +72,10 @@ fn open_window<'a>(
     cx.executor().allow_parking();
     cx.update(|cx| {
         gpui_component::init(cx);
-        theme::apply(backend_core::settings::Theme::Dark, cx);
+        theme::apply(
+            &backend_core::settings::Settings { theme: backend_core::settings::Theme::Dark, ..Default::default() },
+            cx,
+        );
         Backend::install(Engine::new(&folder.0.join("data")), cx);
     });
     let commands = Commands::default();
@@ -174,7 +177,7 @@ fn a_larger_window_shows_a_larger_picture(cx: &mut TestAppContext) {
     cx.simulate_resize(size(px(1000.), px(800.)));
     wait(&preview, cx, |preview, cx| state(preview, cx).is_some_and(|state| state.pixels.0 == 3000));
     let width = preview.update_in(cx, |preview, window, cx| {
-        let body = panel::body(window).size.width;
+        let body = panel::body(Kind::Picture, window).size.width;
         (picture(preview).unwrap().read(cx).size(window).width, body)
     });
     assert_eq!(width.0, width.1);
@@ -314,7 +317,7 @@ fn keys_close_it_and_ask_for_other_files(cx: &mut TestAppContext) {
     let (preview, commands, cx) = open_window(&folder, cx);
     let events = Rc::new(RefCell::new(Vec::new()));
     let kept = events.clone();
-    cx.update(|_, cx| cx.subscribe(&preview, move |_, event, _| kept.borrow_mut().push(*event)).detach());
+    cx.update(|_, cx| cx.subscribe(&preview, move |_, event, _| kept.borrow_mut().push(event.clone())).detach());
     for key in ["escape", "space"] {
         show(&preview, &path, cx);
         assert!(preview.read_with(cx, |preview, _| preview.is_open()));
@@ -368,7 +371,10 @@ fn the_keyboard_goes_back_to_where_it_was(cx: &mut TestAppContext) {
     cx.executor().allow_parking();
     cx.update(|cx| {
         gpui_component::init(cx);
-        theme::apply(backend_core::settings::Theme::Light, cx);
+        theme::apply(
+            &backend_core::settings::Settings { theme: backend_core::settings::Theme::Light, ..Default::default() },
+            cx,
+        );
         Backend::install(Engine::new(&folder.0.join("data")), cx);
     });
     let (host, cx) = cx.add_window_view(|window, cx| {
@@ -420,6 +426,7 @@ fn every_problem_and_name_has_a_text() {
         include_str!("../../src/preview/panel.rs"),
         include_str!("../../src/preview/picture.rs"),
         include_str!("../../src/preview/text.rs"),
+        include_str!("../../src/preview/tools.rs"),
     ];
     let code = code.concat();
     let used: std::collections::HashSet<_> =
@@ -457,6 +464,116 @@ fn each_preview_is_logged_once_and_without_names(cx: &mut TestAppContext) {
     let has = |wanted: [&str; 2]| jobs.values().any(|events| *events == wanted);
     assert!(has(["start", "done"]) && has(["start", "cancelled"]), "{jobs:?}");
     assert!(jobs.values().all(|events| events.len() <= 2));
+}
+
+fn around(paths: &[&PathBuf]) -> Vec<Wanted> {
+    let one = |path: &&PathBuf| Wanted { id: 0, path: (*path).clone(), size: 0, modified: None };
+    paths.iter().map(one).collect()
+}
+
+#[gpui::test]
+fn small_pictures_below_lead_to_the_other_files_and_leave_no_memory(cx: &mut TestAppContext) {
+    let folder = TestFolder::new();
+    let first = folder.file("a.bmp", bmp(300, 200, [9, 20, 200]));
+    let second = folder.file("b.bmp", bmp(300, 200, [200, 20, 9]));
+    let (preview, _, cx) = open_window(&folder, cx);
+    show(&preview, &first, cx);
+    preview.update(cx, |preview, cx| preview.show_around(around(&[&first, &second]), cx));
+    wait(&preview, cx, |preview, _| preview.strip.pictures().iter().all(Option::is_some));
+    let events = Rc::new(RefCell::new(Vec::new()));
+    let kept = events.clone();
+    cx.update(|_, cx| cx.subscribe(&preview, move |_, event, _| kept.borrow_mut().push(event.clone())).detach());
+    let at = cx.debug_bounds("preview-small-1").unwrap().center();
+    cx.simulate_click(at, Modifiers::default());
+    assert_eq!(*events.borrow(), [PreviewEvent::Go(second.clone())]);
+
+    // The next file keeps the pictures that are here.
+    let before = preview.read_with(cx, |preview, _| preview.strip.pictures());
+    show(&preview, &second, cx);
+    preview.update(cx, |preview, cx| preview.show_around(around(&[&second, &first]), cx));
+    let after = preview.read_with(cx, |preview, _| preview.strip.pictures());
+    assert_eq!((&before[0], &before[1]), (&after[1], &after[0]));
+
+    let weak: Vec<_> = before.iter().flatten().map(Arc::downgrade).collect();
+    drop((before, after));
+    preview.update(cx, |preview, cx| preview.hide(cx));
+    cx.run_until_parked();
+    cx.update(|window, cx| window.draw(cx).clear(cx));
+    cx.update(|window, cx| window.draw(cx).clear(cx));
+    assert!(weak.iter().all(|picture| picture.upgrade().is_none()));
+}
+
+#[gpui::test]
+fn a_far_file_says_how_much_is_here_and_can_be_stopped(cx: &mut TestAppContext) {
+    let folder = TestFolder::new();
+    let path = folder.file("a.bmp", bmp(300, 200, [9, 20, 200]));
+    let (preview, _, cx) = open_window(&folder, cx);
+    let progress = |preview: &mut Preview, window: &mut Window, cx: &mut Context<Preview>| {
+        preview.fill(media::Preview::Progress { done: 32 << 20, total: 84 << 20 }, 100, window, cx);
+    };
+    show(&preview, &path, cx);
+    // Stands for a file that is still on its way.
+    preview.update_in(cx, |preview, window, cx| {
+        preview.shown.as_mut().unwrap().opening = Task::ready(());
+        progress(preview, window, cx);
+        assert!(preview.shown.as_ref().unwrap().progress.is_none(), "too early for numbers");
+    });
+    cx.executor().advance_clock(SLOW);
+    cx.run_until_parked();
+    assert!(cx.debug_bounds("preview-waiting").is_some() && cx.debug_bounds("preview-open").is_none());
+
+    preview.update_in(cx, |preview, window, cx| {
+        preview.shown.as_mut().unwrap().started -= VERY_SLOW;
+        progress(preview, window, cx);
+        let small = media::Picture { width: 1, height: 1, pixels: vec![9, 9, 9, 255] };
+        preview.fill(media::Preview::Small(small), 100, window, cx);
+    });
+    cx.run_until_parked();
+    let cancel = cx.debug_bounds("preview-cancel").unwrap().center();
+    cx.simulate_click(cancel, Modifiers::default());
+    cx.run_until_parked();
+    // The small copy stays, and nothing draws any more.
+    assert!(
+        preview.read_with(cx, |preview, _| picture(preview).is_some() && !preview.shown.as_ref().unwrap().is_loading)
+    );
+    assert!(cx.debug_bounds("preview-open").is_some());
+    assert_eq!(tools::of(32 << 20, 84 << 20), "32 of 84 MB");
+    assert_eq!(tools::of(900 << 10, 84 << 20), "900 KB of 84 MB");
+}
+
+#[gpui::test]
+fn text_has_the_size_from_settings_and_can_be_copied(cx: &mut TestAppContext) {
+    let folder = TestFolder::new();
+    let long = "x".repeat(300);
+    let path = folder.file("a.txt", format!("one\n\n{long}\nfour"));
+    let (preview, _, cx) = open_window(&folder, cx);
+    let engine = cx.update(|_, cx| Backend::engine(cx));
+    let mut heights = Vec::new();
+    for size in [14, 20] {
+        engine.settings.change(move |settings| settings.code_text_size = size).unwrap();
+        show(&preview, &path, cx);
+        wait(&preview, cx, |preview, _| text(preview).is_some());
+        let view = preview.read_with(cx, |preview, _| text(preview).unwrap());
+        heights.push(view.read_with(cx, |view, _| view.row_height()));
+        assert_eq!(view.read_with(cx, |view, _| (view.lines(), view.bytes())), (Some(4), 310));
+    }
+    assert_eq!(heights, [px(25.), px(36.)]);
+    let view = preview.read_with(cx, |preview, _| text(preview).unwrap());
+    assert_eq!(view.read_with(cx, |view, _| view.all()), format!("one\n\n{long}\nfour"));
+}
+
+#[gpui::test]
+fn delete_asks_the_window_and_closes(cx: &mut TestAppContext) {
+    let folder = TestFolder::new();
+    let path = folder.file("a.bmp", bmp(30, 20, [9, 20, 200]));
+    let (preview, commands, cx) = open_window(&folder, cx);
+    show(&preview, &path, cx);
+    wait(&preview, cx, |preview, _| picture(preview).is_some());
+    preview.update_in(cx, |preview, window, cx| preview.delete(window, cx));
+    cx.run_until_parked();
+    assert!(!preview.read_with(cx, |preview, _| preview.is_open()));
+    let [Command::Work(FileWork::Delete { items, forever: false })] = &commands.borrow()[..] else { panic!() };
+    assert_eq!(*items, [path]);
 }
 
 /// Run it with `--ignored --nocapture` in a release build to see the numbers for the story.

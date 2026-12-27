@@ -1,80 +1,102 @@
-//! Back, forward and up, the address with its parts, the search button and the view buttons.
+//! Typing a path. The box takes the place of the head, and offers the folders that fit.
 
 pub(in crate::window) mod menu;
 
 use backend_core::{
-    actions::ActionId,
-    navigation::{Place, address_parts, typed_path},
+    items::ItemPath,
+    navigation::{Place, typed_path},
 };
-use backend_engine::drives::Found;
+use backend_engine::drives::{Found, Inside};
 use gpui::{
-    AnyElement, AppContext, Context, Div, Entity, InteractiveElement, IntoElement, KeyDownEvent, ParentElement,
-    ScrollHandle, StatefulInteractiveElement, Styled, Subscription, Task, Window, div, prelude::FluentBuilder, px,
+    AnyElement, AppContext, Context, Entity, InteractiveElement, IntoElement, KeyDownEvent, ParentElement, Role,
+    StatefulInteractiveElement, Styled, Subscription, Task, Window, div, prelude::FluentBuilder, px,
 };
-use gpui_component::{
-    Disableable, Selectable,
-    button::{Button, ButtonVariants},
-    input::{Input, InputEvent, InputState},
-};
+use gpui_component::input::{Input, InputEvent, InputState};
 
-use crate::window::{MainWindow, address_bar::menu::PlaceMenu, going::Step, pane::Pane, words};
+use crate::window::{MainWindow, address_bar::menu::PlaceMenu, going::Step, words};
 use crate::{
     app::Backend,
     ui::{
-        controls::{icon_button, pressable, with_shortcut},
-        icons::icon,
+        icons::{folder, icon},
         text::t,
-        theme::{self, colors},
+        theme::{colors, shadow},
     },
 };
+
+/// More than this and typing one more letter is faster than reading.
+const MOST: usize = 8;
 
 pub struct AddressBar {
     input: Entity<InputState>,
     is_typing: bool,
     /// Looks whether the typed path exists. Dropping it cancels the look.
     looking: Option<Task<()>>,
-    /// The folders beside a part.
-    pub beside: Option<PlaceMenu>,
-    scroll: ScrollHandle,
+    suggestions: Suggestions,
+    /// The folders beside a part, or those that a long line leaves out.
+    pub places: Option<PlaceMenu>,
     _typed: Subscription,
+}
+
+/// The folders whose names go on like the typed one.
+#[derive(Default)]
+struct Suggestions {
+    /// The folder they are in, so that it is read once.
+    of: Option<ItemPath>,
+    all: Vec<ItemPath>,
+    chosen: Option<usize>,
+    reading: Option<Task<()>>,
 }
 
 impl AddressBar {
     pub fn new(window: &mut Window, cx: &mut Context<MainWindow>) -> Self {
         let input = cx.new(|cx| InputState::new(window, cx).placeholder(t("window.address.example")));
-        let typed = cx.subscribe_in(&input, window, |this, input, event, window, cx| {
-            if let InputEvent::PressEnter { .. } = event {
+        let typed = cx.subscribe_in(&input, window, |this, input, event, window, cx| match event {
+            InputEvent::PressEnter { .. } => {
                 let text = input.read(cx).value();
-                this.go_to_typed(&text, window, cx);
+                match this.address.suggestions.chosen.and_then(|at| this.suggested(cx).into_iter().nth(at)) {
+                    Some(folder) => this.go_to_typed(&folder.to_string_lossy(), window, cx),
+                    None => this.go_to_typed(&text, window, cx),
+                }
             }
+            InputEvent::Change if this.address.is_typing => this.suggest(cx),
+            _ => {}
         });
-        Self { input, is_typing: false, looking: None, beside: None, scroll: ScrollHandle::new(), _typed: typed }
-    }
-
-    /// Shows the parts again.
-    pub fn stop(&mut self) {
-        (self.is_typing, self.looking, self.beside) = (false, None, None);
-    }
-
-    pub fn menu(&self) -> Option<AnyElement> {
-        self.beside.as_ref().and_then(PlaceMenu::element)
-    }
-}
-
-impl MainWindow {
-    /// The end of a long path matters most.
-    pub(in crate::window) fn show_address_end(&self) {
-        if let Some(Place::Folder(folder)) = self.active_panes().map(|panes| &panes.active().current().place) {
-            self.address.scroll.scroll_to_item(address_parts(folder).len().saturating_sub(1));
+        Self {
+            input,
+            is_typing: false,
+            looking: None,
+            suggestions: Suggestions::default(),
+            places: None,
+            _typed: typed,
         }
     }
 
-    /// Turns the address into a text box.
+    pub fn is_typing(&self) -> bool {
+        self.is_typing
+    }
+
+    /// Shows the name again.
+    pub fn stop(&mut self) {
+        (self.is_typing, self.looking, self.places) = (false, None, None);
+        self.suggestions = Suggestions::default();
+    }
+}
+
+/// The folder that is typed so far, and the beginning of the name after it.
+fn typed_parts(text: &str) -> Option<(ItemPath, String)> {
+    let (folder, name) = text.rsplit_once(['\\', '/'])?;
+    Some((typed_path(&format!(r"{folder}\"))?, name.trim_end_matches('"').to_lowercase()))
+}
+
+impl MainWindow {
+    /// Turns the head into a text box.
     pub(in crate::window) fn edit_address(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        let path = match self.active_panes().map(|panes| &panes.active().current().place) {
+        let place = self.active_panes().map(|panes| panes.active().current().place.clone());
+        let path = match &place {
             Some(Place::Folder(folder)) => folder.to_string_lossy().into_owned(),
             _ => String::new(),
         };
+        self.close_fan(cx);
         self.address.stop();
         self.address.is_typing = true;
         self.address.input.update(cx, |input, cx| {
@@ -111,188 +133,147 @@ impl MainWindow {
         cx.notify();
     }
 
-    pub(in crate::window) fn address_bar(&self, cx: &mut Context<Self>) -> impl IntoElement {
-        let colors = colors(cx);
-        let in_folder = self.active_panes().is_some_and(|panes| panes.active().current().place != Place::Home);
-        let is_split = self.active_panes().is_some_and(|panes| panes.is_split());
-        div()
-            .h(px(54.))
-            .flex_none()
-            .flex()
-            .items_center()
-            .gap(px(6.))
-            .px(px(12.))
-            .bg(colors.panel)
-            .border_b_1()
-            .border_color(colors.line)
-            .child(self.action_button("back", "window.back", ActionId::GoBack, cx))
-            .child(self.action_button("forward", "window.forward", ActionId::GoForward, cx))
-            .child(self.action_button("up", "window.up", ActionId::GoUp, cx))
-            .child(if self.address.is_typing { self.text_box(cx) } else { self.parts(cx) })
-            .child(self.search_button(cx))
-            .when(in_folder, |bar| {
-                let icons = self.active_pane().and_then(Pane::shown_folder).map(|folder| folder.read(cx).view().icons);
-                let list = self.action_button("list", "window.view_details", ActionId::ViewDetails, cx);
-                let grid = self.action_button("grid", "window.view_icons", ActionId::ViewIcons, cx);
-                bar.child(list.selected(icons == Some(false))).child(grid.selected(icons == Some(true)))
-            })
-            .child(
-                self.action_button("split", "window.split", ActionId::SplitPanes, cx)
-                    .selected(is_split)
-                    .toggled(is_split),
-            )
-    }
-
-    /// A button for one action. When it cannot run now, it is grey and says why.
-    pub(in crate::window) fn action_button(
-        &self,
-        icon: &'static str,
-        label: &'static str,
-        action: ActionId,
-        cx: &mut Context<Self>,
-    ) -> Button {
-        let blocked = action.action().blocked_by(&self.situation(action == ActionId::Paste, cx));
-        let tooltip = match blocked {
-            Some(needs) => t(words::blocked(needs)).to_string(),
-            None => with_shortcut(t(label), action),
-        };
-        icon_button(icon, icon, t(label))
-            .tooltip(tooltip)
-            .disabled(blocked.is_some())
-            .on_click(cx.listener(move |this, _, window, cx| this.run_action(action, window, cx)))
-    }
-
-    fn text_box(&self, cx: &mut Context<Self>) -> AnyElement {
-        address_box()
-            // Escape puts the parts back.
-            .on_key_down(cx.listener(|this, event: &KeyDownEvent, window, cx| {
-                if event.keystroke.key == "escape" {
-                    cx.stop_propagation();
-                    this.stop_typing(window, cx);
-                }
-            }))
-            .child(Input::new(&self.address.input).aria_label(t("window.address")).h(px(36.)))
-            .into_any_element()
-    }
-
-    fn parts(&self, cx: &mut Context<Self>) -> AnyElement {
-        let colors = colors(cx);
-        let mut parts: Vec<AnyElement> = Vec::new();
-        match self.active_panes().map(|panes| &panes.active().current().place) {
-            Some(Place::Folder(folder)) => {
-                let all = address_parts(folder);
-                let last = all.len().saturating_sub(1);
-                for (at, part) in all.into_iter().enumerate() {
-                    let name = words::folder_name(&part.folder, &self.sidebar.drives);
-                    // A share on a network has no list of others beside it.
-                    let has_beside = part.folder.parent().is_some() || !name.starts_with('\\');
-                    let beside = has_beside.then(|| self.beside_button(at, &name, part.folder.clone(), cx));
-                    let part = part_button(at, name, at == last, Place::Folder(part.folder), cx);
-                    parts.push(
-                        div()
-                            .debug_selector(
-                                move || if at == last { "address-end".into() } else { format!("address-{at}") },
-                            )
-                            .flex_none()
-                            .flex()
-                            .children(beside)
-                            .child(part)
-                            .into_any_element(),
-                    );
-                }
-            }
-            Some(place) => {
-                let name = words::place_name(place, &self.sidebar.drives);
-                parts.push(part_button(0, name, true, place.clone(), cx).into_any_element());
-            }
-            None => {}
+    /// Reads the folder that is typed, unless it is the one that was read last.
+    fn suggest(&mut self, cx: &mut Context<Self>) {
+        cx.notify();
+        self.address.suggestions.chosen = None;
+        let folder = typed_parts(&self.address.input.read(cx).value()).map(|(folder, _)| folder);
+        if self.address.suggestions.of == folder {
+            return;
         }
-        address_box()
-            .h(px(36.))
+        self.address.suggestions = Suggestions { of: folder.clone(), ..Suggestions::default() };
+        let engine = Backend::engine(cx);
+        let show_hidden = engine.settings.read(|settings| settings.show_hidden);
+        let Some(Ok(load)) = folder.map(|folder| engine.drives.folders_in(folder, show_hidden)) else { return };
+        self.address.suggestions.reading = Some(cx.spawn(async move |this, cx| {
+            // A path that is not there yet has nothing to offer.
+            let Some(Ok(Inside { folders, .. })) = load.next().await else { return };
+            // The window may be closed by now.
+            let _ = this.update(cx, |this, cx| {
+                this.address.suggestions.all = folders;
+                cx.notify();
+            });
+        }));
+    }
+
+    fn suggested(&self, cx: &Context<Self>) -> Vec<ItemPath> {
+        let Some((_, start)) = typed_parts(&self.address.input.read(cx).value()) else { return Vec::new() };
+        let fits = |folder: &&ItemPath| {
+            folder.file_name().is_some_and(|name| {
+                let name = name.to_string_lossy().to_lowercase();
+                name.starts_with(&start) && name != start
+            })
+        };
+        self.address.suggestions.all.iter().filter(fits).take(MOST).cloned().collect()
+    }
+
+    /// Escape ends it, the arrows choose, and Tab writes what is chosen.
+    fn address_key(&mut self, event: &KeyDownEvent, window: &mut Window, cx: &mut Context<Self>) {
+        let shown = self.suggested(cx);
+        let chosen = &mut self.address.suggestions.chosen;
+        match event.keystroke.key.as_str() {
+            "escape" => self.stop_typing(window, cx),
+            "down" if !shown.is_empty() => *chosen = Some(chosen.map_or(0, |at| (at + 1) % shown.len())),
+            "up" if !shown.is_empty() => {
+                *chosen = Some(chosen.map_or(shown.len() - 1, |at| (at + shown.len() - 1) % shown.len()));
+            }
+            "tab" if !shown.is_empty() => {
+                let folder = shown[chosen.unwrap_or(0)].clone();
+                self.write_folder(&folder, window, cx);
+            }
+            _ => return,
+        }
+        cx.stop_propagation();
+        cx.notify();
+    }
+
+    fn write_folder(&mut self, folder: &ItemPath, window: &mut Window, cx: &mut Context<Self>) {
+        let text = format!(r"{}\", folder.to_string_lossy().trim_end_matches('\\'));
+        self.address.input.update(cx, |input, cx| {
+            input.set_value(text, window, cx);
+            input.focus(window, cx);
+        });
+        self.suggest(cx);
+    }
+
+    pub(super) fn address_box(&self, cx: &mut Context<Self>) -> AnyElement {
+        let colors = colors(cx);
+        div()
+            .debug_selector(|| "address".into())
+            .flex_1()
+            .h(px(42.))
             .flex()
             .items_center()
-            .pl(px(4.))
-            .rounded(px(8.))
-            .bg(colors.background)
-            .border_1()
-            .border_color(colors.line)
-            .text_size(px(13.5))
-            .child(
-                div()
-                    .id("address-parts")
-                    .min_w_0()
-                    .flex()
-                    .items_center()
-                    .overflow_x_scroll()
-                    .track_scroll(&self.address.scroll)
-                    .children(parts),
-            )
-            .child(
-                pressable("type-address", with_shortcut(t("window.address.type"), ActionId::EditAddress), cx)
-                    .flex_1()
-                    .min_w(px(28.))
-                    .h_full()
-                    .rounded(px(7.))
-                    .cursor_text()
-                    .on_click(cx.listener(|this, _, window, cx| this.edit_address(window, cx))),
-            )
+            .gap(px(10.))
+            .px(px(14.))
+            .rounded(px(11.))
+            .border_2()
+            .border_color(colors.accent)
+            .capture_key_down(cx.listener(Self::address_key))
+            .child(icon("folder", px(20.)).text_color(colors.muted))
+            .child(div().flex_1().child(
+                Input::new(&self.address.input).aria_label(t("window.address")).appearance(false).text_size(px(16.)),
+            ))
+            .child(div().text_size(px(12.5)).text_color(colors.muted).child(t("window.key.escape")))
             .into_any_element()
     }
 
-    fn search_button(&self, cx: &mut Context<Self>) -> impl IntoElement {
+    /// Below the box, over the files.
+    pub(super) fn suggestions(&self, cx: &mut Context<Self>) -> Option<AnyElement> {
+        let shown = if self.address.is_typing { self.suggested(cx) } else { Vec::new() };
+        if shown.is_empty() {
+            return None;
+        }
         let colors = colors(cx);
-        let shortcut = ActionId::ShowCommands.action().shortcut.as_ref().map(crate::ui::text::shortcut);
-        pressable("search", t("window.search"), cx)
-            .flex_shrink_1()
-            .w(px(320.))
-            .min_w(px(36.))
-            .overflow_hidden()
-            .h(px(36.))
-            .gap(px(9.))
-            .px(px(10.))
-            .rounded(px(8.))
-            .border_color(colors.line)
-            .text_size(px(13.5))
-            .text_color(colors.muted)
-            .cursor_pointer()
-            .hover(|button| button.bg(colors.raised))
-            .child(icon("search", px(16.)).text_color(colors.muted))
-            .child(div().flex_1().min_w_0().truncate().child(t("window.search")))
-            .children(shortcut.map(|shortcut| {
-                div()
-                    .flex_none()
-                    .px(px(6.))
-                    .rounded(px(5.))
-                    .border_1()
-                    .border_color(colors.line)
-                    .font_family(theme::MONO)
-                    .text_size(px(12.))
-                    .child(shortcut)
-            }))
-            .on_click(cx.listener(|this, _, window, cx| this.show_palette(window, cx)))
+        let rows = shown.into_iter().enumerate().map(|(at, own)| {
+            let is_chosen = self.address.suggestions.chosen == Some(at);
+            let name = words::folder_name(&own, &self.sidebar.drives);
+            div()
+                .id(("suggestion", at))
+                .debug_selector(move || format!("suggestion-{at}"))
+                .role(Role::ListBoxOption)
+                .aria_label(name.clone())
+                .aria_selected(is_chosen)
+                .h(px(36.))
+                .flex()
+                .items_center()
+                .gap(px(13.))
+                .px(px(12.))
+                .rounded(px(10.))
+                .font_weight(gpui::FontWeight(500.))
+                .map(|row| if is_chosen { row.bg(colors.selected) } else { row.hover(|row| row.bg(colors.raised)) })
+                .child(folder(px(20.), cx))
+                .child(div().min_w_0().truncate().child(name))
+                // Before the click outside the box ends the typing.
+                .on_mouse_down(
+                    gpui::MouseButton::Left,
+                    cx.listener(move |this, _, window, cx| {
+                        cx.stop_propagation();
+                        this.go_to_typed(&own.to_string_lossy(), window, cx);
+                    }),
+                )
+        });
+        Some(
+            div()
+                .id("suggestions")
+                .role(Role::ListBox)
+                .aria_label(t("window.address.suggestions"))
+                .occlude()
+                .absolute()
+                .left(px(14.))
+                .top(px(58.))
+                .w(px(520.))
+                .max_w_full()
+                .p(px(8.))
+                .rounded(px(16.))
+                .bg(colors.panel)
+                .shadow(shadow(true, cx))
+                .children(rows)
+                .into_any_element(),
+        )
     }
 }
 
-/// In a small window the address and the search button shrink together, so neither is squeezed out.
-fn address_box() -> Div {
-    div().debug_selector(|| "address".into()).flex_basis(px(320.)).flex_grow_1().flex_shrink_1().min_w_0()
-}
-
-/// One part of the path. Pressing it opens that folder.
-fn part_button(at: usize, name: String, is_last: bool, place: Place, cx: &mut Context<MainWindow>) -> Button {
-    let colors = colors(cx);
-    Button::new(("part", at))
-        .ghost()
-        .h(px(28.))
-        .px(px(8.))
-        .flex_none()
-        .max_w(px(260.))
-        .text_size(px(13.5))
-        .text_color(if is_last { colors.text } else { colors.muted })
-        .when(is_last, |button| button.font_weight(gpui::FontWeight(600.)))
-        .label(name)
-        .on_click(cx.listener(move |this, _, window, cx| {
-            this.go_to(Step::To(place.clone()), window, cx);
-            this.focus_pane(window, cx);
-        }))
-}
+#[cfg(test)]
+#[path = "../../../tests/unit/window/address_bar.rs"]
+mod tests;

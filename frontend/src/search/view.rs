@@ -1,39 +1,50 @@
-//! How the Ctrl K box looks.
+//! How the Ctrl K box looks: the text box, the chips, the list with its state, and the line below.
 
-use std::{ops::Range, path::Path};
+use std::{cell::Cell, rc::Rc};
 
 use backend_core::search::Words;
 use backend_engine::search::State;
 use gpui::{
-    AnyElement, ClickEvent, Context, Div, FontWeight, HighlightStyle, IntoElement, ParentElement, Pixels, Render, Rgba,
-    Role, SharedString, Styled, StyledText, Window, canvas, div, prelude::*, px,
+    AnyElement, App, Bounds, Context, Div, FontWeight, IntoElement, KeyDownEvent, MouseButton, ParentElement, Pixels,
+    Render, Role, SharedString, Styled, Window, canvas, div, point, prelude::*, px,
 };
 use gpui_component::{
-    FocusTrapElement, Selectable,
-    button::{Button, ButtonVariants},
+    ActiveTheme, ElementExt, FocusTrapElement,
     input::{Enter, Escape, Input, MoveDown, MovePageDown, MovePageUp, MoveUp},
     live_region::LiveRegion,
     scroll::Scrollbar,
     v_virtual_list,
 };
 
-use super::{
-    LookIn, Palette,
-    results::{Choice, Kind, Row},
-    words::{marks, reason_key, shortcut},
-};
-use crate::ui::{
-    icons,
-    text::{t, t_with},
-    theme::{Colors, MONO, colors},
+use super::{LookIn, Palette, results::Kind};
+use crate::{
+    app::Command,
+    menus::{self, Menu, Row},
+    ui::{
+        controls::{component_icon, pressable, quiet, text_button},
+        icons::icon,
+        motion,
+        text::{number, t, t_with},
+        theme::{colors, shadow, sizes},
+    },
 };
 
-pub const TITLE: Pixels = px(32.);
-pub const ROW: Pixels = px(52.);
-/// The tabs and the window's own buttons stay free.
-const TITLE_BAR: Pixels = px(44.);
+/// How far the box is from the top and the bottom of the window.
+const TOP: f32 = 84.;
+const BOTTOM: f32 = 40.;
+const WIDTH: f32 = 960.;
+/// Without the part beside the list.
+const NARROW: f32 = 760.;
+/// Everything in the box that is not the list.
+const HEAD: f32 = 108.;
+/// The part beside the list needs as much, so the box does not jump from result to result.
+pub const DETAILS_HEIGHT: f32 = 414.;
+/// Below the last result.
+const PADDING: f32 = 14.;
 /// Page Up and Page Down move by this many results.
 const PAGE: isize = 8;
+/// How wide a menu is.
+const MENU: f32 = 300.;
 /// Below this width of the window there is no room beside the list.
 const WIDE: Pixels = px(900.);
 
@@ -44,21 +55,29 @@ impl Render for Palette {
         }
         let colors = colors(cx);
         let opening = self.opening.take();
-        let wide = window.viewport_size().width >= WIDE;
+        let room = window.viewport_size();
+        // Before anything is typed there is nothing to tell about.
+        let details = (room.width >= WIDE && !self.text.is_empty()).then(|| self.details(cx)).flatten();
         let hidden_name = self.selected().map_or(SharedString::default(), |choice| choice.name().to_owned().into());
+        let top = px(TOP).min(room.height * 0.1);
+        let foot = self.foot(cx);
+        let most = room.height - top - px(BOTTOM).min(top) - px(HEAD) - if foot.is_some() { px(42.) } else { px(0.) };
+        let tall = match (self.rows.is_empty(), details.is_some()) {
+            (true, _) => px(240.),
+            (_, true) => (self.tall + px(PADDING)).max(px(DETAILS_HEIGHT)),
+            (_, false) => self.tall + px(PADDING),
+        };
         let the_box = div()
-            .w_full()
-            .max_w(px(1080.))
-            .h(px(690.))
-            .max_h_full()
+            .debug_selector(|| "search-box".into())
+            .w(px(if details.is_some() { WIDTH } else { NARROW }))
+            .max_w_full()
             .flex()
             .flex_col()
             .overflow_hidden()
             .bg(colors.panel)
-            .border_1()
-            .border_color(colors.line)
-            .rounded(px(16.))
-            .shadow_2xl()
+            .rounded(px(22.))
+            .shadow(shadow(true, cx))
+            .text_size(px(sizes(cx).text))
             .capture_action(cx.listener(|this, _: &MoveUp, _, cx| this.key(cx, |this, cx| this.step(-1, cx))))
             .capture_action(cx.listener(|this, _: &MoveDown, _, cx| this.key(cx, |this, cx| this.step(1, cx))))
             .capture_action(cx.listener(|this, _: &MovePageUp, _, cx| this.key(cx, |this, cx| this.step(-PAGE, cx))))
@@ -67,8 +86,9 @@ impl Render for Palette {
                 this.key(cx, |this, cx| this.enter(enter.secondary, window, cx));
             }))
             .capture_action(cx.listener(|this, _: &Escape, window, cx| this.key(cx, |this, cx| this.close(window, cx))))
+            .capture_key_down(cx.listener(Self::file_key))
             // For when a button of the box has the keyboard.
-            .on_key_down(cx.listener(|this, event: &gpui::KeyDownEvent, window, cx| {
+            .on_key_down(cx.listener(|this, event: &KeyDownEvent, window, cx| {
                 if event.keystroke.key == "escape" {
                     this.key(cx, |this, cx| this.close(window, cx));
                 }
@@ -76,34 +96,33 @@ impl Render for Palette {
             // A click beside a control leaves the keyboard in the text box.
             .on_any_mouse_down(|_, window, _| window.prevent_default())
             .on_mouse_down_out(cx.listener(|this, _, window, cx| this.close(window, cx)))
-            .child(self.text_box(&colors, cx))
-            .child(self.choices(&colors, cx))
+            .child(self.text_box(cx))
+            .child(self.choices(cx))
             .child(
                 div()
-                    .flex_1()
-                    .min_h_0()
+                    .h(tall.min(most).max(px(0.)))
+                    .flex_none()
                     .flex()
-                    .child(self.list_of_results(&colors, cx))
-                    .children(wide.then(|| self.details(&colors, cx)).flatten()),
+                    .child(self.list_of_results(cx))
+                    .children(details),
             )
-            .child(self.status(&colors))
+            .children(foot)
             // The text box keeps the keyboard, so a screen reader is told which result is selected.
             .child(LiveRegion::new("selected-result", hidden_name).absolute().size_0().overflow_hidden())
+            .child(LiveRegion::new("search-status", self.status()).absolute().size_0().overflow_hidden())
             .focus_trap("palette", &self.trap)
             .role(Role::Search)
             .aria_label(t("search.label"));
         div()
             .absolute()
-            .top(TITLE_BAR)
-            .left_0()
-            .right_0()
-            .bottom_0()
+            .inset_0()
             .occlude()
             .flex()
             .justify_center()
-            .px(px(if wide { 40. } else { 12. }))
-            .py(px(if wide { 34. } else { 8. }))
-            .bg(Rgba { a: 0.6, ..colors.background })
+            .items_start()
+            .px(px(12.))
+            .pt(top)
+            .bg(cx.theme().overlay)
             .child(the_box)
             // Painted last, so the time includes everything above.
             .children(opening.map(|job| canvas(|_, _, _| (), move |_, (), _, _| job.done(None)).size_0().absolute()))
@@ -118,17 +137,37 @@ impl Palette {
         act(self, cx);
     }
 
-    fn text_box(&self, colors: &Colors, cx: &Context<Self>) -> impl IntoElement {
+    /// Keys that do something with the selected file. Space belongs to the text until the arrows were used.
+    fn file_key(&mut self, event: &KeyDownEvent, window: &mut Window, cx: &mut Context<Self>) {
+        let (key, held) = (&event.keystroke.key, event.keystroke.modifiers);
+        let command = match key.as_str() {
+            "space" if self.moved && !held.modified() && !event.is_held && self.has_text_focus(window, cx) => {
+                Command::Preview
+            }
+            "c" if held.control && held.shift && !held.alt => Command::CopyPath,
+            _ => return,
+        };
+        if let Some(path) = self.selected_path() {
+            cx.stop_propagation();
+            self.finish(command(path), window, cx);
+        }
+    }
+
+    fn has_text_focus(&self, window: &Window, cx: &App) -> bool {
+        use gpui::Focusable;
+        self.input.focus_handle(cx).is_focused(window)
+    }
+
+    fn text_box(&self, cx: &Context<Self>) -> impl IntoElement + use<> {
+        let colors = colors(cx);
         div()
             .h(px(70.))
             .flex_none()
             .flex()
             .items_center()
-            .gap(px(14.))
-            .px(px(22.))
-            .border_b_1()
-            .border_color(colors.line)
-            .child(icons::icon("search", px(22.)).text_color(colors.accent_text))
+            .gap(px(16.))
+            .px(px(26.))
+            .child(icon("search", px(26.)).text_color(colors.accent_text))
             .child(
                 Input::new(&self.input)
                     .appearance(false)
@@ -136,222 +175,199 @@ impl Palette {
                     .h(px(44.))
                     .px_0()
                     .text_size(px(22.))
-                    .font_weight(FontWeight::MEDIUM)
+                    // Room for the lower part of letters such as g.
+                    .line_height(px(32.))
+                    .font_weight(FontWeight(560.))
                     .aria_label(t("search.label")),
             )
             .child(
-                Button::new("close")
-                    .ghost()
-                    .h(px(28.))
-                    .accessibility_label(t("search.close"))
-                    .child(key_text(t("search.key.escape"), colors))
+                pressable("close", t("search.esc"), cx)
+                    .px(px(6.))
+                    .mr(px(-6.))
+                    .rounded(px(6.))
+                    .cursor_pointer()
+                    .text_color(colors.muted)
+                    .child(t("window.key.escape"))
                     .on_click(cx.listener(|this, _, window, cx| this.close(window, cx))),
             )
     }
 
     /// Which kinds to list, and where to look for files.
-    fn choices(&self, colors: &Colors, cx: &Context<Self>) -> impl IntoElement {
-        let kinds = [None].into_iter().chain(Kind::ALL.map(Some)).map(|kind| {
+    fn choices(&self, cx: &Context<Self>) -> impl IntoElement + use<> {
+        let (has_apps, has_pages) = self.wanted(cx);
+        let is_wanted = move |kind: &Kind| match kind {
+            Kind::Apps => has_apps,
+            Kind::Pages => has_pages,
+            _ => true,
+        };
+        let kinds = [None].into_iter().chain(Kind::CHIPS.into_iter().filter(is_wanted).map(Some)).map(|kind| {
             let name = kind.map_or(t("search.all"), Kind::title);
-            chip(name, self.only == kind, colors).on_click(cx.listener(move |this, _, window, cx| {
-                this.only = kind;
-                this.search(window, cx);
-            }))
+            chip(name, self.only == kind, cx)
+                .on_click(cx.listener(move |this, _, window, cx| this.show_only(kind, window, cx)))
         });
-        let look_in = self.look_in(cx);
-        let places = [
-            (LookIn::Folder, "search.in.folder"),
-            (LookIn::Below, "search.in.below"),
-            (LookIn::Drive, "search.in.drive"),
-            (LookIn::Everywhere, "search.in.everywhere"),
-        ];
         // At Home there is no folder, and only files are in a place.
-        let has_places = self.folder.is_some() && matches!(self.only, None | Some(Kind::Files));
-        let places = places.into_iter().filter(|_| has_places).map(|(place, name)| {
-            chip(t(name), look_in == place, colors).on_click(cx.listener(move |this, _, window, cx| {
-                this.look_in = Some(place);
-                // They may be from outside the new place.
-                this.files.clear();
-                this.search(window, cx);
-            }))
-        });
+        let place = (self.folder.is_some() && Kind::is_on_disk(self.only)).then(|| self.place(cx));
         div()
             .flex_none()
             .flex()
-            .flex_wrap()
-            .justify_between()
+            .items_center()
+            .min_h(px(HEAD - 70.))
             .gap(px(8.))
-            .px(px(20.))
-            .py(px(13.))
-            .border_b_1()
-            .border_color(colors.line)
-            .child(div().flex().flex_wrap().gap(px(8.)).children(kinds))
-            .child(div().flex().flex_wrap().gap(px(8.)).children(places))
+            .px(px(26.))
+            .pb(px(6.))
+            .child(div().flex().flex_1().min_w_0().overflow_hidden().gap(px(8.)).children(kinds))
+            .children(place)
     }
 
-    fn list_of_results(&self, colors: &Colors, cx: &mut Context<Self>) -> impl IntoElement {
-        let empty = match (self.rows.is_empty(), Words::parse(&self.text), self.files_state) {
-            (false, ..) => None,
-            (true, None, _) => Some("search.type"),
-            // Other groups are searched at once, so they need no answer.
-            (true, Some(_), None) if self.search_job.is_some() => Some("search.searching"),
-            (true, Some(_), None | Some(State::Complete)) => Some("search.nothing"),
-            (true, ..) => Some("search.searching"),
-        };
-        let rows = v_virtual_list(cx.entity(), "rows", self.heights.clone(), |this, on_screen, _, cx| {
-            this.load_icons(on_screen.clone(), cx);
-            this.draw_rows(on_screen, cx)
-        });
-        div()
-            .id("results")
-            .role(Role::ListBox)
-            .aria_label(t("search.results"))
-            .relative()
-            .flex_1()
-            .min_w_0()
-            .p(px(10.))
-            .map(|list| match empty {
-                Some(text) => list.child(div().px(px(14.)).py(px(24.)).text_color(colors.muted).child(t(text))),
-                None => list
-                    .child(rows.track_scroll(&self.scroll).size_full())
-                    .child(div().absolute().inset_0().child(Scrollbar::vertical(&self.scroll))),
+    /// Says where files are looked for. Pressing it shows the other places.
+    fn place(&self, cx: &Context<Self>) -> impl IntoElement + use<> {
+        let (now, view) = (self.look_in(cx), cx.entity());
+        let (muted, hovered) = (colors(cx).muted, colors(cx).raised);
+        let name = t(now.name());
+        let area = Rc::new(Cell::new(Bounds::default()));
+        let drawn = area.clone();
+        pressable("where", format!("{}, {name}", t("search.where")), cx)
+            .h(px(32.))
+            .flex_none()
+            .px(px(8.))
+            .mr(px(-8.))
+            .gap(px(8.))
+            .rounded(px(10.))
+            .cursor_pointer()
+            .hover(move |button| button.bg(hovered))
+            .text_color(muted)
+            .font_weight(FontWeight(560.))
+            .child(icon(now.icon(), px(17.)).text_color(muted))
+            .child(name)
+            .child(icon("chevron-down", px(17.)).text_color(muted))
+            .on_prepaint(move |bounds, _, _| drawn.set(bounds))
+            .on_click(move |_, window, cx| {
+                let row = |place: LookIn| {
+                    let view = view.downgrade();
+                    let look = move |window: &mut Window, cx: &mut App| {
+                        // The window may be closing.
+                        let _ = view.update(cx, |this, cx| this.look_at(place, window, cx));
+                    };
+                    Row::run(place.icon(), place.name(), look).checked(place == now)
+                };
+                let menu = Menu::new(vec![LookIn::ALL.into_iter().map(row).collect()]);
+                // Inside the box: a click beside it would close it.
+                let below = area.get().bottom_right() + point(px(-MENU), px(4.));
+                menus::open(menu, below, view.read(cx).run.clone(), window, cx);
             })
     }
 
-    fn draw_rows(&self, on_screen: Range<usize>, cx: &Context<Self>) -> Vec<AnyElement> {
-        let colors = colors(cx);
-        let draw = |at: usize| match self.rows.get(at)? {
-            Row::Title(kind) => Some(title(*kind, &colors).into_any_element()),
-            Row::Choice(choice) => Some(self.draw_choice(at == self.selected, choice, &colors, cx).into_any_element()),
-        };
-        on_screen.filter_map(draw).collect()
+    fn list_of_results(&self, cx: &mut Context<Self>) -> impl IntoElement + use<> {
+        let list = div().id("results").role(Role::ListBox).aria_label(t("search.results"));
+        let list = list.relative().flex_1().min_w_0().px(px(12.));
+        if self.rows.is_empty() {
+            return list.children(self.nothing(cx));
+        }
+        let rows = v_virtual_list(cx.entity(), "rows", self.heights.clone(), |this, on_screen, window, cx| {
+            this.load_icons(on_screen.clone(), cx);
+            this.draw_rows(on_screen, window, cx)
+        });
+        list.child(rows.track_scroll(&self.scroll).size_full())
+            .child(div().absolute().inset_0().child(Scrollbar::vertical(&self.scroll)))
     }
 
-    fn draw_choice(&self, selected: bool, choice: &Choice, colors: &Colors, cx: &Context<Self>) -> impl IntoElement {
-        let mark = HighlightStyle {
-            color: Some(colors.accent_text.into()),
-            font_weight: Some(FontWeight::BOLD),
-            ..HighlightStyle::default()
+    /// In place of the list, when there is none.
+    fn nothing(&self, cx: &Context<Self>) -> Option<AnyElement> {
+        let muted = colors(cx).muted;
+        let words = Words::parse(&self.text);
+        // Until it takes long enough to show placeholders, nothing is said.
+        if words.is_some() && self.is_searching() {
+            return None;
+        }
+        let title: SharedString = match (self.message, words) {
+            (Some(message), _) => t(message).into(),
+            (None, Some(_)) => t_with("search.nothing", self.text.trim()).into(),
+            (None, None) => t("search.type").into(),
         };
-        let name: SharedString = choice.name().to_owned().into();
-        let marked = marks(&name, &self.text).into_iter().map(|part| (part, mark));
-        let (detail, keys): (Option<SharedString>, _) = match choice {
-            Choice::Command(action, needs) => (needs.map(|needs| t(reason_key(needs)).into()), action.shortcut),
-            Choice::File(found) => (Some(folder_of(&found.path).into()), None),
-            Choice::App(_) | Choice::Page(_) => (None, None),
-        };
-        let keys = keys.map(|keys| shortcut(&keys));
-        let (clicked, blocked, raised) = (choice.clone(), choice.is_blocked(), colors.raised);
-        div()
-            // Not its place in the list: results may move while the mouse button is down.
-            .id(choice.key())
-            .role(Role::ListBoxOption)
-            .aria_label(name.clone())
-            .aria_selected(selected)
-            .when_some(detail.clone(), |row, detail| row.aria_description(detail))
-            .when_some(keys.clone(), |row, keys| row.aria_keyshortcuts(keys))
-            .w_full()
-            .h(ROW)
+        let everywhere = cx.listener(|this, _, window, cx| this.look_at(LookIn::Everywhere, window, cx));
+        let can_widen = Kind::is_on_disk(self.only) && !self.text.is_empty() && self.look_in(cx) != LookIn::Everywhere;
+        let block = div()
+            .debug_selector(|| "search-nothing".into())
             .flex()
+            .flex_col()
             .items_center()
-            .gap(px(14.))
-            .px(px(14.))
-            .rounded(px(9.))
-            .when(selected, |row| row.bg(colors.selected))
-            .when(!selected, |row| row.hover(|row| row.bg(raised)))
-            .on_click(cx.listener(move |this, event: &ClickEvent, window, cx| {
-                this.choose(clicked.clone(), event.modifiers().control, window, cx);
-            }))
-            .child(self.picture_of(choice, px(24.), colors, cx))
-            .child(
-                div()
-                    .flex_1()
-                    .min_w_0()
-                    .flex()
-                    .flex_col()
-                    .when(blocked, |text| text.text_color(colors.muted))
-                    .child(
-                        div()
-                            .truncate()
-                            .text_size(px(14.))
-                            .font_weight(FontWeight::MEDIUM)
-                            .child(StyledText::new(name).with_highlights(marked)),
-                    )
-                    .children(
-                        detail
-                            .map(|detail| div().truncate().text_size(px(12.5)).text_color(colors.muted).child(detail)),
-                    ),
-            )
-            .children(keys.map(|keys| key_text(keys, colors)))
+            .gap(px(10.))
+            .pt(px(48.))
+            .px(px(20.))
+            .child(icon("search-x", px(34.)).text_color(muted))
+            .child(div().max_w_full().truncate().text_size(px(17.)).font_weight(FontWeight(660.)).child(title))
+            .when(can_widen, |block| {
+                let button = text_button("everywhere", t("search.look_everywhere"), false, cx);
+                block.child(button.mt(px(8.)).icon(component_icon("drive")).on_click(everywhere))
+            });
+        Some(block.into_any_element())
     }
 
-    /// The line at the bottom, also read out when it changes.
-    fn status(&self, colors: &Colors) -> impl IntoElement {
-        let text: SharedString = match (self.message, self.files_state, self.total) {
-            (Some(message), ..) => t(message).into(),
-            (_, Some(State::ReadingDrives), _) => t("search.reading_drives").into(),
-            (_, Some(State::ReadingFolders), _) => t("search.reading_folders").into(),
-            (.., 0) => SharedString::default(),
-            (.., 1) => t("search.found.one").into(),
-            (.., total) => t_with("search.found.many", total).into(),
-        };
-        LiveRegion::new("search-status", text)
-            .h(px(32.))
+    /// Below the list while it is not complete, or when something has to be told.
+    fn foot(&self, cx: &Context<Self>) -> Option<AnyElement> {
+        // With no result, the message stands in the middle.
+        let message = self.message.filter(|_| !self.rows.is_empty()).map(t);
+        let reading = (self.is_searching() && self.is_slow).then(|| self.reading()).flatten();
+        let text = message.or(reading)?;
+        let colors = colors(cx);
+        let stop = pressable("stop", t("search.stop"), cx)
+            .px(px(8.))
+            .rounded(px(8.))
+            .cursor_pointer()
+            .text_color(colors.accent_text)
+            .font_weight(FontWeight(620.))
+            .child(t("search.stop"))
+            .on_click(cx.listener(|this, _, _, cx| this.stop(cx)));
+        let foot = div()
+            .h(px(42.))
             .flex_none()
             .flex()
             .items_center()
-            .px(px(24.))
+            .gap(px(10.))
+            .px(px(26.))
             .border_t_1()
             .border_color(colors.line)
-            .text_size(px(12.5))
             .text_color(colors.muted)
+            .when(reading.is_some(), |foot| foot.child(motion::spinner(16., cx)))
+            .child(div().flex_1().min_w_0().truncate().child(text))
+            .when(reading.is_some(), |foot| foot.child(stop));
+        Some(foot.into_any_element())
+    }
+
+    fn reading(&self) -> Option<&'static str> {
+        match self.files_state {
+            Some(State::ReadingDrives) => Some(t("search.reading_drives")),
+            Some(State::ReadingFolders) => Some(t("search.reading_folders")),
+            _ => None,
+        }
+    }
+
+    /// What a screen reader is told when it changes.
+    fn status(&self) -> SharedString {
+        match (self.message, self.reading(), self.total) {
+            (Some(message), ..) => t(message).into(),
+            (_, Some(reading), _) => reading.into(),
+            (.., 0) => SharedString::default(),
+            (.., 1) => t("search.found.one").into(),
+            (.., total) => t_with("search.found.many", number(total)).into(),
+        }
     }
 }
 
-fn title(kind: Kind, colors: &Colors) -> Div {
-    div()
-        .w_full()
-        .h(TITLE)
-        .flex()
-        .items_end()
-        .px(px(14.))
-        .pb(px(5.))
-        .text_size(px(12.))
-        .font_weight(FontWeight::MEDIUM)
-        .text_color(colors.muted)
-        .child(kind.title())
-}
-
-fn chip(name: &'static str, on: bool, colors: &Colors) -> Button {
-    Button::new(name)
-        .label(name)
-        .selected(on)
-        .toggled(on)
+/// A round button that is on or off.
+fn chip(name: &'static str, is_on: bool, cx: &App) -> gpui::Stateful<Div> {
+    let colors = colors(cx);
+    pressable(name, name, cx)
+        .aria_toggled(is_on.into())
+        // The keyboard stays in the text box, so the search can go on.
+        .on_mouse_down(MouseButton::Left, |_, window, _| window.prevent_default())
         .h(px(32.))
+        .flex_none()
         .px(px(13.))
         .rounded(px(16.))
-        .text_size(px(13.))
-        .text_color(colors.text)
-        .border_color(if on { colors.accent } else { colors.line })
-        .bg(if on { colors.selected } else { colors.panel })
-}
-
-/// A key as it is written on the keyboard, in a thin frame.
-pub fn key_text(keys: impl Into<SharedString>, colors: &Colors) -> Div {
-    div()
-        .flex_none()
-        .px(px(6.))
-        .py(px(1.))
-        .border_1()
-        .border_color(colors.line)
-        .rounded(px(5.))
-        .font_family(MONO)
-        .font_weight(FontWeight::NORMAL)
-        .text_size(px(12.))
-        .text_color(colors.muted)
-        .child(keys.into())
-}
-
-fn folder_of(path: &Path) -> String {
-    path.parent().unwrap_or(path).to_string_lossy().into_owned()
+        .cursor_pointer()
+        .font_weight(FontWeight(560.))
+        .bg(if is_on { colors.selected } else { quiet(cx) })
+        .when(!is_on, |chip| chip.hover(move |chip| chip.bg(colors.line)))
+        .child(name)
 }

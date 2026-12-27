@@ -1,10 +1,21 @@
 use super::*;
+use std::time::Duration;
 
 #[test]
-fn the_age_never_disagrees_with_the_reason() {
+fn a_time_of_today_is_a_clock_and_an_older_one_a_day() {
+    let at = |hours: u64| SystemTime::UNIX_EPOCH + Duration::from_secs(hours * 3600);
+    let now = at(24 * 20_000 + 18);
+    assert_eq!(when(Some(at(24 * 20_000 + 16)), now, 24 * 60), "16:24");
+    assert_eq!(when(Some(at(24 * 20_000 - 5)), now, 0), "Yesterday");
+    // On a clock two hours ahead, 23:00 is already the next day.
+    assert_eq!(when(Some(at(24 * 20_000 - 1)), now, 7200), "01:00");
+    assert_eq!(when(None, now, 0), "");
+}
+
+#[test]
+fn a_card_tells_the_folder_and_the_time_or_its_reason() {
     let now = SystemTime::now();
-    let ago = |hours: u64| now.checked_sub(std::time::Duration::from_secs(hours * 3600));
-    assert_eq!(age(ago(36), now, &Reason::Edited(When::DaysAgo(2))), "2 d");
-    assert_eq!(age(ago(30), now, &Reason::Edited(When::Yesterday)), "1 d");
-    assert_eq!(age(ago(3), now, &Reason::Opened(When::Today)), "3 h");
+    let (folder, reason) = ("Photos".into(), "Edited today".into());
+    assert_eq!(line(&folder, &reason, now.checked_sub(Duration::from_secs(18 * 60)), now, 0), "Photos, 18 min ago");
+    assert_eq!(line(&folder, &reason, None, now, 0), "Edited today");
 }

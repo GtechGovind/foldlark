@@ -6,6 +6,7 @@ use crate::items::{ItemPath, SavedSelection};
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Place {
     Home,
+    Settings,
     RecycleBin,
     Folder(ItemPath),
 }
@@ -102,6 +103,12 @@ impl History {
     }
 
     /// Whether Back does something.
+    /// Where Back or Forward would lead.
+    pub fn beside(&self, forward: bool) -> Option<&Place> {
+        let at = if forward { self.current + 1 } else { self.current.checked_sub(1)? };
+        self.visits.get(at).map(|visit| &visit.place)
+    }
+
     pub fn can_go_back(&self) -> bool {
         self.current > 0
     }
@@ -120,7 +127,7 @@ impl History {
 fn above(place: &Place) -> Option<Place> {
     match place {
         Place::Home => None,
-        Place::RecycleBin => Some(Place::Home),
+        Place::RecycleBin | Place::Settings => Some(Place::Home),
         Place::Folder(folder) => Some(folder.parent().map_or(Place::Home, |parent| Place::Folder(parent.to_owned()))),
     }
 }

@@ -3,26 +3,52 @@
 use std::{
     io,
     sync::{
-        Arc,
+        Arc, Mutex, PoisonError,
         atomic::{AtomicBool, Ordering},
     },
     thread,
 };
+
+use backend_system::signal::Signal;
 
 /// Batches that may wait for the window before the worker pauses.
 const WAITING_EVENTS: usize = 64;
 
 /// Tells a worker to stop. The worker checks it between small steps.
 #[derive(Clone, Default)]
-pub struct Cancel(Arc<AtomicBool>);
+pub struct Cancel(Arc<Stop>);
+
+#[derive(Default)]
+struct Stop {
+    stopped: AtomicBool,
+    /// Made only for a worker that sleeps.
+    signal: Mutex<Option<Arc<Signal>>>,
+}
 
 impl Cancel {
     pub fn stop(&self) {
-        self.0.store(true, Ordering::Relaxed);
+        // Before the lock, so `signal` either sees this or leaves its signal for us.
+        self.0.stopped.store(true, Ordering::Relaxed);
+        if let Some(signal) = &*self.0.signal.lock().unwrap_or_else(PoisonError::into_inner) {
+            signal.set();
+        }
     }
 
     pub fn is_stopped(&self) -> bool {
-        self.0.load(Ordering::Relaxed)
+        self.0.stopped.load(Ordering::Relaxed)
+    }
+
+    /// Is set on [`Self::stop`]. For a worker that sleeps until something happens, instead of looking all the time.
+    pub fn signal(&self) -> io::Result<Arc<Signal>> {
+        let mut made = self.0.signal.lock().unwrap_or_else(PoisonError::into_inner);
+        let signal = match &*made {
+            Some(signal) => signal.clone(),
+            None => made.insert(Arc::new(Signal::new()?)).clone(),
+        };
+        if self.is_stopped() {
+            signal.set();
+        }
+        Ok(signal)
     }
 }
 

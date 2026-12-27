@@ -15,11 +15,17 @@ pub enum Command {
     /// Show a place in the active pane.
     Go(Place),
     GoInNewTab(Place),
+    /// After a click with the middle button: in a tab or a window, as the user set.
+    GoAside(Place),
     /// Go to the folder that holds this item, and select it.
     Reveal(ItemPath),
     /// Open files with their default app. Folders open here.
     Open(Vec<ItemPath>),
     OpenWith(ItemPath),
+    /// The large preview of this item, which need not be in the open folder.
+    Preview(ItemPath),
+    /// Its path as text on the clipboard.
+    CopyPath(ItemPath),
     /// A terminal in this folder.
     OpenTerminal {
         folder: ItemPath,
@@ -35,6 +41,10 @@ pub enum Command {
     Unpin(ItemPath),
     /// The right-click menu for what is selected in the active pane.
     ShowMenu(Point<Pixels>),
+    /// Opens the settings file in a text editor.
+    EditSettingsFile,
+    /// Ends the app, also the part that stays ready without a window.
+    QuitFully,
     /// A short message at the bottom. The text is a key from `assets/languages`.
     Tell(&'static str),
 }
