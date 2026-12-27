@@ -1,0 +1,4 @@
+# Puts Microsoft's C library into the program. Otherwise it would not start on a PC without VCRUNTIME140.dll,
+# and a new Windows does not have it.
+[target.'cfg(all(windows, target_env = "msvc"))']
+rustflags = ["-C", "target-feature=+crt-static"]
