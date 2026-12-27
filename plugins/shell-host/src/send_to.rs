@@ -7,27 +7,26 @@ use std::{
 };
 
 use backend_system::operations::take_text;
-use plugin_api::shell::{Image, Place, Target};
+use plugin_api::shell::{Place, Target};
 use windows::{
     Win32::{
-        Foundation::{POINTL, SIZE},
-        Graphics::Gdi::DeleteObject,
+        Foundation::POINTL,
         Storage::FileSystem::FILE_ATTRIBUTE_HIDDEN,
         System::{
             Ole::{DROPEFFECT, DROPEFFECT_COPY, DROPEFFECT_LINK, DROPEFFECT_NONE, IDropTarget},
             SystemServices::MK_LBUTTON,
         },
         UI::Shell::{
-            BHID_SFUIObject, FOLDERID_SendTo, IShellItem, IShellItemImageFactory, KF_FLAG_DEFAULT,
-            SHCreateItemFromIDList, SHGetKnownFolderPath, SIGDN_NORMALDISPLAY, SIIGBF_ICONONLY,
+            BHID_SFUIObject, FOLDERID_SendTo, KF_FLAG_DEFAULT, SHGetKnownFolderPath, SIGDN_NORMALDISPLAY,
+            SIIGBF_ICONONLY,
         },
     },
-    core::{Interface, Result},
+    core::Result,
 };
 
 use crate::{
     files::{Files, Name},
-    pictures::{ICON, from_menu},
+    pictures::{ICON, picture_of},
     windows_of_others::wait_until_closed,
 };
 
@@ -50,34 +49,16 @@ fn in_folder(folder: &Path) -> std::result::Result<Vec<Place>, &'static str> {
 }
 
 fn place(path: PathBuf) -> Option<Place> {
-    let item = item(&path).ok()?;
+    let item = Name::of(&path).ok()?.item().ok()?;
     // SAFETY: the item is alive, and `take_text` frees the text.
     let name = take_text(unsafe { item.GetDisplayName(SIGDN_NORMALDISPLAY) }.ok()?).to_string_lossy().into_owned();
-    Some(Place { name, icon: icon(&item), path })
-}
-
-fn icon(item: &IShellItem) -> Option<Image> {
-    let side = ICON as i32;
-    // SAFETY: the item is alive. The picture is ours and is freed after it was copied.
-    unsafe {
-        let picture = item.cast::<IShellItemImageFactory>().ok()?;
-        let picture = picture.GetImage(SIZE { cx: side, cy: side }, SIIGBF_ICONONLY).ok()?;
-        let image = from_menu(picture);
-        let _ = DeleteObject(picture.into());
-        image
-    }
-}
-
-fn item(path: &Path) -> Result<IShellItem> {
-    let name = Name::of(path)?;
-    // SAFETY: the name lives through the call.
-    unsafe { SHCreateItemFromIDList(name.as_ptr()) }
+    Some(Place { name, icon: picture_of(&item, ICON, SIIGBF_ICONONLY), path })
 }
 
 /// Drops `files` onto `to`. They are copied or linked, never moved away.
 pub fn send(files: &[PathBuf], to: &Path) -> std::result::Result<(), &'static str> {
     let folder = files.first().and_then(|file| file.parent()).ok_or("not_found")?.to_path_buf();
-    let files = Files::of(&Target { folder, items: files.to_vec() }).map_err(|_| "not_found")?;
+    let files = Files::of(&Target { folder, items: files.to_vec(), is_drop: false }).map_err(|_| "not_found")?;
     let effect = drop_on(&files, to, DROPEFFECT(DROPEFFECT_COPY.0 | DROPEFFECT_LINK.0))
         .map_err(|error| crate::reason(&error))?;
     if effect == DROPEFFECT_NONE {
@@ -93,7 +74,7 @@ pub fn drop_on(files: &Files, to: &Path, allowed: DROPEFFECT) -> Result<DROPEFFE
     let mut effect = allowed;
     // SAFETY: all objects live through the calls, and `effect` outlives them.
     unsafe {
-        let target: IDropTarget = item(to)?.BindToHandler(None, &BHID_SFUIObject)?;
+        let target: IDropTarget = Name::of(to)?.item()?.BindToHandler(None, &BHID_SFUIObject)?;
         let data = files.data()?;
         target.DragEnter(data.as_ref(), MK_LBUTTON, at, &mut effect)?;
         if effect == DROPEFFECT_NONE {

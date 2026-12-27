@@ -88,11 +88,6 @@ impl Shell {
         })
     }
 
-    /// Runs a verb from [`Self::offers`], such as Print. Sends an error code when it failed.
-    pub fn run_verb(&self, file: PathBuf, verb: Verb) -> io::Result<Running<&'static str>> {
-        once("verb", move || shell::run_verb(&file, verb))
-    }
-
     /// Opens a folder in File Explorer, or shows a file selected in its folder.
     ///
     /// `place` can also be a Windows name such as `shell:ControlPanelFolder`.

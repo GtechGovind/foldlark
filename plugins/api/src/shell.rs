@@ -19,16 +19,23 @@ pub enum Ask {
     Run { target: Target, choice: Choice },
     /// The places of "Send to". Sends one list of [`Place`]s.
     SendPlaces,
-    /// Sends files to one of them.
+    /// Lets go of files over one of them, or over any other file such as a program.
     Send { files: Vec<PathBuf>, to: PathBuf },
+    /// How files look to other programs, one after the other. Sends [`LookPart`]s with their places in the list.
+    /// Pictures have at most `edge` pixels on each side.
+    Looks { files: Vec<LookAt>, edge: u32 },
+    /// Does something that Windows has for many files, such as `print` or `properties`.
+    Verb { file: PathBuf, verb: String },
 }
 
 /// What the menu is for.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Target {
     pub folder: PathBuf,
-    /// In `folder`. Empty for the folder's own empty space.
+    /// Empty for the folder's own empty space.
     pub items: Vec<PathBuf>,
+    /// The items were dragged to `folder` with the right button. Otherwise they are in it.
+    pub is_drop: bool,
 }
 
 /// A part of another program that adds entries.
@@ -80,6 +87,35 @@ pub struct Place {
     /// In the "Send to" folder of Windows.
     pub path: PathBuf,
     pub icon: Option<Image>,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct LookAt {
+    pub path: PathBuf,
+    /// Its own icon, when it has another one than its kind.
+    pub icon: bool,
+    /// A picture of what is inside.
+    pub inside: bool,
+}
+
+#[derive(Serialize, Deserialize)]
+pub enum LookPart {
+    /// The next word is about this file.
+    Begins(usize),
+    Icon(usize, Image),
+    Inside(usize, Image),
+    Badges(usize, Vec<Badge>),
+}
+
+/// A small sign on an icon.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub enum Badge {
+    /// Leads to something else, like a shortcut.
+    Link,
+    /// Others in the network can open it.
+    Shared,
+    /// From another program. It has the size of the whole icon and is see-through around the sign.
+    Other(Image),
 }
 
 /// A small picture: 4 bytes per pixel in the order red, green, blue, alpha, not premultiplied.

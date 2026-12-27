@@ -11,6 +11,7 @@ mod files;
 mod jobs;
 mod kinds;
 mod listing;
+mod looks;
 mod pictures;
 mod send_to;
 #[cfg(test)]
@@ -20,6 +21,9 @@ mod threads;
 mod verbs;
 mod windows_of_others;
 
+use std::path::Path;
+
+use backend_system::shell::Verb;
 use plugin_api::{
     Reply,
     shell::{Ask, Choice, Target},
@@ -39,6 +43,8 @@ fn answer(question: Ask, reply: &Reply) -> Result<(), &'static str> {
             reply.part(&places);
             Ok(())
         }
+        Ask::Looks { files, edge } => looks::looks(files, edge, reply),
+        Ask::Verb { file, verb } => threads::wait_for(move || run_verb(&file, &verb)),
         Ask::Send { files, to } => threads::wait_for(move || send_to::send(&files, &to)),
     }
 }
@@ -50,6 +56,13 @@ fn run(target: &Target, choice: &Choice) -> Result<(), &'static str> {
         Choice::Command { class, way, label } => command::run(class, target, way, label)?,
         Choice::Verb { key, verb } => verbs::run(key, verb, target)?,
     }
+    windows_of_others::wait_until_closed();
+    Ok(())
+}
+
+fn run_verb(file: &Path, verb: &str) -> Result<(), &'static str> {
+    let verb = Verb::named(verb).ok_or("failed")?;
+    backend_system::shell::run_verb(file, verb).map_err(|error| error.code())?;
     windows_of_others::wait_until_closed();
     Ok(())
 }

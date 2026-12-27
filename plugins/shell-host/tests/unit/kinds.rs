@@ -2,7 +2,7 @@ use super::*;
 use crate::test_files::Temp;
 
 fn target(folder: &Temp, names: &[&str]) -> Target {
-    Target { folder: folder.0.clone(), items: names.iter().map(|name| folder.0.join(name)).collect() }
+    Target { folder: folder.0.clone(), items: names.iter().map(|name| folder.0.join(name)).collect(), is_drop: false }
 }
 
 #[test]
@@ -33,6 +33,13 @@ fn a_selection_has_what_all_of_it_shares() {
 
 #[test]
 fn a_drive_is_no_plain_folder() {
-    let drive = Target { folder: r"C:\".into(), items: vec![r"C:\".into()] };
+    let drive = Target { folder: r"C:\".into(), items: vec![r"C:\".into()], is_drop: false };
     assert_eq!(kinds(&drive), ["Drive", "Folder"]);
+}
+
+#[test]
+fn a_drop_is_about_the_folder_it_goes_to() {
+    let target = |folder: &str| Target { folder: folder.into(), items: vec![r"C:\a\b.txt".into()], is_drop: true };
+    assert_eq!(kinds(&target(r"C:\a")), ["Directory", "Folder"]);
+    assert_eq!(kinds(&target(r"C:\")), ["Drive", "Folder"]);
 }

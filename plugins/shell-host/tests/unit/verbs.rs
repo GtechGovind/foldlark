@@ -21,8 +21,8 @@ fn verb_name(verb: &Verb) -> String {
 #[test]
 fn what_is_gone_is_not_run() {
     let folder = Temp::new();
-    let target = Target { folder: folder.0.clone(), items: Vec::new() };
+    let target = Target { folder: folder.0.clone(), items: Vec::new(), is_drop: false };
     assert_eq!(run("no-such-kind-7f3a", "open", &target), Err("changed"));
-    let gone = Target { folder: folder.0.join("gone"), items: Vec::new() };
+    let gone = Target { folder: folder.0.join("gone"), items: Vec::new(), is_drop: false };
     assert_eq!(run("Directory", "open", &gone), Err("not_found"));
 }

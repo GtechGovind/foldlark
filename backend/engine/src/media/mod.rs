@@ -2,6 +2,7 @@
 
 mod facts;
 mod glance;
+mod looks;
 mod pictures;
 mod preview;
 #[cfg(test)]
@@ -23,6 +24,7 @@ use pictures::Slots;
 
 pub use facts::PictureFacts;
 pub use glance::Glance;
+pub use looks::{Badge, Look, LookWanted};
 pub use preview::Preview;
 pub use text::{OpenText, Row, Rows, RowsWanted};
 
@@ -86,6 +88,7 @@ struct Parts {
     saved: OnceLock<ThumbnailCache>,
     picture_slots: Slots,
     icon_slots: Slots,
+    others: looks::Others,
 }
 
 impl Media {
@@ -95,6 +98,7 @@ impl Media {
             saved: OnceLock::new(),
             picture_slots: Slots::new(PICTURE_WORKERS),
             icon_slots: Slots::new(ICON_WORKERS),
+            others: looks::Others::new(shared),
         }))
     }
 
@@ -114,6 +118,15 @@ impl Media {
         Running::start("icons", move |events, cancel| {
             pictures::icons(&parts.icon_slots, &wanted, edge, events, cancel);
         })
+    }
+
+    /// What other installed programs have for these files: icons, small pictures and badges. A file can have many
+    /// answers or none. They run outside of the app, so nothing comes when that program is missing.
+    ///
+    /// Drop the job when the items scroll away.
+    pub fn looks(&self, wanted: Vec<LookWanted>, edge: u32) -> io::Result<Running<(usize, Look)>> {
+        let parts = self.0.clone();
+        Running::start("looks", move |events, cancel| looks::looks(&parts, wanted, edge, events, cancel))
     }
 
     /// Opens a file for preview: pictures fit `edge` pixels, and text is cut into rows of `columns` letters.

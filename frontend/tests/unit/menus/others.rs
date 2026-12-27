@@ -18,7 +18,7 @@ fn entry(label: &str, below: Vec<Entry>) -> Entry {
 }
 
 fn target() -> Rc<Target> {
-    Rc::new(Target { folder: "C:/no-such-7f3a".into(), items: Vec::new() })
+    Rc::new(Target { folder: "C:/no-such-7f3a".into(), items: Vec::new(), is_drop: false })
 }
 
 fn names(group: &[Row]) -> Vec<&str> {

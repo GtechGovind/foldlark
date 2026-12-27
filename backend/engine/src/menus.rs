@@ -5,7 +5,7 @@
 use std::{io, path::PathBuf, sync::Arc, time::Duration};
 
 use backend_core::settings::Trouble;
-use backend_system::shell::let_others_in_front;
+use backend_system::shell::{Verb, let_others_in_front};
 use plugin_api::{
     Plugin, PluginError,
     shell::{Ask, MenuPart},
@@ -103,6 +103,12 @@ impl Menus {
         self.run(Ask::Run { target, choice })
     }
 
+    /// Runs a verb from [`Shell::offers`](crate::shell::Shell::offers), such as Print, or shows the properties.
+    /// Sends an error code when it failed. Windows loads parts of other programs for it.
+    pub fn run_verb(&self, file: PathBuf, verb: Verb) -> io::Result<Running<&'static str>> {
+        self.run(Ask::Verb { file, verb: verb.name().into() })
+    }
+
     /// The places of "Send to", sent once. Nothing is sent when they cannot be read.
     pub fn send_places(&self) -> io::Result<Running<Vec<Place>>> {
         let plugin = self.plugin.clone();
@@ -120,7 +126,8 @@ impl Menus {
         })
     }
 
-    /// Sends files to one of [`Self::send_places`]. Sends an error code when it failed.
+    /// Sends files to one of [`Self::send_places`], or opens them with the program `to`. Sends an error code when it
+    /// failed.
     pub fn send_to(&self, files: Vec<PathBuf>, to: PathBuf) -> io::Result<Running<&'static str>> {
         self.run(Ask::Send { files, to })
     }

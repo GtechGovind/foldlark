@@ -4,14 +4,15 @@ use backend_system::media::{Pixels, load_icon_in};
 use plugin_api::shell::Image;
 use windows::{
     Win32::{
+        Foundation::SIZE,
         Graphics::Gdi::{
-            BI_RGB, BITMAP, BITMAPINFO, BITMAPINFOHEADER, CreateCompatibleDC, DIB_RGB_COLORS, DeleteDC, GetDIBits,
-            GetObjectW, HBITMAP,
+            BI_RGB, BITMAP, BITMAPINFO, BITMAPINFOHEADER, CreateCompatibleDC, DIB_RGB_COLORS, DeleteDC, DeleteObject,
+            GetDIBits, GetObjectW, HBITMAP,
         },
         System::Environment::ExpandEnvironmentStringsW,
-        UI::Shell::{PathParseIconLocationW, SHLoadIndirectString},
+        UI::Shell::{IShellItem, IShellItemImageFactory, PathParseIconLocationW, SHLoadIndirectString, SIIGBF},
     },
-    core::{HSTRING, PWSTR},
+    core::{HSTRING, Interface, PWSTR},
 };
 
 /// The longest side of an icon in a menu. Twice the size it has at 100%.
@@ -26,11 +27,16 @@ pub fn from_menu(bitmap: HBITMAP) -> Option<Image> {
     if (-1..=LAST_NUMBER).contains(&(bitmap.0 as isize)) {
         return None;
     }
+    from_bitmap(bitmap, MOST)
+}
+
+/// The pixels of a picture. `None` when a side is longer than `most`.
+pub fn from_bitmap(bitmap: HBITMAP, most: i32) -> Option<Image> {
     let mut about = BITMAP::default();
     // SAFETY: `about` has the size we say. A wrong bitmap gives 0.
     let got = unsafe { GetObjectW(bitmap.into(), size_of::<BITMAP>() as i32, Some((&raw mut about).cast())) };
     let (width, height) = (about.bmWidth, about.bmHeight.abs());
-    if got == 0 || !(1..=MOST).contains(&width) || !(1..=MOST).contains(&height) {
+    if got == 0 || !(1..=most).contains(&width) || !(1..=most).contains(&height) {
         return None;
     }
     let mut info = BITMAPINFO {
@@ -75,6 +81,19 @@ fn straight(mut pixels: Vec<u8>) -> Vec<u8> {
         }
     }
     pixels
+}
+
+/// The picture that Windows, or the program that knows this kind of file, has for it.
+pub fn picture_of(item: &IShellItem, edge: u32, what: SIIGBF) -> Option<Image> {
+    let edge = i32::try_from(edge).ok()?;
+    // SAFETY: the item is alive. The picture is ours and is freed after it was copied.
+    unsafe {
+        let pictures: IShellItemImageFactory = item.cast().ok()?;
+        let picture = pictures.GetImage(SIZE { cx: edge, cy: edge }, what).ok()?;
+        let image = from_bitmap(picture, edge);
+        let _ = DeleteObject(picture.into());
+        image
+    }
 }
 
 /// The icon at a place as the registry writes it: a file, and often a comma and a number.

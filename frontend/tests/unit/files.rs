@@ -14,7 +14,7 @@ use std::{
 
 use backend_core::items::{Filter, Item, Show, SortOrder, sort_items};
 use backend_engine::{Engine, files::FolderEvent};
-use gpui::{Entity, Modifiers, TestAppContext, VisualTestContext, point, size};
+use gpui::{AppContext, Entity, Modifiers, TestAppContext, VisualTestContext, point, size};
 
 use super::*;
 use crate::ui;
@@ -38,6 +38,15 @@ impl Drop for TestFolder {
     fn drop(&mut self) {
         // One test removes the folder itself.
         let _ = fs::remove_dir_all(&self.0);
+    }
+}
+
+/// A window with one pane, and menus above it.
+struct Host(Entity<FolderView>);
+
+impl Render for Host {
+    fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        div().size_full().relative().child(self.0.clone()).child(crate::menus::layer(window, cx))
     }
 }
 
@@ -92,7 +101,8 @@ impl<'a> Test<'a> {
             );
             Backend::install(Engine::new(&data.0), cx);
         });
-        let (view, cx) = cx.add_window_view(|window, cx| FolderView::new(place, run, window, cx));
+        let (host, cx) = cx.add_window_view(|window, cx| Host(cx.new(|cx| FolderView::new(place, run, window, cx))));
+        let view = host.read_with(cx, |host, _| host.0.clone());
         cx.simulate_resize(size(px(800.), px(600.)));
         view.update_in(cx, |view, window, cx| view.focus(window, cx));
         Self { view, asked, cx, _data: data }

@@ -8,8 +8,8 @@ use windows::{
     Win32::{
         System::Com::IDataObject,
         UI::Shell::{
-            BHID_DataObject, Common::ITEMIDLIST, ILFree, IShellItemArray, SHCreateShellItemArrayFromIDLists,
-            SHParseDisplayName,
+            BHID_DataObject, Common::ITEMIDLIST, ILFree, IShellItem, IShellItemArray, SHCreateItemFromIDList,
+            SHCreateShellItemArrayFromIDLists, SHParseDisplayName,
         },
     },
     core::{HSTRING, Result},
@@ -30,6 +30,11 @@ impl Name {
         // SAFETY: the text and `list` outlive the call, and the list is ours to free.
         unsafe { SHParseDisplayName(&HSTRING::from(path.as_path()), None, &mut list, 0, None) }?;
         Ok(Self(list))
+    }
+
+    pub fn item(&self) -> Result<IShellItem> {
+        // SAFETY: the name lives through the call.
+        unsafe { SHCreateItemFromIDList(self.0) }
     }
 
     pub fn as_ptr(&self) -> *const ITEMIDLIST {

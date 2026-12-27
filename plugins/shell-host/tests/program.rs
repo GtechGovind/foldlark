@@ -11,7 +11,7 @@ use std::{
 
 use plugin_api::{
     Plugin, PluginError,
-    shell::{Ask, Choice, MenuPart, Place, Target},
+    shell::{Ask, Choice, LookAt, LookPart, MenuPart, Place, Target},
 };
 
 const LONG: Duration = Duration::from_secs(30);
@@ -72,7 +72,7 @@ fn every_kind_of_place_has_a_menu() {
     fs::create_dir(&inside).unwrap();
     for items in [vec![], vec![text.clone()], vec![picture.clone()], vec![inside], vec![text, picture]] {
         println!("{:?}", items.iter().map(|item| item.file_name().unwrap()).collect::<Vec<_>>());
-        let parts = menu(&plugin, Target { folder: folder.0.clone(), items }, false);
+        let parts = menu(&plugin, Target { folder: folder.0.clone(), items, is_drop: false }, false);
         for part in parts {
             if let MenuPart::Entries(_, entries) = part {
                 assert!(!entries.is_empty());
@@ -85,7 +85,7 @@ fn every_kind_of_place_has_a_menu() {
 #[test]
 fn asked_one_by_one_each_says_its_name_first() {
     let folder = Temp::new();
-    let target = Target { folder: folder.0.clone(), items: vec![folder.file("a.txt")] };
+    let target = Target { folder: folder.0.clone(), items: vec![folder.file("a.txt")], is_drop: false };
     let mut now = None;
     for part in menu(&plugin(), target, true) {
         match part {
@@ -110,11 +110,43 @@ fn send_to_lists_the_folder_of_windows() {
 #[test]
 fn what_is_gone_has_a_reason() {
     let plugin = plugin();
-    let gone = Target { folder: r"C:\no-such-folder-7f3a".into(), items: Vec::new() };
+    let gone = Target { folder: r"C:\no-such-folder-7f3a".into(), items: Vec::new(), is_drop: false };
     let ask = |ask: Ask| -> Result<(), _> { plugin.call(&ask, LONG, &|| false, &mut |_: MenuPart| ()) };
     let failed = |code: &str| Err(PluginError::Failed(code.into()));
     assert_eq!(ask(Ask::Menu { target: gone.clone(), skip: Vec::new(), one_by_one: false }), failed("not_found"));
     let choice = Choice::Verb { key: "Directory".into(), verb: "open".into() };
     assert_eq!(ask(Ask::Run { target: gone, choice }), failed("not_found"));
     assert_eq!(ask(Ask::Send { files: Vec::new(), to: r"C:\".into() }), failed("not_found"));
+}
+
+#[test]
+fn looks_come_from_the_programs_that_know_the_files() {
+    let folder = Temp::new();
+    let files = ["a.url", "b.txt", "c.svg", "d.pdf", "e.docx"].map(|name| folder.file(name));
+    let picture = folder.0.join("f.bmp");
+    // One blue pixel.
+    let mut bitmap = b"BM\x3a\0\0\0\0\0\0\0\x36\0\0\0\x28\0\0\0\x01\0\0\0\x01\0\0\0\x01\0\x18\0".to_vec();
+    bitmap.resize(54, 0);
+    bitmap.extend([255, 0, 0, 0]);
+    fs::write(&picture, bitmap).unwrap();
+    let files = files.into_iter().chain([picture]).map(|path| LookAt { path, icon: true, inside: true }).collect();
+    let (mut icons, mut insides) = (Vec::new(), Vec::new());
+    let started = Instant::now();
+    let answer: Result<(), _> =
+        plugin().call(&Ask::Looks { files, edge: 64 }, LONG, &|| false, &mut |part| match part {
+            LookPart::Begins(at) => println!("{at} at {:?}", started.elapsed()),
+            LookPart::Icon(at, icon) => {
+                assert!(icon.is_whole(64));
+                icons.push(at);
+            }
+            LookPart::Inside(at, inside) => {
+                assert!(inside.is_whole(64));
+                insides.push(at);
+            }
+            LookPart::Badges(at, badges) => println!("  {at} has {} badges", badges.len()),
+        });
+    assert_eq!(answer, Ok(()));
+    println!("icons {icons:?}, insides {insides:?}");
+    assert!(icons.contains(&0), "a shortcut has an icon of its own");
+    assert!(insides.contains(&5), "Windows makes a picture of a picture");
 }

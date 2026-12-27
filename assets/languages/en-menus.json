@@ -88,5 +88,6 @@
   "menus.move_down": "Move down",
   "menus.drop.copy": "Copy here",
   "menus.drop.move": "Move here",
+  "menus.drop.link": "Make a shortcut here",
   "menus.drop.cancel": "Cancel"
 }

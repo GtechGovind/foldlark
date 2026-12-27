@@ -7,8 +7,7 @@ use gpui::{
 
 use crate::app::Command;
 use crate::files::{
-    FolderView, draw::header::Resize, input::drag::Over, input::right_drag::DropMenu, input::select_box::SelectionBox,
-    lines::Line, sizes::SIDE,
+    FolderView, draw::header::Resize, input::drag::Over, input::select_box::SelectionBox, lines::Line, sizes::SIDE,
 };
 use backend_core::{actions::ActionId, navigation::Place};
 
@@ -25,7 +24,6 @@ pub struct Pointer {
     pub resize: Option<Resize>,
     /// Files held over this pane.
     pub over: Option<Over>,
-    pub menu: Option<DropMenu>,
 }
 
 pub struct Press {

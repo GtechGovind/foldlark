@@ -24,6 +24,7 @@ pub type Heard<T> = Rc<dyn Fn(T, &mut Window, &mut App)>;
 pub enum Dropped {
     Copy,
     Move,
+    Link,
 }
 
 pub fn sort_menu(shown: Shown) -> Menu {
@@ -131,7 +132,11 @@ pub fn drop_menu(run: Heard<Dropped>) -> Menu {
         Row::run(icon, label, move |window, cx| run(how, window, cx))
     };
     Menu::new(vec![
-        vec![row(Dropped::Copy, "copy", "menus.drop.copy"), row(Dropped::Move, "move", "menus.drop.move")],
+        vec![
+            row(Dropped::Copy, "copy", "menus.drop.copy"),
+            row(Dropped::Move, "move", "menus.drop.move"),
+            row(Dropped::Link, "link", "menus.drop.link"),
+        ],
         vec![Row::new("close", "menus.drop.cancel", Choice::Nothing)],
     ])
 }

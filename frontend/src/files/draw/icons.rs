@@ -25,9 +25,9 @@ impl FolderView {
         let item = &self.rows.items[position];
         let kind = Kind::of(item);
         let found = self.found(position, window, cx);
-        let is_video = kind == Kind::Video && matches!(found, Found::Picture(_));
+        let is_video = kind == Kind::Video && matches!(found, Found::Picture(_) | Found::Inside(_));
         let picture = match found {
-            Found::Picture(image) if kind.is_picture() => {
+            Found::Picture(image) | Found::Inside(image) if kind.is_picture() => {
                 let image = img(image).w(px(ROW_ICON)).h(px(23.)).rounded(px(3.)).object_fit(ObjectFit::Cover);
                 image.into_any_element()
             }
@@ -48,6 +48,7 @@ impl FolderView {
             .child(picture)
             .children(play)
             .children(cloud)
+            .children(self.badges(position, 12., ROW_ICON, cx))
             .into_any_element()
     }
 
@@ -63,8 +64,15 @@ impl FolderView {
         let tile = self.tile(self.icons.unwrap_or(self.last_icons));
         let (width, height) = tile.thumbnail;
         let shows_inside = kind.is_picture() && self.chosen.thumbnails && !item.cloud_only;
+        let badges = self.badges(position, 24., tile.icon, cx);
         match self.found(position, window, cx) {
-            Found::Picture(image) if kind.is_picture() => {
+            Found::Inside(image) if !kind.is_picture() => {
+                // All of a page can be seen.
+                let image =
+                    img(image).max_w(px(width)).max_h(px(height)).rounded(px(4.)).object_fit(ObjectFit::Contain);
+                div().relative().child(image).children(badges).into_any_element()
+            }
+            Found::Picture(image) | Found::Inside(image) if kind.is_picture() => {
                 let image = img(image).w(px(width)).h(px(height)).rounded(px(8.)).object_fit(ObjectFit::Cover);
                 let play = (kind == Kind::Video).then(|| {
                     div()
@@ -79,9 +87,12 @@ impl FolderView {
                         .justify_center()
                         .child(icon("play", px(22.)).text_color(frame.colors.page))
                 });
-                div().relative().child(image).children(play).into_any_element()
+                div().relative().child(image).children(play).children(badges).into_any_element()
             }
-            Found::Picture(image) => img(image).size(px(tile.icon)).object_fit(ObjectFit::ScaleDown).into_any_element(),
+            Found::Picture(image) => {
+                let icon = img(image).size(px(tile.icon)).object_fit(ObjectFit::ScaleDown);
+                div().relative().child(icon).children(badges).into_any_element()
+            }
             found @ (Found::NotAsked | Found::Coming) if shows_inside => {
                 let place = div()
                     .w(px(width))
@@ -100,7 +111,12 @@ impl FolderView {
             }
             _ => {
                 let cloud = item.cloud_only.then(|| self.cloud(24., frame));
-                div().relative().child(kind_icon(kind, tile.icon, cx)).children(cloud).into_any_element()
+                div()
+                    .relative()
+                    .child(kind_icon(kind, tile.icon, cx))
+                    .children(cloud)
+                    .children(badges)
+                    .into_any_element()
             }
         }
     }

@@ -3,7 +3,7 @@
 use std::{path::Path, sync::Arc};
 
 use backend_core::{
-    items::ItemPath,
+    items::{ItemKind, ItemPath},
     logs::{Job, events},
     navigation::Place,
     operations::check_target,
@@ -20,6 +20,7 @@ use crate::files::{
 };
 use crate::{
     app::{Backend, Command, FileWork},
+    menus,
     ui::{
         text::{number, t, t_with},
         theme::{colors, shadow},
@@ -52,15 +53,20 @@ pub enum How {
     Copy,
     Move,
     Link,
+    /// To a program, which opens them.
+    Give,
 }
+
+/// Files that take other files. Windows starts them with what is dropped on them.
+const PROGRAMS: [&str; 5] = ["bat", "cmd", "com", "exe", "lnk"];
 
 /// Files held over the pane, and what letting go would do.
 pub struct Over {
     pub at: Point<Pixels>,
-    /// The folder row they are over, by its position in the item list.
+    /// The folder or program they are over, by its position in the item list.
     pub folder: Option<usize>,
     /// Why they cannot be dropped here, as a key of the language file.
-    how: Result<How, &'static str>,
+    pub how: Result<How, &'static str>,
     /// How many files, the name of the first, and its picture if this pane has one.
     count: usize,
     first: String,
@@ -131,8 +137,12 @@ impl FolderView {
             .row_at(at)
             .map(|(row, _)| self.rows.visible[row])
             // A folder that is dragged itself is no target, so the drop goes to the list around it.
-            .filter(|&item| self.is_folder(item) && self.path(item).is_some_and(|path| !files.contains(&path)));
+            .filter(|&item| {
+                let takes = self.is_folder(item) || self.is_program(item);
+                takes && self.path(item).is_some_and(|path| !files.contains(&path))
+            });
         let how = match self.target(folder) {
+            Some(_) if folder.is_some_and(|item| self.is_program(item)) => Ok(How::Give),
             Some(to) => how(files, &to, keys, is_ours),
             None => Err("files.drop.not_here"),
         };
@@ -143,7 +153,12 @@ impl FolderView {
         Over { at, folder, how, count: files.len(), first, picture }
     }
 
-    /// The folder files would go to.
+    fn is_program(&self, item: usize) -> bool {
+        let item = &self.rows.items[item];
+        item.kind == ItemKind::File && PROGRAMS.iter().any(|ending| ending.eq_ignore_ascii_case(item.ending()))
+    }
+
+    /// The folder or program files would go to.
     pub(in crate::files) fn target(&self, folder: Option<usize>) -> Option<ItemPath> {
         match (&self.place, folder) {
             _ if matches!(self.state, State::Failed { .. }) => None,
@@ -171,21 +186,29 @@ impl FolderView {
         }
     }
 
-    pub(in crate::files) fn work(&self, how: How, items: Vec<ItemPath>, to: ItemPath, window: &Window, cx: &mut App) {
+    pub(in crate::files) fn work(
+        &self,
+        how: How,
+        items: Vec<ItemPath>,
+        to: ItemPath,
+        window: &mut Window,
+        cx: &mut App,
+    ) {
         if how == How::Move && are_in(&items, &to) {
             return;
         }
         let job = Job::start(events::DRAG_DROP);
         let count = items.len() as u64;
-        self.ask(
-            Command::Work(match how {
-                How::Copy => FileWork::Copy { items, to },
-                How::Move => FileWork::Move { items, to },
-                How::Link => FileWork::Link { items, to },
-            }),
-            window,
-            cx,
-        );
+        let work = match how {
+            How::Copy => FileWork::Copy { items, to },
+            How::Move => FileWork::Move { items, to },
+            How::Link => FileWork::Link { items, to },
+            How::Give => {
+                menus::give(items, to, self.run.clone(), window, cx);
+                return job.done(Some(count));
+            }
+        };
+        self.ask(Command::Work(work), window, cx);
         job.done(Some(count));
     }
 
@@ -205,6 +228,7 @@ impl FolderView {
             Ok(How::Copy) => t_with("files.drop.copy", name),
             Ok(How::Move) => t_with("files.drop.move", name),
             Ok(How::Link) => t_with("files.drop.link", name),
+            Ok(How::Give) => t_with("files.drop.give", name),
             Err(reason) => t(reason).to_owned(),
         };
         let colors = colors(cx);

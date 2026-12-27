@@ -36,7 +36,7 @@ pub fn target(request: &Request) -> Option<Target> {
         (Place::Folder(_) | Place::Home, [first, ..]) => first.parent().unwrap_or(first).to_path_buf(),
         _ => return None,
     };
-    (request.items.len() <= MOST_ITEMS).then(|| Target { folder, items: request.items.clone() })
+    (request.items.len() <= MOST_ITEMS).then(|| Target { folder, items: request.items.clone(), is_drop: false })
 }
 
 /// Our row for "Send to", before its places are known.
@@ -61,6 +61,7 @@ impl MenuLayer {
         self.others.clear();
         // Without a thread the menu stays as it is.
         if !target.items.is_empty()
+            && !target.is_drop
             && let Ok(places) = menus.send_places()
         {
             self.others.push(Self::add_places(places, target.items.clone().into(), cx));
@@ -99,7 +100,7 @@ impl MenuLayer {
                 count += rows.len();
                 let filled = layer.update(cx, |layer, cx| {
                     layer.fill(cx, |menu| add(menu, rows, is_late && !is_end));
-                    if is_end {
+                    if is_end && !target.is_drop {
                         layer.usual_others = Some(count);
                     }
                 });

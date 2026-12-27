@@ -294,7 +294,6 @@ impl Render for FolderView {
             .children(self.not_watched.then(|| self.note("files.not_watched", cx)))
             .children(self.moving_line(cx))
             .children(self.drop_label(cx))
-            .children(self.drop_menu())
             .on_key_down(cx.listener(Self::key_down))
     }
 }

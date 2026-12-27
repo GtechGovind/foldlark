@@ -52,11 +52,12 @@ impl Found {
 }
 
 /// Everything registered for these kinds: first what programs wrote as plain commands, then the classic add-ons.
-pub fn find(kinds: &[String], count: usize) -> Vec<Found> {
+/// For files dragged with the right button there are only the latter.
+pub fn find(kinds: &[String], count: usize, is_drop: bool) -> Vec<Found> {
     let classes = Key::of_classes();
     let mut found: Vec<Found> = Vec::new();
     let mut verbs_seen = Vec::new();
-    for kind in kinds {
+    for kind in kinds.iter().filter(|_| !is_drop) {
         for (name, verb) in verbs::of_kind(kind, count) {
             // The more special kind comes first and counts.
             if verbs_seen.contains(&name) {
@@ -68,8 +69,9 @@ pub fn find(kinds: &[String], count: usize) -> Vec<Found> {
             found.push(Found { add_on, kind: kind.clone(), how });
         }
     }
+    let list = if is_drop { "DragDropHandlers" } else { "ContextMenuHandlers" };
     for kind in kinds {
-        let path = format!(r"{kind}\shellex\ContextMenuHandlers");
+        let path = format!(r"{kind}\shellex\{list}");
         let Ok(Some(key)) = classes.open(&path) else { continue };
         for name in key.names() {
             let class = key.text(&name, "").as_deref().and_then(parse).or_else(|| parse(&name));

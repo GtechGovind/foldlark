@@ -15,7 +15,7 @@ pub fn carry_out(choice: Choice, run: Run, window: &mut Window, cx: &mut App) {
         // After the menu has closed and the keyboard is back where it was, like for a shortcut.
         Choice::Ask(command) => window.defer(cx, move |window, cx| run(command, window, cx)),
         Choice::Do(work) => window.defer(cx, move |window, cx| work(window, cx)),
-        Choice::Verb(item, verb) => follow(shell.run_verb(item, verb), run, window, cx),
+        Choice::Verb(item, verb) => follow(Backend::engine(cx).menus.run_verb(item, verb), run, window, cx),
         Choice::ShowInExplorer(place) => follow(shell.show_in_explorer(place), run, window, cx),
         Choice::ChooseApp(file) => choose_app(file, run, window, cx),
         Choice::OpenWith(file, app) => follow(shell.open_with(file, app), run, window, cx),
@@ -35,7 +35,12 @@ pub fn copy_paths(items: &[ItemPath], cx: &mut App) {
 
 /// Shows Windows' own page about one item.
 pub fn show_properties(item: ItemPath, run: Run, window: &mut Window, cx: &mut App) {
-    follow(Backend::engine(cx).shell.run_verb(item, Verb::Properties), run, window, cx);
+    follow(Backend::engine(cx).menus.run_verb(item, Verb::Properties), run, window, cx);
+}
+
+/// Opens `files` with the program they were dropped on.
+pub fn give(files: Vec<ItemPath>, program: ItemPath, run: Run, window: &mut Window, cx: &mut App) {
+    follow(Backend::engine(cx).menus.send_to(files, program), run, window, cx);
 }
 
 /// Shows Windows' own app chooser for `file`, and tells the user when that fails.

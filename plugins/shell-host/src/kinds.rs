@@ -11,6 +11,10 @@ use windows::{
 
 /// The keys below the classes of Windows that count for everything in `target`.
 pub fn kinds(target: &Target) -> Vec<String> {
+    if target.is_drop {
+        let place = if target.folder.parent().is_none() { "Drive" } else { "Directory" };
+        return [place, "Folder"].map(String::from).into();
+    }
     let Some((first, others)) = target.items.split_first() else { return vec![r"Directory\Background".into()] };
     let mut kinds = kinds_of(first);
     let mut seen = vec![(first.extension(), first.is_dir())];
@@ -26,7 +30,7 @@ pub fn kinds(target: &Target) -> Vec<String> {
     kinds
 }
 
-fn kinds_of(item: &Path) -> Vec<String> {
+pub fn kinds_of(item: &Path) -> Vec<String> {
     if item.parent().is_none() {
         return ["Drive", "Folder"].map(String::from).into();
     }

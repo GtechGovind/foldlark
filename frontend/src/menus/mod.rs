@@ -22,14 +22,17 @@ mod tests;
 mod work;
 
 use backend_core::{actions::Situation, items::ItemPath, items::SortOrder, navigation::Place};
+use backend_engine::menus::Target;
 use gpui::{App, Pixels, Point, Window};
 
 use crate::app::Run;
 
 pub use layer::{MenuLayer, layer};
-pub use parts::{Dropped, arrange_menu, drive_menu, drop_menu, new_menu, pin_menu, sort_menu, tab_menu, view_menu};
+pub use parts::{
+    Dropped, Heard, arrange_menu, drive_menu, drop_menu, new_menu, pin_menu, sort_menu, tab_menu, view_menu,
+};
 pub use rows::{Choice, Menu, Row};
-pub use work::{choose_app, copy_paths, problem, show_properties};
+pub use work::{choose_app, copy_paths, give, problem, show_properties};
 
 /// How the folder is shown now, for the check marks.
 #[derive(Clone, Copy, Debug, Default)]
@@ -57,6 +60,22 @@ pub struct Request {
 /// Opens the menu for files, folders or an empty place. The window must draw [`layer`], where it appears.
 pub fn show(request: Request, window: &mut Window, cx: &mut App) {
     layer::with(window, cx, |layer, window, cx| layer.show(request, window, cx));
+}
+
+/// Asks what to do with `files` that were dragged to the folder `to` with the right button.
+pub fn show_drop(
+    files: Vec<ItemPath>,
+    to: ItemPath,
+    position: Point<Pixels>,
+    heard: Heard<Dropped>,
+    run: Run,
+    window: &mut Window,
+    cx: &mut App,
+) {
+    layer::with(window, cx, |layer, window, cx| {
+        layer.open(drop_menu(heard), position, run, window, cx);
+        layer.ask_others(Target { folder: to, items: files, is_drop: true }, cx);
+    });
 }
 
 /// Opens any other menu with its corner at `position`.

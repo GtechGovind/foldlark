@@ -76,7 +76,8 @@ impl IContextMenu_Impl for Fake_Impl {
 #[test]
 fn an_add_on_gets_the_files_and_the_choice() {
     let folder = Temp::new();
-    let target = Target { folder: folder.0.clone(), items: vec![folder.file("a.txt"), folder.file("b.txt")] };
+    let target =
+        Target { folder: folder.0.clone(), items: vec![folder.file("a.txt"), folder.file("b.txt")], is_drop: false };
     crate::threads::wait_for(move || {
         let (files, ran) = <(Arc<AtomicU32>, Arc<AtomicU32>)>::default();
         let object: IUnknown = Fake { files: files.clone(), ran: ran.clone() }.into();
@@ -101,7 +102,7 @@ fn an_add_on_gets_the_files_and_the_choice() {
 #[test]
 fn a_missing_add_on_is_an_error() {
     let folder = Temp::new();
-    let target = Target { folder: folder.0.clone(), items: Vec::new() };
+    let target = Target { folder: folder.0.clone(), items: Vec::new(), is_drop: false };
     crate::threads::wait_for(move || {
         let files = Files::of(&target).unwrap();
         let class = GUID::from_u128(0x7f3a_0000_0000_0000_0000_0000_0000_0001);
