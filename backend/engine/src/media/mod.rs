@@ -1,5 +1,6 @@
 //! Thumbnails, icons and previews.
 
+mod facts;
 mod pictures;
 mod preview;
 #[cfg(test)]
@@ -19,6 +20,7 @@ use backend_system::media::{Pixels, ThumbnailCache};
 use crate::{Running, Shared};
 use pictures::Slots;
 
+pub use facts::PictureFacts;
 pub use preview::Preview;
 pub use text::{OpenText, Row, Rows, RowsWanted};
 
