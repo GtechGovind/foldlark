@@ -55,8 +55,6 @@ impl Sidebar {
                 while let Some(drives) = drives.next().await {
                     let update = this.update(cx, |this, cx| {
                         this.sidebar.drives = drives;
-                        // The name of the drive makes the address wider.
-                        this.show_address_end();
                         cx.notify();
                     });
                     if update.is_err() {

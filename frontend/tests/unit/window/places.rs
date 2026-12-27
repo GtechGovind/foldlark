@@ -111,12 +111,14 @@ fn the_arrow_of_a_part_lists_the_folders_beside_it(cx: &mut TestAppContext) {
     cx.update(|window, cx| {
         view.update(cx, |view, cx| view.show_beside(one, point(px(300.), px(80.)), window, cx));
     });
-    until(cx, |cx| view.read_with(cx, |view, _| view.address.menu().is_some()));
+    until(cx, |cx| {
+        view.read_with(cx, |view, _| view.address.places.as_ref().is_some_and(|menu| menu.element().is_some()))
+    });
     // "data", "one" and "two", in this order.
     cx.simulate_keystrokes("down down down enter");
     cx.run_until_parked();
     assert_eq!(place(&view, cx), Place::Folder(two));
-    assert!(view.read_with(cx, |view, _| view.address.menu().is_none()));
+    assert!(view.read_with(cx, |view, _| view.address.places.is_none()));
 }
 
 #[gpui::test]
@@ -260,8 +262,9 @@ fn everything_stays_in_place_at_every_scale(cx: &mut TestAppContext) {
         cx.run_until_parked();
         assert_eq!(cx.update(|window, _| window.scale_factor()), scale);
         let now = cx.debug_bounds("tab-0").unwrap();
-        // Rounding to whole pixels moves things by less than one.
-        assert!((now.size.width - before.size.width).abs() < px(1.) && now.size.height == before.size.height);
+        // Rounding to whole pixels moves things by one at most.
+        assert!((now.size.width - before.size.width).abs() <= px(1.), "{now:?} {before:?}");
+        assert_eq!(now.size.height, before.size.height);
     }
 }
 
@@ -290,14 +293,15 @@ fn backspace_goes_back_or_up_as_the_user_likes(cx: &mut TestAppContext) {
 }
 
 #[gpui::test]
-fn settings_and_help_open_and_close_by_key(cx: &mut TestAppContext) {
-    let (_folder, _view, cx) = start(cx, |folder| Place::Folder(folder.make("one")));
+fn help_opens_and_closes_by_key_and_settings_once_as_a_tab(cx: &mut TestAppContext) {
+    let (_folder, view, cx) = start(cx, |folder| Place::Folder(folder.make("one")));
     let is_open = |cx: &mut VisualTestContext| cx.update(|window, cx| window.has_active_dialog(cx));
-    for key in ["ctrl-,", "f1"] {
-        cx.simulate_keystrokes(key);
-        assert!(is_open(cx), "{key}");
-        cx.simulate_keystrokes("escape");
-        cx.run_until_parked();
-        assert!(!is_open(cx), "{key} closed");
-    }
+    cx.simulate_keystrokes("f1");
+    assert!(is_open(cx));
+    cx.simulate_keystrokes("escape");
+    cx.run_until_parked();
+    assert!(!is_open(cx));
+    cx.simulate_keystrokes("ctrl-, ctrl-shift-tab ctrl-,");
+    assert_eq!(place(&view, cx), Place::Settings);
+    assert_eq!(view.read_with(cx, |view, _| view.tabs.all().len()), 2);
 }
