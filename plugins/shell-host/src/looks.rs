@@ -28,7 +28,7 @@ use windows::{
 use crate::{
     files::Name,
     jobs::{Job, LIMIT, ask_all},
-    kinds::kinds_of,
+    kinds::{handler, kinds_of},
     pictures::{image, picture_of},
 };
 
@@ -92,7 +92,7 @@ fn has_own_icon(kinds: &[String]) -> bool {
 
 fn has_maker(kinds: &[String]) -> bool {
     let classes = Key::of_classes();
-    kinds.iter().any(|kind| MAKERS.iter().any(|maker| classes.text(&format!(r"{kind}\shellex\{maker}"), "").is_some()))
+    MAKERS.iter().any(|maker| handler(kinds, maker, &classes).is_some())
 }
 
 fn badges(path: &Path, item: &IShellItem, edge: u32) -> Vec<Badge> {

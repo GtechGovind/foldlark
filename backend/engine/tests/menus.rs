@@ -69,6 +69,19 @@ fn answer(ask: Ask, reply: &Reply) -> Result<(), &'static str> {
         }
         Ask::Send { .. } => Err("cancelled"),
         Ask::Verb { verb, .. } => Err(if verb == "properties" { "not_found" } else { "failed" }),
+        Ask::Page { file, width, height } => {
+            if file.ends_with("none.doc") {
+                return Err("no_preview");
+            }
+            let image = |width| Image { width, height, rgba: vec![9; (width * height * 4) as usize] };
+            // One with the wrong size, two good ones.
+            [width + 1, width, width].into_iter().for_each(|width| _ = reply.part(&image(width)));
+            if file.ends_with("crash.doc") {
+                thread::sleep(Duration::from_millis(50));
+                std::process::abort()
+            }
+            Ok(())
+        }
         Ask::Looks { files, .. } => {
             for (at, file) in files.iter().enumerate() {
                 reply.part(&LookPart::Begins(at));
@@ -181,6 +194,14 @@ fn checks(folder: &Path) {
     let engine = Engine::new(&folder.join("data"));
     assert_eq!(looks(&engine, ["crash.doc", "a.doc", "b.doc"]), [(1, 2), (2, 2)]);
     assert!(started.elapsed() < Duration::from_secs(4));
+
+    let pages = |name: &str| {
+        let pages = all(engine.media.page(Path::new("C:/").join(name), 30, 20));
+        pages.into_iter().map(|page| page.map(|page| (page.width, page.height))).collect::<Vec<_>>()
+    };
+    assert_eq!(pages("a.doc"), [Ok((30, 20)); 2]);
+    assert_eq!(pages("none.doc"), [Err("no_preview")]);
+    assert_eq!(pages("crash.doc"), [Ok((30, 20)); 2], "what was drawn stays");
 
     // Without the plugin there is only nothing to add.
     drop(engine);

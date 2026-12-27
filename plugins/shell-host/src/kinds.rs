@@ -50,6 +50,11 @@ pub fn kinds_of(item: &Path) -> Vec<String> {
     kinds
 }
 
+/// The class that does one job, such as a preview, for files of these kinds. The most special one counts.
+pub fn handler(kinds: &[String], job: &str, classes: &Key) -> Option<String> {
+    kinds.iter().find_map(|kind| classes.text(&format!(r"{kind}\shellex\{job}"), ""))
+}
+
 /// The key of the program that opens these files, as the user chose it.
 fn program_of(ending: &str) -> Option<String> {
     let mut text = [0; 256];

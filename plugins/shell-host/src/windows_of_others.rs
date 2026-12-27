@@ -50,13 +50,29 @@ impl Drop for Owner {
 pub fn wait_until_closed() {
     let started = Instant::now();
     while started.elapsed() < OPENS_WITHIN || threads::others_are_working() || has_visible_window() {
-        // SAFETY: no handles, so it only waits for a message or the time.
-        let woken = unsafe { MsgWaitForMultipleObjectsEx(None, LOOK, QS_ALLINPUT, MWMO_INPUTAVAILABLE) };
-        if woken == WAIT_FAILED {
+        if !answer_next(LOOK) {
             return;
         }
-        answer_messages();
     }
+}
+
+/// Handles messages for this long, each as soon as it comes. Other programs wait for the answers.
+pub fn answer_for(time: Duration) {
+    let until = Instant::now() + time;
+    loop {
+        let left = until.saturating_duration_since(Instant::now());
+        if left.is_zero() || !answer_next(left.as_millis() as u32 + 1) {
+            return;
+        }
+    }
+}
+
+/// Waits at most so many milliseconds for messages and handles them. `false` when waiting is not possible.
+fn answer_next(most: u32) -> bool {
+    // SAFETY: no handles, so it only waits for a message or the time.
+    let woken = unsafe { MsgWaitForMultipleObjectsEx(None, most, QS_ALLINPUT, MWMO_INPUTAVAILABLE) };
+    answer_messages();
+    woken != WAIT_FAILED
 }
 
 /// Handles what waits for this thread's windows.

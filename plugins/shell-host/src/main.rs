@@ -12,6 +12,7 @@ mod jobs;
 mod kinds;
 mod listing;
 mod looks;
+mod page;
 mod pictures;
 mod send_to;
 #[cfg(test)]
@@ -44,6 +45,7 @@ fn answer(question: Ask, reply: &Reply) -> Result<(), &'static str> {
             Ok(())
         }
         Ask::Looks { files, edge } => looks::looks(files, edge, reply),
+        Ask::Page { file, width, height } => page::page(file, width, height, reply),
         Ask::Verb { file, verb } => threads::wait_for(move || run_verb(&file, &verb)),
         Ask::Send { files, to } => threads::wait_for(move || send_to::send(&files, &to)),
     }

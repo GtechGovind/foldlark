@@ -3,6 +3,7 @@
 mod facts;
 mod glance;
 mod looks;
+mod page;
 mod pictures;
 mod preview;
 #[cfg(test)]
@@ -18,6 +19,8 @@ use std::{
 };
 
 use backend_system::media::{Pixels, ThumbnailCache, Wanted as SystemWanted};
+
+use plugin_api::Plugin;
 
 use crate::{Running, Shared};
 use pictures::Slots;
@@ -89,6 +92,8 @@ struct Parts {
     picture_slots: Slots,
     icon_slots: Slots,
     others: looks::Others,
+    /// Draws pages, which takes long. The one for icons does not wait for it.
+    pages: Plugin,
 }
 
 impl Media {
@@ -99,6 +104,7 @@ impl Media {
             picture_slots: Slots::new(PICTURE_WORKERS),
             icon_slots: Slots::new(ICON_WORKERS),
             others: looks::Others::new(shared),
+            pages: Plugin::new("shell-host", &shared.data),
         }))
     }
 
@@ -133,6 +139,15 @@ impl Media {
     pub fn preview(&self, path: PathBuf, edge: u32, columns: usize) -> io::Result<Running<Preview>> {
         let parts = self.0.clone();
         Running::start("preview", move |events, cancel| preview::open(&parts, &path, edge, columns, events, cancel))
+    }
+
+    /// What the preview program of another installed app, such as Office, draws for a file. It comes again each time
+    /// more of it is finished. Ask after [`Self::preview`] said `no_preview`. An error is a short fixed reason.
+    pub fn page(&self, path: PathBuf, width: u32, height: u32) -> io::Result<Running<Result<Picture, &'static str>>> {
+        let parts = self.0.clone();
+        Running::start("preview page", move |events, cancel| {
+            page::open(&parts.pages, path, (width, height), events, cancel);
+        })
     }
 
     /// A picture again with more pixels, for zooming in. An error is a short fixed reason.

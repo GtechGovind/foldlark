@@ -24,6 +24,9 @@ pub enum Ask {
     /// How files look to other programs, one after the other. Sends [`LookPart`]s with their places in the list.
     /// Pictures have at most `edge` pixels on each side.
     Looks { files: Vec<LookAt>, edge: u32 },
+    /// What the preview program for this kind of file draws in a window of this size. Sends an [`Image`], and
+    /// another one each time it changed until it is finished.
+    Page { file: PathBuf, width: u32, height: u32 },
     /// Does something that Windows has for many files, such as `print` or `properties`.
     Verb { file: PathBuf, verb: String },
 }

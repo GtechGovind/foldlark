@@ -11,7 +11,7 @@ use std::{
 
 use plugin_api::{
     Plugin, PluginError,
-    shell::{Ask, Choice, LookAt, LookPart, MenuPart, Place, Target},
+    shell::{Ask, Choice, Image, LookAt, LookPart, MenuPart, Place, Target},
 };
 
 const LONG: Duration = Duration::from_secs(30);
@@ -149,4 +149,27 @@ fn looks_come_from_the_programs_that_know_the_files() {
     println!("icons {icons:?}, insides {insides:?}");
     assert!(icons.contains(&0), "a shortcut has an icon of its own");
     assert!(insides.contains(&5), "Windows makes a picture of a picture");
+}
+
+/// With the preview program for fonts and rich text that every Windows has, and Office where it is installed.
+#[test]
+fn a_preview_program_draws_the_file() {
+    let folder = Temp::new();
+    let plugin = plugin();
+    let text = folder.file("a.rtf");
+    fs::write(&text, br"{\rtf1\ansi\fs96 Foldlark}").unwrap();
+    let font = folder.0.join("b.ttf");
+    fs::copy(r"C:\Windows\Fonts\arial.ttf", &font).unwrap();
+    for file in [text, font, folder.file("a.no-such-kind-7f3a"), folder.0.join("gone.rtf")] {
+        let mut images = Vec::new();
+        let ask = Ask::Page { file: file.clone(), width: 600, height: 400 };
+        let started = Instant::now();
+        let answer: Result<(), _> = plugin.call(&ask, LONG * 2, &|| false, &mut |image: Image| images.push(image));
+        println!("{:?}: {answer:?}, {} pictures in {:?}", file.file_name().unwrap(), images.len(), started.elapsed());
+        assert!(images.iter().all(|image| image.is_whole(600) && (image.width, image.height) == (600, 400)));
+        assert_eq!(answer.is_ok(), !images.is_empty());
+        if file.ends_with("a.no-such-kind-7f3a") || file.ends_with("gone.rtf") {
+            assert!(answer.is_err());
+        }
+    }
 }
