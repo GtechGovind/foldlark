@@ -20,6 +20,8 @@ The first version.
   and every command of the app. The list of names is made and kept on your PC, and can be turned off.
 - **Copy, move, rename and delete with undo.** Undo still works after a restart, and each entry of the history can
   be taken back on its own. Nothing is replaced without asking, and a replaced file goes to the Recycle Bin.
+- **Rename many files at once** with steps for text, numbers, dates, photo details and capitals. The new names show while
+  you type, and one undo brings the old ones back.
 - **Recycle Bin** with restore, delete for good and empty.
 - **Preview with Space** for pictures and for text of any size, and a details panel beside the files.
 - **Home** shows the files, folders and apps you may need next, and says why. Anything can be hidden from it for

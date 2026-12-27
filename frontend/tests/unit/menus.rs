@@ -420,8 +420,8 @@ fn the_tiles_are_above_the_rows_and_go_sideways(cx: &mut TestAppContext) {
     let (cut, delete) = (test.sees("menus.cut").unwrap(), test.sees("menus.delete").unwrap());
     assert_eq!((cut.top(), cut.size), (delete.top(), delete.size));
     assert!(cut.bottom() < test.sees("menus.open").unwrap().top());
-    // Up from Open is Cut, then Copy, then past Rename, which needs one item.
-    test.cx.simulate_keystrokes("down up right right enter");
+    // Up from Open is Cut, then Copy and Rename.
+    test.cx.simulate_keystrokes("down up right right right enter");
     assert!(matches!(test.asked.borrow()[..], [Command::Action(ActionId::Delete)]));
 }
 

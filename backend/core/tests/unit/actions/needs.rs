@@ -16,7 +16,7 @@ fn a_blocked_action_says_the_first_reason() {
         }
     }
     assert_eq!(reasons, ["not_split", "not_a_folder", "nothing_selected", "not_in_folder"]);
-    assert_eq!(ActionId::Rename.action().blocked_by(&now), Some(Needs::OneItem));
+    assert_eq!(ActionId::Rename.action().blocked_by(&now), None);
     assert_eq!(ActionId::NewTab.action().blocked_by(&Situation::default()), None);
 }
 

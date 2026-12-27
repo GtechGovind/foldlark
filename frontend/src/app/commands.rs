@@ -47,6 +47,8 @@ pub enum Command {
     Unpin(ItemPath),
     /// The right-click menu for what is selected in the active pane.
     ShowMenu(Point<Pixels>),
+    /// Takes the page of `tools` away that lies over the open folder.
+    CloseTool,
     /// Opens the settings file in a text editor.
     EditSettingsFile,
     /// Ends the app, also the part that stays ready without a window.

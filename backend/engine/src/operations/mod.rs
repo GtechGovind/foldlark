@@ -15,6 +15,7 @@ mod kill_tests;
 #[path = "../../tests/unit/operations/log.rs"]
 mod log_tests;
 mod look;
+mod new_names;
 mod rename_many;
 mod settle;
 #[cfg(test)]
@@ -64,6 +65,7 @@ use backend_system::operations::has_recycle_bin;
 
 use crate::{Cancel, Running, Shared};
 pub use again::{delete_for_good, retry};
+pub use new_names::{NewLine, NewNames, NewNamesEvent, RenameList, ToRename};
 pub use rename_many::NAMES_CLASH;
 use settle::Settled;
 use talk::Talk;

@@ -57,6 +57,7 @@ impl MainWindow {
             Command::Pin(item) => self.pin(&item, window, cx),
             Command::Unpin(item) => self.unpin(&item, window, cx),
             Command::ShowMenu(position) => self.show_menu(position, window, cx),
+            Command::CloseTool => self.close_tool(window, cx),
             Command::EditSettingsFile => self.edit_settings(window, cx),
             Command::QuitFully => transfers::quit(window, cx),
             Command::Tell(key) => self.tell(key, window, cx),
@@ -68,15 +69,22 @@ impl MainWindow {
         let action = id.action();
         let ask_clipboard = action.needs.contains(&Needs::Clipboard);
         if let Some(needs) = action.blocked_by(&self.situation(ask_clipboard, cx)) {
-            use Needs::{Back, Forward, OneItem, Selection, Up};
-            if !matches!(needs, Selection | OneItem | Back | Forward | Up) {
+            use Needs::{Back, Forward, Selection, Up};
+            if !matches!(needs, Selection | Back | Forward | Up) {
                 self.tell(blocked(needs), window, cx);
             }
             return;
         }
         let job = Job::start(events::ACTION_RUN);
-        if self.window_action(id, window, cx)
-            || self.file_action(id, window, cx)
+        if self.window_action(id, window, cx) {
+            return job.done(None);
+        }
+        // The files lie under the page, so nothing may happen to them unseen.
+        if self.tool().is_some() {
+            self.tell("tools.busy", window, cx);
+            return job.failed("tool_open");
+        }
+        if self.file_action(id, window, cx)
             || self.folder_action(id, window, cx)
             || self.active_pane().is_none_or(|pane| pane.shown_folder().is_none())
         {
@@ -176,6 +184,7 @@ impl MainWindow {
             (EmptyRecycleBin, _) => self.work(FileWork::EmptyRecycleBin, window, cx),
             (Undo, _) => self.work(FileWork::Undo, window, cx),
             (Redo, _) => self.work(FileWork::Redo, window, cx),
+            (Rename, Some(_)) if self.situation(false, cx).selected > 1 => self.show_batch_rename(window, cx),
             (CopyToOtherPane | MoveToOtherPane, _) => self.send_across(id == MoveToOtherPane, window, cx),
             _ => return false,
         }

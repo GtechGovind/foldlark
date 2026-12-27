@@ -2,12 +2,23 @@
 
 use backend_core::items::{Item, ItemPath, SortOrder};
 
+use backend_engine::operations::ToRename;
+
 use super::{FolderView, draw::states::State};
 
 impl FolderView {
     /// Full paths of the selected items, in the order shown.
     pub fn selected(&self) -> Vec<ItemPath> {
         self.selection.selected(&self.rows.visible).filter_map(|item| self.path(item)).collect()
+    }
+
+    /// The selected items for a batch rename, in the order shown. Numbers follow that order.
+    pub fn to_rename(&self) -> Vec<ToRename> {
+        let item = |at: usize| {
+            let item = &self.rows.items[at];
+            Some(ToRename { path: self.path(at)?, kind: item.kind, changed: item.modified })
+        };
+        self.selection.selected(&self.rows.visible).filter_map(item).collect()
     }
 
     /// What the buttons above the files show as chosen.

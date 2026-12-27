@@ -10,7 +10,7 @@ use serde_json::{Map, Value};
 
 pub use file::{SettingsError, SettingsFile};
 
-use crate::items::SortBy;
+use crate::{items::SortBy, operations::rename_rules::RenamePreset};
 
 /// Everything the user can set. A missing field means its default.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
@@ -91,6 +91,8 @@ pub struct Settings {
     /// Off means that Delete removes for good. The app still asks first then.
     pub use_recycle_bin: bool,
     pub same_name: SameName,
+    /// Steps of a batch rename to use again.
+    pub rename_presets: Vec<RenamePreset>,
 
     /// The text of files in the preview, in pixels.
     pub code_text_size: u16,
@@ -163,6 +165,7 @@ impl Default for Settings {
             ask_before_delete: false,
             use_recycle_bin: true,
             same_name: SameName::default(),
+            rename_presets: Vec::new(),
             code_text_size: 14,
             search_in: SearchIn::default(),
             search_apps: true,

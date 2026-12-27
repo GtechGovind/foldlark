@@ -101,7 +101,6 @@
   "window.not_listed.unreachable": "This place cannot be reached right now.",
   "window.not_listed.failed": "The folders could not be listed. Try again.",
   "window.blocked.nothing_selected": "Select something first.",
-  "window.blocked.not_one_selected": "Select one item first.",
   "window.blocked.not_in_folder": "Open a folder first.",
   "window.blocked.not_in_recycle_bin": "This works only in the Recycle Bin.",
   "window.blocked.nothing_to_paste": "Copy or cut a file first.",

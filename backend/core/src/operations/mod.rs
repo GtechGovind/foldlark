@@ -12,6 +12,7 @@ mod journal_tests;
 pub mod names;
 mod paths;
 pub mod rename_many;
+pub mod rename_rules;
 mod rows;
 #[cfg(test)]
 #[path = "../../tests/unit/operations.rs"]

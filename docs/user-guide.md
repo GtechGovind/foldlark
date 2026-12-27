@@ -144,7 +144,7 @@ Everything here can also be reached from the right-click menu and from the searc
 | Cut, copy, paste | Ctrl+X, Ctrl+C, Ctrl+V |
 | Copy the path as text | Ctrl+Shift+C |
 | Copy only the name, or the path in quotation marks, as a relative, network or Linux path or as a web address | **Copy as** in the right-click menu |
-| Rename | F2 |
+| Rename one item or many | F2 |
 | New folder | Ctrl+Shift+N |
 | New file | **New** in the head, or the right-click menu |
 | Delete to the Recycle Bin | Delete |
@@ -157,14 +157,19 @@ Everything here can also be reached from the right-click menu and from the searc
 saves and renames the next item, Shift+Tab the one before. A name that Windows does not allow is explained below the
 box.
 
+With several items selected, F2 opens a page that renames them all. Add steps at the left: replace text or a regular
+expression, add text, numbers, dates or details of a photo, and change capitals. The new names show at the right while
+you type. A name that is taken or not allowed is marked, and nothing starts until all names work. Files may also swap
+names. **Saved steps** keeps a set of steps for the next time. One undo brings all old names back.
+
 **Cut and copy** use the Windows clipboard, so files can be pasted into other programs and from them. Cut files look
 paler until they are pasted.
 
 **Drag and drop.** Hold files still over a folder, a tab or a part of the path to open it. If they leave the window
-without being dropped, it goes back. Drag files onto a folder in the list, into the other side, or into another program. Within one
-drive a drag moves, and to another drive it copies. Hold Ctrl to copy or Shift to move. A label at the pointer says
-what will happen. Files dragged in from another program are copied unless you hold Shift. Drag with the right button
-to get a menu when you let go.
+without being dropped, it goes back. Drag files onto a folder in the list, into the other side, or into another
+program. Within one drive a drag moves, and to another drive it copies. Hold Ctrl to copy or Shift to move. A label at
+the pointer says what will happen. Files dragged in from another program are copied unless you hold Shift. Drag with
+the right button to get a menu when you let go.
 
 **Open with.** The right-click menu of a file lists the apps that can open it, and **Another app** opens the chooser
 of Windows. The menu also has what Windows offers for the file type: Edit, Print, Play, Set as desktop background.

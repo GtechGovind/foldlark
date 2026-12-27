@@ -313,7 +313,7 @@ fn commands_run_or_say_why_not(cx: &mut TestAppContext) {
     test.type_and_wait(t(ActionId::Rename.action().name));
     test.cx.simulate_keystrokes("enter");
     test.cx.run_until_parked();
-    assert_eq!(test.read(|this| this.message), Some("search.blocked.not_one_selected"));
+    assert_eq!(test.read(|this| this.message), Some("search.blocked.nothing_selected"));
     assert!(test.read(Palette::is_open) && test.asked.borrow().is_empty());
 
     test.cx.simulate_keystrokes("ctrl-a");

@@ -40,6 +40,7 @@ use crate::{
 use conflict::Asked;
 use history::HistoryList;
 pub use keep::{is_working, quit, window_closed};
+pub use words::error as problem_text;
 use work::Work;
 
 /// Work that ends sooner is not shown, because it would only flash.
@@ -75,6 +76,8 @@ pub struct Ended {
     /// The new file or folder.
     pub made: Option<ItemPath>,
     pub all_done: bool,
+    /// Why the whole job ended early or never began.
+    pub problem: Option<&'static str>,
 }
 
 impl EventEmitter<Ended> for Transfers {}
@@ -223,7 +226,7 @@ impl Transfers {
             && summary.skipped == 0
             && summary.problem.is_none()
             && !summary.cancelled;
-        let ended = Ended { task: work.task.clone(), made: summary.made.clone(), all_done };
+        let ended = Ended { task: work.task.clone(), made: summary.made.clone(), all_done, problem: summary.problem };
         work.job = None;
         // Trying again later must not take back something newer.
         if let (Task::Undo(id) | Task::Redo(id), Some(reversed)) = (&mut work.task, summary.reversed) {

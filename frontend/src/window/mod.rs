@@ -19,7 +19,7 @@ mod stack;
 mod tabs;
 #[cfg(test)]
 #[path = "../../tests/unit/window.rs"]
-mod tests;
+pub(crate) mod tests;
 #[cfg(test)]
 #[path = "../../tests/unit/window/moves.rs"]
 mod tests_moves;
@@ -29,6 +29,7 @@ mod tests_places;
 #[cfg(test)]
 #[path = "../../tests/unit/window/start.rs"]
 mod tests_start;
+mod tool;
 mod words;
 
 use std::{collections::HashMap, rc::Rc};
@@ -96,6 +97,7 @@ pub struct MainWindow {
     details: details::Details,
     /// Opens what files are held over.
     spring: spring::Spring,
+    tool: Option<tool::Tool>,
     _remembered: [Subscription; 2],
     _subscriptions: Vec<Subscription>,
 }
@@ -156,6 +158,7 @@ impl MainWindow {
             transfers,
             details: details::Details::default(),
             spring: spring::Spring::default(),
+            tool: None,
             preview,
             run,
         };
@@ -196,6 +199,7 @@ impl MainWindow {
                 }
             }
             Task::Rename { item, name } if ended.all_done => self.select_here(&item.with_file_name(name), false, cx),
+            Task::RenameMany(_) => self.renamed_many(ended, window, cx),
             // Pasting files again that were cut and have moved would only fail.
             Task::Move { items, .. } if ended.all_done => {
                 if let Ok(clearing) = Backend::engine(cx).shell.clear_cut_files(items.clone()) {
@@ -275,6 +279,7 @@ impl Render for MainWindow {
                 app::after_first_frame(cx);
             });
         }
+        self.drop_old_tool();
         let layout = Layout::of(window, cx);
         let front = self.front(f32::from(layout.sheets.size.width), window, cx);
         let stack = self.stack(&layout, front, window, cx);

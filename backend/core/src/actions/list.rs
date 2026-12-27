@@ -127,7 +127,7 @@ actions! {
     CopyPathLinux     "action.copy_path_linux"     Files None, [Selection];
     CopyPathWeb       "action.copy_path_web"       Files None, [Selection];
     Paste             "action.paste"               Files ctrl("v"), [Clipboard, Folder];
-    Rename            "action.rename"              Files key("f2"), [OneItem, Folder];
+    Rename            "action.rename"              Files key("f2"), [Selection, Folder];
     Delete            "action.delete"              Files key("delete"), [Selection, Folder];
     DeleteForever     "action.delete_forever"      Files shift("delete"), [Selection];
     ShowProperties    "action.show_properties"     Files alt("enter"), [Folder];

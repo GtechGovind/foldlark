@@ -136,7 +136,6 @@ impl Row {
 fn reason(need: Needs) -> &'static str {
     match need {
         Needs::Selection => "menus.why.nothing_selected",
-        Needs::OneItem => "menus.why.not_one_selected",
         Needs::Folder => "menus.why.not_in_folder",
         Needs::Clipboard => "menus.why.nothing_to_paste",
         Needs::OtherPane | Needs::OtherFolder => "menus.why.other_pane",

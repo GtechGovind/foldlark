@@ -135,7 +135,7 @@ fn blocked_rows_say_why() {
     let can_paste = Situation { can_paste: true, ..folder_with(0) };
     assert_eq!(find(&rows(&[], &folder, &can_paste, None), "menus.paste").blocked, None);
     let two = rows(&[r"C:\a\b".into(), r"C:\a\c".into()], &folder, &folder_with(2), None);
-    assert_eq!(find(&two, "menus.rename").blocked, Some("menus.why.not_one_selected"));
+    assert_eq!(find(&two, "menus.rename").blocked, None);
 }
 
 #[test]

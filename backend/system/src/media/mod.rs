@@ -21,7 +21,7 @@ mod thumbnails;
 pub use cache::ThumbnailCache;
 pub(crate) use com::use_com;
 pub use error::MediaError;
-pub use facts::{PictureFacts, picture_facts};
+pub use facts::{PictureFacts, photo_facts, picture_facts};
 pub use file::PreviewFile;
 pub(crate) use icons::prepare_icons;
 pub use icons::{IconOf, load_icon};

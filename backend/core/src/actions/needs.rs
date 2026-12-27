@@ -5,8 +5,6 @@
 pub enum Needs {
     /// At least one selected item.
     Selection,
-    /// Exactly one selected item.
-    OneItem,
     /// A real folder on screen, not Home or the Recycle Bin.
     Folder,
     RecycleBin,
@@ -44,7 +42,6 @@ impl Needs {
     pub fn is_met(self, now: &Situation) -> bool {
         match self {
             Self::Selection => now.selected > 0,
-            Self::OneItem => now.selected == 1,
             Self::Folder => now.in_folder,
             Self::RecycleBin => now.in_recycle_bin,
             Self::Clipboard => now.can_paste,
@@ -62,7 +59,6 @@ impl Needs {
     pub fn code(&self) -> &'static str {
         match self {
             Self::Selection => "nothing_selected",
-            Self::OneItem => "not_one_selected",
             Self::Folder => "not_in_folder",
             Self::RecycleBin => "not_in_recycle_bin",
             Self::Clipboard => "nothing_to_paste",
