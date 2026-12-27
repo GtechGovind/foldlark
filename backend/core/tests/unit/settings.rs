@@ -1,0 +1,125 @@
+use super::*;
+use crate::store::tests::{TempFolder, helper_folder, run_and_kill, set_read_only};
+use std::{fs, time::Duration};
+
+fn names(folder: &TempFolder) -> Vec<String> {
+    let mut names: Vec<_> =
+        fs::read_dir(&folder.0).unwrap().map(|entry| entry.unwrap().file_name().into_string().unwrap()).collect();
+    names.sort();
+    names
+}
+
+#[test]
+fn a_missing_file_gives_defaults_and_a_change_makes_it_readable() {
+    let folder = TempFolder::new();
+    let path = folder.0.join("inside").join("settings.json");
+    let (mut file, problem) = SettingsFile::open(&path);
+    assert_eq!((file.settings(), problem), (&Settings::default(), None));
+    file.change(|settings| settings.theme = Theme::Dark).unwrap();
+    let text = fs::read_to_string(&path).unwrap();
+    assert!(
+        text.starts_with("{\n  \"theme\": \"dark\",\n  \"show_hidden\": false,\n") && text.ends_with("\n}\n"),
+        "{text}"
+    );
+    assert_eq!(SettingsFile::open(&path).0.settings().theme, Theme::Dark);
+}
+
+#[test]
+fn an_edit_by_hand_is_taken_over_and_never_lost() {
+    let folder = TempFolder::new();
+    let path = folder.0.join("settings.json");
+    let (mut file, _) = SettingsFile::open(&path);
+    file.change(|settings| settings.theme = Theme::Dark).unwrap();
+    assert_eq!(file.reload(), Ok(false), "our own save is not an edit");
+
+    fs::write(&path, "\u{FEFF}{ \"show_hidden\": true, \"theme\": \"light\" }").unwrap();
+    assert_eq!(file.reload(), Ok(true));
+    assert_eq!((file.settings().theme, file.settings().show_hidden), (Theme::Light, true));
+
+    // Edited again, and the app saves before it has noticed.
+    fs::write(&path, "{ \"show_hidden\": false, \"theme\": \"light\" }").unwrap();
+    file.change(|settings| settings.theme = Theme::Dark).unwrap();
+    let (file, _) = SettingsFile::open(&path);
+    assert_eq!((file.settings().theme, file.settings().show_hidden), (Theme::Dark, false));
+}
+
+#[test]
+fn unknown_fields_are_kept() {
+    let folder = TempFolder::new();
+    let path = folder.0.join("settings.json");
+    fs::write(&path, r#"{ "from_the_future": { "a": [1, 2.5] }, "show_hidden": true }"#).unwrap();
+    let (mut file, problem) = SettingsFile::open(&path);
+    assert_eq!(problem, None);
+    file.change(|settings| settings.theme = Theme::Light).unwrap();
+    let saved: Value = serde_json::from_slice(&fs::read(&path).unwrap()).unwrap();
+    assert_eq!(saved["from_the_future"]["a"], serde_json::json!([1, 2.5]));
+    assert_eq!(saved["show_hidden"], true);
+}
+
+#[test]
+fn a_broken_file_is_kept_as_a_copy_and_reported() {
+    let folder = TempFolder::new();
+    let path = folder.0.join("settings.json");
+    for broken in ["{ \"theme\": ", "", "{ \"theme\": \"no such theme\" }"] {
+        fs::write(&path, broken).unwrap();
+        let (file, problem) = SettingsFile::open(&path);
+        assert_eq!((file.settings(), problem), (&Settings::default(), Some(SettingsError::Broken)));
+    }
+    assert_eq!(names(&folder), ["settings.json.broken-1", "settings.json.broken-2", "settings.json.broken-3"]);
+    assert_eq!(fs::read_to_string(folder.0.join("settings.json.broken-1")).unwrap(), "{ \"theme\": ");
+}
+
+#[test]
+fn a_broken_edit_while_running_keeps_the_settings_in_use() {
+    let folder = TempFolder::new();
+    let path = folder.0.join("settings.json");
+    let (mut file, _) = SettingsFile::open(&path);
+    file.change(|settings| settings.theme = Theme::Dark).unwrap();
+    fs::write(&path, "{ oops").unwrap();
+    assert_eq!(file.reload(), Err(SettingsError::Broken));
+    assert_eq!(file.settings().theme, Theme::Dark);
+    let result = file.change(|settings| settings.show_hidden = true);
+    assert_eq!(result, Err(SettingsError::Broken), "the user hears that the edit was put aside");
+    assert_eq!(names(&folder), ["settings.json", "settings.json.broken-1"]);
+    let (file, _) = SettingsFile::open(&path);
+    assert_eq!((file.settings().theme, file.settings().show_hidden), (Theme::Dark, true));
+}
+
+#[test]
+fn a_file_that_cannot_be_written_keeps_the_change_in_memory() {
+    let folder = TempFolder::new();
+    let path = folder.0.join("settings.json");
+    let (mut file, _) = SettingsFile::open(&path);
+    file.change(|_| {}).unwrap();
+    set_read_only(&path, true);
+    let result = file.change(|settings| settings.theme = Theme::Dark);
+    set_read_only(&path, false);
+    assert_eq!(result, Err(SettingsError::ReadOnly));
+    assert_eq!(file.settings().theme, Theme::Dark);
+    assert_eq!(file.reload(), Ok(false), "the old file must not undo the change");
+    file.change(|_| {}).unwrap();
+    assert_eq!(SettingsFile::open(&path).0.settings().theme, Theme::Dark);
+}
+
+#[test]
+fn a_kill_while_saving_leaves_the_old_or_the_new_file() {
+    let folder = TempFolder::new();
+    for round in 0..5 {
+        run_and_kill("settings::tests::helper_saves_all_the_time", &folder.0, Duration::from_millis(20 + round * 13));
+        let (file, problem) = SettingsFile::open(&folder.0.join("settings.json"));
+        assert_eq!(problem, None);
+        assert_eq!(file.settings().other["filler"].as_str().unwrap().len(), 100_000);
+    }
+}
+
+#[test]
+#[ignore = "started by the test above"]
+fn helper_saves_all_the_time() {
+    let Some(folder) = helper_folder() else { return };
+    let (mut file, _) = SettingsFile::open(&folder.join("settings.json"));
+    for letter in ["a", "b"].into_iter().cycle() {
+        file.change(|settings| drop(settings.other.insert("filler".into(), letter.repeat(100_000).into()))).unwrap();
+        // The parent only waits for this file to exist.
+        fs::write(folder.join("ready"), "").unwrap();
+    }
+}

@@ -1,0 +1,144 @@
+//! Thumbnails, icons and previews.
+
+mod pictures;
+mod preview;
+#[cfg(test)]
+#[path = "../../tests/unit/media/samples.rs"]
+mod samples;
+mod text;
+
+use std::{
+    io,
+    path::{Path, PathBuf},
+    sync::{Arc, OnceLock},
+    time::SystemTime,
+};
+
+use backend_system::media::{Pixels, ThumbnailCache};
+
+use crate::{Running, Shared};
+use pictures::Slots;
+
+pub use preview::Preview;
+pub use text::{OpenText, Row, Rows, RowsWanted};
+
+/// Longest side of the saved small pictures. Lists that ask for this size share them with the preview.
+pub const THUMBNAIL_EDGE: u32 = 256;
+/// Saved small pictures together. The oldest are removed first.
+const SAVED_LIMIT: u64 = 256 << 20;
+/// Pictures made at once, for all lists together.
+const PICTURE_WORKERS: usize = 3;
+/// Icons have their own, so they never wait behind large photos.
+const ICON_WORKERS: usize = 2;
+
+/// What Windows can show as a picture. RAW, HEIC and AVIF need the matching Windows extension.
+const PICTURE_ENDINGS: [&str; 41] = [
+    "jpg", "jpeg", "jfif", "png", "gif", "bmp", "dib", "tif", "tiff", "webp", "heic", "heif", "avif", "ico", "jxr",
+    "3fr", "arw", "bay", "cr2", "cr3", "crw", "dcr", "dng", "erf", "iiq", "k25", "kdc", "mef", "mos", "mrw", "nef",
+    "nrw", "orf", "pef", "raf", "raw", "rw2", "rwl", "sr2", "srw", "x3f",
+];
+
+/// Pixels to draw: 4 bytes each, blue, green, red, alpha, as GPUI wants them.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Picture {
+    pub width: u32,
+    pub height: u32,
+    pub pixels: Vec<u8>,
+}
+
+impl From<Pixels> for Picture {
+    fn from(from: Pixels) -> Self {
+        let mut pixels = from.rgba;
+        for pixel in pixels.as_chunks_mut::<4>().0 {
+            pixel.swap(0, 2);
+        }
+        Self { width: from.width, height: from.height, pixels }
+    }
+}
+
+/// A file whose picture is wanted. Size and date find the saved copy again.
+#[derive(Clone, Debug)]
+pub struct Wanted {
+    /// Given back with the answer, such as the item's position.
+    pub id: usize,
+    pub path: PathBuf,
+    pub size: u64,
+    pub modified: Option<SystemTime>,
+}
+
+/// Pictures and file contents.
+#[derive(Clone)]
+pub struct Media(Arc<Parts>);
+
+struct Parts {
+    shared: Shared,
+    saved: OnceLock<ThumbnailCache>,
+    picture_slots: Slots,
+    icon_slots: Slots,
+}
+
+impl Media {
+    pub(crate) fn new(shared: &Shared) -> Self {
+        Self(Arc::new(Parts {
+            shared: shared.clone(),
+            saved: OnceLock::new(),
+            picture_slots: Slots::new(PICTURE_WORKERS),
+            icon_slots: Slots::new(ICON_WORKERS),
+        }))
+    }
+
+    /// Thumbnails that fit `edge` pixels, about in the order asked for. Files without one are left out.
+    ///
+    /// Drop the job when the items scroll away.
+    pub fn thumbnails(&self, wanted: Vec<Wanted>, edge: u32) -> io::Result<Running<(usize, Picture)>> {
+        let parts = self.0.clone();
+        Running::start("thumbnails", move |events, cancel| {
+            pictures::thumbnails(&parts, wanted, edge, events, cancel);
+        })
+    }
+
+    /// The Windows icon of each path, fitting `edge` pixels.
+    pub fn icons(&self, wanted: Vec<(usize, PathBuf)>, edge: u32) -> io::Result<Running<(usize, Picture)>> {
+        let parts = self.0.clone();
+        Running::start("icons", move |events, cancel| {
+            pictures::icons(&parts.icon_slots, &wanted, edge, events, cancel);
+        })
+    }
+
+    /// Opens a file for preview: pictures fit `edge` pixels, and text is cut into rows of `columns` letters.
+    pub fn preview(&self, path: PathBuf, edge: u32, columns: usize) -> io::Result<Running<Preview>> {
+        let parts = self.0.clone();
+        Running::start("preview", move |events, cancel| preview::open(&parts, &path, edge, columns, events, cancel))
+    }
+
+    /// A picture again with more pixels, for zooming in. An error is a short fixed reason.
+    pub fn picture(&self, path: PathBuf, edge: u32) -> io::Result<Running<Result<Picture, &'static str>>> {
+        Running::start("preview picture", move |events, cancel| {
+            let result = backend_system::media::load_picture(&path, edge, &|| cancel.is_stopped());
+            events.send(result.map(Picture::from).map_err(|error| error.code()));
+        })
+    }
+
+    /// The rows of a text around one place. Reads only that part. An error is a short fixed reason.
+    pub fn rows(&self, text: OpenText, wanted: RowsWanted) -> io::Result<Running<Result<Rows, &'static str>>> {
+        Running::start("preview text", move |events, cancel| {
+            events.send(text.rows(&wanted, cancel).map_err(|error| error.code()));
+        })
+    }
+}
+
+impl Parts {
+    /// Opened by the first worker that needs it, because it looks through the folder.
+    fn saved(&self) -> io::Result<&ThumbnailCache> {
+        if let Some(saved) = self.saved.get() {
+            return Ok(saved);
+        }
+        let opened = ThumbnailCache::open(&self.shared.data.join("thumbnails"), SAVED_LIMIT)?;
+        Ok(self.saved.get_or_init(|| opened))
+    }
+}
+
+/// Whether the name says that this is a picture that may have a thumbnail.
+pub fn is_picture(path: &Path) -> bool {
+    path.extension().is_some_and(|ending| PICTURE_ENDINGS.iter().any(|known| ending.eq_ignore_ascii_case(known)))
+}

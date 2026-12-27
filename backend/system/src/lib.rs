@@ -3,6 +3,7 @@
 pub mod apps;
 pub mod drives;
 pub mod folders;
+pub mod input;
 pub mod media;
 pub mod operations;
 pub mod shell;

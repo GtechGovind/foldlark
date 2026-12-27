@@ -1,4 +1,29 @@
 //! What a file or folder is, before anything is drawn.
+//!
+//! A folder on screen is three plain lists that point at each other by number:
+//! `items` as they arrived, `sorted` (every item, in order) and `visible` (what the
+//! filter leaves of `sorted`). Both row lists hold positions in `items`, so sorting
+//! and filtering never move an item, and the selection stays on the same files.
+
+mod filter;
+mod groups;
+mod jump;
+mod names;
+mod removal;
+mod saved;
+mod selection;
+mod sort;
+#[cfg(test)]
+#[path = "../../tests/unit/items/speed.rs"]
+mod speed;
+
+pub use filter::{Filter, FilterError, Filtered, Show};
+pub use groups::{Age, Group, Today, calendar, day_of, group_items, groups};
+pub use jump::Jump;
+pub use removal::{move_rows, remove_items};
+pub use saved::SavedSelection;
+pub use selection::Selection;
+pub use sort::{SortBy, SortOrder, sort_items};
 
 use std::{path::PathBuf, time::SystemTime};
 

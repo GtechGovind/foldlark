@@ -1,0 +1,166 @@
+//! Opens files with other apps, and the clipboard and drag and drop of files.
+//!
+//! An error code that arrives from a job is ready for the language file. When the user says no
+//! to a question from Windows, that is not an error and nothing arrives.
+
+use std::{io, path::PathBuf, sync::mpsc, thread, time::Duration};
+
+use backend_core::logs::{Job, events};
+use backend_system::{
+    apps::downloads_folder,
+    input,
+    shell::{self, ShellError},
+};
+
+pub use backend_system::{
+    input::Dragged,
+    shell::{App, Verb},
+};
+
+use crate::{Cancel, Events, Running};
+
+/// An app that copied files may answer a paste slowly. The window waits no longer than this.
+const CLIPBOARD_LIMIT: Duration = Duration::from_millis(100);
+
+/// Windows features around files.
+#[derive(Clone, Copy)]
+pub struct Shell;
+
+/// What Windows can do with one file or folder. The quick part comes first.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum Offer {
+    Kind {
+        folder: bool,
+        verbs: Vec<Verb>,
+    },
+    /// The apps for "Open with", best first. Only for files, and empty when there is none.
+    Apps(Vec<App>),
+}
+
+impl Shell {
+    /// Opens files with their default apps. Sends an error code for each one that failed.
+    ///
+    /// Without a default app, Windows shows its own chooser. Dropping the job skips the files
+    /// that were not opened yet.
+    pub fn open(&self, files: Vec<PathBuf>) -> io::Result<Running<&'static str>> {
+        Running::start("open", move |events, cancel| {
+            for file in files {
+                if cancel.is_stopped() {
+                    return;
+                }
+                tell(events, shell::open(&file));
+            }
+        })
+    }
+
+    /// Opens a file of ours, such as the settings, in the user's text editor.
+    pub fn open_as_text(&self, file: PathBuf) -> io::Result<Running<&'static str>> {
+        once("open-text", move || shell::open_as_text(&file))
+    }
+
+    /// Finds out what the right-click menu can offer for `file`.
+    pub fn offers(&self, file: PathBuf) -> io::Result<Running<Offer>> {
+        Running::start("offers", move |events, cancel| {
+            let folder = file.is_dir();
+            let heard = events.send(Offer::Kind { folder, verbs: shell::offered_verbs(&file) });
+            if heard && !folder && !cancel.is_stopped() {
+                // No list only means that the menu shows Windows' own chooser alone.
+                events.send(Offer::Apps(shell::apps_for(&file).unwrap_or_default()));
+            }
+        })
+    }
+
+    /// Opens `file` with an app from [`Self::offers`]. Sends an error code when it failed.
+    pub fn open_with(&self, file: PathBuf, app: App) -> io::Result<Running<&'static str>> {
+        once("open-with", move || shell::open_with(&file, &app.id))
+    }
+
+    /// Shows Windows' own app chooser, where the user can also set the default app.
+    pub fn choose_app(&self, file: PathBuf) -> io::Result<Running<&'static str>> {
+        once("choose-app", move || {
+            // For a missing file Windows would ask for an app all the same.
+            if let Err(error) = file.symlink_metadata() {
+                let reason = ShellError::from(error);
+                Job::start(events::FILE_OPEN).failed(reason.code());
+                return Err(reason);
+            }
+            shell::choose_app(&file)
+        })
+    }
+
+    /// Runs a verb from [`Self::offers`], such as Print. Sends an error code when it failed.
+    pub fn run_verb(&self, file: PathBuf, verb: Verb) -> io::Result<Running<&'static str>> {
+        once("verb", move || shell::run_verb(&file, verb))
+    }
+
+    /// Opens a folder in File Explorer, or shows a file selected in its folder.
+    ///
+    /// `place` can also be a Windows name such as `shell:ControlPanelFolder`.
+    pub fn show_in_explorer(&self, place: PathBuf) -> io::Result<Running<&'static str>> {
+        once("explorer", move || shell::open_in_file_explorer(place.as_os_str()))
+    }
+
+    /// Opens a terminal in `folder`. As administrator, Windows asks the user first.
+    pub fn open_terminal(&self, folder: PathBuf, as_admin: bool) -> io::Result<Running<&'static str>> {
+        once("terminal", move || shell::open_terminal(&folder, as_admin))
+    }
+
+    /// The user's Downloads folder, also when they moved it to another drive.
+    pub fn downloads(&self) -> Option<PathBuf> {
+        downloads_folder()
+    }
+
+    /// Puts files on the Windows clipboard, so other apps can paste them too.
+    pub fn put_on_clipboard(&self, files: &[PathBuf], cut: bool) -> Result<(), &'static str> {
+        input::put_on_clipboard(files, cut).map_err(|reason| reason.code())
+    }
+
+    /// Files on the clipboard, and whether they were cut.
+    pub fn from_clipboard(&self) -> Option<(Vec<PathBuf>, bool)> {
+        let (sender, files) = mpsc::channel();
+        let read = move || {
+            // When it took too long, nobody waits for the answer any more.
+            let _ = sender.send(input::files_on_clipboard());
+        };
+        thread::Builder::new().name("clipboard".into()).spawn(read).ok()?;
+        files.recv_timeout(CLIPBOARD_LIMIT).ok()?
+    }
+
+    /// Whether there are files to paste. Quick enough to ask before every menu.
+    pub fn can_paste(&self) -> bool {
+        input::has_files_on_clipboard()
+    }
+
+    /// Takes cut files off the clipboard once they were moved, so they cannot be pasted twice.
+    pub fn clear_cut_files(&self, moved: Vec<PathBuf>) -> io::Result<Running<()>> {
+        Running::start("clipboard", move |_, _| input::clear_cut_files(&moved))
+    }
+
+    /// Drags files out of our window until the user lets go. Windows needs this on the window's thread.
+    ///
+    /// The window keeps getting events meanwhile, so call it from `cx.spawn` and outside of any
+    /// `update`. Called inside one, the next event would find the app already in use.
+    pub fn drag(&self, files: &[PathBuf]) -> Dragged {
+        input::drag_out(files)
+    }
+}
+
+/// A job of one step that cannot be stopped halfway.
+fn once(
+    name: &str,
+    work: impl FnOnce() -> Result<(), ShellError> + Send + 'static,
+) -> io::Result<Running<&'static str>> {
+    Running::start(name, move |events: &Events<_>, _: &Cancel| tell(events, work()))
+}
+
+fn tell(events: &Events<&'static str>, result: Result<(), ShellError>) {
+    if let Err(reason) = result
+        && reason != ShellError::Cancelled
+    {
+        events.send(reason.code());
+    }
+}
+
+#[cfg(test)]
+#[path = "../tests/unit/shell.rs"]
+mod tests;

@@ -1,1 +1,19 @@
-//! Lists and watches folders, and handles special places and long paths.
+//! Lists and watches folders, and handles long and odd paths.
+//!
+//! Only the folder asked for is read. Links inside it are rows like any other and are never followed.
+
+mod error;
+mod joined;
+mod list;
+mod listener;
+mod path;
+mod records;
+#[cfg(test)]
+#[path = "../../tests/unit/folders/test_folder.rs"]
+pub(crate) mod test_folder;
+mod watch;
+
+pub use error::FolderError;
+pub use list::list_folder;
+pub use path::long_path;
+pub use watch::{Change, FolderWatch, Update};

@@ -1,0 +1,354 @@
+//! The index follows real changes and ends up equal to the disk.
+#![allow(clippy::unwrap_used, clippy::panic, reason = "a test may stop at the first surprise")]
+
+use std::{
+    collections::BTreeMap,
+    fs,
+    path::{Path, PathBuf},
+    time::{Duration, Instant, SystemTime},
+};
+
+use backend_core::{items::ItemKind, logs, search::Words};
+use backend_index::{Index, Scope};
+
+/// Part of every name in these tests, so that one search lists everything.
+const MARK: &str = "zq";
+
+struct TestFolder(PathBuf);
+
+impl TestFolder {
+    /// Has a folder "disk" to index and room for the saved names next to it.
+    fn new(name: &str) -> Self {
+        let folder = std::env::temp_dir().join(format!("index-{name}-{}", std::process::id()));
+        fs::create_dir_all(folder.join("disk")).unwrap();
+        Self(folder)
+    }
+
+    fn disk(&self) -> PathBuf {
+        self.0.join("disk")
+    }
+
+    fn index(&self) -> Index {
+        let index = Index::new(&self.0.join("saved")).unwrap();
+        index.add_drive(&self.disk()).unwrap();
+        index
+    }
+}
+
+impl Drop for TestFolder {
+    fn drop(&mut self) {
+        let _ = fs::remove_dir_all(&self.0);
+    }
+}
+
+type All = BTreeMap<PathBuf, (ItemKind, u64, u64)>;
+
+fn seconds(time: Option<SystemTime>) -> u64 {
+    time.unwrap().duration_since(SystemTime::UNIX_EPOCH).unwrap().as_secs()
+}
+
+/// What the disk has, read with the standard library and not with our own code.
+fn on_disk(folder: &Path, all: &mut All) {
+    for entry in fs::read_dir(folder).unwrap() {
+        let entry = entry.unwrap();
+        let data = entry.metadata().unwrap();
+        let (kind, size) = if data.is_dir() { (ItemKind::Folder, 0) } else { (ItemKind::File, data.len()) };
+        all.insert(entry.path(), (kind, size, seconds(data.modified().ok())));
+        if data.is_dir() {
+            on_disk(&entry.path(), all);
+        }
+    }
+}
+
+fn in_index(index: &Index) -> All {
+    let words = Words::parse(MARK).unwrap();
+    let results = index.search(&words, &Scope::Everywhere, usize::MAX, &|| false).unwrap();
+    assert_eq!(results.found.len(), results.total);
+    let facts =
+        |found: backend_index::Found| (found.path, (found.item.kind, found.item.size, seconds(found.item.modified)));
+    results.found.into_iter().map(facts).collect()
+}
+
+fn wait_until(limit: Duration, right: impl Fn() -> bool) -> Duration {
+    let started = Instant::now();
+    while !right() {
+        assert!(started.elapsed() < limit, "not right after {limit:?}");
+        std::thread::sleep(Duration::from_millis(20));
+    }
+    started.elapsed()
+}
+
+fn wait_until_equal(index: &Index, disk: &Path) {
+    let started = Instant::now();
+    loop {
+        let mut wanted = All::new();
+        on_disk(disk, &mut wanted);
+        let known = in_index(index);
+        if known == wanted {
+            return;
+        }
+        if started.elapsed() > Duration::from_secs(20) {
+            let wrong: Vec<_> = wanted.iter().filter(|(path, facts)| known.get(*path) != Some(facts)).take(5).collect();
+            let extra: Vec<_> = known.keys().filter(|path| !wanted.contains_key(*path)).take(5).collect();
+            panic!("{} on disk, {} known, missing or wrong {wrong:?}, too many {extra:?}", wanted.len(), known.len());
+        }
+        std::thread::sleep(Duration::from_millis(50));
+    }
+}
+
+fn ready(index: &Index) {
+    wait_until(Duration::from_secs(20), || {
+        index.status().iter().all(|drive| drive.online && !drive.scanning && drive.names > 0)
+    });
+}
+
+/// The same made-up numbers every time.
+struct Numbers(u64);
+
+impl Numbers {
+    fn below(&mut self, limit: usize) -> usize {
+        self.0 = self.0.wrapping_mul(6_364_136_223_846_793_005).wrapping_add(1_442_695_040_888_963_407);
+        (self.0 >> 33) as usize % limit
+    }
+}
+
+/// Random changes. The list of what is there is renewed only now and then, because that is the slow part.
+fn changes(disk: &Path, numbers: &mut Numbers, count: usize) {
+    for _ in 0..count / 20 {
+        let mut all = All::new();
+        on_disk(disk, &mut all);
+        (0..20).for_each(|_| change(disk, &all, numbers));
+    }
+}
+
+/// One random change. Failures are fine, such as a folder moved into itself: the disk decides.
+fn change(disk: &Path, all: &All, numbers: &mut Numbers) {
+    let folders: Vec<&PathBuf> =
+        all.iter().filter(|(_, facts)| facts.0 == ItemKind::Folder).map(|(path, _)| path).collect();
+    let mut any_folder = || match numbers.below(folders.len() + 1) {
+        0 => disk.to_path_buf(),
+        at => folders[at - 1].clone(),
+    };
+    let (parent, folder) = (any_folder(), any_folder());
+    let new = parent.join(format!("{}{MARK}{}", ["a", "É", "报", "Ab"][numbers.below(4)], numbers.below(60)));
+    let old = all.keys().nth(numbers.below(all.len().max(1))).cloned();
+    let _ = match (numbers.below(14), old) {
+        (0..5, _) | (_, None) => fs::write(&new, "x".repeat(numbers.below(3000))),
+        (5..7, _) => fs::create_dir(&new),
+        (7, Some(old)) => fs::rename(&old, &new),
+        (8, Some(old)) => fs::rename(&old, old.with_file_name(new.file_name().unwrap())),
+        (9, _) if folder != disk => fs::rename(&folder, folder.with_file_name(new.file_name().unwrap())),
+        // Only the capitals change.
+        (10, Some(old)) => {
+            let name = old.file_name().unwrap().to_string_lossy().to_uppercase().replace("ZQ", MARK);
+            fs::rename(&old, old.with_file_name(name))
+        }
+        (11 | 12, Some(old)) => fs::remove_file(&old),
+        // Whole folders go only sometimes, so that the tree keeps growing.
+        (_, Some(old)) if numbers.below(3) == 0 => fs::remove_dir_all(&old),
+        _ => Ok(()),
+    };
+}
+
+#[test]
+fn thousands_of_random_changes_leave_the_index_equal_to_the_disk() {
+    let folder = TestFolder::new("random");
+    let disk = folder.disk();
+    let mut numbers = Numbers(11);
+    changes(&disk, &mut numbers, 200);
+    let index = folder.index();
+    // Changes also happen while the first scan runs.
+    for round in 0..12 {
+        changes(&disk, &mut numbers, 400);
+        if round % 4 == 3 {
+            wait_until_equal(&index, &disk);
+        }
+    }
+    drop(index);
+    // Changes while the app is closed are caught up.
+    changes(&disk, &mut numbers, 400);
+    let index = folder.index();
+    wait_until_equal(&index, &disk);
+}
+
+#[test]
+fn a_flood_of_changes_is_still_right() {
+    let folder = TestFolder::new("flood");
+    let disk = folder.disk();
+    fs::write(disk.join("firstzq"), "").unwrap();
+    let index = folder.index();
+    ready(&index);
+    std::thread::scope(|scope| {
+        for thread in 0..8 {
+            let below = disk.join(format!("folder{thread}zq"));
+            scope.spawn(move || {
+                fs::create_dir(&below).unwrap();
+                for number in 0..1500 {
+                    fs::write(below.join(format!("{}zq{number}", "long name ".repeat(8))), "").unwrap();
+                }
+            });
+        }
+    });
+    wait_until_equal(&index, &disk);
+    fs::remove_dir_all(disk.join("folder3zq")).unwrap();
+    wait_until_equal(&index, &disk);
+}
+
+#[test]
+fn single_changes_show_within_two_seconds_and_scopes_and_ranking_hold() {
+    let folder = TestFolder::new("single");
+    let disk = folder.disk();
+    fs::create_dir_all(disk.join("projectzq\\deep")).unwrap();
+    fs::write(disk.join("projectzq\\deep\\Annual Report.docx"), "1").unwrap();
+    let index = folder.index();
+    ready(&index);
+
+    let search = |typed: &str, scope: Scope| {
+        let words = Words::parse(typed).unwrap();
+        let results = index.search(&words, &scope, 10, &|| false).unwrap();
+        results.found.into_iter().map(|found| found.path).collect::<Vec<_>>()
+    };
+    let everywhere = |typed: &str| search(typed, Scope::Everywhere);
+    let limit = Duration::from_secs(2);
+
+    fs::write(disk.join("Report.txt"), "1").unwrap();
+    wait_until(limit, || everywhere("report").len() == 2);
+    assert_eq!(everywhere("report")[0], disk.join("Report.txt"), "the exact name comes first");
+    fs::rename(disk.join("Report.txt"), disk.join("Letter.txt")).unwrap();
+    wait_until(limit, || everywhere("letter").len() == 1 && everywhere("report").len() == 1);
+    fs::rename(disk.join("projectzq"), disk.join("Plan")).unwrap();
+    wait_until(limit, || everywhere("annual") == [disk.join("Plan\\deep\\Annual Report.docx")]);
+    fs::remove_file(disk.join("Letter.txt")).unwrap();
+    wait_until(limit, || everywhere("letter").is_empty());
+
+    assert_eq!(search("report", Scope::Folder(disk.join("Plan"))).len(), 0);
+    assert_eq!(search("report", Scope::Below(disk.join("Plan"))).len(), 1);
+    assert_eq!(search("report", Scope::Folder(disk.join("Plan\\deep"))).len(), 1);
+    assert_eq!(search("report", Scope::Below(disk.clone())).len(), 1);
+    assert_eq!(search("report", Scope::Below("Q:\\nowhere".into())).len(), 0);
+    let words = Words::parse("report").unwrap();
+    assert!(index.search(&words, &Scope::Everywhere, 10, &|| true).is_none(), "a stopped search has no results");
+}
+
+#[test]
+fn a_removed_drive_hides_its_results_and_brings_them_back() {
+    let folder = TestFolder::new("drive");
+    let disk = folder.disk();
+    fs::write(disk.join("onezq"), "").unwrap();
+    let index = folder.index();
+    ready(&index);
+    assert_eq!(in_index(&index).len(), 1);
+
+    index.remove_drive(&disk);
+    assert!(in_index(&index).is_empty());
+    assert!(!index.status()[0].online);
+    // Nothing holds on to the folder, so it can go, as a drive that is pulled out.
+    let away = folder.0.join("away");
+    fs::rename(&disk, &away).unwrap();
+    index.add_drive(&disk).unwrap();
+    wait_until(Duration::from_secs(5), || !index.status()[0].followed);
+    assert!(in_index(&index).is_empty());
+
+    fs::write(away.join("twozq"), "").unwrap();
+    fs::rename(&away, &disk).unwrap();
+    index.add_drive(&disk).unwrap();
+    wait_until_equal(&index, &disk);
+    assert_eq!(in_index(&index).len(), 2);
+}
+
+/// Makes `link` lead to `target`. A junction needs no admin rights, unlike other links.
+fn junction(link: &Path, target: &Path) {
+    use std::os::windows::{ffi::OsStrExt, fs::OpenOptionsExt, io::AsRawHandle};
+    use windows::Win32::{Foundation::HANDLE, System::IO::DeviceIoControl};
+    const MOUNT_POINT: u32 = 0xA000_0003;
+    const SET_REPARSE_POINT: u32 = 0x0009_00A4;
+    const OPEN_FOLDER_ITSELF: u32 = 0x0220_0000;
+
+    fs::create_dir(link).unwrap();
+    let name: Vec<u16> = Path::new(r"\??\").as_os_str().encode_wide().chain(target.as_os_str().encode_wide()).collect();
+    let bytes = name.len() as u16 * 2;
+    // Tag, length of the rest, then where the real and the shown name start and how long they are.
+    let numbers = [bytes + 12, 0, 0, bytes, bytes + 2, 0];
+    let units = numbers.into_iter().chain(name).chain([0, 0]);
+    let data: Vec<u8> = MOUNT_POINT.to_le_bytes().into_iter().chain(units.flat_map(u16::to_le_bytes)).collect();
+    let folder = fs::OpenOptions::new().write(true).custom_flags(OPEN_FOLDER_ITSELF).open(link).unwrap();
+    // SAFETY: the handle is open, `data` has the length that is passed, and nothing is written back.
+    unsafe {
+        let handle = HANDLE(folder.as_raw_handle());
+        DeviceIoControl(handle, SET_REPARSE_POINT, Some(data.as_ptr().cast()), data.len() as u32, None, 0, None, None)
+    }
+    .unwrap();
+}
+
+#[test]
+fn a_link_is_found_but_never_entered_also_after_a_rename() {
+    let folder = TestFolder::new("link");
+    let disk = folder.disk();
+    fs::create_dir(disk.join("realzq")).unwrap();
+    fs::write(disk.join("realzq\\filezq"), "").unwrap();
+    // It leads to the folder it is in, so going into it would never end.
+    junction(&disk.join("linkzq"), &disk);
+    assert!(disk.join("linkzq\\realzq\\filezq").exists());
+    let index = folder.index();
+    ready(&index);
+    let names = || in_index(&index).into_keys().collect::<Vec<_>>();
+    let all = |link: &str| [disk.join(link), disk.join("realzq"), disk.join("realzq\\filezq")];
+    assert_eq!(names(), all("linkzq"));
+
+    fs::rename(disk.join("linkzq"), disk.join("otherzq")).unwrap();
+    wait_until(Duration::from_secs(2), || names().contains(&disk.join("otherzq")));
+    // Reading below the link would come right after its new name.
+    std::thread::sleep(Duration::from_millis(300));
+    assert_eq!(names(), all("otherzq"));
+    fs::remove_dir(disk.join("otherzq")).unwrap();
+}
+
+/// Everything in the log so far.
+fn logged(folder: &Path) -> String {
+    logs::flush(Duration::from_secs(5));
+    fs::read_dir(folder).unwrap().map(|file| fs::read_to_string(file.unwrap().path()).unwrap()).collect()
+}
+
+#[test]
+fn the_log_shows_scan_load_and_search_and_no_names() {
+    let folder = TestFolder::new("log");
+    fs::write(folder.disk().join("secretzq"), "").unwrap();
+    let logs_folder = folder.0.join("logs");
+    logs::start_logging(&logs_folder, "test").unwrap();
+    let index = folder.index();
+    ready(&index);
+    in_index(&index);
+    drop(index);
+    let index = folder.index();
+    ready(&index);
+    // Ready means loaded. Closing now would cancel the scan that follows.
+    wait_until(Duration::from_secs(30), || logged(&logs_folder).contains("index.rescan.done"));
+    drop(index);
+    // A damaged copy is thrown away and built again.
+    for saved in fs::read_dir(folder.0.join("saved")).unwrap() {
+        let path = saved.unwrap().path();
+        let mut bytes = fs::read(&path).unwrap();
+        bytes[80] ^= 1;
+        fs::write(&path, bytes).unwrap();
+    }
+    let index = folder.index();
+    wait_until_equal(&index, &folder.disk());
+    drop(index);
+    let text = logged(&logs_folder);
+    let mut rest = text.as_str();
+    for event in [
+        "index.scan.start",
+        "index.scan.done",
+        "search.run.start",
+        "search.run.done",
+        "index.load.start",
+        "index.load.done",
+        "index.rescan.done",
+        "index.load.failed",
+    ] {
+        let at = rest.find(event).unwrap_or_else(|| panic!("{event} is missing"));
+        rest = &rest[at..];
+    }
+    assert!(text.contains("\"code\":\"damaged\""));
+    assert!(!text.contains("secret") && !text.contains(MARK));
+}

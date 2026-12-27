@@ -1,0 +1,157 @@
+//! Opens files with other apps, and the clipboard, pins and settings file.
+
+use std::io;
+
+use backend_core::{items::ItemPath, navigation::Place};
+use backend_engine::{Running, drives::Found};
+use gpui::{Context, Window};
+
+use super::{
+    MainWindow,
+    going::Step,
+    words::{no_terminal, not_opened, settings_problem},
+};
+use crate::app::{Backend, FileWork};
+
+impl MainWindow {
+    /// Files open in their app and folders open here. The first folder takes this tab, unless `in_new_tab`.
+    pub(super) fn open_items(
+        &mut self,
+        items: Vec<ItemPath>,
+        in_new_tab: bool,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        // What is in the Recycle Bin has another name there, so Windows could not open it well.
+        if self.active_panes().is_some_and(|panes| panes.active().current().place == Place::RecycleBin)
+            && items == self.selected(cx)
+        {
+            return self.tell("window.restore_first", window, cx);
+        }
+        let Ok(look) = Backend::engine(cx).drives.look(items) else {
+            return self.tell("window.busy", window, cx);
+        };
+        let asked_from = self.current();
+        // Not kept, because opening one thing must not cancel another.
+        cx.spawn_in(window, async move |this, cx| {
+            let (mut folders, mut files) = (Vec::new(), Vec::new());
+            while let Some((path, found)) = look.next().await {
+                // What is gone fails to open like a file, with the right message.
+                if found == Found::Folder { folders.push(path) } else { files.push(path) }
+            }
+            // The window may be closed by now.
+            let _ = this.update_in(cx, |this, window, cx| {
+                let mut folders = folders.into_iter().map(Place::Folder);
+                // Someone who went on meanwhile must not be pulled back.
+                if !in_new_tab
+                    && let Some(place) = folders.next()
+                    && this.current() == asked_from
+                {
+                    this.go_to(Step::To(place), window, cx);
+                }
+                folders.for_each(|place| this.open_behind(place, cx));
+                this.open_files(files, window, cx);
+                cx.notify();
+            });
+        })
+        .detach();
+    }
+
+    fn open_files(&mut self, files: Vec<ItemPath>, window: &mut Window, cx: &mut Context<Self>) {
+        if files.is_empty() {
+            return;
+        }
+        let engine = Backend::engine(cx);
+        files.iter().for_each(|file| engine.home.opened(file, false));
+        self.tell_failures(engine.shell.open(files), not_opened, window, cx);
+    }
+
+    pub(super) fn choose_app(&mut self, item: ItemPath, window: &mut Window, cx: &mut Context<Self>) {
+        let chosen = Backend::engine(cx).shell.choose_app(item);
+        self.tell_failures(chosen, not_opened, window, cx);
+    }
+
+    pub(super) fn show_in_explorer(&mut self, place: ItemPath, window: &mut Window, cx: &mut Context<Self>) {
+        let shown = Backend::engine(cx).shell.show_in_explorer(place);
+        self.tell_failures(shown, not_opened, window, cx);
+    }
+
+    pub(super) fn put_on_clipboard(&mut self, cut: bool, window: &mut Window, cx: &mut Context<Self>) {
+        if Backend::engine(cx).shell.put_on_clipboard(&self.selected(cx), cut).is_err() {
+            self.tell("window.clipboard_failed", window, cx);
+        }
+    }
+
+    pub(super) fn paste(&mut self, to: ItemPath, window: &mut Window, cx: &mut Context<Self>) {
+        match Backend::engine(cx).shell.from_clipboard() {
+            Some((items, true)) => self.work(FileWork::Move { items, to }, window, cx),
+            Some((items, false)) => self.work(FileWork::Copy { items, to }, window, cx),
+            None => self.tell("window.clipboard_failed", window, cx),
+        }
+    }
+
+    pub(super) fn pin(&mut self, item: &ItemPath, window: &mut Window, cx: &mut Context<Self>) {
+        let pinned = Backend::engine(cx).home.pin(item);
+        self.tell_failures(pinned, |_| "window.pins_not_saved", window, cx);
+    }
+
+    pub(super) fn unpin(&mut self, item: &ItemPath, window: &mut Window, cx: &mut Context<Self>) {
+        let unpinned = Backend::engine(cx).home.unpin(item);
+        self.tell_failures(unpinned, |_| "window.pins_not_saved", window, cx);
+    }
+
+    pub(super) fn move_pin(&mut self, item: &ItemPath, to: usize, window: &mut Window, cx: &mut Context<Self>) {
+        let moved = Backend::engine(cx).home.move_pin(item, to);
+        self.tell_failures(moved, |_| "window.pins_not_saved", window, cx);
+    }
+
+    /// Opens the settings file in the user's editor. The app follows every change.
+    pub(super) fn edit_settings(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        let Ok(file) = Backend::engine(cx).settings.file_to_edit() else {
+            return self.tell("window.busy", window, cx);
+        };
+        cx.spawn_in(window, async move |this, cx| {
+            let Some(file) = file.next().await else { return };
+            let _ = this.update_in(cx, |this, window, cx| match file {
+                Ok(file) => {
+                    let opened = Backend::engine(cx).shell.open_as_text(file);
+                    this.tell_failures(opened, not_opened, window, cx);
+                }
+                Err(code) => this.tell(settings_problem(code), window, cx),
+            });
+        })
+        .detach();
+    }
+
+    pub(super) fn open_terminal(
+        &mut self,
+        folder: ItemPath,
+        as_admin: bool,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        let opened = Backend::engine(cx).shell.open_terminal(folder, as_admin);
+        self.tell_failures(opened, no_terminal, window, cx);
+    }
+
+    /// Shows a message for the first error code of a job. More would hide each other.
+    pub(super) fn tell_failures(
+        &mut self,
+        job: io::Result<Running<&'static str>>,
+        words: fn(&str) -> &'static str,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        let Ok(job) = job else { return self.tell("window.busy", window, cx) };
+        cx.spawn_in(window, async move |this, cx| {
+            let mut told = false;
+            // Read to the end, because dropping the job would stop it.
+            while let Some(code) = job.next().await {
+                if !std::mem::replace(&mut told, true) {
+                    let _ = this.update_in(cx, |this, window, cx| this.tell(words(code), window, cx));
+                }
+            }
+        })
+        .detach();
+    }
+}

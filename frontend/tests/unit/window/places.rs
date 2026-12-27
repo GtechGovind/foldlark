@@ -1,0 +1,303 @@
+//! Address bar, history, panes, sidebar, keys, and what a screen reader hears.
+
+use std::{
+    sync::{
+        Arc,
+        atomic::{AtomicBool, Ordering},
+    },
+    time::Duration,
+};
+
+use backend_core::{
+    actions::{ActionId, Focus},
+    logs::{Job, events},
+    navigation::{Place, Side},
+    settings::Backspace,
+};
+use backend_engine::Running;
+use gpui::{Entity, Modifiers, MouseButton, NavigationDirection, TestAppContext, VisualTestContext, point, px};
+use gpui_component::WindowExt;
+
+use super::{
+    MainWindow,
+    sidebar::sections::{Section, Sections},
+    tests::{go, messages, place, run, spoken, start, until},
+};
+use crate::app::{Backend, Command};
+
+fn press_side_button(direction: NavigationDirection, cx: &mut VisualTestContext) {
+    let at = point(px(500.), px(300.));
+    cx.simulate_mouse_down(at, MouseButton::Navigate(direction), Modifiers::default());
+    cx.simulate_mouse_up(at, MouseButton::Navigate(direction), Modifiers::default());
+}
+
+#[gpui::test]
+fn back_forward_and_up_work_by_key_and_side_button(cx: &mut TestAppContext) {
+    let (folder, view, cx) = start(cx, |_| Place::Home);
+    let inside = folder.make(r"one\two");
+    go(&view, &inside, cx);
+    cx.simulate_keystrokes("alt-up");
+    assert_eq!(place(&view, cx), Place::Folder(folder.0.join("one")));
+    cx.simulate_keystrokes("alt-left");
+    assert_eq!(place(&view, cx), Place::Folder(inside.clone()));
+    press_side_button(NavigationDirection::Back, cx);
+    assert_eq!(place(&view, cx), Place::Home);
+    press_side_button(NavigationDirection::Forward, cx);
+    assert_eq!(place(&view, cx), Place::Folder(inside));
+    cx.simulate_keystrokes("alt-right alt-home");
+    assert_eq!(place(&view, cx), Place::Home);
+}
+
+#[gpui::test]
+fn a_deleted_folder_in_the_history_leads_to_the_nearest_one(cx: &mut TestAppContext) {
+    let (folder, view, cx) = start(cx, |_| Place::Home);
+    let deep = folder.make(r"one\two\three");
+    go(&view, &deep, cx);
+    cx.simulate_keystrokes("alt-home");
+    std::fs::remove_dir_all(folder.0.join(r"one\two")).unwrap();
+    cx.simulate_keystrokes("alt-left");
+    let nearest = Place::Folder(folder.0.join("one"));
+    until(cx, |cx| place(&view, cx) == nearest);
+    assert_eq!(messages(cx), 1);
+}
+
+#[gpui::test]
+fn a_typed_path_is_cleaned_and_a_wrong_one_can_be_corrected(cx: &mut TestAppContext) {
+    let (folder, view, cx) = start(cx, |_| Place::Home);
+    let one = folder.make("one");
+    std::fs::write(one.join("file.txt"), "test").unwrap();
+    let is_typing = |view: &Entity<MainWindow>, cx: &mut VisualTestContext| {
+        cx.update(|window, cx| {
+            let is_box = window.has_focused_input(cx);
+            view.update(cx, |view, cx| view.focus_now(window, cx) == Focus::TextBox && is_box)
+        })
+    };
+    cx.simulate_keystrokes("alt-d");
+    assert!(is_typing(&view, cx));
+    // Escape puts the parts back and changes nothing.
+    cx.simulate_input("half a pa");
+    cx.simulate_keystrokes("escape");
+    assert!(!is_typing(&view, cx));
+    assert_eq!(place(&view, cx), Place::Home);
+
+    cx.simulate_keystrokes("alt-d");
+    cx.simulate_input(&format!("  \"{}\"  ", one.display()));
+    cx.simulate_keystrokes("enter");
+    until(cx, |cx| place(&view, cx) == Place::Folder(one.clone()));
+    assert!(!is_typing(&view, cx));
+
+    // The old path is selected, so typing replaces it.
+    cx.simulate_keystrokes("alt-d");
+    cx.simulate_input(&one.join("gone").to_string_lossy());
+    cx.simulate_keystrokes("enter");
+    until(cx, |cx| messages(cx) == 1);
+    assert!(is_typing(&view, cx));
+    assert_eq!(place(&view, cx), Place::Folder(one.clone()));
+
+    // A file is shown in its folder.
+    cx.simulate_keystrokes("ctrl-a");
+    go(&view, &folder.0, cx);
+    cx.simulate_keystrokes("alt-d");
+    cx.simulate_input(&one.join("file.txt").to_string_lossy());
+    cx.simulate_keystrokes("enter");
+    until(cx, |cx| place(&view, cx) == Place::Folder(one.clone()));
+}
+
+#[gpui::test]
+fn the_arrow_of_a_part_lists_the_folders_beside_it(cx: &mut TestAppContext) {
+    let (folder, view, cx) = start(cx, |folder| Place::Folder(folder.make("one")));
+    let two = folder.make("two");
+    let one = folder.0.join("one");
+    cx.update(|window, cx| {
+        view.update(cx, |view, cx| view.show_beside(one, point(px(300.), px(80.)), window, cx));
+    });
+    until(cx, |cx| view.read_with(cx, |view, _| view.address.menu().is_some()));
+    // "data", "one" and "two", in this order.
+    cx.simulate_keystrokes("down down down enter");
+    cx.run_until_parked();
+    assert_eq!(place(&view, cx), Place::Folder(two));
+    assert!(view.read_with(cx, |view, _| view.address.menu().is_none()));
+}
+
+#[gpui::test]
+fn panes_split_switch_and_close(cx: &mut TestAppContext) {
+    let (folder, view, cx) = start(cx, |folder| Place::Folder(folder.make("one")));
+    // Nothing to switch to yet.
+    cx.simulate_keystrokes("f6");
+    assert_eq!(messages(cx), 1);
+    cx.simulate_keystrokes("ctrl-shift-p");
+    let side = |view: &Entity<MainWindow>, cx: &mut VisualTestContext| {
+        view.read_with(cx, |view, _| view.active_panes().map(|panes| (panes.is_split(), panes.active_side())))
+    };
+    assert_eq!(side(&view, cx), Some((true, Side::Left)));
+    // Both show the same folder, so moving there makes no sense.
+    cx.update(|window, cx| view.update(cx, |view, cx| view.send_across(true, window, cx)));
+    assert_eq!(messages(cx), 2);
+    let two = folder.make("two");
+    cx.simulate_keystrokes("f6");
+    go(&view, &two, cx);
+    let has = |label: &str, cx: &mut VisualTestContext| spoken(cx).iter().any(|node| node["label"] == label);
+    assert!(has("Right side, active", cx) && has("Left side", cx));
+    cx.simulate_keystrokes("f6");
+    assert_eq!(side(&view, cx), Some((true, Side::Left)));
+    assert_eq!(place(&view, cx), Place::Folder(folder.0.join("one")));
+    // Clicking the other side makes it active.
+    cx.simulate_click(point(px(900.), px(400.)), Modifiers::default());
+    assert_eq!(side(&view, cx), Some((true, Side::Right)));
+    // One side again, and it is the active one that stays.
+    cx.simulate_keystrokes("ctrl-shift-p");
+    assert_eq!(side(&view, cx), Some((false, Side::Left)));
+    assert_eq!(place(&view, cx), Place::Folder(two));
+}
+
+#[gpui::test]
+fn blocked_actions_say_why_and_text_boxes_keep_their_keys(cx: &mut TestAppContext) {
+    let (_folder, view, cx) = start(cx, |folder| Place::Folder(folder.make("one")));
+    // Nothing is selected, which is plain to see.
+    cx.simulate_keystrokes("delete alt-right");
+    assert_eq!(messages(cx), 0);
+    cx.simulate_keystrokes("ctrl-z");
+    assert_eq!(messages(cx), 1);
+    cx.simulate_keystrokes("alt-d ctrl-z ctrl-y");
+    assert_eq!(messages(cx), 1);
+    // A key for the whole window works there too.
+    cx.simulate_keystrokes("ctrl-t");
+    assert_eq!(view.read_with(cx, |view, _| view.tabs.all().len()), 2);
+}
+
+#[gpui::test]
+fn the_sidebar_shows_drives_and_pins_and_remembers_its_sections(cx: &mut TestAppContext) {
+    let (folder, view, cx) = start(cx, |_| Place::Home);
+    until(cx, |cx| view.read_with(cx, |view, _| !view.sidebar.drives.is_empty()));
+    let (one, two) = (folder.make("one"), folder.make("two"));
+    run(&view, Command::Pin(one.clone()), cx);
+    until(cx, |cx| view.read_with(cx, |view, _| view.sidebar.pins.len() == 1));
+    run(&view, Command::Pin(two.clone()), cx);
+    until(cx, |cx| view.read_with(cx, |view, _| view.sidebar.pins.len() == 2));
+    cx.update(|window, cx| view.update(cx, |view, cx| view.move_pin(&two, 0, window, cx)));
+    until(cx, |cx| view.read_with(cx, |view, _| view.sidebar.pins[0].path == two));
+    run(&view, Command::Unpin(two.clone()), cx);
+    until(cx, |cx| view.read_with(cx, |view, _| view.sidebar.pins.len() == 1));
+    // Home shows it too, but only the sidebar says whether we are there.
+    let has_pin = |cx: &mut VisualTestContext| {
+        spoken(cx).iter().any(|node| node["label"] == "one" && node["selected"].is_boolean())
+    };
+    assert!(has_pin(cx));
+
+    cx.update(|window, cx| {
+        view.update(cx, |view, cx| {
+            view.change_sections(
+                |sections| {
+                    sections.move_to(Section::Drives, Section::Pinned);
+                    sections.change(Section::Pinned, |shown| shown.is_folded = true);
+                },
+                window,
+                cx,
+            );
+        });
+    });
+    assert!(!has_pin(cx));
+    let file = folder.0.join(r"data\settings.json");
+    until(cx, |_| std::fs::read_to_string(&file).is_ok_and(|text| text.contains("sidebar")));
+    let saved = cx.update(|_, cx| Backend::engine(cx).settings.read(Sections::read));
+    assert_eq!(saved, view.read_with(cx, |view, _| view.sidebar.sections.clone()));
+}
+
+#[gpui::test]
+fn long_work_never_holds_up_the_window(cx: &mut TestAppContext) {
+    let (_folder, view, cx) = start(cx, |_| Place::Home);
+    let stopped = Arc::new(AtomicBool::new(false));
+    let job = Running::<()>::start("ten seconds", {
+        let stopped = stopped.clone();
+        move |_, cancel| {
+            for _ in 0..1000 {
+                if cancel.is_stopped() {
+                    stopped.store(true, Ordering::Relaxed);
+                    return;
+                }
+                std::thread::sleep(Duration::from_millis(10));
+            }
+        }
+    })
+    .unwrap();
+    cx.simulate_keystrokes("ctrl-t alt-d escape");
+    assert_eq!(view.read_with(cx, |view, _| view.tabs.all().len()), 2);
+    assert!(!stopped.load(Ordering::Relaxed));
+    drop(job);
+    until(cx, |_| stopped.load(Ordering::Relaxed));
+}
+
+/// Everything that can be pressed or typed in must say what it is.
+#[gpui::test]
+fn every_control_has_a_role_and_a_name(cx: &mut TestAppContext) {
+    let job = Job::start(events::A11Y_CHECK);
+    let (folder, view, cx) = start(cx, |folder| Place::Folder(folder.make("one")));
+    run(&view, Command::Pin(folder.0.join("one")), cx);
+    until(cx, |cx| view.read_with(cx, |view, _| !view.sidebar.pins.is_empty() && !view.sidebar.drives.is_empty()));
+    let mut checked = 0u64;
+    for keys in ["f5", "ctrl-shift-p", "ctrl-t", "alt-d"] {
+        cx.simulate_keystrokes(keys);
+        for node in spoken(cx) {
+            let role = node["role"].as_str().unwrap();
+            let is_control =
+                !node["on_action"].is_null() || matches!(role, "Button" | "Tab" | "TextInput" | "MenuItem");
+            let name = node["label"].as_str().unwrap_or_default();
+            assert!(!is_control || (!name.trim().is_empty() && role != "GenericContainer"), "after {keys}: {node}");
+            assert!(!name.starts_with("window."), "{name} has no text");
+            checked += u64::from(is_control);
+        }
+    }
+    assert!(checked > 60);
+    job.done(Some(checked));
+}
+
+#[gpui::test]
+fn everything_stays_in_place_at_every_scale(cx: &mut TestAppContext) {
+    let (_folder, _view, cx) = start(cx, |_| Place::Home);
+    let before = cx.debug_bounds("tab-0").unwrap();
+    for scale in [1., 1.5, 2.] {
+        cx.simulate_scale_factor_change(scale);
+        cx.run_until_parked();
+        assert_eq!(cx.update(|window, _| window.scale_factor()), scale);
+        let now = cx.debug_bounds("tab-0").unwrap();
+        // Rounding to whole pixels moves things by less than one.
+        assert!((now.size.width - before.size.width).abs() < px(1.) && now.size.height == before.size.height);
+    }
+}
+
+#[gpui::test]
+fn copying_and_moving_go_to_the_transfers_only_when_allowed(cx: &mut TestAppContext) {
+    let (_folder, view, cx) = start(cx, |_| Place::Home);
+    let now = |cx: &mut VisualTestContext| cx.update(|_, cx| view.update(cx, |view, cx| view.situation(false, cx)));
+    let home = now(cx);
+    assert!(!home.in_folder && !home.can_go_back && !home.can_go_up && !home.can_paste);
+    run(&view, Command::Action(ActionId::OpenRecycleBin), cx);
+    let bin = now(cx);
+    assert!(bin.in_recycle_bin && bin.can_go_back && !bin.in_folder);
+}
+
+#[gpui::test]
+fn backspace_goes_back_or_up_as_the_user_likes(cx: &mut TestAppContext) {
+    let (folder, view, cx) = start(cx, |folder| Place::Folder(folder.make("one")));
+    let (one, inner) = (folder.make("one"), folder.make("one/inner"));
+    go(&view, &inner, cx);
+    go(&view, &folder.make("two"), cx);
+    cx.simulate_keystrokes("backspace");
+    assert_eq!(place(&view, cx), Place::Folder(inner.clone()));
+    cx.update(|_, cx| Backend::engine(cx).settings.change(|settings| settings.backspace = Backspace::Up)).unwrap();
+    cx.simulate_keystrokes("backspace");
+    assert_eq!(place(&view, cx), Place::Folder(one));
+}
+
+#[gpui::test]
+fn settings_and_help_open_and_close_by_key(cx: &mut TestAppContext) {
+    let (_folder, _view, cx) = start(cx, |folder| Place::Folder(folder.make("one")));
+    let is_open = |cx: &mut VisualTestContext| cx.update(|window, cx| window.has_active_dialog(cx));
+    for key in ["ctrl-,", "f1"] {
+        cx.simulate_keystrokes(key);
+        assert!(is_open(cx), "{key}");
+        cx.simulate_keystrokes("escape");
+        cx.run_until_parked();
+        assert!(!is_open(cx), "{key} closed");
+    }
+}

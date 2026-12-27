@@ -1,0 +1,217 @@
+//! Tests of the parts together, on small folders of their own under the system temp folder.
+
+use std::{
+    fs::{self, File},
+    os::windows::fs::FileExt,
+    path::{Path, PathBuf},
+    sync::{RwLock, atomic::AtomicUsize},
+    time::{Duration, Instant},
+};
+
+use backend_core::search::Words;
+
+use crate::{
+    Index,
+    drive::Message,
+    drive::list::{CLOSED, FOLDER, ListError, list_folder},
+    drive::refresh::Refresh,
+    drive::watch::Heard,
+    live::search_folder,
+    names::snapshot::{self, SnapshotError},
+    names::{Names, ROOT},
+};
+
+/// A new folder that is removed when the test ends.
+struct TestFolder(PathBuf);
+
+impl TestFolder {
+    fn new(name: &str) -> Self {
+        let folder = std::env::temp_dir().join(format!("index-{name}-{}", std::process::id()));
+        fs::create_dir(&folder).unwrap();
+        Self(folder)
+    }
+
+    fn file(&self, path: &str) {
+        let path = self.0.join(path);
+        fs::create_dir_all(path.parent().unwrap()).unwrap();
+        fs::write(path, "text").unwrap();
+    }
+}
+
+impl Drop for TestFolder {
+    fn drop(&mut self) {
+        let _ = fs::remove_dir_all(&self.0);
+    }
+}
+
+fn scan(root: &Path, names: &RwLock<Names>) {
+    let pool = rayon::ThreadPoolBuilder::new().num_threads(4).build().unwrap();
+    let refresh = Refresh { names, pool: &pool, skipped: &AtomicUsize::new(0), stopped: &|| false };
+    refresh.folder(ROOT, root.into(), true).unwrap();
+}
+
+fn paths(names: &Names) -> Vec<PathBuf> {
+    let mut all = Vec::new();
+    let mut waiting = vec![ROOT];
+    while let Some(folder) = waiting.pop() {
+        for id in names.children(folder) {
+            all.push(names.path(id, Path::new("")));
+            if names.is_folder(id) {
+                waiting.push(id);
+            }
+        }
+    }
+    all.sort();
+    all
+}
+
+#[test]
+fn a_scan_finds_long_paths_and_odd_names_and_a_second_scan_corrects() {
+    let folder = TestFolder::new("scan");
+    folder.file("Größe.txt");
+    folder.file("a\\b\\c.txt");
+    let long = format!(r"\\?\{}\{}\{}", folder.0.display(), "x".repeat(200), "y".repeat(200));
+    fs::create_dir_all(&long).unwrap();
+    fs::write(format!(r"{long}\deep. "), "1").unwrap();
+
+    let names = RwLock::new(Names::new());
+    scan(&folder.0, &names);
+    let deep = Path::new(&"x".repeat(200)).join("y".repeat(200)).join("deep. ");
+    assert_eq!(names.read().unwrap().count(), 7);
+    assert!(names.read().unwrap().find(&deep).is_some());
+    // Windows may write the date of a new file into its folder a moment later. After that a scan changes nothing.
+    let changes_nothing = || {
+        std::thread::sleep(Duration::from_millis(20));
+        let before = names.read().unwrap().changes;
+        scan(&folder.0, &names);
+        names.read().unwrap().changes == before
+    };
+    assert!((0..50).any(|_| changes_nothing()), "every scan finds changes on a disk at rest");
+
+    fs::remove_dir_all(folder.0.join("a")).unwrap();
+    folder.file("new\\one.txt");
+    fs::write(folder.0.join("Größe.txt"), "longer text").unwrap();
+    scan(&folder.0, &names);
+    let fresh = RwLock::new(Names::new());
+    scan(&folder.0, &fresh);
+    let (names, fresh) = (names.into_inner().unwrap(), fresh.into_inner().unwrap());
+    assert_eq!(paths(&names), paths(&fresh));
+    assert_eq!(names.item(names.find(Path::new("größe.TXT")).unwrap()).size, 11);
+    // The long folder needs the long form to be removed.
+    fs::remove_dir_all(format!(r"\\?\{}", folder.0.display())).unwrap();
+}
+
+/// A disk that is changed while it is read may list a name twice.
+#[test]
+fn a_name_that_was_added_twice_is_corrected() {
+    let folder = TestFolder::new("twice");
+    folder.file("one.txt");
+    let names = RwLock::new(Names::new());
+    scan(&folder.0, &names);
+    let entry = list_folder(&folder.0).unwrap().remove(0);
+    names.write().unwrap().add(ROOT, &entry).unwrap();
+    scan(&folder.0, &names);
+    assert_eq!(names.read().unwrap().count(), 1);
+}
+
+#[test]
+fn an_overflow_reads_the_whole_drive_again() {
+    let folder = TestFolder::new("rescan");
+    folder.file("disk\\deep\\one.txt");
+    let index = Index::new(&folder.0.join("saved")).unwrap();
+    index.add_drive(&folder.0.join("disk")).unwrap();
+    let wait_for_both = || {
+        let started = Instant::now();
+        while index.status()[0].names != 2 || index.status()[0].scanning {
+            assert!(started.elapsed() < Duration::from_secs(10));
+            std::thread::sleep(Duration::from_millis(10));
+        }
+    };
+    wait_for_both();
+    let drive = index.drives.read().unwrap()[0].clone();
+    // As if the report of these two had been lost.
+    let deep = drive.names.read().unwrap().find(Path::new("deep")).unwrap();
+    drive.names.write().unwrap().remove(ROOT, &[deep]);
+    assert_eq!(index.status()[0].names, 0);
+    assert!(drive.send(Message::Heard(Heard::Overflow)));
+    wait_for_both();
+}
+
+/// Every Windows has these two, so the test needs no admin rights and no other program.
+#[test]
+fn links_are_not_entered_and_forbidden_folders_are_counted() {
+    let drive = PathBuf::from(std::env::var("SystemDrive").unwrap() + "\\");
+    let entries = list_folder(&drive).unwrap();
+    let link = entries.iter().find(|entry| entry.name == "Documents and Settings").unwrap();
+    assert_eq!(link.flags & (FOLDER | CLOSED), FOLDER | CLOSED);
+    let real = entries.iter().find(|entry| entry.name.eq_ignore_ascii_case("Windows")).unwrap();
+    assert_eq!(real.flags & (FOLDER | CLOSED), FOLDER);
+
+    let (names, skipped) = (RwLock::new(Names::new()), AtomicUsize::new(0));
+    let pool = rayon::ThreadPoolBuilder::new().num_threads(1).build().unwrap();
+    let refresh = Refresh { names: &names, pool: &pool, skipped: &skipped, stopped: &|| false };
+    let result = refresh.folder(ROOT, drive.join("System Volume Information"), true);
+    assert_eq!((result, skipped.into_inner()), (Err(ListError::Denied), 1));
+}
+
+#[test]
+fn a_missing_folder_says_so() {
+    let folder = TestFolder::new("missing");
+    assert_eq!(list_folder(&folder.0.join("nothing")).err(), Some(ListError::Missing));
+}
+
+#[test]
+fn a_saved_copy_comes_back_and_damage_is_noticed() {
+    let folder = TestFolder::new("snapshot");
+    for path in ["a\\ReadMe.txt", "a\\ẞ odd.txt", "b\\İ.txt"] {
+        folder.file(path);
+    }
+    let names = RwLock::new(Names::new());
+    scan(&folder.0, &names);
+    let names = names.into_inner().unwrap();
+    let saved = folder.0.join("saved.names");
+    snapshot::save(&names, &saved).unwrap();
+    let loaded = snapshot::load(&saved).unwrap_or_else(|error| panic!("{error:?}"));
+    assert_eq!(paths(&loaded), paths(&names));
+
+    let good = fs::read(&saved).unwrap();
+    let refused = |bytes: &[u8]| {
+        fs::write(&saved, bytes).unwrap();
+        snapshot::load(&saved).err()
+    };
+    for at in (0..good.len()).step_by(7) {
+        let mut bad = good.clone();
+        bad[at] ^= 0x10;
+        let error = refused(&bad);
+        let expected = if (8..16).contains(&at) { SnapshotError::OldVersion } else { SnapshotError::Damaged };
+        assert_eq!(error, Some(expected), "byte {at}");
+    }
+    assert_eq!(refused(&good[..good.len() - 1]), Some(SnapshotError::Damaged));
+    assert_eq!(refused(&good[..20]), Some(SnapshotError::Damaged));
+    assert_eq!(refused(&[]), Some(SnapshotError::Damaged));
+
+    // A save that did not finish leaves the older copy alone.
+    fs::write(&saved, &good).unwrap();
+    File::create(saved.with_extension("new")).unwrap().seek_write(&good[..30], 0).unwrap();
+    assert!(snapshot::load(&saved).is_ok());
+}
+
+#[test]
+fn a_live_search_finds_the_same_and_can_be_stopped() {
+    let folder = TestFolder::new("live");
+    folder.file("Annual Report.txt");
+    folder.file("deep\\er\\REPORT.txt");
+    folder.file("deep\\other.txt");
+    let words = Words::parse("report").unwrap();
+    let mut found = Vec::new();
+    let total = search_folder(&folder.0, &words, &|| false, &mut |batch| found.extend(batch)).unwrap();
+    found.sort_by_key(|result| std::cmp::Reverse(result.rank));
+    assert_eq!(total, Some(2));
+    assert_eq!(found[0].path, folder.0.join("deep\\er\\REPORT.txt"));
+    assert_eq!(found[1].item.name, "Annual Report.txt");
+
+    let stopped = search_folder(&folder.0, &words, &|| true, &mut |_| panic!("no results after a stop"));
+    assert_eq!(stopped, Ok(None));
+    let missing = search_folder(&folder.0.join("nothing"), &words, &|| false, &mut |_| {});
+    assert_eq!(missing, Err(ListError::Missing));
+}

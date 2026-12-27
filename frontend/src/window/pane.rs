@@ -1,0 +1,284 @@
+//! One or two panes, each with a folder or Home.
+
+use backend_core::{
+    actions::ActionId,
+    items::SavedSelection,
+    navigation::{Place, Side, TabId},
+};
+use gpui::{
+    AnyElement, App, AppContext, Context, Entity, FocusHandle, InteractiveElement, IntoElement, ParentElement, Role,
+    StatefulInteractiveElement, Styled, Subscription, Task, Window, div, prelude::FluentBuilder, px,
+};
+
+use super::{MainWindow, words::place_name};
+use crate::{
+    files::{FolderFacts, FolderView},
+    home::HomeView,
+    ui::{controls::icon_button, icons::icon, motion, text::t, theme::colors},
+};
+
+/// What one side of a tab shows. The views are made when first needed and then kept.
+pub struct Pane {
+    /// Around the view, so we can tell which pane has the keyboard.
+    pub focus: FocusHandle,
+    pub folder: Option<Entity<FolderView>>,
+    home: Option<Entity<HomeView>>,
+    is_home: bool,
+    /// Looks whether the folder exists. Dropping it cancels the look.
+    pub check: Option<Task<()>>,
+    /// Counts the places shown, so that each one fades in once.
+    shown: usize,
+    observed: Option<Subscription>,
+}
+
+impl Pane {
+    fn new(cx: &mut Context<MainWindow>) -> Self {
+        Self {
+            focus: cx.focus_handle(),
+            folder: None,
+            home: None,
+            is_home: true,
+            check: None,
+            shown: 0,
+            observed: None,
+        }
+    }
+
+    /// The folder on screen, `None` on Home.
+    pub fn shown_folder(&self) -> Option<&Entity<FolderView>> {
+        self.folder.as_ref().filter(|_| !self.is_home)
+    }
+
+    pub fn facts(&self, cx: &App) -> FolderFacts {
+        self.shown_folder().map(|folder| folder.read(cx).facts()).unwrap_or_default()
+    }
+
+    /// The scroll and selection to keep, `None` on Home.
+    pub fn position(&self, cx: &App) -> Option<(f32, SavedSelection)> {
+        self.shown_folder().map(|folder| folder.read(cx).position())
+    }
+
+    pub fn refresh_home(&self, cx: &mut Context<MainWindow>) {
+        if let Some(home) = self.home.as_ref().filter(|_| self.is_home) {
+            home.update(cx, HomeView::refresh);
+        }
+    }
+}
+
+impl MainWindow {
+    /// Shows the active tab, also when it was never on screen, and gives it the keyboard.
+    pub(super) fn show_tab(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        let Some(tab) = self.tabs.active() else { return };
+        let (id, is_split) = (tab.id(), tab.panes.is_split());
+        if let Some(at) = self.tabs.all().iter().position(|tab| tab.id() == id) {
+            self.tab_strip.scroll_to_item(at);
+        }
+        for side in [Side::Left, Side::Right].into_iter().take(1 + usize::from(is_split)) {
+            if !self.panes.contains_key(&(id, side)) {
+                self.show_place((id, side), window, cx);
+            }
+        }
+        self.pane_changed(window, cx);
+        self.focus_pane(window, cx);
+    }
+
+    /// Shows where the history of this pane is now.
+    pub(super) fn show_place(&mut self, key: (TabId, Side), window: &mut Window, cx: &mut Context<Self>) {
+        let Some(visit) = self.tabs.get(key.0).and_then(|tab| tab.panes.side(key.1)) else { return };
+        let visit = visit.current().clone();
+        let run = self.run.clone();
+        let pane = self.panes.entry(key).or_insert_with(|| Pane::new(cx));
+        pane.check = None;
+        pane.shown += 1;
+        pane.is_home = visit.place == Place::Home;
+        if pane.is_home {
+            match &pane.home {
+                Some(home) => home.update(cx, HomeView::refresh),
+                None => pane.home = Some(cx.new(|cx| HomeView::new(run, window, cx))),
+            }
+        } else if let Some(folder) = &pane.folder {
+            folder.update(cx, |folder, cx| folder.open(&visit, window, cx));
+        } else {
+            let folder = cx.new(|cx| {
+                let mut folder = FolderView::new(visit.place.clone(), run, window, cx);
+                if visit.scroll > 0. || !visit.selection.names.is_empty() {
+                    folder.open(&visit, window, cx);
+                }
+                folder
+            });
+            pane.observed = Some(cx.observe_in(&folder, window, |this, _, window, cx| this.folder_changed(window, cx)));
+            pane.folder = Some(folder);
+        }
+        if self.active_key() == Some(key) {
+            self.pane_changed(window, cx);
+            self.focus_pane(window, cx);
+        }
+    }
+
+    /// The active pane shows something else, or another pane is active.
+    fn pane_changed(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        self.address.stop();
+        self.read_free_space(window, cx);
+        if let Some(panes) = self.active_panes() {
+            window.set_window_title(&place_name(&panes.active().current().place, &self.sidebar.drives));
+        }
+        self.show_address_end();
+        self.details_follow(window, cx);
+        cx.notify();
+    }
+
+    fn folder_changed(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        self.end_going(cx);
+        self.details_follow(window, cx);
+        // The preview follows the selection.
+        if self.preview.read(cx).is_open()
+            && let Some(folder) = self.active_pane().and_then(Pane::shown_folder)
+            && folder.read(cx).facts().selected == 1
+            && let Some(item) = folder.read(cx).selected().pop()
+            && self.previewed.as_ref() != Some(&item)
+        {
+            self.previewed = Some(item.clone());
+            self.preview.update(cx, |preview, cx| preview.show(item, window, cx));
+        }
+        cx.notify();
+    }
+
+    /// Puts the keyboard in the active pane.
+    pub(super) fn focus_pane(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        let Some(pane) = self.active_pane() else { return };
+        pane.focus.focus(window, cx);
+        if let Some(folder) = pane.shown_folder().cloned() {
+            folder.update(cx, |folder, cx| folder.focus(window, cx));
+        }
+    }
+
+    fn activate_side(&mut self, side: Side, window: &mut Window, cx: &mut Context<Self>) {
+        // A click outside the address ends typing in it.
+        self.address.stop();
+        cx.notify();
+        let Some(tab) = self.tabs.active_mut() else { return };
+        if tab.panes.active_side() != side {
+            tab.panes.activate(side);
+            self.pane_changed(window, cx);
+        }
+    }
+
+    pub(super) fn switch_side(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        if let Some(tab) = self.tabs.active_mut() {
+            tab.panes.switch_side();
+        }
+        self.pane_changed(window, cx);
+        self.focus_pane(window, cx);
+    }
+
+    /// Splits the tab, or keeps only the active pane.
+    pub(super) fn toggle_split(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        let Some(tab) = self.tabs.active_mut() else { return };
+        let (id, active) = (tab.id(), tab.panes.active_side());
+        tab.panes.toggle_split();
+        if !tab.panes.is_split()
+            && let Some(right) = self.panes.remove(&(id, Side::Right))
+            && active == Side::Right
+        {
+            self.panes.insert((id, Side::Left), right);
+        }
+        self.show_tab(window, cx);
+    }
+
+    fn close_side(&mut self, side: Side, window: &mut Window, cx: &mut Context<Self>) {
+        if let Some(tab) = self.tabs.active_mut() {
+            tab.panes.activate(match side {
+                Side::Left => Side::Right,
+                Side::Right => Side::Left,
+            });
+        }
+        self.toggle_split(window, cx);
+    }
+
+    pub(super) fn panes(&self, cx: &mut Context<Self>) -> impl IntoElement {
+        let split = self.active_panes().is_some_and(|panes| panes.is_split());
+        let sides = [Side::Left, Side::Right].into_iter().take(1 + usize::from(split));
+        let panes: Vec<AnyElement> = sides.filter_map(|side| self.pane(side, split, cx)).collect();
+        div().id("panes").role(Role::Main).flex_1().min_w_0().min_h_0().flex().children(panes)
+    }
+
+    fn pane(&self, side: Side, split: bool, cx: &mut Context<Self>) -> Option<AnyElement> {
+        let tab = self.tabs.active()?;
+        let pane = self.panes.get(&(tab.id(), side))?;
+        let is_active = tab.panes.active_side() == side;
+        let line = colors(cx).line;
+        let label = match (side, is_active && split) {
+            (Side::Left, false) => "window.pane.left",
+            (Side::Left, true) => "window.pane.left_active",
+            (Side::Right, false) => "window.pane.right",
+            (Side::Right, true) => "window.pane.right_active",
+        };
+        let activate = cx.listener(move |this, _: &gpui::MouseDownEvent, window, cx| {
+            this.activate_side(side, window, cx);
+        });
+        let element = div()
+            .id(("pane", side as usize))
+            .role(Role::Group)
+            .aria_label(t(label))
+            .track_focus(&pane.focus)
+            .capture_any_mouse_down(activate)
+            .flex_1()
+            .min_w_0()
+            .flex()
+            .flex_col()
+            .when(side == Side::Right, |pane| pane.border_l_1().border_color(line))
+            .when(split, |element| element.child(self.pane_title(side, is_active, cx)))
+            .child(motion::replace(
+                div().flex_1().min_h_0().map(|content| match pane.shown_folder() {
+                    Some(folder) => content.child(folder.clone()),
+                    None => content.children(pane.home.clone()),
+                }),
+                ("shown", pane.shown),
+            ));
+        Some(element.into_any_element())
+    }
+
+    /// Which folder a side shows, and which one is active.
+    fn pane_title(&self, side: Side, is_active: bool, cx: &mut Context<Self>) -> impl IntoElement {
+        let colors = colors(cx);
+        let place = self.tabs.active().and_then(|tab| tab.panes.side(side)).map(|history| &history.current().place);
+        let name = place.map(|place| place_name(place, &self.sidebar.drives)).unwrap_or_default();
+        let text = if is_active { colors.text } else { colors.muted };
+        div()
+            .h(px(36.))
+            .flex_none()
+            .flex()
+            .items_center()
+            .gap(px(8.))
+            .pl(px(14.))
+            .pr(px(6.))
+            .border_b_1()
+            .border_color(if is_active { colors.accent } else { colors.line })
+            .bg(if is_active { colors.panel } else { colors.background })
+            .text_size(px(13.))
+            .text_color(text)
+            .child(
+                div().min_w_0().truncate().when(is_active, |name| name.font_weight(gpui::FontWeight(600.))).child(name),
+            )
+            .when(is_active, |title| title.child(icon("check", px(13.)).text_color(colors.accent_text)))
+            .child(div().flex_1())
+            .child(
+                icon_button(("close-pane", side as usize), "close", t("window.pane.close"))
+                    .size(px(28.))
+                    .on_click(cx.listener(move |this, _, window, cx| this.close_side(side, window, cx))),
+            )
+    }
+
+    /// Sends an action to the folder of the active pane. False when it has no use for it.
+    pub(super) fn folder_action(&mut self, action: ActionId, window: &mut Window, cx: &mut Context<Self>) -> bool {
+        let Some(pane) = self.active_pane() else { return false };
+        match pane.shown_folder().cloned() {
+            Some(folder) => folder.update(cx, |folder, cx| folder.action(action, window, cx)),
+            None if action == ActionId::Refresh => {
+                pane.refresh_home(cx);
+                true
+            }
+            None => false,
+        }
+    }
+}
