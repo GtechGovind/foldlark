@@ -245,6 +245,8 @@ impl SettingsView {
             Part::Sample => Some(self.sample(cx)),
             Part::Drives => self.index_drives(cx),
             Part::IndexState => Some(self.index_state(cx)),
+            Part::TextFolders => Some(self.text_folders(label, cx)),
+            Part::TextIndex => Some(self.text_index_state(label, cx)),
             Part::Explore => self.explore(cx),
             Part::Never => Some(self.never_list(label, cx)),
             Part::Shortcuts => Some(self.shortcut_list(label, cx)),

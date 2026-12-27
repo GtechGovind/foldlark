@@ -69,6 +69,8 @@ pub enum Part {
     Sample,
     Drives,
     IndexState,
+    TextFolders,
+    TextIndex,
     Explore,
     Never,
     Shortcuts,

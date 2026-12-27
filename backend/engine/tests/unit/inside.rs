@@ -113,7 +113,6 @@ fn the_index_reads_the_chosen_folder_follows_it_and_is_deleted() {
     };
     change(true, vec![chosen.clone()]);
     assert_eq!(search.text_index_info().state, TextIndexState::Starting);
-    assert!(search.forget_text().is_err(), "it is in use");
     // Changes that wait for the next round must be found too, so the state does not matter from here on.
     let started = Instant::now();
     let is_ready = || {
@@ -136,9 +135,10 @@ fn the_index_reads_the_chosen_folder_follows_it_and_is_deleted() {
         }
     }
     let folder = test.folder.join("data/text-index");
+    assert!(search.text_index_info().disk > 0);
+    search.forget_text();
+    assert_eq!(search.text_index_info().state, TextIndexState::Off, "one step turns it off and deletes it");
     change(false, vec![chosen]);
-    assert_eq!(search.text_index_info().state, TextIndexState::Off);
-    search.forget_text().unwrap();
     let started = Instant::now();
     while folder.exists() || search.text_index_info().disk > 0 {
         assert!(started.elapsed() < Duration::from_secs(10), "it is deleted");

@@ -3,7 +3,7 @@
 //! Turned off, no thread is left and no folder is followed. What was saved stays until it is deleted.
 
 use std::{
-    fs, io,
+    fs,
     path::{Path, PathBuf},
     sync::{
         Arc, Mutex,
@@ -94,14 +94,12 @@ impl TextIndex {
         }
     }
 
-    /// Deletes everything that was saved. An error while it is on.
-    pub fn forget(&self) -> io::Result<()> {
+    /// Turns it off and deletes everything that was saved. Returns at once.
+    pub fn forget(&self) {
         let mut now = lock(&self.now);
-        if now.session.is_some() {
-            return Err(io::Error::other("index_is_on"));
-        }
+        now.end();
+        now.asked = Some((false, Vec::new()));
         self.tidy(&mut now, true);
-        Ok(())
     }
 
     /// Turns it off and waits until its threads have ended.

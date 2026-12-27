@@ -41,12 +41,21 @@ pub(super) fn key_and_value(part: &str) -> Option<(String, &str)> {
     Some((key.to_ascii_lowercase(), value.trim_matches('"')))
 }
 
+/// The value of `key` in `typed`.
+pub fn filter_value(typed: &str, key: &str) -> Option<String> {
+    let values = split(typed).parts.into_iter().filter_map(key_and_value);
+    values.filter(|(own, _)| own == key).last().map(|(_, value)| value.to_ascii_lowercase())
+}
+
 /// `typed` with `key` set to `value`, or without it.
 pub fn with_filter(typed: &str, key: &str, value: Option<&str>) -> String {
     let Parts { parts, inside } = split(typed);
     let others = parts.into_iter().filter(|part| key_and_value(part).is_none_or(|(own, _)| own != key));
-    let mut all: Vec<String> = value.map(|value| format!("{key}:{value}")).into_iter().collect();
-    all.extend(others.map(String::from));
+    let new = value.map(|value| format!("{key}:{value}"));
+    let mut all: Vec<String> = others.map(String::from).collect();
+    // What is still to be typed goes last, right before the cursor.
+    let at = if value.is_some_and(str::is_empty) { all.len() } else { 0 };
+    all.splice(at..at, new);
     all.extend(inside.map(|(mark, text)| format!("{mark}{text}")));
     // Room for the next word.
     if all.len() == 1 && value.is_some_and(|value| !value.is_empty()) {

@@ -29,7 +29,9 @@ fn chips_change_the_text_and_the_text_is_the_search() {
     assert_eq!(with_filter("type:music  report", "type", None), "report");
     assert_eq!(with_filter("a text:b type:c", "changed", Some("week")), "changed:week a text:b type:c");
     assert_eq!(with_filter("", "type", Some("folder")), "type:folder ");
-    assert_eq!(with_filter("", "artist", Some("")), "artist:", "the name comes right behind it");
+    assert_eq!(with_filter("live", "artist", Some("")), "live artist:", "the name comes right behind it");
+    assert_eq!(filter_value("a type:Photo text:type:pdf", "type").as_deref(), Some("photo"));
+    assert_eq!(filter_value("a", "type"), None);
 }
 
 #[test]

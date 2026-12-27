@@ -156,9 +156,9 @@ impl Search {
         self.0.text_index.info()
     }
 
-    /// Deletes the index of text in the background. An error while it is on.
-    pub fn forget_text(&self) -> io::Result<()> {
-        self.0.text_index.forget()
+    /// Turns the index of text off and deletes it, both in the background. Change the setting before.
+    pub fn forget_text(&self) {
+        self.0.text_index.forget();
     }
 
     /// What the index knows about all drives, at most 200 rows. The error is a short code.

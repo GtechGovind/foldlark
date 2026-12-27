@@ -73,6 +73,7 @@ fn every_control_changes_the_field_it_names_and_no_other() {
         ("settings.free_space", "show_free_space"),
         ("settings.double_click_tab", "double_click_closes_tab"),
         ("settings.index.on", "index"),
+        ("settings.text_index.on", "text_index"),
         ("settings.open_with", "one_click"),
     ];
     let mut fields = Vec::new();
@@ -84,8 +85,8 @@ fn every_control_changes_the_field_it_names_and_no_other() {
         assert_eq!(names.join(" "), expected, "{label}");
         fields.extend(names);
     }
-    // No other field is without a control. The drives have switches made from what is there, and the window is moved.
-    fields.extend(["index_skips", "window"].map(String::from));
+    // No other field is without a control. The drives and the folders of text come from what is there, and the window is moved.
+    fields.extend(["index_skips", "text_index_folders", "window"].map(String::from));
     let mut every: Vec<_> = serde_json::to_value(&start).unwrap().as_object().unwrap().keys().cloned().collect();
     every.sort();
     fields.sort();

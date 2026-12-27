@@ -16,5 +16,5 @@ pub use inside::{
 };
 pub use letters::small_letter;
 pub use rank::rank;
-pub use typed::{with_filter, with_inside};
+pub use typed::{filter_value, with_filter, with_inside};
 pub use words::{Place, Words};

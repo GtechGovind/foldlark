@@ -20,7 +20,7 @@ use backend_core::{
 };
 use backend_engine::{
     Engine,
-    search::{Explored, IndexDrive, IndexInfo, IndexState, KindShare},
+    search::{Explored, IndexDrive, IndexInfo, IndexState, KindShare, TextIndexInfo, TextIndexState},
 };
 use gpui::{
     Bounds, IntoElement, KeyDownEvent, KeyUpEvent, Keystroke, Modifiers, MouseButton, ParentElement, Pixels, Render,
@@ -284,6 +284,33 @@ fn the_index_page_shows_drives_and_what_is_inside(cx: &mut TestAppContext) {
     test.draw();
     test.click("switch-Search in E:");
     test.until("and back in", |saved| saved.index_skips.is_empty());
+}
+
+#[gpui::test]
+fn the_index_of_text_is_off_until_a_switch_and_a_folder(cx: &mut TestAppContext) {
+    let mut test = Test::new(cx);
+    test.open("settings.search");
+    assert!(test.view.read_with(test.cx, |view, _| !view.now.text_index && view.now.text_index_folders.is_empty()));
+    let folder = std::env::temp_dir().join("no such folder").display().to_string();
+    let (first, again) = (folder.clone(), folder.clone());
+    test.view.update(test.cx, |view, cx| {
+        view.add_text_folders(vec![first], cx);
+        view.add_text_folders(vec![again], cx);
+    });
+    test.until("each folder is added once", |saved| saved.text_index_folders == [folder.clone()]);
+    test.draw();
+    test.click("switch-Find text inside files at once");
+    test.until("it is on", |saved| saved.text_index);
+    test.click("settings.text_index.remove");
+    test.until("the folder is gone", |saved| saved.text_index_folders.is_empty());
+    let info = TextIndexInfo { state: TextIndexState::Ready, files: 3, disk: 13 << 20 };
+    test.view.update(test.cx, |view, cx| {
+        view.index.text = Some(info);
+        cx.notify();
+    });
+    test.draw();
+    test.click("settings.text_index.delete");
+    test.until("one click turns it off too", |saved| !saved.text_index);
 }
 
 #[gpui::test]
