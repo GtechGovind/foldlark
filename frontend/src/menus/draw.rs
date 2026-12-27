@@ -165,13 +165,14 @@ fn tile(row: &Row, at: usize, part: Part, cx: &mut Context<MenuLayer>) -> impl I
 
 fn line_of(row: &Row, at: usize, part: Part, cx: &mut Context<MenuLayer>) -> impl IntoElement + use<> {
     let colors = colors(cx);
+    let has_icons = part.menu.all().any(|row| row.icon.is_some());
     let hint = hint(row).filter(|_| row.name.is_none());
     part_of(row, at, part, cx)
         .h(ROW)
         .gap(px(13.))
         .px(px(12.))
         .rounded(px(10.))
-        .child(mark(row, &colors))
+        .child(mark(row, has_icons, &colors))
         // A long app name is cut short instead of making the menu wider.
         .child(div().flex_1().min_w_0().truncate().child(name(row)))
         .children(hint.map(|hint| div().flex_none().text_size(px(12.5)).text_color(colors.muted).child(hint)))
@@ -180,7 +181,7 @@ fn line_of(row: &Row, at: usize, part: Part, cx: &mut Context<MenuLayer>) -> imp
 }
 
 /// The icon before the text, or the first letter of an app.
-fn mark(row: &Row, colors: &Colors) -> AnyElement {
+fn mark(row: &Row, has_icons: bool, colors: &Colors) -> AnyElement {
     if matches!(row.choice, Choice::OpenWith(..)) {
         let letter = name(row).chars().next().map(|letter| letter.to_uppercase().to_string());
         return div()
@@ -199,9 +200,9 @@ fn mark(row: &Row, colors: &Colors) -> AnyElement {
     }
     match row.icon {
         Some(name) => icon(name, px(19.)).text_color(text_color(row, colors)).into_any_element(),
-        // A note stands alone and has nothing to line up with.
-        None if row.blocked.is_some() => div().into_any_element(),
-        None => div().w(px(19.)).flex_none().into_any_element(),
+        // Lines up with the texts below and above.
+        None if has_icons => div().w(px(19.)).flex_none().into_any_element(),
+        None => div().into_any_element(),
     }
 }
 

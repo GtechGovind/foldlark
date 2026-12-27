@@ -16,6 +16,9 @@ use super::{
 };
 use crate::app::Command;
 
+/// Hears what was chosen in a menu.
+pub type Heard<T> = Rc<dyn Fn(T, &mut Window, &mut App)>;
+
 /// What the right mouse button did with the files it dragged.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Dropped {
@@ -81,7 +84,7 @@ pub fn new_menu() -> Menu {
 }
 
 /// `run` hears which action of this tab was chosen.
-pub fn tab_menu(is_pinned: bool, run: Rc<dyn Fn(ActionId, &mut Window, &mut App)>) -> Menu {
+pub fn tab_menu(is_pinned: bool, run: Heard<ActionId>) -> Menu {
     let row = |id: ActionId, icon, label| {
         let run = run.clone();
         Row { shortcut: id.action().shortcut, ..Row::run(icon, label, move |window, cx| run(id, window, cx)) }
@@ -102,7 +105,7 @@ pub fn drive_menu(root: &ItemPath) -> Menu {
 }
 
 /// `move_to` hears the new place of the pin that is at `at` now.
-pub fn pin_menu(folder: &ItemPath, at: usize, count: usize, move_to: Rc<dyn Fn(usize, &mut Window, &mut App)>) -> Menu {
+pub fn pin_menu(folder: &ItemPath, at: usize, count: usize, move_to: Heard<usize>) -> Menu {
     let row = |to: Option<usize>, icon, label| {
         let move_to = move_to.clone();
         let work = move |window: &mut Window, cx: &mut App| {
@@ -122,7 +125,7 @@ pub fn pin_menu(folder: &ItemPath, at: usize, count: usize, move_to: Rc<dyn Fn(u
     ])
 }
 
-pub fn drop_menu(run: Rc<dyn Fn(Dropped, &mut Window, &mut App)>) -> Menu {
+pub fn drop_menu(run: Heard<Dropped>) -> Menu {
     let row = |how, icon, label| {
         let run = run.clone();
         Row::run(icon, label, move |window, cx| run(how, window, cx))
