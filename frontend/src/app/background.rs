@@ -13,8 +13,9 @@ use super::{Backend, start::follow_settings};
 
 /// People often open the next window soon after closing one. That one needs no new start of the graphics.
 const REST_AFTER: Duration = Duration::from_secs(5);
-/// The frame clock ends by itself within one frame.
-const TRIM_AFTER: Duration = Duration::from_secs(1);
+/// When Windows gets the memory back. More than once, because the index may still read the drives after
+/// the first time. Then it stays quiet: each time wakes the app.
+const TRIM_AFTER: [Duration; 3] = [Duration::from_secs(1), Duration::from_secs(60), Duration::from_secs(300)];
 
 #[derive(Default)]
 struct Background {
@@ -69,9 +70,11 @@ pub fn rest(cx: &mut App) {
                 cx.request_windowing(WindowingRequest::Headless).detach();
             }
         });
-        cx.background_executor().timer(TRIM_AFTER).await;
-        cx.background_spawn(async { trim_memory() }).await;
         logs::note(events::APP_BACKGROUND);
+        for wait in TRIM_AFTER {
+            cx.background_executor().timer(wait).await;
+            cx.background_spawn(async { trim_memory() }).await;
+        }
     });
     let background = cx.default_global::<Background>();
     background.settings = None;
