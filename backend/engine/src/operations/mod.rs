@@ -3,6 +3,7 @@
 //! `core::operations` decides, `system::operations` does the work, and this part joins them. Every step goes
 //! the same way: save it in the journal, do it, mark how it ended.
 
+mod admin;
 mod again;
 mod ask;
 mod bin;
@@ -58,9 +59,11 @@ use backend_core::{
         undo::UndoProblem,
     },
 };
-use backend_system::operations::has_recycle_bin;
+use backend_system::{operations::has_recycle_bin, shell::Template};
+use plugin_api::AdminHelper;
 
 use crate::{Cancel, Running, Shared};
+pub use admin::{AdminQuestion, AdminTask, TakenRights, as_admin};
 pub use again::{delete_for_good, retry};
 use settle::Settled;
 use talk::Talk;
@@ -76,6 +79,9 @@ pub struct Operations {
     settled: Arc<Mutex<Settled>>,
     /// Tests turn this off to work as on a USB drive.
     has_bin: fn(&Path) -> bool,
+    helper: Arc<AdminHelper>,
+    /// Tests keep the notes about rights in their own folder.
+    rights_notes: Option<PathBuf>,
 }
 
 /// One thing to do.
@@ -104,6 +110,12 @@ pub enum Task {
         name: String,
         kind: ItemKind,
     },
+    /// Makes a file from one of [`crate::Shell::templates`]. `name` is without the ending.
+    NewFrom {
+        inside: ItemPath,
+        name: String,
+        template: Template,
+    },
     Delete {
         items: Vec<ItemPath>,
         forever: bool,
@@ -117,6 +129,8 @@ pub enum Task {
     /// The given entry of the history, or the newest one.
     Undo(Option<OperationId>),
     Redo(Option<OperationId>),
+    /// With admin rights. It always asks first.
+    Admin(AdminTask),
 }
 
 /// What a job tells the window.
@@ -157,6 +171,7 @@ pub enum Question {
     },
     Delete(DeleteQuestion),
     EmptyRecycleBin,
+    Admin(Box<AdminQuestion>),
     /// `Changed` or `FolderMissing`, for `count` items such as `example`.
     Undo {
         problem: UndoProblem,
@@ -266,7 +281,14 @@ impl Job {
 
 impl Operations {
     pub(crate) fn new(shared: &Shared) -> Self {
-        Self { shared: shared.clone(), turns: Turns::default(), settled: Arc::default(), has_bin: has_recycle_bin }
+        Self {
+            shared: shared.clone(),
+            turns: Turns::default(),
+            settled: Arc::default(),
+            has_bin: has_recycle_bin,
+            helper: Arc::default(),
+            rights_notes: None,
+        }
     }
 
     /// Does `task` when all earlier ones are done.

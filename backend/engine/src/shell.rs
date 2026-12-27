@@ -14,7 +14,7 @@ use backend_system::{
 
 pub use backend_system::{
     input::Dragged,
-    shell::{App, Verb},
+    shell::{App, Template, TemplateContent, Verb},
 };
 
 use crate::{Cancel, Events, Running};
@@ -91,6 +91,18 @@ impl Shell {
     /// Runs a verb from [`Self::offers`], such as Print. Sends an error code when it failed.
     pub fn run_verb(&self, file: PathBuf, verb: Verb) -> io::Result<Running<&'static str>> {
         once("verb", move || shell::run_verb(&file, verb))
+    }
+
+    /// The kinds of new files for the "New" menu. Give the chosen one to `Task::NewFrom`. Sends one answer.
+    pub fn templates(&self) -> io::Result<Running<Vec<Template>>> {
+        Running::start("templates", |events, _| {
+            events.send(shell::templates());
+        })
+    }
+
+    /// Where the user puts their own templates, to show that folder.
+    pub fn template_folder(&self) -> Option<PathBuf> {
+        shell::template_folder().ok()
     }
 
     /// Opens a folder in File Explorer, or shows a file selected in its folder.

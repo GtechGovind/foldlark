@@ -1,5 +1,6 @@
 //! How the app and its plugins talk. The app's side is [`Plugin`], the plugin's side is [`serve`].
 
+mod admin;
 mod host;
 mod serve;
 
@@ -8,6 +9,7 @@ use std::io::{self, Read, Write};
 use serde::{Deserialize, Serialize, de::DeserializeOwned};
 use serde_json::Value;
 
+pub use admin::{AdminHelper, AdminProgress, App, do_one_job};
 pub use host::{Plugin, PluginError};
 pub use serve::{Reply, serve};
 

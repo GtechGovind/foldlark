@@ -12,7 +12,10 @@ use backend_core::{
     },
     store::Store,
 };
-use backend_system::operations::{OperationError, Outcome};
+use backend_system::{
+    operations::{OperationError, Outcome},
+    shell::{Template, TemplateContent},
+};
 
 use super::{
     Event, Failure, Operations, Question, Reply, Summary, Task,
@@ -57,7 +60,7 @@ impl<'a> Worker<'a> {
                 Err(code) => self.summary.problem = Some(code),
             }
         }
-        self.summary.cancelled = self.talk.cancelled();
+        self.summary.cancelled |= self.talk.cancelled();
         self.summary.problem = self.summary.problem.or(self.talk.halted());
         self.talk.tell(Event::Finished(self.summary));
     }
@@ -68,12 +71,16 @@ impl<'a> Worker<'a> {
             Task::Move { items, to } => self.bring_into(Mode::Move, items, &to),
             Task::Again { items, moving } => self.bring(if moving { Mode::Move } else { Mode::Copy }, items),
             Task::Rename { item, name } => self.rename(&item, &name),
-            Task::New { inside, name, kind } => self.make(&inside, &name, kind),
+            Task::New { inside, name, kind } => {
+                self.make(&inside, &name, kind, |path| Step::New { path, kind });
+            }
+            Task::NewFrom { inside, name, template } => self.make_from(&inside, &name, template),
             Task::Delete { items, forever, ask } => self.delete(items, forever, ask),
             Task::Restore(items) => self.restore(&items),
             Task::EmptyRecycleBin(drive) => self.empty_bin(drive.as_deref()),
             Task::Undo(id) => self.reverse(Direction::Undo, id),
             Task::Redo(id) => self.reverse(Direction::Redo, id),
+            Task::Admin(task) => self.admin(task),
         }
     }
 
@@ -114,11 +121,32 @@ impl<'a> Worker<'a> {
         }
     }
 
-    fn make(&mut self, inside: &Path, name: &str, kind: ItemKind) {
+    fn make_from(&mut self, inside: &Path, name: &str, template: Template) {
+        let name = format!("{name}{}", template.ending);
+        let copy = |from: ItemPath| move |to| Step::Copy { from, to, replace: false };
+        match template.content {
+            TemplateContent::Nothing => {
+                self.make(inside, &name, ItemKind::File, |path| Step::New { path, kind: ItemKind::File });
+            }
+            TemplateContent::CopyOf(file) => self.make(inside, &name, ItemKind::File, copy(file)),
+            TemplateContent::Bytes(bytes) => {
+                // As a file of ours it is copied like any other, so undo knows it too.
+                let folder = self.operations.shared.data.join("templates");
+                let file = folder.join(format!("new{}", template.ending));
+                match fs::create_dir_all(&folder).and_then(|()| fs::write(&file, bytes)) {
+                    Ok(()) => self.make(inside, &name, ItemKind::File, copy(file)),
+                    Err(error) => self.refuse(OperationError::from(error).code()),
+                }
+            }
+        }
+    }
+
+    /// Makes an item called `name`, or with a number when that is taken.
+    fn make(&mut self, inside: &Path, name: &str, kind: ItemKind, step: impl FnOnce(ItemPath) -> Step) {
         let taken = |name: &str| !matches!(look::look(&inside.join(name)), Ok(None));
         let name = if taken(name) { names::keep_both_name(name, kind, &taken) } else { name.to_owned() };
         let path = inside.join(name);
-        let steps = vec![Step::New { path: path.clone(), kind }];
+        let steps = vec![step(path.clone())];
         if self.begin(OperationKind::New)
             && self.run_units(&[Unit { from: path.clone(), to: None, steps }], &mut || {})
             && self.summary.done == 1

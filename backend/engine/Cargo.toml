@@ -10,7 +10,11 @@ async-channel.workspace = true
 backend-core.workspace = true
 backend-index.workspace = true
 backend-system.workspace = true
+plugin-api.workspace = true
 serde_json.workspace = true
+
+[dev-dependencies]
+plugin-admin-helper = { path = "../../plugins/admin-helper" }
 
 [lints]
 workspace = true

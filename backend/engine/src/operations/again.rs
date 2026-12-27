@@ -1,6 +1,6 @@
 //! Tasks for the items that did not work.
 
-use super::{Failure, Task, work};
+use super::{AdminTask, Failure, Task, work};
 
 /// `task` once more, for the items that failed. `None` when trying again cannot help.
 pub fn retry(task: &Task, failures: &[Failure]) -> Option<Task> {
@@ -20,6 +20,13 @@ pub fn retry(task: &Task, failures: &[Failure]) -> Option<Task> {
         Task::Again { moving, .. } => pairs(*moving),
         Task::Delete { forever, .. } => Some(Task::Delete { items: paths()?, forever: *forever, ask: false }),
         Task::Restore(_) => Some(Task::Restore(paths()?)),
+        Task::Admin(AdminTask::Carry { moving, .. }) => match pairs(*moving)? {
+            Task::Again { items, moving } => Some(Task::Admin(AdminTask::Carry { items, moving })),
+            _ => None,
+        },
+        Task::Admin(AdminTask::Delete(_)) => Some(Task::Admin(AdminTask::Delete(paths()?))),
+        // Half of it has other rights now, and the note says how to give them back.
+        Task::Admin(AdminTask::TakeOwnership(_)) if !failures.is_empty() => None,
         other => Some(other.clone()),
     }
 }
