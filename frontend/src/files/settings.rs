@@ -65,7 +65,12 @@ impl FolderView {
         // The file keeps whole pixels, and our own size comes back from it after zooming.
         let is_ours = self.saver.is_some() || self.last_icons.round() == icons_of(&settings);
         let icons = if is_ours { self.last_icons } else { icons_of(&settings) };
-        let now = (sizes.row, sizes.text, settings.open_as_icons.then_some(icons));
+        let as_icons = if settings.open_as_icons == self.seen.open_as_icons {
+            self.icons.is_some()
+        } else {
+            settings.open_as_icons
+        };
+        let now = (sizes.row, sizes.text, as_icons.then_some(icons));
         if now != (self.row, self.text, self.icons) {
             self.keep_first_row(|this| (this.row, this.text, this.icons) = now);
         }
@@ -75,7 +80,15 @@ impl FolderView {
             self.pictures.clear(None, cx);
         }
         self.chosen = chosen;
-        let look = Look { filter: self.look.filter.clone(), ..look_of(&settings) };
+        let (old, mut look) = (look_of(&self.seen), look_of(&settings));
+        look.filter.clone_from(&self.look.filter);
+        if (look.order.by, look.order.descending) == (old.order.by, old.order.descending) {
+            (look.order.by, look.order.descending) = (self.look.order.by, self.look.order.descending);
+        }
+        if look.is_grouped == old.is_grouped {
+            look.is_grouped = self.look.is_grouped;
+        }
+        self.seen = settings;
         if look != self.look {
             self.look = look;
             self.look_again(cx);
@@ -89,7 +102,7 @@ impl FolderView {
         order.descending = if order.by == by { !order.descending } else { matches!(by, SortBy::Date | SortBy::Size) };
         order.by = by;
         let SortOrder { by, descending, .. } = *order;
-        change_settings(move |settings| (settings.sort_by, settings.sort_descending) = (by, descending), cx);
+        self.save(move |settings| (settings.sort_by, settings.sort_descending) = (by, descending), cx);
         self.look_again(cx);
     }
 
@@ -104,18 +117,22 @@ impl FolderView {
         };
         *value = !*value;
         let value = *value;
-        change_settings(
-            move |settings| match action {
-                ActionId::ShowHidden => settings.show_hidden = value,
-                ActionId::ShowSystem => settings.show_protected = value,
-                ActionId::GroupByDate => settings.group_by_date = value,
-                _ => settings.show_endings = value,
-            },
-            cx,
-        );
+        match action {
+            ActionId::GroupByDate => self.save(move |settings| settings.group_by_date = value, cx),
+            ActionId::ShowHidden => change_settings(move |settings| settings.show_hidden = value, cx),
+            ActionId::ShowSystem => change_settings(move |settings| settings.show_protected = value, cx),
+            _ => change_settings(move |settings| settings.show_endings = value, cx),
+        }
         // With the endings only the drawn names change, not the rows.
         if action != ActionId::ShowEndings {
             self.look_again(cx);
+        }
+    }
+
+    /// Other folders open the same way. Of two side by side, each keeps its own.
+    fn save(&self, change: impl FnOnce(&mut Settings), cx: &mut Context<Self>) {
+        if !self.is_split {
+            change_settings(change, cx);
         }
     }
 
@@ -123,7 +140,7 @@ impl FolderView {
         let icons = is_icons.then_some(self.last_icons);
         self.keep_first_row(|this| this.icons = icons);
         self.pictures.rows_changed();
-        change_settings(move |settings| settings.open_as_icons = is_icons, cx);
+        self.save(move |settings| settings.open_as_icons = is_icons, cx);
         cx.notify();
     }
 

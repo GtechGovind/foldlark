@@ -204,14 +204,20 @@ fn opens(
 
 /// Such as "14 items" and "2 hidden by the filter", or "3 of 14 selected, 13.5 MB".
 fn folder_texts(facts: FolderFacts) -> Vec<String> {
-    if facts.is_loading && facts.shown == 0 {
-        return vec![t("window.loading").into()];
+    if facts.is_loading {
+        return vec![match (facts.shown, facts.waited) {
+            (0, None) => t("window.loading").into(),
+            (0, Some(seconds)) => t_with("window.waiting", seconds),
+            (shown, _) => t_with("window.items.so_far", number(shown)),
+        }];
     }
     let shown = if facts.selected > 0 {
         let selected = t_with("window.selected_of", number(facts.selected));
         let selected = selected.replacen("{all}", &number(facts.shown), 1);
         // Folders have no size here, so nothing is better than "0 bytes".
         if facts.selected_size > 0 { format!("{selected}, {}", size(facts.selected_size)) } else { selected }
+    } else if facts.bin_size > 0 {
+        format!("{}, {}", count(facts.shown), size(facts.bin_size))
     } else {
         count(facts.shown)
     };

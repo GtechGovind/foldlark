@@ -110,6 +110,8 @@ pub struct FolderView {
     row: f32,
     text: f32,
     chosen: Chosen,
+    /// The settings when this view last looked at them. Only what changed since then is taken over.
+    seen: Settings,
     /// One of two folders side by side. It leaves out the column names and the type.
     is_split: bool,
     /// Saves the size of the icons when zooming has come to rest.
@@ -160,6 +162,7 @@ impl FolderView {
             row: sizes.row,
             text: sizes.text,
             chosen: Chosen::read(&settings),
+            seen: settings,
             is_split: false,
             saver: None,
             columns: Columns::default(),

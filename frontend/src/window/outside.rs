@@ -11,7 +11,10 @@ use super::{
     going::Step,
     words::{no_terminal, not_opened, settings_problem},
 };
-use crate::app::{Backend, FileWork};
+use crate::{
+    app::{Backend, FileWork},
+    files,
+};
 
 impl MainWindow {
     /// Files open in their app and folders open here. The first folder takes this tab, unless `in_new_tab`.
@@ -77,12 +80,15 @@ impl MainWindow {
     }
 
     pub(super) fn put_on_clipboard(&mut self, cut: bool, window: &mut Window, cx: &mut Context<Self>) {
-        if Backend::engine(cx).shell.put_on_clipboard(&self.selected(cx), cut).is_err() {
-            self.tell("window.clipboard_failed", window, cx);
+        let files = self.selected(cx);
+        if Backend::engine(cx).shell.put_on_clipboard(&files, cut).is_err() {
+            return self.tell("window.clipboard_failed", window, cx);
         }
+        files::set_cut(if cut { files } else { Vec::new() }, cx);
     }
 
     pub(super) fn paste(&mut self, to: ItemPath, window: &mut Window, cx: &mut Context<Self>) {
+        files::set_cut(Vec::new(), cx);
         match Backend::engine(cx).shell.from_clipboard() {
             Some((items, true)) => self.work(FileWork::Move { items, to }, window, cx),
             Some((items, false)) => self.work(FileWork::Copy { items, to }, window, cx),
