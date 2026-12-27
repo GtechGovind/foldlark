@@ -204,7 +204,7 @@ fn the_log_proves_each_story() {
         test.file(&format!("private {number}"));
     }
     let changed = Signal::new().unwrap();
-    watch.run(&changed, &mut |_| changed.set()).unwrap();
+    watch.run(&changed, &|| Duration::ZERO, &mut |_| changed.set()).unwrap();
     list_drives(&|| false, &mut |_| {}).unwrap();
     flush(Duration::from_secs(5));
     let log = fs::read_to_string(logs.0.join("test.log")).unwrap();

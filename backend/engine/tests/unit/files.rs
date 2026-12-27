@@ -195,6 +195,7 @@ fn deleted_items_with_the_same_name_stay_apart() {
             sorted: Vec::new(),
             filter: Filter::default(),
             waiting: VecDeque::new(),
+            cost: Arc::default(),
             messages: mpsc::channel().1,
             events,
             cancel,

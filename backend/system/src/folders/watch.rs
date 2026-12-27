@@ -74,11 +74,17 @@ impl FolderWatch {
         }
     }
 
-    /// Sends updates until `stop` is set. `NotFound` means the folder was deleted, moved or renamed.
-    pub fn run(self, stop: &Signal, on_update: &mut dyn FnMut(Update)) -> Result<(), FolderError> {
+    /// Sends updates until `stop` is set. While changes keep coming, they are collected for at least
+    /// `rest`, so a folder that takes long to show again is not shown again all the time. `NotFound` means the folder was deleted, moved or renamed.
+    pub fn run(
+        self,
+        stop: &Signal,
+        rest: &dyn Fn() -> Duration,
+        on_update: &mut dyn FnMut(Update),
+    ) -> Result<(), FolderError> {
         let Self { path, beside, listener, job } = self;
         let mut updates = 0;
-        let ended = follow(listener, beside.as_ref(), &path, stop, &mut |update| {
+        let ended = follow(listener, beside.as_ref(), &path, stop, rest, &mut |update| {
             // Only the first is logged. Watching the log's own folder would otherwise never end.
             if updates == 0 {
                 let count = if let Update::Changes(changes) = &update { changes.len() } else { 1 };
@@ -109,10 +115,12 @@ fn follow(
     beside: Option<&Notice>,
     folder: &Path,
     stop: &Signal,
+    rest: &dyn Fn() -> Duration,
     on_update: &mut dyn FnMut(Update),
 ) -> Result<(), FolderError> {
     let mut joined = Joined::default();
     let mut send_at: Option<Instant> = None;
+    let mut sent_at: Option<Instant> = None;
     // The top folder of a drive cannot be moved.
     let look = (beside.is_none() && folder.parent().is_some()).then_some(LOOK);
     let handles = [Some(stop.handle()), Some(listener.arrived()), beside.map(Notice::handle)];
@@ -123,7 +131,10 @@ fn follow(
             Some(0) => return Ok(()),
             Some(1) => {
                 listener.take(&mut joined)?;
-                send_at.get_or_insert_with(|| Instant::now() + JOIN);
+                send_at.get_or_insert_with(|| {
+                    let soon = Instant::now() + JOIN;
+                    sent_at.map_or(soon, |sent| soon.max(sent + rest()))
+                });
             }
             woken => {
                 if let (Some(_), Some(beside)) = (woken, beside) {
@@ -139,6 +150,7 @@ fn follow(
             if let Some(update) = std::mem::take(&mut joined).into_update(folder, &|| stop.is_set()) {
                 on_update(update);
             }
+            sent_at = Some(Instant::now());
         }
     }
 }

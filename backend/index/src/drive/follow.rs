@@ -144,11 +144,13 @@ impl Worker<'_> {
         self.drive.scanning.store(true, Ordering::Release);
         let started = Instant::now();
         let result = self.refresh(ROOT, self.drive.root.clone(), true);
-        self.drive.scanning.store(false, Ordering::Release);
         self.scanned.set((Instant::now(), started.elapsed()));
         if result.is_ok() {
             self.drive.is_right_now();
         }
+        // Whoever sees that it is ready sees the new numbers too.
+        self.drive.size();
+        self.drive.scanning.store(false, Ordering::Release);
         match result {
             // Dropping the job logs that it was cancelled.
             Ok(()) if self.drive.is_stopping() => {}
@@ -167,8 +169,8 @@ impl Worker<'_> {
         // Later looks at a forbidden folder must not count it again.
         let whole_drive = id == ROOT && everything;
         let skipped = if whole_drive { &self.drive.skipped } else { &not_counted };
-        // Only when nothing is known yet is someone waiting for the names. All other work is for one thread.
-        let pool = if whole_drive && self.count() == 0 { self.workers.get() } else { None };
+        // One thread alone would need many minutes for a big drive.
+        let pool = if whole_drive { self.workers.get() } else { None };
         let stopped = || self.drive.is_stopping();
         Refresh { names, pool: pool.as_deref(), skipped, stopped: &stopped }.folder(id, path, everything)
     }

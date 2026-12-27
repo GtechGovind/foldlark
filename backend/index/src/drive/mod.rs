@@ -33,6 +33,7 @@ pub struct Drive {
     pub names: RwLock<Names>,
     /// False while the drive is not connected.
     pub online: AtomicBool,
+    /// True from the start, because until the first scan has ended names may be missing.
     pub scanning: AtomicBool,
     /// Folders the last scan could not read.
     pub skipped: AtomicUsize,
@@ -56,7 +57,7 @@ impl Drive {
             root,
             names: RwLock::new(names),
             online: AtomicBool::new(false),
-            scanning: AtomicBool::new(false),
+            scanning: AtomicBool::new(true),
             skipped: AtomicUsize::new(0),
             saved: AtomicU64::new(0),
             updated: AtomicU32::new(0),
