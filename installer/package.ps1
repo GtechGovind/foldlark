@@ -22,6 +22,10 @@ $root = Split-Path $PSScriptRoot
 $version = (Select-String -Path "$root\Cargo.toml" -Pattern '^version = "(.+)"').Matches[0].Groups[1].Value
 $target = @{ x64 = 'x86_64-pc-windows-msvc'; arm64 = 'aarch64-pc-windows-msvc' }[$Architecture]
 
+if ([Text.Encoding]::ASCII.GetString([IO.File]::ReadAllBytes($Program)).Contains('VCRUNTIME140')) {
+    throw 'This program needs a file that a new Windows does not have. See .cargo/config.toml.'
+}
+
 $Out = (New-Item -ItemType Directory -Force $Out).FullName
 $files = Join-Path $Out "files-$Architecture"
 if (Test-Path $files) { Remove-Item -Recurse $files }
