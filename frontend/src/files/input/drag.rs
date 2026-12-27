@@ -71,7 +71,7 @@ impl FolderView {
     /// Hands the selected files to Windows until the user lets go.
     pub(in crate::files) fn drag_out(&mut self, window: &Window, cx: &mut Context<Self>) {
         let files = self.selected();
-        if files.is_empty() || !matches!(self.place, Place::Folder(_)) {
+        if files.is_empty() || !matches!(self.place, Place::Folder(_) | Place::List(_)) {
             return;
         }
         let shell = Backend::engine(cx).shell;
@@ -147,7 +147,7 @@ impl FolderView {
     pub(in crate::files) fn target(&self, folder: Option<usize>) -> Option<ItemPath> {
         match (&self.place, folder) {
             _ if matches!(self.state, State::Failed { .. }) => None,
-            (Place::Folder(_), Some(item)) => self.path(item),
+            (Place::Folder(_) | Place::List(_), Some(item)) => self.path(item),
             (Place::Folder(here), None) => Some(here.clone()),
             _ => None,
         }

@@ -2,7 +2,12 @@
 
 use std::rc::Rc;
 
-use backend_core::{actions::ActionId, items::ItemPath, navigation::Place};
+use backend_core::{
+    actions::ActionId,
+    items::ItemPath,
+    navigation::Place,
+    organise::{ListId, ListKind},
+};
 use gpui::{App, Pixels, Point, Window};
 
 /// Asks the window to run a command. Every screen gets one when it is made.
@@ -37,6 +42,8 @@ pub enum Command {
     OpenSettingsPage(&'static str),
     /// Change files. The transfers screen asks what must be asked, then does it.
     Work(FileWork),
+    /// Tags, notes and collections.
+    Organise(Organising),
     Pin(ItemPath),
     Unpin(ItemPath),
     /// The right-click menu for what is selected in the active pane.
@@ -47,6 +54,27 @@ pub enum Command {
     QuitFully,
     /// A short message at the bottom. The text is a key from `assets/languages`.
     Tell(&'static str),
+}
+
+/// What the user adds to files. The files themselves stay as they are.
+#[derive(Clone, Debug)]
+pub enum Organising {
+    /// Puts items in a tag or a collection, or takes them out.
+    Mark {
+        items: Vec<ItemPath>,
+        list: ListId,
+        on: bool,
+    },
+    /// Asks for a name, and puts the items in the new list.
+    New {
+        kind: ListKind,
+        items: Vec<ItemPath>,
+    },
+    /// Asks for another name or look.
+    Change(ListId),
+    Remove(ListId),
+    /// Asks for the note of one item.
+    Note(ItemPath),
 }
 
 #[derive(Clone, Debug)]

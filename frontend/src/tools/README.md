@@ -1,3 +1,9 @@
 # frontend/src/tools
 
-Full-page tools: batch rename, storage, duplicates, compare, properties.
+Pages and questions that work on many files at once.
+
+- `mod.rs`: keeps tags, notes and collections ready for every screen, and carries out what a screen asks for.
+- `tags.rs`: how tags look: their shapes, beside a name and in the details panel.
+- `menu.rs`: the rows for tags and collections in the right-click menus.
+- `list_dialog.rs`: asks for the name and the look of a tag or a collection.
+- `note_dialog.rs`: asks for a note.

@@ -10,6 +10,7 @@ use gpui_component::button::Button;
 use crate::files::{FolderView, sizes::SIDE};
 use crate::{
     app::Command,
+    tools,
     ui::{
         controls::{component_icon, text_button},
         icons::icon,
@@ -79,6 +80,10 @@ impl FolderView {
         if self.place == Place::RecycleBin {
             return card("trash", t("files.empty.bin"), cx).into_any_element();
         }
+        if let Place::List(id) = self.place {
+            let kind = tools::now(cx).list(id).map(|list| list.kind);
+            return card("tag", t(tools::empty(kind)), cx).into_any_element();
+        }
         let ask = |action| {
             cx.listener(move |this: &mut Self, _: &gpui::ClickEvent, window: &mut Window, cx| {
                 this.ask(Command::Action(action), window, cx);
@@ -98,6 +103,7 @@ impl FolderView {
             "bad_path" => ("link-off", "files.error.bad_path"),
             "drive_gone" => ("unplugged", "files.error.drive_gone"),
             "network" => ("unplugged", "files.error.network"),
+            "list_removed" => return card("tag", t("tools.list_removed"), cx).into_any_element(),
             "stopped" => ("folder", "files.error.stopped"),
             _ => ("link-off", "files.error.other"),
         };

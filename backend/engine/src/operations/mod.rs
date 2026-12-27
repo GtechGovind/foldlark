@@ -60,8 +60,9 @@ use backend_core::{
 };
 use backend_system::operations::has_recycle_bin;
 
-use crate::{Cancel, Running, Shared};
+use crate::{Cancel, Running, Shared, organise::Organise};
 pub use again::{delete_for_good, retry};
+pub(crate) use look::drive_is_there;
 use settle::Settled;
 use talk::Talk;
 use turns::Turns;
@@ -288,6 +289,11 @@ impl Operations {
         Running::start("history", move |events, cancel| {
             events.send(this.read_history(limit, cancel));
         })
+    }
+
+    /// The journal moved tags and notes along with their items.
+    fn marks_moved(&self) {
+        Organise::new(&self.shared).work_ended();
     }
 
     fn settled(&self) -> std::sync::MutexGuard<'_, Settled> {

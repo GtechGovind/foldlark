@@ -1,8 +1,12 @@
 //! Draws one item, as a row or as a tile with an icon.
 
-use std::{ops::Range, time::SystemTime};
+use std::{ops::Range, sync::Arc, time::SystemTime};
 
-use backend_core::{items::SortBy, navigation::Place};
+use backend_core::{
+    items::SortBy,
+    navigation::Place,
+    organise::{Marks, Organised},
+};
 use gpui::{
     AccessibleAction, AnyElement, Context, Div, FontWeight, InteractiveElement, IntoElement, ParentElement, Role,
     SharedString, Stateful, StatefulInteractiveElement, Styled, Window, div, prelude::FluentBuilder, px,
@@ -15,7 +19,10 @@ use crate::files::{
     sizes::{GAP, SIDE},
     words::{changed, deleted, size_of, type_of},
 };
-use crate::ui::theme::{Colors, colors};
+use crate::{
+    tools,
+    ui::theme::{Colors, colors},
+};
 
 /// The keyboard's frame and that of a drop. Always there, so that nothing moves when it gets its colour.
 const FRAME: f32 = 2.;
@@ -30,6 +37,8 @@ pub struct Frame {
     is_keyboard_used: bool,
     /// Whether any files were cut, here or elsewhere.
     has_cut: bool,
+    /// Tags and notes, when something in this folder has any.
+    marks: Option<Arc<Organised>>,
 }
 
 impl Frame {
@@ -42,6 +51,10 @@ impl Frame {
             focused: focused.map(|row| rows.start + row),
             is_keyboard_used: window.last_input_was_keyboard(),
             has_cut: has_cut(cx),
+            marks: Some(tools::now(cx)).filter(|now| match &view.place {
+                Place::Folder(folder) => now.inside(folder).is_some(),
+                place => matches!(place, Place::List(_)),
+            }),
         }
     }
 }
@@ -72,7 +85,7 @@ impl FolderView {
             None => cell(width).child(type_of(item)).into_any_element(),
         };
         let name = self.shown_name(position);
-        self.option(row, name.clone(), frame, cx)
+        self.option(row, self.spoken_name(position, frame), frame, cx)
             .w_full()
             .h(px(self.row))
             .rounded(px(11.))
@@ -83,9 +96,13 @@ impl FolderView {
                 div()
                     .flex_1()
                     .min_w_0()
+                    .flex()
+                    .items_center()
+                    .gap(px(8.))
                     .text_size(px(self.text + 0.5))
                     .font_weight(self.name_weight(position))
-                    .child(self.name(position, name, cx)),
+                    .child(self.name(position, name, cx))
+                    .children(self.signs(position, frame, cx)),
             )
             .children(self.column_width(SortBy::Type).map(kind))
             .children(self.column_width(SortBy::Date).map(date))
@@ -117,7 +134,11 @@ impl FolderView {
         let position = self.rows.visible[row];
         let tile = self.tile(self.icons.unwrap_or(self.last_icons));
         let name = self.shown_name(position);
-        self.option(row, name.clone(), frame, cx)
+        self.option(row, self.spoken_name(position, frame), frame, cx)
+            .relative()
+            .children(
+                self.signs(position, frame, cx).map(|signs| div().absolute().top(px(8.)).right(px(8.)).child(signs)),
+            )
             .w(px(tile.width))
             .h(px(tile.height))
             .flex_none()
@@ -201,6 +222,27 @@ impl FolderView {
         match self.rename_box(position, cx) {
             Some(renaming) => renaming,
             None => div().min_w_0().truncate().child(name).into_any_element(),
+        }
+    }
+
+    /// The tags and the note of an item.
+    fn marks<'a>(&self, position: usize, frame: &'a Frame) -> Option<(&'a Organised, &'a Marks)> {
+        let now = frame.marks.as_deref()?;
+        Some((now, now.of(&self.path(position)?)?))
+    }
+
+    /// The small shapes beside a name.
+    fn signs(&self, position: usize, frame: &Frame, cx: &Context<Self>) -> Option<Div> {
+        let (now, marks) = self.marks(position, frame)?;
+        tools::signs(now, marks, cx)
+    }
+
+    /// The name with its tags, because a screen reader does not see the shapes.
+    fn spoken_name(&self, position: usize, frame: &Frame) -> SharedString {
+        let name = self.shown_name(position);
+        match self.marks(position, frame) {
+            Some((now, marks)) => tools::spoken(&name, now, marks).into(),
+            None => name,
         }
     }
 

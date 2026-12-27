@@ -99,7 +99,7 @@ impl Palette {
                         .unwrap_or_default(),
                 )
             }
-            Choice::App(_) | Choice::Page(_) => (choice.kind_name().into(), SharedString::default()),
+            Choice::App(_) | Choice::Page(_) | Choice::List(_) => (choice.kind_name().into(), SharedString::default()),
             Choice::Words(_) => Default::default(),
         };
         // The whole path is more than there is room for.

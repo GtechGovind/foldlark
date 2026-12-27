@@ -190,6 +190,7 @@ fn deleted_items_with_the_same_name_stay_apart() {
         };
         let mut folder = Folder {
             place: Place::RecycleBin,
+            gather: None,
             look: Look::default(),
             rows,
             sorted: Vec::new(),
@@ -200,7 +201,7 @@ fn deleted_items_with_the_same_name_stay_apart() {
             events,
             cancel,
         };
-        folder.replace_bin(vec![item(3), item(2)], vec![place("three"), place("two")]);
+        folder.replace_gathered(vec![item(3), item(2)], vec![place("three"), place("two")]);
     })
     .unwrap();
     let rows = rows_when(&running, |_| true);

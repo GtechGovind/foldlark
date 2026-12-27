@@ -4,7 +4,7 @@ pub(in crate::window) mod rail;
 pub(in crate::window) mod rows;
 pub(in crate::window) mod sections;
 
-use backend_core::{actions::ActionId, items::ItemPath, navigation::Place};
+use backend_core::{actions::ActionId, items::ItemPath, navigation::Place, organise::ListKind};
 use backend_engine::{
     drives::{Drive, DriveKind},
     home::Pin,
@@ -23,6 +23,7 @@ use crate::window::{
 };
 use crate::{
     app::Backend,
+    tools,
     ui::{
         controls::{icon_button, pressable, with_shortcut},
         icons::icon,
@@ -158,6 +159,15 @@ impl MainWindow {
                 (0..self.sidebar.pins.len()).filter_map(|at| self.pin_row(at, cx)).collect()
             }
             Section::Pinned => Vec::new(),
+            Section::Tags | Section::Collections => {
+                let kind = if shown.section == Section::Tags { ListKind::Tag } else { ListKind::Collection };
+                let all = tools::now(cx);
+                let own: Vec<_> = all.lists.iter().filter(|list| list.kind == kind).collect();
+                if own.is_empty() {
+                    return Vec::new();
+                }
+                own.into_iter().map(|list| self.list_row(list, cx)).collect()
+            }
             Section::Drives | Section::Elsewhere => {
                 let is_elsewhere = shown.section == Section::Elsewhere;
                 let drives = self.sidebar.drives.iter();

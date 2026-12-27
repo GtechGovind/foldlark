@@ -18,7 +18,7 @@ use crate::{
     app::{self, Backend, Command, FileWork},
     menus,
     preview::{self, is_shown_as_picture},
-    settings, transfers,
+    settings, tools, transfers,
     ui::text::t,
 };
 
@@ -53,6 +53,7 @@ impl MainWindow {
             }
             Command::OpenSettingsPage(address) => cx.open_url(address),
             Command::Work(work) => self.work(work, window, cx),
+            Command::Organise(what) => tools::organise(what, self.run.clone(), window, cx),
             Command::Pin(item) => self.pin(&item, window, cx),
             Command::Unpin(item) => self.unpin(&item, window, cx),
             Command::ShowMenu(position) => self.show_menu(position, window, cx),
@@ -143,9 +144,10 @@ impl MainWindow {
             (OpenTerminal | OpenTerminalAsAdmin, Some(folder)) => {
                 self.open_terminal(folder, id == OpenTerminalAsAdmin, window, cx);
             }
-            (ShowInExplorer, Some(folder)) => {
-                let place = items(self, cx).into_iter().next().unwrap_or(folder);
-                self.show_in_explorer(place, window, cx);
+            (ShowInExplorer, folder) => {
+                if let Some(place) = items(self, cx).into_iter().next().or(folder) {
+                    self.show_in_explorer(place, window, cx);
+                }
             }
             (Preview, _) => self.toggle_preview(window, cx),
             (Pin, _) => {
@@ -155,9 +157,10 @@ impl MainWindow {
             }
             (Cut | Copy, _) => self.put_on_clipboard(id == Cut, window, cx),
             (CopyPath, _) => menus::copy_paths(&items(self, cx), cx),
-            (ShowProperties, Some(folder)) => {
-                let item = items(self, cx).into_iter().next().unwrap_or(folder);
-                menus::show_properties(item, self.run.clone(), window, cx);
+            (ShowProperties, folder) => {
+                if let Some(item) = items(self, cx).into_iter().next().or(folder) {
+                    menus::show_properties(item, self.run.clone(), window, cx);
+                }
             }
             (Paste, Some(to)) => self.paste(to, window, cx),
             (Delete | DeleteForever, _) => {
@@ -269,6 +272,7 @@ impl MainWindow {
         Situation {
             selected: pane.facts(cx).selected,
             in_folder: matches!(place, Place::Folder(_)),
+            in_list: matches!(place, Place::List(_)),
             in_recycle_bin: *place == Place::RecycleBin,
             can_paste: ask_clipboard && Backend::engine(cx).shell.can_paste(),
             can_go_back: history.can_go_back(),

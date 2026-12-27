@@ -25,7 +25,7 @@ pub struct DropMenu {
 impl FolderView {
     pub(in crate::files) fn start_right_drag(&mut self, cx: &mut Context<Self>) {
         let files = self.selected();
-        if !files.is_empty() && matches!(self.place, Place::Folder(_)) {
+        if !files.is_empty() && matches!(self.place, Place::Folder(_) | Place::List(_)) {
             cx.set_global(RightDrag(files));
         }
     }

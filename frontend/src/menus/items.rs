@@ -30,7 +30,14 @@ pub struct Kind {
 pub fn menu(items: &[ItemPath], place: &Place, now: &Situation, shown: Shown, kind: Option<&Kind>) -> Menu {
     match (place, items) {
         (Place::Folder(folder), []) => empty_space(folder, now, shown),
-        (Place::Folder(folder), _) => in_folder(folder, items, now, kind),
+        (Place::Folder(folder), [first, ..]) => in_folder(Some(folder), first, items, now, kind),
+        (Place::List(_), []) => Menu::new(vec![vec![
+            Row::action(ActionId::SelectAll, "check", "menus.select_all", now),
+            Row::sub("sort", "menus.sort", sort_menu(shown)),
+            Row::sub("grid", "menus.view", view_menu(shown)),
+            Row::action(ActionId::Refresh, "refresh", "menus.refresh", now),
+        ]]),
+        (Place::List(_), [first, ..]) => in_folder(None, first, items, now, kind),
         (Place::RecycleBin, []) => Menu::new(vec![
             vec![
                 Row::action(ActionId::SelectAll, "check", "menus.select_all", now),
@@ -68,13 +75,23 @@ fn empty_space(folder: &ItemPath, now: &Situation, shown: Shown) -> Menu {
     ])
 }
 
-fn in_folder(folder: &ItemPath, items: &[ItemPath], now: &Situation, kind: Option<&Kind>) -> Menu {
+/// Without a `folder`, the items are of a list and come from many folders.
+fn in_folder(
+    folder: Option<&ItemPath>,
+    first: &ItemPath,
+    items: &[ItemPath],
+    now: &Situation,
+    kind: Option<&Kind>,
+) -> Menu {
     let open = Row::action(ActionId::Open, open_icon(items, kind), "menus.open", now);
     let mut open =
         opening(items, kind, open, || Row::action(ActionId::OpenInNewTab, "tab", "menus.open_in_new_tab", now));
     open.push(Row::action(ActionId::Preview, "eye", "menus.preview", now));
     if is_folder(items, kind) {
         open.push(Row::action(ActionId::Pin, "pin", "menus.pin", now));
+    }
+    if folder.is_none() && items.len() == 1 {
+        open.push(Row::ask("up", "menus.show_in_folder", Command::Reveal(first.clone())));
     }
     let other_pane = if now.is_split {
         vec![
@@ -89,7 +106,7 @@ fn in_folder(folder: &ItemPath, items: &[ItemPath], now: &Situation, kind: Optio
     // In a selected folder, otherwise in the open one like the shortcut.
     let terminal = match items {
         [inner] if is_folder(items, kind) => terminals(inner, None),
-        _ => terminals(folder, ActionId::OpenTerminal.action().shortcut),
+        _ => folder.map(|folder| terminals(folder, ActionId::OpenTerminal.action().shortcut)).unwrap_or_default(),
     };
     let tiles = vec![
         Row::action(ActionId::Cut, "cut", "menus.cut", now),

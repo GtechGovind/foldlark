@@ -8,6 +8,7 @@ use gpui::{
 };
 
 use super::rows::opens;
+use crate::tools;
 use crate::ui::{
     controls::{pressable, with_shortcut},
     icons::icon,
@@ -23,6 +24,7 @@ const WIDTH: f32 = 44.;
 pub enum List {
     Pinned,
     Drives,
+    Organised,
 }
 
 /// The open list and its keyboard focus.
@@ -39,6 +41,7 @@ pub enum Spot {
     RecycleBin,
     Pinned,
     Drives,
+    Organised,
     Settings,
 }
 
@@ -64,6 +67,9 @@ impl MainWindow {
             .child(place(Spot::RecycleBin, "trash", "window.recycle_bin", Place::RecycleBin, cx))
             .child(self.list_button(List::Pinned, "pin", "window.section.pinned", here == Some(Spot::Pinned), cx))
             .child(self.list_button(List::Drives, "drive", "window.section.drives", here == Some(Spot::Drives), cx))
+            .children((!tools::now(cx).lists.is_empty()).then(|| {
+                self.list_button(List::Organised, "tag", "window.section.organised", here == Some(Spot::Organised), cx)
+            }))
             .child(div().flex_1())
             .child(
                 self.rail_button(
@@ -82,6 +88,7 @@ impl MainWindow {
             Place::Home => Spot::Home,
             Place::Settings => Spot::Settings,
             Place::RecycleBin => Spot::RecycleBin,
+            Place::List(_) => Spot::Organised,
             Place::Folder(folder) if self.sidebar.downloads.as_ref() == Some(folder) => Spot::Downloads,
             Place::Folder(folder) if self.sidebar.pins.iter().any(|pin| pin.path == *folder) => Spot::Pinned,
             Place::Folder(_) => Spot::Drives,
@@ -155,6 +162,7 @@ impl MainWindow {
             List::Pinned => (0..self.sidebar.pins.len())
                 .filter_map(|at| self.pin_link(at, cx).map(IntoElement::into_any_element))
                 .collect(),
+            List::Organised => tools::now(cx).lists.iter().map(|list| self.list_row(list, cx)).collect(),
             List::Drives => self.sidebar.drives.iter().map(|drive| self.drive_row(drive, cx)).collect(),
         };
         let nothing = rows.is_empty().then(|| {

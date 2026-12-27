@@ -57,6 +57,8 @@ impl<'a> Worker<'a> {
                 Err(code) => self.summary.problem = Some(code),
             }
         }
+        // Before the end is told, so that the rows show the marks where the items are now.
+        self.operations.marks_moved();
         self.summary.cancelled = self.talk.cancelled();
         self.summary.problem = self.summary.problem.or(self.talk.halted());
         self.talk.tell(Event::Finished(self.summary));

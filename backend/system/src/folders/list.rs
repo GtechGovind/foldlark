@@ -116,7 +116,7 @@ fn item_from_record(record: &[u16]) -> Option<Item> {
 /// Reads one row from its folder's list. The file itself is never opened.
 ///
 /// `NotFound` when it does not exist.
-pub(super) fn read_item(path: &Path) -> Result<Item, FolderError> {
+pub fn read_item(path: &Path) -> Result<Item, FolderError> {
     let mut found = WIN32_FIND_DATAW::default();
     // SAFETY: `found` is the structure this level fills, and the handle is closed right after.
     unsafe {

@@ -135,7 +135,7 @@ impl FolderView {
     fn open_aside(&self, at: Point<Pixels>, window: &Window, cx: &mut Context<Self>) {
         let item = self.row_at(at).map(|(row, _)| self.rows.visible[row]);
         if let Some(item) = item.filter(|&item| self.is_folder(item))
-            && matches!(self.place, Place::Folder(_))
+            && matches!(self.place, Place::Folder(_) | Place::List(_))
             && let Some(folder) = self.path(item)
         {
             self.ask(Command::GoAside(Place::Folder(folder)), window, cx);

@@ -28,6 +28,9 @@ mod tests_places;
 #[cfg(test)]
 #[path = "../../tests/unit/window/start.rs"]
 mod tests_start;
+#[cfg(test)]
+#[path = "../../tests/unit/window/tags.rs"]
+mod tests_tags;
 mod words;
 
 use std::{collections::HashMap, rc::Rc};
@@ -53,6 +56,7 @@ use crate::{
     menus,
     preview::{Preview, PreviewEvent},
     search::Palette,
+    tools,
     transfers::{Ended, Transfers},
     ui::{
         motion::Slide,
@@ -133,6 +137,8 @@ impl MainWindow {
                 cx.subscribe_in(&transfers, window, Self::work_ended),
                 cx.observe_window_activation(window, |_, window, cx| {
                     if window.is_window_active() {
+                        // Other programs may have renamed or moved what has a tag.
+                        Backend::engine(cx).organise.check();
                         opening::came_to_front(window, cx);
                         // Another app may have put something else on the clipboard.
                         if !Backend::engine(cx).shell.can_paste() {
@@ -156,6 +162,7 @@ impl MainWindow {
             run,
         };
         let from_command = main.start.is_some();
+        tools::follow(cx);
         main.show_tab(window, cx);
         if from_command {
             main.check_place(Missing::Home, window, cx);

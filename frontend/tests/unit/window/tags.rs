@@ -1,0 +1,129 @@
+//! Tags, collections and notes, from the dialog to the rows.
+
+use std::path::{Path, PathBuf};
+
+use backend_core::{
+    navigation::Place,
+    organise::{ListId, ListKind},
+};
+use gpui::{Entity, Modifiers, TestAppContext, VisualTestContext};
+use gpui_component::WindowExt;
+
+use super::{
+    MainWindow,
+    tests::{go, messages, place, run, spoken, start, until},
+};
+use crate::{
+    app::{Command, FileWork, Organising},
+    tools,
+};
+
+fn ask(view: &Entity<MainWindow>, what: Organising, cx: &mut VisualTestContext) {
+    run(view, Command::Organise(what), cx);
+}
+
+fn hears(name: &str, cx: &mut VisualTestContext) -> bool {
+    spoken(cx).iter().any(|node| node.to_string().contains(&format!("\"{name}\"")))
+}
+
+fn has_dialog(cx: &mut VisualTestContext) -> bool {
+    cx.update(|window, cx| window.has_active_dialog(cx))
+}
+
+fn click(name: &'static str, cx: &mut VisualTestContext) {
+    cx.run_until_parked();
+    let at = cx.debug_bounds(name).expect(name).center();
+    cx.simulate_click(at, Modifiers::default());
+}
+
+/// Makes a list through its dialog.
+fn make(view: &Entity<MainWindow>, kind: ListKind, name: &str, items: &[&Path], cx: &mut VisualTestContext) -> ListId {
+    ask(view, Organising::New { kind, items: items.iter().map(PathBuf::from).collect() }, cx);
+    cx.simulate_input(name);
+    cx.simulate_keystrokes("enter");
+    until(cx, |cx| !has_dialog(cx));
+    let list = |cx: &gpui::App| tools::now(cx).lists.iter().find(|list| list.name == name).map(|list| list.id);
+    until(cx, |cx| cx.read(list).is_some());
+    cx.read(list).unwrap()
+}
+
+fn names(view: &Entity<MainWindow>, cx: &mut VisualTestContext) -> usize {
+    view.read_with(cx, |view, cx| view.active_pane().unwrap().facts(cx).shown)
+}
+
+#[gpui::test]
+fn a_tag_shows_beside_the_name_in_the_sidebar_and_in_search_and_follows_a_rename(cx: &mut TestAppContext) {
+    let (folder, view, cx) = start(cx, |_| Place::Home);
+    let inside = folder.make("in");
+    let (a, b) = (inside.join("a.txt"), inside.join("b.txt"));
+    std::fs::write(&a, "a").unwrap();
+    std::fs::write(&b, "b").unwrap();
+    go(&view, &inside, cx);
+    let urgent = make(&view, ListKind::Tag, "Urgent", &[&a, &b], cx);
+    until(cx, |cx| hears("a.txt, Urgent", cx));
+    assert!(hears("Urgent, 2 items", cx));
+
+    run(&view, Command::Work(FileWork::Rename { item: a, name: "c.txt".into() }), cx);
+    until(cx, |cx| hears("c.txt, Urgent", cx));
+
+    // Ctrl K finds it, and it opens like a folder.
+    cx.simulate_keystrokes("ctrl-k");
+    cx.simulate_input("urgent");
+    cx.run_until_parked();
+    cx.simulate_keystrokes("enter");
+    until(cx, |cx| place(&view, cx) == Place::List(urgent));
+    until(cx, |cx| names(&view, cx) == 2);
+    assert_eq!(view.read_with(cx, |view, cx| view.place_name(&Place::List(urgent), cx)), "Urgent");
+    let out = Organising::Mark { items: vec![b], list: urgent, on: false };
+    ask(&view, out, cx);
+    until(cx, |cx| names(&view, cx) == 1);
+
+    // It asks, because it still has an item. The file stays.
+    ask(&view, Organising::Remove(urgent), cx);
+    click("tools-keep", cx);
+    assert!(!has_dialog(cx));
+    ask(&view, Organising::Remove(urgent), cx);
+    click("tools-remove", cx);
+    until(cx, |cx| cx.read(|cx| tools::now(cx).lists.is_empty()));
+    until(cx, |cx| hears("This list was removed", cx));
+    assert!(inside.join("c.txt").exists() && messages(cx) == 0);
+}
+
+#[gpui::test]
+fn a_used_name_is_said_at_once_and_escape_leaves_everything(cx: &mut TestAppContext) {
+    let (_folder, view, cx) = start(cx, |_| Place::Home);
+    make(&view, ListKind::Collection, "Trip", &[], cx);
+    ask(&view, Organising::New { kind: ListKind::Collection, items: Vec::new() }, cx);
+    cx.simulate_input("trip");
+    assert!(hears("This name is already used.", cx));
+    cx.simulate_keystrokes("enter");
+    assert!(has_dialog(cx));
+    cx.simulate_keystrokes("escape");
+    assert!(!has_dialog(cx));
+    // Another look for a tag.
+    ask(&view, Organising::New { kind: ListKind::Tag, items: Vec::new() }, cx);
+    click("tools.color-2", cx);
+    click("tools.shape-4", cx);
+    click("tools-save", cx);
+    // Nothing was typed.
+    assert!(has_dialog(cx) && hears("Type a name.", cx));
+}
+
+#[gpui::test]
+fn a_note_is_kept_and_can_be_removed(cx: &mut TestAppContext) {
+    let (folder, view, cx) = start(cx, |_| Place::Home);
+    let inside = folder.make("in");
+    let file = inside.join("a.txt");
+    std::fs::write(&file, "a").unwrap();
+    go(&view, &inside, cx);
+    ask(&view, Organising::Note(file.clone()), cx);
+    cx.simulate_input("call back");
+    cx.simulate_keystrokes("ctrl-enter");
+    until(cx, |cx| hears("a.txt, has a note", cx));
+    assert!(!has_dialog(cx));
+    assert_eq!(&*cx.read(|cx| tools::now(cx).of(&file).unwrap().note.clone()), "call back");
+    ask(&view, Organising::Note(file), cx);
+    cx.simulate_keystrokes("ctrl-a backspace");
+    click("tools-save", cx);
+    until(cx, |cx| cx.read(|cx| tools::now(cx).marked.is_empty()));
+}

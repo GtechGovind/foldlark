@@ -28,6 +28,7 @@ fn from<'a>() -> From<'a> {
         has_pages: true,
         apps: &[],
         files: &[],
+        lists: &[],
         recent: &[],
         often: &[],
         is_waiting: false,

@@ -40,6 +40,33 @@ pub const ALL: &[&str] = &[
     CREATE TABLE home_apps (id TEXT PRIMARY KEY, name TEXT NOT NULL, used INTEGER) STRICT;
     CREATE TABLE home_pins (path BLOB NOT NULL, folder INTEGER NOT NULL) STRICT;
     CREATE TABLE home_never (kind TEXT NOT NULL, what BLOB NOT NULL) STRICT;",
+    // 3: tags, collections and notes. `place` is the path in the form we compare, `volume` and `number` find the
+    // item again under another name, and `gone` marks one that waits to come back.
+    "CREATE TABLE lists (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        kind TEXT NOT NULL,
+        name TEXT NOT NULL,
+        color INTEGER NOT NULL,
+        shape INTEGER NOT NULL,
+        words TEXT,
+        folder BLOB
+    ) STRICT;
+    CREATE TABLE marked (
+        id INTEGER PRIMARY KEY,
+        path BLOB NOT NULL,
+        place TEXT NOT NULL,
+        folder INTEGER NOT NULL,
+        volume BLOB,
+        number BLOB,
+        gone INTEGER NOT NULL DEFAULT 0,
+        note TEXT NOT NULL DEFAULT ''
+    ) STRICT;
+    CREATE INDEX marked_by_place ON marked (place);
+    CREATE TABLE listed (
+        list INTEGER NOT NULL REFERENCES lists (id),
+        item INTEGER NOT NULL REFERENCES marked (id),
+        PRIMARY KEY (list, item)
+    ) STRICT, WITHOUT ROWID;",
 ];
 
 /// Brings the database to the newest version. All missing upgrades are saved together, or none.

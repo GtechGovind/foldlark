@@ -8,15 +8,29 @@ use backend_core::{
 };
 use backend_engine::drives::{Drive, DriveKind, DriveState};
 
-use crate::ui::text::t;
+use gpui::App;
 
-/// The name of a place for tabs, titles and the address bar.
+use super::MainWindow;
+use crate::{tools, ui::text::t};
+
+impl MainWindow {
+    /// The name of a place for tabs, titles and the address bar.
+    pub(super) fn place_name(&self, place: &Place, cx: &App) -> String {
+        let list =
+            if let Place::List(id) = place { tools::now(cx).list(*id).map(|list| list.name.clone()) } else { None };
+        list.unwrap_or_else(|| place_name(place, &self.sidebar.drives))
+    }
+}
+
+/// The name of a place without a name of the user's own. See [`MainWindow::place_name`].
 pub fn place_name(place: &Place, drives: &[Drive]) -> String {
     match place {
         Place::Home => t("window.home").into(),
         Place::Settings => t("settings.title").into(),
         Place::RecycleBin => t("window.recycle_bin").into(),
         Place::Folder(folder) => folder_name(folder, drives),
+        // `MainWindow::place_name` knows the names of lists. This is for one that was removed.
+        Place::List(_) => t("tools.list").into(),
     }
 }
 
@@ -52,6 +66,7 @@ pub fn place_icon(place: &Place) -> Option<&'static str> {
         Place::Home => Some("home"),
         Place::Settings => Some("gear"),
         Place::RecycleBin => Some("trash"),
+        Place::List(_) => Some("tag"),
         Place::Folder(folder) if folder.parent().is_none() => Some("drive"),
         Place::Folder(_) => None,
     }
@@ -62,7 +77,7 @@ pub fn blocked(needs: Needs) -> &'static str {
     match needs {
         Needs::Selection => "window.blocked.nothing_selected",
         Needs::OneItem => "window.blocked.not_one_selected",
-        Needs::Folder => "window.blocked.not_in_folder",
+        Needs::Folder | Needs::FilesHere => "window.blocked.not_in_folder",
         Needs::RecycleBin => "window.blocked.not_in_recycle_bin",
         Needs::Clipboard => "window.blocked.nothing_to_paste",
         Needs::Back => "window.blocked.nothing_behind",

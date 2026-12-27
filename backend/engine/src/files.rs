@@ -59,7 +59,7 @@ pub struct Look {
 #[derive(Clone, Debug, Default)]
 pub struct Rows {
     pub items: Arc<Vec<Item>>,
-    /// In the Recycle Bin, where each item is and was. Empty in a folder.
+    /// In the Recycle Bin, where each item is and was, and in a list where it is. Empty in a folder.
     pub bin: Arc<Vec<InBin>>,
     /// Positions in `items`, from top to bottom.
     pub visible: Vec<usize>,
@@ -73,7 +73,7 @@ pub struct Rows {
     pub places: Option<Vec<Option<usize>>>,
 }
 
-/// The two places of a deleted item.
+/// The two places of a deleted item. In a list of items from many folders, both are where the item is.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct InBin {
     /// Its file inside the bin. This names it when restoring.
@@ -108,9 +108,23 @@ enum Message {
     Stop,
 }
 
+/// Reads all items of a list and gives them out in parts, each with its place.
+pub(crate) type Gather = Box<dyn Fn(&Cancel, OnBatch) -> Result<(), &'static str> + Send>;
+type OnBatch<'a> = &'a mut dyn FnMut(Vec<Item>, Vec<InBin>);
+
 impl Files {
     /// Lists a folder or the Recycle Bin and keeps sending rows until one of the two is dropped.
     pub fn open(&self, place: &Place, look: Look) -> io::Result<(Running<FolderEvent>, OpenFolder)> {
+        self.open_with(place, look, None)
+    }
+
+    /// The same for a list, whose items `gather` finds. [`OpenFolder::refresh`] asks it again.
+    pub(crate) fn open_with(
+        &self,
+        place: &Place,
+        look: Look,
+        gather: Option<Gather>,
+    ) -> io::Result<(Running<FolderEvent>, OpenFolder)> {
         let (ask, messages) = mpsc::channel();
         let (place, updates) = (place.clone(), ask.clone());
         let running = Running::start("folder", move |events, cancel| {
@@ -121,6 +135,7 @@ impl Files {
             };
             let mut folder = Folder {
                 place: place.clone(),
+                gather,
                 look: Look::default(),
                 rows: Rows::default(),
                 sorted: Vec::new(),
@@ -149,7 +164,21 @@ impl Files {
     }
 }
 
+/// Lets someone else ask for fresh rows of an open folder.
+pub(crate) struct Refresher(Sender<Message>);
+
+impl Refresher {
+    /// False when the folder was closed.
+    pub fn refresh(&self) -> bool {
+        self.0.send(Message::ListAgain).is_ok()
+    }
+}
+
 impl OpenFolder {
+    pub(crate) fn refresher(&self) -> Refresher {
+        Refresher(self.0.clone())
+    }
+
     /// Orders and filters the rows in another way.
     pub fn look(&self, look: Look) {
         self.send(Message::Look(look));
@@ -194,6 +223,7 @@ fn watch(folder: &Path, updates: Sender<Message>, cost: Arc<AtomicU64>, cancel: 
 
 struct Folder<'a> {
     place: Place,
+    gather: Option<Gather>,
     look: Look,
     /// What was sent last, without `places`.
     rows: Rows,
@@ -265,8 +295,8 @@ impl Folder<'_> {
     fn first_list(&mut self) -> Result<(), &'static str> {
         self.rows.is_loading = true;
         let mut shown_at = None;
-        let (place, cancel) = (self.place.clone(), self.cancel);
-        read(&place, cancel, &mut |items, bin| {
+        let (place, gather, cancel) = (self.place.clone(), self.gather.take(), self.cancel);
+        let listed = read(&place, gather.as_ref(), cancel, &mut |items, bin| {
             Arc::make_mut(&mut self.rows.items).extend(items);
             Arc::make_mut(&mut self.rows.bin).extend(bin);
             self.take_looks();
@@ -275,7 +305,9 @@ impl Folder<'_> {
                 self.send(None);
                 shown_at = Some(Instant::now());
             }
-        })?;
+        });
+        self.gather = gather;
+        listed?;
         self.rows.is_loading = false;
         self.sort();
         self.send(None);
@@ -284,15 +316,15 @@ impl Folder<'_> {
 
     fn list_again(&mut self) -> Result<(), &'static str> {
         let (mut items, mut bin) = (Vec::new(), Vec::new());
-        read(&self.place, self.cancel, &mut |more, more_bin| {
+        read(&self.place, self.gather.as_ref(), self.cancel, &mut |more, more_bin| {
             items.extend(more);
             bin.extend(more_bin);
         })?;
         if self.cancel.is_stopped() {
             return Ok(());
         }
-        if self.place == Place::RecycleBin {
-            self.replace_bin(items, bin);
+        if self.place.is_gathered() {
+            self.replace_gathered(items, bin);
             return Ok(());
         }
         let names: HashSet<&str> = items.iter().map(|item| item.name.as_str()).collect();
@@ -303,19 +335,23 @@ impl Folder<'_> {
         Ok(())
     }
 
-    /// Names may repeat in the bin, so its items are told apart by where they are now.
-    fn replace_bin(&mut self, items: Vec<Item>, bin: Vec<InBin>) {
+    /// Names may repeat here, so items are told apart by where they are now.
+    fn replace_gathered(&mut self, items: Vec<Item>, bin: Vec<InBin>) {
         let now: HashSet<&Path> = bin.iter().map(|item| item.path.as_path()).collect();
         let mut old = Arc::unwrap_or_clone(std::mem::take(&mut self.rows.bin));
         let gone: Vec<usize> = (0..old.len()).filter(|&item| !now.contains(old[item].path.as_path())).collect();
         old.retain(|item| now.contains(item.path.as_path()));
-        let known: HashSet<ItemPath> = old.iter().map(|item| item.path.clone()).collect();
+        let known: HashMap<ItemPath, usize> =
+            old.iter().enumerate().map(|(at, item)| (item.path.clone(), at)).collect();
         let list = Arc::make_mut(&mut self.rows.items);
         let places = remove_items(list, &gone);
         for (item, place) in items.into_iter().zip(bin) {
-            if !known.contains(&place.path) {
-                list.push(item);
-                old.push(place);
+            match known.get(&place.path) {
+                Some(&at) => list[at] = item,
+                None => {
+                    list.push(item);
+                    old.push(place);
+                }
             }
         }
         self.rows.bin = Arc::new(old);
@@ -437,10 +473,13 @@ fn above(place: &Place, code: &str) -> Option<ItemPath> {
 }
 
 /// Reads all of `place` and gives it to `on_batch` in parts.
-fn read(place: &Place, cancel: &Cancel, on_batch: &mut dyn FnMut(Vec<Item>, Vec<InBin>)) -> Result<(), &'static str> {
+fn read(place: &Place, gather: Option<&Gather>, cancel: &Cancel, on_batch: OnBatch) -> Result<(), &'static str> {
     let stopped = || cancel.is_stopped();
+    if let Some(gather) = gather {
+        return gather(cancel, on_batch);
+    }
     match place {
-        Place::Home | Place::Settings => Ok(()),
+        Place::Home | Place::Settings | Place::List(_) => Ok(()),
         Place::Folder(folder) => list_folder(folder, &stopped, &mut |items| on_batch(items, Vec::new()))
             .map(drop)
             .map_err(|error| error.code()),

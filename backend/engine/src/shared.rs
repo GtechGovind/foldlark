@@ -7,9 +7,13 @@ use std::{
 
 use backend_core::store::{Store, StoreError};
 
+use crate::organise::Memory;
+
 #[derive(Clone)]
 pub struct Shared {
     pub data: Arc<Path>,
+    /// Tags, notes and collections, which file work moves along.
+    pub organised: Arc<Mutex<Memory>>,
     store: Arc<Mutex<Opened>>,
 }
 
@@ -21,7 +25,7 @@ struct Opened {
 
 impl Shared {
     pub fn new(data: &Path) -> Self {
-        Self { data: data.into(), store: Arc::default() }
+        Self { data: data.into(), organised: Arc::default(), store: Arc::default() }
     }
 
     /// Runs `work` with the database, opening it the first time. Only from a worker thread.

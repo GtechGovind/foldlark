@@ -4,6 +4,7 @@
   "files.column.name": "Name",
   "files.column.size": "Size",
   "files.column.type": "Type",
+  "files.column.folder": "Folder",
   "files.date.day": "{} {}",
   "files.date.hours": "{} h ago",
   "files.date.minutes": "{} min ago",

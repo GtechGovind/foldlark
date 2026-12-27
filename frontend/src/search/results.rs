@@ -5,6 +5,7 @@ use std::cmp::Reverse;
 use backend_core::{
     actions::{ACTIONS, Action, ActionId, Needs, Situation},
     items::ItemKind,
+    organise::List,
     search::{Place, Words, small_letter},
 };
 use backend_engine::search::{App, Found, SETTINGS_PAGES, SettingsPage};
@@ -12,7 +13,7 @@ use backend_engine::search::{App, Found, SETTINGS_PAGES, SettingsPage};
 use gpui::SharedString;
 
 use super::words::page_name;
-use crate::ui::text::t;
+use crate::{tools, ui::text::t};
 
 /// Of the small groups, this many are shown together with the others. Each group's own chip shows all.
 const FEW: usize = 5;
@@ -28,6 +29,7 @@ pub enum Kind {
     Apps,
     Commands,
     Pages,
+    Lists,
     /// Before anything is typed: what was searched before, and what is used a lot.
     Recent,
     Often,
@@ -44,6 +46,7 @@ impl Kind {
             Self::Apps => "search.group.apps",
             Self::Commands => "search.group.commands",
             Self::Pages => "search.group.pages",
+            Self::Lists => "search.group.lists",
             Self::Recent => "search.group.recent",
             Self::Often => "search.group.often",
         })
@@ -63,6 +66,8 @@ pub enum Choice {
     App(App),
     Page(&'static SettingsPage),
     File(Found),
+    /// A tag, a collection or a saved search.
+    List(List),
     /// Words that were searched before.
     Words(SharedString),
 }
@@ -74,6 +79,7 @@ impl Choice {
             Self::App(app) => &app.name,
             Self::Page(page) => page_name(page.code),
             Self::File(found) => &found.item.name,
+            Self::List(list) => &list.name,
             Self::Words(words) => words,
         }
     }
@@ -85,6 +91,7 @@ impl Choice {
             Self::Page(_) => "search.kind.page",
             Self::File(found) if found.item.kind == ItemKind::Folder => "search.kind.folder",
             Self::File(_) => "search.kind.file",
+            Self::List(list) => tools::kind_name(list.kind),
             Self::Words(_) => "search.group.recent",
         })
     }
@@ -100,6 +107,7 @@ impl Choice {
             Self::App(app) => format!("app {}", app.launch_id),
             Self::Page(page) => format!("page {}", page.code),
             Self::File(found) => format!("file {}", found.path.display()),
+            Self::List(list) => format!("list {}", list.id.0),
             Self::Words(words) => format!("words {words}"),
         }
     }
@@ -135,6 +143,8 @@ pub struct From<'a> {
     pub apps: &'a [App],
     /// Already searched and in order.
     pub files: &'a [Found],
+    /// Tags, collections and saved searches.
+    pub lists: &'a [List],
     pub recent: &'a [SharedString],
     pub often: &'a [Choice],
     /// More files may come, and it takes a while.
@@ -176,6 +186,10 @@ pub fn rows(from: &From) -> Vec<Row> {
     if is_asked && from.has_apps && wanted(Kind::Apps) {
         let found = from.apps.iter().enumerate().filter_map(|(at, app)| Some((place(&app.name)?, false, at)));
         add(Kind::Apps, found.collect(), &|at| Choice::App(from.apps[at].clone()), few(FEW));
+    }
+    if words.is_some() && wanted(Kind::Lists) {
+        let found = from.lists.iter().enumerate().filter_map(|(at, list)| Some((place(&list.name)?, false, at)));
+        add(Kind::Lists, found.collect(), &|at| Choice::List(from.lists[at].clone()), few(FEW));
     }
     if wanted(Kind::Commands) {
         let commands = ACTIONS.iter().enumerate().filter(|(_, action)| action.id != ActionId::ShowCommands);

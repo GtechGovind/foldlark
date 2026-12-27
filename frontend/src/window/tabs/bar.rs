@@ -22,7 +22,7 @@ use crate::ui::{
 use crate::window::{
     MainWindow,
     stack::{Layout, TOP},
-    words::{place_icon, place_name},
+    words::place_icon,
 };
 use crate::{app::Backend, menus};
 
@@ -139,7 +139,7 @@ impl MainWindow {
         let is_active = self.tabs.active().is_some_and(|active| active.id() == id);
         let colors = colors(cx);
         let place = &tab.panes.active().current().place;
-        let name: SharedString = place_name(place, &self.sidebar.drives).into();
+        let name: SharedString = self.place_name(place, cx).into();
         let label = if pinned { t_with("window.tab.pinned", &name) } else { name.to_string() };
         let (this, drag_name) = (cx.weak_entity(), name.clone());
         let element = pressable(("tab", at), label, cx)

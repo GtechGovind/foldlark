@@ -17,6 +17,7 @@ use super::{
 use crate::{
     app::Command,
     files::file_icon,
+    tools,
     ui::{
         controls::pressable,
         icons::{self, icon},
@@ -130,6 +131,14 @@ impl Palette {
                 line(sign_of(action.id), if needs.is_some() { colors.muted } else { colors.text })
             }
             Choice::Page(_) => line("gear", colors.text),
+            Choice::List(list) => div()
+                .size(size)
+                .flex_none()
+                .flex()
+                .items_center()
+                .justify_center()
+                .child(tools::sign(list, f32::from(size) * (22. / 28.), cx))
+                .into_any_element(),
             Choice::Words(_) => line("history", colors.text),
             Choice::App(app) => match self.icons.get(&app.launch_id) {
                 Some(Some(icon)) => img(icon.clone()).size(size).flex_none().into_any_element(),

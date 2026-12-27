@@ -6,6 +6,7 @@ use backend_core::{
     actions::ActionId,
     items::{ItemKind, ItemPath},
     navigation::Place,
+    organise::List,
 };
 use backend_engine::{
     drives::{Drive, DriveKind, DriveState},
@@ -20,11 +21,11 @@ use gpui::{
 use crate::window::{MainWindow, going::Step, tabs::bar::DragLabel, words};
 use crate::{
     app::{Backend, Command},
-    menus,
+    menus, tools,
     ui::{
         controls::{pressable, with_shortcut},
         icons::{file, folder, icon},
-        text::{size, t, t_with},
+        text::{number, size, t, t_with},
         theme::{colors, shadow, sizes},
     },
 };
@@ -143,6 +144,23 @@ impl MainWindow {
                 let root = drive.root.clone();
                 right_click(row, cx, move |_, _| menus::drive_menu(&root))
             })
+            .into_any_element()
+    }
+
+    /// A tag, a collection or a saved search.
+    pub(in crate::window) fn list_row(&self, list: &List, cx: &mut Context<Self>) -> AnyElement {
+        let place = Place::List(list.id);
+        let is_here = self.is_here(&place);
+        let name = SharedString::from(list.name.clone());
+        let count = tools::now(cx).items_of(list.id).count();
+        let label = format!("{name}, {}", tools::count(count));
+        let list = list.clone();
+        self.row(("list", list.id.0 as usize), label.into(), name.clone(), is_here, cx)
+            .child(tools::sign(&list, 20., cx))
+            .child(row_name(name))
+            .child(note(number(count).into(), cx))
+            .map(|row| opens(row, place, cx))
+            .map(|row| right_click(row, cx, move |_, _| tools::list_menu(&list)))
             .into_any_element()
     }
 

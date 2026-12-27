@@ -64,7 +64,7 @@ impl MainWindow {
                 .text_size(px(24.))
                 .font_weight(gpui::FontWeight(680.))
                 .text_color(colors.muted)
-                .child(words::place_name(place, &self.sidebar.drives))
+                .child(self.place_name(place, cx))
         });
         let sheets: Vec<AnyElement> = (0..lines.len())
             .map(|at| {

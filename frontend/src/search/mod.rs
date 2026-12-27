@@ -19,6 +19,7 @@ use backend_core::{
     actions::Situation,
     items::{ItemKind, ItemPath},
     logs::{Job, events},
+    navigation::Place,
     search::Words,
     settings::SearchIn,
 };
@@ -35,6 +36,7 @@ use gpui_component::{
 use crate::{
     app::{Backend, Command, Run},
     preview::Cover,
+    tools,
     ui::text::t,
 };
 use results::{Choice, From, Kind, Row, rows};
@@ -257,6 +259,7 @@ impl Palette {
             has_pages,
             apps: &self.apps,
             files: &self.files,
+            lists: &tools::now(cx).lists,
             recent: &self.recent,
             often: &self.often,
             is_waiting: self.is_slow && self.is_searching(),
@@ -355,6 +358,7 @@ impl Palette {
             Choice::Command(action, None) => self.finish(Command::Action(action.id), window, cx),
             Choice::App(app) => self.finish(Command::StartApp(app.launch_id), window, cx),
             Choice::Page(page) => self.finish(Command::OpenSettingsPage(page.address), window, cx),
+            Choice::List(list) => self.finish(Command::Go(Place::List(list.id)), window, cx),
             Choice::File(found) => self.open_file(found.path, reveal, window, cx),
             Choice::Words(words) => {
                 self.input.update(cx, |input, cx| input.set_value(words.clone(), window, cx));

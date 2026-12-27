@@ -75,8 +75,8 @@ actions! {
     // Panes.
     SplitPanes        "action.split_panes"         Window ctrl_shift("p"), [];
     SwitchPane        "action.switch_pane"         Window key("f6"), [OtherPane];
-    CopyToOtherPane   "action.copy_to_other_pane"  Files shift("f5"), [OtherPane, OtherFolder, Selection, Folder];
-    MoveToOtherPane   "action.move_to_other_pane"  Files shift("f6"), [OtherPane, OtherFolder, Selection, Folder];
+    CopyToOtherPane   "action.copy_to_other_pane"  Files shift("f5"), [OtherPane, OtherFolder, Selection, FilesHere];
+    MoveToOtherPane   "action.move_to_other_pane"  Files shift("f6"), [OtherPane, OtherFolder, Selection, FilesHere];
 
     // Going places.
     GoBack            "action.go_back"             Window alt("left"), [Back];
@@ -111,20 +111,20 @@ actions! {
     // The selected items.
     Open              "action.open"                Files key("enter"), [Selection];
     OpenInNewTab      "action.open_in_new_tab"     Files ctrl("enter"), [Selection];
-    OpenWith          "action.open_with"           Files None, [Selection, Folder];
+    OpenWith          "action.open_with"           Files None, [Selection, FilesHere];
     OpenTerminal      "action.open_terminal"       Files shift("f4"), [Folder];
     OpenTerminalAsAdmin "action.open_terminal_as_admin" Files None, [Folder];
-    ShowInExplorer    "action.show_in_explorer"    Files None, [Folder];
+    ShowInExplorer    "action.show_in_explorer"    Files None, [FilesHere];
     Preview           "action.preview"             Files key("space"), [Selection];
     Pin               "action.pin"                 Files None, [Selection];
-    Cut               "action.cut"                 Files ctrl("x"), [Selection, Folder];
-    Copy              "action.copy"                Files ctrl("c"), [Selection, Folder];
+    Cut               "action.cut"                 Files ctrl("x"), [Selection, FilesHere];
+    Copy              "action.copy"                Files ctrl("c"), [Selection, FilesHere];
     CopyPath          "action.copy_path"           Files ctrl_shift("c"), [Selection];
     Paste             "action.paste"               Files ctrl("v"), [Clipboard, Folder];
-    Rename            "action.rename"              Files key("f2"), [OneItem, Folder];
-    Delete            "action.delete"              Files key("delete"), [Selection, Folder];
+    Rename            "action.rename"              Files key("f2"), [OneItem, FilesHere];
+    Delete            "action.delete"              Files key("delete"), [Selection, FilesHere];
     DeleteForever     "action.delete_forever"      Files shift("delete"), [Selection];
-    ShowProperties    "action.show_properties"     Files alt("enter"), [Folder];
+    ShowProperties    "action.show_properties"     Files alt("enter"), [FilesHere];
     NewFolder         "action.new_folder"          Files ctrl_shift("n"), [Folder];
     NewFile           "action.new_file"            Files None, [Folder];
     RestoreFromBin    "action.restore_from_bin"    Files None, [Selection, RecycleBin];

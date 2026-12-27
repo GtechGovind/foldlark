@@ -10,7 +10,7 @@ fn a_blocked_action_says_the_first_reason() {
         reasons.push(need.code());
         match need {
             Needs::Selection => now.selected = 3,
-            Needs::Folder => now.in_folder = true,
+            Needs::FilesHere => now.in_list = true,
             Needs::OtherFolder => now.other_in_folder = true,
             _ => now.is_split = true,
         }
@@ -25,6 +25,7 @@ fn every_action_can_run_somewhere() {
     let folder = Situation {
         selected: 1,
         in_folder: true,
+        in_list: false,
         in_recycle_bin: false,
         can_paste: true,
         can_go_back: true,
@@ -36,6 +37,10 @@ fn every_action_can_run_somewhere() {
         can_redo: true,
     };
     let bin = Situation { in_folder: false, in_recycle_bin: true, ..folder };
+    // A tag has files, but no folder that something new could go into.
+    let list = Situation { in_folder: false, in_list: true, ..folder };
+    assert_eq!(ActionId::Delete.action().blocked_by(&list), None);
+    assert_eq!(ActionId::Paste.action().blocked_by(&list), Some(Needs::Folder));
     for action in ACTIONS {
         let blocked = action.blocked_by(&folder).and(action.blocked_by(&bin));
         assert_eq!(blocked, None, "{:?}", action.id);

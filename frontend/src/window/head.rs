@@ -98,7 +98,7 @@ impl MainWindow {
     /// The name, which turns into the path when it is clicked, and the counts.
     fn title(&self, place: &Place, cx: &mut Context<Self>) -> impl IntoElement + use<> {
         let colors = colors(cx);
-        let name = words::place_name(place, &self.sidebar.drives);
+        let name = self.place_name(place, cx);
         let texts = folder_texts(self.active_pane().map(|pane| pane.facts(cx)).unwrap_or_default()).join(", ");
         div()
             .flex_1()

@@ -13,7 +13,7 @@ use super::{
 };
 use crate::{
     items::{ItemKind, ItemPath},
-    store::{Store, StoreError},
+    store::{Store, StoreError, follow},
 };
 use rusqlite::{OptionalExtension, Transaction, params};
 use std::{path::Path, time::SystemTime};
@@ -129,7 +129,11 @@ pub fn mark_done(store: &Store, step: StepId, made: Option<Stamp>, bin: Option<&
             "UPDATE steps SET state = 1, made_folder = ?2, made_size = ?3, made_modified = ?4, bin = ?5 WHERE id = ?1",
             params![step.0, made.map(|made| made.kind == ItemKind::Folder), size, modified, bin.map(to_bytes)],
         )?;
-        Ok(())
+        // Tags and notes go with the item, in the same change to the database.
+        let happened = change
+            .query_row("SELECT kind, source, target FROM steps WHERE id = ?1", [step.0], |row| read_step(row, 0))
+            .optional()?;
+        happened.map_or(Ok(()), |step| follow(change, &step))
     })?)
 }
 

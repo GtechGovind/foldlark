@@ -76,6 +76,7 @@ impl Operations {
             }
         }
         *self.settled() = Settled { done: true, unfinished };
+        self.marks_moved();
         Ok(())
     }
 

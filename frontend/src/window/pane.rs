@@ -11,7 +11,7 @@ use gpui::{
 };
 use gpui_component::Sizable;
 
-use super::{MainWindow, words::place_name};
+use super::MainWindow;
 use crate::{
     files::{FolderFacts, FolderView},
     home::HomeView,
@@ -137,7 +137,7 @@ impl MainWindow {
             }
         }
         if let Some(panes) = self.active_panes() {
-            window.set_window_title(&place_name(&panes.active().current().place, &self.sidebar.drives));
+            window.set_window_title(&self.place_name(&panes.active().current().place, cx));
         }
         // The sheets behind are others now. Their folders are read again when they are opened.
         self.close_fan(cx);
@@ -268,7 +268,7 @@ impl MainWindow {
     fn pane_title(&self, side: Side, is_active: bool, cx: &mut Context<Self>) -> impl IntoElement + use<> {
         let colors = colors(cx);
         let place = self.tabs.active().and_then(|tab| tab.panes.side(side)).map(|history| &history.current().place);
-        let name = place.map(|place| place_name(place, &self.sidebar.drives)).unwrap_or_default();
+        let name = place.map(|place| self.place_name(place, cx)).unwrap_or_default();
         let path = match place {
             Some(Place::Folder(folder)) => folder.to_string_lossy().into_owned(),
             _ => String::new(),

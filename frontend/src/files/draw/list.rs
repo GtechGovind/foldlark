@@ -16,9 +16,12 @@ use crate::files::{
     sizes::{BETWEEN, SIDE},
     words::age,
 };
-use crate::ui::{
-    text::{number, t},
-    theme::colors,
+use crate::{
+    tools,
+    ui::{
+        text::{number, t},
+        theme::colors,
+    },
 };
 
 impl FolderView {
@@ -37,6 +40,7 @@ impl FolderView {
         lines.style().restrict_scroll_to_axis = Some(true);
         let place = match &self.place {
             Place::Folder(_) => self.place_name(),
+            Place::List(id) => tools::now(cx).list(*id).map(|list| list.name.clone()).unwrap_or_default(),
             _ => t("files.bin").to_owned(),
         };
         // The row with the keyboard has its own frame, so one around the list would only be loud.

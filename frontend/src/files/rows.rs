@@ -37,7 +37,7 @@ impl FolderView {
             self.reader = Task::ready(());
             return;
         }
-        let (events, folder) = match Backend::engine(cx).files.open(&self.place, self.look.clone()) {
+        let (events, folder) = match Backend::engine(cx).open(&self.place, self.look.clone()) {
             Ok(opened) => opened,
             Err(_) => return self.state = State::Failed { code: "other", above: None },
         };

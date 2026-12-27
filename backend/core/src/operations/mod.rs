@@ -10,11 +10,13 @@ pub mod journal;
 mod journal_tests;
 pub mod names;
 mod paths;
-mod rows;
+pub(crate) mod rows;
 #[cfg(test)]
 #[path = "../../tests/unit/operations.rs"]
 mod tests;
 pub mod undo;
+
+pub(crate) use paths::parts as path_parts;
 
 use crate::{
     items::{ItemKind, ItemPath},

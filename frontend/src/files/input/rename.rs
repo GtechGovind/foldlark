@@ -41,7 +41,7 @@ impl FolderView {
     /// Puts the text box on a row, with the name selected but not its ending.
     pub(in crate::files) fn start_rename(&mut self, row: usize, window: &mut Window, cx: &mut Context<Self>) {
         let Some(&item) = self.rows.visible.get(row) else { return };
-        if !matches!(self.place, Place::Folder(_)) {
+        if !matches!(self.place, Place::Folder(_) | Place::List(_)) {
             return;
         }
         let (name, kind) = (self.rows.items[item].name.clone(), self.rows.items[item].kind);
@@ -131,8 +131,12 @@ impl FolderView {
     fn check_new_name(&mut self, cx: &mut Context<Self>) {
         let Some(renaming) = &mut self.renaming else { return };
         let name = renaming.input.read(cx).value();
+        // In a tag or a collection, items of other folders may have this name.
+        let folder = |position: usize| self.rows.bin.get(position).and_then(|item| item.path.parent());
         let is_taken = |(position, item): (usize, &backend_core::items::Item)| {
-            position != renaming.item && item.name.eq_ignore_ascii_case(&name)
+            position != renaming.item
+                && item.name.eq_ignore_ascii_case(&name)
+                && folder(position) == folder(renaming.item)
         };
         renaming.problem = match check_name(&name) {
             Err(error) => Some(Problem { text: explain(&error), is_final: true }),

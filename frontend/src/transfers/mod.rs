@@ -1,11 +1,11 @@
 //! Copies, moves, deletes and undo: questions, progress and history.
 
-mod confirm;
+pub(crate) mod confirm;
 mod conflict;
 mod history;
 mod keep;
 mod panel;
-mod parts;
+pub(crate) mod parts;
 mod stopped;
 #[cfg(test)]
 #[path = "../../tests/unit/transfers/test_place.rs"]

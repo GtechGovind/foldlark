@@ -1,0 +1,177 @@
+//! Tags, notes and collections on screen, and the pages that work on many files at once.
+
+mod list_dialog;
+mod menu;
+mod note_dialog;
+mod tags;
+#[cfg(test)]
+#[path = "../../tests/unit/tools/tags.rs"]
+mod tests;
+
+use std::{io, sync::Arc};
+
+use backend_core::organise::{List, ListId, ListKind, Organised, next_look};
+use backend_engine::Running;
+use gpui::{App, Global, Task, Window, div, prelude::*};
+use gpui_component::WindowExt;
+
+pub use menu::{add_to_menu, list_menu};
+pub use tags::{about, sign, signs, spoken};
+
+use crate::{
+    app::{Backend, Command, Organising, Run},
+    transfers::{
+        confirm::{WIDTH, body},
+        parts::{question, sheet},
+    },
+    ui::{
+        controls::text_button,
+        text::{number, t, t_with},
+        theme::colors,
+    },
+};
+
+/// Everything the user added to files, the same for all windows.
+struct Known {
+    now: Arc<Organised>,
+    _news: Task<()>,
+}
+
+impl Global for Known {}
+
+/// Keeps [`now`] up to date. Every window calls it, and only the first call does something.
+pub fn follow(cx: &mut App) {
+    if cx.has_global::<Known>() {
+        return;
+    }
+    let news = Backend::engine(cx).organise.watch();
+    let news = cx.spawn(async move |cx| {
+        while let Ok(now) = news.recv().await {
+            cx.update(|cx| {
+                cx.global_mut::<Known>().now = now;
+                cx.refresh_windows();
+            });
+        }
+    });
+    cx.set_global(Known { now: Arc::default(), _news: news });
+}
+
+/// All tags, notes and collections. Empty until they were read.
+pub fn now(cx: &App) -> Arc<Organised> {
+    cx.try_global::<Known>().map(|known| known.now.clone()).unwrap_or_default()
+}
+
+/// Carries out what a screen asked for.
+pub fn organise(what: Organising, run: Run, window: &mut Window, cx: &mut App) {
+    let engine = Backend::engine(cx).organise;
+    let now = now(cx);
+    match what {
+        Organising::Mark { items, list, on } => finish(engine.mark(items, list, on), run, window, cx),
+        Organising::New { kind, items } => {
+            let look = next_look(&now.lists);
+            let list = List { id: ListId::NEW, kind, name: String::new(), look, search: None };
+            list_dialog::open(list, items, window, cx);
+        }
+        Organising::Change(list) => {
+            if let Some(list) = now.list(list) {
+                list_dialog::open(list.clone(), Vec::new(), window, cx);
+            }
+        }
+        Organising::Remove(list) => match (now.list(list), now.items_of(list).count()) {
+            (Some(list), items @ 1..) => ask_to_remove(list.clone(), items, run, window, cx),
+            _ => finish(engine.remove_list(list), run, window, cx),
+        },
+        Organising::Note(item) => {
+            let old = now.of(&item).map(|marks| marks.note.clone()).unwrap_or_default();
+            note_dialog::open(item, &old, window, cx);
+        }
+    }
+}
+
+/// The items stay, but which ones they were cannot be brought back.
+fn ask_to_remove(list: List, items: usize, run: Run, window: &mut Window, cx: &mut App) {
+    let safe = cx.focus_handle();
+    let focus = safe.clone();
+    window.open_dialog(cx, move |dialog, _, cx| {
+        let title = t_with("tools.remove.ask", &list.name);
+        let head = question("tag", colors(cx).accent_text, title.clone(), t_with("tools.remove.why", count(items)), cx);
+        let no = text_button("tools-keep", t("tools.cancel"), false, cx)
+            .track_focus(&safe)
+            .debug_selector(|| "tools-keep".into())
+            .on_click(|_, window, cx| window.close_dialog(cx));
+        let (run, id) = (run.clone(), list.id);
+        let yes = text_button("tools-remove", t("tools.remove"), true, cx)
+            .debug_selector(|| "tools-remove".into())
+            .on_click(move |_, window, cx| {
+                window.close_dialog(cx);
+                finish(Backend::engine(cx).organise.remove_list(id), run.clone(), window, cx);
+            });
+        sheet(dialog, WIDTH, 24., title, body(head, None::<gpui::Div>, [no, yes]), cx)
+            .centered()
+            // Enter must not be a yes by accident.
+            .on_ok(|_, window, cx| {
+                window.close_dialog(cx);
+                false
+            })
+    });
+    focus.focus(window, cx);
+}
+
+/// Waits for the end, and says it when nothing was saved.
+fn finish(work: io::Result<Running<Result<(), &'static str>>>, run: Run, window: &mut Window, cx: &mut App) {
+    window
+        .spawn(cx, async move |cx| {
+            let done = match work {
+                Ok(work) => work.next().await.unwrap_or(Err("stopped")),
+                Err(_) => Err("no_thread"),
+            };
+            if let Err(code) = done {
+                // The window may be closed by now. Then nobody can be told.
+                let _ = cx.update(|window, cx| run(Command::Tell(problem(code)), window, cx));
+            }
+        })
+        .detach();
+}
+
+/// Why something was not saved, as a key of the language file.
+fn problem(code: &str) -> &'static str {
+    match code {
+        "empty_name" => "tools.problem.empty_name",
+        "name_too_long" => "tools.problem.name_too_long",
+        "name_taken" => "tools.problem.name_taken",
+        "note_too_long" => "tools.problem.note_too_long",
+        "not_found" => "tools.problem.not_found",
+        "disk_full" => "tools.problem.disk_full",
+        _ => "tools.problem.not_saved",
+    }
+}
+
+/// Such as "1 item".
+pub fn count(items: usize) -> String {
+    match items {
+        1 => t("tools.items.one").into(),
+        _ => t_with("tools.items.many", number(items)),
+    }
+}
+
+/// What a list without items says.
+pub fn empty(kind: Option<ListKind>) -> &'static str {
+    match kind {
+        Some(ListKind::Collection) => "tools.empty.collection",
+        Some(ListKind::Search) => "tools.empty.search",
+        Some(ListKind::Tag) | None => "tools.empty.tag",
+    }
+}
+
+pub fn kind_name(kind: ListKind) -> &'static str {
+    match kind {
+        ListKind::Tag => "tools.kind.tag",
+        ListKind::Collection => "tools.kind.collection",
+        ListKind::Search => "tools.kind.search",
+    }
+}
+
+/// A problem below the box it is about. A screen reader says it at once.
+fn problem_line(text: &'static str, cx: &App) -> impl IntoElement + use<> {
+    div().id("tools-problem").role(gpui::Role::Alert).aria_label(t(text)).text_color(colors(cx).danger).child(t(text))
+}

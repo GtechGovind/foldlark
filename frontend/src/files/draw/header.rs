@@ -19,7 +19,7 @@ const NARROWEST: f32 = 56.;
 const WIDEST: f32 = 480.;
 /// One press of Shift and an arrow key on a column name.
 const KEY_STEP: f32 = 16.;
-/// Where deleted items were. The Recycle Bin shows it instead of the type.
+/// Where deleted items were, or where those of a list are. It is shown instead of the type.
 const ORIGIN: f32 = 230.;
 
 /// Widths in pixels. The name takes what is left.
@@ -62,7 +62,7 @@ impl FolderView {
 
     pub(in crate::files) fn header(&self, cx: &mut Context<Self>) -> impl IntoElement + use<> {
         let columns = [
-            (SortBy::Type, "files.column.type"),
+            (SortBy::Type, if self.place.is_gathered() { "files.column.folder" } else { "files.column.type" }),
             (SortBy::Date, "files.column.date"),
             (SortBy::Size, "files.column.size"),
         ];
@@ -169,7 +169,7 @@ impl FolderView {
         let mut room = self.width - 2. * (self.edge() + SIDE) - NARROWEST_NAME;
         let Columns { date, kind, size } = self.columns;
         let kind = match self.place {
-            Place::RecycleBin => Some(ORIGIN),
+            Place::RecycleBin | Place::List(_) => Some(ORIGIN),
             _ => (!self.is_split).then_some(kind),
         };
         for (column, width) in [(SortBy::Date, Some(date)), (SortBy::Size, Some(size)), (SortBy::Type, kind)] {

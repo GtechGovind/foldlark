@@ -43,6 +43,8 @@ pub const SELECTION_CHANGE: &str = "selection.change";
 pub const STORE_OPEN: &str = "store.open";
 pub const STORE_UPGRADE: &str = "store.upgrade";
 pub const TAB_OPEN: &str = "tab.open";
+/// A tag, a note or a collection was changed.
+pub const TAG_CHANGE: &str = "tag.change";
 pub const TERMINAL_OPEN: &str = "terminal.open";
 pub const THEME_CHANGE: &str = "theme.change";
 pub const THUMBS_LOAD: &str = "thumbs.load";

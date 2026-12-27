@@ -18,7 +18,10 @@ use super::{
     rows::Menu,
     work::carry_out,
 };
-use crate::app::{Backend, Run};
+use crate::{
+    app::{Backend, Run},
+    tools,
+};
 
 /// How long the menu waits to know whether an item is a folder. Normally that takes a few
 /// milliseconds. The whole menu must be there after 50, also when a network folder does not answer.
@@ -68,13 +71,14 @@ impl MenuLayer {
     /// Opens the menu, at the latest after [`PATIENCE`].
     pub fn show(&mut self, request: Request, window: &mut Window, cx: &mut Context<Self>) {
         let one = match (&request.items[..], &request.place) {
-            ([item], Place::Folder(_) | Place::Home) => Some(item.clone()),
+            ([item], Place::Folder(_) | Place::Home | Place::List(_)) => Some(item.clone()),
             _ => None,
         };
         // When no thread can start, the menu opens with what is known.
         let offers = one.and_then(|item| Some((Backend::engine(cx).shell.offers(item.clone()).ok()?, item)));
         let Some((offers, item)) = offers else {
-            let menu = menu(&request.items, &request.place, &request.now, request.shown, None);
+            let mut menu = menu(&request.items, &request.place, &request.now, request.shown, None);
+            tools::add_to_menu(&mut menu, &request.items, &request.place, cx);
             return self.open(menu, request.position, request.run, window, cx);
         };
         self.show_one(request, item, offers, window, cx);
@@ -99,6 +103,7 @@ impl MenuLayer {
             let opened = layer.update_in(cx, |layer, window, cx| {
                 let mut menu = menu(&request.items, &request.place, &request.now, request.shown, kind.as_ref());
                 menu.set_apps(apps_menu(Apps::Looking, &item));
+                tools::add_to_menu(&mut menu, &request.items, &request.place, cx);
                 layer.place(menu, request.position, request.run, window, cx);
             });
             if opened.is_err() {

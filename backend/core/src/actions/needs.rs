@@ -9,6 +9,8 @@ pub enum Needs {
     OneItem,
     /// A real folder on screen, not Home or the Recycle Bin.
     Folder,
+    /// Files and folders in their own places: a folder, or a tag, collection or saved search.
+    FilesHere,
     RecycleBin,
     /// Files on the clipboard.
     Clipboard,
@@ -27,6 +29,8 @@ pub enum Needs {
 pub struct Situation {
     pub selected: usize,
     pub in_folder: bool,
+    /// A tag, a collection or a saved search is on screen.
+    pub in_list: bool,
     pub in_recycle_bin: bool,
     pub can_paste: bool,
     pub can_go_back: bool,
@@ -46,6 +50,7 @@ impl Needs {
             Self::Selection => now.selected > 0,
             Self::OneItem => now.selected == 1,
             Self::Folder => now.in_folder,
+            Self::FilesHere => now.in_folder || now.in_list,
             Self::RecycleBin => now.in_recycle_bin,
             Self::Clipboard => now.can_paste,
             Self::Back => now.can_go_back,
@@ -63,7 +68,7 @@ impl Needs {
         match self {
             Self::Selection => "nothing_selected",
             Self::OneItem => "not_one_selected",
-            Self::Folder => "not_in_folder",
+            Self::Folder | Self::FilesHere => "not_in_folder",
             Self::RecycleBin => "not_in_recycle_bin",
             Self::Clipboard => "nothing_to_paste",
             Self::Back => "nothing_behind",

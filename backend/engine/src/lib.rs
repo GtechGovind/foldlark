@@ -10,6 +10,7 @@ pub mod home;
 mod index;
 pub mod media;
 pub mod operations;
+pub mod organise;
 mod running;
 pub mod search;
 mod session;
@@ -17,7 +18,10 @@ pub mod settings;
 mod shared;
 pub mod shell;
 
-use std::path::Path;
+use std::{io, path::Path};
+
+use backend_core::navigation::Place;
+use files::OpenFolder;
 
 pub use backend_system::shell::instance;
 pub use running::{Cancel, Events, Running};
@@ -31,6 +35,7 @@ pub struct Engine {
     pub home: home::Home,
     pub media: media::Media,
     pub operations: operations::Operations,
+    pub organise: organise::Organise,
     pub search: search::Search,
     pub settings: settings::SettingsStore,
     pub shell: shell::Shell,
@@ -46,9 +51,18 @@ impl Engine {
             home: home::Home::new(&shared),
             media: media::Media::new(&shared),
             operations: operations::Operations::new(&shared),
+            organise: organise::Organise::new(&shared),
             search: search::Search::new(&shared),
             settings: settings::SettingsStore::new(&shared),
             shell: shell::Shell,
+        }
+    }
+
+    /// Opens a folder, the Recycle Bin or a list, and keeps sending rows until one of the two is dropped.
+    pub fn open(&self, place: &Place, look: files::Look) -> io::Result<(Running<files::FolderEvent>, OpenFolder)> {
+        match place {
+            Place::List(list) => self.organise.open(*list, look),
+            _ => self.files.open(place, look),
         }
     }
 }

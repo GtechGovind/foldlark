@@ -104,7 +104,16 @@ fn find(name: &str) -> Option<String> {
 }
 
 /// Layers of the folder and the sheet, and the sign on a video.
-const FILLED: [(&str, &str); 6] = [
+const FILLED: [(&str, &str); 11] = [
+    // The shapes of tags.
+    ("tag-circle", r#"<circle cx="15" cy="15" r="9"/>"#),
+    ("tag-diamond", r#"<path d="M15 4 26 15 15 26 4 15Z"/>"#),
+    ("tag-square", r#"<rect x="6" y="6" width="18" height="18" rx="3"/>"#),
+    (
+        "tag-star",
+        r#"<path d="m15 3 3.600 7.600 8.400 1.100-6.200 5.700 1.600 8.300L15 21.600l-7.400 4.100 1.600-8.300L3 11.700l8.400-1.100Z"/>"#,
+    ),
+    ("tag-triangle", r#"<path d="M15 5 27 25H3Z"/>"#),
     (
         "file-edge",
         r#"<path d="M7 2.500h11.500L25 9v16.500a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2v-21a2 2 0 0 1 2-2zM18.500 2.500V9H25" fill="none" stroke="black" stroke-width="1.200"/>"#,
@@ -122,7 +131,7 @@ const FILLED: [(&str, &str); 6] = [
 /// The line icons are from Lucide 1.x, under the ISC licence: see `assets/icons/README.md`.
 /// The component library asks for `check`, `loader-circle` and the arrows by these names.
 #[rustfmt::skip]
-const LINES: [(&str, &str); 84] = [
+const LINES: [(&str, &str); 85] = [
     ("alert", r#"<circle cx="12" cy="12" r="10"/><line x1="12" x2="12" y1="8" y2="12"/><line x1="12" x2="12.01" y1="16" y2="16"/>"#),
     ("back", r#"<path d="m12 19-7-7 7-7"/><path d="M19 12H5"/>"#),
     ("calendar", r#"<path d="M8 2v3"/><path d="M16 2v3"/><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M3 9h18"/><path d="M8 13h.01"/><path d="M12 13h.01"/><path d="M16 13h.01"/><path d="M8 17h.01"/><path d="M12 17h.01"/><path d="M16 17h.01"/>"#),
@@ -172,6 +181,7 @@ const LINES: [(&str, &str); 84] = [
     ("network", r#"<rect x="16" y="16" width="6" height="6" rx="1"/><rect x="2" y="16" width="6" height="6" rx="1"/><rect x="9" y="2" width="6" height="6" rx="1"/><path d="M5 16v-3a1 1 0 0 1 1-1h12a1 1 0 0 1 1 1v3"/><path d="M12 12V8"/>"#),
     ("palette", r#"<path d="M12 22a1 1 0 0 1 0-20 10 9 0 0 1 10 9 5 5 0 0 1-5 5h-2.25a1.75 1.75 0 0 0-1.4 2.8l.3.4a1.75 1.75 0 0 1-1.4 2.8z"/><circle cx="13.5" cy="6.5" r=".5" fill="currentColor"/><circle cx="17.5" cy="10.5" r=".5" fill="currentColor"/><circle cx="6.5" cy="12.5" r=".5" fill="currentColor"/><circle cx="8.5" cy="7.5" r=".5" fill="currentColor"/>"#),
     ("panel", r#"<rect width="18" height="18" x="3" y="3" rx="2"/><path d="M15 3v18"/>"#),
+    ("note", r#"<path d="M21 15V5a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10z"/><path d="M21 15h-4a2 2 0 0 0-2 2v4"/><path d="M8 8h8"/><path d="M8 12h5"/>"#),
     ("paste", r#"<path d="M11 14h10"/><path d="M16 4h2a2 2 0 0 1 2 2v1.344"/><path d="m17 18 4-4-4-4"/><path d="M8 4H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 1.793-1.113"/><rect x="8" y="2" width="8" height="4" rx="1"/>"#),
     ("pause", r#"<rect x="14" y="3" width="5" height="18" rx="1"/><rect x="5" y="3" width="5" height="18" rx="1"/>"#),
     ("pin", r#"<path d="M12 17v5"/><path d="M9 10.76a2 2 0 0 1-1.11 1.79l-1.78.9A2 2 0 0 0 5 15.24V16a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-.76a2 2 0 0 0-1.11-1.79l-1.78-.9A2 2 0 0 1 15 10.76V7a1 1 0 0 1 1-1 2 2 0 0 0 0-4H8a2 2 0 0 0 0 4 1 1 0 0 1 1 1z"/>"#),

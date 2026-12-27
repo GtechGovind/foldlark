@@ -11,10 +11,12 @@ pub enum Section {
     Pinned,
     Drives,
     Elsewhere,
+    Tags,
+    Collections,
 }
 
 impl Section {
-    const ALL: [Self; 3] = [Self::Pinned, Self::Drives, Self::Elsewhere];
+    const ALL: [Self; 5] = [Self::Pinned, Self::Drives, Self::Elsewhere, Self::Tags, Self::Collections];
 
     /// Its name in the settings file.
     fn id(self) -> &'static str {
@@ -22,6 +24,8 @@ impl Section {
             Self::Pinned => "pinned",
             Self::Drives => "drives",
             Self::Elsewhere => "elsewhere",
+            Self::Tags => "tags",
+            Self::Collections => "collections",
         }
     }
 
@@ -31,6 +35,8 @@ impl Section {
             Self::Pinned => "window.section.pinned",
             Self::Drives => "window.section.drives",
             Self::Elsewhere => "window.section.elsewhere",
+            Self::Tags => "window.section.tags",
+            Self::Collections => "window.section.collections",
         }
     }
 }
@@ -44,7 +50,7 @@ pub struct Shown {
 
 /// All sections in the user's order, each once.
 #[derive(Clone, Debug, PartialEq, Eq)]
-pub struct Sections(pub [Shown; 3]);
+pub struct Sections(pub [Shown; 5]);
 
 impl Sections {
     /// Takes what makes sense from the file. The rest is as it is for a new user.

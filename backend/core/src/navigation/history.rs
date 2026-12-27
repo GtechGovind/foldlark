@@ -1,6 +1,9 @@
 //! Back, Forward and Up for one pane.
 
-use crate::items::{ItemPath, SavedSelection};
+use crate::{
+    items::{ItemPath, SavedSelection},
+    organise::ListId,
+};
 
 /// Something a pane can show.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -9,6 +12,15 @@ pub enum Place {
     Settings,
     RecycleBin,
     Folder(ItemPath),
+    /// A tag, a collection or a saved search.
+    List(ListId),
+}
+
+impl Place {
+    /// Whether each row has a path of its own, because its items come from many folders.
+    pub fn is_gathered(&self) -> bool {
+        matches!(self, Self::RecycleBin | Self::List(_))
+    }
 }
 
 /// A visited place and how the user left it.
@@ -127,7 +139,7 @@ impl History {
 fn above(place: &Place) -> Option<Place> {
     match place {
         Place::Home => None,
-        Place::RecycleBin | Place::Settings => Some(Place::Home),
+        Place::RecycleBin | Place::Settings | Place::List(_) => Some(Place::Home),
         Place::Folder(folder) => Some(folder.parent().map_or(Place::Home, |parent| Place::Folder(parent.to_owned()))),
     }
 }

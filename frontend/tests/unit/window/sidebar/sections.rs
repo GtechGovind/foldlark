@@ -1,7 +1,7 @@
 use super::*;
-use Section::{Drives, Elsewhere, Pinned};
+use Section::{Collections, Drives, Elsewhere, Pinned, Tags};
 
-fn order(sections: &Sections) -> [Section; 3] {
+fn order(sections: &Sections) -> [Section; 5] {
     sections.0.map(|shown| shown.section)
 }
 
@@ -9,16 +9,17 @@ fn order(sections: &Sections) -> [Section; 3] {
 fn changes_survive_a_restart() {
     let mut settings = Settings::default();
     let mut sections = Sections::read(&settings);
-    assert_eq!(order(&sections), [Pinned, Drives, Elsewhere]);
+    assert_eq!(order(&sections), [Pinned, Drives, Elsewhere, Tags, Collections]);
     sections.move_to(Elsewhere, Pinned);
     sections.change(Drives, |shown| shown.is_folded = true);
     sections.change(Pinned, |shown| shown.is_hidden = true);
-    assert_eq!(order(&sections), [Elsewhere, Pinned, Drives]);
+    assert_eq!(order(&sections), [Elsewhere, Pinned, Drives, Tags, Collections]);
     sections.write(&mut settings);
     assert_eq!(Sections::read(&settings), sections);
     // The keyboard jumps over what is hidden.
     assert_eq!(sections.neighbour(Drives, false), Some(Elsewhere));
-    assert_eq!(sections.neighbour(Drives, true), None);
+    assert_eq!(sections.neighbour(Drives, true), Some(Tags));
+    assert_eq!(sections.neighbour(Collections, true), None);
 }
 
 #[test]
