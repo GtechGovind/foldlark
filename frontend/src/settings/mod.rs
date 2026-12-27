@@ -14,6 +14,7 @@ mod options;
 mod preview;
 mod sample;
 mod search;
+mod summon;
 mod takeover;
 mod windows;
 mod work;

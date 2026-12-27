@@ -1,24 +1,25 @@
 //! The order in which the app starts, and what waits until the first frame is on screen.
 
 use std::{
-    path::PathBuf,
+    path::{Path, PathBuf},
     sync::mpsc::{Receiver, sync_channel},
     thread,
     time::Duration,
 };
 
 use backend_core::{
+    actions::{Action, action_named},
     logs::{self, Job, events},
-    navigation::Place,
 };
 use backend_engine::{
     Running, explorer,
-    instance::{Ask, Listener, Request},
+    hotkey::Screen,
+    instance::{self, Ask, Listener, Request},
     settings::SettingsNews,
 };
 use gpui::{App, Global, Task};
 
-use super::{Backend, background};
+use super::{Backend, background, summon};
 use crate::{transfers, window};
 
 /// The window waits no longer than this for the log file. The app also works without logs.
@@ -67,6 +68,7 @@ pub fn after_first_frame(cx: &mut App) {
     if let Some(code) = std::mem::take(&mut cx.global_mut::<Working>().problem) {
         window::tell(window::settings_problem(code), cx);
     }
+    summon::say_if_taken(cx);
 }
 
 /// What the app does besides drawing: the index, and listening for later starts. Done once.
@@ -76,7 +78,7 @@ pub fn start_work(cx: &mut App) {
     cx.set_global(Working { problem: engine.settings.problem() });
     engine.search.start(&engine.settings);
     // A copy for a test must not replace the program of the user.
-    if std::env::var_os(super::DATA).is_none() {
+    if std::env::var_os(instance::DATA).is_none() {
         explorer::refresh_program();
     }
     if let Some(listener) = listener {
@@ -95,6 +97,7 @@ pub fn follow_settings(cx: &mut App) -> Task<()> {
                 SettingsNews::Changed => {
                     super::apply_look(cx);
                     window::settings_changed(cx);
+                    summon::follow(cx);
                 }
                 SettingsNews::NotUsed(_) => window::tell("window.settings.edit_not_used", cx),
                 SettingsNews::DatabaseReplaced => window::tell("window.database_replaced", cx),
@@ -111,11 +114,15 @@ fn follow_later_starts(listener: Listener, cx: &mut App) {
     // Without a thread, a later start opens its own window after a second.
     let Ok(requests) = listen else { return };
     background::set_reachable(true, cx);
+    summon::follow(cx);
     cx.spawn(async move |cx| {
         while let Some(request) = requests.next().await {
             cx.update(|cx| started_again(request, cx));
         }
-        cx.update(|cx| background::set_reachable(false, cx));
+        cx.update(|cx| {
+            background::set_reachable(false, cx);
+            summon::follow(cx);
+        });
     })
     .detach();
 }
@@ -126,26 +133,51 @@ fn started_again(request: Request, cx: &mut App) {
         request.leave();
         return cx.quit();
     }
+    if let Ask::Run { action, on } = &request.ask {
+        return run_action(&request, action_named(action), on.as_deref(), cx);
+    }
+    // One that waits no longer opens its own window, but a second one does no harm.
     request.accept();
     if request.ask != Ask::Ready {
         open_window(request.ask, Job::start(events::APP), cx);
     }
 }
 
-/// A folder opens in the window used last. Without a folder, as from the Start menu, a new window opens.
+/// Does what the action does in the window used last, or says why it cannot.
+fn run_action(request: &Request, action: Option<&'static Action>, on: Option<&Path>, cx: &mut App) {
+    let checked = action.ok_or("unknown_action").and_then(|action| {
+        window::can_run_from_outside(action.id, on, cx)?;
+        Ok(action.id)
+    });
+    match checked {
+        // Never after the other side gave up: it says then that nothing was done.
+        Ok(action) => {
+            if request.accept() {
+                window::run_from_outside(action, cx);
+            }
+        }
+        Err(code) => request.refuse(code),
+    }
+}
+
+/// A folder opens in the window used last, unless the user or the one who asks wants another place.
+/// Without a folder, as from the Start menu, a new window opens.
 pub fn open_window(ask: Ask, job: Job, cx: &mut App) {
     background::wake(cx);
-    let (folder, item) = match ask {
-        Ask::Window | Ask::Ready => (None, None),
-        Ask::Folder(folder) => (Some(folder), None),
-        Ask::Select(item) => (Some(item.parent().unwrap_or(&item).to_owned()), Some(item)),
+    let (path, select, place) = match ask {
+        Ask::Window | Ask::Ready | Ask::Run { .. } => return window::open(window::start_place(cx), job, cx),
+        Ask::Folder(folder) => (folder, false, None),
+        Ask::Select(item) => (item, true, None),
+        Ask::OpenIn { path, select, place } => (path, select, Some(place)),
     };
-    match folder {
-        Some(folder) if !cx.windows().is_empty() => window::open_from_outside(folder, cx),
-        folder => window::open(folder.map_or_else(|| window::start_place(cx), Place::Folder), job, cx),
-    }
-    if let Some(item) = item {
-        window::select_from_outside(&item, cx);
-    }
+    let folder = if select { path.parent().unwrap_or(&path).to_owned() } else { path.clone() };
+    window::open_from_outside(folder, select.then_some(path), place, job, cx);
+    cx.activate(true);
+}
+
+/// Opens the first window on this screen, after the keys for it were pressed.
+pub fn open_window_on(screen: Screen, cx: &mut App) {
+    background::wake(cx);
+    window::open_on(screen, cx);
     cx.activate(true);
 }

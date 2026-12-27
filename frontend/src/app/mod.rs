@@ -6,13 +6,14 @@ mod commands;
 mod keys;
 mod look;
 mod start;
+mod summon;
 
-use std::{path::PathBuf, time::Duration};
+use std::time::Duration;
 
 use backend_core::logs::{self, events};
 use backend_engine::{
     Engine, explorer,
-    instance::{self, Ask, Start},
+    instance::{self, Ask, NAME, Start},
 };
 use gpui::{App, Global, QuitMode, WindowingRequest};
 
@@ -23,14 +24,10 @@ pub use look::{apply_look, change_settings};
 pub use start::after_first_frame;
 #[cfg(test)]
 pub use start::follow_settings;
+pub use summon::is_taken as summon_is_taken;
 
 use crate::ui;
 use command_line::Wish;
-
-/// The variable with another data folder, for tests.
-const DATA: &str = "FOLDLARK_DATA";
-/// The name of the app's folder and of the pipe between its copies.
-const NAME: &str = "Foldlark";
 
 /// The one engine, for every screen: `Backend::engine(cx)`.
 pub struct Backend(Engine);
@@ -60,7 +57,7 @@ pub fn run() {
         }
         Wish::GiveBack => std::process::exit(i32::from(explorer::give_back_now().is_err())),
     };
-    let (data, name) = data_folder();
+    let (data, name) = instance::data_folder();
     let listener = match instance::start_or_hand_over(&name, &ask) {
         Start::First(listener) => Some(listener),
         // Without a window, nobody could reach this copy.
@@ -102,16 +99,4 @@ pub fn run() {
             start::open_window(ask, job, cx);
         }
     });
-}
-
-/// Settings, database, logs and saved pictures live here. Also the name that all copies with this data share.
-///
-/// Speed tests give another folder, so that they touch neither the user's data nor their running copy.
-fn data_folder() -> (PathBuf, String) {
-    if let Some(folder) = std::env::var_os(DATA) {
-        let name = folder.to_string_lossy().replace(['\\', '/', ':'], "-");
-        return (folder.into(), name);
-    }
-    let local = std::env::var_os("LOCALAPPDATA").map_or_else(std::env::temp_dir, PathBuf::from);
-    (local.join(NAME), NAME.into())
 }

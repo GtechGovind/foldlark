@@ -5,7 +5,7 @@ use std::collections::BTreeMap;
 use super::{
     super::{
         controls::ACCENTS,
-        options::{Pick, Words},
+        options::{Part, Pick, Words},
     },
     *,
 };
@@ -59,6 +59,7 @@ fn every_control_changes_the_field_it_names_and_no_other() {
                     of.entry(setting.label.into()).or_default().extend(changed(&start, &new));
                 }
             }
+            Control::Part(Part::Summon) => check_picks(setting.label, summon::KEYS, &mut of),
             Control::Accent => of.entry(setting.label.into()).or_default().push("accent".into()),
             Control::Part(_) => {}
         }
@@ -94,7 +95,8 @@ fn every_control_changes_the_field_it_names_and_no_other() {
 
 #[test]
 fn every_text_is_in_the_language_file() {
-    let mut keys = vec!["settings.found_none", "settings.index.drive", "settings.problem.save"];
+    let mut keys =
+        vec!["settings.found_none", "settings.index.drive", "settings.problem.save", "settings.summon.taken"];
     for page in PAGES {
         keys.push(page.title);
         keys.extend(page.columns.into_iter().flatten().map(|group| group.title));
@@ -103,6 +105,7 @@ fn every_text_is_in_the_language_file() {
         keys.push(setting.label);
         match &setting.control {
             Control::Choice(picks) | Control::List(picks) => keys.extend(picks.iter().map(|pick| pick.label)),
+            Control::Part(Part::Summon) => keys.extend(summon::KEYS.iter().map(|pick| pick.label)),
             Control::Slider(Range { words: Words::Names(names), .. }) => keys.extend(*names),
             _ => {}
         }
