@@ -1,69 +1,177 @@
-//! Every shortcut on one page, read from the one list of actions.
+//! The shortcuts that matter most, on one page. All others are shown next to their action in Ctrl K.
 
-use backend_core::actions::{ACTIONS, Area, shortcuts};
-use gpui::{App, IntoElement, ParentElement, Styled, Window, div, px};
+use backend_core::{
+    actions::{ActionId, Shortcut, shortcuts},
+    settings::Backspace,
+};
+use gpui::{
+    AnyElement, App, Context, Div, FontWeight, InteractiveElement, IntoElement, ParentElement, Role,
+    StatefulInteractiveElement, Styled, Window, div, px,
+};
 use gpui_component::{WindowExt, scroll::ScrollableElement};
 
-use crate::ui::{
-    text::{shortcut, t},
-    theme::{MONO, colors},
+use super::{
+    SettingsView,
+    controls::{button, caps, key_caps},
+    draw::row,
+};
+use crate::{
+    app::Backend,
+    ui::{
+        controls::icon_button,
+        text::t,
+        theme::{colors, shadow},
+    },
 };
 
-const WIDTH: f32 = 760.;
+const WIDTH: f32 = 820.;
+const TOP: f32 = 110.;
+const HEAD: f32 = 72.;
+
+const FILES: [(&str, ActionId); 12] = [
+    ("settings.help.open", ActionId::Open),
+    ("settings.help.preview", ActionId::Preview),
+    ("settings.help.rename", ActionId::Rename),
+    ("settings.help.cut", ActionId::Cut),
+    ("settings.help.copy", ActionId::Copy),
+    ("settings.help.paste", ActionId::Paste),
+    ("settings.help.copy_path", ActionId::CopyPath),
+    ("settings.help.delete", ActionId::Delete),
+    ("settings.help.undo", ActionId::Undo),
+    ("settings.help.new_folder", ActionId::NewFolder),
+    ("settings.help.select_all", ActionId::SelectAll),
+    ("settings.help.properties", ActionId::ShowProperties),
+];
+const PLACES: [(&str, ActionId); 10] = [
+    ("settings.help.search", ActionId::ShowCommands),
+    ("settings.help.back", ActionId::GoBack),
+    ("settings.help.up", ActionId::GoUp),
+    ("settings.help.path", ActionId::EditAddress),
+    ("settings.help.new_tab", ActionId::NewTab),
+    ("settings.help.close_tab", ActionId::CloseTab),
+    ("settings.help.next_tab", ActionId::NextTab),
+    ("settings.help.terminal", ActionId::OpenTerminal),
+    ("settings.help.filter", ActionId::FilterFolder),
+    ("settings.help.hidden", ActionId::ShowHidden),
+];
+const REST: [(&str, ActionId); 2] =
+    [("settings.help.refresh", ActionId::Refresh), ("settings.help.help", ActionId::ShowHelp)];
+/// On the page "Keys and mouse".
+const SHORT: [(&str, ActionId); 6] = [
+    ("settings.help.search", ActionId::ShowCommands),
+    ("settings.help.path", ActionId::EditAddress),
+    ("settings.help.preview", ActionId::Preview),
+    ("settings.help.rename", ActionId::Rename),
+    ("settings.help.terminal", ActionId::OpenTerminal),
+    ("settings.help.two_sides", ActionId::SplitPanes),
+];
 
 pub fn show_help(window: &mut Window, cx: &mut App) {
     window.open_dialog(cx, |dialog, window, cx| {
-        let tallest = window.viewport_size().height * 0.7;
-        dialog.title(t("action.show_help")).w(px(WIDTH)).child(
-            div()
-                .max_h(tallest)
-                .child(
-                    div()
-                        .flex()
-                        .gap(px(36.))
-                        .pt(px(6.))
-                        .child(column("settings.help.files", Area::Files, cx))
-                        .child(column("settings.help.window", Area::Window, cx)),
-                )
-                .overflow_y_scrollbar(),
-        )
+        let whole = window.viewport_size();
+        // A low window needs the space around the page more than the page does.
+        let top = px(TOP).min(whole.height * 0.08);
+        let tallest = whole.height - top * 2. - px(HEAD);
+        let columns = div()
+            .flex()
+            .gap(px(48.))
+            .px(px(28.))
+            .pb(px(26.))
+            .child(column("settings.help.files", FILES.iter().map(|(name, id)| line(name, *id, cx)).collect(), cx))
+            .child(column("settings.help.window", window_lines(cx), cx));
+        dialog
+            .close_button(false)
+            .margin_top(if whole.height > px(TOP * 2. + 640.) { px(TOP) } else { top })
+            .w(px(WIDTH))
+            .p_0()
+            .rounded(px(22.))
+            .border_0()
+            .bg(colors(cx).panel)
+            .shadow(shadow(true, cx))
+            .child(head())
+            .child(div().max_h(tallest).child(columns).overflow_y_scrollbar())
     });
 }
 
-fn column(title: &'static str, area: Area, cx: &App) -> impl IntoElement + use<> {
-    let colors = colors(cx);
-    let rows = ACTIONS.iter().filter(|action| action.area == area && action.shortcut.is_some()).map(|action| {
-        let keys = shortcuts(action.id).map(|keys| {
-            div()
-                .flex_none()
-                .px(px(6.))
-                .rounded(px(5.))
-                .border_1()
-                .border_color(colors.line)
-                .font_family(MONO)
-                .text_size(px(12.))
-                .text_color(colors.muted)
-                .child(shortcut(&keys))
-        });
-        div()
-            .flex()
-            .items_center()
-            .gap(px(6.))
-            .h(px(30.))
-            .text_size(px(13.))
-            .child(div().flex_1().min_w_0().truncate().child(t(action.name)))
-            .children(keys)
-    });
+fn head() -> Div {
     div()
-        .flex_1()
-        .min_w_0()
+        .h(px(HEAD))
+        .flex()
+        .items_center()
+        .pl(px(28.))
+        .pr(px(16.))
         .child(
             div()
-                .pb(px(6.))
-                .text_size(px(12.5))
-                .font_weight(gpui::FontWeight(600.))
-                .text_color(colors.muted)
-                .child(t(title)),
+                .id("help-title")
+                .role(Role::Heading)
+                .aria_label(t("settings.help.title"))
+                .flex_1()
+                .text_size(px(22.))
+                .font_weight(FontWeight(680.))
+                .child(t("settings.help.title")),
         )
-        .children(rows)
+        .child(
+            icon_button("help-close", "close", t("settings.help.close"))
+                .on_click(|_, window, cx| window.close_dialog(cx)),
+        )
+}
+
+fn column(title: &'static str, lines: Vec<AnyElement>, cx: &App) -> Div {
+    let title =
+        div().pb(px(6.)).text_size(px(13.)).font_weight(FontWeight(640.)).text_color(colors(cx).muted).child(t(title));
+    div().flex_1().min_w_0().child(title).children(lines)
+}
+
+fn window_lines(cx: &App) -> Vec<AnyElement> {
+    let (scroll, swipe) = Backend::engine(cx).settings.read(|settings| (settings.stack_scroll, settings.swipe));
+    let mut lines: Vec<_> = PLACES.iter().map(|(name, id)| line(name, *id, cx)).collect();
+    // Only what is switched on.
+    if scroll {
+        let keys = ["window.key.alt", "settings.help.key.scroll"].map(|key| t(key).to_string());
+        lines.push(with_caps("settings.help.stack", key_caps(keys, cx)));
+    }
+    if swipe {
+        lines.push(with_caps("settings.help.swipe", key_caps([t("settings.help.key.swipe").to_string()], cx)));
+    }
+    lines.extend(REST.iter().map(|(name, id)| line(name, *id, cx)));
+    lines
+}
+
+fn line(name: &'static str, id: ActionId, cx: &App) -> AnyElement {
+    with_caps(name, div().children(keys_of(id, cx).map(|keys| caps(&keys, cx))))
+}
+
+/// The shortcut people know best. Backspace does what the user chose.
+fn keys_of(id: ActionId, cx: &App) -> Option<Shortcut<'static>> {
+    let mut all = shortcuts(id);
+    let backspace = Shortcut { ctrl: false, alt: false, shift: false, key: "backspace" };
+    let goes_up = Backend::engine(cx).settings.read(|settings| settings.backspace) == Backspace::Up;
+    match id {
+        ActionId::GoBack if !goes_up => Some(backspace),
+        ActionId::GoUp if goes_up => Some(backspace),
+        ActionId::EditAddress => all.find(|keys| keys.ctrl),
+        _ => all.next(),
+    }
+}
+
+fn with_caps(name: &'static str, caps: Div) -> AnyElement {
+    div()
+        .debug_selector(|| name.into())
+        .h(px(36.))
+        .flex()
+        .items_center()
+        .gap(px(10.))
+        .text_size(px(14.))
+        .font_weight(FontWeight(500.))
+        .child(div().flex_1().min_w_0().truncate().child(t(name)))
+        .child(caps)
+        .into_any_element()
+}
+
+impl SettingsView {
+    pub(super) fn shortcut_list(&self, label: &'static str, cx: &mut Context<Self>) -> AnyElement {
+        let rows = SHORT.map(|(name, id)| row(t(name), div().children(keys_of(id, cx).map(|keys| caps(&keys, cx)))));
+        let all = button(None, "settings.show_all", t(label), cx).on_click(|_, window, cx| show_help(window, cx));
+        div().children(rows).child(row(t(label), all)).into_any_element()
+    }
 }

@@ -199,7 +199,7 @@ fn dark_colors() -> Colors {
         success: rgb(0x8A_D8A4),
         folder_back: rgb(0xE0_A526),
         folder_front: rgb(0xFF_D466),
-        page: rgb(0xF4_F7FB),
+        page: rgb(0xFF_FFFF),
         page_edge: rgb(0x7F_8EA3),
         document: rgb(0x2B_63C6),
         image: rgb(0x0B_7A68),

@@ -4,7 +4,7 @@ use backend_core::navigation::{Place, Side, Tab, TabId, Tabs};
 use gpui::{Context, Pixels, Point, Window};
 
 use crate::app::Backend;
-use crate::window::{MainWindow, opening};
+use crate::window::{MainWindow, opening, stack::TOP};
 
 impl MainWindow {
     pub(in crate::window) fn open_tab(&mut self, place: Place, window: &mut Window, cx: &mut Context<Self>) {
@@ -118,7 +118,7 @@ impl MainWindow {
         let on_screen = bounds.origin + position;
         if bounds.contains(&on_screen) {
             // The empty part of the title bar means the last position.
-            if position.y < gpui::px(44.) {
+            if position.y < gpui::px(TOP) {
                 self.tabs.move_to(id, self.tabs.all().len());
                 cx.notify();
             } else {

@@ -119,10 +119,12 @@ actions! {
     Pin               "action.pin"                 Files None, [Selection];
     Cut               "action.cut"                 Files ctrl("x"), [Selection, Folder];
     Copy              "action.copy"                Files ctrl("c"), [Selection, Folder];
+    CopyPath          "action.copy_path"           Files ctrl_shift("c"), [Selection];
     Paste             "action.paste"               Files ctrl("v"), [Clipboard, Folder];
     Rename            "action.rename"              Files key("f2"), [OneItem, Folder];
     Delete            "action.delete"              Files key("delete"), [Selection, Folder];
     DeleteForever     "action.delete_forever"      Files shift("delete"), [Selection];
+    ShowProperties    "action.show_properties"     Files alt("enter"), [Folder];
     NewFolder         "action.new_folder"          Files ctrl_shift("n"), [Folder];
     NewFile           "action.new_file"            Files None, [Folder];
     RestoreFromBin    "action.restore_from_bin"    Files None, [Selection, RecycleBin];

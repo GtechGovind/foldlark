@@ -103,6 +103,12 @@ impl History {
     }
 
     /// Whether Back does something.
+    /// Where Back or Forward would lead.
+    pub fn beside(&self, forward: bool) -> Option<&Place> {
+        let at = if forward { self.current + 1 } else { self.current.checked_sub(1)? };
+        self.visits.get(at).map(|visit| &visit.place)
+    }
+
     pub fn can_go_back(&self) -> bool {
         self.current > 0
     }

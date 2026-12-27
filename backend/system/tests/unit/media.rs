@@ -10,8 +10,10 @@ use std::{
 };
 use windows::{
     Win32::{
+        Foundation::GENERIC_READ,
         Graphics::Imaging::{
             GUID_ContainerFormatHeif, GUID_ContainerFormatJpeg, GUID_ContainerFormatPng, GUID_ContainerFormatTiff,
+            WICDecodeMetadataCacheOnDemand, WICRect,
         },
         Storage::FileSystem::{FILE_ATTRIBUTE_OFFLINE, SetFileAttributesW},
     },
@@ -39,6 +41,19 @@ fn photos_are_turned_the_right_way_up() {
     }
 }
 
+/// The error of Windows itself, which differs from PC to PC when a codec is missing.
+fn windows_says(path: &Path) -> windows::core::Result<()> {
+    let imaging = super::picture::imaging().unwrap();
+    // SAFETY: every object is alive, and the buffer has room for one line of a picture of 1000 pixels.
+    unsafe {
+        let path = HSTRING::from(path);
+        let decoder = imaging.CreateDecoderFromFilename(&path, None, GENERIC_READ, WICDecodeMetadataCacheOnDemand)?;
+        let frame = decoder.GetFrame(0)?;
+        let line = WICRect { X: 0, Y: 0, Width: 1, Height: 1 };
+        frame.CopyPixels(&line, 4000, &mut [0; 4000])
+    }
+}
+
 #[test]
 fn every_kind_opens_or_says_that_windows_has_no_codec() {
     let folder = TestFolder::new();
@@ -54,7 +69,8 @@ fn every_kind_opens_or_says_that_windows_has_no_codec() {
         fs::write(folder.path(name), bytes).unwrap();
         match load(&folder.path(name), 64) {
             Err(MediaError::NoCodec) => eprintln!("{name}: this PC has no codec"),
-            picture => assert_eq!(seen(&picture.unwrap()), "rgbw", "{name}"),
+            Err(error) => panic!("{name}: {error:?}, and Windows says {:?}", windows_says(&folder.path(name))),
+            Ok(picture) => assert_eq!(seen(&picture), "rgbw", "{name}"),
         }
     }
 

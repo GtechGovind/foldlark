@@ -1,0 +1,69 @@
+//! Where a menu goes in the window. Its size is known before it is drawn, so it never jumps.
+
+use gpui::{Bounds, Pixels, Point, Size, point, px, size};
+
+use super::rows::Menu;
+
+/// Every row, so that a finger or a shaky hand can hit it.
+pub const ROW: Pixels = px(36.);
+pub const PADDING: Pixels = px(8.);
+/// A line between two groups, with the space around it.
+pub const LINE: Pixels = px(13.);
+pub const TILE: Pixels = px(58.);
+/// Between the tiles and the rows.
+pub const TILE_GAP: Pixels = px(8.);
+const WIDTH: Pixels = px(300.);
+/// Space that stays free between the menu and the edge of the window.
+const EDGE: Pixels = px(8.);
+/// Between a menu and the one beside it.
+const BESIDE: Pixels = px(4.);
+
+pub fn height(menu: &Menu) -> Pixels {
+    let tiles = if menu.tiles.is_empty() { px(0.) } else { TILE + TILE_GAP };
+    let rows: usize = menu.groups.iter().map(Vec::len).sum();
+    PADDING * 2. + tiles + ROW * rows + LINE * menu.groups.len().saturating_sub(1)
+}
+
+/// The top of a row inside its menu, and its number among everything drawn there, lines included.
+pub fn row_top(menu: &Menu, at: usize) -> (Pixels, usize) {
+    if at < menu.tiles.len() {
+        return (PADDING, 0);
+    }
+    let mut left = at - menu.tiles.len();
+    let is_tiled = !menu.tiles.is_empty();
+    let mut top = if is_tiled { PADDING + TILE + TILE_GAP } else { PADDING };
+    let mut child = usize::from(is_tiled);
+    for group in &menu.groups {
+        if left < group.len() {
+            return (top + ROW * left, child + left);
+        }
+        left -= group.len();
+        top += ROW * group.len() + LINE;
+        child += group.len() + 1;
+    }
+    (top, child)
+}
+
+/// A menu with its corner at `at`, moved so far that it is inside the window. A low window makes it scroll.
+pub fn main(menu: &Menu, at: Point<Pixels>, window: Size<Pixels>) -> Bounds<Pixels> {
+    let area = fitted(menu, window);
+    let inside = |at: Pixels, length: Pixels, whole: Pixels| at.min(whole - length - EDGE).max(EDGE);
+    let corner = point(inside(at.x, area.width, window.width), inside(at.y, area.height, window.height));
+    Bounds::new(corner, area)
+}
+
+/// A menu beside the row that starts at `row_top` in the window: right of it, or left when there is more room.
+pub fn beside(menu: &Menu, parent: Bounds<Pixels>, row_top: Pixels, window: Size<Pixels>) -> Bounds<Pixels> {
+    let width = fitted(menu, window).width;
+    let (right, left) = (parent.right() + BESIDE, parent.left() - BESIDE - width);
+    let x = if right + width + EDGE > window.width && left >= EDGE { left } else { right };
+    main(menu, point(x, row_top - PADDING), window)
+}
+
+fn fitted(menu: &Menu, window: Size<Pixels>) -> Size<Pixels> {
+    size(WIDTH.min(window.width - EDGE * 2.), height(menu).min(window.height - EDGE * 2.))
+}
+
+#[cfg(test)]
+#[path = "../../tests/unit/menus/place.rs"]
+mod tests;

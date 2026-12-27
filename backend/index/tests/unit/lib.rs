@@ -79,9 +79,14 @@ fn a_scan_finds_long_paths_and_odd_names_and_a_second_scan_corrects() {
     let deep = Path::new(&"x".repeat(200)).join("y".repeat(200)).join("deep. ");
     assert_eq!(names.read().unwrap().count(), 7);
     assert!(names.read().unwrap().find(&deep).is_some());
-    let changes = names.read().unwrap().changes;
-    scan(&folder.0, &names);
-    assert_eq!(names.read().unwrap().changes, changes, "nothing changed on the disk");
+    // Windows may write the date of a new file into its folder a moment later. After that a scan changes nothing.
+    let changes_nothing = || {
+        std::thread::sleep(Duration::from_millis(20));
+        let before = names.read().unwrap().changes;
+        scan(&folder.0, &names);
+        names.read().unwrap().changes == before
+    };
+    assert!((0..50).any(|_| changes_nothing()), "every scan finds changes on a disk at rest");
 
     fs::remove_dir_all(folder.0.join("a")).unwrap();
     folder.file("new\\one.txt");

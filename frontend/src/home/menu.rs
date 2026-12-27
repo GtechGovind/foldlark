@@ -79,7 +79,7 @@ fn open_lines(path: &ItemPath, kind: ItemKind, view: &Entity<HomeView>, menu: Po
     let place = path.clone();
     let menu = menu.item(
         line(t("home.menu.open"), view, move |view, window, cx| view.open(&place, kind, window, cx))
-            .icon(component_icon("open-out")),
+            .icon(component_icon("window")),
     );
     let place = path.clone();
     match kind {

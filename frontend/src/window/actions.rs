@@ -137,6 +137,11 @@ impl MainWindow {
                 }
             }
             (Cut | Copy, _) => self.put_on_clipboard(id == Cut, window, cx),
+            (CopyPath, _) => menus::copy_paths(&items(self, cx), cx),
+            (ShowProperties, Some(folder)) => {
+                let item = items(self, cx).into_iter().next().unwrap_or(folder);
+                menus::show_properties(item, self.run.clone(), window, cx);
+            }
             (Paste, Some(to)) => self.paste(to, window, cx),
             (Delete | DeleteForever, _) => {
                 let work = FileWork::Delete { items: items(self, cx), forever: id == DeleteForever };
@@ -200,7 +205,18 @@ impl MainWindow {
     fn show_menu(&mut self, position: Point<Pixels>, window: &mut Window, cx: &mut Context<Self>) {
         let Some(place) = self.active_panes().map(|panes| panes.active().current().place.clone()) else { return };
         let (items, now) = (self.selected(cx), self.situation(true, cx));
-        menus::show(items, &place, now, position, self.run.clone(), window, cx);
+        let view = self.active_pane().and_then(|pane| pane.shown_folder()).map(|folder| folder.read(cx).view());
+        let (hidden, details) =
+            Backend::engine(cx).settings.read(|settings| (settings.show_hidden, settings.show_details));
+        let shown = view.map_or_else(Default::default, |view| menus::Shown {
+            icons: view.icons,
+            order: view.order,
+            is_grouped: view.is_grouped,
+            hidden,
+            details,
+        });
+        let run = self.run.clone();
+        menus::show(menus::Request { items, place, now, shown, position, run }, window, cx);
     }
 
     /// Full paths of what is selected in the active pane.
