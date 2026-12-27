@@ -27,9 +27,9 @@ const SMALL_COPY_FROM: u64 = 256 << 10;
 /// From this size on, a picture on the network is read with progress.
 const FAR_FROM: u64 = 1 << 20;
 const PROGRESS_EVERY: Duration = Duration::from_millis(100);
-/// Drawings are read whole.
 /// Files in archives are taken out for a preview up to this size.
 const MOST_TAKEN_OUT: u64 = 1 << 30;
+/// Drawings are read whole.
 const MAX_SVG: u64 = 16 << 20;
 
 /// What the window shows for a file.
@@ -88,7 +88,7 @@ fn take_out(parts: &Parts, path: &Path, events: &Events<Preview>, cancel: &Cance
         None => return Err("not_found"),
         Some(item) if item.kind == ItemKind::Folder => return Err("folder"),
         // Someone who only looks does not expect the drive to fill.
-        Some(item) if item.size > MOST_TAKEN_OUT => return Err("too_large"),
+        Some(item) if item.size > MOST_TAKEN_OUT => return Err("packed_too_large"),
         Some(_) => {}
     }
     let mut on_part = |part| {

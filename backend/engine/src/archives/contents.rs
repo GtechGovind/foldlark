@@ -40,6 +40,14 @@ pub struct Amount {
 }
 
 impl Contents {
+    /// What the plugin said is in an archive.
+    pub fn of(entries: Vec<Entry>, done: Done) -> Result<Self, &'static str> {
+        let mut contents = Self::default();
+        contents.add(entries)?;
+        contents.finish(done);
+        Ok(contents)
+    }
+
     pub(super) fn add(&mut self, entries: Vec<Entry>) -> Result<(), &'static str> {
         for entry in entries {
             self.is_locked |= entry.locked;

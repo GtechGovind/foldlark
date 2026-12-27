@@ -1,5 +1,6 @@
 //! The large preview over the window, opened with Space.
 
+mod archive;
 mod cover;
 mod panel;
 mod picture;
@@ -31,6 +32,7 @@ use gpui::{
 };
 
 use crate::app::{Backend, Command, FileWork, Run};
+use archive::{ArchiveView, Listing};
 use panel::Kind;
 use picture::PictureView;
 use strip::Strip;
@@ -90,6 +92,7 @@ enum Content {
     Opening,
     Picture(Entity<PictureView>),
     Text(Entity<TextView>),
+    Archive(Entity<ArchiveView>),
     Problem(&'static str),
 }
 
@@ -98,7 +101,7 @@ impl Shown {
     fn kind(&self) -> Kind {
         match self.content {
             Content::Picture(_) => Kind::Picture,
-            Content::Text(_) => Kind::Text,
+            Content::Text(_) | Content::Archive(_) => Kind::Text,
             Content::Opening | Content::Problem(_) if is_shown_as_picture(&self.path) => Kind::Picture,
             Content::Opening | Content::Problem(_) => Kind::Text,
         }
@@ -157,6 +160,15 @@ impl Preview {
             };
             while let Some(preview) = opening.next().await {
                 let drawing = match preview {
+                    media::Preview::Archive(contents) => {
+                        let listing = cx.background_spawn(async move { Listing::of(&contents) }).await;
+                        // An error means that the preview has closed.
+                        let _ = this.update(cx, |this, cx| {
+                            this.set(Content::Archive(cx.new(|_| ArchiveView::new(listing))), cx);
+                            this.arrived();
+                        });
+                        continue;
+                    }
                     media::Preview::Drawing(bytes) => Arc::<[u8]>::from(bytes),
                     preview => {
                         // An error means that the preview has closed.
@@ -278,8 +290,8 @@ impl Preview {
                 self.arrived();
             }
             media::Preview::Problem(code) => self.fail(code, cx),
-            // Drawn before it comes here.
-            media::Preview::Drawing(_) => {}
+            // Made ready before they come here.
+            media::Preview::Drawing(_) | media::Preview::Archive(_) => {}
         }
     }
 
@@ -349,6 +361,7 @@ impl Preview {
             name => match self.shown.as_ref().map(|shown| &shown.content) {
                 Some(Content::Picture(view)) => view.update(cx, |view, cx| view.key(name, window, cx)),
                 Some(Content::Text(view)) => view.update(cx, |view, cx| view.key(name, cx)),
+                Some(Content::Archive(view)) => view.update(cx, |view, cx| view.key(name, cx)),
                 _ => false,
             },
         };

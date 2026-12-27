@@ -119,9 +119,21 @@ impl Media {
 
     /// A picture again with more pixels, for zooming in. An error is a short fixed reason.
     pub fn picture(&self, path: PathBuf, edge: u32) -> io::Result<Running<Result<Picture, &'static str>>> {
+        let archives = self.0.archives.clone();
         Running::start("preview picture", move |events, cancel| {
-            let result = backend_system::media::load_picture(&path, edge, &|| cancel.is_stopped());
-            events.send(result.map(Picture::from).map_err(|error| error.code()));
+            let stopped = || cancel.is_stopped();
+            // The preview has taken it out of its archive already.
+            let file = if archives.is_inside(&path) {
+                let place = archives.locate(&path, false, &stopped);
+                place.and_then(|place| archives.fetch_one(&place, &place.inside, false, &stopped))
+            } else {
+                Ok(path)
+            };
+            let load = |file: PathBuf| {
+                let picture = backend_system::media::load_picture(&file, edge, &stopped);
+                picture.map(Picture::from).map_err(|error| error.code())
+            };
+            events.send(file.and_then(load));
         })
     }
 

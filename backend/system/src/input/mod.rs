@@ -7,4 +7,4 @@ mod drag;
 mod formats;
 
 pub use clipboard::{ClipboardError, clear_cut_files, files_on_clipboard, has_files_on_clipboard, put_on_clipboard};
-pub use drag::{Dragged, drag_out};
+pub use drag::{Dragged, drag_out, is_over_own_window};

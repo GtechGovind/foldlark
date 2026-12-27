@@ -427,6 +427,7 @@ fn every_problem_and_name_has_a_text() {
         include_str!("../../src/preview/picture.rs"),
         include_str!("../../src/preview/text.rs"),
         include_str!("../../src/preview/tools.rs"),
+        include_str!("../../src/preview/archive.rs"),
     ];
     let code = code.concat();
     let used: std::collections::HashSet<_> =

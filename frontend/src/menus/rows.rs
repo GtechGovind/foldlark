@@ -141,6 +141,8 @@ fn reason(need: Needs) -> &'static str {
         Needs::Clipboard => "menus.why.nothing_to_paste",
         Needs::OtherPane | Needs::OtherFolder => "menus.why.other_pane",
         Needs::Undo => "menus.why.nothing_to_undo",
+        Needs::OnDisk => "menus.why.in_archive",
+        Needs::CanChange => "menus.why.read_only",
         _ => "menus.why.not_here",
     }
 }

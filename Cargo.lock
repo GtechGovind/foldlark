@@ -1624,6 +1624,7 @@ dependencies = [
  "gpui-component",
  "gpui_platform",
  "image",
+ "plugin-api",
  "serde_json",
 ]
 

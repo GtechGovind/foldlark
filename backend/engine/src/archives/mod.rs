@@ -90,6 +90,8 @@ impl Place {
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct InArchive {
     pub archive: PathBuf,
+    /// The folder on the disk that holds it. For an archive in another one, the folder that holds the outer one.
+    pub beside: PathBuf,
     pub can_change: bool,
 }
 
@@ -157,7 +159,8 @@ impl Archives {
         let contents = self.contents(&place.file, stopped)?;
         let items = contents.children(&place.inside).ok_or("not_found")?.to_vec();
         let can_change = contents.can_change && !place.is_nested();
-        Ok((items, InArchive { archive: place.shown, can_change }))
+        let beside = self.split(folder).and_then(|place| Some(place.file.parent()?.to_owned())).ok_or("not_found")?;
+        Ok((items, InArchive { archive: place.shown, beside, can_change }))
     }
 
     /// Whether `path` is an archive or a folder in one.

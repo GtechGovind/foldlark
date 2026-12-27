@@ -51,7 +51,7 @@ fn each_kind_of_item_has_its_own_rows() {
     assert_eq!(
         labels(&rows(&one, &folder, &now, Some(&file))),
         words(
-            "cut copy rename delete open open_with preview verb.edit verb.print copy_path open_terminal
+            "cut copy rename delete open open_with preview make_archive verb.edit verb.print copy_path open_terminal
             open_terminal_as_admin show_in_explorer
             properties"
         )
@@ -59,13 +59,13 @@ fn each_kind_of_item_has_its_own_rows() {
     assert_eq!(
         labels(&rows(&one, &folder, &now, Some(&inner))),
         words(
-            "cut copy rename delete open open_in_new_tab preview pin copy_path open_terminal
+            "cut copy rename delete open open_in_new_tab preview pin make_archive copy_path open_terminal
             open_terminal_as_admin show_in_explorer properties"
         )
     );
     assert_eq!(
         labels(&rows(&two, &folder, &folder_with(2), None)),
-        words("cut copy rename delete open preview copy_path open_terminal open_terminal_as_admin")
+        words("cut copy rename delete open preview make_archive copy_path open_terminal open_terminal_as_admin")
     );
     assert_eq!(
         labels(&rows(&[], &folder, &folder_with(0), None)),
@@ -81,6 +81,40 @@ fn each_kind_of_item_has_its_own_rows() {
         labels(&drive_menu(&PathBuf::from(r"C:\"))),
         words("open open_in_new_tab open_terminal open_terminal_as_admin properties")
     );
+}
+
+#[test]
+fn an_archive_can_be_extracted_and_an_open_one_has_only_rows_that_work() {
+    let folder = Place::Folder(r"C:\a".into());
+    let archive = [PathBuf::from(r"C:\a\old.zip")];
+    let file = Kind { folder: false, verbs: vec![] };
+    let now = Situation { only_archives: true, ..folder_with(1) };
+    let closed = rows(&archive, &folder, &now, Some(&file));
+    assert_eq!(
+        labels(&closed),
+        words(
+            "cut copy rename delete open open_in_new_tab open_with preview extract make_archive test_archive copy_path
+            open_terminal open_terminal_as_admin show_in_explorer properties"
+        )
+    );
+    let ways = find(&closed, "menus.extract").sub.as_ref().unwrap();
+    assert_eq!(labels(ways), words("extract.here extract.to_folder extract.smart extract.to"));
+    assert_eq!(find(ways, "menus.extract.to_folder").name.as_ref().unwrap(), "Extract to \"old\"");
+    assert!(ways.all().all(|row| row.blocked.is_none()));
+
+    let open = Place::Folder(archive[0].clone());
+    let inside = [archive[0].join("one.txt")];
+    let now = Situation { in_archive: true, is_read_only: true, ..folder_with(1) };
+    let packed = rows(&inside, &open, &now, None);
+    assert_eq!(labels(&packed), words("cut copy rename delete open preview extract.selected extract.to copy_path"));
+    let blocked: Vec<_> = packed.all().filter_map(|row| row.blocked).collect();
+    assert_eq!(blocked, ["menus.why.in_archive", "menus.why.read_only", "menus.why.read_only"]);
+    let empty = rows(&[], &open, &Situation { selected: 0, ..now }, None);
+    assert_eq!(
+        labels(&empty),
+        words("new_folder new_file paste undo sort view show_hidden refresh extract test_archive copy_path")
+    );
+    assert!(find(&empty, "menus.extract").sub.as_ref().unwrap().all().all(|row| row.blocked.is_none()));
 }
 
 #[test]

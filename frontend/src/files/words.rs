@@ -44,7 +44,13 @@ const ENDINGS: [(Kind, &[&str]); 11] = [
     ),
     (Kind::Sheet, &["xls", "xlsx", "ods", "csv"]),
     (Kind::Pdf, &["pdf"]),
-    (Kind::Archive, &["zip", "7z", "rar", "tar", "gz", "xz", "zst"]),
+    (
+        Kind::Archive,
+        &[
+            "zip", "7z", "rar", "tar", "gz", "tgz", "bz2", "tbz2", "tbz", "xz", "txz", "zst", "tzst", "cab", "iso",
+            "lzh", "lha", "lz4", "lzma", "z",
+        ],
+    ),
 ];
 
 impl Kind {

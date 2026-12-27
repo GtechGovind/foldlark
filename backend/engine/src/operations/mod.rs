@@ -142,9 +142,17 @@ pub enum Task {
     /// Takes items of an archive out for a while. [`Summary::fetched`] says where they are.
     Fetch {
         items: Vec<ItemPath>,
-        /// To open them in another app, which must not save its changes there.
-        read_only: bool,
+        reason: Fetched,
     },
+}
+
+/// What items are taken out of an archive for.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Fetched {
+    /// To open them in another app, which must not save its changes there.
+    Open,
+    Clipboard,
+    Drag,
 }
 
 /// Where the content of an archive goes.

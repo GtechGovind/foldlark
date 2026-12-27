@@ -118,7 +118,7 @@ impl MainWindow {
             let _ = this.update_in(cx, |this, window, cx| {
                 match found {
                     Found::Folder => this.go_to(Step::To(Place::Folder(path)), window, cx),
-                    Found::File => this.reveal(&path, window, cx),
+                    Found::File | Found::Packed => this.reveal(&path, window, cx),
                     // The text stays, so a small mistake can be corrected.
                     Found::Gone { .. } => return this.tell("window.address.missing", window, cx),
                 }

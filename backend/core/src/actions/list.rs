@@ -76,7 +76,7 @@ actions! {
     SplitPanes        "action.split_panes"         Window ctrl_shift("p"), [];
     SwitchPane        "action.switch_pane"         Window key("f6"), [OtherPane];
     CopyToOtherPane   "action.copy_to_other_pane"  Files shift("f5"), [OtherPane, OtherFolder, Selection, Folder];
-    MoveToOtherPane   "action.move_to_other_pane"  Files shift("f6"), [OtherPane, OtherFolder, Selection, Folder];
+    MoveToOtherPane   "action.move_to_other_pane"  Files shift("f6"), [OtherPane, OtherFolder, Selection, Folder, OnDisk];
 
     // Going places.
     GoBack            "action.go_back"             Window alt("left"), [Back];
@@ -111,24 +111,32 @@ actions! {
     // The selected items.
     Open              "action.open"                Files key("enter"), [Selection];
     OpenInNewTab      "action.open_in_new_tab"     Files ctrl("enter"), [Selection];
-    OpenWith          "action.open_with"           Files None, [Selection, Folder];
-    OpenTerminal      "action.open_terminal"       Files shift("f4"), [Folder];
-    OpenTerminalAsAdmin "action.open_terminal_as_admin" Files None, [Folder];
-    ShowInExplorer    "action.show_in_explorer"    Files None, [Folder];
+    OpenWith          "action.open_with"           Files None, [Selection, Folder, OnDisk];
+    OpenTerminal      "action.open_terminal"       Files shift("f4"), [Folder, OnDisk];
+    OpenTerminalAsAdmin "action.open_terminal_as_admin" Files None, [Folder, OnDisk];
+    ShowInExplorer    "action.show_in_explorer"    Files None, [Folder, OnDisk];
     Preview           "action.preview"             Files key("space"), [Selection];
-    Pin               "action.pin"                 Files None, [Selection];
-    Cut               "action.cut"                 Files ctrl("x"), [Selection, Folder];
+    Pin               "action.pin"                 Files None, [Selection, OnDisk];
+    Cut               "action.cut"                 Files ctrl("x"), [Selection, Folder, OnDisk];
     Copy              "action.copy"                Files ctrl("c"), [Selection, Folder];
     CopyPath          "action.copy_path"           Files ctrl_shift("c"), [Selection];
-    Paste             "action.paste"               Files ctrl("v"), [Clipboard, Folder];
-    Rename            "action.rename"              Files key("f2"), [OneItem, Folder];
-    Delete            "action.delete"              Files key("delete"), [Selection, Folder];
-    DeleteForever     "action.delete_forever"      Files shift("delete"), [Selection];
-    ShowProperties    "action.show_properties"     Files alt("enter"), [Folder];
-    NewFolder         "action.new_folder"          Files ctrl_shift("n"), [Folder];
-    NewFile           "action.new_file"            Files None, [Folder];
+    Paste             "action.paste"               Files ctrl("v"), [Clipboard, Folder, CanChange];
+    Rename            "action.rename"              Files key("f2"), [OneItem, Folder, CanChange];
+    Delete            "action.delete"              Files key("delete"), [Selection, Folder, CanChange];
+    DeleteForever     "action.delete_forever"      Files shift("delete"), [Selection, CanChange];
+    ShowProperties    "action.show_properties"     Files alt("enter"), [Folder, OnDisk];
+    NewFolder         "action.new_folder"          Files ctrl_shift("n"), [Folder, CanChange];
+    NewFile           "action.new_file"            Files None, [Folder, CanChange];
     RestoreFromBin    "action.restore_from_bin"    Files None, [Selection, RecycleBin];
     EmptyRecycleBin   "action.empty_recycle_bin"   Window None, [];
+
+    // Archives.
+    ExtractHere       "action.extract_here"        Files None, [Folder, Packed];
+    ExtractToFolder   "action.extract_to_folder"   Files None, [Folder, Archives];
+    ExtractSmart      "action.extract_smart"       Files None, [Folder, Archives];
+    ExtractTo         "action.extract_to"          Files None, [Folder, Packed];
+    MakeArchive       "action.make_archive"        Files None, [Selection, Folder, OnDisk];
+    TestArchive       "action.test_archive"        Files None, [Folder, Archives];
 
     // Undo.
     Undo              "action.undo"                Files ctrl("z"), [Undo];

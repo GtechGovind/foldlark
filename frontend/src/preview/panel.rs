@@ -10,6 +10,7 @@ use gpui::{
 use gpui_component::{ActiveTheme, FocusTrapElement};
 
 use super::{Content, Preview, Shown, strip, tools};
+use crate::transfers::{error, is_about_archives};
 use crate::ui::{
     controls::{icon_button, quiet, text_button},
     icons::icon,
@@ -79,6 +80,7 @@ impl Render for Preview {
             Content::Opening => div().into_any_element(),
             Content::Picture(view) => view.clone().into_any_element(),
             Content::Text(view) => view.clone().into_any_element(),
+            Content::Archive(view) => view.clone().into_any_element(),
             Content::Problem(code) => problem(code, cx),
         };
         let paper = match (kind, colors.dark) {
@@ -253,6 +255,8 @@ fn facts(shown: &Shown, cx: &App) -> String {
             Encoding::Utf16Le | Encoding::Utf16Be => parts.push(t("preview.utf16").into()),
             Encoding::Windows1252 => parts.push(t("preview.windows_1252").into()),
         }
+    } else if let Content::Archive(view) = &shown.content {
+        return view.read(cx).listing.facts();
     } else if let Some(facts) = shown.facts {
         parts = vec![bytes(facts.size), format!("{} x {}", facts.width, facts.height)];
     }
@@ -273,6 +277,7 @@ fn problem(code: &'static str, cx: &App) -> AnyElement {
         "cloud_only" => "cloud",
         "access_denied" | "in_use" => "lock",
         "folder" => "folder",
+        "archive_password" | "archive_wrong_password" | "archive_other_lock" => "lock",
         "no_preview" | "no_codec" => "file",
         _ => "alert",
     };
@@ -295,6 +300,9 @@ fn problem(code: &'static str, cx: &App) -> AnyElement {
 }
 
 pub(super) fn problem_text(code: &str) -> &'static str {
+    if is_about_archives(code) {
+        return error(code);
+    }
     t(match code {
         "not_found" => "preview.not_found",
         "access_denied" => "preview.access_denied",
@@ -304,6 +312,7 @@ pub(super) fn problem_text(code: &str) -> &'static str {
         "no_preview" => "preview.no_preview",
         "damaged" => "preview.damaged",
         "too_large" => "preview.too_large",
+        "packed_too_large" => "preview.packed_too_large",
         "folder" => "preview.folder",
         _ => "preview.failed",
     })

@@ -7,7 +7,7 @@ use backend_engine::{
     drives::Found,
     files::{FolderEvent, Look, Rows},
     media::Preview,
-    operations::Task,
+    operations::{Fetched, Task},
 };
 use plugin_api::archives::Format;
 
@@ -38,7 +38,10 @@ fn an_archive_lists_like_a_folder_and_follows_changes() {
     let rows = next();
     assert_eq!(names(&rows), ["a", "two.txt"]);
     let facts = rows.archive.unwrap();
-    assert_eq!((facts.archive, facts.can_change), (archive.clone(), true));
+    assert_eq!(
+        (facts.archive, facts.beside.as_path(), facts.can_change),
+        (archive.clone(), archive.parent().unwrap(), true)
+    );
     place.done(Task::Rename { item: archive.join("two.txt"), name: "three.txt".into() });
     while names(&next()) != ["a", "three.txt"] {}
 
@@ -85,12 +88,12 @@ fn a_file_is_taken_out_to_open_or_preview_it() {
     place.file("in/a/one.txt", "some text");
     let archive = place.pack("in", "x.zip", Format::Zip);
     let item = archive.join(r"a\one.txt");
-    let fetch = |read_only| place.done(Task::Fetch { items: vec![item.clone()], read_only }).fetched;
-    let opened = fetch(true);
+    let fetch = |reason| place.done(Task::Fetch { items: vec![item.clone()], reason }).fetched;
+    let opened = fetch(Fetched::Open);
     assert_eq!(fs::read_to_string(&opened[0]).unwrap(), "some text");
     assert!(fs::metadata(&opened[0]).unwrap().permissions().readonly());
-    assert_eq!(fetch(true), opened, "the same copy again");
-    let copy = fetch(false);
+    assert_eq!(fetch(Fetched::Open), opened, "the same copy again");
+    let copy = fetch(Fetched::Drag);
     assert!(!fs::metadata(&copy[0]).unwrap().permissions().readonly());
 
     let preview = place.engine().media.preview(item, 100, 80).unwrap();

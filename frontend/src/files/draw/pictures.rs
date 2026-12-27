@@ -169,7 +169,8 @@ impl FolderView {
             let wanted = Loaded { found: Found::Coming, size: item.size, modified: item.modified, edge };
             if matches!(kind, Kind::Other | Kind::App) {
                 icons.push((path, name.to_owned(), wanted));
-            } else if self.chosen.thumbnails && kind.is_picture() {
+            } else if self.chosen.thumbnails && kind.is_picture() && self.rows.archive.is_none() {
+                // In an archive each one would have to be unpacked first.
                 thumbnails.push((path, name.to_owned(), wanted));
             }
         }

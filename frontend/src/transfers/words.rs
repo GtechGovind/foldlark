@@ -12,7 +12,7 @@ use backend_core::{
 };
 use backend_engine::operations::{Failure, Task};
 
-use super::Work;
+use super::{Work, errors::error};
 use crate::{
     files::words::date,
     ui::text::{number, size, t, t_with},
@@ -108,6 +108,10 @@ pub fn task_title(task: &Task) -> String {
         Task::EmptyRecycleBin(_) => t("transfers.task.empty_bin").into(),
         Task::Undo(_) => t("transfers.task.undo").into(),
         Task::Redo(_) => t("transfers.task.redo").into(),
+        Task::Extract { archives, to, .. } => fill("transfers.task.extract", &[&some(archives), &name(to)]),
+        Task::Pack { to, .. } => t_with("transfers.task.new", name(to)),
+        Task::Test(archives) => t_with("transfers.task.test", some(archives)),
+        Task::Fetch { items, .. } => t_with("transfers.task.fetch", some(items)),
     }
 }
 
@@ -121,6 +125,8 @@ pub fn task_icon(task: &Task) -> &'static str {
         Task::Delete { .. } | Task::EmptyRecycleBin(_) => "trash",
         Task::Restore(_) | Task::Undo(_) => "undo",
         Task::Redo(_) => "refresh",
+        Task::Extract { .. } | Task::Pack { .. } | Task::Fetch { .. } => "zip",
+        Task::Test(_) => "search",
     }
 }
 
@@ -134,6 +140,7 @@ pub fn short_title(task: &Task) -> String {
             t_with(key, items.first().map(|(_, to)| folder(to)).unwrap_or_default())
         }
         Task::Delete { .. } => t("transfers.short.delete").into(),
+        Task::Extract { to, .. } => t_with("transfers.short.extract", name(to)),
         other => task_title(other),
     }
 }
@@ -149,6 +156,11 @@ pub(super) fn told(work: &Work) -> (String, String) {
         [one] if work.job.is_none() && !has_more_to_tell(work) => {
             let path = one.to.as_ref().unwrap_or(&one.path);
             (t_with("transfers.failed", name(path)), error(one.code).into())
+        }
+        [] if let Task::Test(archives) = &work.task
+            && work.is_proved() =>
+        {
+            (t_with("transfers.tested", some(archives)), detail(work))
         }
         _ => (task_title(&work.task), detail(work)),
     }
@@ -197,6 +209,7 @@ pub(super) fn detail(work: &Work) -> String {
         (end.cannot_undo, "transfers.end.cannot_undo"),
     ];
     lines.extend(counts.into_iter().filter(|(count, _)| *count > 0).map(|(count, key)| t_with(key, count)));
+    lines.extend(end.tested.map(|files| t_with("transfers.end.tested", number(files as usize))));
     lines.extend(end.history_problem.map(|code| t_with("transfers.end.history", error(code))));
     lines.join(" ")
 }
@@ -205,44 +218,6 @@ pub fn failure(failure: &Failure) -> String {
     // The new place has the real name. Files in the Recycle Bin have made-up ones.
     let path = failure.to.as_ref().unwrap_or(&failure.path);
     fill("transfers.failure", &[&name(path), &error(failure.code)])
-}
-
-const ERRORS: [&str; 29] = [
-    "transfers.error.access_denied",
-    "transfers.error.already_exists",
-    "transfers.error.bad_name",
-    "transfers.error.cancelled",
-    "transfers.error.changed",
-    "transfers.error.cloud_unavailable",
-    "transfers.error.damaged",
-    "transfers.error.deleted_for_good",
-    "transfers.error.disk_full",
-    "transfers.error.drive_gone",
-    "transfers.error.empty_name",
-    "transfers.error.ends_with_dot_or_space",
-    "transfers.error.failed",
-    "transfers.error.file_too_large",
-    "transfers.error.folder_missing",
-    "transfers.error.forbidden_character",
-    "transfers.error.in_use",
-    "transfers.error.into_itself",
-    "transfers.error.kept_both",
-    "transfers.error.missing",
-    "transfers.error.name_taken",
-    "transfers.error.name_too_long",
-    "transfers.error.no_recycle_bin",
-    "transfers.error.not_found",
-    "transfers.error.not_settled",
-    "transfers.error.path_too_long",
-    "transfers.error.read_only_drive",
-    "transfers.error.reserved_name",
-    "transfers.error.too_new",
-];
-
-/// What a code of the engine means.
-pub fn error(code: &str) -> &'static str {
-    let is_it = |key: &&&str| key.strip_prefix("transfers.error.") == Some(code);
-    t(ERRORS.iter().find(is_it).copied().unwrap_or("transfers.error.failed"))
 }
 
 /// Such as "Moved 12 items from Photos".
@@ -259,6 +234,9 @@ pub fn entry_title(entry: &HistoryEntry) -> String {
         OperationKind::New => t_with("transfers.done.new", what),
         OperationKind::Delete => t_with("transfers.done.delete", what),
         OperationKind::Restore => t_with("transfers.done.restore", what),
+        OperationKind::Extract => t_with("transfers.done.extract", what),
+        OperationKind::Pack => t_with("transfers.done.new", what),
+        OperationKind::ChangeArchive => t_with("transfers.done.change", what),
     }
 }
 
@@ -271,6 +249,7 @@ pub fn entry_icon(kind: OperationKind) -> &'static str {
         OperationKind::New => "plus",
         OperationKind::Delete => "trash",
         OperationKind::Restore => "undo",
+        OperationKind::Extract | OperationKind::Pack | OperationKind::ChangeArchive => "zip",
     }
 }
 

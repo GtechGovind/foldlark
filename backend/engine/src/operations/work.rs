@@ -15,7 +15,7 @@ use backend_core::{
 use backend_system::operations::{OperationError, Outcome};
 
 use super::{
-    Event, Failure, Operations, Question, Reply, Summary, Task,
+    Event, Failure, Fetched, Operations, Question, Reply, Summary, Task,
     journal::{Journal, Reverses},
     look,
     settle::name_beside,
@@ -79,7 +79,7 @@ impl<'a> Worker<'a> {
             Task::Extract { archives, to, layout } => self.extract(&archives, &to, layout),
             Task::Pack { items, to, how } => self.pack(items, &to, how),
             Task::Test(archives) => self.test_archives(&archives),
-            Task::Fetch { items, read_only } => self.fetch(&items, read_only),
+            Task::Fetch { items, reason } => self.fetch(&items, reason == Fetched::Open),
         }
     }
 

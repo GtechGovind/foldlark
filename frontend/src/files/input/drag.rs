@@ -8,15 +8,18 @@ use backend_core::{
     navigation::Place,
     operations::check_target,
 };
-use backend_engine::shell::{Dragged, Shell};
+use backend_engine::{
+    archives::may_be_inside,
+    shell::{Dragged, Shell},
+};
 use gpui::{
-    AnyElement, App, Context, DragMoveEvent, ExternalPaths, FontWeight, Global, InteractiveElement, IntoElement,
-    Modifiers, ObjectFit, ParentElement, Pixels, Point, RenderImage, Role, StatefulInteractiveElement, Styled,
-    StyledImage, Window, anchored, deferred, div, img, point, prelude::FluentBuilder, px,
+    AnyElement, App, AsyncWindowContext, Context, DragMoveEvent, ExternalPaths, FontWeight, Global, InteractiveElement,
+    IntoElement, Modifiers, ObjectFit, ParentElement, Pixels, Point, RenderImage, Role, StatefulInteractiveElement,
+    Styled, StyledImage, Window, anchored, deferred, div, img, point, prelude::FluentBuilder, px,
 };
 
 use crate::files::{
-    FolderView, draw::icons::kind_icon, draw::states::State, input::right_drag::RightDrag, words::Kind,
+    FolderView, draw::icons::kind_icon, draw::states::State, input::inner_drag::InnerDrag, words::Kind,
 };
 use crate::{
     app::{Backend, Command, FileWork},
@@ -37,8 +40,9 @@ fn drag_with_windows(_: Shell, _: &[ItemPath]) -> Dragged {
     Dragged::Nothing
 }
 
-/// Set while Windows drags our own files, so a drop knows they are ours.
-struct OwnDrag;
+/// Set while Windows drags our own files, so a drop knows they are ours. For files that were taken out of an
+/// archive it has their places in there, because the copies that Windows drags mean nothing to the user.
+struct OwnDrag(Option<Vec<ItemPath>>);
 
 impl Global for OwnDrag {}
 
@@ -60,7 +64,7 @@ pub struct Over {
     /// The folder row they are over, by its position in the item list.
     pub folder: Option<usize>,
     /// Why they cannot be dropped here, as a key of the language file.
-    how: Result<How, &'static str>,
+    pub how: Result<How, &'static str>,
     /// How many files, the name of the first, and its picture if this pane has one.
     count: usize,
     first: String,
@@ -77,17 +81,7 @@ impl FolderView {
         let shell = Backend::engine(cx).shell;
         // Not inside an event: Windows runs its own loop here, and the window has to keep drawing.
         cx.spawn_in(window, async move |this, cx| {
-            let set = cx.update(|_, cx| cx.set_global(OwnDrag));
-            if set.is_err() {
-                return;
-            }
-            let dragged = drag_with_windows(shell, &files);
-            // Also when the pane is closed by now, or files of other apps would count as ours and be moved.
-            (**cx).update(|cx| {
-                if cx.has_global::<OwnDrag>() {
-                    cx.remove_global::<OwnDrag>();
-                }
-            });
+            let dragged = drag(shell, &files, None, cx);
             // The pane may have closed during the drag.
             let _ = this.update_in(cx, |this, window, cx| {
                 if dragged == Dragged::WantsMove {
@@ -105,7 +99,7 @@ impl FolderView {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
-        let files = event.drag(cx).paths().to_vec();
+        let files = named(event.drag(cx), cx);
         self.hold_over(&files, event.event.position, event.bounds.contains(&event.event.position), window, cx);
     }
 
@@ -117,23 +111,31 @@ impl FolderView {
         window: &Window,
         cx: &mut Context<Self>,
     ) {
-        let over = is_here.then(|| {
-            self.over(files, at, window.modifiers(), cx.has_global::<OwnDrag>() || cx.has_global::<RightDrag>())
-        });
+        let inner = cx.try_global::<InnerDrag>();
+        let own = cx.try_global::<OwnDrag>();
+        let origin = if inner.is_some_and(|drag| drag.is_packed) || own.is_some_and(|drag| drag.0.is_some()) {
+            Origin::Archive
+        } else if inner.is_some() || own.is_some() {
+            Origin::Ours
+        } else {
+            Origin::OtherApp
+        };
+        let over = is_here.then(|| self.over(files, at, window.modifiers(), origin));
         if over.is_some() || self.pointer.over.is_some() {
             self.pointer.over = over;
             cx.notify();
         }
     }
 
-    fn over(&self, files: &[ItemPath], at: Point<Pixels>, keys: Modifiers, is_ours: bool) -> Over {
+    fn over(&self, files: &[ItemPath], at: Point<Pixels>, keys: Modifiers, origin: Origin) -> Over {
         let folder = self
             .row_at(at)
             .map(|(row, _)| self.rows.visible[row])
             // A folder that is dragged itself is no target, so the drop goes to the list around it.
-            .filter(|&item| self.is_folder(item) && self.path(item).is_some_and(|path| !files.contains(&path)));
+            .filter(|&item| self.takes_files(item) && self.path(item).is_some_and(|path| !files.contains(&path)));
         let how = match self.target(folder) {
-            Some(to) => how(files, &to, keys, is_ours),
+            Some(_) if self.is_read_only() => Err("files.drop.read_only"),
+            Some(to) => how(files, &to, keys, origin),
             None => Err("files.drop.not_here"),
         };
         let first = files.first().map_or("".as_ref(), |file| file.as_path());
@@ -141,6 +143,11 @@ impl FolderView {
         let first = name_of(first);
         let picture = if is_here { self.pictures.get(&first).image() } else { None };
         Over { at, folder, how, count: files.len(), first, picture }
+    }
+
+    /// Folders, and archives on the disk.
+    fn takes_files(&self, item: usize) -> bool {
+        self.is_folder(item) || (self.rows.archive.is_none() && self.is_archive(item))
     }
 
     /// The folder files would go to.
@@ -163,7 +170,7 @@ impl FolderView {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
-        let files = files.paths().to_vec();
+        let files = named(files, cx);
         self.hold_over(&files, window.mouse_position(), true, window, cx);
         let Some(over) = self.pointer.over.take() else { return };
         if let (Ok(how), Some(to)) = (over.how, self.target(over.folder)) {
@@ -254,20 +261,69 @@ fn name_of(folder: &Path) -> String {
     folder.file_name().unwrap_or(folder.as_os_str()).to_string_lossy().into_owned()
 }
 
+/// Drags `files` until the user lets go. `packed` are their places in an archive.
+fn drag(shell: Shell, files: &[ItemPath], packed: Option<Vec<ItemPath>>, cx: &mut AsyncWindowContext) -> Dragged {
+    if cx.update(|_, cx| cx.set_global(OwnDrag(packed))).is_err() {
+        return Dragged::Nothing;
+    }
+    let dragged = drag_with_windows(shell, files);
+    // Also when the pane is closed by now, or files of other apps would count as ours and be moved.
+    (**cx).update(|cx| {
+        if cx.has_global::<OwnDrag>() {
+            cx.remove_global::<OwnDrag>();
+        }
+    });
+    dragged
+}
+
+/// Items of an archive that were dragged out of the window are on the disk now, and Windows takes the drag over.
+/// False when the user has let go already.
+pub fn packed_files_ready(items: &[ItemPath], files: Vec<ItemPath>, window: &Window, cx: &mut App) -> bool {
+    if cx.try_global::<InnerDrag>().is_none_or(|drag| !drag.is_asked || drag.files != items) {
+        return false;
+    }
+    let packed = cx.remove_global::<InnerDrag>().files;
+    let shell = Backend::engine(cx).shell;
+    // What the other app does with the copies does not matter to the archive.
+    window.spawn(cx, async move |cx| drag(shell, &files, Some(packed), cx)).detach();
+    true
+}
+
+/// The dropped files as the user knows them.
+fn named(files: &ExternalPaths, cx: &App) -> Vec<ItemPath> {
+    let packed = cx.try_global::<OwnDrag>().and_then(|drag| drag.0.clone());
+    packed.unwrap_or_else(|| files.paths().to_vec())
+}
+
+/// Where dragged files come from.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Origin {
+    Ours,
+    Archive,
+    OtherApp,
+}
+
 /// Ctrl copies, Shift moves and Alt makes shortcuts. Without a key it depends on where the files come from.
-fn how(files: &[ItemPath], to: &Path, keys: Modifiers, is_ours: bool) -> Result<How, &'static str> {
+fn how(files: &[ItemPath], to: &Path, keys: Modifiers, origin: Origin) -> Result<How, &'static str> {
     if check_target(files, to).is_err() {
         return Err("files.drop.into_itself");
+    }
+    if origin == Origin::Archive {
+        // Taking files out never changes the archive.
+        return if are_in(files, to) { Err("files.drop.already_here") } else { Ok(How::Copy) };
     }
     let drive = |path: &Path| path.components().next().map(|drive| drive.as_os_str().to_ascii_uppercase());
     let how = if keys.alt {
         How::Link
     } else if keys.control {
         How::Copy
-    } else if keys.shift || (is_ours && files.iter().all(|file| drive(file) == drive(to))) {
+    } else if keys.shift
+        || (origin == Origin::Ours && !may_be_inside(to) && files.iter().all(|file| drive(file) == drive(to)))
+    {
         How::Move
     } else {
-        // Files of another app are never moved unasked, because it may still need them.
+        // Files of another app are never moved unasked, because it may still need them. And an archive is most
+        // often made to have a second copy.
         How::Copy
     };
     if how == How::Move && are_in(files, to) { Err("files.drop.already_here") } else { Ok(how) }
