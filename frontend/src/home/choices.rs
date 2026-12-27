@@ -1,6 +1,6 @@
-//! What the user decides on Home: pins and "never suggest" rules.
+//! What the user decides on Home: "never suggest" rules, and pins, which are not suggested as well.
 
-use std::{io, rc::Rc};
+use std::io;
 
 use backend_core::home::Never;
 use backend_engine::{
@@ -22,6 +22,7 @@ impl HomeView {
         if let Never::App(id) = &rule {
             self.apps.retain(|app| app.id != *id);
         }
+        self.arrange(cx);
         self.message = Some(Message { text: t_with("home.never.done", what).into(), undo: Some(rule) });
         self.after_choice(saving, cx);
     }
@@ -65,14 +66,15 @@ impl HomeView {
 
     pub(super) fn show_pins(&mut self, pins: Vec<Pin>, cx: &mut Context<Self>) {
         // A pinned item is no longer suggested, and an unpinned one may be. A new order changes neither.
-        let same =
-            pins.len() == self.pins.len() && pins.iter().all(|pin| self.pins.iter().any(|old| old.path == pin.path));
+        let same = pins.len() == self.pins.len() && pins.iter().all(|pin| self.pins.contains(&pin.path));
+        if same {
+            return;
+        }
         self.files.retain(|item| pins.iter().all(|pin| pin.path != item.path));
         self.folders.retain(|item| pins.iter().all(|pin| pin.path != item.path));
-        self.pins = pins.into_iter().map(Rc::new).collect();
-        if !same {
-            self.load_page(cx);
-        }
+        self.pins = pins.into_iter().map(|pin| pin.path).collect();
+        self.arrange(cx);
+        self.load_page(cx);
         cx.notify();
     }
 

@@ -4,26 +4,39 @@ use std::rc::Rc;
 
 use backend_core::operations::{danger::Danger, undo::UndoProblem};
 use backend_engine::operations::{DeleteQuestion, Question, Reply};
-use gpui::{App, WeakEntity, Window, div, prelude::*, px};
-use gpui_component::{
-    WindowExt,
-    button::{Button, ButtonVariants},
-    dialog::DialogId,
-};
+use gpui::{App, IntoElement, WeakEntity, Window, div, prelude::*, px};
+use gpui_component::{WindowExt, button::Button, dialog::DialogId};
 
 use super::{
     Transfers,
-    draw::text,
-    words::{fill, name, size},
+    parts::{question, sheet},
+    words::{fill, name},
 };
-use crate::ui::text::{t, t_with};
+use crate::ui::{
+    controls::text_button,
+    text::{number, size, t, t_with},
+    theme::colors,
+};
+
+pub const WIDTH: f32 = 430.;
 
 /// One dialog. A dangerous delete needs two in a row.
 pub struct Step {
+    pub icon: &'static str,
     pub title: String,
-    pub lines: Vec<String>,
+    pub meaning: String,
     pub yes: &'static str,
-    pub no: &'static str,
+    pub weight: Weight,
+}
+
+/// How much is lost with a "yes".
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub enum Weight {
+    /// It can be taken back.
+    Little,
+    ForGood,
+    /// Asked a second time, with "no" as the main button.
+    Danger,
 }
 
 /// Asks all `steps`. One "no" is enough to leave everything as it is.
@@ -48,22 +61,17 @@ fn ask(
     };
     let safe = cx.focus_handle();
     let focus = safe.clone();
-    let dialog = window.open_alert_dialog(cx, move |dialog, _, _| {
+    let dialog = window.open_dialog(cx, move |dialog, _, cx| {
         let Some(step) = steps.get(at) else { return dialog };
         let (on_no, on_enter, on_escape, on_yes) = (answer.clone(), answer.clone(), answer.clone(), answer.clone());
         let (view, steps_left) = (view.clone(), steps.clone());
-        let no = Button::new("transfers-no")
-            .primary()
-            .h(px(36.))
-            .label(step.no)
+        let colors = colors(cx);
+        let no = text_button("transfers-no", t("transfers.cancel"), step.weight == Weight::Danger, cx)
             .track_focus(&safe)
             .debug_selector(|| "transfers-no".into())
             .on_click(move |_, window, cx| on_no(Reply::No, window, cx));
-        let yes = Button::new("transfers-yes")
-            .danger()
-            .outline()
-            .h(px(36.))
-            .label(step.yes)
+        let yes = text_button("transfers-yes", step.yes, step.weight == Weight::Little, cx)
+            .when(step.weight == Weight::ForGood, |button| button.bg(colors.danger).text_color(colors.on_accent))
             .debug_selector(|| "transfers-yes".into())
             .on_click(move |_, window, cx| {
                 if at + 1 < steps_left.len() {
@@ -79,11 +87,11 @@ fn ask(
                     on_yes(Reply::Yes, window, cx);
                 }
             });
-        let lines = step.lines.iter().enumerate().map(|(at, line)| text(("transfers-ask", at), line.clone()));
-        dialog
-            .title(step.title.clone())
-            .description(div().flex().flex_col().gap(px(6.)).children(lines))
-            .footer(div().flex().justify_end().gap(px(8.)).child(no).child(yes))
+        let color = if step.weight == Weight::Little { colors.accent_text } else { colors.danger };
+        let head = question(step.icon, color, step.title.clone(), step.meaning.clone(), cx);
+        sheet(dialog, WIDTH, 24., step.title.clone(), body(head, None::<gpui::Div>, [no, yes]), cx)
+            .centered()
+            .overlay_closable(false)
             // Enter and Escape are "no" too, wherever the focus is.
             .on_ok(move |_, window, cx| {
                 on_enter(Reply::No, window, cx);
@@ -98,51 +106,73 @@ fn ask(
     dialog
 }
 
+/// A question with its buttons at the right below it.
+pub fn body(head: impl IntoElement, extra: Option<impl IntoElement>, buttons: [Button; 2]) -> impl IntoElement {
+    div()
+        .flex()
+        .flex_col()
+        .gap(px(20.))
+        .child(head)
+        .children(extra)
+        .child(div().flex().flex_wrap().justify_end().gap(px(10.)).children(buttons))
+}
+
 /// The dialogs for a yes or no question, in order.
 pub fn steps(question: &Question) -> Vec<Step> {
-    let step = |title, lines, yes| Step { title, lines, yes: t(yes), no: t("transfers.cancel") };
     match question {
         Question::Delete(delete) => delete_steps(delete),
-        Question::EmptyRecycleBin => vec![step(
-            t("transfers.ask.empty_bin").into(),
-            vec![t("transfers.ask.no_way_back").into()],
-            "transfers.ask.empty_bin.yes",
-        )],
-        Question::Undo { problem: UndoProblem::FolderMissing, count, example } => vec![step(
-            t_with("transfers.ask.folder_missing", name(example)),
-            vec![t_with("transfers.ask.folder_missing.why", count)],
-            "transfers.ask.folder_missing.yes",
-        )],
-        Question::Undo { count, example, .. } => vec![step(
-            t_with("transfers.ask.changed", name(example)),
-            vec![t_with("transfers.ask.changed.why", count)],
-            "transfers.ask.changed.yes",
-        )],
-        // It has its own card with both files.
+        Question::EmptyRecycleBin => vec![Step {
+            icon: "trash",
+            title: t("transfers.ask.empty_bin").into(),
+            meaning: t("transfers.ask.empty_bin.why").into(),
+            yes: t("transfers.ask.empty_bin.yes"),
+            weight: Weight::ForGood,
+        }],
+        Question::Undo { problem: UndoProblem::FolderMissing, count, example } => vec![Step {
+            icon: "folder-plus",
+            title: t_with("transfers.ask.folder_missing", name(example)),
+            meaning: t_with("transfers.ask.folder_missing.why", count),
+            yes: t("transfers.ask.folder_missing.yes"),
+            weight: Weight::Little,
+        }],
+        Question::Undo { count, example, .. } => vec![Step {
+            icon: "warning",
+            title: t_with("transfers.ask.changed", name(example)),
+            meaning: t_with("transfers.ask.changed.why", count),
+            yes: t("transfers.ask.changed.yes"),
+            weight: Weight::Danger,
+        }],
+        // It has its own dialog with both files.
         Question::Conflict { .. } => Vec::new(),
     }
 }
 
 fn delete_steps(delete: &DeleteQuestion) -> Vec<Step> {
     let what = if delete.chosen == 1 { name(&delete.example) } else { t_with("transfers.items", delete.chosen) };
+    let count = number(delete.count as usize);
     let mut lines = Vec::new();
     if delete.permanent {
         let key = if delete.counted_all { "transfers.ask.delete.count" } else { "transfers.ask.delete.count_more" };
-        lines.push(fill(key, &[&delete.count, &size(delete.bytes)]));
+        // One file has nothing inside.
+        lines.push(match delete.count {
+            1 => t_with("transfers.ask.delete.size", size(delete.bytes)),
+            _ => fill(key, &[&count, &size(delete.bytes)]),
+        });
         if delete.no_bin {
             lines.push(t("transfers.ask.delete.no_bin").into());
         }
         lines.push(t("transfers.ask.no_way_back").into());
+    } else if delete.counted_all && delete.count > delete.chosen as u64 {
+        lines.push(t_with("transfers.ask.delete.to_bin_with", number(delete.count as usize - delete.chosen)));
     } else {
         lines.push(t("transfers.ask.delete.to_bin").into());
     }
-    let (title, yes) = if delete.permanent {
-        ("transfers.ask.delete.for_good", "transfers.delete_for_good")
+    let (title, yes, icon, weight) = if delete.permanent {
+        ("transfers.ask.delete.for_good", "transfers.delete_for_good", "shredder", Weight::ForGood)
     } else {
-        ("transfers.ask.delete", "transfers.ask.delete.yes")
+        ("transfers.ask.delete", "transfers.ask.delete.yes", "trash", Weight::Little)
     };
-    let no = t("transfers.cancel");
-    let mut steps = vec![Step { title: t_with(title, &what), lines, yes: t(yes), no }];
+    let mut steps = vec![Step { icon, title: t_with(title, &what), meaning: lines.join(" "), yes: t(yes), weight }];
     if !delete.dangers.is_empty() {
         let reason = |danger: &Danger| {
             t(match danger {
@@ -152,10 +182,14 @@ fn delete_steps(delete: &DeleteQuestion) -> Vec<Step> {
                 Danger::UserFolder => "transfers.danger.user_folder",
                 Danger::ManyItems => "transfers.danger.many_items",
             })
-            .to_string()
         };
-        let lines = delete.dangers.iter().map(reason).collect();
-        steps.push(Step { title: t("transfers.danger").into(), lines, yes: t("transfers.danger.yes"), no });
+        steps.push(Step {
+            icon: "warning",
+            title: t("transfers.danger").into(),
+            meaning: delete.dangers.iter().map(reason).collect::<Vec<_>>().join(" "),
+            yes: t("transfers.danger.yes"),
+            weight: Weight::Danger,
+        });
     }
     steps
 }

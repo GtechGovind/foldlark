@@ -25,7 +25,7 @@ pub struct Slots {
 }
 
 /// Permission to work, given back when dropped.
-struct Slot<'a>(&'a Slots);
+pub struct Slot<'a>(&'a Slots);
 
 impl Slots {
     pub fn new(count: usize) -> Self {
@@ -33,7 +33,7 @@ impl Slots {
     }
 
     /// Waits for a turn. `None` when the job was cancelled first.
-    fn take(&self, cancel: &Cancel) -> Option<Slot<'_>> {
+    pub fn take(&self, cancel: &Cancel) -> Option<Slot<'_>> {
         let mut free = self.free.lock().unwrap_or_else(PoisonError::into_inner);
         while !cancel.is_stopped() {
             if *free > 0 {

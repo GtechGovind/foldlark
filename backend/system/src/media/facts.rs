@@ -22,6 +22,8 @@ const TO_1970: u64 = 11_644_473_600;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct PictureFacts {
+    /// Bytes of the file.
+    pub size: u64,
     /// Of the whole picture, the right way up.
     pub width: u32,
     pub height: u32,
@@ -32,6 +34,7 @@ pub struct PictureFacts {
 /// Reads only the beginning of the file. One that is only in the cloud is not read.
 pub fn picture_facts(path: &Path) -> Result<PictureFacts, MediaError> {
     let file = open_shared(path)?;
+    let size = file.metadata()?.len();
     let imaging = imaging()?;
     let handle = file.as_raw_handle() as usize;
     let (mut width, mut height) = (0, 0);
@@ -48,7 +51,7 @@ pub fn picture_facts(path: &Path) -> Result<PictureFacts, MediaError> {
         (width, height) = (height, width);
     }
     let taken = value(&frame, w!("System.Photo.DateTaken")).and_then(|taken| time(&taken));
-    Ok(PictureFacts { width, height, taken })
+    Ok(PictureFacts { size, width, height, taken })
 }
 
 /// `None` when the picture does not say.

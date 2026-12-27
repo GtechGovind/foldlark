@@ -1,24 +1,26 @@
 //! The Ctrl K box: files, apps, Settings pages and commands.
 //!
 //! This file holds what the box knows and does with keys, `jobs` the work it asks for,
-//! `results` what it lists, and `view` and `details` how it looks.
+//! `results` what it lists, and `view`, `row` and `details` how it looks.
 
 mod details;
 mod jobs;
 mod results;
+mod row;
 #[cfg(test)]
 #[path = "../../tests/unit/search.rs"]
 mod tests;
 mod view;
 mod words;
 
-use std::{collections::HashMap, rc::Rc, sync::Arc};
+use std::{collections::HashMap, rc::Rc, sync::Arc, time::SystemTime};
 
 use backend_core::{
     actions::Situation,
-    items::ItemPath,
+    items::{ItemKind, ItemPath},
     logs::{Job, events},
     search::Words,
+    settings::SearchIn,
 };
 use backend_engine::search::{Apps, Found, Scope, State};
 use gpui::{
@@ -32,9 +34,13 @@ use gpui_component::{
 
 use crate::{
     app::{Backend, Command, Run},
+    preview::Cover,
     ui::text::t,
 };
-use results::{Choice, Kind, Row, rows};
+use results::{Choice, From, Kind, Row, rows};
+
+/// Words that are kept to search them again.
+const RECENT: usize = 3;
 
 /// Where to look for files.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -43,6 +49,27 @@ enum LookIn {
     Below,
     Drive,
     Everywhere,
+}
+
+impl LookIn {
+    const ALL: [Self; 4] = [Self::Folder, Self::Below, Self::Drive, Self::Everywhere];
+
+    fn name(self) -> &'static str {
+        match self {
+            Self::Folder => "search.in.folder",
+            Self::Below => "search.in.below",
+            Self::Drive => "search.in.drive",
+            Self::Everywhere => "search.in.everywhere",
+        }
+    }
+
+    fn icon(self) -> &'static str {
+        match self {
+            Self::Folder | Self::Below => "folder",
+            Self::Drive => "drive",
+            Self::Everywhere => "monitor",
+        }
+    }
 }
 
 /// Hidden until [`Palette::show`].
@@ -68,6 +95,8 @@ pub struct Palette {
     total: usize,
     /// `None` until the first answer for the words, or until it takes longer than a moment.
     files_state: Option<State>,
+    /// The answer takes long enough to show placeholders.
+    is_slow: bool,
     /// Enter was pressed before the first answer. True when it was Ctrl Enter.
     enter_waits: Option<bool>,
     /// A problem or a reason, as a text key.
@@ -75,6 +104,8 @@ pub struct Palette {
 
     rows: Vec<Row>,
     heights: Rc<Vec<Size<Pixels>>>,
+    /// The heights of all rows together.
+    tall: Pixels,
     /// The row that Enter opens.
     selected: usize,
     /// The user moved to that row, so new results must not take it away.
@@ -83,12 +114,24 @@ pub struct Palette {
     /// By launch id. `None` when asked for, or when the app has none.
     icons: HashMap<String, Option<Arc<Image>>>,
 
+    /// Words that led to something, the last ones first. Gone when the window closes.
+    recent: Vec<SharedString>,
+    often: Vec<Choice>,
+    /// The file beside the list, and what is inside it once the user stays there.
+    inside: Option<Inside>,
+    cover: Option<Entity<Cover>>,
+
     // Each holds its job. Replacing or dropping it cancels the work, so an old answer never arrives.
     search_job: Option<[Task<()>; 2]>,
     apps_job: Option<Task<()>>,
     icons_job: Option<Task<()>>,
     open_job: Option<Task<()>>,
+    often_job: Option<Task<()>>,
+    cover_job: Option<Task<()>>,
 }
+
+/// A file, its kind and when it was changed.
+type Inside = (ItemPath, ItemKind, Option<SystemTime>);
 
 impl Palette {
     pub fn new(run: Run, window: &mut Window, cx: &mut Context<Self>) -> Self {
@@ -116,18 +159,26 @@ impl Palette {
             files: Vec::new(),
             total: 0,
             files_state: None,
+            is_slow: false,
             enter_waits: None,
             message: None,
             rows: Vec::new(),
             heights: Rc::default(),
+            tall: px(0.),
             selected: 0,
             moved: false,
             scroll: VirtualListScrollHandle::new(),
             icons: HashMap::new(),
+            recent: Vec::new(),
+            often: Vec::new(),
+            inside: None,
+            cover: None,
             search_job: None,
             apps_job: None,
             icons_job: None,
             open_job: None,
+            often_job: None,
+            cover_job: None,
         }
     }
 
@@ -148,6 +199,7 @@ impl Palette {
         self.apps = Backend::engine(cx).search.apps();
         self.search(window, cx);
         self.load_apps(cx);
+        self.load_often(cx);
     }
 
     pub fn is_open(&self) -> bool {
@@ -160,6 +212,7 @@ impl Palette {
         (self.search_job, self.apps_job, self.icons_job, self.open_job) = (None, None, None, None);
         // An icon that was asked for but has not come must be asked for again.
         self.icons.retain(|_, icon| icon.is_some());
+        (self.often_job, self.cover_job, self.cover, self.inside) = (None, None, None, None);
         (self.rows, self.files, self.message) = (Vec::new(), Vec::new(), None);
         match self.before.take() {
             Some(before) => before.focus(window, cx),
@@ -174,7 +227,10 @@ impl Palette {
             Some(chosen) => chosen,
             // Reading all drives for each letter would take minutes.
             None if !Backend::engine(cx).search.has_index() => LookIn::Below,
-            None => LookIn::Everywhere,
+            None => match Backend::engine(cx).settings.read(|now| now.search_in) {
+                SearchIn::Folder => LookIn::Below,
+                SearchIn::Everywhere => LookIn::Everywhere,
+            },
         }
     }
 
@@ -192,20 +248,58 @@ impl Palette {
     fn list(&mut self, cx: &mut Context<Self>) {
         let words = Words::parse(&self.text);
         let selected = self.selected().filter(|_| self.moved).map(Choice::key);
-        self.rows = rows(words.as_ref(), self.only, &self.now, &self.apps, &self.files);
-        let height = |row: &Row| size(px(0.), if matches!(row, Row::Title(_)) { view::TITLE } else { view::ROW });
+        let (has_apps, has_pages) = self.wanted(cx);
+        self.rows = rows(&From {
+            words: words.as_ref(),
+            only: self.only,
+            now: &self.now,
+            has_apps,
+            has_pages,
+            apps: &self.apps,
+            files: &self.files,
+            recent: &self.recent,
+            often: &self.often,
+            is_waiting: self.is_slow && self.is_searching(),
+        });
+        let height = |row: &Row| size(px(0.), if matches!(row, Row::Title(..)) { row::TITLE } else { row::ROW });
         self.heights = Rc::new(self.rows.iter().map(height).collect());
+        self.tall = self.heights.iter().fold(px(0.), |tall, row| tall + row.height);
         let choices = || self.rows.iter().enumerate().filter_map(|(at, row)| Some((at, row.choice()?)));
         let same = selected.and_then(|old| choices().find(|(_, choice)| choice.key() == old));
         self.moved &= same.is_some();
         let first = || choices().find(|(_, choice)| !choice.is_blocked()).or_else(|| choices().next());
-        let to = same.or_else(first).map_or(0, |(at, _)| at);
+        // Before anything is typed, Enter must not start something by accident.
+        let is_asked = words.is_some() || self.only.is_some();
+        let to = same.or_else(|| first().filter(|_| is_asked)).map_or(0, |(at, _)| at);
         if self.moved && to != self.selected {
             // Better results came in above it, so follow it.
             self.scroll.scroll_to_item(to, ScrollStrategy::Nearest);
         }
         self.selected = to;
+        self.look_inside(cx);
         cx.notify();
+    }
+
+    /// Whether the user wants apps and pages of Windows Settings among the results.
+    fn wanted(&self, cx: &Context<Self>) -> (bool, bool) {
+        Backend::engine(cx).settings.read(|now| (now.search_apps, now.search_pages))
+    }
+
+    fn show_only(&mut self, kind: Option<Kind>, window: &mut Window, cx: &mut Context<Self>) {
+        self.only = kind;
+        self.search(window, cx);
+    }
+
+    fn look_at(&mut self, place: LookIn, window: &mut Window, cx: &mut Context<Self>) {
+        self.look_in = Some(place);
+        // They may be from outside the new place.
+        self.files.clear();
+        self.search(window, cx);
+    }
+
+    /// Whether more files may come.
+    fn is_searching(&self) -> bool {
+        self.search_job.is_some() && self.files_state != Some(State::Complete)
     }
 
     fn selected(&self) -> Option<&Choice> {
@@ -216,10 +310,11 @@ impl Palette {
     fn step(&mut self, by: isize, cx: &mut Context<Self>) {
         let choices: Vec<usize> = (0..self.rows.len()).filter(|at| self.rows[*at].choice().is_some()).collect();
         let now = choices.partition_point(|at| *at < self.selected);
+        let is_first = self.selected().is_none();
         let Some(last) = choices.len().checked_sub(1) else { return };
         let to = match by {
             // One step at the end goes around to the other end. Larger steps stop there.
-            1 if now >= last => 0,
+            1 if now >= last || is_first => 0,
             -1 if now == 0 => last,
             _ => now.saturating_add_signed(by).min(last),
         };
@@ -227,6 +322,7 @@ impl Palette {
         // The title above the first result comes into view with it.
         let show = if to == 0 { 0 } else { self.selected };
         self.scroll.scroll_to_item(show, ScrollStrategy::Nearest);
+        self.look_inside(cx);
         cx.notify();
     }
 
@@ -260,11 +356,35 @@ impl Palette {
             Choice::App(app) => self.finish(Command::StartApp(app.launch_id), window, cx),
             Choice::Page(page) => self.finish(Command::OpenSettingsPage(page.address), window, cx),
             Choice::File(found) => self.open_file(found.path, reveal, window, cx),
+            Choice::Words(words) => {
+                self.input.update(cx, |input, cx| input.set_value(words.clone(), window, cx));
+                self.text = words;
+                self.search(window, cx);
+            }
+        }
+    }
+
+    /// The file or folder that is selected, for what can be done with a path.
+    fn selected_path(&self) -> Option<ItemPath> {
+        match self.selected()? {
+            Choice::File(found) => Some(found.path.clone()),
+            _ => None,
+        }
+    }
+
+    /// Keeps the words that led to something.
+    fn remember(&mut self) {
+        let words: SharedString = self.text.trim().to_owned().into();
+        if !words.is_empty() {
+            self.recent.retain(|old| *old != words);
+            self.recent.insert(0, words);
+            self.recent.truncate(RECENT);
         }
     }
 
     /// Closes the box and lets the window do the rest.
     fn finish(&mut self, command: Command, window: &mut Window, cx: &mut Context<Self>) {
+        self.remember();
         self.close(window, cx);
         let run = self.run.clone();
         // Later, because the window may ask this box something while it runs the command.

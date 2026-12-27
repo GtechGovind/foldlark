@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256">
+  <defs>
+    <linearGradient id="far" gradientUnits="userSpaceOnUse" x1="0" y1="16" x2="0" y2="48">
+      <stop stop-color="#FFDC7D"/><stop offset=".55" stop-color="#FFCE52"/><stop offset="1" stop-color="#F2B632"/>
+    </linearGradient>
+    <linearGradient id="near" gradientUnits="userSpaceOnUse" x1="0" y1="48" x2="0" y2="104">
+      <stop stop-color="#CFDEFF"/><stop offset=".45" stop-color="#B3CAFF"/><stop offset="1" stop-color="#7FA3FA"/>
+    </linearGradient>
+    <linearGradient id="open" gradientUnits="userSpaceOnUse" x1="0" y1="80" x2="0" y2="240">
+      <stop stop-color="#5C8DFF"/><stop offset="1" stop-color="#1F4FE0"/>
+    </linearGradient>
+  </defs>
+  <!-- The two parent folders, then the open one. Edges lie on multiples of 8, so 32, 48 and 64 px stay sharp. -->
+  <rect x="48" y="16" width="160" height="64" rx="20" fill="url(#far)"/>
+  <rect x="32" y="48" width="192" height="80" rx="22" fill="url(#near)"/>
+  <path fill="url(#open)" d="M40 80h56c8 0 13 3 18 8l8 8c5 5 10 8 18 8h76a24 24 0 0 1 24 24v88a24 24 0 0 1-24 24H40a24 24 0 0 1-24-24V104a24 24 0 0 1 24-24z"/>
+</svg>

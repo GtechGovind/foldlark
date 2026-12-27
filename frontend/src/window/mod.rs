@@ -134,6 +134,10 @@ impl MainWindow {
                 cx.observe_window_activation(window, |_, window, cx| {
                     if window.is_window_active() {
                         opening::came_to_front(window, cx);
+                        // Another app may have put something else on the clipboard.
+                        if !Backend::engine(cx).shell.can_paste() {
+                            crate::files::set_cut(Vec::new(), cx);
+                        }
                     }
                 }),
                 cx.observe_window_bounds(window, |this, window, cx| {
@@ -223,7 +227,14 @@ impl MainWindow {
     /// The arrows of the preview move the selection, and the preview follows the selection.
     fn preview_beside(&mut self, _: Entity<Preview>, event: &PreviewEvent, cx: &mut Context<Self>) {
         if let Some(folder) = self.active_pane().and_then(Pane::shown_folder).cloned() {
-            folder.update(cx, |folder, cx| folder.select_beside(*event == PreviewEvent::Next, cx));
+            folder.update(cx, |folder, cx| match event {
+                PreviewEvent::Go(item) => {
+                    if let Some(name) = item.file_name() {
+                        folder.select_name(name.to_string_lossy().into_owned(), false, cx);
+                    }
+                }
+                beside => folder.select_beside(*beside == PreviewEvent::Next, cx),
+            });
         }
     }
 
@@ -267,7 +278,8 @@ impl Render for MainWindow {
         let side = if layout.is_small {
             side.left(px(10.)).bottom(px(12.)).child(self.rail(cx))
         } else {
-            side.left(px(12.)).bottom(px(14.)).child(self.sidebar(None, cx))
+            let card = self.transfers.read(cx).card(cx);
+            side.left(px(12.)).bottom(px(14.)).child(self.sidebar(card, cx))
         };
         let (this, colors) = (cx.entity(), colors(cx));
         div()
@@ -285,6 +297,7 @@ impl Render for MainWindow {
             .child(self.title_bar(&layout, window, cx))
             // Below the title bar, so that popups of the stack do not lie under it.
             .child(div().absolute().top(px(TOP)).left_0().right_0().bottom_0().child(side).child(stack))
+            .children(layout.is_small.then(|| self.transfers.read(cx).floating_card(cx)).flatten())
             .child(self.transfers.clone())
             .child(self.preview.clone())
             .child(self.palette.clone())

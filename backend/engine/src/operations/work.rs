@@ -69,7 +69,7 @@ impl<'a> Worker<'a> {
             Task::Again { items, moving } => self.bring(if moving { Mode::Move } else { Mode::Copy }, items),
             Task::Rename { item, name } => self.rename(&item, &name),
             Task::New { inside, name, kind } => self.make(&inside, &name, kind),
-            Task::Delete { items, forever } => self.delete(items, forever),
+            Task::Delete { items, forever, ask } => self.delete(items, forever, ask),
             Task::Restore(items) => self.restore(&items),
             Task::EmptyRecycleBin(drive) => self.empty_bin(drive.as_deref()),
             Task::Undo(id) => self.reverse(Direction::Undo, id),

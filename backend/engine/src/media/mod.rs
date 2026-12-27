@@ -1,6 +1,7 @@
 //! Thumbnails, icons and previews.
 
 mod facts;
+mod glance;
 mod pictures;
 mod preview;
 #[cfg(test)]
@@ -15,12 +16,13 @@ use std::{
     time::SystemTime,
 };
 
-use backend_system::media::{Pixels, ThumbnailCache};
+use backend_system::media::{Pixels, ThumbnailCache, Wanted as SystemWanted};
 
 use crate::{Running, Shared};
 use pictures::Slots;
 
 pub use facts::PictureFacts;
+pub use glance::Glance;
 pub use preview::Preview;
 pub use text::{OpenText, Row, Rows, RowsWanted};
 

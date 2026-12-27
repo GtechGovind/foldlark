@@ -1,173 +1,156 @@
-//! What is shown instead of rows: loading, empty and errors, and short notes.
+//! What is shown instead of rows: an empty folder and errors. And short notes below the rows.
 
-use backend_core::{actions::ActionId, items::ItemPath, navigation::Place, settings::Settings};
+use backend_core::{actions::ActionId, items::ItemPath, navigation::Place};
 use gpui::{
-    AnyElement, App, AppContext, Context, InteractiveElement, IntoElement, ParentElement, Role,
-    StatefulInteractiveElement, Styled, div, px,
+    AnyElement, App, Context, Div, FontWeight, InteractiveElement, IntoElement, ParentElement, Role, SharedString,
+    Stateful, StatefulInteractiveElement, Styled, Window, div, px,
 };
-use gpui_component::button::{Button, ButtonVariants};
+use gpui_component::button::Button;
 
-use crate::files::FolderView;
+use crate::files::{FolderView, sizes::SIDE};
 use crate::{
     app::Command,
     ui::{
-        icons::{folder, icon},
-        text::t,
+        controls::{component_icon, text_button},
+        icons::icon,
+        text::{t, t_with},
         theme::colors,
     },
 };
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum State {
-    Loading { is_slow: bool },
+    /// Whole seconds since the placeholders came. `None` in the first moment, when nothing is shown.
+    Loading {
+        waited: Option<u64>,
+    },
     Ready,
-    Failed { code: &'static str, above: Option<ItemPath> },
-}
-
-/// One line below the list.
-pub fn note(text: &'static str, cx: &App) -> impl IntoElement + use<> {
-    let colors = colors(cx);
-    div()
-        .id("note")
-        .role(Role::Status)
-        .aria_label(text)
-        .flex_none()
-        .px(px(16.))
-        .py(px(7.))
-        .border_t_1()
-        .border_color(colors.line)
-        .text_size(px(12.5))
-        .text_color(colors.muted)
-        .child(text)
+    Failed {
+        code: &'static str,
+        above: Option<ItemPath>,
+    },
 }
 
 impl FolderView {
-    /// `None` when there are rows to draw.
-    pub(in crate::files) fn message(&self, cx: &mut Context<Self>) -> Option<AnyElement> {
-        if let State::Failed { code, above } = &self.state {
-            return Some(self.failure(code, above.clone(), cx));
+    /// One line below the list.
+    pub(in crate::files) fn note(&self, text: &'static str, cx: &App) -> impl IntoElement + use<> {
+        div()
+            .id("note")
+            .role(Role::Status)
+            .aria_label(t(text))
+            .flex_none()
+            .px(px(self.edge() + SIDE))
+            .py(px(10.))
+            .text_size(px(self.text - 1.))
+            .text_color(colors(cx).muted)
+            .child(t(text))
+    }
+
+    /// Whether a message takes the place of the rows. The column names go with them.
+    pub(in crate::files) fn has_message(&self) -> bool {
+        match self.state {
+            State::Loading { .. } => self.is_slow() && self.rows.items.is_empty(),
+            State::Ready => self.rows.visible.is_empty(),
+            State::Failed { .. } => true,
         }
-        if !self.rows.visible.is_empty() {
+    }
+
+    pub(in crate::files) fn message(&self, cx: &mut Context<Self>) -> Option<AnyElement> {
+        if !self.has_message() {
             return None;
         }
-        let text = match self.state {
-            State::Loading { is_slow } => is_slow.then_some("files.loading")?,
-            _ if self.rows.filtered_out > 0 => "files.empty.filter",
-            _ if !self.rows.items.is_empty() => "files.empty.hidden",
-            _ if self.place == Place::RecycleBin => "files.empty.bin",
-            _ => "files.empty.folder",
+        Some(match &self.state {
+            State::Loading { .. } => self.slow_place(cx),
+            State::Ready => self.nothing(cx),
+            State::Failed { code, above } => self.failure(code, above.clone(), cx),
+        })
+    }
+
+    fn nothing(&self, cx: &mut Context<Self>) -> AnyElement {
+        if self.rows.filtered_out > 0 {
+            let clear = text_button("clear-filter", t("files.filter.clear"), false, cx);
+            let clear = clear.on_click(cx.listener(|this, _, window, cx| this.close_filter(window, cx)));
+            let text = t_with("files.empty.filter", &self.look.filter);
+            return card("filter-off", text, cx).child(buttons([clear])).into_any_element();
+        }
+        if !self.rows.items.is_empty() {
+            return card("folder", t("files.empty.hidden"), cx).into_any_element();
+        }
+        if self.place == Place::RecycleBin {
+            return card("trash", t("files.empty.bin"), cx).into_any_element();
+        }
+        let ask = |action| {
+            cx.listener(move |this: &mut Self, _: &gpui::ClickEvent, window: &mut Window, cx| {
+                this.ask(Command::Action(action), window, cx);
+            })
         };
-        let clear = (text == "files.empty.filter").then(|| {
-            Button::new("clear-filter")
-                .outline()
-                .label(t("files.filter.clear"))
-                .on_click(cx.listener(|this, _, window, cx| this.close_filter(window, cx)))
-        });
-        Some(card(folder(px(48.), cx).into_any_element(), text, None, cx).children(clear).into_any_element())
+        let new = text_button("new-folder", t("files.empty.new"), true, cx).icon(component_icon("plus"));
+        let paste = text_button("paste", t("files.empty.paste"), false, cx).icon(component_icon("paste"));
+        let both = [new.on_click(ask(ActionId::NewFolder)), paste.on_click(ask(ActionId::Paste))];
+        card("folder", t("files.empty.folder"), cx).child(buttons(both)).into_any_element()
     }
 
     fn failure(&self, code: &str, above: Option<ItemPath>, cx: &mut Context<Self>) -> AnyElement {
-        let text = match code {
-            "access_denied" => "files.error.access_denied",
-            "not_found" => "files.error.not_found",
-            "not_a_folder" => "files.error.not_a_folder",
-            "bad_path" => "files.error.bad_path",
-            "drive_gone" => "files.error.drive_gone",
-            "network" => "files.error.network",
-            _ => "files.error.other",
+        let (sign, text) = match code {
+            "access_denied" => ("lock", "files.error.access_denied"),
+            "not_found" => ("link-off", "files.error.not_found"),
+            "not_a_folder" => ("link-off", "files.error.not_a_folder"),
+            "bad_path" => ("link-off", "files.error.bad_path"),
+            "drive_gone" => ("unplugged", "files.error.drive_gone"),
+            "network" => ("unplugged", "files.error.network"),
+            "stopped" => ("folder", "files.error.stopped"),
+            _ => ("link-off", "files.error.other"),
         };
         let place = match &self.place {
             Place::Folder(folder) => Some(folder.display().to_string()),
             _ => None,
         };
-        let sign = icon("close", px(36.)).text_color(colors(cx).danger).into_any_element();
-        let mut buttons = div().flex().gap(px(8.)).child(
-            Button::new("retry")
-                .primary()
-                .label(t("files.retry"))
-                .on_click(cx.listener(|this, _, window, cx| this.load(window, cx))),
-        );
-        if let Some(above) = above {
-            buttons = buttons.child(Button::new("above").outline().label(t("files.go_above")).on_click(
-                cx.listener(move |this, _, window, cx| this.ask(Command::Go(Place::Folder(above.clone())), window, cx)),
-            ));
-        }
-        card(sign, text, place, cx).child(buttons).into_any_element()
+        let retry = text_button("retry", t("files.retry"), false, cx).icon(component_icon("refresh"));
+        let retry = retry.on_click(cx.listener(|this, _, window, cx| {
+            this.load(window, cx);
+            this.focus(window, cx);
+        }));
+        let up = above.map(|above| {
+            let up = text_button("above", t("files.go_above"), false, cx).icon(component_icon("up"));
+            up.on_click(cx.listener(move |this, _, window, cx| {
+                this.ask(Command::Go(Place::Folder(above.clone())), window, cx);
+            }))
+        });
+        let path = place.map(|place| {
+            div().max_w(px(420.)).text_center().text_size(px(self.text)).text_color(colors(cx).muted).child(place)
+        });
+        card(sign, t(text), cx).children(path).child(buttons([retry].into_iter().chain(up))).into_any_element()
     }
 
     /// F5: a folder on screen is read again in place, and one that failed is tried anew.
-    pub(in crate::files) fn refresh(&mut self, window: &mut gpui::Window, cx: &mut Context<Self>) {
+    pub(in crate::files) fn refresh(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         match &self.folder {
             Some(folder) => folder.refresh(),
             None => self.load(window, cx),
         }
     }
-
-    /// Shows or hides hidden files, system files or name endings.
-    pub(in crate::files) fn toggle(&mut self, action: ActionId, window: &mut gpui::Window, cx: &mut Context<Self>) {
-        match action {
-            ActionId::ShowHidden => {
-                self.look.show.hidden = !self.look.show.hidden;
-                let hidden = self.look.show.hidden;
-                self.save(move |settings| settings.show_hidden = hidden, window, cx);
-            }
-            ActionId::ShowSystem => self.look.show.system = !self.look.show.system,
-            _ => {
-                // Only the drawn names change, not the rows.
-                self.endings = !self.endings;
-                return cx.notify();
-            }
-        }
-        self.look_again(cx);
-    }
-
-    /// Divides the folder by when things were last changed, or no longer.
-    pub(in crate::files) fn toggle_groups(&mut self, window: &mut gpui::Window, cx: &mut Context<Self>) {
-        let is_grouped = !self.look.is_grouped;
-        self.look.is_grouped = is_grouped;
-        self.save(move |settings| settings.group_by_date = is_grouped, window, cx);
-        self.look_again(cx);
-    }
-
-    fn save(
-        &self,
-        change: impl FnOnce(&mut Settings) + Send + 'static,
-        window: &mut gpui::Window,
-        cx: &mut Context<Self>,
-    ) {
-        let settings = crate::app::Backend::engine(cx).settings;
-        let saved = cx.background_spawn(async move { settings.change(change) });
-        cx.spawn_in(window, async move |this, cx| {
-            if saved.await.is_err() {
-                // The pane may be closed by now.
-                let _ = this.update_in(cx, |this, window, cx| {
-                    this.ask(Command::Tell("files.error.settings"), window, cx);
-                });
-            }
-        })
-        .detach();
-    }
 }
 
-fn card(sign: AnyElement, text: &'static str, place: Option<String>, cx: &App) -> gpui::Stateful<gpui::Div> {
-    let colors = colors(cx);
+fn buttons(all: impl IntoIterator<Item = Button>) -> Div {
+    div().flex().flex_wrap().justify_center().gap(px(10.)).mt(px(8.)).children(all)
+}
+
+/// A sign and a sentence in the middle of the sheet.
+fn card(sign: &'static str, text: impl Into<SharedString>, cx: &App) -> Stateful<Div> {
+    let text = text.into();
     div()
         .id("message")
         .role(Role::Status)
-        .aria_label(t(text))
+        .aria_label(text.clone())
         .size_full()
         .flex()
         .flex_col()
         .items_center()
         .justify_center()
-        .gap(px(14.))
-        .p(px(24.))
+        .gap(px(10.))
+        .px(px(24.))
+        .pb(px(36.))
         .overflow_y_scroll()
-        .child(sign)
-        .child(div().max_w(px(420.)).text_center().text_size(px(15.)).child(t(text)))
-        .children(
-            place.map(|place| {
-                div().max_w(px(420.)).text_center().text_size(px(13.)).text_color(colors.muted).child(place)
-            }),
-        )
+        .child(icon(sign, px(40.)).text_color(colors(cx).muted))
+        .child(div().max_w(px(300.)).text_center().text_size(px(16.)).font_weight(FontWeight(640.)).child(text))
 }

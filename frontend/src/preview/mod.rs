@@ -1,42 +1,58 @@
 //! The large preview over the window, opened with Space.
 
+mod cover;
 mod panel;
 mod picture;
 mod pixels;
 mod scroll_bar;
+mod strip;
 #[cfg(test)]
 #[path = "../../tests/unit/preview.rs"]
 mod tests;
 mod text;
+mod tools;
 
+pub use cover::Cover;
 pub use pixels::{draw, to_image};
 
-use std::{sync::Arc, time::Duration};
+use std::{
+    sync::Arc,
+    time::{Duration, Instant},
+};
 
 use backend_core::{
     items::ItemPath,
     logs::{Job, events::PREVIEW_OPEN},
 };
-use backend_engine::media;
+use backend_engine::media::{self, PictureFacts, Wanted, is_picture};
 use gpui::{
     AnyWindowHandle, Context, Entity, EventEmitter, FocusHandle, KeyDownEvent, SharedString, Subscription, Task,
     Window, prelude::*,
 };
 
-use crate::app::{Backend, Command, Run};
+use crate::app::{Backend, Command, FileWork, Run};
+use panel::Kind;
 use picture::PictureView;
+use strip::Strip;
 use text::TextView;
 
-/// Files that open sooner than this show no "Opening".
-const SLOW: Duration = Duration::from_millis(200);
+/// How many small pictures the strip can show.
+pub const AROUND: usize = strip::COUNT;
+
+/// Files that open sooner than this show no placeholder.
+const SLOW: Duration = Duration::from_millis(100);
+/// Numbers and the way to stop come after this.
+const VERY_SLOW: Duration = Duration::from_secs(1);
 
 /// What the window must do for the preview.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq)]
 pub enum PreviewEvent {
     /// Select the item before this one and show it.
     Previous,
     /// Select the item after this one and show it.
     Next,
+    /// Select this one and show it.
+    Go(ItemPath),
 }
 
 /// Hidden until [`Preview::show`].
@@ -44,6 +60,7 @@ pub struct Preview {
     run: Run,
     focus: FocusHandle,
     shown: Option<Shown>,
+    strip: Strip,
     _resized: Subscription,
 }
 
@@ -51,21 +68,46 @@ struct Shown {
     path: ItemPath,
     name: SharedString,
     content: Content,
+    facts: Option<PictureFacts>,
+    /// Until all of it is on screen. A small copy may show before that.
+    is_loading: bool,
+    is_slow: bool,
+    started: Instant,
+    /// Bytes that are here, and all of them, while a far away file comes in.
+    progress: Option<(u64, u64)>,
     /// Ends when there is something to see. Dropping it logs that it was cancelled.
     job: Option<Job>,
     window: AnyWindowHandle,
     /// Gets the keyboard back when the preview closes.
     focus_before: Option<FocusHandle>,
     /// Dropping them cancels the work.
-    _opening: Task<()>,
+    opening: Task<()>,
     _slow: Task<()>,
+    _facts: Task<()>,
 }
 
 enum Content {
-    Opening { slow: bool },
+    Opening,
     Picture(Entity<PictureView>),
     Text(Entity<TextView>),
     Problem(&'static str),
+}
+
+impl Shown {
+    /// By its name until it is open, so that the panel does not change its size later.
+    fn kind(&self) -> Kind {
+        match self.content {
+            Content::Picture(_) => Kind::Picture,
+            Content::Text(_) => Kind::Text,
+            Content::Opening | Content::Problem(_) if is_shown_as_picture(&self.path) => Kind::Picture,
+            Content::Opening | Content::Problem(_) => Kind::Text,
+        }
+    }
+}
+
+/// Whether files with this ending show as a picture, and so belong in the strip.
+pub fn is_shown_as_picture(path: &std::path::Path) -> bool {
+    is_picture(path) || path.extension().is_some_and(|ending| ending.eq_ignore_ascii_case("svg"))
 }
 
 impl EventEmitter<PreviewEvent> for Preview {}
@@ -78,7 +120,7 @@ impl Preview {
             }
             cx.notify();
         });
-        Self { run, focus: cx.focus_handle(), shown: None, _resized: resized }
+        Self { run, focus: cx.focus_handle(), shown: None, strip: Strip::default(), _resized: resized }
     }
 
     /// Shows `path`, or replaces what is shown.
@@ -91,9 +133,22 @@ impl Preview {
         if !self.focus.contains_focused(window, cx) {
             window.focus(&self.focus, cx);
         }
-        let body = panel::body(window);
-        let edge = picture::edge(body.size, window);
-        let opening = Backend::engine(cx).media.preview(path.clone(), edge, text::columns(body.size.width, window));
+        let edge = picture::edge(panel::body(Kind::Picture, window).size, window);
+        let columns = text::columns(panel::body(Kind::Text, window).size.width, window, cx);
+        let media = Backend::engine(cx).media;
+        let opening = media.preview(path.clone(), edge, columns);
+        let facts = is_picture(&path).then(|| media.picture_facts(path.clone()).ok()).flatten();
+        let facts = cx.spawn(async move |this, cx| {
+            // Without them the header has only the name.
+            let Some(facts) = facts else { return };
+            let facts = facts.next().await;
+            let _ = this.update(cx, |this, cx| {
+                if let Some(shown) = &mut this.shown {
+                    shown.facts = facts;
+                    cx.notify();
+                }
+            });
+        });
         let opening = cx.spawn_in(window, async move |this, cx| {
             // Windows had no thread to spare.
             let Ok(opening) = opening else {
@@ -117,6 +172,7 @@ impl Preview {
                     Some(image) => {
                         let view = this.picture(edge, window, cx);
                         view.update(cx, |view, cx| view.set_drawing(drawing, image, cx));
+                        this.arrived();
                     }
                     None => this.fail("damaged", cx),
                 });
@@ -125,8 +181,8 @@ impl Preview {
         let slow = cx.spawn(async move |this, cx| {
             cx.background_executor().timer(SLOW).await;
             let _ = this.update(cx, |this, cx| {
-                if let Some(Shown { content: Content::Opening { slow }, .. }) = &mut this.shown {
-                    *slow = true;
+                if let Some(shown) = this.shown.as_mut().filter(|shown| shown.is_loading) {
+                    shown.is_slow = true;
                     cx.notify();
                 }
             });
@@ -134,18 +190,25 @@ impl Preview {
         self.shown = Some(Shown {
             name: path.file_name().unwrap_or(path.as_os_str()).to_string_lossy().into_owned().into(),
             path,
-            content: Content::Opening { slow: false },
+            content: Content::Opening,
+            facts: None,
+            is_loading: true,
+            is_slow: false,
+            started: Instant::now(),
+            progress: None,
             job: Some(job),
             window: window.window_handle(),
             focus_before,
-            _opening: opening,
+            opening,
             _slow: slow,
+            _facts: facts,
         });
         cx.notify();
     }
 
     pub fn hide(&mut self, cx: &mut Context<Self>) {
         let Some(shown) = self.shown.take() else { return };
+        self.strip.clear(cx);
         cx.notify();
         // The window is busy with the key or click that closes the preview.
         cx.defer(move |cx| {
@@ -154,6 +217,31 @@ impl Preview {
                 Some(focus) => window.focus(focus, cx),
                 None => window.blur(cx),
             });
+        });
+    }
+
+    /// Files around the shown one, for the small pictures below it.
+    pub fn show_around(&mut self, files: Vec<Wanted>, cx: &mut Context<Self>) {
+        self.strip.show(files, cx);
+        cx.notify();
+    }
+
+    /// Stops loading. A small copy that is here already stays.
+    fn stop(&mut self, cx: &mut Context<Self>) {
+        let Some(shown) = &mut self.shown else { return };
+        if matches!(shown.content, Content::Opening) {
+            return self.hide(cx);
+        }
+        (shown.opening, shown.is_loading) = (Task::ready(()), false);
+        cx.notify();
+    }
+
+    fn delete(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        let Some(path) = self.shown.as_ref().map(|shown| shown.path.clone()) else { return };
+        self.hide(cx);
+        let run = self.run.clone();
+        window.defer(cx, move |window, cx| {
+            run(Command::Work(FileWork::Delete { items: vec![path], forever: false }), window, cx);
         });
     }
 
@@ -168,6 +256,13 @@ impl Preview {
             }
             media::Preview::Sharp(picture) => {
                 self.picture(edge, window, cx).update(cx, |view, cx| view.set_sharp(picture, cx));
+                self.arrived();
+            }
+            media::Preview::Progress { done, total } => {
+                if let Some(shown) = self.shown.as_mut().filter(|shown| shown.started.elapsed() >= VERY_SLOW) {
+                    shown.progress = Some((done, total));
+                    cx.notify();
+                }
             }
             media::Preview::Text(text, rows) => {
                 let view = cx.new(|cx| TextView::new(text, rows, window, cx));
@@ -180,6 +275,7 @@ impl Preview {
                 })
                 .detach();
                 self.set(Content::Text(view), cx);
+                self.arrived();
             }
             media::Preview::Problem(code) => self.fail(code, cx),
             // Drawn before it comes here.
@@ -199,6 +295,13 @@ impl Preview {
         view
     }
 
+    /// Nothing more is loading, so nothing may draw again by itself.
+    fn arrived(&mut self) {
+        if let Some(shown) = &mut self.shown {
+            (shown.is_loading, shown.progress) = (false, None);
+        }
+    }
+
     fn set(&mut self, content: Content, cx: &mut Context<Self>) {
         let Some(shown) = &mut self.shown else { return };
         shown.content = content;
@@ -211,6 +314,7 @@ impl Preview {
     fn fail(&mut self, code: &'static str, cx: &mut Context<Self>) {
         let Some(shown) = &mut self.shown else { return };
         shown.content = Content::Problem(code);
+        (shown.is_loading, shown.progress) = (false, None);
         // Text that fails later was opened well before, so it is a new job.
         shown.job.take().unwrap_or_else(|| Job::start(PREVIEW_OPEN)).failed(code);
         cx.notify();

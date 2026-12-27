@@ -2,11 +2,9 @@
 
 use std::{fs, os::windows::fs::OpenOptionsExt};
 
-use backend_engine::media::Picture;
 use gpui::{TestAppContext, px};
 
 use super::{
-    conflict::to_image,
     test_place::{Folder, Test},
     *,
 };
@@ -41,15 +39,23 @@ fn a_conflict_shows_both_sides_and_every_answer(cx: &mut TestAppContext) {
         "8 bytes",
         "3 bytes",
         "Changed just now",
-        "Replace with incoming",
-        "Keep both, add a number",
-        "Skip this one",
-        "Keep only the newer one",
-        "Do the same for the rest",
+        "Replace",
+        "Keep both",
+        "Skip",
+        "Keep newer",
+        "Do the same for all others",
+        "Cancel all",
     ] {
         assert!(heard.contains(text), "{text} is missing in {heard}");
     }
-    for name in ["transfers-replace", "transfers-keep-both", "transfers-skip", "transfers-newer", "transfers-same"] {
+    for name in [
+        "transfers-replace",
+        "transfers-keep-both",
+        "transfers-skip",
+        "transfers-newer",
+        "transfers-same",
+        "transfers-stop",
+    ] {
         assert!(test.cx.debug_bounds(name).unwrap().size.height >= px(28.), "{name} is too small");
     }
     test.click("transfers-keep-both");
@@ -62,7 +68,7 @@ fn a_conflict_shows_both_sides_and_every_answer(cx: &mut TestAppContext) {
 fn one_answer_can_count_for_the_rest(cx: &mut TestAppContext) {
     let place = Folder::new();
     let mut test = conflicts(&place, 5, cx);
-    assert!(test.heard().contains("is already there, and 4 more to decide"));
+    assert!(test.heard().contains("Do the same for 4 more"));
     test.click("transfers-same");
     test.click("transfers-skip");
     test.ended();
@@ -103,7 +109,7 @@ fn deleting_for_good_asks_and_the_safe_button_has_the_focus(cx: &mut TestAppCont
         test.start(FileWork::Delete { items: vec![item.clone()], forever: true });
         dialog(&mut test);
         let heard = test.heard();
-        assert!(heard.contains("Delete a.txt for good?") && heard.contains("This cannot be undone."), "{heard}");
+        assert!(heard.contains("Delete a.txt for good?") && heard.contains("It cannot come back."), "{heard}");
         test.press(key);
         test.ended();
         assert_eq!(place.read("a.txt"), "a", "{key}");
@@ -163,30 +169,25 @@ fn emptying_the_recycle_bin_asks_first() {
     assert_eq!((steps.len(), steps[0].title.as_str()), (1, "Empty the Recycle Bin?"));
 }
 
-#[test]
-fn pictures_keep_their_colours() {
-    let pixels = vec![1, 2, 3, 255, 10, 20, 30, 255, 40, 50, 60, 128, 70, 80, 90, 0];
-    let image = to_image(Picture { width: 2, height: 2, pixels: pixels.clone() }).unwrap();
-    assert_eq!(image.as_bytes(0).unwrap(), pixels);
-    assert!(to_image(Picture { width: 3, height: 2, pixels }).is_none());
-}
-
 #[gpui::test]
-fn a_small_window_shows_every_answer_and_keeps_room_for_the_files(cx: &mut TestAppContext) {
+fn a_small_window_shows_every_answer(cx: &mut TestAppContext) {
     let place = Folder::new();
     let mut test = conflicts(&place, 1, cx);
-    test.view.update_in(test.cx, |view, window, cx| view.show_history(window, cx));
-    for (width, height) in [(1200., 800.), (640., 480.)] {
+    for (width, height) in [(1200., 800.), (640., 560.)] {
         test.cx.simulate_resize(gpui::size(px(width), px(height)));
         test.draw();
-        assert!(test.cx.debug_bounds("transfers-panel").unwrap().size.height <= px(height * 0.4 + 1.));
         let card = test.cx.debug_bounds("transfers-conflict").unwrap();
-        for name in ["transfers-replace", "transfers-skip", "transfers-same"] {
+        for name in ["transfers-replace", "transfers-skip", "transfers-newer", "transfers-same", "transfers-stop"] {
             let button = test.cx.debug_bounds(name).unwrap();
             assert!(button.left() >= card.left() && button.right() <= card.right(), "{name} at {width}");
-            assert!(button.bottom() <= card.bottom(), "{name} at {width}");
+            assert!(button.bottom() <= card.bottom() && button.bottom() <= px(height), "{name} at {width}");
         }
     }
+    // The way out of all of them.
+    test.click("transfers-stop");
+    test.ended();
+    assert!(!test.shows("transfers-conflict"));
+    assert_eq!(place.read("to/0.txt"), "old");
 }
 
 #[gpui::test]

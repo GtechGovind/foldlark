@@ -22,6 +22,10 @@ pub enum Command {
     /// Open files with their default app. Folders open here.
     Open(Vec<ItemPath>),
     OpenWith(ItemPath),
+    /// The large preview of this item, which need not be in the open folder.
+    Preview(ItemPath),
+    /// Its path as text on the clipboard.
+    CopyPath(ItemPath),
     /// A terminal in this folder.
     OpenTerminal {
         folder: ItemPath,

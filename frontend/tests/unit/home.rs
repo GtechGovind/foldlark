@@ -10,16 +10,15 @@ use std::{
 use backend_core::{home::When, navigation::Place};
 use backend_engine::{
     Engine,
-    home::{PinState, SuggestedApp},
+    home::{Pin, PinState, SuggestedApp},
 };
-use gpui::{
-    AppContext, Entity, KeyUpEvent, Keystroke, Modifiers, MouseButton, TestAppContext, VisualTestContext, point, px,
-};
+use gpui::{AppContext, Entity, KeyUpEvent, Keystroke, Modifiers, TestAppContext, VisualTestContext, point, px};
 use gpui_component::Root;
 
 use super::*;
 use crate::{
     app::Command,
+    menus,
     ui::{text::t, theme},
 };
 
@@ -45,6 +44,16 @@ impl Drop for TestFolder {
             }
             thread::sleep(Duration::from_millis(10));
         }
+    }
+}
+
+/// Stands for the window, which draws the menus above the page.
+struct Host(Entity<HomeView>);
+
+impl gpui::Render for Host {
+    fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl gpui::IntoElement {
+        use gpui::{ParentElement, Styled};
+        gpui::div().size_full().child(self.0.clone()).child(menus::layer(window, cx))
     }
 }
 
@@ -80,7 +89,8 @@ fn home<'a>(
             view
         });
         home = Some(view.clone());
-        Root::new(view, window, cx)
+        let page = cx.new(|_| Host(view));
+        Root::new(page, window, cx)
     });
     (home.unwrap(), commands, cx)
 }
@@ -115,7 +125,10 @@ fn page() -> Page {
         ],
         folders: vec![
             item(r"C:\work", Reason::FilesUsedInside(2)),
-            item(r"C:\private\deep", Reason::Opened(When::DaysAgo(3))),
+            SuggestedItem {
+                used: Some(SystemTime::now() - Duration::from_secs(3 * 24 * 60 * 60)),
+                ..item(r"C:\private\deep", Reason::Opened(When::DaysAgo(3)))
+            },
         ],
         apps: vec![SuggestedApp { id: "App.One".into(), name: "one".into(), reason: Reason::Opened(When::Today) }],
         is_complete: true,
@@ -153,11 +166,17 @@ fn every_suggestion_shows_its_reason_and_opens(cx: &mut TestAppContext) {
     view.read_with(cx, |view, _| {
         let reasons: Vec<&str> = view.files.iter().map(|file| file.reason.as_ref()).collect();
         assert_eq!(reasons, ["Edited today", "Opened yesterday", "Opened on 4 of the last 30 days"]);
-        assert_eq!((view.files[0].age.as_ref(), view.files[0].place.as_ref()), ("18 min", r"C:\work"));
+        assert_eq!((view.files[0].line.as_ref(), view.files[0].place.as_ref()), ("work, 18 min ago", r"C:\work"));
+        let cards: Vec<_> = view.cards.iter().map(|(card, _)| card.name.as_ref()).collect();
+        assert_eq!(cards, ["plan.docx", "notes.txt", "work"]);
+        assert_eq!(names(&view.recent), ["bill.pdf", "deep"]);
+        // The time stands in the row, so only a better reason than that is told as well.
+        assert_eq!(view.recent[0].about, "Opened on 4 of the last 30 days");
+        assert_eq!(view.recent[1].about, "private");
         assert_eq!(view.folders[0].reason, "2 files used in the last 7 days");
         assert_eq!((view.apps[0].reason.as_ref(), view.apps[0].letter.as_ref()), ("Used today", "O"));
     });
-    for row in ["home-file-row-0", "home-folder-row-0", "home-app-row-0"] {
+    for row in ["home-card-0", "home-card-2", "home-app-0", "home-recent-1"] {
         let bounds = cx.debug_bounds(row).unwrap();
         cx.simulate_click(bounds.origin + point(px(40.), px(20.)), Modifiers::default());
     }
@@ -165,6 +184,7 @@ fn every_suggestion_shows_its_reason_and_opens(cx: &mut TestAppContext) {
     assert!(matches!(&sent[0], Command::Open(files) if files[0].as_os_str() == r"C:\work\plan.docx"));
     assert!(matches!(&sent[1], Command::Go(Place::Folder(folder)) if folder.as_os_str() == r"C:\work"));
     assert!(matches!(&sent[2], Command::StartApp(id) if id == "App.One"));
+    assert!(matches!(&sent[3], Command::Go(Place::Folder(folder)) if folder.as_os_str() == r"C:\private\deep"));
     close(&view, &folder, cx);
 }
 
@@ -173,8 +193,8 @@ fn the_keyboard_reaches_and_opens_the_first_item(cx: &mut TestAppContext) {
     let folder = TestFolder::new();
     let (view, commands, cx) = home(&folder, cx);
     show(&view, page(), cx);
-    // Tab goes to the first app, and Enter starts it.
-    cx.simulate_keystrokes("tab enter");
+    // Tab goes over the three cards to the first app, and Enter starts it.
+    cx.simulate_keystrokes("tab tab tab tab enter");
     cx.simulate_event(KeyUpEvent { keystroke: Keystroke::parse("enter").unwrap() });
     assert!(matches!(&commands.borrow()[..], [Command::StartApp(id)] if id == "App.One"));
     // Shift+F10 opens its menu, whose last line is "Never suggest this app".
@@ -251,14 +271,71 @@ fn the_first_day_shows_a_hint_and_only_when_it_is_sure(cx: &mut TestAppContext) 
     let folder = TestFolder::new();
     let (view, _, cx) = home(&folder, cx);
     show(&view, Page::default(), cx);
-    assert!(cx.debug_bounds("home-notice").is_none());
+    assert!(cx.debug_bounds("home-first").is_none());
     show(&view, Page { is_complete: true, ..Page::default() }, cx);
-    assert!(cx.debug_bounds("home-notice").is_some());
+    assert!(cx.debug_bounds("home-first").is_some());
     // Coming back to Home ranks again. The hint must not blink meanwhile.
     show(&view, Page::default(), cx);
-    assert!(cx.debug_bounds("home-notice").is_some());
+    assert!(cx.debug_bounds("home-first").is_some());
     show(&view, page(), cx);
-    assert!(cx.debug_bounds("home-notice").is_none());
+    assert!(cx.debug_bounds("home-first").is_none());
+    // The drives are only for the first day. They would keep an eye on every disk for nothing.
+    view.read_with(cx, |view, _| assert!(view.drives.is_empty()));
+    close(&view, &folder, cx);
+}
+
+#[gpui::test]
+fn what_is_switched_off_leaves_its_place_to_the_other(cx: &mut TestAppContext) {
+    let folder = TestFolder::new();
+    let (view, _, cx) = home(&folder, cx);
+    show(&view, page(), cx);
+    let mut set = |cards, apps, recent, most| {
+        cx.update(|_, cx| {
+            let settings = Backend::engine(cx).settings;
+            settings.change(|settings| {
+                (settings.home_continue, settings.home_apps, settings.home_recent) = (cards, apps, recent);
+                settings.recent_files = most;
+            })
+        })
+        .unwrap();
+        view.update(cx, |_, cx| cx.notify());
+        cx.run_until_parked();
+        let app = cx.debug_bounds("home-app-0").is_some();
+        view.read_with(cx, |view, _| (view.cards.len(), app, view.recent.len()))
+    };
+    assert_eq!(set(false, true, true, 8), (0, true, 5));
+    assert_eq!(set(false, true, true, 4), (0, true, 4));
+    assert_eq!(set(true, false, false, 8), (3, false, 0));
+    assert_eq!(set(true, true, true, 8), (3, true, 2));
+    close(&view, &folder, cx);
+}
+
+#[gpui::test]
+fn a_card_keeps_its_look_inside_when_the_page_is_ranked_again(cx: &mut TestAppContext) {
+    let folder = TestFolder::new();
+    let (view, _, cx) = home(&folder, cx);
+    show(&view, page(), cx);
+    let covers = |cx: &mut VisualTestContext| {
+        view.read_with(cx, |view, _| view.cards.iter().map(|(_, cover)| cover.entity_id()).collect::<Vec<_>>())
+    };
+    let before = covers(cx);
+    let mut again = page();
+    again.files.swap(0, 1);
+    show(&view, again, cx);
+    assert_eq!(covers(cx), [before[1], before[0], before[2]]);
+    close(&view, &folder, cx);
+}
+
+#[gpui::test]
+fn placeholders_come_only_when_it_takes_a_while(cx: &mut TestAppContext) {
+    let folder = TestFolder::new();
+    let (view, _, cx) = home(&folder, cx);
+    assert!(cx.debug_bounds("home-waiting").is_none());
+    cx.executor().advance_clock(SLOW);
+    cx.run_until_parked();
+    assert!(cx.debug_bounds("home-waiting").is_some());
+    show(&view, page(), cx);
+    assert!(cx.debug_bounds("home-waiting").is_none());
     close(&view, &folder, cx);
 }
 
@@ -269,49 +346,22 @@ fn unreadable_choices_show_an_error_and_no_suggestion(cx: &mut TestAppContext) {
     show(&view, page(), cx);
     view.update(cx, |view, cx| view.show_page(HomeEvent::Failed("damaged"), cx));
     cx.run_until_parked();
-    assert!(cx.debug_bounds("home-notice").is_some());
+    assert!(cx.debug_bounds("home-problem").is_some());
     view.read_with(cx, |view, _| assert!(view.files.is_empty() && view.apps.is_empty() && view.is_unreadable));
     close(&view, &folder, cx);
 }
 
 #[gpui::test]
-fn dragging_a_pin_changes_its_place(cx: &mut TestAppContext) {
-    let folder = TestFolder::new();
-    let (view, _, cx) = home(&folder, cx);
-    let engine = cx.update(|_, cx| Backend::engine(cx).home);
-    let paths = ["one", "two", "three"].map(|name| folder.0.join(name));
-    for path in &paths {
-        fs::create_dir(path).unwrap();
-        assert_eq!(engine.pin(path).unwrap().next_blocking(), None);
-    }
-    view.update(cx, |view, cx| {
-        view.show_pins(engine.pins(), cx);
-        view.stop();
-    });
-    cx.run_until_parked();
-    let middle = |cx: &mut VisualTestContext, row| cx.debug_bounds(row).unwrap().center();
-    let (from, to) = (middle(cx, "home-pin-row-0"), middle(cx, "home-pin-row-2"));
-    cx.simulate_mouse_down(from, MouseButton::Left, Modifiers::default());
-    cx.simulate_mouse_move(from + point(px(0.), px(12.)), MouseButton::Left, Modifiers::default());
-    cx.simulate_mouse_move(to, MouseButton::Left, Modifiers::default());
-    cx.simulate_mouse_up(to, MouseButton::Left, Modifiers::default());
-    let order: Vec<_> = engine.pins().into_iter().map(|pin| pin.path).collect();
-    assert_eq!(order, [paths[1].clone(), paths[2].clone(), paths[0].clone()]);
-    close(&view, &folder, cx);
-}
-
-#[gpui::test]
-fn an_offline_pin_stays_and_a_pinned_item_is_not_suggested_twice(cx: &mut TestAppContext) {
+fn a_pinned_item_is_not_suggested_as_well(cx: &mut TestAppContext) {
     let folder = TestFolder::new();
     let (view, _, cx) = home(&folder, cx);
     show(&view, page(), cx);
     view.update(cx, |view, cx| {
-        view.show_pins(vec![pin(r"C:\work", PinState::Ready), pin(r"\\nas\files", PinState::Offline)], cx);
+        view.show_pins(vec![pin(r"C:\work", PinState::Ready)], cx);
         view.stop();
         assert_eq!(names(&view.folders), ["deep"]);
+        assert_eq!(view.cards[2].0.name, "deep");
     });
-    cx.run_until_parked();
-    assert!(cx.debug_bounds("home-pin-row-1").is_some());
     close(&view, &folder, cx);
 }
 
@@ -323,7 +373,10 @@ fn a_drive_that_answers_later_does_not_move_the_page(cx: &mut TestAppContext) {
     let drive = |letter: &str, state| Drive { root: letter.into(), kind: DriveKind::Network, state };
     let unknown = |letter: &str| Drive { kind: DriveKind::Unknown, ..drive(letter, DriveState::Waiting) };
     let bounds = |cx: &mut VisualTestContext| cx.debug_bounds("home-drive-1").unwrap();
+    show(&view, Page { is_complete: true, ..Page::default() }, cx);
     view.update(cx, |view, cx| {
+        view.stop();
+        view.drives.clear();
         // The kind is known a moment later, long before a slow drive answers.
         view.show_drive(unknown(r"Z:\"), cx);
         view.show_drive(drive(r"Z:\", DriveState::Waiting), cx);
@@ -344,22 +397,19 @@ fn a_drive_that_answers_later_does_not_move_the_page(cx: &mut TestAppContext) {
 }
 
 #[gpui::test]
-fn a_narrow_pane_puts_the_side_column_below(cx: &mut TestAppContext) {
+fn everything_fits_a_narrow_pane(cx: &mut TestAppContext) {
     let folder = TestFolder::new();
     let (view, _, cx) = home(&folder, cx);
     show(&view, page(), cx);
-    view.update(cx, |view, cx| {
-        view.show_pins(vec![pin(r"C:\pinned", PinState::Ready)], cx);
-        view.stop();
-    });
-    for (width, is_below) in [(1200., false), (560., true), (360., true)] {
+    for (width, in_line) in [(1180., 3), (560., 2), (300., 1)] {
         cx.simulate_resize(gpui::size(px(width), px(900.)));
         cx.run_until_parked();
-        let (pin, file) = (cx.debug_bounds("home-pin-row-0").unwrap(), cx.debug_bounds("home-file-row-2").unwrap());
-        assert_eq!(pin.top() > file.bottom(), is_below, "{width}");
-        // Beside the files the side column keeps the width of the design.
-        assert!(is_below || pin.size.width < px(320.), "{:?}", pin.size.width);
-        assert!(pin.right() <= px(width) && file.right() <= px(width));
+        let cards = ["home-card-0", "home-card-1", "home-card-2"].map(|card| cx.debug_bounds(card).unwrap());
+        assert_eq!(cards.iter().filter(|card| card.top() == cards[0].top()).count(), in_line, "{width}");
+        // One alone in the last line is as wide as those above.
+        assert!((cards[2].size.width - cards[0].size.width).abs() < px(1.), "{width}");
+        assert!(cards.iter().all(|card| card.right() <= px(width)), "{width}");
+        assert!(cx.debug_bounds("home-recent-0").unwrap().right() <= px(width));
     }
     close(&view, &folder, cx);
 }
@@ -372,13 +422,13 @@ fn every_text_used_here_is_in_the_language_file() {
         include_str!("../../src/home/draw.rs"),
         include_str!("../../src/home/menu.rs"),
         include_str!("../../src/home/message.rs"),
-        include_str!("../../src/home/pins.rs"),
+        include_str!("../../src/home/parts.rs"),
         include_str!("../../src/home/words.rs"),
     ]
     .concat();
     let keys: Vec<&'static str> =
         source.split('"').filter(|text| text.starts_with("home.")).map(|key| &*key.to_owned().leak()).collect();
-    assert!(keys.len() > 50);
+    assert!(keys.len() > 40);
     for key in keys {
         assert_ne!(t(key), key, "{key} has no text");
     }

@@ -7,13 +7,16 @@ use std::{
 };
 
 use backend_core::{
-    items::ItemPath,
+    items::{ItemPath, day_of},
     operations::journal::{HistoryEntry, OperationKind},
 };
 use backend_engine::operations::{Failure, Task};
 
 use super::Work;
-use crate::ui::text::{t, t_with};
+use crate::{
+    files::words::date,
+    ui::text::{number, size, t, t_with},
+};
 
 /// The text for `key` with each `{}` replaced by the next value. Values may hold `{}` themselves.
 pub fn fill(key: &'static str, values: &[&dyn Display]) -> String {
@@ -38,29 +41,12 @@ pub fn folder(path: &Path) -> String {
     path.parent().map(name).unwrap_or_default()
 }
 
-/// Such as "1.9 GB".
-pub fn size(bytes: u64) -> String {
-    const UNITS: [&str; 5] =
-        ["transfers.size.kb", "transfers.size.mb", "transfers.size.gb", "transfers.size.tb", "transfers.size.pb"];
-    if bytes < 1024 {
-        return t_with("transfers.size.bytes", bytes);
-    }
-    let mut value = bytes as f64 / 1024.;
-    let mut unit = 0;
-    // 1023.5 would be written as "1024 KB".
-    while value >= 1023.5 && unit + 1 < UNITS.len() {
-        value /= 1024.;
-        unit += 1;
-    }
-    t_with(UNITS[unit], if value < 9.95 { format!("{value:.1}") } else { format!("{value:.0}") })
-}
-
 const MINUTE: u64 = 60;
 const HOUR: u64 = 60 * MINUTE;
 const DAY: u64 = 24 * HOUR;
 
 /// Such as "6 min ago".
-fn ago(date: SystemTime, now: SystemTime) -> String {
+pub fn ago(date: SystemTime, now: SystemTime) -> String {
     let seconds = now.duration_since(date).unwrap_or_default().as_secs();
     match seconds {
         0..MINUTE => t("transfers.date.now").into(),
@@ -114,8 +100,8 @@ pub fn task_title(task: &Task) -> String {
         }
         Task::Rename { item, .. } => t_with("transfers.task.rename", name(item)),
         Task::New { name, .. } => t_with("transfers.task.new", name),
-        Task::Delete { items, forever: true } => t_with("transfers.task.delete", some(items)),
-        Task::Delete { items, forever: false } => t_with("transfers.task.recycle", some(items)),
+        Task::Delete { items, forever: true, .. } => t_with("transfers.task.delete", some(items)),
+        Task::Delete { items, forever: false, .. } => t_with("transfers.task.recycle", some(items)),
         // Files in the bin have names that mean nothing to people.
         Task::Restore(items) if items.len() == 1 => t("transfers.task.restore_one").into(),
         Task::Restore(items) => t_with("transfers.task.restore", items.len()),
@@ -125,12 +111,63 @@ pub fn task_title(task: &Task) -> String {
     }
 }
 
-/// The line below the title: how far it is, or how it ended.
+/// The icon of work that runs.
+pub fn task_icon(task: &Task) -> &'static str {
+    match task {
+        Task::Copy { .. } | Task::Again { moving: false, .. } => "copy",
+        Task::Move { .. } | Task::Again { moving: true, .. } => "move",
+        Task::Rename { .. } => "edit",
+        Task::New { .. } => "plus",
+        Task::Delete { .. } | Task::EmptyRecycleBin(_) => "trash",
+        Task::Restore(_) | Task::Undo(_) => "undo",
+        Task::Redo(_) => "refresh",
+    }
+}
+
+/// For the card in the sidebar, such as "Copying to Photos".
+pub fn short_title(task: &Task) -> String {
+    match task {
+        Task::Copy { to, .. } => t_with("transfers.short.copy", name(to)),
+        Task::Move { to, .. } => t_with("transfers.short.move", name(to)),
+        Task::Again { items, moving } => {
+            let key = if *moving { "transfers.short.move" } else { "transfers.short.copy" };
+            t_with(key, items.first().map(|(_, to)| folder(to)).unwrap_or_default())
+        }
+        Task::Delete { .. } => t("transfers.short.delete").into(),
+        other => task_title(other),
+    }
+}
+
+/// Such as "112 MB/s".
+pub fn speed(bytes: u64) -> String {
+    t_with("transfers.speed", size(bytes))
+}
+
+/// The title of work in the panel and the line below it. One failed item is told by its name.
+pub(super) fn told(work: &Work) -> (String, String) {
+    match work.failures.as_slice() {
+        [one] if work.job.is_none() && !has_more_to_tell(work) => {
+            let path = one.to.as_ref().unwrap_or(&one.path);
+            (t_with("transfers.failed", name(path)), error(one.code).into())
+        }
+        _ => (task_title(&work.task), detail(work)),
+    }
+}
+
+fn has_more_to_tell(work: &Work) -> bool {
+    let end = &work.summary;
+    end.cancelled || end.identical > 0 || end.cannot_undo > 0 || end.problem.is_some() || end.history_problem.is_some()
+}
+
+/// How far work is, or how it ended.
 pub(super) fn detail(work: &Work) -> String {
     let now = &work.progress;
     if work.job.is_some() {
         if work.stopping {
             return t("transfers.stopping").into();
+        }
+        if work.conflict.is_some() {
+            return t("transfers.asks").into();
         }
         if work.waiting {
             return t("transfers.waiting").into();
@@ -208,27 +245,42 @@ pub fn error(code: &str) -> &'static str {
     t(ERRORS.iter().find(is_it).copied().unwrap_or("transfers.error.failed"))
 }
 
-/// Such as "Moved notes.txt and 11 more".
+/// Such as "Moved 12 items from Photos".
 pub fn entry_title(entry: &HistoryEntry) -> String {
-    let example = name(&entry.example);
     let what = match entry.steps {
-        0 | 1 => example,
-        steps => fill("transfers.and_more", &[&example, &(steps - 1)]),
+        0 | 1 => name(&entry.example),
+        steps => t_with("transfers.items", number(steps as usize)),
     };
-    let key = match entry.kind {
-        OperationKind::Copy => "transfers.done.copy",
-        OperationKind::Move => "transfers.done.move",
-        OperationKind::Rename => "transfers.done.rename",
-        OperationKind::New => "transfers.done.new",
-        OperationKind::Delete => "transfers.done.delete",
-        OperationKind::Restore => "transfers.done.restore",
-    };
-    t_with(key, what)
+    let from = folder(&entry.example);
+    match entry.kind {
+        OperationKind::Copy => fill("transfers.done.copy", &[&what, &from]),
+        OperationKind::Move => fill("transfers.done.move", &[&what, &from]),
+        OperationKind::Rename => t_with("transfers.done.rename", what),
+        OperationKind::New => t_with("transfers.done.new", what),
+        OperationKind::Delete => t_with("transfers.done.delete", what),
+        OperationKind::Restore => t_with("transfers.done.restore", what),
+    }
 }
 
-/// Such as "Photos, 6 min ago".
-pub fn entry_place(entry: &HistoryEntry, now: SystemTime) -> String {
-    fill("transfers.joined", &[&folder(&entry.example), &ago(entry.started, now)])
+/// The icon of work in the history.
+pub fn entry_icon(kind: OperationKind) -> &'static str {
+    match kind {
+        OperationKind::Copy => "copy",
+        OperationKind::Move => "move",
+        OperationKind::Rename => "edit",
+        OperationKind::New => "plus",
+        OperationKind::Delete => "trash",
+        OperationKind::Restore => "undo",
+    }
+}
+
+/// The day of a line in the history, such as "Today" or "12 Mar".
+pub fn day(time: SystemTime, now: SystemTime, offset: i64) -> String {
+    match day_of(now, offset) - day_of(time, offset) {
+        ..=0 => t("transfers.today").into(),
+        1 => t("transfers.yesterday").into(),
+        _ => date(Some(time), now, offset),
+    }
 }
 
 #[cfg(test)]

@@ -83,7 +83,7 @@ pub fn shadow(high: bool, cx: &App) -> Vec<BoxShadow> {
         return Vec::new();
     }
     let dark = colors(cx).dark;
-    let (down, blur, solid) = if high { (24., 60., 0.52) } else { (10., 30., 0.28) };
+    let (down, blur, solid) = if high { (24., 30., 0.52) } else { (10., 15., 0.28) };
     let color = if dark { rgb(0x00_0000) } else { rgb(0x18_3050) };
     let solid = strength * solid * if dark { 1.8 } else { 1. };
     vec![BoxShadow {
@@ -266,7 +266,9 @@ fn give_to_components(theme: &mut Theme, ours: &Colors) {
     to.button_primary_foreground = color(ours.on_accent);
     to.ring = color(ours.accent_text);
     to.caret = color(ours.accent_text);
-    to.selection = color(ours.selected);
+    // Text that is selected in a box, also on a selected row.
+    to.selection = color(ours.accent).opacity(0.35);
+    to.overlay = color(Rgba { a: 0.34, ..rgb(0x0A_1424) });
     to.title_bar = color(ours.frame);
     to.title_bar_border = color(ours.frame);
     to.danger = color(ours.danger);

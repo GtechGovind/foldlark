@@ -174,13 +174,13 @@ fn a_click_opens_and_a_click_outside_closes(cx: &mut TestAppContext) {
     let mut test = open("mouse", cx);
     test.type_and_wait("zqzebra");
     // A click on the title "Files" leaves the keyboard where it is.
-    test.cx.simulate_click(point(px(700.), px(235.)), Modifiers::default());
+    test.cx.simulate_click(point(px(700.), px(212.)), Modifiers::default());
     test.cx.simulate_input("r");
     assert_eq!(test.read(|this| this.text.clone()), "zqzebrar");
     test.cx.simulate_keystrokes("backspace");
     test.wait(|this| this.files_state == Some(State::Complete) && !this.files.is_empty());
     // The first result under it.
-    test.cx.simulate_click(point(px(700.), px(275.)), Modifiers::default());
+    test.cx.simulate_click(point(px(700.), px(250.)), Modifiers::default());
     let file = test.folder.disk().join("zqzebra.png");
     assert!(matches!(test.wait_for_command(), Command::Open(files) if files == [file]));
 
@@ -193,7 +193,7 @@ fn a_click_opens_and_a_click_outside_closes(cx: &mut TestAppContext) {
 fn a_click_never_opens_what_moved_under_the_mouse(cx: &mut TestAppContext) {
     let mut test = open("moved", cx);
     test.type_and_wait("zqreport");
-    let first = point(px(700.), px(275.));
+    let first = point(px(700.), px(250.));
     test.cx.simulate_mouse_down(first, MouseButton::Left, Modifiers::default());
     test.cx.update(|_, cx| {
         test.palette.update(cx, |this, cx| {
@@ -244,7 +244,7 @@ fn long_names_and_tiny_windows_are_drawn(cx: &mut TestAppContext) {
         test.cx.simulate_keystrokes("down");
         test.cx.run_until_parked();
         let list = test.read(|this| this.scroll.bounds().size.height);
-        assert!(height < 400. || list >= view::ROW * 2., "too few results fit");
+        assert!(height < 400. || list >= row::ROW * 2., "too few results fit");
     }
     assert!(test.read(|this| this.moved && this.is_open()));
 }
@@ -369,6 +369,106 @@ fn arrows_go_around_and_the_choice_stays_when_results_change(cx: &mut TestAppCon
         });
     });
     assert_eq!(name(&test), "zqreport 2.txt");
+}
+
+#[gpui::test]
+fn space_belongs_to_the_text_until_the_arrows_were_used(cx: &mut TestAppContext) {
+    let mut test = open("space", cx);
+    let file = test.folder.disk().join("zqreport.txt");
+    test.type_and_wait("zqreport");
+    test.cx.simulate_input(" ");
+    assert_eq!(test.read(|this| this.text.clone()), "zqreport ");
+    test.wait(|this| this.files_state == Some(State::Complete));
+    test.cx.simulate_keystrokes("down up space");
+    assert!(matches!(test.wait_for_command(), Command::Preview(shown) if shown == file));
+
+    test.show();
+    test.type_and_wait("zqreport");
+    test.cx.simulate_keystrokes("ctrl-shift-c");
+    assert!(matches!(test.wait_for_command(), Command::CopyPath(shown) if shown == file));
+}
+
+#[gpui::test]
+fn words_that_led_to_something_are_offered_again(cx: &mut TestAppContext) {
+    let mut test = open("recent", cx);
+    for words in ["zqzebra", "zqreport"] {
+        test.type_and_wait(words);
+        test.cx.simulate_keystrokes("enter");
+        test.wait_for_command();
+        test.show();
+    }
+    let first = |test: &Test| {
+        test.read(|this| this.rows.iter().filter_map(Row::choice).take(2).map(Choice::key).collect::<Vec<_>>())
+    };
+    assert_eq!(first(&test), ["words zqreport", "words zqzebra"]);
+    // Enter starts nothing before the user moves.
+    assert!(test.read(|this| this.selected().is_none()));
+    test.cx.simulate_keystrokes("down down enter");
+    test.wait(|this| this.files_state == Some(State::Complete));
+    assert_eq!(test.files(), ["zqzebra.png"]);
+    assert_eq!(test.cx.read(|cx| test.palette.read(cx).input.read(cx).value()), "zqzebra");
+    // Closing without a result keeps nothing new.
+    test.cx.simulate_input("x");
+    test.cx.simulate_keystrokes("escape");
+    test.show();
+    assert_eq!(first(&test)[0], "words zqreport");
+}
+
+#[gpui::test]
+fn the_selected_file_is_looked_into_and_let_go(cx: &mut TestAppContext) {
+    let mut test = open("inside", cx);
+    test.type_and_wait("zqreport");
+    let inside = |test: &Test| test.read(|this| this.inside.as_ref().map(|(path, ..)| path.clone()));
+    assert_eq!(inside(&test), Some(test.folder.disk().join("zqreport.txt")));
+    assert!(test.read(|this| this.cover.is_none()), "not before the user stays there");
+    test.cx.executor().advance_clock(Duration::from_millis(60));
+    test.wait(|this| this.cover.is_some());
+    test.cx.simulate_keystrokes("down");
+    assert!(test.read(|this| this.cover.is_none()));
+    test.cx.simulate_keystrokes("escape");
+    assert!(test.read(|this| this.cover_job.is_none() && this.inside.is_none()));
+}
+
+#[gpui::test]
+fn placeholders_come_when_it_takes_a_while_and_stop_ends_it(cx: &mut TestAppContext) {
+    let mut test = open("slow", cx);
+    test.type_and_wait("zqnothing");
+    assert!(test.cx.debug_bounds("search-nothing").is_some());
+    test.cx.update(|window, cx| {
+        test.palette.update(cx, |this, cx| {
+            this.search(window, cx);
+            let job = Running::start("test", move |events, cancel| {
+                events.send(Ok(Answer { found: Vec::new(), total: 0, state: State::ReadingFolders }));
+                while !cancel.is_stopped() {
+                    std::thread::sleep(Duration::from_millis(1));
+                }
+            });
+            this.follow(job.unwrap(), window, cx);
+        });
+    });
+    test.wait(|this| this.files_state == Some(State::ReadingFolders));
+    assert!(test.cx.debug_bounds("search-waiting").is_none() && test.cx.debug_bounds("search-nothing").is_none());
+    test.cx.executor().advance_clock(Duration::from_millis(100));
+    test.cx.run_until_parked();
+    assert!(test.cx.debug_bounds("search-waiting").is_some());
+    test.cx.update(|_, cx| test.palette.update(cx, |this, cx| this.stop(cx)));
+    test.cx.run_until_parked();
+    assert!(test.cx.debug_bounds("search-waiting").is_none() && test.cx.debug_bounds("search-nothing").is_some());
+    assert!(test.read(|this| this.search_job.is_none()));
+}
+
+#[gpui::test]
+fn the_settings_decide_where_to_look_and_what_to_list(cx: &mut TestAppContext) {
+    let mut test = open("wishes", cx);
+    // No index runs here, so a whole drive is never read for a letter.
+    let look_in = |test: &mut Test| test.cx.update(|_, cx| test.palette.update(cx, |this, cx| this.look_in(cx)));
+    assert_eq!(look_in(&mut test), LookIn::Below);
+    test.type_and_wait("bluetooth and dev");
+    assert!(!test.read(|this| this.rows.is_empty()));
+    test.cx.update(|_, cx| Backend::engine(cx).settings.change(|now| now.search_pages = false)).unwrap();
+    test.cx.simulate_input("i");
+    test.wait(|this| this.files_state == Some(State::Complete));
+    assert!(test.read(|this| this.rows.is_empty()));
 }
 
 #[gpui::test]

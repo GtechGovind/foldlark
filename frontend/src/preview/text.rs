@@ -3,12 +3,15 @@
 use backend_core::preview::Encoding;
 use backend_engine::media::{OpenText, Row, Rows, RowsWanted};
 use gpui::{
-    Context, IntoElement, Pixels, Render, Role, ScrollEvent, SharedString, Task, Window, div, font, prelude::*, px,
-    text,
+    App, Context, IntoElement, Pixels, Render, Role, ScrollEvent, SharedString, Task, Window, div, font, prelude::*,
+    px, text,
 };
 use gpui_component::scroll::Scrollbar;
 
-use super::{panel, scroll_bar::Bar};
+use super::{
+    panel::{self, Kind},
+    scroll_bar::Bar,
+};
 use crate::{
     app::Backend,
     ui::{
@@ -17,10 +20,9 @@ use crate::{
     },
 };
 
-const ROW: Pixels = px(20.);
-const TEXT: Pixels = px(13.);
-/// Space for the line numbers, and beside the scroll bar.
-const NUMBERS: Pixels = px(76.);
+/// Space for the line numbers, between them and the text, and beside the scroll bar.
+const NUMBERS: Pixels = px(44.);
+const GAP: Pixels = px(22.);
 const RIGHT: Pixels = px(20.);
 /// More rows are asked for when fewer than this are left outside the panel.
 const ROWS_LEFT: usize = 100;
@@ -38,6 +40,9 @@ pub struct TextView {
     columns: usize,
     cut_for: usize,
     height: Pixels,
+    letter: Pixels,
+    /// How high a row is.
+    row: Pixels,
     /// The place and number of a line, to count others from.
     known: (u64, u64),
     bar: Bar,
@@ -47,18 +52,26 @@ pub struct TextView {
     problem: Option<&'static str>,
 }
 
+/// How large the letters are, and how high a row is.
+fn letters(cx: &App) -> (Pixels, Pixels) {
+    let size = Backend::engine(cx).settings.read(|settings| settings.code_text_size).clamp(8, 40);
+    (px(f32::from(size)), px((f32::from(size) * 1.8).round()))
+}
+
 /// How many letters fit in a row.
-pub fn columns(width: Pixels, window: &Window) -> usize {
+pub fn columns(width: Pixels, window: &Window, cx: &App) -> usize {
+    let size = letters(cx).0;
     let text = window.text_system();
     // Without the font a normal width is close enough.
-    let letter = text.em_advance(text.resolve_font(&font(MONO)), TEXT).unwrap_or(TEXT * 0.6).max(px(1.));
-    (((width - NUMBERS - RIGHT) / letter).floor() as usize).max(8)
+    let letter = text.em_advance(text.resolve_font(&font(MONO)), size).unwrap_or(size * 0.6).max(px(1.));
+    (((width - NUMBERS - GAP - RIGHT) / letter).floor() as usize).max(8)
 }
 
 impl TextView {
-    pub fn new(text: OpenText, rows: Rows, window: &mut Window, _cx: &mut Context<Self>) -> Self {
-        let body = panel::body(window).size;
-        let columns = columns(body.width, window);
+    pub fn new(text: OpenText, rows: Rows, window: &mut Window, cx: &mut Context<Self>) -> Self {
+        let body = panel::body(Kind::Text, window).size;
+        let columns = columns(body.width, window, cx);
+        let (letter, row) = letters(cx);
         Self {
             text,
             rows: rows.rows,
@@ -68,6 +81,8 @@ impl TextView {
             columns,
             cut_for: columns,
             height: body.height,
+            letter,
+            row,
             known: (0, 1),
             bar: Bar::default(),
             reading: None,
@@ -85,25 +100,46 @@ impl TextView {
         self.problem
     }
 
-    /// False far into a large file, where nobody has counted the lines.
-    pub fn has_numbers(&self) -> bool {
-        // Every page starts with a numbered line, except inside one very long line.
-        self.rows.is_empty() || self.rows.iter().any(|row| row.number.is_some())
+    /// Bytes of the file.
+    pub fn bytes(&self) -> u64 {
+        self.text.size()
+    }
+
+    /// Whether all of it is in memory.
+    pub fn is_whole(&self) -> bool {
+        self.from_start && self.to_end
+    }
+
+    /// How many lines it has, if they are all here to be counted.
+    pub fn lines(&self) -> Option<u64> {
+        self.rows.iter().rev().find_map(|row| row.number).filter(|_| self.is_whole())
+    }
+
+    /// All that is in memory, with the lines whole again.
+    pub fn all(&self) -> String {
+        let mut all = String::new();
+        for (at, row) in self.rows.iter().enumerate() {
+            if at > 0 && self.rows[at - 1].position != row.position {
+                all.push('\n');
+            }
+            all.push_str(&row.text);
+        }
+        all
     }
 
     pub fn resize(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        let body = panel::body(window).size;
+        let body = panel::body(Kind::Text, window).size;
         self.height = body.height;
-        self.columns = columns(body.width, window);
+        self.columns = columns(body.width, window, cx);
         self.scroll_to(self.scrolled, cx);
     }
 
     /// Returns whether the key did something here.
     pub fn key(&mut self, key: &str, cx: &mut Context<Self>) -> bool {
-        let page = (self.height - ROW).max(ROW);
+        let page = (self.height - self.row).max(self.row);
         match key {
-            "up" => self.scroll_to(self.scrolled - ROW, cx),
-            "down" => self.scroll_to(self.scrolled + ROW, cx),
+            "up" => self.scroll_to(self.scrolled - self.row, cx),
+            "down" => self.scroll_to(self.scrolled + self.row, cx),
             "pageup" => self.scroll_to(self.scrolled - page, cx),
             "pagedown" => self.scroll_to(self.scrolled + page, cx),
             "home" => self.go_to(0, cx),
@@ -114,17 +150,17 @@ impl TextView {
     }
 
     fn top(&self) -> usize {
-        (self.scrolled / ROW) as usize
+        (self.scrolled / self.row) as usize
     }
 
     fn most(&self) -> Pixels {
-        (ROW * self.rows.len() as f32 - self.height).max(px(0.))
+        (self.row * self.rows.len() as f32 - self.height).max(px(0.))
     }
 
     fn scroll_to(&mut self, scrolled: Pixels, cx: &mut Context<Self>) {
         self.scrolled = scrolled.clamp(px(0.), self.most());
         let top = self.top();
-        let below = self.rows.len().saturating_sub(top + (self.height / ROW) as usize);
+        let below = self.rows.len().saturating_sub(top + (self.height / self.row) as usize);
         let needs_more = self.cut_for != self.columns
             || (!self.from_start && top < ROWS_LEFT)
             || (!self.to_end && below < ROWS_LEFT);
@@ -140,7 +176,7 @@ impl TextView {
         let after_first = self.from_start || self.rows.first().is_some_and(|row| row.position <= position);
         let before_last = self.to_end || self.rows.last().is_some_and(|row| position < row.position);
         if self.reading.is_none() && self.cut_for == self.columns && after_first && before_last {
-            self.scroll_to(ROW * self.row_at(position) as f32, cx);
+            self.scroll_to(self.row * self.row_at(position) as f32, cx);
         } else {
             self.read(Some(position), cx);
         }
@@ -185,7 +221,7 @@ impl TextView {
         let (position, row_of_line, rest) = match self.rows.get(top) {
             Some(row) if !go => {
                 let row_of_line = (top - self.row_at(row.position)) * self.cut_for / wanted.columns;
-                (row.position, row_of_line, self.scrolled - ROW * top as f32)
+                (row.position, row_of_line, self.scrolled - self.row * top as f32)
             }
             _ => (wanted.position, 0, px(0.)),
         };
@@ -206,7 +242,7 @@ impl TextView {
         let in_line =
             self.rows[first.min(self.rows.len())..].iter().take_while(|row| Some(row.position) == line).count();
         let row = first + row_of_line.min(in_line.saturating_sub(1));
-        self.scroll_to(ROW * row as f32 + rest, cx);
+        self.scroll_to(self.row * row as f32 + rest, cx);
         if let Some(next) = self.next.take() {
             self.go_to(next, cx);
         }
@@ -229,11 +265,11 @@ impl TextView {
         let at_end = self.to_end && self.scrolled >= self.most();
         let position = self.rows.get(self.top()).map_or(0, |row| row.position);
         let (height, part) = match whole {
-            true => (ROW * self.rows.len() as f32, self.scrolled / self.most().max(px(1.))),
+            true => (self.row * self.rows.len() as f32, self.scrolled / self.most().max(px(1.))),
             false if at_end => (LONG, 1.),
             false => (LONG, (position as f64 / self.text.size().max(1) as f64) as f32),
         };
-        self.bar.set(panel::body(window), height, part);
+        self.bar.set(panel::body(Kind::Text, window), height, part);
     }
 }
 
@@ -242,7 +278,7 @@ impl Render for TextView {
         self.follow_bar(window, cx);
         let colors = colors(cx);
         let top = self.top();
-        let count = (self.height / ROW) as usize + 2;
+        let count = (self.height / self.row) as usize + 2;
         let rows = self.rows.iter().enumerate().skip(top).take(count).map(|(index, row)| {
             let text = SharedString::from(row.text.clone());
             div()
@@ -250,17 +286,17 @@ impl Render for TextView {
                 .role(Role::Paragraph)
                 .aria_label(text.clone())
                 .absolute()
-                .top(ROW * index as f32 - self.scrolled)
+                .top(self.row * index as f32 - self.scrolled)
                 .left_0()
                 .w_full()
-                .h(ROW)
+                .h(self.row)
                 .flex()
                 .whitespace_nowrap()
                 .child(
                     div()
                         .w(NUMBERS)
                         .flex_none()
-                        .pr(px(16.))
+                        .mr(GAP)
                         .text_right()
                         .text_color(colors.muted)
                         .children(row.number.map(|number| number.to_string())),
@@ -275,11 +311,11 @@ impl Render for TextView {
             .size_full()
             .overflow_hidden()
             .font_family(MONO)
-            .text_size(TEXT)
-            .line_height(ROW)
+            .text_size(self.letter)
+            .line_height(self.row)
             .text_color(colors.text)
             .on_scroll(cx.listener(|this, event: &ScrollEvent, _, cx| {
-                this.scroll_to(this.scrolled - event.delta.pixel_delta(ROW).y, cx);
+                this.scroll_to(this.scrolled - event.delta.pixel_delta(this.row).y, cx);
                 cx.stop_propagation();
             }))
             .children(rows)

@@ -129,6 +129,13 @@ impl MainWindow {
     /// The active pane shows something else, or another pane is active.
     fn pane_changed(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         self.address.stop();
+        if let Some((id, is_split)) = self.tabs.active().map(|tab| (tab.id(), tab.panes.is_split())) {
+            for side in [Side::Left, Side::Right] {
+                if let Some(folder) = self.panes.get(&(id, side)).and_then(|pane| pane.folder.as_ref()) {
+                    folder.update(cx, |folder, cx| folder.set_split(is_split, cx));
+                }
+            }
+        }
         if let Some(panes) = self.active_panes() {
             window.set_window_title(&place_name(&panes.active().current().place, &self.sidebar.drives));
         }
@@ -148,8 +155,7 @@ impl MainWindow {
             && let Some(item) = folder.read(cx).selected().pop()
             && self.previewed.as_ref() != Some(&item)
         {
-            self.previewed = Some(item.clone());
-            self.preview.update(cx, |preview, cx| preview.show(item, window, cx));
+            self.show_preview(item, window, cx);
         }
         cx.notify();
     }

@@ -4,7 +4,7 @@ use std::time::Duration;
 
 use gpui::{Bounds, Context, Pixels, Point, Task, Window, point, px, size};
 
-use crate::files::{FolderView, draw::items::PAD, input::mouse::Press, lines::Line};
+use crate::files::{FolderView, input::mouse::Press, lines::Line};
 
 /// How often the list scrolls while a box is held outside it.
 const SCROLL_EVERY: Duration = Duration::from_millis(16);
@@ -45,18 +45,18 @@ impl FolderView {
         let Some(boxed) = &mut self.pointer.boxed else { return };
         (boxed.to, boxed.mouse) = (to, mouse);
         let (from, to) = (boxed.from.min(&to), boxed.from.max(&to));
-        let (across, height) = (self.in_a_row(), self.row_height());
+        let (across, height) = (self.in_a_row(), self.line_height());
         let lines = |from: Pixels, to: Pixels, size: f32, most: usize| {
             let (from, to) = (f32::from(from), f32::from(to));
             if to < 0. { 0..0 } else { (from.max(0.) / size) as usize..((to / size) as usize + 1).min(most) }
         };
         let down = lines(from.y, to.y, height, self.line_count());
-        let gutter = px(self.gutter());
-        let sideways =
-            if self.icons.is_some() { lines(from.x - gutter, to.x - gutter, self.tile_width(), across) } else { 0..1 };
+        let sideways = if self.icons.is_some() { lines(from.x, to.x, self.tile_step(), across) } else { 0..1 };
+        let first = down.start;
         let rows: Vec<usize> = down
             .filter_map(|line| match self.line(line) {
-                Some(Line::Items(rows)) => Some(rows),
+                // A row of icons takes several lines, and counts once.
+                Some(Line::Items { rows, above }) if above == 0 || line == first => Some(rows),
                 _ => None,
             })
             .flat_map(|rows| rows.start + sideways.start..(rows.start + sideways.end).min(rows.end))
@@ -70,8 +70,8 @@ impl FolderView {
         let (bounds, mouse) = (self.list_bounds(), boxed.mouse);
         let past = f32::from((mouse.y - bounds.bottom()).max(px(0.)) + (mouse.y - bounds.top()).min(px(0.)));
         if past != 0. {
-            let lines = self.line_count() as f32;
-            let most = (lines * self.row_height() + 2. * PAD - f32::from(bounds.size.height)).max(0.);
+            let lines = self.drawn_lines() as f32;
+            let most = (lines * self.line_height() + self.top() - f32::from(bounds.size.height)).max(0.);
             // Further outside is faster.
             self.scroll_to((self.scrolled() + past.clamp(-60., 60.) / 2.).min(most));
             self.move_box(mouse, cx);
@@ -88,7 +88,7 @@ impl FolderView {
     pub(in crate::files) fn box_bounds(&self) -> Option<Bounds<Pixels>> {
         let boxed = self.pointer.boxed.as_ref()?;
         let (from, to) = (boxed.from.min(&boxed.to), boxed.from.max(&boxed.to));
-        let origin = from + point(px(PAD), px(PAD - self.scrolled()));
+        let origin = from + point(px(self.left()), px(self.top() - self.scrolled()));
         Some(Bounds::new(origin, size(to.x - from.x, to.y - from.y)))
     }
 }

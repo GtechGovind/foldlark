@@ -1,6 +1,6 @@
 //! Dragging files out of the list, and dropping files on it or on one of its folders.
 
-use std::path::Path;
+use std::{path::Path, sync::Arc};
 
 use backend_core::{
     items::ItemPath,
@@ -10,16 +10,19 @@ use backend_core::{
 };
 use backend_engine::shell::{Dragged, Shell};
 use gpui::{
-    AnyElement, App, Context, DragMoveEvent, ExternalPaths, Global, InteractiveElement, IntoElement, Modifiers,
-    ParentElement, Pixels, Point, Role, StatefulInteractiveElement, Styled, Window, anchored, deferred, div, point, px,
+    AnyElement, App, Context, DragMoveEvent, ExternalPaths, FontWeight, Global, InteractiveElement, IntoElement,
+    Modifiers, ObjectFit, ParentElement, Pixels, Point, RenderImage, Role, StatefulInteractiveElement, Styled,
+    StyledImage, Window, anchored, deferred, div, img, point, prelude::FluentBuilder, px,
 };
 
-use crate::files::{FolderView, draw::states::State, input::right_drag::RightDrag};
+use crate::files::{
+    FolderView, draw::icons::kind_icon, draw::states::State, input::right_drag::RightDrag, words::Kind,
+};
 use crate::{
     app::{Backend, Command, FileWork},
     ui::{
-        text::{t, t_with},
-        theme::colors,
+        text::{number, t, t_with},
+        theme::{colors, shadow},
     },
 };
 
@@ -58,6 +61,10 @@ pub struct Over {
     pub folder: Option<usize>,
     /// Why they cannot be dropped here, as a key of the language file.
     how: Result<How, &'static str>,
+    /// How many files, the name of the first, and its picture if this pane has one.
+    count: usize,
+    first: String,
+    picture: Option<Arc<RenderImage>>,
 }
 
 impl FolderView {
@@ -129,7 +136,11 @@ impl FolderView {
             Some(to) => how(files, &to, keys, is_ours),
             None => Err("files.drop.not_here"),
         };
-        Over { at, folder, how }
+        let first = files.first().map_or("".as_ref(), |file| file.as_path());
+        let is_here = matches!(&self.place, Place::Folder(here) if first.parent() == Some(here));
+        let first = name_of(first);
+        let picture = if is_here { self.pictures.get(&first).image() } else { None };
+        Over { at, folder, how, count: files.len(), first, picture }
     }
 
     /// The folder files would go to.
@@ -178,13 +189,17 @@ impl FolderView {
         job.done(Some(count));
     }
 
+    /// The name of the open folder. Empty in the Recycle Bin.
+    pub(in crate::files) fn place_name(&self) -> String {
+        if let Place::Folder(here) = &self.place { name_of(here) } else { String::new() }
+    }
+
     /// Says beside the pointer what letting go will do, and where.
     pub(in crate::files) fn drop_label(&self, cx: &App) -> Option<AnyElement> {
         let over = self.pointer.over.as_ref()?;
         let name = match (over.folder, &self.place) {
             (Some(item), _) => self.rows.items[item].name.clone(),
-            (None, Place::Folder(here)) => name_of(here),
-            _ => String::new(),
+            _ => self.place_name(),
         };
         let text = match over.how {
             Ok(How::Copy) => t_with("files.drop.copy", name),
@@ -193,20 +208,41 @@ impl FolderView {
             Err(reason) => t(reason).to_owned(),
         };
         let colors = colors(cx);
+        let what = if over.count == 1 { over.first.clone() } else { t_with("files.drop.items", number(over.count)) };
+        let picture = match &over.picture {
+            Some(image) => {
+                img(image.clone()).w(px(40.)).h(px(30.)).rounded(px(5.)).object_fit(ObjectFit::Cover).into_any_element()
+            }
+            None => {
+                let ending = Path::new(&over.first).extension().and_then(|ending| ending.to_str());
+                kind_icon(ending.map_or(Kind::Folder, Kind::of_ending), 30., cx)
+            }
+        };
         let label = div()
             .id("drop-label")
             .role(Role::Status)
             .aria_label(text.clone())
             .max_w(px(320.))
-            .truncate()
-            .px(px(10.))
-            .py(px(5.))
-            .rounded(px(7.))
-            .border_1()
-            .border_color(if over.how.is_ok() { colors.accent } else { colors.danger })
-            .bg(colors.raised)
-            .text_size(px(12.5))
-            .child(text);
+            .flex()
+            .items_center()
+            .gap(px(12.))
+            .pl(px(10.))
+            .pr(px(14.))
+            .py(px(9.))
+            .rounded(px(13.))
+            .bg(colors.panel)
+            .shadow(shadow(true, cx))
+            .child(div().flex_none().child(picture))
+            .child(
+                div().min_w_0().child(div().truncate().font_weight(FontWeight(640.)).child(what)).child(
+                    div()
+                        .truncate()
+                        .text_size(px(12.5))
+                        .text_color(colors.muted)
+                        .when(over.how.is_err(), |text| text.text_color(colors.danger))
+                        .child(text),
+                ),
+            );
         Some(
             deferred(anchored().position(over.at + point(px(16.), px(20.))).snap_to_window().child(label))
                 .into_any_element(),

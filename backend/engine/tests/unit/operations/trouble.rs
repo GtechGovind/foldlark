@@ -34,7 +34,7 @@ fn one_busy_file_does_not_stop_a_copy_or_a_delete() {
         let lock = File::options().read(true).share_mode(0).open(&items[1]).unwrap();
         let copied = place.run(Task::Copy { items: items.clone(), to: place.folder("to") });
         assert_eq!((copied.summary.done, copied.failures[0].code), (3, "in_use"));
-        let ran = place.run_with(Task::Delete { items, forever }, |_| Reply::Yes);
+        let ran = place.run_with(Task::Delete { items, forever, ask: false }, |_| Reply::Yes);
         assert_eq!((ran.summary.done, ran.failures.len(), ran.failures[0].code), (3, 1, "in_use"));
         drop(lock);
         assert_eq!((place.tree("from"), place.tree("to").len()), (vec!["b=b".to_string()], 3));

@@ -1,6 +1,16 @@
 # assets/icons
 
-`app.ico` is the icon of the program. The icons in the app are text in `frontend/src/ui/icons.rs`.
+The icon of the program is the open folder with its two parent folders behind it.
+
+| File | What it is |
+|---|---|
+| `app.svg` | The drawing, used for 32, 48, 64 and 256 px |
+| `app-small.svg` | The same icon drawn on whole pixels for 16, 20, 24 and 40 px |
+| `app.ico` | All eight sizes as PNG. `frontend/build.rs` puts it into the program |
+
+After a change to a drawing, export each size as a PNG with a clear background and put them into `app.ico` again.
+
+The icons in the app are text in `frontend/src/ui/icons.rs`.
 
 ## Lucide
 

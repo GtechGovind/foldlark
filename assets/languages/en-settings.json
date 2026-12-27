@@ -155,7 +155,7 @@
   "settings.ask": "Ask me",
   "settings.keep_both": "Keep both",
   "settings.skip": "Skip",
-  "settings.newer_only": "Keep the newer one",
+  "settings.newer_only": "Keep newer",
   "settings.replace": "Replace",
   "settings.deleting": "Deleting",
   "settings.ask_before_delete": "Ask before deleting",

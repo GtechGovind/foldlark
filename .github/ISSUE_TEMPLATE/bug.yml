@@ -1,0 +1,57 @@
+name: Something is wrong
+description: The app crashed, was slow, or did not do what you expected.
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Did you lose a file, or was one changed that should not be? Say so in the first line. We look at those first.
+        A security problem? Please [report it privately](https://github.com/GtechGovind/explorer/security/advisories/new).
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened, and what did you expect?
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: How can we see it too?
+      placeholder: |
+        1. Open a folder with ...
+        2. Press ...
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: Version of the app
+      description: Right-click RustExplorer.exe, then Properties, then Details.
+      placeholder: 0.1.0
+    validations:
+      required: true
+  - type: input
+    id: windows
+    attributes:
+      label: Version of Windows
+      description: Press Win+R and type winver.
+      placeholder: Windows 11 25H2, build 26200
+    validations:
+      required: true
+  - type: checkboxes
+    id: place
+    attributes:
+      label: Where did it happen?
+      options:
+        - label: A normal drive in this PC
+        - label: A USB drive or a phone
+        - label: A network folder
+        - label: OneDrive or another cloud folder
+        - label: The app opens folders instead of File Explorer
+  - type: textarea
+    id: more
+    attributes:
+      label: Pictures and logs, if you have them
+      description: |
+        Logs are in %LOCALAPPDATA%\RustExplorer\logs. They hold no names of files or folders. Look into them before
+        you share them, and check that a picture shows nothing private.

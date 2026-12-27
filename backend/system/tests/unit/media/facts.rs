@@ -27,7 +27,8 @@ fn a_photo_tells_its_size_and_when_it_was_taken() {
     let folder = TestFolder::new();
     let path = folder.path("photo.jpg");
     encode(&path, GUID_ContainerFormatJpeg, &quarters(400, 200), 1, 0).unwrap();
-    assert_eq!(picture_facts(&path), Ok(PictureFacts { width: 400, height: 200, taken: None }));
+    let size = fs::metadata(&path).unwrap().len();
+    assert_eq!(picture_facts(&path), Ok(PictureFacts { size, width: 400, height: 200, taken: None }));
 
     let photo = with_camera(&fs::read(&path).unwrap(), "2024:05:06 07:08:09", 6);
     fs::write(&path, photo).unwrap();

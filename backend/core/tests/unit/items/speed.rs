@@ -44,7 +44,7 @@ fn a_folder_of_100_000_items_sorts_and_filters_in_time() {
     let items = mixed_items(100_000);
     for by in [SortBy::Name, SortBy::Date, SortBy::Type, SortBy::Size] {
         check(&format!("sort by {by:?}"), Duration::from_millis(100), || {
-            sort_items(&items, SortOrder { by, descending: false }, &|| false).unwrap();
+            sort_items(&items, SortOrder { by, ..SortOrder::default() }, &|| false).unwrap();
         });
     }
     let sorted = sort_items(&items, SortOrder::default(), &|| false).unwrap();

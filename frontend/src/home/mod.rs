@@ -1,4 +1,4 @@
-//! The Home page: files to continue, apps, pins, recent folders and drives.
+//! The Home page: what to continue, apps and what was used lately. On the first day it shows the drives instead.
 //!
 //! It keeps what the engine sent, already turned into texts, so drawing only puts them on screen.
 
@@ -6,33 +6,43 @@ mod choices;
 mod draw;
 mod menu;
 mod message;
-mod pins;
+mod parts;
 #[cfg(test)]
 #[path = "../../tests/unit/home.rs"]
 mod tests;
-mod words;
+pub(crate) mod words;
 
-use std::{collections::HashMap, rc::Rc, sync::Arc, time::SystemTime};
+use std::{
+    collections::HashMap,
+    rc::Rc,
+    sync::Arc,
+    time::{Duration, SystemTime},
+};
 
 use backend_core::{
     home::{Never, Reason},
     items::{ItemKind, ItemPath},
     logs::{Job, events},
 };
-use backend_engine::home::{Drive, DriveState, Home, HomeEvent, Page, Pin, SuggestedItem};
-use gpui::{Context, Image, SharedString, Task, Window};
+use backend_engine::home::{Drive, DriveKind, DriveState, Home, HomeEvent, Page, SuggestedItem};
+use gpui::{Context, Entity, Image, SharedString, Task, Window, prelude::*};
 
 use crate::{
     app::{Backend, Run},
+    preview::Cover,
     ui::icons,
 };
 
-/// As many as the design has room for. The engine sends more, to fill gaps after hiding one.
-const MOST_FILES: usize = 7;
-const MOST_FOLDERS: usize = 6;
-const MOST_APPS: usize = 6;
+/// The first files and the first folder are large, on top of the page.
+const CARD_FILES: usize = 2;
+const CARDS: usize = 3;
+const APPS: usize = 4;
 /// Pixels of an app icon. Twice what is drawn, for sharp screens.
-const APP_ICON: u32 = 68;
+const APP_ICON: u32 = 80;
+/// How round a card is.
+const CARD_CORNERS: f32 = 14.;
+/// A page that is there sooner shows no placeholders, so nothing flashes.
+const SLOW: Duration = Duration::from_millis(100);
 
 /// The Home page.
 pub struct HomeView {
@@ -43,12 +53,21 @@ pub struct HomeView {
     apps: Vec<Rc<AppCard>>,
     /// By app id. Kept, so a new page shows them at once.
     icons: HashMap<String, Arc<Image>>,
-    pins: Vec<Rc<Pin>>,
+    /// The large ones, each with a look inside.
+    cards: Vec<(Rc<Item>, Entity<Cover>)>,
+    /// The other files and folders, the last used first.
+    recent: Vec<Rc<Item>>,
+    /// What the cards and the list were made for.
+    parts: Parts,
+    pins: Vec<ItemPath>,
+    /// Only read while there is nothing else to show.
     drives: Vec<DriveRow>,
-    /// Rules the user made, for "Why these files?".
+    /// Rules the user made, to take them back.
     hidden: Rc<[(Never, SharedString)]>,
     /// All answers came in once, so an empty page is really empty.
     is_complete: bool,
+    /// Nothing is there yet, and it takes a while.
+    is_slow: bool,
     /// The saved pins and choices could not be read.
     is_unreadable: bool,
     message: Option<Message>,
@@ -58,7 +77,18 @@ pub struct HomeView {
     page_task: Task<()>,
     icons_task: Task<()>,
     drives_task: Task<()>,
+    _slow: Task<()>,
     _pins_task: Task<()>,
+}
+
+/// The parts of the page that the user wants.
+#[derive(Clone, Copy, PartialEq, Eq)]
+struct Parts {
+    cards: bool,
+    apps: bool,
+    recent: bool,
+    /// Lines in the list.
+    most: usize,
 }
 
 /// A suggested file or folder, ready to draw.
@@ -69,7 +99,13 @@ struct Item {
     place: SharedString,
     reason: SharedString,
     detail: &'static str,
-    age: SharedString,
+    /// Below a card, such as "Photos, 18 min ago".
+    line: SharedString,
+    /// In the list: where it is, or why it is here when that says more.
+    about: SharedString,
+    /// Such as "16:24" or "Yesterday".
+    when: SharedString,
+    used: Option<SystemTime>,
 }
 
 struct AppCard {
@@ -85,6 +121,7 @@ struct DriveRow {
     drive: Drive,
     name: SharedString,
     space: SharedString,
+    is_usb: bool,
     /// From 0 to 1, when known.
     used: Option<f32>,
 }
@@ -107,23 +144,36 @@ impl HomeView {
                 }
             }
         });
+        let slow = cx.spawn(async move |this, cx| {
+            cx.background_executor().timer(SLOW).await;
+            // The window may be closed by now.
+            let _ = this.update(cx, |this, cx| {
+                this.is_slow = this.opening.is_some();
+                cx.notify();
+            });
+        });
         let mut this = Self {
             run,
+            parts: Parts::wanted(cx),
             engine,
             files: Vec::new(),
             folders: Vec::new(),
             apps: Vec::new(),
             icons: HashMap::new(),
+            cards: Vec::new(),
+            recent: Vec::new(),
             pins: Vec::new(),
             drives: Vec::new(),
             hidden: Rc::default(),
             is_complete: false,
+            is_slow: false,
             is_unreadable: false,
             message: None,
             opening: None,
             page_task: Task::ready(()),
             icons_task: Task::ready(()),
             drives_task: Task::ready(()),
+            _slow: slow,
             _pins_task: pins_task,
         };
         this.refresh(cx);
@@ -134,7 +184,6 @@ impl HomeView {
     pub fn refresh(&mut self, cx: &mut Context<Self>) {
         self.opening = Some(Job::start(events::HOME_OPEN));
         self.load_page(cx);
-        self.load_drives(cx);
     }
 
     /// What is on screen stays until the new page is there, so nothing blinks.
@@ -159,26 +208,31 @@ impl HomeView {
                 self.end_opening(Err(code));
                 self.is_unreadable = true;
                 // Without the rules we cannot know what the user hid.
-                self.show_suggestions(Page::default());
+                self.show_suggestions(Page::default(), cx);
                 self.is_complete = false;
                 return cx.notify();
             }
         };
         self.is_unreadable = false;
-        self.show_suggestions(page);
+        self.show_suggestions(page, cx);
         self.load_icons(cx);
+        if self.is_first_day() {
+            self.load_drives(cx);
+        } else {
+            (self.drives, self.drives_task) = (Vec::new(), Task::ready(()));
+        }
         self.read_rules();
         self.end_opening(Ok(self.files.len() + self.folders.len() + self.apps.len()));
         cx.notify();
     }
 
-    fn show_suggestions(&mut self, page: Page) {
-        let now = SystemTime::now();
-        let items = |list: Vec<SuggestedItem>, kind, most| {
-            list.into_iter().take(most).map(|item| Rc::new(Item::new(item, kind, now))).collect()
+    fn show_suggestions(&mut self, page: Page, cx: &mut Context<Self>) {
+        let (now, offset) = (SystemTime::now(), Backend::engine(cx).files.clock_offset());
+        let items = |list: Vec<SuggestedItem>, kind| {
+            list.into_iter().map(|item| Rc::new(Item::new(item, kind, now, offset))).collect()
         };
-        self.files = items(page.files, ItemKind::File, MOST_FILES);
-        self.folders = items(page.folders, ItemKind::Folder, MOST_FOLDERS);
+        self.files = items(page.files, ItemKind::File);
+        self.folders = items(page.folders, ItemKind::Folder);
         let app = |app: backend_engine::home::SuggestedApp| {
             Rc::new(AppCard {
                 letter: app
@@ -194,9 +248,45 @@ impl HomeView {
                 detail: words::detail(&app.reason, true),
             })
         };
-        self.apps = page.apps.into_iter().take(MOST_APPS).map(app).collect();
+        self.apps = page.apps.into_iter().take(APPS).map(app).collect();
         // Once sure, the hint of the first day stays while the page is ranked again.
         self.is_complete |= page.is_complete;
+        self.arrange(cx);
+    }
+
+    /// Nothing was used yet, and that is sure.
+    fn is_first_day(&self) -> bool {
+        self.is_complete && !self.is_unreadable && self.files.is_empty() && self.folders.is_empty()
+    }
+
+    /// Deals the files and folders out to the cards and the list. What is switched off leaves its place to the other.
+    fn arrange(&mut self, cx: &mut Context<Self>) {
+        self.parts = Parts::wanted(cx);
+        let mut chosen: Vec<Rc<Item>> = Vec::new();
+        if self.parts.cards {
+            chosen.extend(self.files.iter().take(CARD_FILES).cloned());
+            chosen.extend(self.folders.iter().take(CARDS - chosen.len()).cloned());
+            chosen.extend(self.files.iter().skip(CARD_FILES).take(CARDS - chosen.len()).cloned());
+        }
+        let mut old = std::mem::take(&mut self.cards);
+        let is_chosen = |item: &&Rc<Item>| !chosen.iter().any(|card| Rc::ptr_eq(card, item));
+        self.recent = match self.parts.recent {
+            true => self.files.iter().chain(&self.folders).filter(is_chosen).cloned().collect(),
+            false => Vec::new(),
+        };
+        // Those without a time come last, in the order of the engine.
+        self.recent.sort_by_key(|item| std::cmp::Reverse(item.used));
+        self.recent.truncate(self.parts.most);
+        self.cards = chosen
+            .into_iter()
+            .map(|item| {
+                // The same item keeps its picture, so nothing blinks.
+                let kept = old.iter().position(|(card, _)| card.path == item.path).map(|at| old.swap_remove(at).1);
+                let cover = kept.unwrap_or_else(|| cx.new(|cx| Cover::new(CARD_CORNERS, cx)));
+                cover.update(cx, |cover, cx| cover.show(&item.path, item.kind, item.used, cx));
+                (item, cover)
+            })
+            .collect();
     }
 
     fn load_icons(&mut self, cx: &mut Context<Self>) {
@@ -252,7 +342,8 @@ impl HomeView {
             }
             _ => None,
         };
-        let row = DriveRow { drive, name, space, used };
+        let is_usb = drive.kind == DriveKind::Removable;
+        let row = DriveRow { drive, name, space, is_usb, used };
         match place {
             Ok(place) => self.drives[place] = row,
             Err(place) => self.drives.insert(place, row),
@@ -269,16 +360,34 @@ impl HomeView {
     }
 }
 
+impl Parts {
+    fn wanted(cx: &gpui::App) -> Self {
+        Backend::engine(cx).settings.read(|now| Self {
+            cards: now.home_continue,
+            apps: now.home_apps,
+            recent: now.home_recent,
+            most: usize::from(now.recent_files.clamp(4, 20)),
+        })
+    }
+}
+
 impl Item {
-    fn new(item: SuggestedItem, kind: ItemKind, now: SystemTime) -> Self {
+    fn new(item: SuggestedItem, kind: ItemKind, now: SystemTime, offset: i64) -> Self {
         // A folder is often here for the files in it. Then its own last use would tell another story.
         let used = item.used.filter(|_| !matches!(item.reason, Reason::FilesUsedInside(_)));
+        let reason = words::reason(&item.reason, false);
+        // The time says already when it was used.
+        let is_plain = used.is_some() && matches!(item.reason, Reason::Edited(_) | Reason::Opened(_));
+        let folder = item.path.parent().map(words::name).unwrap_or_default();
         Self {
+            line: words::line(&folder, &reason, used, now, offset),
+            about: if is_plain { folder } else { reason.clone() },
+            when: words::when(used, now, offset),
+            used,
             name: words::name(&item.path),
             place: words::place(&item.path),
-            reason: words::reason(&item.reason, false),
+            reason,
             detail: words::detail(&item.reason, false),
-            age: words::age(used, now, &item.reason),
             path: item.path,
             kind,
         }
