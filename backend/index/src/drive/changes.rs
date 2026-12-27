@@ -54,11 +54,12 @@ impl Worker<'_> {
             }
         }
         self.look_at_written(&mut folders, written);
+        let mut done = HashSet::new();
         for (folder, everything) in folders {
             if self.drive.is_stopping() {
                 return;
             }
-            self.refresh_nearest(&folder, everything);
+            self.refresh_nearest(&folder, everything, &mut done);
         }
     }
 
@@ -95,14 +96,21 @@ impl Worker<'_> {
 
     /// Refreshes `folder`, or the closest folder above it that is in the index and on the disk.
     /// A closed folder is left alone: its parent tells whether it is still closed.
-    fn refresh_nearest(&self, folder: &Path, everything: bool) {
+    ///
+    /// Of thousands of deleted folders, all may lead to the same one above. `done` has those that were
+    /// refreshed a moment ago. What vanished after that is reported again.
+    fn refresh_nearest(&self, folder: &Path, everything: bool, done: &mut HashSet<PathBuf>) {
         for path in folder.ancestors() {
+            if path != folder && done.contains(path) {
+                return;
+            }
             let names = read(&self.drive.names);
             let id = names.find(path).filter(|id| names.flags[*id as usize] & CLOSED == 0);
             drop(names);
             if let Some(id) = id
                 && self.refresh(id, self.drive.root.join(path), everything && path == folder) != Err(ListError::Missing)
             {
+                done.insert(path.into());
                 return;
             }
         }
