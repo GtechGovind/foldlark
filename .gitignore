@@ -2,3 +2,6 @@ target
 
 # Editors
 .idea/
+
+# Our own planning notes stay on the PC of the owner
+.context/

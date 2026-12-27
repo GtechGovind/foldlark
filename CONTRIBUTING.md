@@ -1,13 +1,24 @@
-# Help to build it
+# Contributing to Foldlark
 
-Thank you. A clear bug report helps as much as code. Please read [how we treat each other](CODE_OF_CONDUCT.md) first.
+Thank you for helping. A clear bug report is worth as much as code. Please read the
+[code of conduct](CODE_OF_CONDUCT.md) first.
 
-## Build and start it
+## Ways to help
+
+- **Report a bug** with the [bug form](https://github.com/GtechGovind/foldlark/issues/new/choose). Say what you did,
+  what you expected and what happened, with the version of the app and of Windows.
+- **Propose an idea** with the idea form. For anything larger than a small fix, open an issue before you write
+  code, so that no work is lost.
+- **Report a security problem privately.** See [SECURITY.md](SECURITY.md). Do not open an issue for it.
+- **Send a pull request.** The rest of this page says how.
+
+## Build and run
 
 You need Windows 10 or 11, Git, and:
 
-1. [Rust](https://rustup.rs) in the MSVC version, which is the usual one on Windows. The right version comes by itself.
-2. The [Build Tools for Visual Studio](https://visualstudio.microsoft.com/visual-cpp-build-tools/) with
+1. [Rust](https://rustup.rs) with the MSVC toolchain, which is the default on Windows. `rust-toolchain.toml` selects
+   the exact version by itself.
+2. The [Build Tools for Visual Studio](https://visualstudio.microsoft.com/visual-cpp-build-tools/) with the workload
    "Desktop development with C++".
 
 ```text
@@ -16,13 +27,46 @@ cd foldlark
 cargo run -p frontend
 ```
 
-The first build takes some minutes. To keep your own settings and your running copy out of it, give the test copy
-another folder for its data:
+The first build takes some minutes. A release build is `cargo build --release -p frontend` and makes
+`target\release\foldlark.exe`.
+
+A copy that you start this way uses the same data folder as an installed one, and hands over to a copy that is
+already running. To keep your own settings and your running copy out of it, give the test copy its own folder:
 
 ```text
 $env:FOLDLARK_DATA = "$env:TEMP\foldlark-data"
 cargo run -p frontend
 ```
+
+The installer is only needed for a release. It is described in [installer/README.md](installer/README.md).
+
+## Find your way
+
+| Read | For |
+|---|---|
+| [docs/architecture.md](docs/architecture.md) | The parts, which part may use which, and how the main jobs work |
+| [docs/code-guide.md](docs/code-guide.md) | How code is written here, and the limits for speed |
+| [docs/plugins.md](docs/plugins.md) | Writing a plugin |
+| [docs/user-guide.md](docs/user-guide.md) | What the app does, screen by screen |
+| [docs/privacy.md](docs/privacy.md) | What the app stores |
+
+Every folder has a `README.md` or a comment at the top of its `mod.rs` that says what it does.
+
+## The rules in short
+
+- **Never lose a file.** Every change to files can be undone, or asks first. All changes go through
+  `backend/engine/src/operations`.
+- **Never freeze the window.** The frontend asks `backend/engine` and gets the answer later. It never touches the
+  disk.
+- **Simple and small.** One file, one job. Plain names. Nothing for later. A new library needs a very good reason.
+- **Nothing runs when nothing happens.** No timer and no drawing while the app is idle.
+- **Private stays private.** No names, paths or search words in the logs. Nothing is sent anywhere.
+- **For everybody.** Each control has a name for screen readers, a visible focus and a key.
+- **Tests are in `tests/unit`,** in the same folders as the code, never between the code.
+- **Text for the user is in `assets/languages`,** never in the code.
+- **No code under GPL or AGPL.** Do not copy from it, and do not read it to write a part of this project.
+
+[docs/code-guide.md](docs/code-guide.md) has the full text and the reasons.
 
 ## Before a pull request
 
@@ -32,37 +76,41 @@ cargo clippy --workspace --all-targets -- -D warnings
 cargo test --workspace
 ```
 
-GitHub runs the same and also checks the licences of all libraries. The tests work in their own folders and do not
-touch your files.
+GitHub runs the same three checks, and `cargo deny` checks the licences of all libraries. All must pass.
 
-For a bug, send a fix with a test that failed before. For anything larger, open an issue first, so that no work is
-lost. Keep a pull request to one thing, and say in it what you did not check. The owner merges.
+The tests work in temporary folders and under registry keys of their own. They do not touch your files or settings.
+Speed limits are checked only in a release build. If you changed sorting, filtering, drawing of the file list or
+search, also run the commands in [docs/code-guide.md](docs/code-guide.md#budgets).
 
-## The rules in short
+## What a pull request needs
 
-The whole text is in [.context](.context/README.md), about 20 minutes to read. The most important ones:
+- **One thing.** A fix, or one feature. Unrelated clean-ups go in their own pull request.
+- **A test.** For a bug, a test that failed before the fix. For a feature, tests of what it promises.
+- **The template filled in:** what changed, which checks passed, the speed before and after if you touched a part
+  with a limit, the size of the release program before and after, and screenshots in light and dark if it can be
+  seen.
+- **What you did not check.** Say so plainly. It saves the reviewer time and is never held against you.
+- **Updated documents.** A new setting, shortcut or stored file belongs in the user guide or the privacy page, and a
+  change that users notice belongs in [CHANGELOG.md](CHANGELOG.md).
 
-- **Never lose a file.** Every change to files can be undone, or asks first.
-- **Never freeze the window.** The frontend asks `backend/engine` and gets the answer later. It never touches the disk.
-- **Simple and small.** One file, one job. Plain names. Nothing for later. A new library needs a very good reason.
-- **Nothing runs when nothing happens.** No timer and no drawing while the app is idle.
-- **Private stays private.** No names, paths or search words in the logs.
-- **For everybody.** Each control has a name for screen readers, a visible focus and a key.
-- **Tests are in `tests/unit`**, in the same folders as the code.
-- Do not copy from, or open, code under GPL or AGPL.
+A maintainer reviews and merges. Commit messages say in one plain line what changed.
 
-[structure.md](.context/structure.md) says where everything goes, and [design.md](.context/design.md) how it looks and
-speaks.
+## Texts and translations
+
+All text the user reads is in `assets/languages`, one file for each part of the screen, such as
+`en-settings.json`. Write short, plain sentences without technical words, and say what the user can do next. Only
+English is in the app today. A test fails when the code uses a key that has no text.
 
 ## Good first tasks
 
-- Try the app with a screen reader, in high contrast, on Windows 10 or on a small screen, and write down what is wrong.
-- Run [the speed comparison](tools/bench/README.md) on your PC and share the result.
+- Try the app with a screen reader, in high contrast, on Windows 10 or on a small screen, and write down what is
+  wrong.
+- Run [the speed comparison](tools/bench/README.md) on your PC and share the whole report.
 - Add a test with file names in your language, or with names that broke another program.
-- Find a text that is hard to understand in [assets/languages](assets/languages) and make it simpler.
+- Find a text in `assets/languages` that is hard to understand, and make it simpler.
 - Pick an issue with the label "good first issue".
 
-## Your work stays yours
+## Licence
 
-You keep the rights to what you write. By sending it, you agree that it is under the [Apache 2.0 licence](LICENSE),
-like the rest.
+You keep the rights to what you write. By sending it, you agree that it is under the
+[Apache 2.0 licence](LICENSE), like the rest of the project.

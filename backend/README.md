@@ -2,4 +2,4 @@
 
 Everything behind the window. The frontend enters only through `engine`.
 
-See [structure.md](../.context/structure.md) and [code-guide.md](../.context/code-guide.md).
+See [architecture.md](../docs/architecture.md) and [code-guide.md](../docs/code-guide.md).
