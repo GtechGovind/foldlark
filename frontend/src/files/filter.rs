@@ -53,6 +53,14 @@ impl FolderView {
         cx.notify();
     }
 
+    /// Opens the bar with the letters that were typed in the list. The next ones go there by themselves.
+    pub(super) fn type_to_filter(&mut self, letters: &str, window: &mut Window, cx: &mut Context<Self>) {
+        self.open_filter(window, cx);
+        let Some(bar) = &self.filter else { return };
+        // The old text is selected, so this takes its place.
+        bar.input.update(cx, |input, cx| input.replace(letters.to_owned(), window, cx));
+    }
+
     pub(super) fn close_filter(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         self.filter = None;
         self.focus(window, cx);

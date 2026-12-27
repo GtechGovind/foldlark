@@ -1,10 +1,10 @@
 //! The settings of the file list, changed in the settings or in the list itself.
 
-use backend_core::{actions::ActionId, items::SortBy};
+use backend_core::{actions::ActionId, items::SortBy, settings::Typing};
 use backend_engine::files::FolderEvent;
 use gpui::{Modifiers, MouseButton, TestAppContext};
 
-use super::tests::{Test, item, many, named, rows};
+use super::tests::{Test, TestFolder, item, many, named, names, rows};
 use super::*;
 
 impl Test<'_> {
@@ -35,11 +35,13 @@ fn an_open_folder_follows_the_settings(cx: &mut TestAppContext) {
         settings.sort_descending = true;
         settings.group_by_date = true;
         settings.row_height = 52;
+        settings.folders_first = false;
         settings.one_click = true;
     });
     test.view.read_with(test.cx, |view, _| {
         assert!(view.look.show.hidden && view.look.show.system && view.look.is_grouped);
         assert_eq!((view.look.order.by, view.look.order.descending), (SortBy::Size, true));
+        assert!(!view.look.order.folders_first);
         assert_eq!((view.line_height(), view.chosen.endings, view.chosen.one_click), (52., false, true));
     });
     test.change(|settings| {
@@ -122,4 +124,23 @@ fn cut_files_are_known_until_they_are_pasted(cx: &mut TestAppContext) {
     assert!(test.cx.update(|_, cx| cut::has_cut(cx) && cut::is_cut(&files[0], cx)));
     test.cx.update(|_, cx| set_cut(Vec::new(), cx));
     assert!(!test.cx.update(|_, cx| cut::has_cut(cx)));
+}
+
+#[gpui::test]
+fn letters_go_into_the_filter_when_that_is_chosen(cx: &mut TestAppContext) {
+    let folder = TestFolder::new(&["apple.txt", "bean.txt", "beet.txt"]);
+    let mut test = Test::at(Place::Folder(folder.0.clone()), cx);
+    test.until("rows", |view| view.state == State::Ready);
+    test.cx.simulate_keystrokes("b");
+    assert_eq!(test.selected(), ["bean.txt"]);
+    test.change(|settings| settings.typing = Typing::Filter);
+    test.cx.simulate_input("bee");
+    test.until("fewer rows", |view| names(view) == ["beet.txt"]);
+    assert_eq!(test.view.read_with(test.cx, |view, _| view.look.filter.clone()), "bee");
+    // Typing in the list again starts a new filter.
+    test.cx.simulate_keystrokes("enter");
+    test.cx.simulate_input("app");
+    test.until("other rows", |view| names(view) == ["apple.txt"]);
+    test.cx.simulate_keystrokes("escape");
+    test.until("all rows", |view| view.rows.visible.len() == 3);
 }

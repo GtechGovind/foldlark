@@ -1,0 +1,144 @@
+//! The page "Files and folders": what a folder shows, and how.
+
+use backend_core::{items::SortBy, settings::Settings};
+
+use super::options::{Control::*, Group, Page, Pick, Range, Setting, Words};
+
+fn is_sorted(now: &Settings, by: SortBy, descending: bool) -> bool {
+    now.sort_by == by && now.sort_descending == descending
+}
+
+pub const PAGE: Page = Page {
+    title: "settings.files",
+    icon: "folder",
+    columns: [
+        &[
+            Group {
+                title: "settings.show",
+                rows: &[
+                    Setting {
+                        label: "settings.show_hidden",
+                        control: Switch(|now| now.show_hidden, |new, is_on| new.show_hidden = is_on),
+                    },
+                    Setting {
+                        label: "settings.show_endings",
+                        control: Switch(|now| now.show_endings, |new, is_on| new.show_endings = is_on),
+                    },
+                    Setting {
+                        label: "settings.show_protected",
+                        control: Switch(|now| now.show_protected, |new, is_on| new.show_protected = is_on),
+                    },
+                ],
+            },
+            Group {
+                title: "settings.order",
+                rows: &[
+                    Setting {
+                        label: "settings.sort",
+                        control: List(&[
+                            Pick {
+                                label: "settings.sort.name",
+                                is_chosen: |now| is_sorted(now, SortBy::Name, false),
+                                choose: |new| (new.sort_by, new.sort_descending) = (SortBy::Name, false),
+                            },
+                            Pick {
+                                label: "settings.sort.name_back",
+                                is_chosen: |now| is_sorted(now, SortBy::Name, true),
+                                choose: |new| (new.sort_by, new.sort_descending) = (SortBy::Name, true),
+                            },
+                            Pick {
+                                label: "settings.sort.newest",
+                                is_chosen: |now| is_sorted(now, SortBy::Date, true),
+                                choose: |new| (new.sort_by, new.sort_descending) = (SortBy::Date, true),
+                            },
+                            Pick {
+                                label: "settings.sort.oldest",
+                                is_chosen: |now| is_sorted(now, SortBy::Date, false),
+                                choose: |new| (new.sort_by, new.sort_descending) = (SortBy::Date, false),
+                            },
+                            Pick {
+                                label: "settings.sort.type",
+                                is_chosen: |now| is_sorted(now, SortBy::Type, false),
+                                choose: |new| (new.sort_by, new.sort_descending) = (SortBy::Type, false),
+                            },
+                            Pick {
+                                label: "settings.sort.type_back",
+                                is_chosen: |now| is_sorted(now, SortBy::Type, true),
+                                choose: |new| (new.sort_by, new.sort_descending) = (SortBy::Type, true),
+                            },
+                            Pick {
+                                label: "settings.sort.largest",
+                                is_chosen: |now| is_sorted(now, SortBy::Size, true),
+                                choose: |new| (new.sort_by, new.sort_descending) = (SortBy::Size, true),
+                            },
+                            Pick {
+                                label: "settings.sort.smallest",
+                                is_chosen: |now| is_sorted(now, SortBy::Size, false),
+                                choose: |new| (new.sort_by, new.sort_descending) = (SortBy::Size, false),
+                            },
+                        ]),
+                    },
+                    Setting {
+                        label: "settings.group",
+                        control: List(&[
+                            Pick {
+                                label: "settings.group_none",
+                                is_chosen: |now| !now.group_by_date,
+                                choose: |new| new.group_by_date = false,
+                            },
+                            Pick {
+                                label: "settings.group_date",
+                                is_chosen: |now| now.group_by_date,
+                                choose: |new| new.group_by_date = true,
+                            },
+                        ]),
+                    },
+                    Setting {
+                        label: "settings.folders_first",
+                        control: Switch(|now| now.folders_first, |new, is_on| new.folders_first = is_on),
+                    },
+                ],
+            },
+        ],
+        &[Group {
+            title: "settings.layout",
+            rows: &[
+                Setting {
+                    label: "settings.open_as",
+                    control: Choice(&[
+                        Pick {
+                            label: "settings.as_list",
+                            is_chosen: |now| !now.open_as_icons,
+                            choose: |new| new.open_as_icons = false,
+                        },
+                        Pick {
+                            label: "settings.as_icons",
+                            is_chosen: |now| now.open_as_icons,
+                            choose: |new| new.open_as_icons = true,
+                        },
+                    ]),
+                },
+                Setting {
+                    label: "settings.icon_size",
+                    control: Slider(Range {
+                        least: 64,
+                        most: 192,
+                        step: 8,
+                        is_doubling: false,
+                        read: |now| now.icon_size,
+                        write: |new, value| new.icon_size = value,
+                        words: Words::Pixels,
+                    }),
+                },
+                Setting {
+                    label: "settings.details",
+                    control: Switch(|now| now.show_details, |new, is_on| new.show_details = is_on),
+                },
+                Setting {
+                    label: "settings.free_space",
+                    control: Switch(|now| now.show_free_space, |new, is_on| new.show_free_space = is_on),
+                },
+            ],
+        }],
+    ],
+};

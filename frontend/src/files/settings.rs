@@ -5,7 +5,7 @@ use std::time::Duration;
 use backend_core::{
     actions::ActionId,
     items::{Show, SortBy, SortOrder},
-    settings::Settings,
+    settings::{Settings, Typing},
 };
 use backend_engine::files::Look;
 use gpui::Context;
@@ -25,18 +25,28 @@ pub struct Chosen {
     pub endings: bool,
     pub thumbnails: bool,
     pub one_click: bool,
+    pub typing: Typing,
 }
 
 impl Chosen {
     pub fn read(settings: &Settings) -> Self {
-        Self { endings: settings.show_endings, thumbnails: settings.thumbnails, one_click: settings.one_click }
+        Self {
+            endings: settings.show_endings,
+            thumbnails: settings.thumbnails,
+            one_click: settings.one_click,
+            typing: settings.typing,
+        }
     }
 }
 
 /// The look a folder opens with.
 pub fn look_of(settings: &Settings) -> Look {
     Look {
-        order: SortOrder { by: settings.sort_by, descending: settings.sort_descending },
+        order: SortOrder {
+            by: settings.sort_by,
+            descending: settings.sort_descending,
+            folders_first: settings.folders_first,
+        },
         is_grouped: settings.group_by_date,
         show: Show { hidden: settings.show_hidden, system: settings.show_protected },
         filter: String::new(),
@@ -78,7 +88,7 @@ impl FolderView {
         let order = &mut self.look.order;
         order.descending = if order.by == by { !order.descending } else { matches!(by, SortBy::Date | SortBy::Size) };
         order.by = by;
-        let SortOrder { by, descending } = *order;
+        let SortOrder { by, descending, .. } = *order;
         change_settings(move |settings| (settings.sort_by, settings.sort_descending) = (by, descending), cx);
         self.look_again(cx);
     }

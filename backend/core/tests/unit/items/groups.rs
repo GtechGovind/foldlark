@@ -57,7 +57,7 @@ fn groups_keep_folders_first_and_the_chosen_order_inside() {
     assert_eq!(names, ["new folder", "a", "b", "c", "old folder", "no date"]);
     let found: Vec<_> = found.iter().map(|group| (group.age, group.items)).collect();
     assert_eq!(found, [(Age::Today, 3), (Age::Yesterday, 1), (Age::Year(2025), 1), (Age::Unknown, 1)]);
-    let (names, _) = show(SortOrder { by: SortBy::Date, descending: false });
+    let (names, _) = show(SortOrder { by: SortBy::Date, ..SortOrder::default() });
     assert_eq!(names[0], "no date");
     assert_eq!(names[5], "b");
 }

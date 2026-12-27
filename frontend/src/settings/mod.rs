@@ -1,25 +1,209 @@
 //! The Settings page and the list of shortcuts. A change shows at once and is saved behind it.
 
+mod controls;
+mod draw;
+mod explore;
+mod files;
 mod help;
+mod home;
+mod index;
+mod keys;
+mod look;
+mod never;
+mod options;
+mod preview;
+mod sample;
+mod search;
+mod stand_in;
+mod takeover;
+mod windows;
+mod work;
+
+use std::collections::HashMap;
+
+use backend_core::settings::Settings;
+use gpui::{AppContext, Context, Entity, Subscription, Window};
+use gpui_component::{
+    input::{InputEvent, InputState},
+    slider::{SliderEvent, SliderState, SliderValue, ValueMapping},
+};
+
+use self::{
+    index::IndexPage,
+    never::NeverList,
+    options::{Control, Page, Range},
+    stand_in::{IndexControl, TryOut},
+    takeover::MainApp,
+};
+use crate::{
+    app::{self, Backend, Run},
+    ui::{motion, text::t, theme},
+};
 
 pub use help::show_help;
 
-use gpui::{Context, IntoElement, Render, Styled, Window, div};
-
-use crate::app::Run;
+/// In the order of the list at the left.
+static PAGES: [&Page; 8] =
+    [&look::PAGE, &files::PAGE, &home::PAGE, &search::PAGE, &work::PAGE, &keys::PAGE, &preview::PAGE, &windows::PAGE];
 
 pub struct SettingsView {
-    _run: Run,
+    run: Run,
+    /// The number of the page in [`PAGES`].
+    page: usize,
+    /// What the user looks for, in small letters. Empty shows the page.
+    wanted: String,
+    find: Entity<InputState>,
+    /// What the page shows. While a slider moves this is ahead of the saved settings.
+    now: Settings,
+    /// The saved settings as we saw them last.
+    saved: Settings,
+    /// By the label of their setting.
+    sliders: HashMap<&'static str, (Entity<SliderState>, &'static Range)>,
+    index: IndexPage,
+    never: NeverList,
+    main_app: MainApp,
+    /// The user pressed "Reset" and is asked once more.
+    asks_reset: bool,
+    room: draw::Room,
+    _subscriptions: Vec<Subscription>,
 }
 
 impl SettingsView {
-    pub fn new(run: Run, _: &mut Window, _: &mut Context<Self>) -> Self {
-        Self { _run: run }
+    pub fn new(run: Run, window: &mut Window, cx: &mut Context<Self>) -> Self {
+        let now = Backend::engine(cx).settings.read(Settings::clone);
+        let find = cx.new(|cx| InputState::new(window, cx).placeholder(t("settings.find")));
+        let mut subscriptions = vec![
+            cx.subscribe_in(&find, window, |view, input, event: &InputEvent, _, cx| {
+                if matches!(event, InputEvent::Change) {
+                    view.wanted = input.read(cx).value().trim().to_lowercase();
+                    cx.notify();
+                }
+            }),
+            // Set again after every change of the settings, also one by hand in the file.
+            cx.observe_global_in::<theme::Sizes>(window, Self::follow_saved),
+        ];
+        let mut sliders = HashMap::new();
+        for setting in PAGES.iter().flat_map(|page| page.columns).flatten().flat_map(|group| group.rows) {
+            let Control::Slider(range) = &setting.control else { continue };
+            let slider = cx.new(|_| range.slider((range.read)(&now)));
+            subscriptions.push(cx.subscribe(&slider, |view, _, event: &SliderEvent, cx| view.slide(range, event, cx)));
+            sliders.insert(setting.label, (slider, range));
+        }
+        Self {
+            run,
+            page: 0,
+            wanted: String::new(),
+            find,
+            saved: now.clone(),
+            now,
+            sliders,
+            index: IndexPage::default(),
+            never: NeverList::default(),
+            main_app: MainApp::default(),
+            asks_reset: false,
+            room: draw::Room::of(window.viewport_size().width),
+            _subscriptions: subscriptions,
+        }
+    }
+
+    /// Opens a page and asks for what only this page shows.
+    fn go(&mut self, page: usize, window: &mut Window, cx: &mut Context<Self>) {
+        self.page = page;
+        self.asks_reset = false;
+        if !self.wanted.is_empty() {
+            self.wanted.clear();
+            self.find.update(cx, |find, cx| find.set_value("", window, cx));
+        }
+        self.load_parts(cx);
+        cx.notify();
+    }
+
+    fn load_parts(&mut self, cx: &mut Context<Self>) {
+        match PAGES[self.page].title {
+            "settings.home" => self.read_never(cx),
+            "settings.search" => self.open_index(cx),
+            "settings.windows" => self.read_main_app(cx),
+            _ => {}
+        }
+    }
+
+    /// Shows a change now and saves it behind the window's back.
+    fn change(&mut self, change: impl Fn(&mut Settings) + Send + 'static, cx: &mut Context<Self>) {
+        let started = self.now.start_with_windows;
+        change(&mut self.now);
+        self.show_look(cx);
+        app::change_settings(change, cx);
+        if self.now.start_with_windows != started {
+            self.start_with_windows(self.now.start_with_windows, cx);
+        }
+    }
+
+    /// While the slider moves, only what is on the screen changes. The file is written once, at the end.
+    fn slide(&mut self, range: &'static Range, event: &SliderEvent, cx: &mut Context<Self>) {
+        let value = |value: &SliderValue| value.end().round() as u16;
+        match event {
+            SliderEvent::Change(to) => {
+                let to = value(to);
+                (range.write)(&mut self.now, to);
+                Backend::engine(cx).settings.try_out(|settings| (range.write)(settings, to));
+                self.show_look(cx);
+            }
+            SliderEvent::Release(to) => {
+                let to = value(to);
+                self.change(move |settings| (range.write)(settings, to), cx);
+            }
+        }
+    }
+
+    fn show_look(&self, cx: &mut Context<Self>) {
+        motion::set(&self.now, cx);
+        theme::apply(&self.now, cx);
+        cx.notify();
+    }
+
+    /// Takes over what was saved, here, in another window or by hand.
+    fn follow_saved(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        let settings = Backend::engine(cx).settings;
+        if settings.read(|settings| *settings == self.saved) {
+            return;
+        }
+        let new = settings.read(Settings::clone);
+        if (new.index, &new.index_skips) != (self.saved.index, &self.saved.index_skips) {
+            Backend::engine(cx).search.follow(&settings);
+            self.read_index(cx);
+        }
+        self.saved = new.clone();
+        self.now = new;
+        for (slider, range) in self.sliders.values() {
+            let value = f32::from((range.read)(&self.now));
+            if slider.read(cx).value().end() != value {
+                slider.update(cx, |slider, cx| slider.set_value(value, window, cx));
+            }
+        }
+        cx.notify();
+    }
+
+    fn reset(&mut self, cx: &mut Context<Self>) {
+        self.asks_reset = false;
+        self.change(
+            |settings| {
+                // Fields that this version does not know belong to another one.
+                let other = std::mem::take(&mut settings.other);
+                *settings = Settings { other, ..Settings::default() };
+            },
+            cx,
+        );
     }
 }
 
-impl Render for SettingsView {
-    fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
-        div().size_full()
+impl Range {
+    fn slider(&self, value: u16) -> SliderState {
+        let state = SliderState::new().min(self.least.into()).max(self.most.into()).step(self.step.into());
+        let state = if self.is_doubling { state.mapping(ValueMapping::Logarithmic) } else { state };
+        state.default_value(f32::from(value))
     }
 }
+
+#[cfg(test)]
+#[path = "../../tests/unit/settings.rs"]
+mod tests;

@@ -1,15 +1,19 @@
-//! The window: tabs, panes, address bar, sidebar and status bar. It owns the other
+//! The window: tabs, the sidebar and the stack of sheets with the open folder in front. It owns the other
 //! screens and carries out every `Command`.
 
 mod actions;
 mod address_bar;
 mod details;
+mod details_panel;
+mod gestures;
 mod going;
+mod head;
 mod opening;
 mod outside;
 mod pane;
+mod sheets;
 mod sidebar;
-mod status_bar;
+mod stack;
 mod tabs;
 #[cfg(test)]
 #[path = "../../tests/unit/window.rs"]
@@ -23,7 +27,6 @@ mod tests_places;
 #[cfg(test)]
 #[path = "../../tests/unit/window/start.rs"]
 mod tests_start;
-mod toolbar;
 mod words;
 
 use std::{collections::HashMap, rc::Rc};
@@ -37,8 +40,8 @@ use backend_core::{
 };
 use backend_engine::operations::Task;
 use gpui::{
-    AppContext, Context, Entity, FocusHandle, IntoElement, MouseButton, NavigationDirection, ParentElement, Render,
-    ScrollHandle, Styled, Subscription, Window, div, prelude::*, px,
+    AppContext, Context, Entity, FocusHandle, IntoElement, ParentElement, Point, Render, ScrollHandle, Styled,
+    Subscription, Window, canvas, div, prelude::*, px,
 };
 
 pub use opening::{open, open_from_outside, settings_changed, tell};
@@ -50,13 +53,17 @@ use crate::{
     preview::{Preview, PreviewEvent},
     search::Palette,
     transfers::{Ended, Transfers},
-    ui::theme::{self, colors},
+    ui::{
+        motion::Slide,
+        theme::{self, colors, sizes},
+    },
 };
 use address_bar::AddressBar;
+use gestures::Gesture;
 use going::{Going, Missing};
 use pane::Pane;
 use sidebar::Sidebar;
-use status_bar::FreeSpace;
+use stack::{Fan, Layout, TOP};
 
 pub struct MainWindow {
     /// The start-up job, until the first frame.
@@ -72,9 +79,13 @@ pub struct MainWindow {
     tab_strip: ScrollHandle,
     address: AddressBar,
     sidebar: Sidebar,
-    free: FreeSpace,
-    /// Transfers that ran when we last looked. When it falls to none, the free space changed.
-    transfers_running: usize,
+    /// The sheets behind the open one, slid apart.
+    fan: Fan,
+    /// How far two fingers have moved the open sheet to the side.
+    swiped: Slide,
+    gesture: Gesture,
+    /// How far the fingers have moved since they touched.
+    fingers: Point<f32>,
     preview: Entity<Preview>,
     /// What the preview shows, so that it starts again only for another file.
     previewed: Option<ItemPath>,
@@ -107,12 +118,14 @@ impl MainWindow {
             tab_strip: ScrollHandle::new(),
             address: AddressBar::new(window, cx),
             sidebar: Sidebar::new(window, cx),
-            free: FreeSpace::default(),
-            transfers_running: 0,
+            fan: Fan::default(),
+            swiped: Slide::default(),
+            gesture: Gesture::default(),
+            fingers: Point::default(),
             previewed: None,
             palette: cx.new(|cx| Palette::new(run.clone(), window, cx)),
             _subscriptions: vec![
-                cx.observe_in(&transfers, window, Self::transfers_changed),
+                cx.observe(&transfers, |_, _, cx| cx.notify()),
                 cx.subscribe(&preview, Self::preview_beside),
                 cx.subscribe_in(&transfers, window, Self::work_ended),
                 cx.observe_window_activation(window, |_, window, cx| {
@@ -121,7 +134,9 @@ impl MainWindow {
                     }
                 }),
                 cx.observe_window_bounds(window, |this, window, cx| {
-                    this.show_address_end();
+                    if !Layout::of(window).is_small {
+                        this.sidebar.popup = None;
+                    }
                     this.details_follow(window, cx);
                 }),
                 cx.observe_window_appearance(window, |_, _, cx| app::apply_look(cx)),
@@ -158,15 +173,6 @@ impl MainWindow {
     fn current(&self) -> Option<((TabId, Side), Place)> {
         let key = self.active_key()?;
         Some((key, self.place_of(key)?.clone()))
-    }
-
-    fn transfers_changed(&mut self, transfers: Entity<Transfers>, window: &mut Window, cx: &mut Context<Self>) {
-        let running = transfers.read(cx).running();
-        if running == 0 && self.transfers_running > 0 {
-            self.read_free_space(window, cx);
-        }
-        self.transfers_running = running;
-        cx.notify();
     }
 
     /// Shows the result of file work where the user is looking. It never takes them to another place.
@@ -251,52 +257,35 @@ impl Render for MainWindow {
                 app::after_first_frame(cx);
             });
         }
-        let colors = colors(cx);
-        let go = |action| {
-            cx.listener(move |this: &mut Self, _: &gpui::MouseDownEvent, window, cx| {
-                this.run_action(action, window, cx);
-            })
+        let layout = Layout::of(window);
+        let front = self.front(f32::from(layout.sheets.size.width), window, cx);
+        let stack = self.stack(&layout, front, window, cx);
+        let side = div().absolute().top(px(6.));
+        let side = if layout.is_small {
+            side.left(px(10.)).bottom(px(12.)).child(self.rail(cx))
+        } else {
+            side.left(px(12.)).bottom(px(14.)).child(self.sidebar(None, cx))
         };
-        use backend_core::actions::ActionId::{GoBack, GoForward};
+        let (this, colors) = (cx.entity(), colors(cx));
         div()
             .track_focus(&self.focus)
             .capture_key_down(cx.listener(Self::on_key_first))
             .on_key_down(cx.listener(Self::on_key))
-            .capture_any_mouse_down(cx.listener(|this, _, _, _| this.dragged = None))
-            .on_mouse_down(MouseButton::Navigate(NavigationDirection::Back), go(GoBack))
-            .on_mouse_down(MouseButton::Navigate(NavigationDirection::Forward), go(GoForward))
             .relative()
             .size_full()
-            .flex()
-            .flex_col()
+            .bg(colors.frame)
             .text_color(colors.text)
-            .text_size(px(14.))
+            .text_size(px(sizes(cx).text))
             .font_family(theme::FONT)
-            .child(self.title_bar(window, cx))
-            .child(self.address_bar(cx))
-            .child(
-                div()
-                    .flex_1()
-                    .min_h_0()
-                    .flex()
-                    .child(self.sidebar(cx))
-                    .child(
-                        div()
-                            .flex_1()
-                            .min_w_0()
-                            .flex()
-                            .flex_col()
-                            .bg(colors.background)
-                            .children(self.toolbar(cx))
-                            .child(self.panes(cx)),
-                    )
-                    .children(self.details_panel(window, cx)),
-            )
+            // The first of all, so that it sees every scroll before the lists do.
+            .child(canvas(|_, _, _| {}, move |_, (), window, _| Self::watch_mouse(this, window)).absolute())
+            .child(self.title_bar(&layout, window, cx))
+            // Below the title bar, so that popups of the stack do not lie under it.
+            .child(div().absolute().top(px(TOP)).left_0().right_0().bottom_0().child(side).child(stack))
             .child(self.transfers.clone())
-            .child(self.status_bar(cx))
             .child(self.preview.clone())
             .child(self.palette.clone())
-            .children(self.address.menu())
+            .children(self.address.places.as_ref().and_then(|places| places.element()))
             .child(menus::layer(window, cx))
     }
 }

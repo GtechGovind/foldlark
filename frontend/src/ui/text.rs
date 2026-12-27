@@ -53,7 +53,7 @@ pub fn size(bytes: u64) -> String {
         value /= 1024.;
         unit += 1;
     }
-    let digits = usize::from(value < 99.95);
+    let digits = usize::from(value < 9.95);
     t_with(UNITS[unit], format_args!("{value:.digits$}"))
 }
 

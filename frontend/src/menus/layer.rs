@@ -1,53 +1,37 @@
 //! Where the menu lives in the window: opens it, fills in what comes later, and closes it.
 
-use std::{collections::HashMap, io, time::Duration};
+use std::{collections::HashMap, time::Duration};
 
-use backend_core::{actions::Situation, items::ItemPath, navigation::Place};
-use backend_engine::{
-    Running,
-    shell::{App as OtherApp, Offer},
-};
+use backend_core::{items::ItemPath, navigation::Place};
+use backend_engine::{Running, shell::Offer};
 use gpui::{
-    App, Context, DismissEvent, Entity, FocusHandle, Focusable, FutureExt, Global, IntoElement, ParentElement, Pixels,
-    Point, Render, Subscription, Task, WeakEntity, Window, WindowId, anchored, deferred, div, px,
+    App, Context, Entity, FutureExt, Global, KeyDownEvent, Pixels, Point, ScrollHandle, Task, WeakEntity, Window,
+    WindowId,
 };
-use gpui_component::menu::PopupMenu;
 
 use super::{
-    draw::{Apps, add_apps, add_rows},
-    problem,
-    rows::{Choice, Kind, Row, rows},
+    Request,
+    items::{Apps, Kind, apps_menu, menu},
+    keys,
+    open::{Beside, Open},
+    place,
+    rows::Menu,
+    work::carry_out,
 };
-use crate::app::{Backend, Command, Run};
+use crate::app::{Backend, Run};
 
 /// How long the menu waits to know whether an item is a folder. Normally that takes a few
 /// milliseconds. The whole menu must be there after 50, also when a network folder does not answer.
 const PATIENCE: Duration = Duration::from_millis(30);
-/// Space that stays free between the menu and the edge of the window.
-const EDGE: Pixels = px(8.);
+/// The pointer may cross other rows on its way to the menu beside.
+const CROSSING: Duration = Duration::from_millis(180);
 
-/// The layer above everything else in the window. At most one menu is open.
+/// The layer above everything else in the window. At most one menu is open, with one beside it.
 #[derive(Default)]
 pub struct MenuLayer {
-    open: Option<Open>,
+    pub(super) open: Option<Open>,
     /// Asks Windows about the item. A newer menu replaces it, and with it the old answers.
     looking: Option<Task<()>>,
-}
-
-struct Open {
-    menu: Entity<PopupMenu>,
-    position: Point<Pixels>,
-    /// What had the keyboard before. It gets it back.
-    before: Option<FocusHandle>,
-    _closed: Subscription,
-}
-
-pub struct Request {
-    pub items: Vec<ItemPath>,
-    pub place: Place,
-    pub now: Situation,
-    pub position: Point<Pixels>,
-    pub run: Run,
 }
 
 /// The layer of each window, so that a screen can open a menu without knowing the window's parts.
@@ -90,8 +74,8 @@ impl MenuLayer {
         // When no thread can start, the menu opens with what is known.
         let offers = one.and_then(|item| Some((Backend::engine(cx).shell.offers(item.clone()).ok()?, item)));
         let Some((offers, item)) = offers else {
-            let rows = rows(&request.items, &request.place, &request.now, None);
-            return self.open(rows, request.position, None, &request.run, window, cx);
+            let menu = menu(&request.items, &request.place, &request.now, request.shown, None);
+            return self.open(menu, request.position, request.run, window, cx);
         };
         self.show_one(request, item, offers, window, cx);
     }
@@ -105,8 +89,7 @@ impl MenuLayer {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
-        // The old menu may be closing just now. Its end must not stop this one.
-        self.put_away(window, cx);
+        self.close(window, cx);
         self.looking = Some(cx.spawn_in(window, async move |layer, cx| {
             let first = offers.next().with_timeout(PATIENCE, cx.background_executor()).await;
             let kind = match first {
@@ -114,16 +97,13 @@ impl MenuLayer {
                 _ => None,
             };
             let opened = layer.update_in(cx, |layer, window, cx| {
-                let run = &request.run;
-                let height = highest(window);
-                let apps = PopupMenu::build(window, cx, |menu, _, cx| {
-                    add_apps(menu.scrollable(true).max_h(height), Apps::Looking, &item, run, cx)
-                });
-                let rows = rows(&request.items, &request.place, &request.now, kind.as_ref());
-                layer.open(rows, request.position, Some(&apps), run, window, cx);
-                apps
+                let mut menu = menu(&request.items, &request.place, &request.now, request.shown, kind.as_ref());
+                menu.set_apps(apps_menu(Apps::Looking, &item));
+                layer.place(menu, request.position, request.run, window, cx);
             });
-            let Ok(apps_menu) = opened else { return };
+            if opened.is_err() {
+                return;
+            }
             // The rows of an open menu never move, so what comes now goes into "Open with".
             let mut late = Vec::new();
             while let Some(offer) = offers.next().await {
@@ -135,8 +115,11 @@ impl MenuLayer {
                     Offer::Kind { folder: true, .. } => Apps::NotForFolders,
                     Offer::Apps(apps) => Apps::Found(apps, std::mem::take(&mut late)),
                 };
-                let filled = apps_menu.update_in(cx, |menu, window, cx| {
-                    menu.rebuild(window, cx, |menu, _, cx| add_apps(menu, found, &item, &request.run, cx));
+                let filled = layer.update(cx, |layer, cx| {
+                    if let Some(open) = &mut layer.open {
+                        open.menu.set_apps(apps_menu(found, &item));
+                        cx.notify();
+                    }
                 });
                 if filled.is_err() {
                     return;
@@ -145,103 +128,150 @@ impl MenuLayer {
         }));
     }
 
-    /// Opens a menu with these rows now, in place of the last one.
-    pub fn open(
-        &mut self,
-        rows: Vec<Vec<Row>>,
-        position: Point<Pixels>,
-        apps: Option<&Entity<PopupMenu>>,
-        run: &Run,
-        window: &mut Window,
-        cx: &mut Context<Self>,
-    ) {
-        if apps.is_none() {
-            self.looking = None;
-        }
-        self.put_away(window, cx);
-        if rows.is_empty() {
+    /// Opens this menu now, in place of the last one.
+    pub fn open(&mut self, menu: Menu, position: Point<Pixels>, run: Run, window: &mut Window, cx: &mut Context<Self>) {
+        self.close(window, cx);
+        self.place(menu, position, run, window, cx);
+    }
+
+    fn place(&mut self, menu: Menu, position: Point<Pixels>, run: Run, window: &mut Window, cx: &mut Context<Self>) {
+        if menu.is_empty() {
             return;
         }
         let before = window.focused(cx);
-        let height = highest(window);
-        let menu = PopupMenu::build(window, cx, |mut menu, _, cx| {
-            menu = menu.scrollable(true).max_h(height);
-            if let Some(before) = before.clone() {
-                menu = menu.action_context(before);
-            }
-            add_rows(menu, rows, apps, run, cx)
+        let focus = cx.focus_handle();
+        focus.focus(window, cx);
+        // Something else took the keyboard, or the user went to another window.
+        let left = cx.on_focus_out(&focus, window, |layer, _, _, cx| {
+            layer.open = None;
+            layer.looking = None;
+            cx.notify();
         });
-        menu.focus_handle(cx).focus(window, cx);
-        let closed = cx.subscribe(&menu, |layer, _, _: &DismissEvent, cx| layer.close(cx));
-        self.open = Some(Open { menu, position, before, _closed: closed });
+        self.open = Some(Open {
+            menu,
+            position,
+            at: None,
+            scroll: ScrollHandle::new(),
+            beside: None,
+            crossing: None,
+            focus,
+            before,
+            run,
+            _left: left,
+        });
         cx.notify();
     }
 
-    /// Takes the open menu away for a newer one, and gives the keyboard back if the menu has it.
-    fn put_away(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+    /// Takes the menu away and gives the keyboard back.
+    pub fn close(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        self.looking = None;
         let Some(open) = self.open.take() else { return };
         if let Some(before) = open.before
-            && open.menu.focus_handle(cx).contains_focused(window, cx)
+            && open.focus.is_focused(window)
         {
             before.focus(window, cx);
         }
         cx.notify();
     }
 
-    fn close(&mut self, cx: &mut Context<Self>) {
-        self.open = None;
-        self.looking = None;
+    /// The pointer came to a row of the first menu.
+    pub(super) fn point(&mut self, at: usize, window: &mut Window, cx: &mut Context<Self>) {
+        let Some(open) = &mut self.open else { return };
+        match &open.beside {
+            Some(beside) if beside.of == at => open.crossing = None,
+            Some(_) => {
+                open.crossing = Some(cx.spawn_in(window, async move |layer, cx| {
+                    cx.background_executor().timer(CROSSING).await;
+                    let _ = layer.update(cx, |layer, cx| layer.light(at, cx));
+                }));
+            }
+            None => self.light(at, cx),
+        }
+    }
+
+    /// The pointer came to a row of the menu beside.
+    pub(super) fn point_beside(&mut self, at: usize, cx: &mut Context<Self>) {
+        let Some(open) = &mut self.open else { return };
+        open.crossing = None;
+        if let Some(beside) = &mut open.beside {
+            (beside.at, beside.has_keyboard) = (Some(at), true);
+        }
         cx.notify();
     }
-}
 
-impl Render for MenuLayer {
-    fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
-        div().children(self.open.as_ref().map(|open| {
-            deferred(anchored().position(open.position).snap_to_window_with_margin(EDGE).child(open.menu.clone()))
-                .with_priority(1)
-        }))
+    fn light(&mut self, at: usize, cx: &mut Context<Self>) {
+        let Some(open) = &mut self.open else { return };
+        open.crossing = None;
+        open.at = Some(at);
+        open.beside = open.menu.row(at).is_some_and(|row| row.sub.is_some()).then(|| Beside::new(at));
+        cx.notify();
     }
-}
 
-/// In a low window a menu scrolls instead of leaving it.
-fn highest(window: &Window) -> Pixels {
-    window.viewport_size().height - EDGE * 2.
-}
-
-/// Does what a row stands for.
-pub fn carry_out(choice: Choice, run: Run, window: &mut Window, cx: &mut App) {
-    let shell = Backend::engine(cx).shell;
-    match choice {
-        // After the menu has closed and the keyboard is back where it was, like for a shortcut.
-        Choice::Ask(command) => window.defer(cx, move |window, cx| run(command, window, cx)),
-        Choice::Verb(item, verb) => follow(shell.run_verb(item, verb), run, window, cx),
-        Choice::ShowInExplorer(place) => follow(shell.show_in_explorer(place), run, window, cx),
-        Choice::OpenWith(file) => choose_app(file, run, window, cx),
+    /// A row was clicked, or Enter pressed on it.
+    pub(super) fn choose(&mut self, is_beside: bool, at: usize, window: &mut Window, cx: &mut Context<Self>) {
+        let Some(open) = &self.open else { return };
+        let menu = if is_beside { open.menu_beside() } else { Some(&open.menu) };
+        let Some(row) = menu.and_then(|menu| menu.row(at)).filter(|row| row.blocked.is_none()) else { return };
+        if row.sub.is_some() {
+            return self.light(at, cx);
+        }
+        let (choice, run) = (row.choice.clone(), open.run.clone());
+        self.close(window, cx);
+        carry_out(choice, run, window, cx);
     }
-}
 
-pub fn open_with(file: ItemPath, app: OtherApp, run: Run, window: &mut Window, cx: &mut App) {
-    follow(Backend::engine(cx).shell.open_with(file, app), run, window, cx);
-}
-
-/// Shows Windows' own app chooser for `file`, and tells the user when that fails.
-pub fn choose_app(file: ItemPath, run: Run, window: &mut Window, cx: &mut App) {
-    follow(Backend::engine(cx).shell.choose_app(file), run, window, cx);
-}
-
-/// Tells the user what went wrong. The work goes on when the menu is gone.
-fn follow(job: io::Result<Running<&'static str>>, run: Run, window: &mut Window, cx: &mut App) {
-    window
-        .spawn(cx, async move |cx| {
-            let mut tell = |code: &str| {
-                // The window may be closed by now. Then nobody can be told.
-                let _ = cx.update(|window, cx| run(Command::Tell(problem(code)), window, cx));
-            };
-            let Ok(job) = job else { return tell("failed") };
-            while let Some(code) = job.next().await {
-                tell(code);
+    /// All keys belong to the open menu.
+    pub(super) fn key(&mut self, event: &KeyDownEvent, window: &mut Window, cx: &mut Context<Self>) {
+        cx.stop_propagation();
+        let Some(open) = &mut self.open else { return };
+        open.crossing = None;
+        let key = match event.keystroke.key.as_str() {
+            "tab" if event.keystroke.modifiers.shift => "up",
+            "tab" => "down",
+            key => key,
+        };
+        let is_beside = open.beside.as_ref().is_some_and(|beside| beside.has_keyboard);
+        let at = match &open.beside {
+            Some(beside) if is_beside => beside.at,
+            _ => open.at,
+        };
+        let Some(menu) = (if is_beside { open.menu_beside() } else { Some(&open.menu) }) else { return };
+        let next = match key {
+            "up" | "down" => keys::vertical(menu, at, key == "down"),
+            "home" => keys::first(menu),
+            "end" => keys::last(menu),
+            "left" | "right" => keys::sideways(menu, at, key == "right"),
+            _ => None,
+        };
+        if let Some(next) = next {
+            return self.go(is_beside, next, cx);
+        }
+        match key {
+            "left" | "escape" if is_beside => open.beside = None,
+            "escape" => self.close(window, cx),
+            "right" | "enter" | "space" if !is_beside && open.go_beside() => {}
+            "enter" | "space" => {
+                if let Some(at) = at {
+                    self.choose(is_beside, at, window, cx);
+                }
             }
-        })
-        .detach();
+            _ => {}
+        }
+        cx.notify();
+    }
+
+    /// Lights a row and scrolls to it.
+    fn go(&mut self, is_beside: bool, at: usize, cx: &mut Context<Self>) {
+        let Some(open) = &mut self.open else { return };
+        match &mut open.beside {
+            Some(beside) if is_beside => beside.at = Some(at),
+            _ => (open.at, open.beside) = (Some(at), None),
+        }
+        let menu = if is_beside { open.menu_beside() } else { Some(&open.menu) };
+        let scroll = open.beside.as_ref().filter(|_| is_beside).map_or(&open.scroll, |beside| &beside.scroll);
+        if let Some(menu) = menu {
+            scroll.scroll_to_item(place::row_top(menu, at).1);
+        }
+        cx.notify();
+    }
 }

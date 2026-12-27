@@ -5,6 +5,7 @@ use std::time::Instant;
 use backend_core::{
     actions::ActionId,
     items::{Jump, SortBy},
+    settings::Typing,
 };
 use gpui::{Context, KeyDownEvent, Modifiers, Window, point, px};
 
@@ -80,7 +81,10 @@ impl FolderView {
                     !keys.control && !letters.trim().is_empty() && !letters.contains(char::is_control)
                 });
             let Some(letters) = letters else { return };
-            self.type_to_jump(letters);
+            match self.chosen.typing {
+                Typing::Jump => self.type_to_jump(letters),
+                Typing::Filter => self.type_to_filter(letters, window, cx),
+            }
         }
         self.selection_changed(cx);
         cx.stop_propagation();

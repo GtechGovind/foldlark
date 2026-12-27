@@ -57,6 +57,26 @@ fn unknown_fields_are_kept() {
 }
 
 #[test]
+fn choices_are_plain_words_in_the_file() {
+    let folder = TempFolder::new();
+    let path = folder.0.join("settings.json");
+    let words = r#"{ "new_tab": "same_folder", "from_outside": "window", "same_name": "keep_both",
+        "typing": "filter", "start_in": "downloads", "search_in": "folder" }"#;
+    fs::write(&path, words).unwrap();
+    let (file, problem) = SettingsFile::open(&path);
+    let expected = Settings {
+        new_tab: NewTab::SameFolder,
+        from_outside: OpensIn::Window,
+        same_name: SameName::KeepBoth,
+        typing: Typing::Filter,
+        start_in: StartIn::Downloads,
+        search_in: SearchIn::Folder,
+        ..Settings::default()
+    };
+    assert_eq!((file.settings(), problem), (&expected, None));
+}
+
+#[test]
 fn a_broken_file_is_kept_as_a_copy_and_reported() {
     let folder = TempFolder::new();
     let path = folder.0.join("settings.json");
