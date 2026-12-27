@@ -10,6 +10,11 @@ Messages, the pipe they travel through, starting and stopping plugins.
 - A plugin that is silent for too long, crashes or sends rubbish is ended. After three new starts in a row
   that failed too, it stays off until the app starts again.
 - When the app ends or crashes, Windows ends its plugins.
+- `Plugin::locked` is for plugins that open risky files. Such a program runs in a Windows app container without any
+  rights: it cannot open the user's files, the network or another program, and Windows ends it when it wants more
+  memory than it may have. It gets open files and shared memory through `Plugin::call_with`, and nothing by name.
+  A crash is expected there, so only failed starts count.
+- `src/viewer.rs` holds the messages of `plugins/viewer-host`, because the app must not depend on a plugin.
 
 Never call `Plugin::call` from the window: it waits for the answer.
 

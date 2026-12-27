@@ -1,7 +1,9 @@
 //! How the app and its plugins talk. The app's side is [`Plugin`], the plugin's side is [`serve`].
 
 mod host;
+mod locked;
 mod serve;
+pub mod viewer;
 
 use std::io::{self, Read, Write};
 

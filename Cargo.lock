@@ -4392,6 +4392,20 @@ dependencies = [
 ]
 
 [[package]]
+name = "plugin-viewer-host"
+version = "0.1.0"
+dependencies = [
+ "backend-system",
+ "memchr",
+ "miniz_oxide 0.9.1",
+ "plugin-api",
+ "serde_json",
+ "windows 0.62.2",
+ "windows-core 0.62.2",
+ "windows-numerics 0.3.1",
+]
+
+[[package]]
 name = "png"
 version = "0.18.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"

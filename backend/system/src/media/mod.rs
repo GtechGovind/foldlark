@@ -13,6 +13,7 @@ mod picture;
 #[cfg(test)]
 #[path = "../../tests/unit/media/samples.rs"]
 mod samples;
+mod shared;
 #[cfg(test)]
 #[path = "../../tests/unit/media.rs"]
 mod tests;
@@ -27,4 +28,5 @@ pub(crate) use icons::prepare_icons;
 pub use icons::{IconOf, load_icon};
 pub(crate) use picture::from_shell_bitmap;
 pub use picture::{Pixels, load_far_picture, load_picture};
+pub use shared::SharedMemory;
 pub use thumbnails::{Thumbnail, Wanted, load_thumbnails, saved_thumbnail};
