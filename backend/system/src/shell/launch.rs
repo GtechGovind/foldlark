@@ -7,7 +7,8 @@ use windows::{
     Win32::UI::{
         Shell::{
             ASSOCF_INIT_IGNOREUNKNOWN, ASSOCF_NOTRUNCATE, ASSOCSTR, ASSOCSTR_COMMAND, ASSOCSTR_DELEGATEEXECUTE,
-            ASSOCSTR_DROPTARGET, AssocQueryStringW, SEE_MASK_NOASYNC, SHELLEXECUTEINFOW, ShellExecuteExW,
+            ASSOCSTR_DROPTARGET, AssocQueryStringW, SEE_MASK_CLASSNAME, SEE_MASK_NOASYNC, SHELLEXECUTEINFOW,
+            ShellExecuteExW,
         },
         WindowsAndMessaging::SW_SHOWNORMAL,
     },
@@ -49,18 +50,23 @@ impl Verb {
 pub fn open(path: &Path) -> Result<(), ShellError> {
     logged(|| {
         std::fs::symlink_metadata(path)?;
-        match on_com_thread(|| execute(path, PCWSTR::null()))? {
+        match on_com_thread(|| execute(path, PCWSTR::null(), PCWSTR::null()))? {
             Err(ShellError::NoApp) => ask_for_app(path),
             result => result,
         }
     })
 }
 
+/// Opens `path` with the app for text files, whatever its ending is.
+pub fn open_as_text(path: &Path) -> Result<(), ShellError> {
+    logged(|| on_com_thread(|| execute(path, PCWSTR::null(), w!(".txt")))?)
+}
+
 /// Runs a verb that [`offered_verbs`] returned for this path.
 pub fn run_verb(path: &Path, verb: Verb) -> Result<(), ShellError> {
     logged(|| {
         std::fs::symlink_metadata(path)?;
-        on_com_thread(|| execute(path, verb.name()))?
+        on_com_thread(|| execute(path, verb.name(), PCWSTR::null()))?
     })
 }
 
@@ -88,7 +94,8 @@ fn has(kind: &HSTRING, verb: Verb, way: ASSOCSTR) -> bool {
     result.is_ok() && length > 1
 }
 
-fn execute(path: &Path, verb: PCWSTR) -> Result<(), ShellError> {
+/// With a `kind`, the file is treated as if it had that ending.
+fn execute(path: &Path, verb: PCWSTR, kind: PCWSTR) -> Result<(), ShellError> {
     let path = &shell_path(path)?;
     let file = HSTRING::from(path.as_path());
     // Programs expect to start in their own folder.
@@ -96,7 +103,8 @@ fn execute(path: &Path, verb: PCWSTR) -> Result<(), ShellError> {
     let mut info = SHELLEXECUTEINFOW {
         cbSize: size_of::<SHELLEXECUTEINFOW>() as u32,
         // This thread ends right after the call, so Windows must finish its work before returning.
-        fMask: SEE_MASK_NOASYNC,
+        fMask: SEE_MASK_NOASYNC | if kind.is_null() { 0 } else { SEE_MASK_CLASSNAME },
+        lpClass: kind,
         lpVerb: verb,
         lpFile: PCWSTR(file.as_ptr()),
         lpDirectory: PCWSTR(folder.as_ptr()),

@@ -1,6 +1,6 @@
 [workspace]
 resolver = "3"
-members = ["backend/core", "backend/engine", "backend/index", "backend/system", "tests", "tools/logcheck"]
+members = ["backend/core", "backend/engine", "backend/index", "backend/system", "frontend", "tests", "tools/logcheck"]
 
 [workspace.package]
 version = "0.1.0"
@@ -10,8 +10,16 @@ publish = false
 
 [workspace.dependencies]
 backend-core = { path = "backend/core" }
+backend-engine = { path = "backend/engine" }
 backend-index = { path = "backend/index" }
 backend-system = { path = "backend/system" }
+
+# The window. These versions belong together: update them in one step.
+gpui = { version = "=0.3.0", default-features = false }
+gpui_platform = { version = "=0.3.0", default-features = false, features = ["font-kit"] }
+gpui-component = "=1.1.0"
+# Holds the pixels that GPUI draws. Without its features it brings no picture formats.
+image = { version = "0.25", default-features = false }
 
 # These versions and libraries are the ones GPUI already brings, so they add almost nothing.
 async-channel = "2"

@@ -1,0 +1,71 @@
+//! What a screen can ask the window to do. Screens never call each other.
+
+use std::rc::Rc;
+
+use backend_core::{actions::ActionId, items::ItemPath, navigation::Place};
+use gpui::{App, Pixels, Point, Window};
+
+/// Asks the window to run a command. Every screen gets one when it is made.
+pub type Run = Rc<dyn Fn(Command, &mut Window, &mut App)>;
+
+#[derive(Clone, Debug)]
+pub enum Command {
+    /// The same as pressing its shortcut.
+    Action(ActionId),
+    /// Show a place in the active pane.
+    Go(Place),
+    GoInNewTab(Place),
+    /// Go to the folder that holds this item, and select it.
+    Reveal(ItemPath),
+    /// Open files with their default app. Folders open here.
+    Open(Vec<ItemPath>),
+    OpenWith(ItemPath),
+    /// Start an installed app by its id.
+    StartApp(String),
+    /// Open a Windows Settings page by its `ms-settings:` address.
+    OpenSettingsPage(&'static str),
+    /// Change files. The transfers screen asks what must be asked, then does it.
+    Work(FileWork),
+    Pin(ItemPath),
+    Unpin(ItemPath),
+    /// The right-click menu for what is selected in the active pane.
+    ShowMenu(Point<Pixels>),
+    /// A short message at the bottom. The text is a key from `assets/languages`.
+    Tell(&'static str),
+}
+
+#[derive(Clone, Debug)]
+pub enum FileWork {
+    Copy {
+        items: Vec<ItemPath>,
+        to: ItemPath,
+    },
+    Move {
+        items: Vec<ItemPath>,
+        to: ItemPath,
+    },
+    Link {
+        items: Vec<ItemPath>,
+        to: ItemPath,
+    },
+    Rename {
+        item: ItemPath,
+        name: String,
+    },
+    NewFolder {
+        inside: ItemPath,
+    },
+    NewFile {
+        inside: ItemPath,
+    },
+    /// To the Recycle Bin, or for good when `forever`.
+    Delete {
+        items: Vec<ItemPath>,
+        forever: bool,
+    },
+    /// Items of the Recycle Bin, by their file inside the bin.
+    Restore(Vec<ItemPath>),
+    EmptyRecycleBin,
+    Undo,
+    Redo,
+}

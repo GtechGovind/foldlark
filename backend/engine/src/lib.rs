@@ -3,9 +3,11 @@
 //! Each area is one field of [`Engine`] and one file here. Methods return at once,
 //! and results arrive through the events of a [`Running`] job.
 
+pub mod drives;
 pub mod files;
 pub mod home;
 pub mod media;
+pub mod operations;
 mod running;
 pub mod search;
 pub mod settings;
@@ -14,15 +16,18 @@ pub mod shell;
 
 use std::path::Path;
 
+pub use backend_system::shell::instance;
 pub use running::{Cancel, Events, Running};
 pub(crate) use shared::Shared;
 
 /// Everything the window may ask for. Cheap to clone.
 #[derive(Clone)]
 pub struct Engine {
+    pub drives: drives::Drives,
     pub files: files::Files,
     pub home: home::Home,
     pub media: media::Media,
+    pub operations: operations::Operations,
     pub search: search::Search,
     pub settings: settings::SettingsStore,
     pub shell: shell::Shell,
@@ -33,9 +38,11 @@ impl Engine {
     pub fn new(data: &Path) -> Self {
         let shared = Shared::new(data);
         Self {
+            drives: drives::Drives,
             files: files::Files,
             home: home::Home::new(&shared),
             media: media::Media::new(&shared),
+            operations: operations::Operations::new(&shared),
             search: search::Search::new(&shared),
             settings: settings::SettingsStore::new(&shared),
             shell: shell::Shell,

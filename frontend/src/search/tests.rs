@@ -1,0 +1,403 @@
+use std::{cell::RefCell, fs, path::PathBuf, time::Duration};
+
+use backend_core::{actions::ActionId, settings::Theme};
+use backend_engine::{
+    Engine, Running,
+    search::{Answer, Pixels as IconPixels},
+};
+use gpui::{
+    IntoElement, Modifiers, MouseButton, ParentElement, Render, Styled, TestAppContext, VisualTestContext, div, point,
+    prelude::*,
+};
+use gpui_component::Root;
+
+use super::*;
+use crate::ui::theme;
+
+/// A folder of our own with a few files, and one more for the engine's data.
+struct TestFolder(PathBuf);
+
+impl TestFolder {
+    fn new(name: &str) -> Self {
+        let folder = std::env::temp_dir().join(format!("palette-{name}-{}", std::process::id()));
+        fs::create_dir_all(folder.join("disk/inner")).unwrap();
+        fs::create_dir_all(folder.join("data")).unwrap();
+        for file in ["zqreport.txt", "old zqreport.txt", "zqzebra.png", "inner/zqreport 2.txt"] {
+            fs::write(folder.join("disk").join(file), "text").unwrap();
+        }
+        Self(folder)
+    }
+
+    fn disk(&self) -> PathBuf {
+        self.0.join("disk")
+    }
+}
+
+impl Drop for TestFolder {
+    fn drop(&mut self) {
+        let _ = fs::remove_dir_all(&self.0);
+    }
+}
+
+/// Stands for the window: something that has the keyboard, with the box over it.
+struct Host {
+    focus: FocusHandle,
+    palette: Entity<Palette>,
+}
+
+impl Render for Host {
+    fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
+        div().size_full().track_focus(&self.focus).child(self.palette.clone())
+    }
+}
+
+struct Test<'a> {
+    folder: TestFolder,
+    palette: Entity<Palette>,
+    focus: FocusHandle,
+    asked: Rc<RefCell<Vec<Command>>>,
+    cx: &'a mut VisualTestContext,
+}
+
+/// Opens the box over the test folder. No index is started, so nothing else on the disk is read.
+fn open<'a>(name: &str, cx: &'a mut TestAppContext) -> Test<'a> {
+    let folder = TestFolder::new(name);
+    let asked = Rc::new(RefCell::new(Vec::new()));
+    cx.executor().allow_parking();
+    cx.update(|cx| {
+        gpui_component::init(cx);
+        theme::apply(Theme::Dark, cx);
+        Backend::install(Engine::new(&folder.0.join("data")), cx);
+    });
+    let (sent, mut host) = (asked.clone(), None);
+    let (_, cx) = cx.add_window_view(|window, cx| {
+        let view = cx.new(|cx| {
+            let run: Run = Rc::new(move |command, _, _| sent.borrow_mut().push(command));
+            Host { focus: cx.focus_handle(), palette: cx.new(|cx| Palette::new(run, window, cx)) }
+        });
+        host = Some(view.clone());
+        Root::new(view, window, cx)
+    });
+    let host = host.unwrap();
+    let (focus, palette) = cx.read(|cx| (host.read(cx).focus.clone(), host.read(cx).palette.clone()));
+    let mut test = Test { folder, palette, focus, asked, cx };
+    test.cx.update(|window, cx| test.focus.focus(window, cx));
+    test.show();
+    test
+}
+
+impl Test<'_> {
+    fn show(&mut self) {
+        let (folder, now) = (self.folder.disk(), Situation { in_folder: true, ..Situation::default() });
+        self.cx.update(|window, cx| self.palette.update(cx, |this, cx| this.show(Some(folder), now, window, cx)));
+        self.cx.run_until_parked();
+    }
+
+    fn read<T>(&self, read: impl FnOnce(&Palette) -> T) -> T {
+        self.cx.read(|cx| read(self.palette.read(cx)))
+    }
+
+    /// Real threads do the work, so wait for them.
+    /// Listing the apps of Windows can take many seconds on a busy PC.
+    fn wait(&mut self, right: impl Fn(&Palette) -> bool) {
+        for _ in 0..6000 {
+            self.cx.run_until_parked();
+            if self.read(&right) {
+                return;
+            }
+            std::thread::sleep(Duration::from_millis(5));
+        }
+        panic!("it never happened");
+    }
+
+    fn type_and_wait(&mut self, text: &str) {
+        self.cx.simulate_input(text);
+        self.wait(|this| this.files_state == Some(State::Complete));
+    }
+
+    fn wait_for_command(&mut self) -> Command {
+        let asked = self.asked.clone();
+        self.wait(|_| !asked.borrow().is_empty());
+        self.asked.borrow_mut().remove(0)
+    }
+
+    fn files(&self) -> Vec<String> {
+        self.read(|this| this.files.iter().map(|found| found.item.name.clone()).collect())
+    }
+}
+
+#[gpui::test]
+fn it_opens_with_the_keyboard_and_escape_gives_it_back(cx: &mut TestAppContext) {
+    let mut test = open("focus", cx);
+    assert!(test.read(Palette::is_open));
+    assert!(!test.cx.update(|window, _| test.focus.is_focused(window)));
+    assert!(test.read(|this| this.opening.is_none()), "the time to open was logged after painting");
+
+    // Tab stays inside the box, and Escape also works from its buttons.
+    for _ in 0..30 {
+        test.cx.simulate_keystrokes("tab");
+        assert!(test.cx.update(|window, cx| test.palette.read(cx).trap.contains_focused(window, cx)));
+    }
+    test.cx.simulate_keystrokes("escape");
+    assert!(!test.read(Palette::is_open));
+    assert!(test.cx.update(|window, _| test.focus.is_focused(window)));
+
+    test.show();
+    test.cx.simulate_keystrokes("escape");
+    assert!(!test.read(Palette::is_open));
+    assert!(test.cx.update(|window, _| test.focus.is_focused(window)));
+}
+
+#[gpui::test]
+fn enter_opens_and_ctrl_enter_shows_the_file_in_its_folder(cx: &mut TestAppContext) {
+    let mut test = open("enter", cx);
+    let file = test.folder.disk().join("zqreport.txt");
+    // Enter right after typing waits for the files.
+    test.cx.simulate_input("zqreport");
+    test.cx.simulate_keystrokes("enter");
+    assert!(matches!(test.wait_for_command(), Command::Open(files) if files == [file.clone()]));
+    assert!(!test.read(Palette::is_open));
+
+    test.show();
+    assert!(test.files().is_empty() && test.read(|this| this.text.is_empty()));
+    test.type_and_wait("zqreport");
+    assert_eq!(test.files(), ["zqreport.txt", "zqreport 2.txt", "old zqreport.txt"]);
+    test.cx.simulate_keystrokes("ctrl-enter");
+    assert!(matches!(test.wait_for_command(), Command::Reveal(shown) if shown == file));
+}
+
+#[gpui::test]
+fn a_click_opens_and_a_click_outside_closes(cx: &mut TestAppContext) {
+    let mut test = open("mouse", cx);
+    test.type_and_wait("zqzebra");
+    // A click on the title "Files" leaves the keyboard where it is.
+    test.cx.simulate_click(point(px(700.), px(235.)), Modifiers::default());
+    test.cx.simulate_input("r");
+    assert_eq!(test.read(|this| this.text.clone()), "zqzebrar");
+    test.cx.simulate_keystrokes("backspace");
+    test.wait(|this| this.files_state == Some(State::Complete) && !this.files.is_empty());
+    // The first result under it.
+    test.cx.simulate_click(point(px(700.), px(275.)), Modifiers::default());
+    let file = test.folder.disk().join("zqzebra.png");
+    assert!(matches!(test.wait_for_command(), Command::Open(files) if files == [file]));
+
+    test.show();
+    test.cx.simulate_click(point(px(20.), px(500.)), Modifiers::default());
+    assert!(!test.read(Palette::is_open));
+}
+
+#[gpui::test]
+fn a_click_never_opens_what_moved_under_the_mouse(cx: &mut TestAppContext) {
+    let mut test = open("moved", cx);
+    test.type_and_wait("zqreport");
+    let first = point(px(700.), px(275.));
+    test.cx.simulate_mouse_down(first, MouseButton::Left, Modifiers::default());
+    test.cx.update(|_, cx| {
+        test.palette.update(cx, |this, cx| {
+            this.files.swap(0, 2);
+            this.list(cx);
+        });
+    });
+    test.cx.simulate_mouse_up(first, MouseButton::Left, Modifiers::default());
+    test.cx.run_until_parked();
+    assert!(test.read(|this| this.open_job.is_none()) && test.asked.borrow().is_empty());
+}
+
+#[gpui::test]
+fn enter_waits_for_the_best_file_and_not_the_first_one(cx: &mut TestAppContext) {
+    let mut test = open("best", cx);
+    test.type_and_wait("zqreport");
+    let (good, weak) = test.read(|this| (this.files[0].clone(), this.files[2].clone()));
+    let path = good.path.clone();
+    test.cx.update(|window, cx| {
+        test.palette.update(cx, |this, cx| {
+            this.search(window, cx);
+            let job = Running::start("test", move |events, _| {
+                events.send(Ok(Answer { found: vec![weak.clone()], total: 1, state: State::ReadingFolders }));
+                std::thread::sleep(Duration::from_millis(50));
+                events.send(Ok(Answer { found: vec![good, weak], total: 2, state: State::Complete }));
+            });
+            this.follow(job.unwrap(), window, cx);
+            this.enter(false, window, cx);
+        });
+    });
+    assert!(matches!(test.wait_for_command(), Command::Open(files) if files == [path]));
+}
+
+#[gpui::test]
+fn long_names_and_tiny_windows_are_drawn(cx: &mut TestAppContext) {
+    let mut test = open("tiny", cx);
+    test.type_and_wait("zqreport");
+    test.cx.update(|_, cx| {
+        test.palette.update(cx, |this, cx| {
+            for (at, letter) in ["é", "報", "a "].into_iter().enumerate() {
+                this.files[at].item.name = letter.repeat(120) + "zqreport";
+            }
+            this.list(cx);
+        });
+    });
+    for (width, height) in [(1440., 900.), (640., 400.), (320., 240.)] {
+        test.cx.simulate_resize(size(px(width), px(height)));
+        test.cx.simulate_keystrokes("down");
+        test.cx.run_until_parked();
+        let list = test.read(|this| this.scroll.bounds().size.height);
+        assert!(height < 400. || list >= view::ROW * 2., "too few results fit");
+    }
+    assert!(test.read(|this| this.moved && this.is_open()));
+}
+
+#[gpui::test]
+fn only_the_newest_words_count(cx: &mut TestAppContext) {
+    let mut test = open("newest", cx);
+    test.type_and_wait("zqreport");
+    test.cx.simulate_keystrokes("ctrl-a");
+    test.cx.simulate_input("zqzebra");
+    assert!(!test.files().iter().any(|name| name.contains("report")), "old results go at once");
+    test.wait(|this| this.files_state == Some(State::Complete));
+    std::thread::sleep(Duration::from_millis(100));
+    test.cx.run_until_parked();
+    assert_eq!(test.files(), ["zqzebra.png"]);
+}
+
+#[gpui::test]
+fn the_place_to_look_can_be_chosen(cx: &mut TestAppContext) {
+    let mut test = open("scope", cx);
+    test.type_and_wait("zqreport");
+    assert_eq!(test.files().len(), 3);
+    let choose = |test: &mut Test, place| {
+        test.cx.update(|window, cx| {
+            test.palette.update(cx, |this, cx| {
+                this.look_in = Some(place);
+                this.search(window, cx);
+            });
+        });
+        test.wait(|this| this.files_state == Some(State::Complete));
+    };
+    choose(&mut test, LookIn::Folder);
+    assert_eq!(test.files(), ["zqreport.txt", "old zqreport.txt"]);
+    let scope = |test: &mut Test, place| {
+        test.cx.update(|_, cx| {
+            test.palette.update(cx, |this, cx| {
+                this.look_in = Some(place);
+                this.scope(cx)
+            })
+        })
+    };
+    let drive = test.folder.disk().ancestors().last().unwrap().to_path_buf();
+    assert_eq!(scope(&mut test, LookIn::Drive), Scope::Below(drive));
+    assert_eq!(scope(&mut test, LookIn::Everywhere), Scope::Everywhere);
+}
+
+#[gpui::test]
+fn a_file_that_is_gone_leaves_the_results(cx: &mut TestAppContext) {
+    let mut test = open("gone", cx);
+    test.type_and_wait("zqreport");
+    fs::remove_file(test.folder.disk().join("zqreport.txt")).unwrap();
+    test.cx.simulate_keystrokes("enter");
+    test.wait(|this| this.message == Some("search.gone"));
+    assert_eq!(test.files(), ["zqreport 2.txt", "old zqreport.txt"]);
+    assert!(test.read(Palette::is_open) && test.asked.borrow().is_empty());
+
+    fs::remove_dir_all(test.folder.disk()).unwrap();
+    test.cx.simulate_input(" 2");
+    test.wait(|this| this.message == Some("search.error.missing"));
+}
+
+#[gpui::test]
+fn commands_run_or_say_why_not(cx: &mut TestAppContext) {
+    let mut test = open("commands", cx);
+    // Nothing is selected in the folder, so this one cannot run.
+    test.type_and_wait(t(ActionId::Rename.action().name));
+    test.cx.simulate_keystrokes("enter");
+    test.cx.run_until_parked();
+    assert_eq!(test.read(|this| this.message), Some("search.blocked.not_one_selected"));
+    assert!(test.read(Palette::is_open) && test.asked.borrow().is_empty());
+
+    test.cx.simulate_keystrokes("ctrl-a");
+    test.type_and_wait(t(ActionId::NewTab.action().name));
+    test.cx.simulate_keystrokes("enter");
+    assert!(matches!(test.wait_for_command(), Command::Action(ActionId::NewTab)));
+    assert!(test.cx.update(|window, _| test.focus.is_focused(window)), "the command runs where the user was");
+}
+
+#[gpui::test]
+fn settings_pages_open(cx: &mut TestAppContext) {
+    let mut test = open("pages", cx);
+    test.type_and_wait("bluetooth and dev");
+    test.cx.simulate_keystrokes("enter");
+    assert!(matches!(test.wait_for_command(), Command::OpenSettingsPage("ms-settings:bluetooth")));
+}
+
+/// Uses the real list of apps, so a failure must not print a name.
+#[gpui::test]
+fn apps_are_listed_with_icons_and_start_by_their_id(cx: &mut TestAppContext) {
+    let mut test = open("apps", cx);
+    test.wait(|this| !this.apps.is_empty());
+    test.cx.update(|window, cx| {
+        test.palette.update(cx, |this, cx| {
+            this.only = Some(Kind::Apps);
+            this.search(window, cx);
+        });
+    });
+    test.wait(|this| this.icons.values().any(Option::is_some));
+    let asked = test.read(|this| this.icons.len());
+    assert!(asked < 30, "only apps on screen are asked for, not {asked}");
+    let first = test.read(|this| this.apps[0].launch_id.clone());
+    test.cx.simulate_keystrokes("enter");
+    assert!(matches!(test.wait_for_command(), Command::StartApp(id) if id == first));
+}
+
+#[gpui::test]
+fn arrows_go_around_and_the_choice_stays_when_results_change(cx: &mut TestAppContext) {
+    let mut test = open("arrows", cx);
+    test.type_and_wait("zqreport");
+    let name = |test: &Test| test.read(|this| this.selected().unwrap().name().to_owned());
+    assert_eq!(name(&test), "zqreport.txt");
+    test.cx.simulate_keystrokes("up");
+    assert_eq!(name(&test), "old zqreport.txt", "from the first to the last");
+    test.cx.simulate_keystrokes("down");
+    assert_eq!(name(&test), "zqreport.txt");
+    test.cx.simulate_keystrokes("pagedown up");
+    assert_eq!(name(&test), "zqreport 2.txt");
+    test.cx.update(|_, cx| {
+        test.palette.update(cx, |this, cx| {
+            this.files.remove(0);
+            this.list(cx);
+        });
+    });
+    assert_eq!(name(&test), "zqreport 2.txt");
+}
+
+#[gpui::test]
+fn an_icon_can_be_drawn(cx: &mut TestAppContext) {
+    let icon = IconPixels { width: 2, height: 1, rgba: vec![10, 20, 30, 40, 50, 60, 70, 80] };
+    let drawn = cx.update(|cx| crate::ui::icons::app(icon).to_image_data(cx.svg_renderer())).unwrap();
+    // GPUI keeps blue first.
+    assert_eq!(drawn.as_bytes(0).unwrap(), [30, 20, 10, 40, 70, 60, 50, 80]);
+}
+
+/// Prints how long opening and one more letter take. Run it alone in a release build:
+/// `cargo test --release -p frontend palette_speed -- --ignored --nocapture`
+#[gpui::test]
+#[ignore = "a measurement"]
+fn palette_speed(cx: &mut TestAppContext) {
+    let mut test = open("speed", cx);
+    let started = std::time::Instant::now();
+    test.cx.simulate_keystrokes("escape");
+    test.show();
+    println!("open: {:?}", started.elapsed());
+    test.type_and_wait("zq");
+    let found = test.read(|this| this.files[0].clone());
+    let files = (0..200).map(|at| Found { path: format!(r"C:\folder\zq {at}").into(), ..found.clone() }).collect();
+    test.cx.update(|_, cx| {
+        test.palette.update(cx, |this, cx| {
+            this.files = files;
+            this.list(cx);
+        });
+    });
+    let started = std::time::Instant::now();
+    for _ in 0..100 {
+        test.cx.simulate_keystrokes("down");
+    }
+    println!("one key with 200 files: {:?}", started.elapsed() / 100);
+}

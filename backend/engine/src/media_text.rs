@@ -328,6 +328,7 @@ mod tests {
         assert!(rows(&text, 2 << 30, (0, 1)).to_end);
         let took = start.elapsed();
         eprintln!("three places of 2 GB: {took:?}");
-        assert!(took.as_millis() < 1500);
+        // An unoptimised build on a busy PC needs up to two seconds, and reading all of the file far more than five.
+        assert!(took.as_secs() < 5);
     }
 }

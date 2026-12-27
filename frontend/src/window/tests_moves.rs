@@ -1,0 +1,164 @@
+//! What must survive when tabs, windows and answers cross each other.
+
+use std::{fs, path::PathBuf, time::Duration};
+
+use backend_core::{
+    actions::ActionId,
+    logs::{Job, events},
+    navigation::Place,
+};
+use gpui::{Entity, TestAppContext, VisualTestContext, point, px, size};
+
+use super::{
+    MainWindow,
+    sections::Section,
+    tests::{messages, place, run, spoken, start, until, windows},
+};
+use crate::app::Command;
+
+/// Selects "b.txt" in the active pane, once the folder is loaded.
+fn select_b(view: &Entity<MainWindow>, cx: &mut VisualTestContext) {
+    let folder = view.read_with(cx, |view, _| view.active_pane().unwrap().shown_folder().unwrap().clone());
+    folder.update(cx, |folder, cx| folder.select_name("b.txt".into(), false, cx));
+    until(cx, |cx| view.read_with(cx, |view, cx| view.active_pane().unwrap().facts(cx).selected == 1));
+}
+
+fn with_files(folder: PathBuf) -> PathBuf {
+    for name in ["a.txt", "b.txt", "c.txt"] {
+        fs::write(folder.join(name), "test").unwrap();
+    }
+    folder
+}
+
+#[gpui::test]
+fn a_tab_in_the_background_moves_with_its_selection(cx: &mut TestAppContext) {
+    let (_folder, view, cx) = start(cx, |folder| Place::Folder(with_files(folder.make("one"))));
+    select_b(&view, cx);
+    let id = view.read_with(cx, |view, _| view.tabs.active().unwrap().id());
+    cx.simulate_keystrokes("ctrl-shift-p ctrl-t");
+    cx.update(|window, cx| view.update(cx, |view, cx| view.pull_out(id, None, window, cx)));
+    cx.run_until_parked();
+    let (_, moved) = windows(cx).into_iter().find(|(_, other)| *other != view).unwrap();
+    let names =
+        moved.read_with(cx, |moved, _| moved.tabs.active().unwrap().panes.active().current().selection.names.clone());
+    assert_eq!(names, ["b.txt"]);
+}
+
+#[gpui::test]
+fn a_late_answer_does_not_pull_the_user_back(cx: &mut TestAppContext) {
+    let (folder, view, cx) = start(cx, |_| Place::Home);
+    let one = folder.make("one");
+    cx.update(|window, cx| {
+        view.update(cx, |view, cx| {
+            view.run(Command::Open(vec![one]), window, cx);
+            // Before the answer can arrive.
+            view.run(Command::Action(ActionId::OpenRecycleBin), window, cx);
+        });
+    });
+    for _ in 0..20 {
+        std::thread::sleep(Duration::from_millis(10));
+        cx.run_until_parked();
+    }
+    assert_eq!(place(&view, cx), Place::RecycleBin);
+}
+
+#[gpui::test]
+fn the_shortcuts_of_the_window_work_in_the_file_list(cx: &mut TestAppContext) {
+    let (folder, view, cx) = start(cx, |_| Place::Home);
+    let two = with_files(folder.make("two"));
+    run(&view, Command::GoInNewTab(Place::Folder(two.clone())), cx);
+    cx.simulate_keystrokes("ctrl-tab");
+    select_b(&view, cx);
+    cx.simulate_keystrokes("ctrl-shift-pageup");
+    let first = view.read_with(cx, |view, _| view.tabs.all()[0].panes.active().current().place.clone());
+    assert_eq!(first, Place::Folder(two));
+}
+
+#[gpui::test]
+fn the_address_stays_readable_in_the_smallest_window(cx: &mut TestAppContext) {
+    let (_folder, _view, cx) = start(cx, |folder| Place::Folder(folder.make("one")));
+    cx.simulate_resize(size(px(640.), px(400.)));
+    cx.run_until_parked();
+    let address = cx.debug_bounds("address").unwrap();
+    assert!(address.size.width > px(140.), "{address:?}");
+}
+
+#[gpui::test]
+fn a_long_address_shows_its_end_also_after_the_drive_got_its_name(cx: &mut TestAppContext) {
+    let (_folder, view, cx) = start(cx, |folder| Place::Folder(folder.make("a long name/another long name/the end")));
+    cx.simulate_resize(size(px(640.), px(400.)));
+    until(cx, |cx| view.read_with(cx, |view, _| !view.sidebar.drives.is_empty()));
+    cx.run_until_parked();
+    let (all, end) = (cx.debug_bounds("address").unwrap(), cx.debug_bounds("address-end").unwrap());
+    assert!(end.right() <= all.right(), "{end:?} is not inside {all:?}");
+}
+
+#[gpui::test]
+fn a_start_with_a_folder_that_is_gone_shows_home_and_a_file_its_folder(cx: &mut TestAppContext) {
+    let (folder, first, cx) = start(cx, |_| Place::Home);
+    let one = with_files(folder.make("one"));
+    for (named, shown) in [(folder.0.join("gone"), Place::Home), (one.join("b.txt"), Place::Folder(one.clone()))] {
+        let old: Vec<_> = windows(cx).into_iter().map(|(_, view)| view).collect();
+        cx.update(|_, cx| cx.defer(move |cx| super::open(Place::Folder(named), Job::start(events::APP), cx)));
+        cx.run_until_parked();
+        let (_, view) = windows(cx).into_iter().find(|(_, view)| !old.contains(view)).unwrap();
+        until(cx, |cx| place(&view, cx) == shown);
+    }
+    assert_eq!((place(&first, cx), messages(cx)), (Place::Home, 0));
+}
+
+#[gpui::test]
+fn every_window_shows_the_same_sections(cx: &mut TestAppContext) {
+    let (_folder, view, cx) = start(cx, |_| Place::Home);
+    run(&view, Command::Action(ActionId::NewWindow), cx);
+    cx.update(|window, cx| {
+        view.update(cx, |view, cx| {
+            view.change_sections(|sections| sections.move_to(Section::Drives, Section::Pinned), window, cx);
+        });
+    });
+    cx.run_until_parked();
+    for (_, view) in windows(cx) {
+        assert_eq!(view.read_with(cx, |view, _| view.sidebar.sections.0[0].section), Section::Drives);
+    }
+}
+
+#[gpui::test]
+fn the_right_click_menu_appears(cx: &mut TestAppContext) {
+    let (_folder, view, cx) = start(cx, |folder| Place::Folder(with_files(folder.make("one"))));
+    select_b(&view, cx);
+    run(&view, Command::ShowMenu(point(px(400.), px(200.))), cx);
+    until(cx, |cx| spoken(cx).iter().any(|node| node["role"] == "MenuItem"));
+}
+
+#[gpui::test]
+fn the_preview_starts_again_only_for_another_file(cx: &mut TestAppContext) {
+    let (_folder, view, cx) = start(cx, |folder| Place::Folder(with_files(folder.make("one"))));
+    select_b(&view, cx);
+    cx.simulate_keystrokes("space");
+    let (preview, list) = view
+        .read_with(cx, |view, _| (view.preview.clone(), view.active_pane().unwrap().shown_folder().unwrap().clone()));
+    assert!(preview.read_with(cx, |preview, _| preview.is_open()));
+    // The file is read by now, so nothing but us changes the preview.
+    std::thread::sleep(Duration::from_millis(200));
+    cx.run_until_parked();
+    let changes = std::rc::Rc::new(std::cell::Cell::new(0));
+    let _watch = cx.update(|_, cx| {
+        let changes = changes.clone();
+        cx.observe(&preview, move |_, _| changes.set(changes.get() + 1))
+    });
+    list.update(cx, |_, cx| cx.notify());
+    cx.run_until_parked();
+    assert_eq!(changes.get(), 0);
+    list.update(cx, |list, cx| list.select_name("c.txt".into(), false, cx));
+    until(cx, |_| changes.get() > 0);
+}
+
+#[gpui::test]
+fn closing_the_last_tab_closes_only_its_window(cx: &mut TestAppContext) {
+    let (_folder, view, cx) = start(cx, |_| Place::Home);
+    run(&view, Command::Action(ActionId::NewWindow), cx);
+    assert_eq!(cx.windows().len(), 2);
+    cx.simulate_keystrokes("ctrl-w");
+    cx.run_until_parked();
+    assert_eq!(cx.windows().len(), 1);
+}

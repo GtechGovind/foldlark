@@ -52,6 +52,11 @@ impl Shell {
         })
     }
 
+    /// Opens a file of ours, such as the settings, in the user's text editor.
+    pub fn open_as_text(&self, file: PathBuf) -> io::Result<Running<&'static str>> {
+        once("open-text", move || shell::open_as_text(&file))
+    }
+
     /// Finds out what the right-click menu can offer for `file`.
     pub fn offers(&self, file: PathBuf) -> io::Result<Running<Offer>> {
         Running::start("offers", move |events, cancel| {

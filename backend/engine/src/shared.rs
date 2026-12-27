@@ -35,7 +35,6 @@ impl Shared {
     }
 
     /// Where a damaged database was kept, once, so the user can be told.
-    #[expect(dead_code, reason = "used by the operations part, which comes next")]
     pub fn take_damaged_copy(&self) -> Option<PathBuf> {
         self.lock().damaged_copy.take()
     }

@@ -8,7 +8,7 @@ use crate::{
 use std::path::Path;
 
 /// One half of a split tab.
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
 pub enum Side {
     #[default]
     Left,

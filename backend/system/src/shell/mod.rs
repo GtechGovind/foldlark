@@ -6,9 +6,10 @@
 mod apps;
 mod error;
 mod explorer;
+pub mod instance;
 mod launch;
 
 pub use apps::{App, apps_for, choose_app, open_with};
 pub use error::ShellError;
 pub use explorer::open_in_file_explorer;
-pub use launch::{Verb, offered_verbs, open, run_verb};
+pub use launch::{Verb, offered_verbs, open, open_as_text, run_verb};
