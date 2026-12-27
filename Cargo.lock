@@ -4392,6 +4392,21 @@ dependencies = [
 ]
 
 [[package]]
+name = "plugin-text-index"
+version = "0.1.0"
+dependencies = [
+ "backend-core",
+ "backend-index",
+ "backend-system",
+ "memchr",
+ "plugin-api",
+ "regex",
+ "rusqlite",
+ "serde",
+ "windows 0.62.2",
+]
+
+[[package]]
 name = "png"
 version = "0.18.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
