@@ -4,10 +4,10 @@ use std::path::Path;
 
 use backend_core::{items::ItemKind, navigation::Place};
 use gpui::{
-    ClickEvent, Context, Div, FontWeight, IntoElement, ParentElement, Render, Role, Stateful, Styled, Window, div,
-    prelude::*, px, relative,
+    ClickEvent, Context, Div, FontWeight, IntoElement, MouseButton, ParentElement, Render, Role, Stateful, Styled,
+    Window, div, prelude::*, px, relative,
 };
-use gpui_component::{menu::ContextMenuExt, scroll::ScrollableElement};
+use gpui_component::scroll::ScrollableElement;
 
 use super::{
     APPS, CARD_CORNERS, CARDS, HomeView, Parts,
@@ -175,7 +175,9 @@ impl Render for HomeView {
             .text_size(px(sizes(cx).text))
             .child(div().size_full().child(page).overflow_y_scrollbar())
             .children(self.draw_message(cx))
-            .context_menu(move |menu, window, cx| Target::Page.fill(&view, menu, window, cx))
+            .on_mouse_down(MouseButton::Right, move |event, window, cx| {
+                Target::Page.open(&view, event.position, window, cx);
+            })
     }
 }
 

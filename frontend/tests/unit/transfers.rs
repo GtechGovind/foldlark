@@ -96,7 +96,7 @@ fn running_work_shows_how_far_it_is_and_can_be_cancelled(cx: &mut TestAppContext
     };
     test.view.update_in(test.cx, |view, window, cx| view.heard(0, Event::Progress(progress), window, cx));
     let heard = test.heard();
-    assert!(heard.contains("Copying a.txt to to. 6.0 GB of 10.0 GB, about 2 min left"), "{heard}");
+    assert!(heard.contains("Copying a.txt to to. 6.0 GB of 10 GB, about 2 min left"), "{heard}");
     assert!(heard.contains("Copying to to, 60%"), "{heard}");
     assert!(heard.contains("112 MB/s") && heard.contains("Cancel: Copying a.txt to to"), "{heard}");
     let cancel = test.cx.debug_bounds("transfers-close").unwrap();

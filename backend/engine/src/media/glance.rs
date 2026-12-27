@@ -4,7 +4,10 @@ use std::{fs, io, path::Path, path::PathBuf, sync::Arc};
 
 use backend_system::media::load_thumbnails;
 
-use super::{Media, OpenText, Parts, Picture, SystemWanted, is_picture};
+use super::{
+    Media, OpenText, Parts, Picture, SystemWanted, is_picture,
+    preview::{drawing, is_drawing},
+};
 use crate::{Cancel, Running};
 
 /// Names looked at to see whether a folder is one of pictures.
@@ -14,6 +17,8 @@ const LOOK_AT: usize = 200;
 #[derive(Clone, Debug)]
 pub enum Glance {
     Picture(Picture),
+    /// The bytes of an SVG, which only the frontend can draw.
+    Drawing(Vec<u8>),
     /// The beginning of a text, cut into rows.
     Text(Vec<Arc<str>>),
 }
@@ -43,6 +48,9 @@ fn look(parts: &Parts, path: &Path, edge: u32, columns: usize, rows: usize, canc
     }
     if is_picture(path) {
         return picture(parts, path, edge, cancel);
+    }
+    if is_drawing(path) {
+        return drawing(path).ok().map(Glance::Drawing);
     }
     let text = OpenText::open(path).ok()??.first_rows(columns, cancel).ok()?;
     let rows: Vec<_> = text.rows.into_iter().take(rows).map(|row| row.text).collect();

@@ -34,6 +34,11 @@ impl MainWindow {
             Command::Reveal(item) => self.reveal(&item, window, cx),
             Command::Open(items) => self.open_items(items, false, window, cx),
             Command::OpenWith(item) => self.choose_app(item, window, cx),
+            Command::Preview(item) => {
+                self.previewed = Some(item.clone());
+                self.preview.update(cx, |preview, cx| preview.show(item, window, cx));
+            }
+            Command::CopyPath(item) => menus::copy_paths(&[item], cx),
             Command::OpenTerminal { folder, as_admin } => self.open_terminal(folder, as_admin, window, cx),
             Command::StartApp(id) => {
                 Backend::engine(cx).home.started(&id);

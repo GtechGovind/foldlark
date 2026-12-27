@@ -1,15 +1,19 @@
 //! What can be opened on the page: a card, an app, a line of the list and a drive.
 
-use std::{rc::Rc, sync::Arc};
+use std::{cell::Cell, rc::Rc, sync::Arc};
 
 use backend_core::items::ItemKind;
 use gpui::{
-    AnyElement, Context, Div, ElementId, Entity, FontWeight, Image, IntoElement, MouseButton, ParentElement,
+    AnyElement, Bounds, Context, Div, ElementId, Entity, FontWeight, Image, IntoElement, MouseButton, ParentElement,
     SharedString, Stateful, Styled, div, img, prelude::*, px, relative,
 };
-use gpui_component::menu::{ContextMenu, ContextMenuExt};
+use gpui_component::ElementExt;
 
-use super::{AppCard, CARD_CORNERS, DriveRow, HomeView, Item, menu::Target, words};
+use super::{
+    AppCard, CARD_CORNERS, DriveRow, HomeView, Item,
+    menu::{Target, opens_menu},
+    words,
+};
 use crate::{
     app::Command,
     preview::Cover,
@@ -27,12 +31,24 @@ fn press(
     target: Target,
     cx: &Context<HomeView>,
     fill: impl FnOnce(Stateful<Div>) -> Stateful<Div>,
-) -> ContextMenu<Stateful<Div>> {
-    let (id, view) = (id.into(), cx.entity());
-    fill(pressable(id.clone(), label, cx).debug_selector(|| id.to_string()).min_w_0().cursor_pointer())
-        // Only the menu of the thing itself, not that of the page as well.
-        .on_mouse_down(MouseButton::Right, |_, _, cx| cx.stop_propagation())
-        .context_menu(move |menu, window, cx| target.fill(&view, menu, window, cx))
+) -> Stateful<Div> {
+    let id = id.into();
+    let (view, by_key, of_key) = (cx.entity(), cx.entity(), target.clone());
+    let area = Rc::new(Cell::new(Bounds::default()));
+    let drawn = area.clone();
+    fill(pressable(id.clone(), label, cx).debug_selector(move || id.to_string()).min_w_0().cursor_pointer())
+        .on_prepaint(move |bounds, _, _| drawn.set(bounds))
+        .on_mouse_down(MouseButton::Right, move |event, window, cx| {
+            // Only the menu of the thing itself, not that of the page as well.
+            cx.stop_propagation();
+            target.open(&view, event.position, window, cx);
+        })
+        .on_key_down(move |event, window, cx| {
+            if opens_menu(event) {
+                cx.stop_propagation();
+                of_key.open(&by_key, area.get().center(), window, cx);
+            }
+        })
 }
 
 pub(super) fn draw_card(

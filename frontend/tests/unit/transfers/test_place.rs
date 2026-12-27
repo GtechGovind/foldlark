@@ -42,7 +42,10 @@ impl Folder {
     }
 
     pub fn read(&self, name: &str) -> String {
-        fs::read_to_string(self.0.join(name)).unwrap_or_else(|_| "nothing".into())
+        match fs::read_to_string(self.0.join(name)) {
+            Err(error) if error.kind() == std::io::ErrorKind::NotFound => "nothing".into(),
+            text => text.unwrap_or_else(|error| format!("cannot read it: {error}")),
+        }
     }
 }
 

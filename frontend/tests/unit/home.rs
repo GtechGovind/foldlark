@@ -18,6 +18,7 @@ use gpui_component::Root;
 use super::*;
 use crate::{
     app::Command,
+    menus,
     ui::{text::t, theme},
 };
 
@@ -43,6 +44,16 @@ impl Drop for TestFolder {
             }
             thread::sleep(Duration::from_millis(10));
         }
+    }
+}
+
+/// Stands for the window, which draws the menus above the page.
+struct Host(Entity<HomeView>);
+
+impl gpui::Render for Host {
+    fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl gpui::IntoElement {
+        use gpui::{ParentElement, Styled};
+        gpui::div().size_full().child(self.0.clone()).child(menus::layer(window, cx))
     }
 }
 
@@ -78,7 +89,8 @@ fn home<'a>(
             view
         });
         home = Some(view.clone());
-        Root::new(view, window, cx)
+        let page = cx.new(|_| Host(view));
+        Root::new(page, window, cx)
     });
     (home.unwrap(), commands, cx)
 }

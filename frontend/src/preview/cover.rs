@@ -8,7 +8,7 @@ use gpui::{
     Context, IntoElement, ObjectFit, Render, RenderImage, SharedString, Task, Window, div, img, prelude::*, px,
 };
 
-use super::to_image;
+use super::{draw, to_image};
 use crate::{
     app::Backend,
     home::words::color,
@@ -44,7 +44,8 @@ enum Inside {
     Reading,
     /// It takes a while, so something soft shows that it goes on.
     Slow,
-    Picture(Arc<RenderImage>),
+    /// `true` when nothing of it may be cut off.
+    Picture(Arc<RenderImage>, bool),
     Text(Vec<SharedString>),
     Icon,
 }
@@ -53,7 +54,7 @@ impl Cover {
     /// `corners` is how round the box is. GPUI cuts nothing off at round corners.
     pub fn new(corners: f32, cx: &mut Context<Self>) -> Self {
         cx.on_release(|this, cx| {
-            if let Inside::Picture(picture) = std::mem::replace(&mut this.inside, Inside::Icon) {
+            if let Inside::Picture(picture, _) = std::mem::replace(&mut this.inside, Inside::Icon) {
                 cx.drop_image(picture, None);
             }
         })
@@ -93,7 +94,14 @@ impl Cover {
             };
             drop(slow);
             let inside = match found {
-                Some(Glance::Picture(picture)) => to_image(picture).map_or(Inside::Icon, Inside::Picture),
+                Some(Glance::Picture(picture)) => {
+                    to_image(picture).map_or(Inside::Icon, |picture| Inside::Picture(picture, false))
+                }
+                Some(Glance::Drawing(bytes)) => {
+                    // The card may be gone by now.
+                    let Ok(drawn) = this.update(cx, |_, cx| draw(bytes.into(), EDGE, cx)) else { return };
+                    drawn.await.map_or(Inside::Icon, |picture| Inside::Picture(picture, true))
+                }
                 Some(Glance::Text(rows)) => {
                     Inside::Text(rows.into_iter().map(|row| SharedString::from(row.to_string())).collect())
                 }
@@ -106,7 +114,7 @@ impl Cover {
 
     /// Gives the memory of the picture before on the graphics card back.
     fn put(&mut self, inside: Inside, cx: &mut Context<Self>) {
-        if let Inside::Picture(old) = std::mem::replace(&mut self.inside, inside) {
+        if let Inside::Picture(old, _) = std::mem::replace(&mut self.inside, inside) {
             cx.drop_image(old, None);
         }
         cx.notify();
@@ -122,14 +130,16 @@ impl Render for Cover {
             Inside::Slow => full
                 .child(waiting(div().size_full().rounded(px(self.corners)).bg(colors.line), "cover"))
                 .into_any_element(),
-            Inside::Picture(picture) => full
+            Inside::Picture(picture, is_whole) => full
+                // What is see-through lies on paper too.
+                .bg(colors.page)
                 .child(
                     img(picture.clone())
                         .absolute()
                         .inset_0()
                         .size_full()
                         .rounded(px(self.corners))
-                        .object_fit(ObjectFit::Cover),
+                        .object_fit(if *is_whole { ObjectFit::Contain } else { ObjectFit::Cover }),
                 )
                 .into_any_element(),
             // On paper, as the picture of a page would be.
@@ -140,7 +150,13 @@ impl Render for Cover {
                 .font_family(MONO)
                 .text_size(px(11.))
                 .line_height(px(16.))
-                .children(rows.iter().map(|row| div().h(px(16.)).whitespace_nowrap().child(row.clone())))
+                // Cut off at the margin of the paper and not at its edge.
+                .child(
+                    div()
+                        .size_full()
+                        .overflow_hidden()
+                        .children(rows.iter().map(|row| div().h(px(16.)).whitespace_nowrap().child(row.clone()))),
+                )
                 .into_any_element(),
             Inside::Icon => {
                 let icon = match &self.of {

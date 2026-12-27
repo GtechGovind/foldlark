@@ -45,9 +45,7 @@ pub fn open(parts: &Parts, path: &Path, edge: u32, columns: usize, events: &Even
     let result = match fs::metadata(path) {
         Err(error) => Err(MediaError::from(error).code()),
         Ok(details) if details.is_dir() => Err("folder"),
-        Ok(_) if path.extension().is_some_and(|ending| ending.eq_ignore_ascii_case("svg")) => {
-            drawing(path).map(Preview::Drawing)
-        }
+        Ok(_) if is_drawing(path) => drawing(path).map(Preview::Drawing),
         Ok(details) if is_picture(path) && details.len() >= FAR_FROM && is_on_network(path) => {
             far_picture(parts, path, &details, edge, events, cancel).map(Preview::Sharp)
         }
@@ -128,7 +126,11 @@ fn text(path: &Path, columns: usize, cancel: &Cancel) -> Result<Preview, &'stati
     Ok(Preview::Text(text, rows))
 }
 
-fn drawing(path: &Path) -> Result<Vec<u8>, &'static str> {
+pub fn is_drawing(path: &Path) -> bool {
+    path.extension().is_some_and(|ending| ending.eq_ignore_ascii_case("svg"))
+}
+
+pub fn drawing(path: &Path) -> Result<Vec<u8>, &'static str> {
     let read = || -> Result<Vec<u8>, MediaError> {
         let file = PreviewFile::open(path)?;
         if file.size() > MAX_SVG {

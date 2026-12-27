@@ -17,6 +17,9 @@ fn a_glance_shows_a_picture_or_the_first_lines() {
     let Some(Glance::Text(rows)) = glance(text) else { panic!("no text") };
     assert_eq!(rows.iter().map(|row| &**row).collect::<Vec<_>>(), ["one", "two is muc", "h longer"]);
 
+    let svg = folder.file("a.svg", b"<svg/>");
+    assert!(matches!(glance(svg), Some(Glance::Drawing(bytes)) if bytes == b"<svg/>"));
+
     for nothing in [folder.file("a.bin", &[0, 1, 2, 0, 0]), folder.file("empty.txt", b" \n"), folder.path("gone")] {
         assert!(glance(nothing).is_none());
     }
