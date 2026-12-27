@@ -9,7 +9,10 @@ use gpui::{
 };
 use gpui_component::input::InputState;
 
-use super::rename_step::{KINDS, StepBox};
+use super::{
+    on_escape,
+    rename_step::{KINDS, StepBox},
+};
 use crate::app::{Command, FileWork, Run};
 
 pub struct BatchRename {
@@ -44,15 +47,7 @@ pub(super) enum State {
 impl BatchRename {
     pub fn new(items: Vec<ToRename>, run: Run, window: &mut Window, cx: &mut Context<Self>) -> Self {
         let focus = cx.focus_handle();
-        let (this, inside) = (cx.weak_entity(), focus.clone());
-        // A text box would keep Escape for itself.
-        let keys = cx.intercept_keystrokes(move |event, window, cx| {
-            if event.keystroke.key == "escape" && inside.contains_focused(window, cx) {
-                cx.stop_propagation();
-                // The page may be closing already.
-                let _ = this.update(cx, |this, cx| this.escape(window, cx));
-            }
-        });
+        let keys = on_escape(&focus, cx, Self::escape);
         let mut page = Self {
             run,
             focus,

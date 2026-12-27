@@ -22,6 +22,7 @@ The first version.
   be taken back on its own. Nothing is replaced without asking, and a replaced file goes to the Recycle Bin.
 - **Rename many files at once** with steps for text, numbers, dates, photo details and capitals. The new names show while
   you type, and one undo brings the old ones back.
+- **Checksums** in SHA-256, BLAKE3 and MD5: make them, compare one from a web page, save a list and check with it.
 - **Recycle Bin** with restore, delete for good and empty.
 - **Preview with Space** for pictures and for text of any size, and a details panel beside the files.
 - **Home** shows the files, folders and apps you may need next, and says why. Anything can be hidden from it for

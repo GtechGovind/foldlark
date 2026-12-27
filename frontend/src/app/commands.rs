@@ -83,6 +83,12 @@ pub enum FileWork {
     NewFile {
         inside: ItemPath,
     },
+    /// A new file with this content.
+    Save {
+        inside: ItemPath,
+        name: String,
+        content: Vec<u8>,
+    },
     /// To the Recycle Bin, or for good when `forever`.
     Delete {
         items: Vec<ItemPath>,

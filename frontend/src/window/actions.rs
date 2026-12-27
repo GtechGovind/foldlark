@@ -10,7 +10,7 @@ use backend_core::{
     settings::{NewTab as NewTabShows, OpensIn},
 };
 use backend_engine::media::Wanted;
-use gpui::{Anchor, Context, Pixels, Point, Window};
+use gpui::{Anchor, AppContext, Context, Pixels, Point, Window};
 use gpui_component::{WindowExt, notification::Notification};
 
 use super::{MainWindow, going::Step, opening, pane::Pane, words::blocked};
@@ -18,7 +18,9 @@ use crate::{
     app::{self, Backend, Command, FileWork},
     menus,
     preview::{self, is_shown_as_picture},
-    settings, transfers,
+    settings,
+    tools::{self, Tool},
+    transfers,
     ui::text::t,
 };
 
@@ -185,6 +187,11 @@ impl MainWindow {
             (Undo, _) => self.work(FileWork::Undo, window, cx),
             (Redo, _) => self.work(FileWork::Redo, window, cx),
             (Rename, Some(_)) if self.situation(false, cx).selected > 1 => self.show_batch_rename(window, cx),
+            (Checksums, Some(_)) => {
+                let (items, run) = (items(self, cx), self.run.clone());
+                let page = cx.new(|cx| tools::Checksums::new(items, run, window, cx));
+                self.show_tool(Tool::Checksums(page), window, cx);
+            }
             (CopyToOtherPane | MoveToOtherPane, _) => self.send_across(id == MoveToOtherPane, window, cx),
             _ => return false,
         }

@@ -103,7 +103,7 @@ pub fn task_title(task: &Task) -> String {
             [(item, _)] => t_with("transfers.task.rename", name(item)),
             many => t_with("transfers.task.rename", t_with("transfers.items", many.len())),
         },
-        Task::New { name, .. } => t_with("transfers.task.new", name),
+        Task::New { name, .. } | Task::Save { name, .. } => t_with("transfers.task.new", name),
         Task::Delete { items, forever: true, .. } => t_with("transfers.task.delete", some(items)),
         Task::Delete { items, forever: false, .. } => t_with("transfers.task.recycle", some(items)),
         // Files in the bin have names that mean nothing to people.
@@ -121,7 +121,7 @@ pub fn task_icon(task: &Task) -> &'static str {
         Task::Copy { .. } | Task::Again { moving: false, .. } => "copy",
         Task::Move { .. } | Task::Again { moving: true, .. } => "move",
         Task::Rename { .. } | Task::RenameMany(_) => "edit",
-        Task::New { .. } => "plus",
+        Task::New { .. } | Task::Save { .. } => "plus",
         Task::Delete { .. } | Task::EmptyRecycleBin(_) => "trash",
         Task::Restore(_) | Task::Undo(_) => "undo",
         Task::Redo(_) => "refresh",

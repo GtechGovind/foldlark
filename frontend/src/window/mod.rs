@@ -97,7 +97,7 @@ pub struct MainWindow {
     details: details::Details,
     /// Opens what files are held over.
     spring: spring::Spring,
-    tool: Option<tool::Tool>,
+    tool: Option<tool::OpenTool>,
     _remembered: [Subscription; 2],
     _subscriptions: Vec<Subscription>,
 }
@@ -199,6 +199,12 @@ impl MainWindow {
                 }
             }
             Task::Rename { item, name } if ended.all_done => self.select_here(&item.with_file_name(name), false, cx),
+            Task::Save { .. } if ended.all_done => {
+                self.tell("tools.saved", window, cx);
+                if let Some(made) = &ended.made {
+                    self.select_here(made, false, cx);
+                }
+            }
             Task::RenameMany(_) => self.renamed_many(ended, window, cx),
             // Pasting files again that were cut and have moved would only fail.
             Task::Move { items, .. } if ended.all_done => {

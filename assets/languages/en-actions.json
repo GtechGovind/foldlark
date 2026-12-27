@@ -54,6 +54,7 @@
   "action.copy_path_web": "Copy path as web address",
   "action.show_properties": "Properties",
   "action.paste": "Paste",
+  "action.checksums": "Checksums",
   "action.rename": "Rename",
   "action.delete": "Delete to Recycle Bin",
   "action.delete_forever": "Delete for good",

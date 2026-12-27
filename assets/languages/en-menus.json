@@ -52,6 +52,7 @@
   "menus.group_by_date": "Group by last change",
   "menus.app": "App",
   "menus.properties": "Properties",
+  "menus.checksums": "Checksums",
   "menus.copy_path": "Copy path",
   "menus.copy_path_as": "Copy as",
   "menus.path.name": "Name only",

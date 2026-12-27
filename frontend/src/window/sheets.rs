@@ -24,7 +24,7 @@ impl MainWindow {
     /// What lies on the front sheet: the head, the panes and the details beside them.
     pub(super) fn front(&self, width: f32, window: &mut Window, cx: &mut Context<Self>) -> AnyElement {
         if let Some(tool) = self.tool() {
-            return tool.clone().into_any_element();
+            return tool.draw();
         }
         div()
             .relative()

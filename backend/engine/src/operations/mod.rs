@@ -17,6 +17,7 @@ mod log_tests;
 mod look;
 mod new_names;
 mod rename_many;
+mod save;
 mod settle;
 #[cfg(test)]
 #[path = "../../tests/unit/operations/settle.rs"]
@@ -110,6 +111,12 @@ pub enum Task {
         inside: ItemPath,
         name: String,
         kind: ItemKind,
+    },
+    /// A new file with this content, or with a number in its name when that is taken.
+    Save {
+        inside: ItemPath,
+        name: String,
+        content: Vec<u8>,
     },
     Delete {
         items: Vec<ItemPath>,

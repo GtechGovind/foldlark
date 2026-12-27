@@ -2,6 +2,8 @@
 //!
 //! No file is touched here. Work is described as [`Step`]s, which `backend/system` carries out.
 
+pub mod blake3;
+pub mod checksums;
 pub mod conflicts;
 pub mod danger;
 pub mod journal;

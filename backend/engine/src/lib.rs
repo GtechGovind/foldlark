@@ -3,6 +3,7 @@
 //! Each area is one field of [`Engine`] and one file or folder here. Methods return at once,
 //! and results arrive through the events of a [`Running`] job.
 
+pub mod checksums;
 pub mod drives;
 pub mod explorer;
 pub mod files;

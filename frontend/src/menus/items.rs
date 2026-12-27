@@ -91,7 +91,8 @@ fn in_folder(folder: &ItemPath, items: &[ItemPath], now: &Situation, kind: Optio
         Vec::new()
     };
     let copy_path = Row::action(ActionId::CopyPath, "link", "menus.copy_path", now);
-    let more = [verbs(items, kind), vec![copy_path, selected_as(now)]].concat();
+    let checksums = Row::action(ActionId::Checksums, "shield", "menus.checksums", now);
+    let more = [verbs(items, kind), vec![copy_path, selected_as(now), checksums]].concat();
     // In a selected folder, otherwise in the open one like the shortcut.
     let terminal = match items {
         [inner] if is_folder(items, kind) => terminals(inner, None),

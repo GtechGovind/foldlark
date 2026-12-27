@@ -5,5 +5,5 @@
 mod encoding;
 mod lines;
 
-pub use encoding::{Encoding, detect};
+pub use encoding::{Encoding, detect, to_text};
 pub use lines::{Line, Page, TextFile};

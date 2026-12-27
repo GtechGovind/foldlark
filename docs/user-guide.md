@@ -162,6 +162,11 @@ expression, add text, numbers, dates or details of a photo, and change capitals.
 you type. A name that is taken or not allowed is marked, and nothing starts until all names work. Files may also swap
 names. **Saved steps** keeps a set of steps for the next time. One undo brings all old names back.
 
+**Checksums.** "Checksums" in the right-click menu shows the SHA-256, BLAKE3 or MD5 of the selected files. Paste a
+checksum from elsewhere to see at once whether a file matches. **Save the list** puts a file such as `photo.jpg.sha256`
+beside them, which other programs can read too. Choose "Checksums" on such a list to check its files. A file that
+changes while it is read gets no checksum, and the page says so.
+
 **Cut and copy** use the Windows clipboard, so files can be pasted into other programs and from them. Cut files look
 paler until they are pasted.
 

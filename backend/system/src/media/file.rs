@@ -44,7 +44,7 @@ impl PreviewFile {
 }
 
 /// Opens for reading. Rust already shares reading, writing and deleting with others.
-pub(super) fn open_shared(path: &Path) -> Result<File, MediaError> {
+pub(crate) fn open_shared(path: &Path) -> Result<File, MediaError> {
     // The flag makes sure that opening alone does not download either.
     let file = OpenOptions::new().read(true).custom_flags(FILE_FLAG_OPEN_NO_RECALL.0).open(path)?;
     let in_cloud = FILE_ATTRIBUTE_OFFLINE | FILE_ATTRIBUTE_RECALL_ON_OPEN | FILE_ATTRIBUTE_RECALL_ON_DATA_ACCESS;

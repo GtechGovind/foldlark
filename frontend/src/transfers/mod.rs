@@ -114,6 +114,7 @@ impl Transfers {
             FileWork::NewFile { inside } => {
                 Task::New { inside, name: t("transfers.new_file").into(), kind: ItemKind::File }
             }
+            FileWork::Save { inside, name, content } => Task::Save { inside, name, content },
             FileWork::Delete { items, forever } => {
                 let (use_bin, ask) = Backend::engine(cx)
                     .settings
