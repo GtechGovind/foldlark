@@ -56,7 +56,9 @@ These are the properties we defend. A way around one of them is a vulnerability.
   program can open. A plugin that crashes or hangs is ended, and Windows ends all plugins with the app.
 - **Untrusted input.** File names, file contents, answers of network drives and plugin replies are checked before
   they are used. Sizes are checked before memory is reserved.
-- **No names in commands.** A folder name is never part of a command line that could run something.
+- **Names cannot become commands.** A terminal starts in a folder as its working folder. Where the folder name must
+  be part of a command line, for the terminal as administrator, it is quoted so that no sign in it can start a
+  command. The terminal is started from its full path, so that no other program with the same name runs.
 - **Code of other programs stays outside.** The app does not load the right-click extensions of other programs.
 - **No downloads by accident.** Files that are only online are not read for previews or thumbnails. An SVG drawing
   cannot make the app load another file.
