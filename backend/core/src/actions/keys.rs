@@ -5,7 +5,7 @@ use std::{collections::BTreeMap, fmt};
 use super::{
     ACTIONS, ActionId,
     Area::Window,
-    Focus, Shortcut,
+    Focus, KeySet, Shortcut,
     list::{ALSO, BACKSPACE},
 };
 
@@ -67,26 +67,31 @@ pub enum Found {
 #[derive(Clone, Debug)]
 pub struct KeyMap {
     keys: Vec<(Keys, ActionId)>,
+    set: KeySet,
     /// What Backspace does has a setting of its own. `None` when the user gave the key to an action.
     backspace: Option<(Keys, ActionId)>,
 }
 
 impl Default for KeyMap {
     fn default() -> Self {
-        Self::new(&UserKeys::new(), false)
+        Self::new(&UserKeys::new(), KeySet::default(), false)
     }
 }
 
 impl KeyMap {
     /// What cannot be read in `user` is left out. When two actions want the same keys, the user's choice wins.
-    pub fn new(user: &UserKeys, backspace_goes_up: bool) -> Self {
-        let mut map = Self { keys: Vec::new(), backspace: None };
+    pub fn new(user: &UserKeys, set: KeySet, backspace_goes_up: bool) -> Self {
+        let mut map = Self { keys: Vec::new(), set, backspace: None };
         for action in ACTIONS {
             let chosen = user.get(action.id.name()).into_iter().flatten();
             chosen.filter_map(|keys| Keys::parse(keys)).for_each(|keys| map.add(keys, action.id));
         }
-        for action in ACTIONS.iter().filter(|action| !user.contains_key(action.id.name())) {
-            usual(action.id).for_each(|keys| map.add(keys, action.id));
+        let others: Vec<_> =
+            ACTIONS.iter().map(|action| action.id).filter(|id| !user.contains_key(id.name())).collect();
+        // The lines of the set come first, so they win over our own keys.
+        let (in_set, usual_ones): (Vec<ActionId>, Vec<_>) = others.into_iter().partition(|id| set.keys(*id).is_some());
+        for id in in_set.into_iter().chain(usual_ones) {
+            usual(id, set).into_iter().for_each(|keys| map.add(keys, id));
         }
         let backspace = Keys::from(BACKSPACE);
         if map.owner(&backspace).is_none() {
@@ -139,25 +144,28 @@ impl KeyMap {
         let is_taken = |own: &Keys| keys.as_ref().is_some_and(|keys| keys.clashes_with(own));
         for (_, other) in self.keys.iter().filter(|(own, other)| *other != id && is_taken(own)) {
             let left = self.keys.iter().filter(|(own, owner)| owner == other && !is_taken(own));
-            write(user, *other, left.map(|(own, _)| own.clone()).collect());
+            self.write(user, *other, left.map(|(own, _)| own.clone()).collect());
         }
-        write(user, id, keys.into_iter().collect());
+        self.write(user, id, keys.into_iter().collect());
     }
-}
 
-/// An action with its usual keys needs no line in the file.
-fn write(user: &mut UserKeys, id: ActionId, keys: Vec<Keys>) {
-    if usual(id).eq(keys.iter().cloned()) {
-        user.remove(id.name());
-    } else {
-        user.insert(id.name().into(), keys.iter().map(Keys::to_string).collect());
+    /// An action with its usual keys needs no line in the file.
+    fn write(&self, user: &mut UserKeys, id: ActionId, keys: Vec<Keys>) {
+        if usual(id, self.set) == keys {
+            user.remove(id.name());
+        } else {
+            user.insert(id.name().into(), keys.iter().map(Keys::to_string).collect());
+        }
     }
 }
 
 /// The keys an action has until the user changes them, without Backspace.
-fn usual(id: ActionId) -> impl Iterator<Item = Keys> {
+fn usual(id: ActionId, set: KeySet) -> Vec<Keys> {
+    if let Some(keys) = set.keys(id) {
+        return keys.iter().filter_map(|keys| Keys::parse(keys)).collect();
+    }
     let also = ALSO.iter().filter(move |(_, action)| *action == id).filter_map(|(shortcut, _)| *shortcut);
-    id.action().shortcut.into_iter().chain(also).map(Keys::from)
+    id.action().shortcut.into_iter().chain(also).map(Keys::from).collect()
 }
 
 impl Keys {

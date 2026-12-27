@@ -390,6 +390,7 @@ Ctrl+, opens Settings in a tab. "Find a setting" searches all pages. Every chang
 | Setting | Choices | Default |
 |---|---|---|
 | Theme | Automatic (as Windows), Light, Dark | Automatic |
+| Own theme | None, your theme files, New theme | None |
 | Accent | Blue, Teal, Green, Orange, Red, Purple | Blue |
 | Folders | Yellow, or in the accent colour | Yellow |
 | Blur | Off, Low, Medium, High | High |
@@ -471,11 +472,19 @@ most room, the largest files and the newest.
 
 The page also lists the most important shortcuts.
 
+### Own themes
+
+**New theme** makes a file with all the colours you see now, each with its name, and opens it in a text editor. Every
+time you save it, the colours change in Foldlark. Colours are written like `#1A2B3C`, and one you remove is ours again.
+When there is a mistake in the file, the last colours stay and Foldlark says what is wrong. The files are in
+`%LOCALAPPDATA%\Foldlark\themes`.
+
 ### Shortcuts
 
 Every action has a row with its keys. Click the keys and press the new ones: one press such as Ctrl+J, or two after
 each other such as Ctrl+K Ctrl+S. When the keys belong to another action already, its name shows, and **Use here** takes
-them over. **No keys** leaves an action without a shortcut, **Usual keys** brings back what it had at first, and Esc
+them over. **Start with the keys of** gives all actions the keys of File Explorer, Total Commander, Finder (with Ctrl in place
+of Command) or Vim. Your own keys stay on top. **No keys** leaves an action without a shortcut, **Usual keys** brings back what it had at first, and Esc
 changes nothing. Menus, buttons and the search box show the new keys at once.
 
 In a text box, letters and the keys for editing text always write and edit.
@@ -508,6 +517,8 @@ With "Use the Recycle Bin" off, Delete removes items for good, and the app asks 
 | Quit completely | Ends the app, also the part without a window. |
 | Version | The version of the app. |
 | Settings file | Opens `settings.json` in a text editor. |
+| Take settings along | **Export** writes the settings to a file, **Import** takes them over from one. The place of the window, the index, starting with Windows and pins stay as they are on this PC. |
+| Same settings on all PCs | Choose a folder that a cloud drive or another program keeps in step. Every PC that uses the same folder has the same settings. When two PCs change them at the same time, the newest win and the others are kept there as a copy. |
 | All settings: Reset | Sets everything back to the defaults, after a question. |
 
 The settings file can be edited by hand. The app takes over a saved edit at once. If the file has a mistake, the last

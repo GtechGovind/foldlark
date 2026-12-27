@@ -165,14 +165,16 @@ fn json(text: &[u8]) -> &[u8] {
     text.strip_prefix(b"\xEF\xBB\xBF").unwrap_or(text)
 }
 
+/// Whether a setting can have this value. Names of other versions can have any.
+pub(super) fn is_usable(name: &str, value: &Value) -> bool {
+    let alone = Map::from_iter([(name.to_owned(), value.clone())]);
+    Settings::deserialize(Value::Object(alone)).is_ok()
+}
+
 /// The settings with every value that can be read. `None` when it is no list of settings at all.
 fn usable_fields(text: &[u8]) -> Option<Settings> {
     let fields: Map<String, Value> = serde_json::from_slice(json(text)).ok()?;
-    let is_usable = |name: &String, value: &mut Value| {
-        let alone = Map::from_iter([(name.clone(), value.clone())]);
-        Settings::deserialize(Value::Object(alone)).is_ok()
-    };
     let mut usable = fields;
-    usable.retain(is_usable);
+    usable.retain(|name, value| is_usable(name, value));
     Settings::deserialize(Value::Object(usable)).ok()
 }

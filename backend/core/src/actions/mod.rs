@@ -2,10 +2,12 @@
 //!
 //! Menus, buttons, keys and Ctrl K all read [`ACTIONS`]. To add an action, add one line in `list.rs`.
 
+mod key_sets;
 mod keys;
 mod list;
 mod needs;
 
+pub use key_sets::KeySet;
 pub use keys::{Found, KeyMap, Keys, Press, UserKeys};
 pub use list::{ACTIONS, ActionId};
 pub use needs::{Needs, Situation};

@@ -35,7 +35,7 @@ fn keys_are_read_and_written_the_same_way() {
 fn no_two_actions_share_their_usual_keys() {
     let map = KeyMap::default();
     for action in ACTIONS {
-        for keys in usual(action.id) {
+        for keys in usual(action.id, KeySet::default()) {
             assert_eq!(map.owner(&keys), Some(action.id), "{keys} is used twice");
         }
         assert_eq!(map.of(action.id).next().cloned(), action.shortcut.map(Keys::from).or(None), "{}", action.name);
@@ -58,7 +58,7 @@ fn text_boxes_win() {
     assert_eq!(press(&map, "ctrl+t", Focus::TextBox), Found::Action(ActionId::NewTab));
     assert_eq!(press(&map, "f5", Focus::TextBox), Found::Action(ActionId::Refresh));
     // Also when the user gave a letter to the window.
-    let map = KeyMap::new(&user(&[("new_tab", &["t", "ctrl+c"])]), false);
+    let map = KeyMap::new(&user(&[("new_tab", &["t", "ctrl+c"])]), KeySet::default(), false);
     assert_eq!(press(&map, "t", Focus::TextBox), Found::Nothing);
     assert_eq!(press(&map, "ctrl+c", Focus::TextBox), Found::Nothing);
     assert_eq!(press(&map, "t", Focus::Other), Found::Action(ActionId::NewTab));
@@ -80,7 +80,7 @@ fn every_action_takes_any_key_and_any_two_keys() {
         for chosen in ["ctrl+alt+q", "ctrl+q ctrl+w", "ö", "f20"] {
             let mut own = UserKeys::new();
             KeyMap::default().give(&mut own, action.id, Some(keys(chosen)));
-            let map = KeyMap::new(&own, false);
+            let map = KeyMap::new(&own, KeySet::default(), false);
             assert_eq!(press(&map, chosen, Focus::Files), Found::Action(action.id), "{} {chosen}", action.name);
             assert_eq!(map.of(action.id).next(), Some(&keys(chosen)));
         }
@@ -94,7 +94,7 @@ fn taken_keys_leave_the_other_action_and_the_rest_stays() {
     // F4 is the third way to type a path.
     start.give(&mut own, ActionId::Rename, Some(keys("f4")));
     assert_eq!(own, user(&[("rename", &["f4"]), ("edit_address", &["alt+d", "ctrl+l"])]));
-    let map = KeyMap::new(&own, false);
+    let map = KeyMap::new(&own, KeySet::default(), false);
     assert_eq!(press(&map, "f4", Focus::Files), Found::Action(ActionId::Rename));
     assert_eq!(press(&map, "f2", Focus::Files), Found::Nothing);
     assert_eq!(map.of(ActionId::EditAddress).count(), 2);
@@ -103,7 +103,7 @@ fn taken_keys_leave_the_other_action_and_the_rest_stays() {
     let mut own = UserKeys::new();
     assert_eq!(start.owner(&keys("ctrl+k ctrl+s")), Some(ActionId::ShowCommands));
     start.give(&mut own, ActionId::Pin, Some(keys("ctrl+k ctrl+s")));
-    let map = KeyMap::new(&own, false);
+    let map = KeyMap::new(&own, KeySet::default(), false);
     assert_eq!(press(&map, "ctrl+k ctrl+s", Focus::Files), Found::Action(ActionId::Pin));
     assert_eq!(map.of(ActionId::ShowCommands).next(), Some(&keys("ctrl+e")));
     assert_eq!(map.find(Some(&keys("ctrl+k").first), &keys("ctrl+j").first, Focus::Files), Found::Nothing);
@@ -118,7 +118,7 @@ fn an_action_can_be_without_keys() {
     let mut own = UserKeys::new();
     KeyMap::default().give(&mut own, ActionId::Delete, None);
     assert_eq!(own, user(&[("delete", &[])]));
-    assert_eq!(KeyMap::new(&own, false).of(ActionId::Delete).count(), 0);
+    assert_eq!(KeyMap::new(&own, KeySet::default(), false).of(ActionId::Delete).count(), 0);
 }
 
 #[test]
@@ -128,7 +128,7 @@ fn a_wrong_file_never_gives_one_key_two_meanings() {
         ("pin", &["ctrl+n"]),
         ("of_the_future", &["ctrl+w"]),
     ]);
-    let map = KeyMap::new(&own, false);
+    let map = KeyMap::new(&own, KeySet::default(), false);
     assert_eq!(press(&map, "ctrl+n", Focus::Files), Found::Action(ActionId::NewTab));
     assert_eq!(map.of(ActionId::NewWindow).count(), 0, "the user's choice wins over the usual keys");
     assert_eq!(map.of(ActionId::Pin).count(), 0);
@@ -140,7 +140,7 @@ fn a_wrong_file_never_gives_one_key_two_meanings() {
 
 #[test]
 fn backspace_follows_its_setting_until_an_action_gets_it() {
-    let back = |own: &UserKeys, up| press(&KeyMap::new(own, up), "backspace", Focus::Files);
+    let back = |own: &UserKeys, up| press(&KeyMap::new(own, KeySet::default(), up), "backspace", Focus::Files);
     let mut own = UserKeys::new();
     assert_eq!(back(&own, false), Found::Action(ActionId::GoBack));
     assert_eq!(back(&own, true), Found::Action(ActionId::GoUp));

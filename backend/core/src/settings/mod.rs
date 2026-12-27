@@ -1,20 +1,27 @@
 //! The settings: one readable file that may be edited by hand.
 
+mod carried;
 mod explorer;
 mod file;
 mod layout;
 #[cfg(test)]
 #[path = "../../tests/unit/settings.rs"]
 mod tests;
+mod themes;
 
 use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value};
 
+pub use carried::{Carried, Meeting, Seen};
 pub use explorer::ExplorerChoices;
 pub use file::{SettingsError, SettingsFile};
 pub use layout::{HomePart, Tool, home_parts, tools};
+pub use themes::{ThemeError, ThemeFile};
 
-use crate::{actions::UserKeys, items::SortBy};
+use crate::{
+    actions::{KeySet, UserKeys},
+    items::SortBy,
+};
 
 /// Everything the user can set. A missing field means its default.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
@@ -41,6 +48,8 @@ pub struct Settings {
     /// Free space beside each drive.
     pub show_free_space: bool,
 
+    /// The name of a theme file in the app's folder. Empty for our own two themes.
+    pub theme_file: String,
     pub accent: Accent,
     /// Folders in the accent instead of yellow.
     pub accent_folders: bool,
@@ -95,6 +104,8 @@ pub struct Settings {
     pub backspace: Backspace,
     pub typing: Typing,
     /// Keys the user chose, by the name of their action.
+    /// Which ready keys the app starts from.
+    pub key_set: KeySet,
     pub keys: UserKeys,
     /// The buttons above the files. Read it with [`tools`].
     pub toolbar: Vec<String>,
@@ -125,6 +136,8 @@ pub struct Settings {
     pub start_with_windows: bool,
     /// What came over from File Explorer once: names of settings, and paths of pins.
     pub from_explorer: Vec<String>,
+    /// A folder through which several PCs share these settings. Empty when they do not.
+    pub shared_folder: String,
     /// Folders the user has taken off the list of the taskbar icon.
     pub not_on_taskbar: Vec<String>,
     /// Where the last window was, for the next one.
@@ -150,6 +163,7 @@ impl Default for Settings {
             thumbnails: true,
             show_details: true,
             show_free_space: true,
+            theme_file: String::new(),
             accent: Accent::default(),
             accent_folders: false,
             blur: Blur::default(),
@@ -180,6 +194,7 @@ impl Default for Settings {
             swipe_distance: 120,
             backspace: Backspace::default(),
             typing: Typing::default(),
+            key_set: KeySet::default(),
             keys: UserKeys::new(),
             toolbar: layout::toolbar(),
             editor: String::new(),
@@ -195,6 +210,7 @@ impl Default for Settings {
             keep_running: true,
             start_with_windows: false,
             from_explorer: Vec::new(),
+            shared_folder: String::new(),
             not_on_taskbar: Vec::new(),
             window: None,
             other: Map::new(),

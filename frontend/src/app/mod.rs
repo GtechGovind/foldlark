@@ -5,6 +5,7 @@ mod command_line;
 mod commands;
 mod keys;
 mod look;
+mod own_theme;
 mod start;
 pub mod taskbar;
 
@@ -87,7 +88,7 @@ pub fn run() {
             let (search, settings) = (Backend::engine(cx).search, Backend::engine(cx).settings);
             cx.background_executor().spawn(async move {
                 // Such as where the window was. Without a disk to write to, nothing more can be done.
-                let _ = settings.change(|_| ());
+                let _ = settings.save_now();
                 search.close();
                 logs::note(events::APP_STOP);
                 logs::flush(Duration::from_millis(500));

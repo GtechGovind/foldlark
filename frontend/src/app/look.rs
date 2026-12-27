@@ -4,7 +4,7 @@ use backend_core::settings::{Motion, Settings};
 use backend_engine::instance;
 use gpui::App;
 
-use super::{Backend, taskbar};
+use super::{Backend, own_theme, taskbar};
 use crate::{
     ui::{keys, motion, theme},
     window,
@@ -12,6 +12,12 @@ use crate::{
 
 /// Call it at the start and after each change of the settings or of Windows' own theme.
 pub fn apply_look(cx: &mut App) {
+    let file = Backend::engine(cx).settings.read(|settings| settings.theme_file.clone());
+    own_theme::follow(&file, cx);
+    show_look(cx);
+}
+
+pub(super) fn show_look(cx: &mut App) {
     let settings = Backend::engine(cx).settings.read(Settings::clone);
     cx.set_reduce_motion(settings.motion == Motion::Off || !instance::has_animations());
     keys::set(&settings, cx);

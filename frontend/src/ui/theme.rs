@@ -9,6 +9,8 @@ use backend_core::{
 use gpui::{App, BoxShadow, Global, Hsla, Rgba, WindowAppearance, point, px, rgb};
 use gpui_component::theme::{Theme, ThemeMode};
 
+use super::theme_file;
+
 pub const FONT: &str = "Segoe UI Variable Text";
 pub const MONO: &str = "Cascadia Mono";
 
@@ -118,14 +120,16 @@ fn solid(blur: Blur, see_through: u16) -> f32 {
 /// Follows the settings, and Windows when the theme is automatic. Call it again when either changes.
 pub fn apply(settings: &Settings, cx: &mut App) {
     let windows_is_dark = matches!(cx.window_appearance(), WindowAppearance::Dark | WindowAppearance::VibrantDark);
-    let dark = match settings.theme {
+    // The user's own theme says itself what it is.
+    let dark = theme_file::is_dark(cx).unwrap_or(match settings.theme {
         settings::Theme::Automatic => windows_is_dark,
         settings::Theme::Light => false,
         settings::Theme::Dark => true,
-    };
+    });
     let changed = cx.try_global::<Colors>().is_some_and(|colors| colors.dark != dark);
     let job = changed.then(|| Job::start(events::THEME_CHANGE));
     let mut colors = colors_of(dark, settings.accent, settings.accent_folders);
+    theme_file::paint(&mut colors, cx);
     // Mica is always in Windows' own theme. Under the other one, texts would be hard to read.
     if dark == windows_is_dark && cx.try_global::<Mica>().is_some_and(|mica| mica.0) {
         colors.frame.a = solid(settings.blur, settings.see_through);
@@ -166,7 +170,7 @@ pub fn accent_color(accent: Accent, dark: bool) -> Rgba {
 }
 
 fn colors_of(dark: bool, accent: Accent, accent_folders: bool) -> Colors {
-    let mut colors = if dark { dark_colors() } else { light_colors() };
+    let mut colors = ours(dark);
     colors.accent = accent_color(accent, dark);
     colors.accent_text = colors.accent;
     colors.selected = mix(colors.accent, colors.panel, if dark { 0.16 } else { 0.12 });
@@ -181,6 +185,11 @@ fn colors_of(dark: bool, accent: Accent, accent_folders: bool) -> Colors {
 fn mix(one: Rgba, other: Rgba, part: f32) -> Rgba {
     let mix = |one: f32, other: f32| one * part + other * (1. - part);
     Rgba { r: mix(one.r, other.r), g: mix(one.g, other.g), b: mix(one.b, other.b), a: 1. }
+}
+
+/// Our own colours, with the usual accent.
+pub fn ours(dark: bool) -> Colors {
+    if dark { dark_colors() } else { light_colors() }
 }
 
 fn dark_colors() -> Colors {

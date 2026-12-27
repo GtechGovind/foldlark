@@ -1,6 +1,7 @@
 //! The Settings page and the list of shortcuts. A change shows at once and is saved behind it.
 
 mod arrange;
+mod carry;
 mod controls;
 mod draw;
 mod editor;
@@ -14,6 +15,7 @@ mod keys;
 mod look;
 mod never;
 mod options;
+mod own_theme;
 mod preview;
 mod sample;
 mod search;
@@ -25,6 +27,7 @@ mod work;
 use std::collections::HashMap;
 
 use backend_core::settings::Settings;
+use backend_engine::themes::Listed;
 use gpui::{AppContext, Context, Entity, Subscription, Window};
 use gpui_component::{
     input::{InputEvent, InputState},
@@ -78,6 +81,8 @@ pub struct SettingsView {
     main_app: MainApp,
     from_explorer: FromExplorer,
     editors: Editors,
+    /// The user's own themes.
+    themes: Vec<Listed>,
     /// The keys of an action are being changed.
     new_keys: Option<NewKeys>,
     /// The user pressed "Reset" and is asked once more.
@@ -107,7 +112,7 @@ impl SettingsView {
             subscriptions.push(cx.subscribe(&slider, |view, _, event: &SliderEvent, cx| view.slide(range, event, cx)));
             sliders.insert(setting.label, (slider, range));
         }
-        Self {
+        let mut view = Self {
             run,
             page: 0,
             wanted: String::new(),
@@ -120,11 +125,14 @@ impl SettingsView {
             main_app: MainApp::default(),
             from_explorer: FromExplorer::default(),
             editors: Editors::default(),
+            themes: Vec::new(),
             new_keys: None,
             asks_reset: false,
             room: draw::Room::of(window.viewport_size().width),
             _subscriptions: subscriptions,
-        }
+        };
+        view.load_parts(cx);
+        view
     }
 
     /// Opens a page and asks for what only this page shows.
@@ -142,6 +150,7 @@ impl SettingsView {
 
     fn load_parts(&mut self, cx: &mut Context<Self>) {
         match PAGES[self.page].title {
+            "settings.look" => self.read_themes(cx),
             "settings.files" => self.find_editors(cx),
             "settings.home" => self.read_never(cx),
             "settings.search" => self.open_index(cx),

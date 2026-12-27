@@ -117,7 +117,12 @@ pub fn list(
 }
 
 /// A button that shows the chosen value, and where the menu of the others opens, known once it is drawn.
-pub fn drop_button(label: &'static str, chosen: &'static str, cx: &App) -> (Stateful<Div>, Rc<Cell<Point<Pixels>>>) {
+pub fn drop_button(
+    label: &'static str,
+    chosen: impl Into<SharedString>,
+    cx: &App,
+) -> (Stateful<Div>, Rc<Cell<Point<Pixels>>>) {
+    let chosen = chosen.into();
     let below = Rc::new(Cell::new(Point::default()));
     let drawn = below.clone();
     let button = box_button(label, format!("{}, {chosen}", t(label)), cx)
@@ -126,7 +131,7 @@ pub fn drop_button(label: &'static str, chosen: &'static str, cx: &App) -> (Stat
         .pr(px(12.))
         .gap(px(10.))
         .font_weight(FontWeight(560.))
-        .child(chosen)
+        .child(div().max_w(px(240.)).truncate().child(chosen))
         .child(icon("chevron-down", px(16.)).text_color(colors(cx).text))
         .on_prepaint(move |bounds, _, _| drawn.set(bounds.bottom_left() + gpui::point(px(0.), px(4.))));
     (button, below)

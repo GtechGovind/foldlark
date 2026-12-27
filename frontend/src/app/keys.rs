@@ -24,7 +24,10 @@ pub fn action_for_key(event: &KeyDownEvent, before: Option<&Press>, focus: Focus
 /// Holding a key must not close every tab or paste a hundred times.
 fn may_repeat(action: ActionId) -> bool {
     use ActionId::*;
-    matches!(action, NextTab | PreviousTab | MoveTabLeft | MoveTabRight | GoBack | GoForward | GoUp)
+    matches!(
+        action,
+        NextTab | PreviousTab | MoveTabLeft | MoveTabRight | GoBack | GoForward | GoUp | SelectNext | SelectPrevious
+    )
 }
 
 #[cfg(test)]

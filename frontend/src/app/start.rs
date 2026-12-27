@@ -95,6 +95,7 @@ pub fn follow_settings(cx: &mut App) -> Task<()> {
             cx.update(|cx| match news {
                 SettingsNews::Changed => super::settings_changed(cx),
                 SettingsNews::NotUsed(_) => window::tell("window.settings.edit_not_used", cx),
+                SettingsNews::KeptCopy => window::tell("settings.share.kept_copy", cx),
                 SettingsNews::DatabaseReplaced => window::tell("window.database_replaced", cx),
             });
         }

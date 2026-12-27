@@ -42,6 +42,10 @@ cannot read it unless they are administrators. Nothing in it is encrypted by the
 | `thumbnails\*.thumb` | Small copies of your pictures, about 256 pixels on the longest side. The file names are numbers, not the names of your pictures. | 256 MB, oldest removed first |
 | `logs\app.log` | What the app did and how long it took, without names. See [Logs](#logs). | 5 files of 10 MB |
 
+When you share the settings of several PCs through a folder of yours, that folder has `foldlark-settings.json`, and
+sometimes copies such as `foldlark-settings-copy-1.json`. `settings-shared.json` in the app's folder remembers what this
+PC saw last. The PCs have made-up names in these files. `themes` in the app's folder holds your own theme files.
+
 Beside these there can be short-lived or rescue files: `settings.json.new` while saving, `settings.json.broken-1`
 when a hand-edited file could not be read, `app.db-wal` and `app.db-shm` from the database, and `app.db.damaged-1`
 when the database was damaged and replaced.

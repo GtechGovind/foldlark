@@ -20,7 +20,7 @@ pub fn set(settings: &Settings, cx: &mut App) {
 }
 
 pub fn map_of(settings: &Settings) -> KeyMap {
-    KeyMap::new(&settings.keys, settings.backspace == Backspace::Up)
+    KeyMap::new(&settings.keys, settings.key_set, settings.backspace == Backspace::Up)
 }
 
 /// The keys of every action now.

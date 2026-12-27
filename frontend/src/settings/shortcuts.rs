@@ -1,6 +1,6 @@
 //! The page "Shortcuts": the keys of every action, and changing them by pressing the new ones.
 
-use backend_core::actions::{ACTIONS, Action, ActionId, Area, KeyMap, Keys, Press};
+use backend_core::actions::{ACTIONS, Action, ActionId, Area, KeyMap, KeySet, Keys, Press};
 use gpui::{
     AnyElement, Context, FocusHandle, FontWeight, InputPreference, InteractiveElement, IntoElement, KeystrokeEvent,
     ParentElement, Role, StatefulInteractiveElement, Styled, Subscription, Window, div, prelude::FluentBuilder, px,
@@ -10,7 +10,7 @@ use super::{
     SettingsView,
     controls::{button, caps},
     draw::row,
-    options::{Control::*, Group, Page, Part, Setting},
+    options::{Control::*, Group, Page, Part, Pick, Setting},
 };
 use crate::ui::{
     controls::pressable,
@@ -29,12 +29,44 @@ pub const PAGE: Page = Page {
         }],
         &[
             Group {
-                title: "settings.help.window",
-                rows: &[Setting { label: "settings.keys.window", control: Part(Part::Keys(Area::Window)) }],
+                title: "settings.all_shortcuts",
+                rows: &[
+                    Setting {
+                        label: "settings.key_set",
+                        control: List(&[
+                            Pick {
+                                label: "settings.key_set.foldlark",
+                                is_chosen: |now| now.key_set == KeySet::Foldlark,
+                                choose: |new| new.key_set = KeySet::Foldlark,
+                            },
+                            Pick {
+                                label: "settings.key_set.file_explorer",
+                                is_chosen: |now| now.key_set == KeySet::FileExplorer,
+                                choose: |new| new.key_set = KeySet::FileExplorer,
+                            },
+                            Pick {
+                                label: "settings.key_set.total_commander",
+                                is_chosen: |now| now.key_set == KeySet::TotalCommander,
+                                choose: |new| new.key_set = KeySet::TotalCommander,
+                            },
+                            Pick {
+                                label: "settings.key_set.finder",
+                                is_chosen: |now| now.key_set == KeySet::Finder,
+                                choose: |new| new.key_set = KeySet::Finder,
+                            },
+                            Pick {
+                                label: "settings.key_set.vim",
+                                is_chosen: |now| now.key_set == KeySet::Vim,
+                                choose: |new| new.key_set = KeySet::Vim,
+                            },
+                        ]),
+                    },
+                    Setting { label: "settings.keys.reset", control: Part(Part::ResetKeys) },
+                ],
             },
             Group {
-                title: "settings.all_shortcuts",
-                rows: &[Setting { label: "settings.keys.reset", control: Part(Part::ResetKeys) }],
+                title: "settings.help.window",
+                rows: &[Setting { label: "settings.keys.window", control: Part(Part::Keys(Area::Window)) }],
             },
         ],
     ],

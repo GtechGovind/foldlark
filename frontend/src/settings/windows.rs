@@ -37,6 +37,8 @@ pub const PAGE: Page = Page {
             rows: &[
                 Setting { label: "settings.version", control: Part(Part::Version) },
                 Setting { label: "settings.file", control: Part(Part::SettingsFile) },
+                Setting { label: "settings.carry", control: Part(Part::Carry) },
+                Setting { label: "settings.share", control: Part(Part::SharedFolder) },
                 Setting { label: "settings.all", control: Part(Part::Reset) },
             ],
         }],

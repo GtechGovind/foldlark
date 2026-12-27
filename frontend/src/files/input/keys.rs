@@ -32,6 +32,10 @@ impl FolderView {
                 self.toggle(action, cx);
             }
             ActionId::Refresh => self.refresh(window, cx),
+            ActionId::SelectNext => self.select_with("down"),
+            ActionId::SelectPrevious => self.select_with("up"),
+            ActionId::SelectFirst => self.select_with("home"),
+            ActionId::SelectLast => self.select_with("end"),
             ActionId::SelectAll => self.selection.all(&self.rows.visible),
             ActionId::InvertSelection => self.selection.invert(&self.rows.visible),
             ActionId::ClearSelection => self.selection.clear(),
@@ -100,6 +104,12 @@ impl FolderView {
         }
         self.jump = Jump::default();
         self.reveal(row);
+    }
+
+    fn select_with(&mut self, key: &str) {
+        if let Some(row) = self.row_for(key) {
+            self.go_to(row, Modifiers::none());
+        }
     }
 
     /// Where a movement key leads.

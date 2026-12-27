@@ -6,3 +6,4 @@ pub mod keys;
 pub mod motion;
 pub mod text;
 pub mod theme;
+pub mod theme_file;

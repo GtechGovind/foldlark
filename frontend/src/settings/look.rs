@@ -34,6 +34,7 @@ pub const PAGE: Page = Page {
                             },
                         ]),
                     },
+                    Setting { label: "settings.own_theme", control: Part(Part::OwnTheme) },
                     Setting { label: "settings.accent", control: Accent },
                     Setting {
                         label: "settings.folders",

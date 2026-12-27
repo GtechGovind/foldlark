@@ -108,6 +108,10 @@ actions! {
     // Selecting.
     SelectAll         "action.select_all"          Files ctrl("a"), [];
     InvertSelection   "action.invert_selection"    Files ctrl_shift("a"), [];
+    SelectNext        "action.select_next"         Files None, [];
+    SelectPrevious    "action.select_previous"     Files None, [];
+    SelectFirst       "action.select_first"        Files None, [];
+    SelectLast        "action.select_last"         Files None, [];
     ClearSelection    "action.clear_selection"     Files key("escape"), [];
 
     // The selected items.

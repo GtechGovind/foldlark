@@ -16,6 +16,12 @@ use serde_json::Value;
 
 use crate::{Running, Shared};
 
+#[path = "settings_carry.rs"]
+mod carry;
+
+pub use carry::Exchanged;
+use carry::Others;
+
 /// An editor writes in steps, so the file must stay the same this long before it is read.
 const REST: Duration = Duration::from_millis(400);
 
@@ -26,6 +32,8 @@ pub struct SettingsStore {
     current: Arc<Mutex<Current>>,
     file: Arc<Mutex<SettingsFile>>,
     path: Arc<Path>,
+    /// Held while settings go to the shared folder and come from it.
+    exchanging: Arc<Mutex<()>>,
     shared: Shared,
     /// How the file looked when we read it.
     opened: Option<(SystemTime, u64)>,
@@ -46,6 +54,8 @@ pub enum SettingsNews {
     Changed,
     /// The edit cannot be used, with a short reason. The settings stay as they were.
     NotUsed(&'static str),
+    /// Another PC changed settings at the same time. The version that lost is a copy in the shared folder.
+    KeptCopy,
     /// The database was damaged. It was kept as a copy and a new one was made.
     DatabaseReplaced,
 }
@@ -63,6 +73,7 @@ impl SettingsStore {
             })),
             file: Arc::new(Mutex::new(file)),
             path: path.into(),
+            exchanging: Arc::default(),
             shared: shared.clone(),
             opened,
             problem: problem.map(|problem| problem.code()),
@@ -78,8 +89,25 @@ impl SettingsStore {
     ///
     /// Waits for the disk. The window uses [`Self::change_later`].
     pub fn change(&self, change: impl FnOnce(&mut Settings)) -> Result<(), SettingsError> {
+        self.change_here(change)?;
+        self.give_to_others();
+        Ok(())
+    }
+
+    /// Writes what was only tried out so far, without waiting for a shared folder. For the end of the app.
+    pub fn save_now(&self) -> Result<(), SettingsError> {
+        self.change_here(|_| {})
+    }
+
+    /// Only on this PC.
+    fn change_here(&self, change: impl FnOnce(&mut Settings)) -> Result<(), SettingsError> {
         self.try_out(change);
         self.save(&mut lock(&self.file))
+    }
+
+    /// A shared folder that cannot be reached now gets the change with the next one, or at the next start.
+    fn give_to_others(&self) {
+        let _ = self.exchange();
     }
 
     /// Changes the settings in memory only, such as while a slider is dragged.
@@ -103,8 +131,12 @@ impl SettingsStore {
                 let current = lock(&store.current);
                 current.in_use == current.in_file
             };
-            if !is_saved && let Err(error) = store.save(&mut file) {
-                events.send(error.code());
+            if !is_saved {
+                if let Err(error) = store.save(&mut file) {
+                    events.send(error.code());
+                }
+                drop(file);
+                store.give_to_others();
             }
         })
     }
@@ -150,10 +182,18 @@ impl SettingsStore {
             let (Ok(stop), Ok(notice)) = (cancel.signal(), Notice::of_files(&store.shared.data)) else { return };
             let mut last = store.opened;
             let mut edited: Option<Instant> = None;
+            let mut others = Others::default();
             loop {
                 // The copy of a damaged database is made in the same folder, so that wakes us too.
                 if store.shared.take_damaged_copy().is_some() {
                     events.send(SettingsNews::DatabaseReplaced);
+                }
+                let done = others.follow(&store);
+                if done.changed {
+                    events.send(SettingsNews::Changed);
+                }
+                if done.kept_copy {
+                    events.send(SettingsNews::KeptCopy);
                 }
                 let now = stamp(&store.path);
                 if now != last {
@@ -162,13 +202,19 @@ impl SettingsStore {
                     edited = None;
                     match store.reload() {
                         Ok(false) => {}
-                        Ok(true) => _ = events.send(SettingsNews::Changed),
+                        Ok(true) => {
+                            events.send(SettingsNews::Changed);
+                            store.give_to_others();
+                        }
                         Err(error) => _ = events.send(SettingsNews::NotUsed(error.code())),
                     }
                 }
                 let rest = edited.map(|at| REST.saturating_sub(at.elapsed()));
-                if notice.wait(&stop, rest) == Woken::Stopped {
-                    return;
+                let rest = rest.into_iter().chain(others.rest()).min();
+                match notice.wait_with(others.notice(), &stop, rest) {
+                    (Woken::Stopped, _) => return,
+                    (Woken::Changed, true) => others.heard(),
+                    _ => {}
                 }
             }
         })

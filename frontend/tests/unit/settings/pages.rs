@@ -91,6 +91,8 @@ fn every_control_changes_the_field_it_names_and_no_other() {
         "toolbar",
         "editor",
         "home_order",
+        "theme_file",
+        "shared_folder",
         "from_explorer",
         "not_on_taskbar",
         "home_continue",

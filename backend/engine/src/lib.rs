@@ -19,6 +19,7 @@ mod shared;
 pub mod shell;
 pub mod sums;
 pub mod taskbar;
+pub mod themes;
 
 use std::path::Path;
 
@@ -37,6 +38,7 @@ pub struct Engine {
     pub search: search::Search,
     pub settings: settings::SettingsStore,
     pub shell: shell::Shell,
+    pub themes: themes::Themes,
 }
 
 impl Engine {
@@ -52,6 +54,7 @@ impl Engine {
             search: search::Search::new(&shared),
             settings: settings::SettingsStore::new(&shared),
             shell: shell::Shell,
+            themes: themes::Themes::new(&shared),
         }
     }
 }
