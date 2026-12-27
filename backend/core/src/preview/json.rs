@@ -34,6 +34,73 @@ pub fn read_json(text: &str) -> Option<Vec<JsonLine>> {
     reader.rest.is_empty().then_some(reader.lines)
 }
 
+/// `lines` as JSON again, with two spaces for each step. The first one may be from anywhere in a file. Then only what
+/// is inside it counts, and its own name is left out.
+pub fn write_json(lines: &[JsonLine]) -> String {
+    let Some(first) = lines.first() else { return String::new() };
+    let mut text = String::new();
+    let mut open: Vec<(usize, char)> = Vec::new();
+    for (at, line) in lines.iter().take(first.inside + 1).enumerate() {
+        if at > 0 {
+            // What ends before this line, and a comma after the one before it.
+            let is_first = line.depth > lines[at - 1].depth;
+            close(&mut text, &mut open, at);
+            text.push_str(if is_first { "\n" } else { ",\n" });
+            indent(&mut text, open.len());
+            if let Some(name) = &line.name {
+                quote(&mut text, name);
+                text.push_str(": ");
+            }
+        }
+        match &line.value {
+            JsonValue::Text(value) => quote(&mut text, value),
+            JsonValue::Number(value) => text.push_str(value),
+            JsonValue::Word(word) => text.push_str(word),
+            JsonValue::List(0) => text.push_str("[]"),
+            JsonValue::Object(0) => text.push_str("{}"),
+            JsonValue::List(_) => {
+                text.push('[');
+                open.push((at + line.inside, ']'));
+            }
+            JsonValue::Object(_) => {
+                text.push('{');
+                open.push((at + line.inside, '}'));
+            }
+        }
+    }
+    close(&mut text, &mut open, usize::MAX);
+    text
+}
+
+/// Writes the brackets of everything that ends before the line `at`.
+fn close(text: &mut String, open: &mut Vec<(usize, char)>, at: usize) {
+    while let Some((_, bracket)) = open.pop_if(|(last, _)| *last < at) {
+        text.push('\n');
+        indent(text, open.len());
+        text.push(bracket);
+    }
+}
+
+fn indent(text: &mut String, steps: usize) {
+    text.extend(std::iter::repeat_n("  ", steps));
+}
+
+fn quote(text: &mut String, value: &str) {
+    text.push('"');
+    for letter in value.chars() {
+        match letter {
+            '"' => text.push_str("\\\""),
+            '\\' => text.push_str("\\\\"),
+            '\n' => text.push_str("\\n"),
+            '\t' => text.push_str("\\t"),
+            '\r' => text.push_str("\\r"),
+            letter if letter < ' ' => text.push_str(&format!("\\u{:04x}", u32::from(letter))),
+            letter => text.push(letter),
+        }
+    }
+    text.push('"');
+}
+
 struct Reader<'a> {
     rest: &'a str,
     lines: Vec<JsonLine>,

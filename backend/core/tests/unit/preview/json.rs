@@ -56,3 +56,20 @@ fn wrong_or_endless_json_is_refused() {
     assert_eq!(read_json(&"[".repeat(1_000_000)), None);
     assert_eq!(read_json(&format!("[{}1]", "1,".repeat(MAX_LINES))), None);
 }
+
+#[test]
+fn lines_become_json_again() {
+    let text = r#"{"a": [1, {"b": "x\"\n"}, []], "c": null, "d": {}}"#;
+    let lines = read_json(text).unwrap();
+    let written = write_json(&lines);
+    assert_eq!(read_json(&written).unwrap(), lines);
+    assert!(
+        written.starts_with("{\n  \"a\": [\n    1,\n    {\n      \"b\": \"x\\\"\\n\"\n    },\n    []\n  ],\n"),
+        "{written}"
+    );
+    // One value of it.
+    let list = lines.iter().position(|line| line.name.as_deref() == Some("a")).unwrap();
+    assert_eq!(write_json(&lines[list..]), "[\n  1,\n  {\n    \"b\": \"x\\\"\\n\"\n  },\n  []\n]");
+    assert_eq!(write_json(&lines[lines.len() - 1..]), "{}");
+    assert_eq!(write_json(&[]), "");
+}

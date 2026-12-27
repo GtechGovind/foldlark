@@ -1,0 +1,99 @@
+//! The first line of the preview: name, facts and buttons.
+
+use std::path::Path;
+
+use gpui::{App, Context, FontWeight, IntoElement, Role, div, prelude::*, px};
+
+use super::{Content, Preview, Shown, panel::HEADER};
+use crate::ui::{
+    controls::{icon_button, text_button},
+    text::{size as bytes, t, t_with},
+    theme::colors,
+};
+
+pub fn header(shown: &Shown, cx: &mut Context<Preview>) -> impl IntoElement + use<> {
+    let muted = colors(cx).muted;
+    // Only what works on a file that is here. Quick files never get here, so their buttons do not flash.
+    let waits = shown.is_loading && shown.is_slow;
+    // Opening an online file would download it, and a file that is gone cannot be opened.
+    let can_open = !waits && !matches!(shown.content, Content::Problem("cloud_only" | "not_found"));
+    let mut buttons = Vec::new();
+    if !waits {
+        buttons = shown.content.buttons(cx);
+        if matches!(shown.content, Content::Picture(_)) && !is_in_bin(&shown.path) {
+            let delete = icon_button("preview-delete", "trash", t("preview.delete"));
+            buttons.push(delete.on_click(cx.listener(|this, _, window, cx| this.delete(window, cx))));
+        }
+    }
+    div()
+        .h(px(HEADER))
+        .flex_none()
+        .flex()
+        .items_center()
+        .gap(px(10.))
+        .pl(px(24.))
+        .pr(px(16.))
+        .child(
+            div()
+                .flex_1()
+                .min_w_0()
+                .child(
+                    div()
+                        .id("preview-name")
+                        .role(Role::Label)
+                        .aria_label(shown.name.clone())
+                        .truncate()
+                        .text_size(px(17.))
+                        .line_height(px(23.))
+                        .font_weight(FontWeight(660.))
+                        .child(shown.name.clone()),
+                )
+                // Its place is kept, so that the name does not move when it is known.
+                .child(
+                    div()
+                        .id("preview-facts")
+                        .role(Role::Label)
+                        .aria_label(facts(shown, cx))
+                        .h(px(18.))
+                        .line_height(px(18.))
+                        .truncate()
+                        .text_size(px(13.))
+                        .text_color(muted)
+                        .child(facts(shown, cx)),
+                ),
+        )
+        .child(div().flex().children(buttons))
+        .when(can_open, |header| {
+            let open =
+                text_button("preview-open", t("preview.open"), true, cx).debug_selector(|| "preview-open".into());
+            header.child(open.on_click(cx.listener(|this, _, window, cx| this.open_file(window, cx))))
+        })
+        .child(
+            icon_button("preview-close", "close", t("preview.close"))
+                .debug_selector(|| "preview-close".into())
+                .on_click(cx.listener(|this, _, _, cx| this.hide(cx))),
+        )
+}
+
+/// Files in there are deleted from the list, which knows where they came from.
+fn is_in_bin(path: &Path) -> bool {
+    path.components().any(|part| part.as_os_str().eq_ignore_ascii_case("$Recycle.Bin"))
+}
+
+/// Such as "8.4 MB, 4032 x 2688" or "4 KB, 11 lines".
+fn facts(shown: &Shown, cx: &App) -> String {
+    let mut parts = shown.content.facts(cx);
+    if let (true, Some(facts)) = (parts.is_empty(), shown.facts) {
+        parts = vec![bytes(facts.size), format!("{} x {}", facts.width, facts.height)];
+    }
+    if let (true, Some((_, total)), Some(server)) = (shown.is_loading, shown.progress, server(&shown.path)) {
+        return t_with("preview.on", bytes(total)).replacen("{}", &server, 1);
+    }
+    parts.join(", ")
+}
+
+/// The computer that has the file, such as "nas.local" of `\\\\nas.local\\photos`.
+fn server(path: &Path) -> Option<String> {
+    let path = path.to_str()?.strip_prefix(r"\\")?;
+    path.split('\\').next().map(str::to_owned).filter(|name| !name.is_empty())
+}

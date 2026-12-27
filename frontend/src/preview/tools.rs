@@ -1,15 +1,14 @@
 //! What lies on the preview: ways to other files and zooming, how far a file is here, and placeholders.
 
 use gpui::{
-    AnyElement, App, Bounds, Context, ElementId, FontWeight, IntoElement, MouseButton, Pixels, Role, SharedString,
-    Size, Stateful, Window, div, prelude::*, px, relative,
+    AnyElement, App, Bounds, Context, ElementId, Entity, FontWeight, IntoElement, MouseButton, Pixels, Role,
+    SharedString, Size, Stateful, Window, div, prelude::*, px, relative,
 };
 use gpui_component::tooltip::Tooltip;
 
 use super::{
     Content, Preview, PreviewEvent, Shown,
     panel::{CORNERS, Kind, body},
-    picture::PictureView,
 };
 use crate::ui::{
     controls::pressable,
@@ -72,12 +71,38 @@ pub fn beside(frame: Bounds<Pixels>, cx: &Context<Preview>) -> [impl IntoElement
     ]
 }
 
-/// The size of a picture, in the lower right corner of it.
-pub fn zoom(shown: &Shown, frame: Bounds<Pixels>, window: &Window, cx: &App) -> Option<impl IntoElement + use<>> {
-    let Content::Picture(view) = &shown.content else { return None };
+/// What can be made larger and smaller.
+pub trait Zoom: Render {
+    /// The size compared to the usual one.
+    fn percent(&self) -> u32;
+    fn zoom_in(&mut self, window: &mut Window, cx: &mut Context<Self>);
+    fn zoom_out(&mut self, window: &mut Window, cx: &mut Context<Self>);
+    /// Back to the usual size.
+    fn fit(&mut self, window: &mut Window, cx: &mut Context<Self>);
+}
+
+/// The size of a picture, a page or a model, in the lower right corner of it.
+pub fn zoom(shown: &Shown, frame: Bounds<Pixels>, window: &Window, cx: &App) -> Option<AnyElement> {
+    let kind = shown.kind();
+    match &shown.content {
+        Content::Picture(view) => Some(zoom_buttons(view, kind, "preview.fit", frame, window, cx)),
+        Content::Pages(view) => Some(zoom_buttons(view, kind, "preview.fit_page", frame, window, cx)),
+        Content::Model(view) => Some(zoom_buttons(view, kind, "preview.fit_model", frame, window, cx)),
+        _ => None,
+    }
+}
+
+fn zoom_buttons<V: Zoom>(
+    view: &Entity<V>,
+    kind: Kind,
+    fit: &'static str,
+    frame: Bounds<Pixels>,
+    window: &Window,
+    cx: &App,
+) -> AnyElement {
     let percent = view.read(cx).percent();
     let is_zoomed = percent != 100;
-    let on = |id, label, act: fn(&mut PictureView, &mut Window, &mut Context<PictureView>)| {
+    let on = |id, label, act: fn(&mut V, &mut Window, &mut Context<V>)| {
         let view = view.clone();
         tool(id, label, is_zoomed, cx)
             .h(px(ZOOM))
@@ -85,29 +110,26 @@ pub fn zoom(shown: &Shown, frame: Bounds<Pixels>, window: &Window, cx: &App) -> 
             .rounded(px(10.))
             .on_click(move |_, window, cx| view.update(cx, |view, cx| act(view, window, cx)))
     };
-    let (body, room) = (body(Kind::Picture, window), window.viewport_size());
+    let (body, room) = (body(kind, window), window.viewport_size());
     let color = colors(cx).text;
-    let buttons = div()
+    div()
         .absolute()
-        .right(room.width - frame.right() + px(super::panel::PAD + 12.))
+        // Beside the scroll bar of the pages.
+        .right(room.width - frame.right() + px(super::panel::PAD + 16.))
         .bottom(room.height - body.bottom() + px(12.))
         .flex()
         .gap(px(6.))
         .child(
-            on("preview-zoom-out", "preview.zoom_out", PictureView::zoom_out)
-                .child(icon("minimize", px(20.)).text_color(color)),
+            on("preview-zoom-out", "preview.zoom_out", V::zoom_out).child(icon("minimize", px(20.)).text_color(color)),
         )
         .child(
-            on("preview-fit", "preview.fit", PictureView::fit)
+            on("preview-fit", fit, V::fit)
                 .px(px(10.))
                 .font_weight(FontWeight(600.))
                 .child(SharedString::from(format!("{percent}%"))),
         )
-        .child(
-            on("preview-zoom-in", "preview.zoom_in", PictureView::zoom_in)
-                .child(icon("plus", px(20.)).text_color(color)),
-        );
-    Some(buttons)
+        .child(on("preview-zoom-in", "preview.zoom_in", V::zoom_in).child(icon("plus", px(20.)).text_color(color)))
+        .into_any_element()
 }
 
 /// How much of a large file on another computer is here, and the way to stop it.
@@ -160,7 +182,7 @@ pub fn placeholder(kind: Kind, room: Size<Pixels>, cx: &App) -> AnyElement {
     let whole = div().id("preview-waiting").debug_selector(|| "preview-waiting".into()).size_full();
     let whole = whole.role(Role::Status).aria_label(t("preview.opening"));
     let id = ElementId::from("preview-breath");
-    if kind == Kind::Picture {
+    if kind != Kind::Text {
         return whole.child(motion::waiting(div().size_full().rounded(px(CORNERS)).bg(line), id)).into_any_element();
     }
     let bars = LINES.map(|part| div().h(px(10.)).w(relative(part)).flex_none().rounded(px(5.)).bg(line));

@@ -6,7 +6,7 @@ use backend_core::{
     logs::{Job, events},
     settings::{self, Accent, Blur, Settings},
 };
-use gpui::{App, BoxShadow, Global, Hsla, Rgba, WindowAppearance, point, px, rgb};
+use gpui::{App, BoxShadow, Global, Hsla, Rgba, WindowAppearance, point, px, rgb, rgba};
 use gpui_component::theme::{Theme, ThemeMode};
 
 pub const FONT: &str = "Segoe UI Variable Text";
@@ -39,6 +39,10 @@ pub struct Colors {
     pub folder_front: Rgba,
     pub page: Rgba,
     pub page_edge: Rgba,
+    /// Over what is selected, found, and found and looked at, on a page. They let the letters through.
+    pub marked: Rgba,
+    pub found: Rgba,
+    pub found_now: Rgba,
     pub document: Rgba,
     pub image: Rgba,
     pub video: Rgba,
@@ -204,6 +208,9 @@ fn dark_colors() -> Colors {
         folder_front: rgb(0xFF_D466),
         page: rgb(0xFF_FFFF),
         page_edge: rgb(0x7F_8EA3),
+        marked: rgba(0x2B_63_C6_55),
+        found: rgba(0xFF_D4_66_88),
+        found_now: rgba(0xFF_7A_1A_88),
         document: rgb(0x2B_63C6),
         image: rgb(0x0B_7A68),
         video: rgb(0x6B_4FC0),

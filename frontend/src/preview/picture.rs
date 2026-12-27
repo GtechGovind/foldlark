@@ -15,6 +15,7 @@ use gpui::{
 use super::{
     panel::{self, CORNERS, Kind},
     pixels::{draw, to_image, turned},
+    tools::Zoom,
 };
 use crate::{
     app::{Backend, Command, Run},
@@ -133,24 +134,6 @@ impl PictureView {
         }
     }
 
-    pub fn fit(&mut self, _window: &mut Window, cx: &mut Context<Self>) {
-        (self.zoom, self.moved) = (1., Point::default());
-        cx.notify();
-    }
-
-    pub fn zoom_in(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        self.zoom_by(ZOOM_STEP, Point::default(), window, cx);
-    }
-
-    pub fn zoom_out(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        self.zoom_by(1. / ZOOM_STEP, Point::default(), window, cx);
-    }
-
-    /// The size compared to the whole picture in the panel.
-    pub fn percent(&self) -> u32 {
-        (self.zoom * 100.).round() as u32
-    }
-
     /// Returns whether the key did something here.
     pub fn key(&mut self, key: &str, window: &mut Window, cx: &mut Context<Self>) -> bool {
         let step = MOVE_STEP;
@@ -266,6 +249,25 @@ impl PictureView {
         }
         self.dragged_from = Some(event.position);
         self.move_by(event.position - from, window, cx);
+    }
+}
+
+impl Zoom for PictureView {
+    fn percent(&self) -> u32 {
+        (self.zoom * 100.).round() as u32
+    }
+
+    fn zoom_in(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        self.zoom_by(ZOOM_STEP, Point::default(), window, cx);
+    }
+
+    fn zoom_out(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        self.zoom_by(1. / ZOOM_STEP, Point::default(), window, cx);
+    }
+
+    fn fit(&mut self, _: &mut Window, cx: &mut Context<Self>) {
+        (self.zoom, self.moved) = (1., Point::default());
+        cx.notify();
     }
 }
 
