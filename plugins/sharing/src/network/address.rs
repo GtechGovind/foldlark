@@ -14,13 +14,12 @@ use windows::Win32::{
     Networking::WinSock::{AF_INET, SOCKADDR_IN},
 };
 
+use super::is_test;
 use crate::files::Code;
 
 /// The address in the network at home. A connection of a VPN has none that a phone near by could use.
 pub fn address() -> Result<Ipv4Addr, Code> {
-    #[cfg(debug_assertions)]
-    if std::env::var_os("FOLDLARK_SHARING_TEST").is_some() {
-        // Tests stay inside this PC.
+    if is_test() {
         return Ok(Ipv4Addr::LOCALHOST);
     }
     let adapters = adapters()?;

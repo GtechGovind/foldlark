@@ -87,10 +87,18 @@ pub struct Request {
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub enum Step {
     /// The other side has to say yes. Its screen shows the same code.
-    Waiting { code: String },
-    Moving { done: u64, total: u64 },
+    Waiting {
+        code: String,
+    },
+    Moving {
+        done: u64,
+        total: u64,
+    },
     /// With the first saved file, for the one who received.
-    Done { files: u64, first: Option<PathBuf> },
+    Done {
+        files: u64,
+        first: Option<PathBuf>,
+    },
     /// The reason is a code. What arrived whole before it stays, the rest is removed.
     Failed(String),
 }

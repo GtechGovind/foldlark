@@ -15,7 +15,7 @@ mod send;
 mod sharing;
 mod wire;
 
-pub use name::{Me, SERVICE, describe, id};
+pub use name::{Me, SERVICE, clean, describe, id};
 pub use receive::listen;
 pub use send::send;
 

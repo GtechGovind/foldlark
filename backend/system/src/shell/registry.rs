@@ -6,7 +6,7 @@ use windows::{
     Win32::{
         Foundation::{ERROR_FILE_NOT_FOUND, WIN32_ERROR},
         System::Registry::{
-            HKEY, HKEY_CURRENT_USER, KEY_READ, KEY_WRITE, REG_OPTION_NON_VOLATILE, REG_SAM_FLAGS, REG_SZ,
+            HKEY, HKEY_CURRENT_USER, KEY_READ, KEY_WRITE, REG_DWORD, REG_OPTION_NON_VOLATILE, REG_SAM_FLAGS, REG_SZ,
             REG_VALUE_TYPE, RegCloseKey, RegCreateKeyExW, RegDeleteKeyW, RegDeleteTreeW, RegDeleteValueW,
             RegOpenKeyExW, RegQueryInfoKeyW, RegQueryValueExW, RegSetValueExW,
         },
@@ -25,6 +25,12 @@ pub struct Value {
 }
 
 impl Value {
+    /// `None` for a value that is not a number of 32 bits.
+    pub fn number(&self) -> Option<u32> {
+        let bytes = self.data.as_slice().try_into().ok().filter(|_| self.kind == REG_DWORD)?;
+        Some(u32::from_le_bytes(bytes))
+    }
+
     pub fn text(text: &str) -> Self {
         Self { kind: REG_SZ, data: text.encode_utf16().chain([0]).flat_map(u16::to_le_bytes).collect() }
     }

@@ -131,7 +131,7 @@ impl Drop for Channel {
     fn drop(&mut self) {
         // A last message may still be on its way. The other side closes when it has it.
         let _ = self.stream.shutdown(std::net::Shutdown::Write);
-        let end = Instant::now() + Duration::from_secs(2);
+        let end = Instant::now() + Duration::from_secs(1);
         while let Some(left) = end.checked_duration_since(Instant::now()) {
             if !matches!(self.events.recv_timeout(left), Ok(Ok(_))) {
                 break;

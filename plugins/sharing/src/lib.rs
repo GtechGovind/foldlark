@@ -3,6 +3,7 @@
 pub mod crypto;
 pub mod desk;
 pub mod files;
+pub mod nearby;
 pub mod network;
 pub mod page;
 pub mod quick;

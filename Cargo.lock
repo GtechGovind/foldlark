@@ -446,6 +446,7 @@ dependencies = [
  "backend-index",
  "backend-system",
  "plugin-api",
+ "serde",
  "serde_json",
 ]
 
@@ -466,6 +467,7 @@ version = "0.1.0"
 dependencies = [
  "backend-core",
  "windows 0.62.2",
+ "windows-collections 0.3.2",
 ]
 
 [[package]]
@@ -4397,6 +4399,7 @@ name = "plugin-sharing"
 version = "0.1.0"
 dependencies = [
  "backend-core",
+ "backend-engine",
  "backend-system",
  "plugin-api",
  "serde",

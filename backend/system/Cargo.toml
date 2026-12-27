@@ -8,6 +8,11 @@ publish.workspace = true
 [dependencies]
 backend-core.workspace = true
 windows = { workspace = true, features = [
+    "ApplicationModel_DataTransfer",
+    "Foundation_Collections",
+    "Storage",
+    "Storage_Search",
+    "Storage_Streams",
     "Win32_Graphics_Gdi",
     "Win32_Graphics_Imaging",
     "Win32_Security",
@@ -33,6 +38,7 @@ windows = { workspace = true, features = [
     "Win32_UI_Shell_PropertiesSystem",
     "Win32_UI_WindowsAndMessaging",
 ] }
+windows-collections.workspace = true
 
 [lints]
 workspace = true

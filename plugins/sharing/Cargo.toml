@@ -35,5 +35,8 @@ windows = { workspace = true, features = [
     "Win32_System_WindowsProgramming",
 ] }
 
+[dev-dependencies]
+backend-engine.workspace = true
+
 [lints]
 workspace = true

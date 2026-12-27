@@ -15,6 +15,7 @@ pub mod search;
 mod session;
 pub mod settings;
 mod shared;
+pub mod sharing;
 pub mod shell;
 
 use std::path::Path;
@@ -33,6 +34,7 @@ pub struct Engine {
     pub operations: operations::Operations,
     pub search: search::Search,
     pub settings: settings::SettingsStore,
+    pub sharing: sharing::Sharing,
     pub shell: shell::Shell,
 }
 
@@ -48,6 +50,7 @@ impl Engine {
             operations: operations::Operations::new(&shared),
             search: search::Search::new(&shared),
             settings: settings::SettingsStore::new(&shared),
+            sharing: sharing::Sharing::new(&shared),
             shell: shell::Shell,
         }
     }
