@@ -11,8 +11,8 @@ AppId={{0B8E5A5E-6B0C-4E0B-9B7E-3C1D5D0F7A21}
 AppName={#Name}
 AppVersion={#Version}
 AppPublisher={#Name} contributors
-AppPublisherURL=https://github.com/GtechGovind/explorer
-AppSupportURL=https://github.com/GtechGovind/explorer/issues
+AppPublisherURL=https://github.com/GtechGovind/foldlark
+AppSupportURL=https://github.com/GtechGovind/foldlark/issues
 VersionInfoVersion={#Version}
 ; The app itself uses this place too, so there is no choice of folder. See backend/system/src/shell/program.rs.
 DefaultDirName={userpf}\{#Folder}

@@ -6,7 +6,7 @@ body:
     attributes:
       value: |
         Did you lose a file, or was one changed that should not be? Say so in the first line. We look at those first.
-        A security problem? Please [report it privately](https://github.com/GtechGovind/explorer/security/advisories/new).
+        A security problem? Please [report it privately](https://github.com/GtechGovind/foldlark/security/advisories/new).
   - type: textarea
     id: what
     attributes:

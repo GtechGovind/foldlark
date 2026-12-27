@@ -11,8 +11,8 @@ You need Windows 10 or 11, Git, and:
    "Desktop development with C++".
 
 ```text
-git clone https://github.com/GtechGovind/explorer
-cd explorer
+git clone https://github.com/GtechGovind/foldlark
+cd foldlark
 cargo run -p frontend
 ```
 
