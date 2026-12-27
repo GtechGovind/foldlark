@@ -14,7 +14,7 @@ use std::{
 
 use backend_core::items::{Filter, Item, Show, SortOrder, sort_items};
 use backend_engine::{Engine, files::FolderEvent};
-use gpui::{Entity, Modifiers, TestAppContext, VisualTestContext, size};
+use gpui::{Entity, Modifiers, TestAppContext, VisualTestContext, point, size};
 
 use super::*;
 use crate::ui;
@@ -133,7 +133,7 @@ impl<'a> Test<'a> {
     pub fn at_row(&mut self, row: usize) -> gpui::Point<gpui::Pixels> {
         self.view.read_with(self.cx, |view, _| {
             let top = view.scroll.0.borrow().base_handle.bounds().origin.y;
-            point(px(60.), top + px(6. + (row as f32 + 0.5) * view.row_height() - view.scrolled()))
+            point(px(60.), top + px((row as f32 + 0.5) * view.line_height() - view.scrolled()))
         })
     }
 

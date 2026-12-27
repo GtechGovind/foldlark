@@ -2,23 +2,25 @@
 
 use backend_core::{items::SortBy, navigation::Place};
 use gpui::{
-    Context, CursorStyle, InteractiveElement, IntoElement, KeyDownEvent, MouseButton, MouseDownEvent, ParentElement,
-    Pixels, Role, StatefulInteractiveElement, Styled, div, prelude::FluentBuilder, px,
+    Context, CursorStyle, Div, FontWeight, InteractiveElement, IntoElement, KeyDownEvent, MouseButton, MouseDownEvent,
+    ParentElement, Pixels, Role, Stateful, StatefulInteractiveElement, Styled, div, prelude::FluentBuilder, px,
 };
 
-use crate::files::{FolderView, draw::items::PAD};
+use crate::files::{
+    FolderView,
+    sizes::{GAP, ROW_ICON, SIDE},
+};
 use crate::ui::{icons::icon, text::t, theme::colors};
 
-pub const HEIGHT: f32 = 34.;
-/// The empty edge on both sides of a row.
-pub const SIDE: f32 = 10.;
-pub const GAP: f32 = 12.;
-/// Less than this and names cannot be told apart, so other columns make room.
-const NARROWEST_NAME: f32 = 140.;
+const HEIGHT: f32 = 28.;
+/// Less than this and names cannot be told apart, so other columns make room. The icon is in it.
+const NARROWEST_NAME: f32 = 200.;
 const NARROWEST: f32 = 56.;
 const WIDEST: f32 = 480.;
 /// One press of Shift and an arrow key on a column name.
 const KEY_STEP: f32 = 16.;
+/// Where deleted items were. The Recycle Bin shows it instead of the type.
+const ORIGIN: f32 = 230.;
 
 /// Widths in pixels. The name takes what is left.
 #[derive(Clone, Copy, Debug)]
@@ -30,7 +32,7 @@ pub struct Columns {
 
 impl Default for Columns {
     fn default() -> Self {
-        Self { date: 108., kind: 130., size: 76. }
+        Self { date: 96., kind: 120., size: 72. }
     }
 }
 
@@ -53,9 +55,21 @@ pub struct Resize {
 }
 
 impl FolderView {
+    /// Rows in the Recycle Bin and in a split are clear without column names. They are sorted with the button above.
+    pub(in crate::files) fn has_header(&self) -> bool {
+        self.icons.is_none() && !self.is_split && self.place != Place::RecycleBin && !self.has_message()
+    }
+
     pub(in crate::files) fn header(&self, cx: &mut Context<Self>) -> impl IntoElement + use<> {
-        let colors = colors(cx);
-        let in_bin = self.place == Place::RecycleBin;
+        let columns = [
+            (SortBy::Type, "files.column.type"),
+            (SortBy::Date, "files.column.date"),
+            (SortBy::Size, "files.column.size"),
+        ];
+        let columns: Vec<_> = columns
+            .into_iter()
+            .filter_map(|(by, name)| Some(self.column(by, name, Some(self.column_width(by)?), cx)))
+            .collect();
         div()
             .id("columns")
             .role(Role::Row)
@@ -64,26 +78,17 @@ impl FolderView {
             .flex()
             .items_center()
             .gap(px(GAP))
-            .px(px(PAD + SIDE))
-            .border_b_1()
-            .border_color(colors.line)
-            .text_size(px(12.5))
-            .text_color(colors.muted)
-            .child(self.column(SortBy::Name, "files.column.name", cx).flex_1())
-            .children(self.column_width(SortBy::Date).map(|_| {
-                self.column(SortBy::Date, if in_bin { "files.column.deleted" } else { "files.column.date" }, cx)
-            }))
-            .children(self.column_width(SortBy::Type).map(|_| {
-                self.column(SortBy::Type, if in_bin { "files.column.original" } else { "files.column.type" }, cx)
-            }))
-            .children(self.column_width(SortBy::Size).map(|_| self.column(SortBy::Size, "files.column.size", cx)))
+            .px(px(self.edge() + SIDE))
+            .text_size(px(self.text - 1.))
+            .font_weight(FontWeight(560.))
+            .text_color(colors(cx).muted)
+            .child(self.column(SortBy::Name, "files.column.name", None, cx).flex_1().pl(px(ROW_ICON + GAP)))
+            .children(columns)
     }
 
-    fn column(&self, by: SortBy, name: &'static str, cx: &mut Context<Self>) -> gpui::Stateful<gpui::Div> {
+    /// Without a width it takes what is left.
+    fn column(&self, by: SortBy, name: &'static str, width: Option<f32>, cx: &mut Context<Self>) -> Stateful<Div> {
         let colors = colors(cx);
-        // The engine cannot sort by where an item was.
-        let in_bin = self.place == Place::RecycleBin;
-        let width = self.column_width(by);
         let arrow = (self.look.order.by == by).then_some(if self.look.order.descending {
             ("chevron-down", "files.sorted.down")
         } else {
@@ -93,23 +98,20 @@ impl FolderView {
             .id(name)
             .role(Role::ColumnHeader)
             .aria_label(t(name))
-            .when_some(arrow, |column, (_, sorted)| column.aria_description(t(sorted)))
+            .when_some(arrow, |column, (_, sorted)| column.aria_description(t(sorted)).text_color(colors.text))
             .relative()
             .h_full()
             .min_w_0()
             .flex()
             .flex_none()
             .items_center()
-            .gap(px(4.))
             .when_some(width, |column, width| column.w(px(width)))
             .when(by == SortBy::Size, |column| column.justify_end())
             .tab_index(0)
             .cursor_pointer()
             .hover(|column| column.text_color(colors.text))
-            .focus_visible(|column| column.border_1().border_color(colors.accent_text))
-            .when(!(in_bin && by == SortBy::Type), |column| {
-                column.on_click(cx.listener(move |this, _, _, cx| this.sort_by(by, cx)))
-            })
+            .focus_visible(|column| column.rounded(px(6.)).bg(colors.selected).text_color(colors.accent_text))
+            .on_click(cx.listener(move |this, _, _, cx| this.sort_by(by, cx)))
             .on_key_down(cx.listener(move |this, event: &KeyDownEvent, _, cx| {
                 let step = match event.keystroke.key.as_str() {
                     "left" => -KEY_STEP,
@@ -124,16 +126,16 @@ impl FolderView {
                 }
             }))
             .child(div().truncate().child(t(name)))
-            .children(arrow.map(|(arrow, _)| icon(arrow, px(12.)).text_color(colors.muted)))
+            .children(arrow.map(|(arrow, _)| icon(arrow, px(18.)).text_color(colors.text)))
             .children(width.map(|width| {
                 // It lies over the gap before the column, where people look for the edge.
                 div()
                     .id("edge")
                     .absolute()
-                    .left(px(-12.))
+                    .left(px(-GAP))
                     .top_0()
                     .h_full()
-                    .w(px(12.))
+                    .w(px(GAP))
                     .cursor(CursorStyle::ResizeLeftRight)
                     .on_mouse_down(
                         MouseButton::Left,
@@ -144,14 +146,6 @@ impl FolderView {
                     )
                     .on_click(|_, _, cx| cx.stop_propagation())
             }))
-    }
-
-    /// The same column again turns the order around. Dates and sizes start with the newest and largest.
-    pub(in crate::files) fn sort_by(&mut self, by: SortBy, cx: &mut Context<Self>) {
-        let order = &mut self.look.order;
-        order.descending = if order.by == by { !order.descending } else { matches!(by, SortBy::Date | SortBy::Size) };
-        order.by = by;
-        self.look_again(cx);
     }
 
     pub(in crate::files) fn resize_column(&mut self, to: Pixels, cx: &mut Context<Self>) {
@@ -172,9 +166,14 @@ impl FolderView {
 
     /// `None` for the name, and for a column that has no room in a narrow pane. The type goes first.
     pub(in crate::files) fn column_width(&self, by: SortBy) -> Option<f32> {
-        let mut room = self.width - 2. * (PAD + SIDE) - NARROWEST_NAME;
+        let mut room = self.width - 2. * (self.edge() + SIDE) - NARROWEST_NAME;
         let Columns { date, kind, size } = self.columns;
-        for (column, width) in [(SortBy::Date, date), (SortBy::Size, size), (SortBy::Type, kind)] {
+        let kind = match self.place {
+            Place::RecycleBin => Some(ORIGIN),
+            _ => (!self.is_split).then_some(kind),
+        };
+        for (column, width) in [(SortBy::Date, Some(date)), (SortBy::Size, Some(size)), (SortBy::Type, kind)] {
+            let Some(width) = width else { continue };
             room -= width + GAP;
             if room < 0. {
                 return None;
@@ -186,9 +185,9 @@ impl FolderView {
         None
     }
 
-    /// What the other columns leave for the name.
+    /// What the other columns leave for the icon and the name.
     pub(in crate::files) fn name_width(&self) -> f32 {
         let others = [SortBy::Date, SortBy::Size, SortBy::Type].into_iter().filter_map(|by| self.column_width(by));
-        self.width - 2. * (PAD + SIDE) - others.map(|width| width + GAP).sum::<f32>()
+        self.width - 2. * (self.edge() + SIDE) - others.map(|width| width + GAP).sum::<f32>()
     }
 }

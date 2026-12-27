@@ -4,15 +4,13 @@ use gpui::{
     AppContext, Context, Entity, Focusable, InteractiveElement, IntoElement, ParentElement, Role,
     StatefulInteractiveElement, Styled, Subscription, Window, div, px,
 };
-use gpui_component::{
-    button::{Button, ButtonVariants},
-    input::{Input, InputEvent, InputState},
-};
+use gpui_component::input::{Input, InputEvent, InputState};
 
 use super::FolderView;
 use crate::ui::{
+    controls::icon_button,
     icons::icon,
-    text::{t, t_with},
+    text::{number, t, t_with},
     theme::colors,
 };
 
@@ -70,7 +68,7 @@ impl FolderView {
         let hint = if self.rows.is_filter_bad {
             t("files.filter.unfinished").to_owned()
         } else if self.rows.filtered_out > 0 {
-            t_with("files.filter.hides", self.rows.filtered_out)
+            t_with("files.filter.hidden", number(self.rows.filtered_out))
         } else {
             String::new()
         };
@@ -78,17 +76,25 @@ impl FolderView {
             .id("filter")
             .role(Role::Search)
             .flex_none()
-            .h(px(50.))
+            .h(px(40.))
+            .mx(px(self.edge()))
+            .mb(px(6.))
             .flex()
             .items_center()
-            .gap(px(10.))
-            .px(px(12.))
-            .border_b_1()
-            .border_color(colors.line)
+            .gap(px(8.))
+            .pl(px(12.))
+            .pr(px(4.))
+            .rounded(px(11.))
+            .border_2()
+            .border_color(colors.accent)
+            .child(icon("filter", px(19.)).text_color(colors.accent_text))
             .child(
                 Input::new(&bar.input)
                     .aria_label(t("files.filter"))
-                    .prefix(icon("search", px(16.)).text_color(colors.muted))
+                    .appearance(false)
+                    .px_0()
+                    .text_size(px(self.text))
+                    .font_weight(gpui::FontWeight(560.))
                     .flex_1(),
             )
             .child(
@@ -96,16 +102,14 @@ impl FolderView {
                     .id("filter-hint")
                     .role(Role::Status)
                     .aria_label(hint.clone())
-                    .text_size(px(12.5))
+                    .flex_none()
+                    .text_size(px(self.text - 1.))
                     .text_color(colors.muted)
                     .child(hint),
             )
             .child(
-                Button::new("close-filter")
-                    .ghost()
-                    .size(px(28.))
-                    .accessibility_label(t("files.filter.clear"))
-                    .child(icon("close", px(14.)).text_color(colors.muted))
+                icon_button("close-filter", "close", t("files.filter.clear"))
+                    .size(px(30.))
                     .on_click(cx.listener(|this, _, window, cx| this.close_filter(window, cx))),
             )
     }

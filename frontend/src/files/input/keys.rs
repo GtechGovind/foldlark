@@ -9,7 +9,7 @@ use backend_core::{
 use gpui::{Context, KeyDownEvent, Modifiers, Window, point, px};
 
 use crate::app::Command;
-use crate::files::{FolderView, draw::items::PAD};
+use crate::files::FolderView;
 
 /// One step of the actions that make icons larger or smaller.
 const ZOOM: f32 = 1.25;
@@ -18,17 +18,18 @@ impl FolderView {
     /// Runs an action of the file list, such as sorting or selecting. False when it is not one of ours.
     pub fn action(&mut self, action: ActionId, window: &mut Window, cx: &mut Context<Self>) -> bool {
         match action {
-            ActionId::ViewDetails => self.show_icons(None, cx),
-            ActionId::ViewIcons => self.show_icons(Some(self.last_icons), cx),
+            ActionId::ViewDetails => self.show_icons(false, cx),
+            ActionId::ViewIcons => self.show_icons(true, cx),
             ActionId::LargerIcons => self.zoom(ZOOM, cx),
             ActionId::SmallerIcons => self.zoom(1. / ZOOM, cx),
             ActionId::SortByName => self.sort_by(SortBy::Name, cx),
             ActionId::SortByDate => self.sort_by(SortBy::Date, cx),
             ActionId::SortByType => self.sort_by(SortBy::Type, cx),
             ActionId::SortBySize => self.sort_by(SortBy::Size, cx),
-            ActionId::GroupByDate => self.toggle_groups(window, cx),
             ActionId::FilterFolder => self.open_filter(window, cx),
-            ActionId::ShowHidden | ActionId::ShowSystem | ActionId::ShowEndings => self.toggle(action, window, cx),
+            ActionId::ShowHidden | ActionId::ShowSystem | ActionId::ShowEndings | ActionId::GroupByDate => {
+                self.toggle(action, cx);
+            }
             ActionId::Refresh => self.refresh(window, cx),
             ActionId::SelectAll => self.selection.all(&self.rows.visible),
             ActionId::InvertSelection => self.selection.invert(&self.rows.visible),
@@ -101,7 +102,8 @@ impl FolderView {
     fn row_for(&self, key: &str) -> Option<usize> {
         let last = self.rows.visible.len().checked_sub(1)?;
         let height = f32::from(self.scroll.0.borrow().base_handle.bounds().size.height);
-        let page = ((height / self.row_height()) as isize).max(1);
+        let page = ((height / self.row_step()) as isize).max(1);
+        let high = self.lines_in_row() as isize;
         // The first key press only shows where the keyboard is.
         let now = self.selection.focused_row(&self.rows.visible);
         let go = |step: &dyn Fn(usize) -> usize| Some(now.map_or(0, step));
@@ -110,10 +112,12 @@ impl FolderView {
             "end" => Some(last),
             "up" => go(&|now| self.row_beside(now, -1)),
             "down" => go(&|now| self.row_beside(now, 1)),
-            "pageup" => go(&|now| if self.line_of(now) as isize <= page { 0 } else { self.row_beside(now, -page) }),
+            "pageup" => {
+                go(&|now| if self.line_of(now) as isize <= page * high { 0 } else { self.row_beside(now, -page) })
+            }
             "pagedown" => go(&|now| {
                 let left = self.line_count() - self.line_of(now);
-                if left as isize <= page { last } else { self.row_beside(now, page) }
+                if left as isize <= page * high { last } else { self.row_beside(now, page) }
             }),
             "left" if self.icons.is_some() => go(&|now| now.saturating_sub(1)),
             "right" if self.icons.is_some() => go(&|now| (now + 1).min(last)),
@@ -134,10 +138,10 @@ impl FolderView {
     fn menu_at_focus(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         let bounds = self.scroll.0.borrow().base_handle.bounds();
         let row = self.selection.focused_row(&self.rows.visible).unwrap_or(0);
-        let down = self.line_of(row) as f32 * self.row_height() + PAD - self.scrolled() + self.row_height() / 2.;
+        let down = self.line_of(row) as f32 * self.line_height() + self.top() - self.scrolled() + self.row_step() / 2.;
         let down = px(down).max(px(0.)).min(bounds.size.height);
         let column = row - self.rows_from(self.line_of(row)).start;
-        let across = if self.icons.is_some() { self.gutter() + column as f32 * self.tile_width() } else { 0. };
+        let across = self.left() + column as f32 * self.tile_step();
         self.ask(Command::ShowMenu(bounds.origin + point(px(across + 40.), down)), window, cx);
     }
 }

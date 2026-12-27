@@ -25,7 +25,7 @@ fn every_group_has_a_title_and_all_items(cx: &mut TestAppContext) {
     let test = Test::with(grouped(), cx);
     test.view.read_with(test.cx, |view, _| {
         let lines: Vec<Line> = (0..view.line_count()).filter_map(|at| view.line(at)).collect();
-        let row = |row: usize| Line::Items(row..row + 1);
+        let row = |row: usize| Line::Items { rows: row..row + 1, above: 0 };
         let title = Line::Title;
         assert_eq!(lines, [title(0), row(0), row(1), title(1), row(2), title(2), row(3), row(4), row(5)]);
         assert_eq!(view.line(9), None);
@@ -59,9 +59,15 @@ fn icons_start_a_new_line_for_each_group(cx: &mut TestAppContext) {
     let mut test = Test::with(grouped(), cx);
     test.act(ActionId::ViewIcons);
     test.view.read_with(test.cx, |view, _| {
-        assert_eq!(view.line_count(), 3);
-        assert_eq!((0..3).map(|line| view.rows_from(line)).collect::<Vec<_>>(), [0..2, 2..3, 3..6]);
-        assert_eq!((0..3).map(|line| view.group_beside(line)).collect::<Vec<_>>(), [Some(0), Some(1), Some(2)]);
+        let high = view.lines_in_row();
+        assert_eq!((high, view.line_count()), (4, 3 * (1 + high)));
+        for (group, rows) in [0..2, 2..3, 3..6].into_iter().enumerate() {
+            let first = group * (1 + high);
+            assert_eq!(view.line(first), Some(Line::Title(group)));
+            for above in 0..high {
+                assert_eq!(view.line(first + 1 + above), Some(Line::Items { rows: rows.clone(), above }));
+            }
+        }
         assert_eq!(view.row_beside(5, -1), 2, "the line above is shorter");
         assert_eq!(view.row_beside(0, -1), 0);
         assert_eq!(view.row_beside(4, 1), 4, "nothing is below");

@@ -10,7 +10,7 @@ fn the_status_bar_speaks_plainly() {
         is_filtered: true,
         selected: 3,
         selected_size: 2048,
-        is_loading: false,
+        ..Default::default()
     };
     assert_eq!(folder_texts(facts), ["14,000 items", "2 hidden by the filter", "3 selected, 2.0 KB"]);
     assert_eq!(folder_texts(FolderFacts::default()), ["No items"]);

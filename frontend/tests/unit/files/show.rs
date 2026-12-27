@@ -7,7 +7,7 @@ use std::{
 
 use backend_core::{actions::ActionId, items::Item};
 use backend_engine::files::FolderEvent;
-use gpui::{Modifiers, ScrollDelta, ScrollEvent, TestAppContext};
+use gpui::{Modifiers, ScrollDelta, ScrollEvent, TestAppContext, point};
 
 use super::tests::{Test, TestFolder, item, many, named, names, rows};
 use super::*;
@@ -16,7 +16,7 @@ use super::*;
 fn changes_elsewhere_keep_the_selection_and_the_scroll(cx: &mut TestAppContext) {
     let mut test = Test::with(many(1000), cx);
     test.view.update(test.cx, |view, cx| {
-        view.scroll_to(360. + 4.);
+        view.scroll_to(400. + 4.);
         cx.notify();
     });
     test.cx.run_until_parked();
@@ -32,7 +32,7 @@ fn changes_elsewhere_keep_the_selection_and_the_scroll(cx: &mut TestAppContext) 
     let places = (0..1000_usize).map(|item| item.checked_sub(1)).collect();
     test.send(FolderEvent::Rows(Rows { places: Some(places), ..rows(items) }));
     assert_eq!(test.selected(), before);
-    assert_eq!(test.view.read_with(test.cx, |view, _| view.scrolled()), 364. + 36.);
+    assert_eq!(test.view.read_with(test.cx, |view, _| view.scrolled()), 404. + 40.);
 
     // The selected item goes away, and nothing else takes its place.
     let mut items = (*test.view.read_with(test.cx, |view, _| view.rows.items.clone())).clone();
@@ -115,9 +115,9 @@ fn the_filter_narrows_and_escape_ends_it(cx: &mut TestAppContext) {
 fn icons_zoom_smoothly_and_keep_the_first_item_in_view(cx: &mut TestAppContext) {
     let mut test = Test::with(many(1000), cx);
     test.act(ActionId::ViewIcons);
-    let first = |view: &FolderView| (view.scrolled() / view.row_height()) as usize * view.in_a_row();
+    let first = |view: &FolderView| (view.scrolled() / view.row_step()) as usize * view.in_a_row();
     test.view.update(test.cx, |view, cx| {
-        view.scroll_to(view.row_height() * 20.);
+        view.scroll_to(view.row_step() * 20.);
         cx.notify();
     });
     let (before, across) = test.view.read_with(test.cx, |view, _| (first(view), view.in_a_row()));
