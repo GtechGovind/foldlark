@@ -4,12 +4,13 @@ use backend_core::{
     actions::{ActionId, Focus, Needs, Situation},
     items::ItemPath,
     logs::{Job, events},
-    navigation::{PaneError, Place},
+    navigation::{PaneError, Place, Tabs},
+    settings::{NewTab as NewTabShows, OpensIn},
 };
 use gpui::{Anchor, Context, Pixels, Point, Window};
 use gpui_component::{WindowExt, notification::Notification};
 
-use super::{MainWindow, going::Step, words::blocked};
+use super::{MainWindow, going::Step, opening, words::blocked};
 use crate::{
     app::{self, Backend, Command, FileWork},
     menus, settings,
@@ -31,6 +32,10 @@ impl MainWindow {
             Command::GoInNewTab(place) => {
                 self.open_behind(place, cx);
             }
+            Command::GoAside(place) => match Backend::engine(cx).settings.read(|settings| settings.middle_click) {
+                OpensIn::Tab => self.open_behind(place, cx),
+                OpensIn::Window => opening::open_tabs(Tabs::new(place), None, None, cx),
+            },
             Command::Reveal(item) => self.reveal(&item, window, cx),
             Command::Open(items) => self.open_items(items, false, window, cx),
             Command::OpenWith(item) => self.choose_app(item, window, cx),
@@ -45,6 +50,7 @@ impl MainWindow {
             Command::Unpin(item) => self.unpin(&item, window, cx),
             Command::ShowMenu(position) => self.show_menu(position, window, cx),
             Command::EditSettingsFile => self.edit_settings(window, cx),
+            Command::QuitFully => cx.quit(),
             Command::Tell(key) => self.tell(key, window, cx),
         }
     }
@@ -80,8 +86,12 @@ impl MainWindow {
             OpenSettings => self.show_settings(window, cx),
             ShowHelp => settings::show_help(window, cx),
             ShowDetails => app::change_settings(|settings| settings.show_details = !settings.show_details, cx),
-            NewWindow => super::opening::open_tabs(backend_core::navigation::Tabs::new(Place::Home), None, None, cx),
-            NewTab => self.open_tab(Place::Home, window, cx),
+            NewWindow => opening::open_tabs(Tabs::new(opening::start_place(cx)), None, None, cx),
+            NewTab => {
+                let same = Backend::engine(cx).settings.read(|settings| settings.new_tab) == NewTabShows::SameFolder;
+                let here = self.current().map(|(_, place)| place).filter(|place| same && *place != Place::Settings);
+                self.open_tab(here.unwrap_or(Place::Home), window, cx);
+            }
             CloseTab => self.with_active_tab(Self::close_tab, window, cx),
             NextTab => self.change_tab(|tabs| tabs.activate_next(), window, cx),
             PreviousTab => self.change_tab(|tabs| tabs.activate_previous(), window, cx),
@@ -137,6 +147,11 @@ impl MainWindow {
                 }
             }
             (Cut | Copy, _) => self.put_on_clipboard(id == Cut, window, cx),
+            (CopyPath, _) => menus::copy_paths(&items(self, cx), cx),
+            (ShowProperties, Some(folder)) => {
+                let item = items(self, cx).into_iter().next().unwrap_or(folder);
+                menus::show_properties(item, self.run.clone(), window, cx);
+            }
             (Paste, Some(to)) => self.paste(to, window, cx),
             (Delete | DeleteForever, _) => {
                 let work = FileWork::Delete { items: items(self, cx), forever: id == DeleteForever };
@@ -200,7 +215,22 @@ impl MainWindow {
     fn show_menu(&mut self, position: Point<Pixels>, window: &mut Window, cx: &mut Context<Self>) {
         let Some(place) = self.active_panes().map(|panes| panes.active().current().place.clone()) else { return };
         let (items, now) = (self.selected(cx), self.situation(true, cx));
-        menus::show(items, &place, now, position, self.run.clone(), window, cx);
+        let (shown, run) = (self.shown(cx), self.run.clone());
+        menus::show(menus::Request { items, place, now, shown, position, run }, window, cx);
+    }
+
+    /// How the active folder is shown, for the check marks of the menus.
+    pub(super) fn shown(&self, cx: &Context<Self>) -> menus::Shown {
+        let view = self.active_pane().and_then(|pane| pane.shown_folder()).map(|folder| folder.read(cx).view());
+        let (hidden, details) =
+            Backend::engine(cx).settings.read(|settings| (settings.show_hidden, settings.show_details));
+        view.map_or_else(Default::default, |view| menus::Shown {
+            icons: view.icons,
+            order: view.order,
+            is_grouped: view.is_grouped,
+            hidden,
+            details,
+        })
     }
 
     /// Full paths of what is selected in the active pane.

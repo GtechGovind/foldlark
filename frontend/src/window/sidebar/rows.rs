@@ -1,28 +1,31 @@
 //! The rows of the sidebar: fixed places, pins and drives.
 
+use std::rc::Rc;
+
 use backend_core::{
     actions::ActionId,
     items::{ItemKind, ItemPath},
     navigation::Place,
 };
 use backend_engine::{
-    drives::{Drive, DriveState, Space},
+    drives::{Drive, DriveKind, DriveState},
     home::{Pin, PinState},
 };
 use gpui::{
-    AnyElement, AppContext, Context, Div, InteractiveElement, IntoElement, MouseButton, ParentElement, SharedString,
-    Stateful, StatefulInteractiveElement, Styled, div, prelude::FluentBuilder, px, relative,
+    AnyElement, App, AppContext, Context, Div, FontWeight, InteractiveElement, IntoElement, MouseButton,
+    MouseDownEvent, ParentElement, SharedString, Stateful, StatefulInteractiveElement, Styled, Svg, Window, div,
+    prelude::FluentBuilder, px,
 };
-use gpui_component::menu::{ContextMenuExt, PopupMenuItem};
 
 use crate::window::{MainWindow, going::Step, tabs::bar::DragLabel, words};
 use crate::{
-    app::Command,
+    app::{Backend, Command},
+    menus,
     ui::{
         controls::{pressable, with_shortcut},
         icons::{file, folder, icon},
         text::{size, t, t_with},
-        theme::colors,
+        theme::{colors, shadow, sizes},
     },
 };
 
@@ -38,16 +41,15 @@ impl MainWindow {
         cx: &mut Context<Self>,
     ) -> AnyElement {
         let is_here = self.is_here(&place);
-        let colors = colors(cx);
-        let color = if is_here { colors.accent_text } else { colors.muted };
-        row(name, t(label).into(), t(label).into(), is_here, cx)
-            .child(icon(name, px(17.)).text_color(color))
+        self.row(name, t(label).into(), t(label).into(), is_here, cx)
+            .child(sign(name, is_here, cx))
             .child(row_name(t(label).into()))
             .map(|row| opens(row, place, cx))
             .into_any_element()
     }
 
-    pub(in crate::window) fn pin_row(&self, at: usize, cx: &mut Context<Self>) -> Option<AnyElement> {
+    /// A pin without its menu and without dragging.
+    pub(in crate::window) fn pin_link(&self, at: usize, cx: &mut Context<Self>) -> Option<Stateful<Div>> {
         let Pin { path, kind, state } = self.sidebar.pins.get(at)?.clone();
         let colors = colors(cx);
         let is_folder = kind != ItemKind::File;
@@ -59,57 +61,51 @@ impl MainWindow {
         };
         let label = problem.map_or_else(|| name.clone(), |problem| format!("{name}, {problem}"));
         let is_here = is_folder && self.is_here(&Place::Folder(path.clone()));
-        let (item, drag_name) = (path.clone(), SharedString::from(name.clone()));
-        let row = row(("pin", at), label.into(), path.to_string_lossy().into_owned().into(), is_here, cx)
+        let row = self
+            .row(("pin", at), label.into(), path.to_string_lossy().into_owned().into(), is_here, cx)
             .child(if is_folder {
-                folder(px(17.), cx).into_any_element()
+                folder(px(20.), cx).into_any_element()
             } else {
-                file(colors.document, px(17.), cx).into_any_element()
+                file(colors.document, px(20.), cx).into_any_element()
             })
             .child(row_name(name.into()))
-            .children(problem.map(note))
-            .when(problem.is_some(), |row| row.text_color(colors.muted))
-            .on_drag(DraggedPin(path.clone()), move |_, _, _, cx| cx.new(|_| DragLabel(drag_name.clone())))
-            .drag_over::<DraggedPin>(move |style, _, _, _| style.bg(colors.raised))
-            .on_drop(cx.listener(move |this, dragged: &DraggedPin, window, cx| {
-                this.move_pin(&dragged.0, at, window, cx);
-            }));
-        let row = if state == PinState::Gone {
+            .children(problem.map(|problem| note(problem.into(), cx)))
+            .when(problem.is_some(), |row| row.text_color(colors.muted));
+        Some(if state == PinState::Gone {
             row.on_click(cx.listener(|this, _, window, cx| this.tell("window.pin.gone_long", window, cx)))
         } else if is_folder {
             opens(row, Place::Folder(path), cx)
         } else {
             row.on_click(cx.listener(move |this, _, window, cx| {
+                this.sidebar.popup = None;
                 this.run(Command::Open(vec![path.clone()]), window, cx);
             }))
-        };
-        let (this, last) = (cx.weak_entity(), self.sidebar.pins.len() - 1);
-        let menu = move |menu, _: &mut gpui::Window, _: &mut Context<gpui_component::menu::PopupMenu>| {
-            let entry = |label, change: fn(&mut Self, &ItemPath, usize, &mut gpui::Window, &mut Context<Self>)| {
-                let (this, item) = (this.clone(), item.clone());
-                PopupMenuItem::new(t(label)).on_click(move |_, window, cx| {
-                    // The window may be closing.
-                    let _ = this.update(cx, |this, cx| change(this, &item, at, window, cx));
-                })
-            };
-            let menu: gpui_component::menu::PopupMenu = menu;
-            menu.item(
-                entry("window.move_up", |this, item, at, window, cx| {
-                    this.move_pin(item, at.saturating_sub(1), window, cx);
-                })
-                .disabled(at == 0),
-            )
-            .item(
-                entry("window.move_down", |this, item, at, window, cx| this.move_pin(item, at + 1, window, cx))
-                    .disabled(at == last),
-            )
-            .item(entry("window.unpin", |this, item, _, window, cx| this.unpin(item, window, cx)))
-        };
-        Some(row.context_menu(menu).into_any_element())
+        })
+    }
+
+    pub(in crate::window) fn pin_row(&self, at: usize, cx: &mut Context<Self>) -> Option<AnyElement> {
+        let item = self.sidebar.pins.get(at)?.path.clone();
+        let raised = colors(cx).raised;
+        let name = SharedString::from(words::folder_name(&item, &self.sidebar.drives));
+        let row = self
+            .pin_link(at, cx)?
+            .on_drag(DraggedPin(item.clone()), move |_, _, _, cx| cx.new(|_| DragLabel(name.clone())))
+            .drag_over::<DraggedPin>(move |style, _, _, _| style.bg(raised))
+            .on_drop(cx.listener(move |this, dragged: &DraggedPin, window, cx| {
+                this.move_pin(&dragged.0, at, window, cx);
+            }));
+        let row = right_click(row, cx, move |this, cx| {
+            let (view, path) = (cx.weak_entity(), item.clone());
+            let move_to = Rc::new(move |to, window: &mut Window, cx: &mut App| {
+                // The window may be closing.
+                let _ = view.update(cx, |this, cx| this.move_pin(&path, to, window, cx));
+            });
+            menus::pin_menu(&item, at, this.sidebar.pins.len(), move_to)
+        });
+        Some(row.into_any_element())
     }
 
     pub(in crate::window) fn drive_row(&self, drive: &Drive, cx: &mut Context<Self>) -> AnyElement {
-        let colors = colors(cx);
         let place = Place::Folder(drive.root.clone());
         let is_here = self.is_here(&place);
         let name = words::drive_name(drive);
@@ -122,104 +118,128 @@ impl MainWindow {
             DriveState::Unavailable(_) => Err(t("window.drive.unavailable")),
         };
         let facts = match state {
-            Ok(space) => space_text(space),
+            Ok(space) => t_with("window.drive.space", size(space.free)).replacen("{total}", &size(space.total), 1),
             Err(problem) => problem.into(),
         };
-        let icon_name = if drive.kind == backend_engine::drives::DriveKind::Network { "network" } else { "drive" };
-        let color = if is_here { colors.accent_text } else { colors.muted };
+        let end = match state {
+            Ok(space) => {
+                let is_shown = Backend::engine(cx).settings.read(|settings| settings.show_free_space);
+                is_shown.then(|| size(space.free).into())
+            }
+            Err(problem) => Some(problem.into()),
+        };
+        let icon_name = match drive.kind {
+            DriveKind::Network => "network",
+            DriveKind::Removable => "usb",
+            _ => "drive",
+        };
         let id = SharedString::from(format!("drive-{}", drive.root.display()));
-        row(id, format!("{name}, {facts}").into(), facts.into(), is_here, cx)
-            .child(icon(icon_name, px(17.)).text_color(color))
+        self.row(id, format!("{name}, {facts}").into(), facts.into(), is_here, cx)
+            .child(sign(icon_name, is_here, cx))
             .child(row_name(name.into()))
-            .child(match state {
-                Ok(space) => meter(space, colors.raised, colors.accent).into_any_element(),
-                Err(problem) => note(problem).text_color(colors.muted).into_any_element(),
-            })
+            .children(end.map(|end| note(end, cx)))
             .map(|row| opens(row, place, cx))
+            .map(|row| {
+                let root = drive.root.clone();
+                right_click(row, cx, move |_, _| menus::drive_menu(&root))
+            })
             .into_any_element()
+    }
+
+    pub(in crate::window) fn settings_row(&self, cx: &mut Context<Self>) -> Stateful<Div> {
+        let label = t("window.open_settings");
+        let is_here = self.is_here(&Place::Settings);
+        self.row("gear", label.into(), with_shortcut(label, ActionId::OpenSettings).into(), is_here, cx)
+            .child(sign("gear", is_here, cx))
+            .child(row_name(label.into()))
+            .on_click(cx.listener(|this, _, window, cx| this.run_action(ActionId::OpenSettings, window, cx)))
     }
 
     /// Whether the active pane shows this place.
     fn is_here(&self, place: &Place) -> bool {
         self.active_panes().is_some_and(|panes| panes.active().current().place == *place)
     }
+
+    fn row(
+        &self,
+        id: impl Into<gpui::ElementId>,
+        label: SharedString,
+        tooltip: SharedString,
+        is_here: bool,
+        cx: &Context<Self>,
+    ) -> Stateful<Div> {
+        let colors = colors(cx);
+        let says_all = tooltip == label;
+        let row = pressable(id, label, cx)
+            .aria_selected(is_here)
+            .h(px(36.))
+            .flex_none()
+            .gap(px(12.))
+            // 12 with the line of the focus.
+            .px(px(11.))
+            .rounded(px(10.))
+            .cursor_pointer()
+            .font_weight(FontWeight(if is_here { 650. } else { 480. }))
+            // What the row says itself needs no second time.
+            .when(!says_all, |row| {
+                row.tooltip(move |window, cx| gpui_component::tooltip::Tooltip::new(tooltip.clone()).build(window, cx))
+            });
+        match (is_here, self.sidebar.popup.is_some()) {
+            (false, _) => row.hover(|row| row.bg(colors.raised)),
+            (true, false) => row.bg(colors.panel).shadow(shadow(false, cx)),
+            // The list of a small window has the panel colour itself.
+            (true, true) => row.bg(colors.selected),
+        }
+    }
 }
 
-/// A row that runs an action instead of opening a place.
-pub(in crate::window) fn action_row(
-    name: &'static str,
-    label: &'static str,
-    action: ActionId,
-    cx: &Context<MainWindow>,
+/// Opens this menu with the right button.
+fn right_click(
+    row: Stateful<Div>,
+    cx: &mut Context<MainWindow>,
+    menu: impl Fn(&MainWindow, &mut Context<MainWindow>) -> menus::Menu + 'static,
 ) -> Stateful<Div> {
-    row(name, t(label).into(), with_shortcut(t(label), action).into(), false, cx)
-        .child(icon(name, px(17.)).text_color(colors(cx).muted))
-        .child(row_name(t(label).into()))
-        .on_click(cx.listener(move |this, _, window, cx| this.run_action(action, window, cx)))
-}
-
-/// Click opens the place here, and a middle click in a new tab.
-fn opens(row: Stateful<Div>, place: Place, cx: &mut Context<MainWindow>) -> Stateful<Div> {
-    let in_tab = place.clone();
-    row.on_click(cx.listener(move |this, _, window, cx| {
-        this.go_to(Step::To(place.clone()), window, cx);
-        this.focus_pane(window, cx);
-    }))
-    .on_mouse_up(
-        MouseButton::Middle,
-        cx.listener(move |this, _, window, cx| this.run(Command::GoInNewTab(in_tab.clone()), window, cx)),
+    row.on_mouse_down(
+        MouseButton::Right,
+        cx.listener(move |this, event: &MouseDownEvent, window, cx| {
+            // The empty part of the sidebar has a menu of its own.
+            cx.stop_propagation();
+            menus::open(menu(this, cx), event.position, this.run.clone(), window, cx);
+        }),
     )
 }
 
-fn row(
-    id: impl Into<gpui::ElementId>,
-    label: SharedString,
-    tooltip: SharedString,
-    is_here: bool,
-    cx: &Context<MainWindow>,
-) -> Stateful<Div> {
+/// Click opens the place here, and a middle click aside.
+pub(super) fn opens(row: Stateful<Div>, place: Place, cx: &mut Context<MainWindow>) -> Stateful<Div> {
+    let in_tab = place.clone();
+    row.on_click(cx.listener(move |this, _, window, cx| {
+        this.sidebar.popup = None;
+        this.go_to(Step::To(place.clone()), window, cx);
+        this.focus_pane(window, cx);
+        cx.notify();
+    }))
+    .on_mouse_up(
+        MouseButton::Middle,
+        cx.listener(move |this, _, window, cx| this.run(Command::GoAside(in_tab.clone()), window, cx)),
+    )
+}
+
+/// The icon in front of a row.
+fn sign(name: &'static str, is_here: bool, cx: &Context<MainWindow>) -> Svg {
     let colors = colors(cx);
-    pressable(id, label, cx)
-        .aria_selected(is_here)
-        .h(px(34.))
-        .flex_none()
-        .gap(px(10.))
-        .px(px(9.))
-        .rounded(px(7.))
-        .text_size(px(13.5))
-        .cursor_pointer()
-        .tooltip(move |window, cx| gpui_component::tooltip::Tooltip::new(tooltip.clone()).build(window, cx))
-        .map(|row| {
-            if is_here {
-                row.bg(colors.selected).font_weight(gpui::FontWeight(600.))
-            } else {
-                row.hover(|row| row.bg(colors.raised))
-            }
-        })
+    icon(name, px(20.)).text_color(if is_here { colors.accent_text } else { colors.text })
 }
 
 fn row_name(name: SharedString) -> Div {
     div().flex_1().min_w_0().truncate().child(name)
 }
 
-/// A short word at the end of a row that cannot show more.
-fn note(text: &'static str) -> Div {
-    div().flex_none().text_size(px(12.)).child(text)
-}
-
-/// How full a drive is.
-fn meter(space: Space, empty: gpui::Rgba, full: gpui::Rgba) -> Div {
-    let used = space.total.saturating_sub(space.free) as f32 / space.total.max(1) as f32;
+/// A few letters at the end of a row, such as the free space.
+fn note(text: SharedString, cx: &Context<MainWindow>) -> Div {
     div()
         .flex_none()
-        .w(px(44.))
-        .h(px(5.))
-        .rounded(px(3.))
-        .overflow_hidden()
-        .bg(empty)
-        .child(div().h_full().w(relative(used)).bg(full))
-}
-
-fn space_text(space: Space) -> String {
-    t_with("window.drive.space", size(space.free)).replacen("{total}", &size(space.total), 1)
+        .text_size(px(sizes(cx).text - 2.))
+        .font_weight(FontWeight(480.))
+        .text_color(colors(cx).muted)
+        .child(text)
 }

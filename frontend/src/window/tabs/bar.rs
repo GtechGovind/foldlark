@@ -1,26 +1,30 @@
 //! The title bar: the tabs, "new tab" and the window's own buttons.
 
+use std::rc::Rc;
+
 use backend_core::{
     actions::ActionId,
     navigation::{Tab, TabId},
 };
 use gpui::{
-    AccessibleAction, AnyElement, AppContext, Context, Div, ElementId, InteractiveElement, IntoElement, MouseButton,
-    ParentElement, Render, Role, SharedString, Stateful, StatefulInteractiveElement, Styled, Window, WindowControlArea,
-    div, prelude::FluentBuilder, px,
+    AccessibleAction, AnyElement, App, AppContext, Context, Div, ElementId, InteractiveElement, IntoElement,
+    MouseButton, ParentElement, Render, Role, SharedString, Stateful, StatefulInteractiveElement, Styled, Window,
+    WindowControlArea, div, prelude::FluentBuilder, px,
 };
-use gpui_component::menu::{ContextMenuExt, PopupMenu, PopupMenuItem};
+use gpui_component::{Disableable, Sizable};
 
 use crate::ui::{
-    controls::{icon_button, pressable, with_shortcut},
+    controls::{icon_button, pressable, quiet, with_shortcut},
     icons::{folder, icon},
-    text::{t, t_with},
-    theme::colors,
+    text::{shortcut, t, t_with},
+    theme::{colors, shadow, sizes},
 };
 use crate::window::{
     MainWindow,
+    stack::{Layout, TOP},
     words::{place_icon, place_name},
 };
+use crate::{app::Backend, menus};
 
 /// A tab on its way to another position or window.
 pub struct DraggedTab(TabId);
@@ -32,31 +36,60 @@ impl Render for DragLabel {
     fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let colors = colors(cx);
         div()
-            .px(px(12.))
-            .py(px(7.))
-            .max_w(px(220.))
+            .px(px(14.))
+            .py(px(9.))
+            .max_w(px(260.))
             .truncate()
-            .rounded(px(7.))
-            .bg(colors.raised)
-            .border_1()
-            .border_color(colors.line)
+            .rounded(px(13.))
+            .bg(colors.panel)
+            .shadow(shadow(true, cx))
             .text_color(colors.text)
-            .text_size(px(13.))
+            .font_weight(gpui::FontWeight(640.))
             .child(self.0.clone())
     }
 }
 
 impl MainWindow {
-    pub(in crate::window) fn title_bar(&self, window: &Window, cx: &mut Context<Self>) -> impl IntoElement {
-        let tabs: Vec<AnyElement> = (0..self.tabs.all().len()).filter_map(|at| self.tab(at, cx)).collect();
+    pub(in crate::window) fn title_bar(
+        &self,
+        layout: &Layout,
+        window: &Window,
+        cx: &mut Context<Self>,
+    ) -> impl IntoElement + use<> {
+        let is_small = layout.is_small;
+        let all = self.tabs.all();
+        // A small window shows only the active tab. Ctrl+Tab reaches the others.
+        let shown = |at: &usize| !is_small || self.tabs.active().is_some_and(|tab| tab.id() == all[*at].id());
+        let tabs: Vec<AnyElement> = (0..all.len()).filter(shown).filter_map(|at| self.tab(at, cx)).collect();
+        // Grey when there is nothing to go to.
+        let button = |name, label, action: ActionId, cx: &mut Context<Self>| {
+            let is_off = action.action().blocked_by(&self.situation(false, cx)).is_some();
+            icon_button(name, name, with_shortcut(t(label), action))
+                .disabled(is_off)
+                .on_click(cx.listener(move |this, _, window, cx| this.run_action(action, window, cx)))
+        };
+        let back = button("back", "window.back", ActionId::GoBack, cx);
+        let forward = button("forward", "window.forward", ActionId::GoForward, cx);
+        let new_tab = button("plus", "window.new_tab", ActionId::NewTab, cx).size(px(34.));
+        let maximize = if window.is_maximized() { "window.restore_size" } else { "window.maximize" };
+        let width = px(if is_small { 40. } else { 44. });
         div()
-            .h(px(44.))
+            .h(px(TOP))
             .flex_none()
             .flex()
-            .items_end()
-            .gap(px(4.))
-            .pl(px(10.))
-            .bg(colors(cx).frame)
+            .items_center()
+            .child(
+                div()
+                    // The icon of the first tab stands above the edge of the sheets.
+                    .when(!is_small, |start| start.w(px(12. + sizes(cx).sidebar)).pl(px(12.)))
+                    .when(is_small, |start| start.pl(px(10.)).pr(px(4.)))
+                    .h_full()
+                    .flex_none()
+                    .flex()
+                    .items_center()
+                    .child(back)
+                    .when(!is_small, |start| start.child(forward).child(drag_area())),
+            )
             .child(
                 div()
                     .id("tabs")
@@ -75,29 +108,27 @@ impl MainWindow {
                     )
                     .children(tabs),
             )
-            .child(
-                icon_button("new-tab", "plus", with_shortcut(t("window.new_tab"), ActionId::NewTab))
-                    .mb(px(5.))
-                    .on_click(cx.listener(|this, _, window, cx| this.run_action(ActionId::NewTab, window, cx))),
-            )
-            // Not around the tabs, because Windows would then move the window instead of the tab.
-            .child(div().flex_1().min_w(px(40.)).h_full().window_control_area(WindowControlArea::Drag))
+            .child(div().ml(px(4.)).flex_none().child(new_tab))
+            .child(drag_area().min_w(px(24.)))
+            .child(if is_small {
+                button("search", "window.find", ActionId::ShowCommands, cx).into_any_element()
+            } else {
+                search_box(cx).into_any_element()
+            })
+            .child(div().w(px(6.)).flex_none())
             .child(
                 window_button("minimize", "minimize", t("window.minimize"), WindowControlArea::Min, cx)
+                    .w(width)
                     .on_a11y_action(AccessibleAction::Click, |_, window, _| window.minimize_window()),
             )
             .child(
-                window_button(
-                    "maximize",
-                    "maximize",
-                    t(if window.is_maximized() { "window.restore_size" } else { "window.maximize" }),
-                    WindowControlArea::Max,
-                    cx,
-                )
-                .on_a11y_action(AccessibleAction::Click, |_, window, _| window.zoom_window()),
+                window_button("maximize", "maximize", t(maximize), WindowControlArea::Max, cx)
+                    .w(width)
+                    .on_a11y_action(AccessibleAction::Click, |_, window, _| window.zoom_window()),
             )
             .child(
                 window_button("close-window", "close", t("window.close"), WindowControlArea::Close, cx)
+                    .w(width)
                     .on_a11y_action(AccessibleAction::Click, |_, window, _| window.remove_window()),
             )
     }
@@ -117,27 +148,47 @@ impl MainWindow {
             .aria_selected(is_active)
             // Ctrl+Tab reaches the others.
             .tab_stop(is_active)
-            .h(px(36.))
+            .h(px(34.))
             .flex_none()
             .max_w(px(220.))
             .gap(px(8.))
-            .pl(px(12.))
-            .pr(px(if pinned { 12. } else { 4. }))
-            .rounded_t(px(9.))
-            .text_size(px(13.))
+            .px(px(12.))
+            .rounded(px(10.))
             .text_color(if is_active { colors.text } else { colors.muted })
-            .when(is_active, |tab| tab.bg(colors.panel).font_weight(gpui::FontWeight(500.)))
+            .when(is_active, |tab| tab.bg(colors.panel))
+            .font_weight(gpui::FontWeight(if is_active { 620. } else { 480. }))
             .when(!is_active, |tab| tab.hover(|tab| tab.bg(colors.raised)))
             .child(match place_icon(place) {
-                Some(name) => icon(name, px(16.))
+                Some(name) => icon(name, px(17.))
                     .text_color(if is_active { colors.text } else { colors.muted })
                     .into_any_element(),
-                None => folder(px(16.), cx).into_any_element(),
+                None => folder(px(19.), cx).into_any_element(),
             })
-            .when(!pinned, |element| {
-                element.child(div().min_w_0().truncate().child(name.clone())).child(self.close_button(tab, at, cx))
-            })
-            .on_click(cx.listener(move |this, _, window, cx| this.choose_tab(id, window, cx)))
+            .when(!pinned, |element| element.child(div().min_w_0().truncate().child(name.clone())))
+            // Only the active one, so that a click to choose a tab never closes it.
+            .when(!pinned && is_active, |element| element.child(self.close_button(tab, at, cx)))
+            .on_click(cx.listener(move |this, event: &gpui::ClickEvent, window, cx| {
+                let closes = Backend::engine(cx).settings.read(|settings| settings.double_click_closes_tab);
+                if closes && !pinned && event.click_count() == 2 {
+                    this.close_tab(id, window, cx);
+                } else {
+                    this.choose_tab(id, window, cx);
+                }
+            }))
+            .on_mouse_down(
+                MouseButton::Right,
+                cx.listener(move |this, event: &gpui::MouseDownEvent, window, cx| {
+                    let view = cx.weak_entity();
+                    let heard = Rc::new(move |action, window: &mut Window, cx: &mut App| {
+                        // The window may be closing.
+                        let _ = view.update(cx, |this, cx| {
+                            this.choose_tab(id, window, cx);
+                            this.run_action(action, window, cx);
+                        });
+                    });
+                    menus::open(menus::tab_menu(pinned, heard), event.position, this.run.clone(), window, cx);
+                }),
+            )
             .on_mouse_up(
                 MouseButton::Middle,
                 cx.listener(move |this, _, window, cx| {
@@ -157,27 +208,16 @@ impl MainWindow {
                 this.tabs.move_to(dragged.0, at);
                 cx.notify();
             }));
-        let this = cx.weak_entity();
-        Some(
-            element
-                .context_menu(move |menu, _, _| {
-                    let this = this.clone();
-                    tab_menu(menu, pinned, move |action, window, cx| {
-                        let _ = this.update(cx, |this, cx| {
-                            this.choose_tab(id, window, cx);
-                            this.run_action(action, window, cx);
-                        });
-                    })
-                })
-                .into_any_element(),
-        )
+        Some(element.into_any_element())
     }
 
     fn close_button(&self, tab: &Tab, at: usize, cx: &mut Context<Self>) -> impl IntoElement {
         let id = tab.id();
         icon_button(("close-tab", at), "close", with_shortcut(t("window.close_tab"), ActionId::CloseTab))
-            .size(px(28.))
-            .tab_stop(self.tabs.active().is_some_and(|active| active.id() == id))
+            .with_size(px(20.))
+            .size(px(22.))
+            .mr(px(-4.))
+            .rounded(px(7.))
             .on_click(cx.listener(move |this, _, window, cx| {
                 cx.stop_propagation();
                 this.close_tab(id, window, cx);
@@ -185,22 +225,36 @@ impl MainWindow {
     }
 }
 
-fn tab_menu(
-    menu: PopupMenu,
-    pinned: bool,
-    run: impl Fn(ActionId, &mut Window, &mut gpui::App) + Clone + 'static,
-) -> PopupMenu {
-    let pin = if pinned { "window.tab.unpin" } else { "window.tab.pin" };
-    let items = [
-        ("window.tab.duplicate", ActionId::DuplicateTab),
-        (pin, ActionId::PinTab),
-        ("window.tab.to_window", ActionId::MoveTabToWindow),
-        ("window.close_tab", ActionId::CloseTab),
-    ];
-    items.into_iter().fold(menu, |menu, (label, action)| {
-        let run = run.clone();
-        menu.item(PopupMenuItem::new(t(label)).on_click(move |_, window, cx| run(action, window, cx)))
-    })
+/// An empty part, by which the window is moved. Never around a tab, because Windows would then
+/// move the window instead of the tab.
+fn drag_area() -> Div {
+    div().flex_1().h_full().window_control_area(WindowControlArea::Drag)
+}
+
+/// Looks like a box to type in, and opens the search.
+fn search_box(cx: &mut Context<MainWindow>) -> impl IntoElement + use<> {
+    let muted = colors(cx).muted;
+    pressable("search", with_shortcut(t("window.find"), ActionId::ShowCommands), cx)
+        .w(px(300.))
+        .flex_shrink(1.)
+        .min_w(px(140.))
+        .h(px(36.))
+        .gap(px(10.))
+        .px(px(12.))
+        .rounded(px(11.))
+        .bg(quiet(cx))
+        .text_color(muted)
+        .cursor_text()
+        .child(icon("search", px(18.)).text_color(muted))
+        .child(div().flex_1().child(t("window.find")))
+        .children(
+            ActionId::ShowCommands
+                .action()
+                .shortcut
+                .as_ref()
+                .map(|keys| div().text_size(px(12.)).child(shortcut(keys))),
+        )
+        .on_click(cx.listener(|this, _, window, cx| this.run_action(ActionId::ShowCommands, window, cx)))
 }
 
 /// Windows itself does what these say, because of the area. That also gives the snap layouts on Maximize.
@@ -219,13 +273,12 @@ fn window_button(
         .role(Role::Button)
         .aria_label(label)
         .window_control_area(area)
-        .w(px(46.))
-        .h_full()
+        .h(px(52.))
         .flex_none()
         .flex()
         .items_center()
         .justify_center()
         .text_color(colors.text)
         .hover(move |style| style.bg(hover))
-        .child(icon(name, px(14.)).text_color(colors.text))
+        .child(icon(name, px(if name == "maximize" { 16. } else { 18. })).text_color(colors.text))
 }

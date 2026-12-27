@@ -103,8 +103,11 @@ impl Search {
     }
 
     /// Brings the index in line with the settings `index` and `index_skips`. Call it when they change.
-    /// Turning it off frees its memory and ends its threads. Returns at once.
+    /// Turning it off frees its memory and ends its threads. Returns at once. Does nothing before [`Self::start`].
     pub fn follow(&self, settings: &SettingsStore) {
+        if !self.0.started.load(Ordering::Relaxed) {
+            return;
+        }
         let (on, skips) = settings.read(|settings| (settings.index, settings.index_skips.clone()));
         self.0.index.follow(on, skips);
     }

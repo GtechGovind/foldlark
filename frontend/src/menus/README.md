@@ -1,3 +1,3 @@
 # frontend/src/menus
 
-Right-click menu and menu editor.
+Right-click menus and the small menus of buttons, tabs, drives and pins.

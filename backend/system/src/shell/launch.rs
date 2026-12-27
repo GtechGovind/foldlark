@@ -7,8 +7,8 @@ use windows::{
     Win32::UI::{
         Shell::{
             ASSOCF_INIT_IGNOREUNKNOWN, ASSOCF_NOTRUNCATE, ASSOCSTR, ASSOCSTR_COMMAND, ASSOCSTR_DELEGATEEXECUTE,
-            ASSOCSTR_DROPTARGET, AssocQueryStringW, SEE_MASK_CLASSNAME, SEE_MASK_NOASYNC, SHELLEXECUTEINFOW,
-            ShellExecuteExW,
+            ASSOCSTR_DROPTARGET, AssocQueryStringW, SEE_MASK_CLASSNAME, SEE_MASK_INVOKEIDLIST, SEE_MASK_NOASYNC,
+            SHELLEXECUTEINFOW, ShellExecuteExW,
         },
         WindowsAndMessaging::SW_SHOWNORMAL,
     },
@@ -27,9 +27,12 @@ pub enum Verb {
     SetAsWallpaper,
     /// Pins a folder to File Explorer's Home.
     PinToHome,
+    /// Windows' own page about a file, folder or drive. There for all of them, so nobody has to ask.
+    Properties,
 }
 
 impl Verb {
+    /// What only some kinds of files have.
     const ALL: [Self; 5] = [Self::Edit, Self::Print, Self::Play, Self::SetAsWallpaper, Self::PinToHome];
 
     /// Windows' own name for it, which is the same in every language.
@@ -40,6 +43,7 @@ impl Verb {
             Self::Play => w!("play"),
             Self::SetAsWallpaper => w!("setdesktopwallpaper"),
             Self::PinToHome => w!("pintohome"),
+            Self::Properties => w!("properties"),
         }
     }
 }
@@ -62,7 +66,7 @@ pub fn open_as_text(path: &Path) -> Result<(), ShellError> {
     logged(|| on_com_thread(|| execute(path, PCWSTR::null(), w!(".txt")))?)
 }
 
-/// Runs a verb that [`offered_verbs`] returned for this path.
+/// Runs a verb that [`offered_verbs`] returned for this path, or [`Verb::Properties`].
 pub fn run_verb(path: &Path, verb: Verb) -> Result<(), ShellError> {
     logged(|| {
         std::fs::symlink_metadata(path)?;
@@ -100,10 +104,12 @@ fn execute(path: &Path, verb: PCWSTR, kind: PCWSTR) -> Result<(), ShellError> {
     let file = HSTRING::from(path.as_path());
     // Programs expect to start in their own folder.
     let folder = HSTRING::from(path.parent().unwrap_or(path));
+    // Windows itself does the ones that are not a program, such as Properties, and only finds them this way.
+    let how = if kind.is_null() { SEE_MASK_INVOKEIDLIST } else { SEE_MASK_CLASSNAME };
     let mut info = SHELLEXECUTEINFOW {
         cbSize: size_of::<SHELLEXECUTEINFOW>() as u32,
         // This thread ends right after the call, so Windows must finish its work before returning.
-        fMask: SEE_MASK_NOASYNC | if kind.is_null() { 0 } else { SEE_MASK_CLASSNAME },
+        fMask: SEE_MASK_NOASYNC | how,
         lpClass: kind,
         lpVerb: verb,
         lpFile: PCWSTR(file.as_ptr()),

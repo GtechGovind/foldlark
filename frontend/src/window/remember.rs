@@ -1,0 +1,52 @@
+//! A new window opens where the last one was.
+
+use backend_core::settings::WindowPlace;
+use gpui::{App, Bounds, Context, DisplayId, Pixels, Point, Window, WindowBounds, point, px, size};
+
+use super::MainWindow;
+use crate::app::Backend;
+
+/// So that a second window does not hide the first.
+const STEP: f32 = 32.;
+
+/// Follows the window in memory. The disk hears of it when a window closes or the app ends.
+pub fn follow(window: &mut Window, cx: &mut Context<MainWindow>) -> [gpui::Subscription; 2] {
+    let moved = cx.observe_window_bounds(window, |_, window, cx| {
+        let (WindowBounds::Windowed(bounds) | WindowBounds::Maximized(bounds)) = window.window_bounds() else { return };
+        let place = WindowPlace {
+            left: f32::from(bounds.left()).round() as i32,
+            top: f32::from(bounds.top()).round() as i32,
+            width: f32::from(bounds.size.width).round() as u16,
+            height: f32::from(bounds.size.height).round() as u16,
+            maximized: window.is_maximized(),
+        };
+        Backend::engine(cx).settings.try_out(|settings| settings.window = Some(place));
+    });
+    // Without a thread it is saved with the next change.
+    let closed = cx.on_release(|_, cx| drop(Backend::engine(cx).settings.change_later(|_| ())));
+    [moved, closed]
+}
+
+/// Where a new window opens, or `None` for a place that Windows chooses.
+pub fn place(at: Option<Point<Pixels>>, cx: &App) -> Option<(WindowBounds, Option<DisplayId>)> {
+    let last = Backend::engine(cx).settings.read(|settings| settings.window);
+    let last_size = last.map_or(size(px(1100.), px(720.)), |last| size(px(last.width.into()), px(last.height.into())));
+    let others = cx.windows().len();
+    let corner = match (at, last) {
+        (Some(at), _) => at,
+        (None, Some(last)) => {
+            let step = if others > 0 { STEP } else { 0. };
+            point(px(last.left as f32 + step), px(last.top as f32 + step))
+        }
+        (None, None) => return None,
+    };
+    let bounds = Bounds::new(corner, last_size);
+    let display = cx.displays().into_iter().find(|display| display.bounds().contains(&bounds.center()));
+    if at.is_none() && display.is_none() {
+        // The monitor is gone since.
+        return None;
+    }
+    let is_full = at.is_none() && others == 0 && last.is_some_and(|last| last.maximized);
+    let bounds = if is_full { WindowBounds::Maximized(bounds) } else { WindowBounds::Windowed(bounds) };
+    Some((bounds, display.map(|display| display.id())))
+}

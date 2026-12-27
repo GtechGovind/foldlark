@@ -1,5 +1,6 @@
 //! The sidebar: Home, Recycle Bin, and sections with pins, drives and network places.
 
+pub(in crate::window) mod rail;
 pub(in crate::window) mod rows;
 pub(in crate::window) mod sections;
 
@@ -10,20 +11,24 @@ use backend_engine::{
 };
 use gpui::{
     AnyElement, App, AppContext, Context, InteractiveElement, IntoElement, ParentElement, Role,
-    StatefulInteractiveElement, Styled, Task, WeakEntity, Window, div, px,
+    StatefulInteractiveElement, Styled, Task, WeakEntity, Window, div, px, relative,
 };
 use gpui_component::menu::{ContextMenuExt, PopupMenu, PopupMenuItem};
 
 use crate::window::{
     MainWindow, opening,
-    sidebar::rows::action_row,
     sidebar::sections::{Section, Sections, Shown},
     tabs::bar::DragLabel,
     words::settings_problem,
 };
 use crate::{
     app::Backend,
-    ui::{controls::pressable, icons::icon, text::t, theme::colors},
+    ui::{
+        controls::{icon_button, pressable, with_shortcut},
+        icons::icon,
+        text::t,
+        theme::{colors, sizes},
+    },
 };
 
 pub struct Sidebar {
@@ -32,6 +37,8 @@ pub struct Sidebar {
     /// Kept up to date by the engine, sorted by letter.
     pub drives: Vec<Drive>,
     downloads: Option<ItemPath>,
+    /// The list beside the rail of a small window.
+    pub popup: Option<rail::Popup>,
     _drives: Task<()>,
     _pins: Task<()>,
 }
@@ -48,8 +55,6 @@ impl Sidebar {
                 while let Some(drives) = drives.next().await {
                     let update = this.update(cx, |this, cx| {
                         this.sidebar.drives = drives;
-                        // The name of the drive makes the address wider.
-                        this.show_address_end();
                         cx.notify();
                     });
                     if update.is_err() {
@@ -76,6 +81,7 @@ impl Sidebar {
             pins: engine.home.pins(),
             drives: Vec::new(),
             downloads: engine.shell.downloads(),
+            popup: None,
             _drives: drives,
             _pins: pins,
         }
@@ -83,8 +89,12 @@ impl Sidebar {
 }
 
 impl MainWindow {
-    pub(in crate::window) fn sidebar(&self, cx: &mut Context<Self>) -> impl IntoElement {
-        let colors = colors(cx);
+    /// The wide sidebar. `card` lies above Settings, such as the progress of a copy.
+    pub(in crate::window) fn sidebar(
+        &self,
+        card: Option<AnyElement>,
+        cx: &mut Context<Self>,
+    ) -> impl IntoElement + use<> {
         let sections: Vec<AnyElement> = self
             .sidebar
             .sections
@@ -100,11 +110,14 @@ impl MainWindow {
             .aria_label(t("window.places"))
             .flex_1()
             .min_h_0()
-            .px(px(8.))
-            .py(px(10.))
+            // Room for the shadow of the active row, which a scrolling list would cut off.
+            .mx(px(-12.))
+            .px(px(12.))
+            .mt(px(-6.))
+            .pt(px(6.))
             .flex()
             .flex_col()
-            .gap(px(1.))
+            .gap(px(2.))
             .overflow_y_scroll()
             .child(self.place_row("home", "window.home", Place::Home, cx))
             .children(
@@ -117,23 +130,23 @@ impl MainWindow {
             .children(sections)
             .context_menu(move |menu, _, _| hidden_menu(menu, &state, &this));
         div()
-            .w(px(226.))
+            .w(px(sizes(cx).sidebar))
+            .h_full()
             .flex_none()
             .flex()
             .flex_col()
-            .bg(colors.frame)
-            .border_r_1()
-            .border_color(colors.line)
+            .gap(px(2.))
+            .text_size(px(sizes(cx).text))
+            .line_height(relative(1.35))
             .child(places)
+            .children(card.map(|card| div().flex_none().mb(px(6.)).child(card)))
             .child(
-                div()
-                    .flex_none()
-                    .flex()
-                    .items_center()
-                    .gap(px(4.))
-                    .p(px(8.))
-                    .child(action_row("gear", "window.open_settings", ActionId::OpenSettings, cx).flex_1())
-                    .child(self.action_button("help", "action.show_help", ActionId::ShowHelp, cx)),
+                div().flex_none().flex().gap(px(4.)).child(self.settings_row(cx).flex_1().min_w_0()).child(
+                    icon_button("help", "help", t("action.show_help"))
+                        .size(px(36.))
+                        .tooltip(with_shortcut(t("action.show_help"), ActionId::ShowHelp))
+                        .on_click(cx.listener(|this, _, window, cx| this.run_action(ActionId::ShowHelp, window, cx))),
+                ),
             )
     }
 
@@ -169,20 +182,27 @@ impl MainWindow {
         let neighbours = [false, true].map(|after| sections.neighbour(section, after));
         pressable(("section", section as usize), title, cx)
             .aria_expanded(!shown.is_folded)
-            .mt(px(6.))
-            .h(px(28.))
+            .group("section")
+            .mt(px(13.))
             .flex_none()
-            .px(px(9.))
-            .gap(px(6.))
-            .rounded(px(7.))
-            .text_size(px(12.))
-            .font_weight(gpui::FontWeight(500.))
+            // With the line of the focus: 12 at the sides and 5 above and below.
+            .px(px(11.))
+            .py(px(4.))
+            .rounded(px(10.))
+            .cursor_pointer()
+            .text_size(px(sizes(cx).text - 1.))
+            .font_weight(gpui::FontWeight(600.))
             .text_color(colors.muted)
-            .hover(|title| title.bg(colors.raised))
+            .hover(|title| title.text_color(colors.text))
             .child(div().flex_1().child(title))
-            .child(
-                icon(if shown.is_folded { "chevron-right" } else { "chevron-down" }, px(12.)).text_color(colors.muted),
-            )
+            // An open section shows that it can be folded only at the pointer.
+            .child(if shown.is_folded {
+                icon("chevron-right", px(14.)).text_color(colors.muted)
+            } else {
+                icon("chevron-down", px(14.))
+                    .text_color(gpui::transparent_black())
+                    .group_hover("section", |icon| icon.text_color(colors.muted))
+            })
             .on_click(cx.listener(move |this, _, window, cx| {
                 this.change_sections(
                     |sections| sections.change(section, |shown| shown.is_folded = !shown.is_folded),

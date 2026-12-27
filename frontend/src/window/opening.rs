@@ -3,15 +3,15 @@
 use backend_core::{
     logs::Job,
     navigation::{Place, Tabs},
-    settings::{Blur, Settings},
+    settings::{Blur, OpensIn, Settings, StartIn},
 };
 use gpui::{
-    AnyWindowHandle, App, AppContext, Bounds, Context, Global, Pixels, Point, Styled, WeakEntity, Window,
-    WindowBackgroundAppearance, WindowBounds, WindowOptions, px, size,
+    AnyWindowHandle, App, AppContext, Context, Global, Pixels, Point, Styled, WeakEntity, Window,
+    WindowBackgroundAppearance, WindowOptions, px, size,
 };
 use gpui_component::{Root, TitleBar};
 
-use super::{MainWindow, going::Missing, sidebar::sections::Sections};
+use super::{MainWindow, going::Missing, remember, sidebar::sections::Sections};
 use crate::app::Backend;
 use backend_core::items::ItemPath;
 
@@ -26,11 +26,21 @@ pub fn open(place: Place, start: Job, cx: &mut App) {
     open_tabs(Tabs::new(place), Some(start), None, cx);
 }
 
+/// What a new window without a folder shows.
+pub fn start_place(cx: &App) -> Place {
+    let engine = Backend::engine(cx);
+    let downloads = engine.settings.read(|settings| settings.start_in == StartIn::Downloads);
+    let folder = if downloads { engine.shell.downloads() } else { None };
+    folder.map_or(Place::Home, Place::Folder)
+}
+
 /// Opens a window around `tabs`, with its corner at `at` on the screen.
 pub(super) fn open_tabs(tabs: Tabs, start: Option<Job>, at: Option<Point<Pixels>>, cx: &mut App) {
+    let place = remember::place(at, cx);
     let options = WindowOptions {
         window_background: Backend::engine(cx).settings.read(material),
-        window_bounds: at.map(|at| WindowBounds::Windowed(Bounds::new(at, size(px(1100.), px(720.))))),
+        window_bounds: place.map(|(bounds, _)| bounds),
+        display_id: place.and_then(|(_, display)| display),
         window_min_size: Some(size(px(640.), px(400.))),
         ..TitleBar::window_options()
     };
@@ -72,10 +82,11 @@ pub(super) fn windows(cx: &App) -> Vec<(AnyWindowHandle, WeakEntity<MainWindow>)
     all.iter().rev().filter(|(_, view)| view.upgrade().is_some()).cloned().collect()
 }
 
-/// Opens the folder of a later start in a new tab of the window used last.
+/// Opens the folder of a later start in a new tab of the window used last, or in a window of its own.
 pub fn open_from_outside(folder: ItemPath, cx: &mut App) {
     let place = Place::Folder(folder);
-    for (handle, view) in windows(cx) {
+    let in_tab = Backend::engine(cx).settings.read(|settings| settings.from_outside == OpensIn::Tab);
+    for (handle, view) in windows(cx).into_iter().filter(|_| in_tab) {
         let opened = handle.update(cx, |_, window, cx| {
             view.update(cx, |this, cx| {
                 this.tabs.open(place.clone(), true);
@@ -91,6 +102,14 @@ pub fn open_from_outside(folder: ItemPath, cx: &mut App) {
     open(place, Job::start(backend_core::logs::events::APP), cx);
 }
 
+/// Selects this item of the folder that was just opened.
+pub fn select_from_outside(item: &ItemPath, cx: &mut App) {
+    if let Some((handle, view)) = windows(cx).first().cloned() {
+        // A window that is closing has nothing to select.
+        let _ = handle.update(cx, |_, window, cx| view.update(cx, |this, cx| this.reveal(item, window, cx)));
+    }
+}
+
 /// Shows a short message in the window used last. `key` is from `assets/languages`.
 pub fn tell(key: &'static str, cx: &mut App) {
     if let Some((handle, view)) = windows(cx).first().cloned() {
@@ -99,8 +118,10 @@ pub fn tell(key: &'static str, cx: &mut App) {
     }
 }
 
-/// Someone edited the settings file.
+/// Someone changed a setting, here or in the file.
 pub fn settings_changed(cx: &mut App) {
+    let engine = Backend::engine(cx);
+    engine.search.follow(&engine.settings);
     let (sections, material) =
         Backend::engine(cx).settings.read(|settings| (Sections::read(settings), material(settings)));
     show_sections(&sections, cx);
