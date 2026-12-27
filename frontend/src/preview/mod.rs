@@ -5,6 +5,7 @@ mod picture;
 mod pixels;
 mod scroll_bar;
 #[cfg(test)]
+#[path = "../../tests/unit/preview.rs"]
 mod tests;
 mod text;
 

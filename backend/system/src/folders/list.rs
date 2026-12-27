@@ -165,5 +165,5 @@ fn time_from_windows(ticks: u64) -> Option<SystemTime> {
 }
 
 #[cfg(test)]
-#[path = "list_tests.rs"]
+#[path = "../../tests/unit/folders/list.rs"]
 mod tests;

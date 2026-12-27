@@ -14,37 +14,37 @@ mod delete;
 #[path = "operations_journal.rs"]
 mod journal;
 #[cfg(test)]
-#[path = "operations_kill_tests.rs"]
+#[path = "../tests/unit/operations/kill.rs"]
 mod kill_tests;
 #[cfg(test)]
-#[path = "operations_log_tests.rs"]
+#[path = "../tests/unit/operations/log.rs"]
 mod log_tests;
 #[path = "operations_look.rs"]
 mod look;
 #[path = "operations_settle.rs"]
 mod settle;
 #[cfg(test)]
-#[path = "operations_settle_tests.rs"]
+#[path = "../tests/unit/operations/settle.rs"]
 mod settle_tests;
 #[path = "operations_talk.rs"]
 mod talk;
 #[cfg(test)]
-#[path = "operations_test_place.rs"]
+#[path = "../tests/unit/operations/test_place.rs"]
 mod test_place;
 #[cfg(test)]
-#[path = "operations_tests.rs"]
+#[path = "../tests/unit/operations.rs"]
 mod tests;
 #[path = "operations_transfer.rs"]
 mod transfer;
 #[cfg(test)]
-#[path = "operations_trouble_tests.rs"]
+#[path = "../tests/unit/operations/trouble.rs"]
 mod trouble_tests;
 #[path = "operations_turns.rs"]
 mod turns;
 #[path = "operations_undo.rs"]
 mod undo;
 #[cfg(test)]
-#[path = "operations_undo_tests.rs"]
+#[path = "../tests/unit/operations/undo.rs"]
 mod undo_tests;
 #[path = "operations_windows.rs"]
 mod windows;

@@ -20,8 +20,10 @@
 mod never;
 mod score;
 #[cfg(test)]
+#[path = "../../tests/unit/home.rs"]
 mod tests;
 #[cfg(test)]
+#[path = "../../tests/unit/home/never.rs"]
 mod tests_never;
 
 use std::{

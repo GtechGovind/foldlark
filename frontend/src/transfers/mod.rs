@@ -5,10 +5,13 @@ mod conflict;
 mod draw;
 mod history;
 #[cfg(test)]
+#[path = "../../tests/unit/transfers/test_place.rs"]
 mod test_place;
 #[cfg(test)]
+#[path = "../../tests/unit/transfers.rs"]
 mod tests;
 #[cfg(test)]
+#[path = "../../tests/unit/transfers/ask.rs"]
 mod tests_ask;
 mod words;
 

@@ -14,6 +14,7 @@ mod saved;
 mod selection;
 mod sort;
 #[cfg(test)]
+#[path = "../../tests/unit/items/speed.rs"]
 mod speed;
 
 pub use filter::{Filter, FilterError, Filtered, Show};

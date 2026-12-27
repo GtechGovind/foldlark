@@ -1,4 +1,5 @@
-//! Fails when a part uses another part it may not. The rules are in `.context/structure.md`.
+//! Fails when a part uses another part it may not, or when a test sits between the code. The rules are in
+//! `.context/structure.md`.
 
 use std::{collections::BTreeMap, fs, path::Path};
 
@@ -37,6 +38,26 @@ fn every_part_uses_only_what_it_may() {
         !core.iter().any(|name| name.starts_with("windows") || name.starts_with("gpui")),
         "core must stay free of Windows and GPUI"
     );
+}
+
+#[test]
+fn no_test_sits_between_the_code() {
+    let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("..");
+    let mut folders: Vec<_> = ["frontend", "backend", "plugins", "tools"].map(|folder| root.join(folder)).into();
+    let mut read = 0;
+    while let Some(folder) = folders.pop() {
+        for path in fs::read_dir(folder).unwrap().map(|entry| entry.unwrap().path()) {
+            if path.is_dir() {
+                folders.extend((!path.ends_with("tests") && !path.ends_with("target")).then_some(path));
+            } else if path.extension().is_some_and(|ending| ending == "rs") {
+                let code = fs::read_to_string(&path).unwrap();
+                let is_test = |line: &str| line.trim().starts_with("#[") && line.trim().ends_with("test]");
+                assert!(!code.lines().any(is_test), "{} holds a test: move it to tests/unit", path.display());
+                read += 1;
+            }
+        }
+    }
+    assert!(read > 100, "too few files found, so the check would prove nothing");
 }
 
 /// Collects the name and dependencies of every `Cargo.toml` at or one level below `folder`.

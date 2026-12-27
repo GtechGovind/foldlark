@@ -17,16 +17,22 @@ mod rows;
 mod select_box;
 mod states;
 #[cfg(test)]
+#[path = "../../tests/unit/files.rs"]
 mod tests;
 #[cfg(test)]
+#[path = "../../tests/unit/files/change.rs"]
 mod tests_change;
 #[cfg(test)]
+#[path = "../../tests/unit/files/groups.rs"]
 mod tests_groups;
 #[cfg(test)]
+#[path = "../../tests/unit/files/select.rs"]
 mod tests_select;
 #[cfg(test)]
+#[path = "../../tests/unit/files/show.rs"]
 mod tests_show;
 #[cfg(test)]
+#[path = "../../tests/unit/files/work.rs"]
 mod tests_work;
 pub mod words;
 

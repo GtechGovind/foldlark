@@ -112,7 +112,7 @@ fn problem(preview: &Preview) -> Option<&'static str> {
     if let Content::Problem(code) = preview.shown.as_ref()?.content { Some(code) } else { None }
 }
 
-fn state(preview: &Preview, cx: &gpui::App) -> Option<picture::State> {
+fn state(preview: &Preview, cx: &gpui::App) -> Option<picture::tests::State> {
     picture(preview)?.read(cx).state()
 }
 
@@ -415,7 +415,12 @@ fn files_that_cannot_be_shown_say_why(cx: &mut TestAppContext) {
 fn every_problem_and_name_has_a_text() {
     let texts: std::collections::HashMap<String, String> =
         serde_json::from_str(include_str!("../../../assets/languages/en-preview.json")).unwrap();
-    let code = [include_str!("mod.rs"), include_str!("panel.rs"), include_str!("picture.rs"), include_str!("text.rs")];
+    let code = [
+        include_str!("../../src/preview/mod.rs"),
+        include_str!("../../src/preview/panel.rs"),
+        include_str!("../../src/preview/picture.rs"),
+        include_str!("../../src/preview/text.rs"),
+    ];
     let code = code.concat();
     let used: std::collections::HashSet<_> =
         code.split('"').filter(|part| part.starts_with("preview.") && !part.contains(' ')).collect();

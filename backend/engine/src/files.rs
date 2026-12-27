@@ -452,5 +452,5 @@ fn list_bin(stopped: &dyn Fn() -> bool, on_batch: &mut dyn FnMut(Vec<Item>, Vec<
 }
 
 #[cfg(test)]
-#[path = "files_tests.rs"]
+#[path = "../tests/unit/files.rs"]
 mod tests;

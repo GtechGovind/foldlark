@@ -5,6 +5,7 @@
 mod error;
 mod home;
 #[cfg(test)]
+#[path = "../../tests/unit/store.rs"]
 pub(crate) mod tests;
 mod upgrades;
 

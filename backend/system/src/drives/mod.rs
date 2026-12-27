@@ -209,5 +209,5 @@ fn text(units: &[u16]) -> String {
 }
 
 #[cfg(test)]
-#[path = "tests.rs"]
+#[path = "../../tests/unit/drives.rs"]
 mod tests;

@@ -16,12 +16,16 @@ mod status_bar;
 mod tab_bar;
 mod tab_moves;
 #[cfg(test)]
+#[path = "../../tests/unit/window.rs"]
 mod tests;
 #[cfg(test)]
+#[path = "../../tests/unit/window/moves.rs"]
 mod tests_moves;
 #[cfg(test)]
+#[path = "../../tests/unit/window/places.rs"]
 mod tests_places;
 #[cfg(test)]
+#[path = "../../tests/unit/window/start.rs"]
 mod tests_start;
 mod toolbar;
 mod words;

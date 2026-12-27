@@ -7,6 +7,7 @@ mod details;
 mod jobs;
 mod results;
 #[cfg(test)]
+#[path = "../../tests/unit/search.rs"]
 mod tests;
 mod view;
 mod words;

@@ -9,6 +9,7 @@ mod listener;
 mod path;
 mod records;
 #[cfg(test)]
+#[path = "../../tests/unit/folders/test_folder.rs"]
 pub(crate) mod test_folder;
 mod watch;
 

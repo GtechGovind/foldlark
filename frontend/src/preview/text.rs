@@ -235,27 +235,6 @@ impl TextView {
         };
         self.bar.set(panel::body(window), height, part);
     }
-
-    #[cfg(test)]
-    pub fn visible(&self) -> Vec<(Option<u64>, String)> {
-        let count = (self.height / ROW) as usize + 2;
-        self.rows.iter().skip(self.top()).take(count).map(|row| (row.number, row.text.to_string())).collect()
-    }
-
-    #[cfg(test)]
-    pub fn is_cut_right(&self) -> bool {
-        self.cut_for == self.columns
-    }
-
-    #[cfg(test)]
-    pub fn is_reading(&self) -> bool {
-        self.reading.is_some()
-    }
-
-    #[cfg(test)]
-    pub fn bar(&self) -> Bar {
-        self.bar.clone()
-    }
 }
 
 impl Render for TextView {
@@ -310,3 +289,7 @@ impl Render for TextView {
             .child(div().absolute().inset_0().child(Scrollbar::vertical(&self.bar)))
     }
 }
+
+#[cfg(test)]
+#[path = "../../tests/unit/preview/text.rs"]
+mod tests;

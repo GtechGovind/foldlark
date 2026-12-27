@@ -10,8 +10,10 @@ mod file;
 mod icons;
 mod picture;
 #[cfg(test)]
+#[path = "../../tests/unit/media/samples.rs"]
 mod samples;
 #[cfg(test)]
+#[path = "../../tests/unit/media.rs"]
 mod tests;
 mod thumbnails;
 

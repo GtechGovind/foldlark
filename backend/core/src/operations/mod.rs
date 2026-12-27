@@ -6,11 +6,13 @@ pub mod conflicts;
 pub mod danger;
 pub mod journal;
 #[cfg(test)]
+#[path = "../../tests/unit/operations/journal.rs"]
 mod journal_tests;
 pub mod names;
 mod paths;
 mod rows;
 #[cfg(test)]
+#[path = "../../tests/unit/operations.rs"]
 mod tests;
 pub mod undo;
 

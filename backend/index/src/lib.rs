@@ -13,8 +13,10 @@ mod refresh;
 mod search;
 mod snapshot;
 #[cfg(test)]
+#[path = "../tests/unit/lib/speed.rs"]
 mod speed;
 #[cfg(test)]
+#[path = "../tests/unit/lib.rs"]
 mod tests;
 mod watch;
 

@@ -2,6 +2,7 @@
 
 mod file;
 #[cfg(test)]
+#[path = "../../tests/unit/settings.rs"]
 mod tests;
 
 use serde::{Deserialize, Serialize};

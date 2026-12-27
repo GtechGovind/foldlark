@@ -12,8 +12,10 @@ mod perform;
 mod prepare;
 mod recycle_bin;
 #[cfg(test)]
+#[path = "../../tests/unit/operations.rs"]
 mod tests;
 #[cfg(test)]
+#[path = "../../tests/unit/operations/safety.rs"]
 mod tests_safety;
 
 pub use error::OperationError;

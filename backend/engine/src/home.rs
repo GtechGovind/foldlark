@@ -545,5 +545,5 @@ fn plain(path: &Path) -> String {
 }
 
 #[cfg(test)]
-#[path = "home_tests.rs"]
+#[path = "../tests/unit/home.rs"]
 mod tests;

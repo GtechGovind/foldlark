@@ -8,8 +8,10 @@ mod draw;
 mod layer;
 mod rows;
 #[cfg(test)]
+#[path = "../../tests/unit/menus/rows.rs"]
 mod rows_tests;
 #[cfg(test)]
+#[path = "../../tests/unit/menus.rs"]
 mod tests;
 
 use backend_core::{actions::Situation, items::ItemPath, navigation::Place};

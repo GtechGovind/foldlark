@@ -121,5 +121,5 @@ fn follow(
 }
 
 #[cfg(test)]
-#[path = "watch_tests.rs"]
+#[path = "../../tests/unit/folders/watch.rs"]
 mod tests;

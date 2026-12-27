@@ -364,13 +364,13 @@ fn a_narrow_pane_puts_the_side_column_below(cx: &mut TestAppContext) {
 #[test]
 fn every_text_used_here_is_in_the_language_file() {
     let source = [
-        include_str!("mod.rs"),
-        include_str!("choices.rs"),
-        include_str!("draw.rs"),
-        include_str!("menu.rs"),
-        include_str!("message.rs"),
-        include_str!("pins.rs"),
-        include_str!("words.rs"),
+        include_str!("../../src/home/mod.rs"),
+        include_str!("../../src/home/choices.rs"),
+        include_str!("../../src/home/draw.rs"),
+        include_str!("../../src/home/menu.rs"),
+        include_str!("../../src/home/message.rs"),
+        include_str!("../../src/home/pins.rs"),
+        include_str!("../../src/home/words.rs"),
     ]
     .concat();
     let keys: Vec<&'static str> =

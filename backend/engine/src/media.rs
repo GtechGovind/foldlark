@@ -6,7 +6,7 @@ mod pictures;
 #[path = "media_preview.rs"]
 mod preview;
 #[cfg(test)]
-#[path = "media_samples.rs"]
+#[path = "../tests/unit/media/samples.rs"]
 mod samples;
 #[path = "media_text.rs"]
 mod text;

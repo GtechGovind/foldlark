@@ -8,6 +8,7 @@ mod menu;
 mod message;
 mod pins;
 #[cfg(test)]
+#[path = "../../tests/unit/home.rs"]
 mod tests;
 mod words;
 
