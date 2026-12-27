@@ -6,10 +6,10 @@ use windows::{
     Win32::{
         Foundation::{ERROR_FILE_NOT_FOUND, WIN32_ERROR},
         System::Registry::{
-            HKEY, HKEY_CLASSES_ROOT, HKEY_CURRENT_USER, HKEY_LOCAL_MACHINE, KEY_READ, KEY_WRITE, REG_EXPAND_SZ,
-            REG_OPTION_NON_VOLATILE, REG_SAM_FLAGS, REG_SZ, REG_VALUE_TYPE, RegCloseKey, RegCreateKeyExW,
-            RegDeleteKeyW, RegDeleteTreeW, RegDeleteValueW, RegEnumKeyExW, RegOpenKeyExW, RegQueryInfoKeyW,
-            RegQueryValueExW, RegSetValueExW,
+            HKEY, HKEY_CLASSES_ROOT, HKEY_CURRENT_USER, HKEY_LOCAL_MACHINE, KEY_READ, KEY_WRITE, REG_DWORD,
+            REG_EXPAND_SZ, REG_OPTION_NON_VOLATILE, REG_SAM_FLAGS, REG_SZ, REG_VALUE_TYPE, RegCloseKey,
+            RegCreateKeyExW, RegDeleteKeyW, RegDeleteTreeW, RegDeleteValueW, RegEnumKeyExW, RegEnumValueW,
+            RegOpenKeyExW, RegQueryInfoKeyW, RegQueryValueExW, RegSetValueExW,
         },
     },
     core::{HSTRING, PWSTR, Result},
@@ -28,6 +28,12 @@ pub struct Value {
 impl Value {
     pub fn text(text: &str) -> Self {
         Self { kind: REG_SZ, data: text.encode_utf16().chain([0]).flat_map(u16::to_le_bytes).collect() }
+    }
+
+    /// `None` when it is no number of 32 bits.
+    pub fn as_number(&self) -> Option<u32> {
+        let bytes = <[u8; 4]>::try_from(&self.data[..]).ok()?;
+        (self.kind == REG_DWORD).then(|| u32::from_le_bytes(bytes))
     }
 
     /// `None` when it is no text. Names such as `%SystemRoot%` stay as they are.
@@ -109,6 +115,24 @@ impl Key {
     /// The value `name` at `path` as text. `None` also when it cannot be read.
     pub fn text(&self, path: &str, name: &str) -> Option<String> {
         self.read(path, name).ok()??.as_text()
+    }
+
+    pub fn number(&self, path: &str, name: &str) -> Option<u32> {
+        self.read(path, name).ok()??.as_number()
+    }
+
+    /// The names of the values of this key.
+    pub fn value_names(&self) -> Vec<String> {
+        // Longer names than this are of no use to us, and end the list.
+        let mut name = [0; 1024];
+        let next = |at| {
+            let mut length = name.len() as u32;
+            let text = Some(PWSTR(name.as_mut_ptr()));
+            // SAFETY: the key is open, and Windows gets the length of `name`.
+            let result = unsafe { RegEnumValueW(self.0, at, text, &mut length, None, None, None, None) };
+            result.is_ok().then(|| String::from_utf16_lossy(&name[..length as usize]))
+        };
+        (0..).map_while(next).collect()
     }
 
     /// The names of the keys right below this one, in the order Windows has them.

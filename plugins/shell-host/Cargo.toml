@@ -14,6 +14,7 @@ backend-core.workspace = true
 backend-system.workspace = true
 plugin-api.workspace = true
 windows = { workspace = true, features = [
+    "Win32_Data_Xml_XmlLite",
     "Win32_Graphics_Gdi",
     "Win32_Storage_FileSystem",
     "Win32_Storage_Xps",

@@ -12,8 +12,10 @@ mod jobs;
 mod kinds;
 mod listing;
 mod looks;
+mod modern;
 mod page;
 mod pictures;
+mod rules;
 mod send_to;
 #[cfg(test)]
 #[path = "../tests/unit/test_files.rs"]

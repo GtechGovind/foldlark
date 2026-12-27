@@ -5,6 +5,7 @@ use super::{
     path::open_folder,
     records::{Buffer, name_at, records, u32_at, u64_at},
 };
+use crate::shell::rules::Drives;
 use backend_core::{
     items::{Item, ItemKind},
     logs::{Job, events},
@@ -57,6 +58,9 @@ fn read(
     stopped: &dyn Fn() -> bool,
     on_batch: &mut dyn FnMut(Vec<Item>),
 ) -> Result<Option<u64>, FolderError> {
+    if Drives::closed().have(folder) {
+        return Err(FolderError::AccessDenied);
+    }
     let folder = open_folder(folder, FILE_FLAGS_AND_ATTRIBUTES(0))?;
     let mut buffer = Buffer::new(READ_SIZE);
     let mut batch = Vec::new();

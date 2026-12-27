@@ -18,6 +18,7 @@ use backend_core::{
 use backend_system::{
     drives::{list_drives, space, watch_drives},
     folders::{FolderError, long_path},
+    shell::rules::Drives as ClosedDrives,
 };
 
 pub use backend_system::drives::{Drive, DriveKind, DriveState, Space, Volume};
@@ -159,6 +160,9 @@ fn find(path: &Path) -> Found {
 
 /// `None` when it was cancelled.
 fn folders_in(folder: &Path, show_hidden: bool, cancel: &Cancel) -> Result<Option<Inside>, FolderError> {
+    if ClosedDrives::closed().have(folder) {
+        return Err(FolderError::AccessDenied);
+    }
     let mut items = Vec::new();
     let mut paths = Vec::new();
     for entry in fs::read_dir(long_path(folder)?)? {

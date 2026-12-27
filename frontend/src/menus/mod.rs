@@ -25,7 +25,7 @@ use backend_core::{actions::Situation, items::ItemPath, items::SortOrder, naviga
 use backend_engine::menus::Target;
 use gpui::{App, Pixels, Point, Window};
 
-use crate::app::Run;
+use crate::app::{Backend, Run};
 
 pub use layer::{MenuLayer, layer};
 pub use parts::{
@@ -59,7 +59,9 @@ pub struct Request {
 
 /// Opens the menu for files, folders or an empty place. The window must draw [`layer`], where it appears.
 pub fn show(request: Request, window: &mut Window, cx: &mut App) {
-    layer::with(window, cx, |layer, window, cx| layer.show(request, window, cx));
+    if Backend::engine(cx).menus.are_allowed() {
+        layer::with(window, cx, |layer, window, cx| layer.show(request, window, cx));
+    }
 }
 
 /// Asks what to do with `files` that were dragged to the folder `to` with the right button.

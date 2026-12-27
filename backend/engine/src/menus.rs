@@ -5,7 +5,7 @@
 use std::{io, path::PathBuf, sync::Arc, time::Duration};
 
 use backend_core::settings::Trouble;
-use backend_system::shell::{Verb, let_others_in_front};
+use backend_system::shell::{Verb, let_others_in_front, rules::allow_menus};
 use plugin_api::{
     Plugin, PluginError,
     shell::{Ask, MenuPart},
@@ -42,6 +42,11 @@ impl Menus {
 
     fn with(plugin: Plugin, settings: &SettingsStore) -> Self {
         Self { plugin: Arc::new(plugin), settings: settings.clone() }
+    }
+
+    /// Whether the right mouse button may open menus here. An administrator can turn that off.
+    pub fn are_allowed(&self) -> bool {
+        allow_menus()
     }
 
     /// The entries of other programs for `target`, one add-on after the other. Drop the job when the menu closes.

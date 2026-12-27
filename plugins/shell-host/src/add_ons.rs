@@ -4,7 +4,7 @@ use backend_system::shell::registry::Key;
 use plugin_api::shell::{AddOn, Entry};
 use windows::core::GUID;
 
-use crate::{classic, command, files::Files, verbs};
+use crate::{classic, command, files::Files, modern, rules::Rules, verbs};
 
 /// What Windows adds itself and the app has too, or what only works inside File Explorer.
 const NOT_NEEDED: [GUID; 9] = [
@@ -41,6 +41,13 @@ enum How {
 }
 
 impl Found {
+    fn class(&self) -> Option<GUID> {
+        match &self.how {
+            How::Classic(class) | How::Command(class) => Some(*class),
+            How::Verb(_) => None,
+        }
+    }
+
     /// Asks for its entries. This runs code of the other program, so it needs a thread of its own.
     pub fn entries(&self, files: &Files) -> Result<Vec<Entry>, &'static str> {
         match &self.how {
@@ -51,7 +58,8 @@ impl Found {
     }
 }
 
-/// Everything registered for these kinds: first what programs wrote as plain commands, then the classic add-ons.
+/// Everything registered for these kinds: first what programs wrote as plain commands, then those of packages, then
+/// the classic add-ons. What an administrator blocked is left out.
 /// For files dragged with the right button there are only the latter.
 pub fn find(kinds: &[String], count: usize, is_drop: bool) -> Vec<Found> {
     let classes = Key::of_classes();
@@ -69,6 +77,13 @@ pub fn find(kinds: &[String], count: usize, is_drop: bool) -> Vec<Found> {
             found.push(Found { add_on, kind: kind.clone(), how });
         }
     }
+    for modern in modern::all().iter().filter(|modern| !is_drop && kinds.contains(&modern.kind)) {
+        let id = braces(&modern.class);
+        if found.iter().all(|found| found.add_on.id != id) {
+            let add_on = AddOn { id, name: modern.package.clone() };
+            found.push(Found { add_on, kind: modern.kind.clone(), how: How::Command(modern.class) });
+        }
+    }
     let list = if is_drop { "DragDropHandlers" } else { "ContextMenuHandlers" };
     for kind in kinds {
         let path = format!(r"{kind}\shellex\{list}");
@@ -83,6 +98,8 @@ pub fn find(kinds: &[String], count: usize, is_drop: bool) -> Vec<Found> {
             }
         }
     }
+    let rules = Rules::now();
+    found.retain(|found| found.class().is_none_or(|class| rules.allows(&class)));
     found
 }
 
