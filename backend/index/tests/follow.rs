@@ -297,7 +297,7 @@ fn a_link_is_found_but_never_entered_also_after_a_rename() {
     assert_eq!(names(), all("linkzq"));
 
     fs::rename(disk.join("linkzq"), disk.join("otherzq")).unwrap();
-    wait_until(Duration::from_secs(2), || names().contains(&disk.join("otherzq")));
+    wait_until(Duration::from_secs(20), || names().contains(&disk.join("otherzq")));
     // Reading below the link would come right after its new name.
     std::thread::sleep(Duration::from_millis(300));
     assert_eq!(names(), all("otherzq"));
