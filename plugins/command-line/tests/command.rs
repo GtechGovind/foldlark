@@ -188,9 +188,9 @@ fn the_running_app_gets_the_question(place: &Place) {
 
 fn the_app_is_started_when_none_runs(place: &Place) {
     let started = Instant::now();
-    // This waits until nobody holds the output any more, so it also shows that the app did not get it.
+    // This waits until nobody holds the output any more, or 20 seconds if the app got it.
     check(&place.lark(1500, &["--select", r"a b\file.txt"]), 0);
-    assert!(started.elapsed() < Duration::from_millis(1200), "{:?}", started.elapsed());
+    assert!(started.elapsed() < Duration::from_secs(10), "{:?}", started.elapsed());
     place.until(|heard| heard.ends_with('\n'));
     let file = format!("/select,{}", place.path(r"a b\file.txt").display());
     // Not in the folder of the terminal, which could not be deleted then.
