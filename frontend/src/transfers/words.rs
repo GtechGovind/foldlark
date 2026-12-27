@@ -169,8 +169,11 @@ pub(super) fn detail(work: &Work) -> String {
         if work.conflict.is_some() {
             return t("transfers.asks").into();
         }
-        if work.waiting {
+        if work.waiting && !work.paused {
             return t("transfers.waiting").into();
+        }
+        if now.items_total == 0 && now.bytes_total == 0 && work.paused {
+            return t("transfers.paused").into();
         }
         if now.items_total == 0 && now.bytes_total == 0 {
             return t("transfers.preparing").into();
@@ -181,6 +184,7 @@ pub(super) fn detail(work: &Work) -> String {
             fill("transfers.progress_items", &[&now.items_done, &now.items_total])
         };
         return match now.left {
+            _ if work.paused => fill("transfers.joined", &[&t("transfers.paused"), &done]),
             Some(time) => fill("transfers.joined", &[&done, &left(time)]),
             None => done,
         };
@@ -207,13 +211,15 @@ pub fn failure(failure: &Failure) -> String {
     fill("transfers.failure", &[&name(path), &error(failure.code)])
 }
 
-const ERRORS: [&str; 29] = [
+const ERRORS: [&str; 31] = [
     "transfers.error.access_denied",
     "transfers.error.already_exists",
     "transfers.error.bad_name",
+    "transfers.error.blocked",
     "transfers.error.cancelled",
     "transfers.error.changed",
     "transfers.error.cloud_unavailable",
+    "transfers.error.cut_off",
     "transfers.error.damaged",
     "transfers.error.deleted_for_good",
     "transfers.error.disk_full",

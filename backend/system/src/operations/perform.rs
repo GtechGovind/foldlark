@@ -7,7 +7,6 @@ use std::{
     slice::Chunks,
     sync::{
         Arc,
-        atomic::{AtomicBool, Ordering},
         mpsc::{RecvTimeoutError, Sender, channel},
     },
     thread,
@@ -28,6 +27,7 @@ use super::{
     com::start_com_thread,
     listener::{ItemListener, JobListener},
     prepare::Prepare,
+    signals::{Gate, Signals},
 };
 
 /// How often the caller hears about progress and is asked whether to stop.
@@ -90,46 +90,44 @@ pub(super) struct Runner<'a> {
     /// What earlier batches finished, so the numbers never go back.
     before: Progress,
     now: Progress,
-    stopped: &'a dyn Fn() -> bool,
+    signals: Signals<'a>,
     report: &'a mut dyn FnMut(Progress),
 }
 
 impl<'a> Runner<'a> {
-    pub fn new(items: usize, stopped: &'a dyn Fn() -> bool, report: &'a mut dyn FnMut(Progress)) -> Self {
+    pub fn new(items: usize, signals: Signals<'a>, report: &'a mut dyn FnMut(Progress)) -> Self {
         Self {
             outcomes: vec![None; items],
             last: None,
             before: Progress::default(),
             now: Progress::default(),
-            stopped,
+            signals,
             report,
         }
     }
 
     /// Does `steps` on a COM thread. Each has its position in the caller's list.
     pub fn run(&mut self, steps: &[(usize, Step<'_>)]) -> Result<(), OperationError> {
-        if steps.is_empty() || (self.stopped)() {
+        if steps.is_empty() || (self.signals.stopped)() {
             return Ok(());
         }
         // Windows compares the bin with a whole batch. When one of its items is too big, it deletes the
         // others for good and calls that recycling. So for the bin every item is a batch of its own.
         let recycle = matches!(steps[0].1, Step::Recycle { .. });
         let mut batches = steps.chunks(if recycle { 1 } else { steps.len() });
-        let stop = Arc::new(AtomicBool::new(false));
+        let gate = Arc::new(Gate::default());
         let (messages, inbox) = channel();
         thread::scope(|scope| {
-            let worker = Worker { stop: stop.clone(), messages, recycle };
+            let worker = Worker { gate: gate.clone(), messages, recycle };
             let to_do = batches.clone();
             start_com_thread(scope, move || worker.perform(to_do))?;
             let mut next_report = Instant::now() + TICK;
             while batches.len() > 0 {
-                if (self.stopped)() {
-                    stop.store(true, Ordering::Relaxed);
-                }
+                gate.follow(self.signals);
                 match inbox.recv_timeout(next_report.saturating_duration_since(Instant::now())) {
                     Ok(Message::Ended(result)) => {
                         let batch = batches.next().unwrap_or_default();
-                        self.end_batch(batch, result, stop.load(Ordering::Relaxed));
+                        self.end_batch(batch, result, gate.is_stopped());
                     }
                     Ok(message) => self.take(message),
                     Err(RecvTimeoutError::Timeout) => {
@@ -221,14 +219,14 @@ impl<'a> Runner<'a> {
 
 /// The COM thread's side of a job.
 struct Worker {
-    stop: Arc<AtomicBool>,
+    gate: Arc<Gate>,
     messages: Sender<Message>,
     recycle: bool,
 }
 
 impl Worker {
     fn perform(&self, batches: Chunks<'_, (usize, Step<'_>)>) {
-        let mut prepare = Prepare::new(&self.stop);
+        let mut prepare = Prepare::new(&self.gate);
         for batch in batches {
             let result = self.perform_batch(&mut prepare, batch);
             // The receiver waits for one of these for every batch.
@@ -237,12 +235,12 @@ impl Worker {
     }
 
     fn perform_batch(&self, prepare: &mut Prepare<'_>, steps: &[(usize, Step<'_>)]) -> Result<(), OperationError> {
-        if self.stop.load(Ordering::Relaxed) {
+        if !self.gate.pass() {
             return Err(OperationError::Cancelled);
         }
         // SAFETY: this runs on a COM thread, and the class and interface belong together.
         let engine: IFileOperation = unsafe { CoCreateInstance(&FileOperation, None, CLSCTX_ALL)? };
-        let dialog = JobListener { stop: self.stop.clone(), messages: self.messages.clone() }.into_dialog();
+        let dialog = JobListener { gate: self.gate.clone(), messages: self.messages.clone() }.into_dialog();
         // SAFETY: `engine` and `dialog` are alive, and both stay on this thread.
         unsafe {
             engine.SetOperationFlags(flags(self.recycle))?;
@@ -250,7 +248,7 @@ impl Worker {
         }
         let mut added = false;
         for (index, step) in steps {
-            if self.stop.load(Ordering::Relaxed) {
+            if !self.gate.pass() {
                 return Ok(());
             }
             let messages = self.messages.clone();

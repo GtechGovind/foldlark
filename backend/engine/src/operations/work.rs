@@ -1,6 +1,6 @@
 //! One running operation: saves each step, lets Windows do it, and marks how it ended.
 
-use std::{fs, ops::Range, path::Path};
+use std::{cell::RefCell, collections::HashMap, fs, ops::Range, path::Path};
 
 use backend_core::{
     items::{ItemKind, ItemPath},
@@ -12,10 +12,12 @@ use backend_core::{
     },
     store::Store,
 };
-use backend_system::operations::{OperationError, Outcome};
+use backend_system::operations::{OperationError, Outcome, remove_partials};
 
 use super::{
     Event, Failure, Operations, Question, Reply, Summary, Task,
+    check::trouble,
+    claims::claims,
     journal::{Journal, Reverses},
     look,
     settle::name_beside,
@@ -39,18 +41,21 @@ pub struct Unit {
 pub struct Worker<'a> {
     pub operations: &'a Operations,
     pub talk: &'a Talk<'a>,
-    turn: Turn,
+    pub turn: Turn,
     pub journal: Option<Journal>,
     pub summary: Summary,
+    /// The files inside a copied folder that did not work, by that folder.
+    pub inside: RefCell<HashMap<ItemPath, Vec<Failure>>>,
 }
 
 impl<'a> Worker<'a> {
     pub fn new(operations: &'a Operations, talk: &'a Talk<'a>, turn: Turn) -> Self {
-        Self { operations, talk, turn, journal: None, summary: Summary::default() }
+        Self { operations, talk, turn, journal: None, summary: Summary::default(), inside: RefCell::default() }
     }
 
     /// Does the whole task and always ends with [`Event::Finished`].
     pub fn run(mut self, task: Task) {
+        self.turn.claim(claims(&task));
         if self.wait_turn() {
             match self.operations.settle() {
                 Ok(()) => self.work(task),
@@ -66,7 +71,7 @@ impl<'a> Worker<'a> {
         match task {
             Task::Copy { items, to } => self.bring_into(Mode::Copy, items, &to),
             Task::Move { items, to } => self.bring_into(Mode::Move, items, &to),
-            Task::Again { items, moving } => self.bring(if moving { Mode::Move } else { Mode::Copy }, items),
+            Task::Again { items, moving } => self.bring_again(if moving { Mode::Move } else { Mode::Copy }, items),
             Task::Rename { item, name } => self.rename(&item, &name),
             Task::New { inside, name, kind } => self.make(&inside, &name, kind),
             Task::Delete { items, forever, ask } => self.delete(items, forever, ask),
@@ -90,7 +95,28 @@ impl<'a> Worker<'a> {
             let to = folder.join(item.file_name()?);
             Some((item, to))
         };
-        self.bring(mode, items.into_iter().filter_map(named).collect());
+        let items: Vec<_> = items.into_iter().filter_map(named).collect();
+        if self.agrees(mode, &items) {
+            self.bring(mode, items);
+        }
+    }
+
+    /// Goes on with items that did not work before. What is complete there already is only counted.
+    fn bring_again(&mut self, mode: Mode, items: Vec<(ItemPath, ItemPath)>) {
+        if !self.agrees(mode, &items) || !self.begin(mode.kind()) {
+            return;
+        }
+        Transfers::new(mode).again().run(self, items.clone());
+        if !self.talk.stopped() && self.summary.failed == 0 {
+            // The source may have changed since. Then the old part is of no use.
+            items.iter().for_each(|(_, to)| remove_partials(to));
+        }
+    }
+
+    /// Looks for trouble before a long copy, and asks when there is some.
+    fn agrees(&mut self, mode: Mode, items: &[(ItemPath, ItemPath)]) -> bool {
+        let trouble = trouble(items, mode == Mode::Move, self.talk);
+        trouble.is_none() || self.ask(Question::Trouble(trouble)) == Some(Reply::Yes)
     }
 
     pub fn bring(&mut self, mode: Mode, items: Vec<(ItemPath, ItemPath)>) {
@@ -140,17 +166,14 @@ impl<'a> Worker<'a> {
     }
 
     pub fn wait_reply(&mut self) -> Option<Reply> {
-        let line = self.turn.leave();
+        self.turn.leave();
         let reply = self.talk.wait_reply();
-        self.turn = line.join();
+        self.turn.come_back();
         reply.filter(|_| self.wait_turn())
     }
 
     fn wait_turn(&mut self) -> bool {
-        if !self.turn.is_now() {
-            self.talk.tell(Event::Waiting);
-        }
-        self.turn.wait(&|| self.talk.stopped())
+        self.turn.wait(&|| self.talk.stopped(), &|| self.talk.tell(Event::Waiting))
     }
 
     /// Begins an entry in the undo history. False when that failed, and then nothing may be done.
@@ -203,7 +226,11 @@ impl<'a> Worker<'a> {
             match code.map(|code| if code == CANCELLED { self.talk.halted().unwrap_or(code) } else { code }) {
                 None => self.summary.done += 1,
                 Some(CANCELLED) => {}
-                Some(code) => failures.push(Failure { path: unit.from.clone(), to: unit.to.clone(), code }),
+                Some(code) => match self.inside.get_mut().remove(&unit.from) {
+                    // Those files say more than their folder, and only they have to be tried again.
+                    Some(files) => failures.extend(files),
+                    None => failures.push(Failure { path: unit.from.clone(), to: unit.to.clone(), code }),
+                },
             }
         }
         self.summary.failed += failures.len();

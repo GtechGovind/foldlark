@@ -66,6 +66,8 @@ pub struct Transfers {
     later: Vec<Pair>,
     /// Folders whose content was moved into an existing one.
     merged: Vec<ItemPath>,
+    /// A second try: files that are complete there came with the first one.
+    again: bool,
     /// One log line pair around everything, once a question is asked: the answers belong to one action.
     job: Option<Job>,
 }
@@ -82,8 +84,14 @@ impl Transfers {
             compare: Vec::new(),
             later: Vec::new(),
             merged: Vec::new(),
+            again: false,
             job: None,
         }
+    }
+
+    pub fn again(mut self) -> Self {
+        self.again = true;
+        self
     }
 
     /// The same questions for items that go another way. "Do the same for the rest" stays.
@@ -182,6 +190,10 @@ impl Transfers {
             // Through a link, another path can lead to the item itself. It must never replace itself.
             let to = if look::is_same_place(&from, &to) { from.clone() } else { to };
             let both_files = incoming.kind == ItemKind::File && existing.kind == ItemKind::File;
+            if both_files && self.again && self.mode == Mode::Copy && incoming == existing && from != to {
+                worker.summary.done += 1;
+                continue;
+            }
             let conflict = Conflict { from, to, incoming, existing };
             if both_files && incoming.size == existing.size && conflict.from != conflict.to {
                 self.compare.push(conflict);
@@ -251,6 +263,7 @@ impl Transfers {
                     // An empty folder inside would look like a part of the shell.
                     self.merged.retain(|shell| !conflict.from.starts_with(shell));
                 }
+                Decision::SkipIdentical if self.again => worker.summary.done += 1,
                 Decision::SkipIdentical => worker.summary.identical += 1,
                 // The answer was about the file on the screen. If that one changed, look again.
                 Decision::Replace if look::look(&conflict.to) != Ok(Some(conflict.existing)) => {

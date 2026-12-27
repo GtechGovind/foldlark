@@ -1,5 +1,9 @@
 //! Tasks for the items that did not work.
 
+use std::thread;
+
+use backend_system::operations::remove_partials;
+
 use super::{Failure, Task, work};
 
 /// `task` once more, for the items that failed. `None` when trying again cannot help.
@@ -22,6 +26,31 @@ pub fn retry(task: &Task, failures: &[Failure]) -> Option<Task> {
         Task::Restore(_) => Some(Task::Restore(paths()?)),
         other => Some(other.clone()),
     }
+}
+
+impl Task {
+    /// How many items the user chose for it.
+    pub fn count(&self) -> usize {
+        match self {
+            Self::Copy { items, .. } | Self::Move { items, .. } | Self::Delete { items, .. } => items.len(),
+            Self::Again { items, .. } => items.len(),
+            Self::Restore(items) => items.len(),
+            _ => 1,
+        }
+    }
+}
+
+/// The user does not want to go on with `task`, so what is there of half copied files goes away.
+pub fn leave(task: &Task) {
+    let places: Vec<_> = match task {
+        Task::Copy { items, to } => items.iter().filter_map(|item| Some(to.join(item.file_name()?))).collect(),
+        Task::Again { items, .. } => items.iter().map(|(_, to)| to.clone()).collect(),
+        _ => return,
+    };
+    // Without a thread they stay, with a name that says they are not complete.
+    let _ = thread::Builder::new()
+        .name("clean up".into())
+        .spawn(move || places.iter().for_each(|place| remove_partials(place)));
 }
 
 /// Deletes for good what the Recycle Bin could not take. It asks first.

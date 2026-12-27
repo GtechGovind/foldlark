@@ -6,9 +6,11 @@ use backend_core::{
     items::{ItemKind, ItemPath},
     operations::{Step, undo::was_done},
 };
-use backend_system::operations::{self as system, OperationError, Outcome, Restore, Transfer, Work};
+use backend_system::operations::{
+    self as system, Copied, Inside, OperationError, Outcome, Restore, Signals, Transfer, Work,
+};
 
-use super::{look, work::Worker};
+use super::{Failure, look, work::Worker};
 
 impl Worker<'_> {
     /// Lets Windows do `steps`, in order. Returns how each one ended.
@@ -30,6 +32,8 @@ impl Worker<'_> {
         // On a full disk these steps still work.
         let is_gone = || self.talk.halted() == Some(OperationError::DriveGone.code());
         let stopped = || if finish { is_gone() } else { self.talk.stopped() };
+        let paused = || !finish && self.turn.must_rest();
+        let signals = Signals { stopped: &stopped, paused: &paused };
         // A name can only change by its capital letters this way, and it is the user's own rename.
         if let [Step::Rename { from, to }] = steps {
             return vec![one_by_one(system::rename(from, to.file_name().unwrap_or_default()))];
@@ -61,23 +65,34 @@ impl Worker<'_> {
         };
         let paths = || -> Vec<ItemPath> { steps.iter().filter_map(Step::source).map(Path::to_owned).collect() };
         let result = match &steps[0] {
-            Step::Copy { .. } => system::run(Work::Copy(&transfers()), &stopped, &mut report),
-            Step::Move { .. } | Step::Rename { .. } => system::run(Work::Move(&transfers()), &stopped, &mut report),
-            Step::Recycle { .. } => system::run(Work::Recycle(&paths()), &stopped, &mut report),
-            Step::Delete { .. } | Step::New { .. } => system::run(Work::Delete(&paths()), &stopped, &mut report),
+            Step::Copy { .. } => system::run_with(Work::Copy(&transfers()), signals, &mut report),
+            Step::Move { .. } | Step::Rename { .. } => system::run_with(Work::Move(&transfers()), signals, &mut report),
+            Step::Recycle { .. } => system::run_with(Work::Recycle(&paths()), signals, &mut report),
+            Step::Delete { .. } | Step::New { .. } => system::run_with(Work::Delete(&paths()), signals, &mut report),
             Step::Restore { .. } => {
                 let item = |step: &Step| match step {
                     Step::Restore { bin, to } => Some(Restore { in_bin: bin.clone(), to: to.clone() }),
                     _ => None,
                 };
-                system::restore(&steps.iter().filter_map(item).collect::<Vec<_>>(), &stopped, &mut report)
+                let items: Vec<_> = steps.iter().filter_map(item).collect();
+                system::restore(&items, signals, &mut report).map(|outcomes| Copied { outcomes, inside: Vec::new() })
             }
         };
         self.talk.batch_ended(&last);
-        result.unwrap_or_else(|reason| {
-            self.talk.halt_on(reason);
-            vec![Outcome { now_at: None, failed: Some(reason) }; steps.len()]
-        })
+        match result {
+            Ok(done) => {
+                for Inside { index, from, to, reason } in done.inside {
+                    let folder = steps[index].source().unwrap_or(Path::new("")).to_owned();
+                    let failure = Failure { path: from, to: Some(to), code: reason.code() };
+                    self.inside.borrow_mut().entry(folder).or_default().push(failure);
+                }
+                done.outcomes
+            }
+            Err(reason) => {
+                self.talk.halt_on(reason);
+                vec![Outcome { now_at: None, failed: Some(reason) }; steps.len()]
+            }
+        }
     }
 }
 

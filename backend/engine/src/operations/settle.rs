@@ -1,6 +1,6 @@
 //! Looks at steps that were cut off when the app was killed, before any new work.
 
-use std::{collections::HashSet, path::Path};
+use std::{collections::HashSet, path::Path, sync::PoisonError};
 
 use backend_core::{
     items::{ItemKind, ItemPath},
@@ -14,14 +14,15 @@ use backend_core::{
 };
 use backend_system::operations::{self as system, OperationError};
 
-use super::{History, Operations, look};
-use crate::Cancel;
+use super::{History, Operations, Task, look};
 
 #[derive(Default)]
 pub struct Settled {
     done: bool,
     /// Items that were not finished, until the user was told.
     unfinished: usize,
+    /// The same, as work that can go on.
+    cut_off: Vec<Task>,
 }
 
 impl Operations {
@@ -32,21 +33,21 @@ impl Operations {
         }
     }
 
-    pub fn read_history(&self, limit: usize, cancel: &Cancel) -> Result<History, &'static str> {
-        if !self.settled().done {
-            // Running steps look the same as cut off ones, so nothing else may work now.
-            let turn = self.turns.join();
-            if turn.wait(&|| cancel.is_stopped()) {
-                self.settle()?;
-            }
-        }
+    pub fn read_history(&self, limit: usize) -> Result<History, &'static str> {
+        self.settle()?;
         let entries = self.store(|store| journal::history(store, limit))?;
-        let unfinished = std::mem::take(&mut self.settled().unfinished);
-        Ok(History { entries, damaged_copy: self.shared.take_damaged_copy(), unfinished })
+        let (unfinished, cut_off) = {
+            let mut settled = self.settled();
+            (std::mem::take(&mut settled.unfinished), std::mem::take(&mut settled.cut_off))
+        };
+        Ok(History { entries, damaged_copy: self.shared.take_damaged_copy(), unfinished, cut_off })
     }
 
-    /// Finds out for each cut off step whether it was done. Only while it is our turn.
+    /// Finds out for each cut off step whether it was done, once after a start.
+    ///
+    /// Steps that run look the same as cut off ones, so every job calls this before its first step.
     pub fn settle(&self) -> Result<(), &'static str> {
+        let _one_at_a_time = self.settling.lock().unwrap_or_else(PoisonError::into_inner);
         if self.settled().done {
             return Ok(());
         }
@@ -55,6 +56,7 @@ impl Operations {
         let renames = cut_off.iter().filter(|cut| matches!(cut.step, Step::Rename { .. }));
         let renamed: HashSet<&Path> = renames.flat_map(|cut| paths(&cut.step)).collect();
         let (mut unfinished, mut never_made) = (0, HashSet::new());
+        let (mut to_copy, mut to_move) = (Vec::new(), Vec::new());
         for cut in &cut_off {
             // A drive that is not there now is asked again at the next start.
             if !paths(&cut.step).all(look::drive_is_there) {
@@ -72,10 +74,22 @@ impl Operations {
                 self.store(|store| journal::mark_not_done(store, &[cut.id]))?;
                 never_made.extend(cut.step.target());
                 let is_last = matches!(cut.step, Step::Rename { .. });
-                unfinished += usize::from(is_last || !paths(&cut.step).any(|path| renamed.contains(path)));
+                let is_whole = !paths(&cut.step).any(|path| renamed.contains(path));
+                unfinished += usize::from(is_last || is_whole);
+                match &cut.step {
+                    Step::Copy { from, to, .. } if is_whole && facts.source.is_some() => {
+                        to_copy.push((from.clone(), to.clone()));
+                    }
+                    Step::Move { from, to, .. } if is_whole && facts.source.is_some() => {
+                        to_move.push((from.clone(), to.clone()));
+                    }
+                    _ => {}
+                }
             }
         }
-        *self.settled() = Settled { done: true, unfinished };
+        let tasks = [(to_copy, false), (to_move, true)].into_iter().filter(|(items, _)| !items.is_empty());
+        let cut_off = tasks.map(|(items, moving)| Task::Again { items, moving }).collect();
+        *self.settled() = Settled { done: true, unfinished, cut_off };
         Ok(())
     }
 

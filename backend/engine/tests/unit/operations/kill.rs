@@ -143,3 +143,67 @@ fn killed_work_loses_no_file() {
 fn killed_work_with_a_recycle_bin_loses_no_file() {
     kill_at_random_moments(26, true, "killed_work_with_a_recycle_bin_loses_no_file");
 }
+
+const BIG_CHILD: &str = "EXPLORER_TEST_KILL_BIG";
+const BIG: usize = 400 << 20;
+
+/// Every eight bytes are different, so a wrong piece is noticed.
+fn big_content() -> Vec<u8> {
+    (0..BIG as u64 / 8).flat_map(u64::to_le_bytes).collect()
+}
+
+#[test]
+fn a_killed_copy_goes_on_from_where_it_stopped() {
+    if let Some(root) = std::env::var_os(BIG_CHILD) {
+        let root = Path::new(&root);
+        let job =
+            operations_in(root, false).start(Task::Copy { items: vec![root.join("big.bin")], to: root.join("to") });
+        let job = job.unwrap();
+        while let Some(event) = job.next_blocking() {
+            if matches!(event, Event::Progress(now) if now.bytes_done > 40 << 20) {
+                // The other side kills us now.
+                fs::write(root.join("started"), "").unwrap();
+                job.pause(true);
+            }
+        }
+        return;
+    }
+    let mut place = Place::new();
+    let content = big_content();
+    fs::write(place.path("big.bin"), &content).unwrap();
+    place.folder("to");
+    let mut child = Command::new(std::env::current_exe().unwrap());
+    child.args(["--exact", "operations::kill_tests::a_killed_copy_goes_on_from_where_it_stopped"]);
+    let mut child = child.env(BIG_CHILD, &place.root).stdout(Stdio::null()).stderr(Stdio::null()).spawn().unwrap();
+    while !place.path("started").exists() {
+        assert!(child.try_wait().unwrap().is_none(), "the copy ended before it could be killed");
+        std::thread::sleep(Duration::from_millis(2));
+    }
+    child.kill().unwrap();
+    child.wait().unwrap();
+    assert!(!place.path("to/big.bin").exists(), "a half copied file must not look finished");
+
+    place.restart();
+    let history = place.history();
+    assert_eq!(history.unfinished, 1);
+    let [go_on] = &history.cut_off[..] else { panic!("{:?}", history.cut_off) };
+    let job = place.operations.start(go_on.clone()).unwrap();
+    let mut first = None;
+    let mut summary = None;
+    while let Some(event) = job.next_blocking() {
+        match event {
+            Event::Progress(now) if now.bytes_done > 0 => _ = first.get_or_insert(now.bytes_done),
+            Event::Finished(end) => summary = Some(end),
+            _ => {}
+        }
+    }
+    let summary = summary.unwrap();
+    assert_eq!((summary.done, summary.failed), (1, 0));
+    assert!(first.unwrap() >= 40 << 20, "it began again: {first:?}");
+    assert!(fs::read(place.path("to/big.bin")).unwrap() == content);
+    assert_eq!(fs::read_dir(place.path("to")).unwrap().count(), 1);
+    // It is asked only once, and undo knows the finished copy.
+    assert!(place.history().cut_off.is_empty());
+    place.run_with(Task::Undo(None), all(Answer::KeepBoth));
+    assert!(!place.path("to/big.bin").exists() && place.path("big.bin").exists());
+}

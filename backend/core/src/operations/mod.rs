@@ -10,6 +10,7 @@ pub mod journal;
 mod journal_tests;
 pub mod names;
 mod paths;
+pub mod queue;
 mod rows;
 #[cfg(test)]
 #[path = "../../tests/unit/operations.rs"]

@@ -153,5 +153,16 @@
     "transfers.undo": "Undo",
     "transfers.waiting": "Waiting for other work to finish",
     "transfers.work": "Work",
-    "transfers.yesterday": "Yesterday"
+    "transfers.yesterday": "Yesterday",
+    "transfers.ask.room.why": "It needs {}, and only {} are free.",
+    "transfers.ask.trouble": "Some of this will not work",
+    "transfers.ask.trouble.more": "And {} more.",
+    "transfers.ask.trouble.yes": "Do the rest",
+    "transfers.error.blocked": "Your virus protection blocked it.",
+    "transfers.error.cut_off": "The app was closed in the middle of it.",
+    "transfers.go_first": "Do this next",
+    "transfers.go_on": "Go on",
+    "transfers.pause": "Pause",
+    "transfers.paused": "Paused",
+    "transfers.resume": "Resume"
 }

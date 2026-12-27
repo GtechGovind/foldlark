@@ -32,6 +32,8 @@ pub enum OperationError {
     DeletedForGood,
     /// The cloud service could not deliver the file.
     CloudUnavailable,
+    /// The virus scanner of this PC did not let it through.
+    Blocked,
     /// The job stopped before this item was finished.
     Cancelled,
     /// Windows gave a reason that has no code of ours.
@@ -56,9 +58,15 @@ impl OperationError {
             Self::NoRecycleBin => "no_recycle_bin",
             Self::DeletedForGood => "deleted_for_good",
             Self::CloudUnavailable => "cloud_unavailable",
+            Self::Blocked => "blocked",
             Self::Cancelled => "cancelled",
             Self::Failed => "failed",
         }
+    }
+
+    /// Every other file of the job would end the same way.
+    pub fn ends_all(&self) -> bool {
+        matches!(self, Self::DiskFull | Self::DriveGone | Self::ReadOnlyDrive)
     }
 
     /// Reads a failure from the copy engine or from Windows itself.
@@ -125,10 +133,18 @@ impl OperationError {
             (win32::ERROR_NETNAME_DELETED, Self::DriveGone),
             (win32::ERROR_BAD_NET_NAME, Self::DriveGone),
             (win32::ERROR_NETWORK_UNREACHABLE, Self::DriveGone),
+            (win32::ERROR_UNEXP_NET_ERR, Self::DriveGone),
+            (win32::ERROR_SEM_TIMEOUT, Self::DriveGone),
+            (win32::ERROR_CONNECTION_ABORTED, Self::DriveGone),
+            (win32::ERROR_NO_SUCH_DEVICE, Self::DriveGone),
+            (win32::ERROR_FILE_INVALID, Self::DriveGone),
             (win32::ERROR_WRITE_PROTECT, Self::ReadOnlyDrive),
             (win32::ERROR_INVALID_NAME, Self::BadName),
             (win32::ERROR_FILENAME_EXCED_RANGE, Self::PathTooLong),
+            (win32::ERROR_VIRUS_INFECTED, Self::Blocked),
+            (win32::ERROR_VIRUS_DELETED, Self::Blocked),
             (win32::ERROR_CANCELLED, Self::Cancelled),
+            (win32::ERROR_REQUEST_ABORTED, Self::Cancelled),
         ];
         reasons.iter().find(|(code, _)| code.to_hresult() == result).map_or(Self::Failed, |(_, reason)| *reason)
     }

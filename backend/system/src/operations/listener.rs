@@ -4,11 +4,7 @@ use std::{
     fs::{self, File},
     io,
     path::{Path, PathBuf},
-    sync::{
-        Arc,
-        atomic::{AtomicBool, Ordering},
-        mpsc::Sender,
-    },
+    sync::{Arc, mpsc::Sender},
 };
 
 use windows::{
@@ -25,7 +21,7 @@ use windows::{
     core::{HRESULT, PCWSTR, Ref, Result},
 };
 
-use super::{OperationError, com::Object, items::path_of, perform::Message};
+use super::{OperationError, com::Object, items::path_of, perform::Message, signals::Gate};
 
 /// Hears about one item, and about everything inside it when it is a folder.
 pub(super) struct ItemListener {
@@ -46,7 +42,7 @@ pub(super) struct Replacement {
 
 impl Replacement {
     /// Says where the new file is afterwards, and why the old one is still there.
-    fn finish(&self, new: &Path) -> (Option<PathBuf>, Option<OperationError>) {
+    pub(super) fn finish(&self, new: &Path) -> (Option<PathBuf>, Option<OperationError>) {
         let Err(reason) = self.swap(new) else { return (Some(self.to.clone()), None) };
         // Windows says "access denied" for a file in use. Opening it, without a change, tells more.
         let reason = File::options().write(true).open(&self.to).err().unwrap_or(reason);
@@ -213,9 +209,9 @@ fn goes_to_bin(flags: u32) -> bool {
     flags & TSF_DELETE_RECYCLE_IF_POSSIBLE.0.cast_unsigned() != 0
 }
 
-/// Stands in for Windows' own progress window: passes numbers on, and tells Windows to stop.
+/// Stands in for Windows' own progress window: passes numbers on, and tells Windows to wait or stop.
 pub(super) struct JobListener {
-    pub stop: Arc<AtomicBool>,
+    pub gate: Arc<Gate>,
     pub messages: Sender<Message>,
 }
 
@@ -245,7 +241,8 @@ impl IOperationsProgressDialog_Impl for Object<IOperationsProgressDialog, JobLis
     }
 
     fn GetOperationStatus(&self) -> Result<PDOPSTATUS> {
-        Ok(if self.value.stop.load(Ordering::Relaxed) { PDOPS_CANCELLED } else { PDOPS_RUNNING })
+        // Windows asks this between two parts of a file, and goes on when it has its answer.
+        Ok(if self.value.gate.pass() { PDOPS_RUNNING } else { PDOPS_CANCELLED })
     }
 
     // Nothing to do for the rest, but Windows expects an answer.

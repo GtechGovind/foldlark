@@ -3,14 +3,14 @@
 use std::rc::Rc;
 
 use backend_core::operations::{danger::Danger, undo::UndoProblem};
-use backend_engine::operations::{DeleteQuestion, Question, Reply};
+use backend_engine::operations::{DeleteQuestion, Question, Reply, Trouble};
 use gpui::{App, IntoElement, WeakEntity, Window, div, prelude::*, px};
 use gpui_component::{WindowExt, button::Button, dialog::DialogId};
 
 use super::{
     Transfers,
     parts::{question, sheet},
-    words::{fill, name},
+    words::{failure, fill, name},
 };
 use crate::ui::{
     controls::text_button,
@@ -142,8 +142,28 @@ pub fn steps(question: &Question) -> Vec<Step> {
             yes: t("transfers.ask.changed.yes"),
             weight: Weight::Danger,
         }],
+        Question::Trouble(trouble) => vec![trouble_step(trouble)],
         // It has its own dialog with both files.
         Question::Conflict { .. } => Vec::new(),
+    }
+}
+
+/// More names than this would only be a wall of text.
+const NAMED: usize = 3;
+
+fn trouble_step(trouble: &Trouble) -> Step {
+    let room = trouble.room.map(|(needed, free)| fill("transfers.ask.room.why", &[&size(needed), &size(free)]));
+    let named = trouble.items.iter().take(NAMED).map(failure);
+    let more = trouble.items.len().saturating_sub(NAMED);
+    let more = (more > 0).then(|| t_with("transfers.ask.trouble.more", number(more)));
+    let (icon, title) =
+        if room.is_some() { ("drive", "transfers.stopped.full") } else { ("warning", "transfers.ask.trouble") };
+    Step {
+        icon,
+        title: t(title).into(),
+        meaning: room.into_iter().chain(named).chain(more).collect::<Vec<_>>().join("\n"),
+        yes: t("transfers.ask.trouble.yes"),
+        weight: Weight::Little,
     }
 }
 

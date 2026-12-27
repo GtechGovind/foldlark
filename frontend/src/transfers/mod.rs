@@ -6,6 +6,7 @@ mod history;
 mod keep;
 mod panel;
 mod parts;
+mod queue;
 mod stopped;
 #[cfg(test)]
 #[path = "../../tests/unit/transfers/test_place.rs"]
@@ -19,6 +20,9 @@ mod tests_ask;
 #[cfg(test)]
 #[path = "../../tests/unit/transfers/keep.rs"]
 mod tests_keep;
+#[cfg(test)]
+#[path = "../../tests/unit/transfers/queue.rs"]
+mod tests_queue;
 mod words;
 mod work;
 
@@ -29,7 +33,7 @@ use backend_core::{
     operations::conflicts::Answer,
     settings::SameName,
 };
-use backend_engine::operations::{Event, Progress, Question, Reply, Summary, Task};
+use backend_engine::operations::{Event, Question, Reply, Summary, Task};
 use gpui::{AnyWindowHandle, Context, EventEmitter, SharedString, WeakEntity, Window};
 use gpui_component::WindowExt;
 
@@ -128,23 +132,7 @@ impl Transfers {
         let id = self.next_id;
         self.next_id += 1;
         let job = Backend::engine(cx).operations.start(task.clone()).map(Rc::new).ok();
-        let mut work = Work {
-            id,
-            task,
-            job: job.clone(),
-            shown: false,
-            waiting: false,
-            stopping: false,
-            progress: Progress::default(),
-            question: None,
-            conflict: None,
-            dialog: None,
-            failures: Vec::new(),
-            summary: Summary::default(),
-            again: None,
-            for_good: None,
-            _readers: [gpui::Task::ready(()), gpui::Task::ready(())],
-        };
+        let mut work = Work::new(id, task, job.clone());
         if let Some(job) = job {
             let reader = keep::listen(id, job, cx);
             let timer = cx.spawn(async move |this, cx| {
@@ -279,6 +267,7 @@ impl Transfers {
             work.stopping = true;
             self.close_question(id, window, cx);
         } else {
+            work.give_up();
             self.works.retain(|work| work.id != id);
             self.close_empty_panel();
         }

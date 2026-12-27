@@ -58,7 +58,7 @@ impl<'a> Talk<'a> {
 
     /// Stops the whole job when `reason` would hit every other file too.
     pub fn halt_on(&self, reason: OperationError) {
-        if matches!(reason, OperationError::DiskFull | OperationError::DriveGone | OperationError::ReadOnlyDrive) {
+        if reason.ends_all() {
             self.halted.set(self.halted.get().or(Some(reason.code())));
         }
     }

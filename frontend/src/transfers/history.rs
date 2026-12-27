@@ -125,8 +125,11 @@ impl Transfers {
                         if let Some(copy) = history.damaged_copy {
                             this.tell_damaged(&copy, cx);
                         }
-                        if history.unfinished > 0 {
-                            this.tell(t_with("transfers.history.unfinished", history.unfinished), cx);
+                        let can_go_on = history.cut_off.iter().map(Task::count).sum();
+                        this.show_cut_off(history.cut_off);
+                        if history.unfinished > can_go_on {
+                            let others = history.unfinished - can_go_on;
+                            this.tell(t_with("transfers.history.unfinished", others), cx);
                         }
                     }
                     Err(code) => {

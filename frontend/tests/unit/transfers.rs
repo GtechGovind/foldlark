@@ -2,7 +2,7 @@
 
 use std::{fs, time::Instant};
 
-use backend_engine::operations::Failure;
+use backend_engine::operations::{Failure, Progress};
 use gpui::{TestAppContext, px};
 
 use super::{

@@ -6,6 +6,8 @@
 mod again;
 mod ask;
 mod bin;
+mod check;
+mod claims;
 mod delete;
 mod journal;
 #[cfg(test)]
@@ -61,10 +63,11 @@ use backend_core::{
 use backend_system::operations::has_recycle_bin;
 
 use crate::{Cancel, Running, Shared};
-pub use again::{delete_for_good, retry};
+pub use again::{delete_for_good, leave, retry};
+pub use check::Trouble;
 use settle::Settled;
 use talk::Talk;
-use turns::Turns;
+use turns::{InLine, Turns};
 pub use undo::{next_redo, next_undo};
 use work::Worker;
 
@@ -74,6 +77,8 @@ pub struct Operations {
     shared: Shared,
     turns: Turns,
     settled: Arc<Mutex<Settled>>,
+    /// Held while cut off steps are looked at. No job begins before that is done.
+    settling: Arc<Mutex<()>>,
     /// Tests turn this off to work as on a USB drive.
     has_bin: fn(&Path) -> bool,
 }
@@ -156,6 +161,8 @@ pub enum Question {
         for_good: bool,
     },
     Delete(DeleteQuestion),
+    /// Some of it will not work. Yes does the rest.
+    Trouble(Trouble),
     EmptyRecycleBin,
     /// `Changed` or `FolderMissing`, for `count` items such as `example`.
     Undo {
@@ -230,6 +237,8 @@ pub struct History {
     pub damaged_copy: Option<PathBuf>,
     /// Items that were cut off when the app was closed last time. Said once.
     pub unfinished: usize,
+    /// Goes on with those of them that were copied or moved. Given up with [`leave`].
+    pub cut_off: Vec<Task>,
 }
 
 /// The window's side of one operation. Dropping it cancels the work.
@@ -237,6 +246,7 @@ pub struct Job {
     running: Running<Event>,
     replies: Sender<Reply>,
     stop: Cancel,
+    place: InLine,
 }
 
 impl Job {
@@ -256,6 +266,16 @@ impl Job {
         let _ = self.replies.send(reply);
     }
 
+    /// Lets the work stand still, or go on. The file it is at waits halfway, and other work gets its drive.
+    pub fn pause(&self, paused: bool) {
+        self.place.pause(paused);
+    }
+
+    /// Puts waiting work in front of the others, except those that need the same files.
+    pub fn go_first(&self) {
+        self.place.go_first();
+    }
+
     /// Stops the work, and still tells how it ended.
     pub fn stop(&self) {
         self.stop.stop();
@@ -266,27 +286,34 @@ impl Job {
 
 impl Operations {
     pub(crate) fn new(shared: &Shared) -> Self {
-        Self { shared: shared.clone(), turns: Turns::default(), settled: Arc::default(), has_bin: has_recycle_bin }
+        Self {
+            shared: shared.clone(),
+            turns: Turns::default(),
+            settled: Arc::default(),
+            settling: Arc::default(),
+            has_bin: has_recycle_bin,
+        }
     }
 
-    /// Does `task` when all earlier ones are done.
+    /// Does `task` as soon as no earlier one needs the same files or the same slow drive.
     pub fn start(&self, task: Task) -> io::Result<Job> {
         let (replies, inbox) = channel();
         let stop = Cancel::default();
         let (this, worker_stop, turn) = (self.clone(), stop.clone(), self.turns.join());
+        let place = turn.place();
         let running = Running::start("operation", move |events, cancel| {
             let talk = Talk::new(events, cancel, worker_stop, inbox);
             Worker::new(&this, &talk, turn).run(task);
         })
         .inspect_err(|_| logs::Job::start(logs::events::OPERATION_RUN).failed("failed"))?;
-        Ok(Job { running, replies, stop })
+        Ok(Job { running, replies, stop, place })
     }
 
     /// The newest `limit` entries, or the reason they cannot be read. Sends one answer.
     pub fn history(&self, limit: usize) -> io::Result<Running<Result<History, &'static str>>> {
         let this = self.clone();
-        Running::start("history", move |events, cancel| {
-            events.send(this.read_history(limit, cancel));
+        Running::start("history", move |events, _| {
+            events.send(this.read_history(limit));
         })
     }
 
