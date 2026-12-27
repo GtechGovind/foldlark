@@ -156,7 +156,7 @@ impl MainWindow {
                 .child(text.clone())
                 .into_any_element(),
             None if item.kind == ItemKind::Folder => icons::folder(px(76.), cx).into_any_element(),
-            None => icons::file(Kind::of(&item).color(&colors), px(76.)).into_any_element(),
+            None => icons::file(Kind::of(&item).color(&colors), px(76.), cx).into_any_element(),
         };
         let offset = Backend::engine(cx).files.clock_offset();
         Some(

@@ -246,7 +246,7 @@ fn draw_file(file: &Rc<Item>, place: usize, cx: &Context<HomeView>) -> impl Into
     let main = press(("home-file", place), format!("{}, {}, {}", file.name, file.reason, file.place).into(), cx)
         .h(px(52.))
         .gap(px(14.))
-        .child(icons::file(words::color(&file.path, &colors), px(26.)))
+        .child(icons::file(words::color(&file.path, &colors), px(26.), cx))
         .child(
             div()
                 .flex_1()

@@ -72,7 +72,10 @@ fn open_window<'a>(
     cx.executor().allow_parking();
     cx.update(|cx| {
         gpui_component::init(cx);
-        theme::apply(backend_core::settings::Theme::Dark, cx);
+        theme::apply(
+            &backend_core::settings::Settings { theme: backend_core::settings::Theme::Dark, ..Default::default() },
+            cx,
+        );
         Backend::install(Engine::new(&folder.0.join("data")), cx);
     });
     let commands = Commands::default();
@@ -368,7 +371,10 @@ fn the_keyboard_goes_back_to_where_it_was(cx: &mut TestAppContext) {
     cx.executor().allow_parking();
     cx.update(|cx| {
         gpui_component::init(cx);
-        theme::apply(backend_core::settings::Theme::Light, cx);
+        theme::apply(
+            &backend_core::settings::Settings { theme: backend_core::settings::Theme::Light, ..Default::default() },
+            cx,
+        );
         Backend::install(Engine::new(&folder.0.join("data")), cx);
     });
     let (host, cx) = cx.add_window_view(|window, cx| {

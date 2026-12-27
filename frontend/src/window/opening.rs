@@ -3,7 +3,7 @@
 use backend_core::{
     logs::Job,
     navigation::{Place, Tabs},
-    settings::{Glass, Settings},
+    settings::{Blur, Settings},
 };
 use gpui::{
     AnyWindowHandle, App, AppContext, Bounds, Context, Global, Pixels, Point, Styled, WeakEntity, Window,
@@ -115,9 +115,11 @@ pub fn settings_changed(cx: &mut App) {
 
 /// What Windows draws behind our glass.
 fn material(settings: &Settings) -> WindowBackgroundAppearance {
-    match settings.glass {
-        Glass::Strong => WindowBackgroundAppearance::MicaAltBackdrop,
-        Glass::Off | Glass::Subtle => WindowBackgroundAppearance::MicaBackdrop,
+    match settings.blur {
+        // The colour of the frame covers it.
+        Blur::Off | Blur::High => WindowBackgroundAppearance::MicaBackdrop,
+        Blur::Medium => WindowBackgroundAppearance::MicaAltBackdrop,
+        Blur::Low => WindowBackgroundAppearance::Blurred,
     }
 }
 

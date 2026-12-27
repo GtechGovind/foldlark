@@ -85,7 +85,10 @@ impl<'a> Test<'a> {
         cx.update(|cx| {
             gpui_component::init(cx);
             cx.set_reduce_motion(true);
-            ui::theme::apply(backend_core::settings::Theme::Dark, cx);
+            ui::theme::apply(
+                &backend_core::settings::Settings { theme: backend_core::settings::Theme::Dark, ..Default::default() },
+                cx,
+            );
             Backend::install(Engine::new(&place.folder("data")), cx);
         });
         let mut view = None;

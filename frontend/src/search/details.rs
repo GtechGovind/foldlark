@@ -94,7 +94,7 @@ impl Palette {
                 _ => line("grid"),
             },
             Choice::File(found) if found.item.kind == ItemKind::Folder => icons::folder(size, cx).into_any_element(),
-            Choice::File(found) => icons::file(file_color(found.item.ending(), colors), size).into_any_element(),
+            Choice::File(found) => icons::file(file_color(found.item.ending(), colors), size, cx).into_any_element(),
         }
     }
 }

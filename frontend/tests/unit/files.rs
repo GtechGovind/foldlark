@@ -86,7 +86,10 @@ impl<'a> Test<'a> {
         };
         cx.update(|cx| {
             gpui_component::init(cx);
-            ui::theme::apply(backend_core::settings::Theme::Dark, cx);
+            ui::theme::apply(
+                &backend_core::settings::Settings { theme: backend_core::settings::Theme::Dark, ..Default::default() },
+                cx,
+            );
             Backend::install(Engine::new(&data.0), cx);
         });
         let (view, cx) = cx.add_window_view(|window, cx| FolderView::new(place, run, window, cx));

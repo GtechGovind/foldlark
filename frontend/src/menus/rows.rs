@@ -90,7 +90,7 @@ pub fn rows(items: &[ItemPath], place: &Place, now: &Situation, kind: Option<&Ki
             vec![action(ActionId::RestoreFromBin, "undo", "menus.restore")],
             vec![Row { danger: true, ..action(ActionId::DeleteForever, "trash", "menus.delete_forever") }],
         ],
-        (Place::Home, []) => Vec::new(),
+        (Place::Settings, _) | (Place::Home, []) => Vec::new(),
         (Place::Home, [first, ..]) => {
             // These items are not the selection of a folder, so each command names them.
             let open = Row {

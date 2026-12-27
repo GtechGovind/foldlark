@@ -121,7 +121,7 @@ impl MainWindow {
             .flex_none()
             .flex()
             .flex_col()
-            .bg(colors.sidebar)
+            .bg(colors.frame)
             .border_r_1()
             .border_color(colors.line)
             .child(places)

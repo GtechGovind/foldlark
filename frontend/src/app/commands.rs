@@ -35,6 +35,8 @@ pub enum Command {
     Unpin(ItemPath),
     /// The right-click menu for what is selected in the active pane.
     ShowMenu(Point<Pixels>),
+    /// Opens the settings file in a text editor.
+    EditSettingsFile,
     /// A short message at the bottom. The text is a key from `assets/languages`.
     Tell(&'static str),
 }

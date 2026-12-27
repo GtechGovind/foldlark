@@ -6,6 +6,7 @@ use crate::items::{ItemPath, SavedSelection};
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Place {
     Home,
+    Settings,
     RecycleBin,
     Folder(ItemPath),
 }
@@ -120,7 +121,7 @@ impl History {
 fn above(place: &Place) -> Option<Place> {
     match place {
         Place::Home => None,
-        Place::RecycleBin => Some(Place::Home),
+        Place::RecycleBin | Place::Settings => Some(Place::Home),
         Place::Folder(folder) => Some(folder.parent().map_or(Place::Home, |parent| Place::Folder(parent.to_owned()))),
     }
 }

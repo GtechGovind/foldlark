@@ -29,7 +29,7 @@ impl FolderView {
         self.scroll_to(0.);
         self.state = State::Loading { is_slow: false };
         cx.notify();
-        if self.place == Place::Home {
+        if matches!(self.place, Place::Home | Place::Settings) {
             self.reader = Task::ready(());
             return;
         }

@@ -188,7 +188,7 @@ fn side(
     let picture = match &asked.pictures[at] {
         Some(picture) => img(picture.clone()).size_full().object_fit(ObjectFit::Contain).into_any_element(),
         None if stamp.kind == ItemKind::Folder => icons::folder(px(56.), cx).into_any_element(),
-        None => icons::file(colors.document, px(56.)).into_any_element(),
+        None => icons::file(colors.document, px(56.), cx).into_any_element(),
     };
     let path = if at == 0 { &asked.conflict.from } else { &asked.conflict.to };
     let size = if stamp.kind == ItemKind::Folder { t("transfers.folder").into() } else { words::size(stamp.size) };

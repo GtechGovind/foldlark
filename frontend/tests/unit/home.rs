@@ -7,7 +7,7 @@ use std::{
     time::{Duration, Instant},
 };
 
-use backend_core::{home::When, navigation::Place, settings::Theme};
+use backend_core::{home::When, navigation::Place};
 use backend_engine::{
     Engine,
     home::{PinState, SuggestedApp},
@@ -57,7 +57,10 @@ fn home<'a>(
 ) -> (Entity<HomeView>, Commands, &'a mut VisualTestContext) {
     cx.update(|cx| {
         gpui_component::init(cx);
-        theme::apply(Theme::Dark, cx);
+        theme::apply(
+            &backend_core::settings::Settings { theme: backend_core::settings::Theme::Dark, ..Default::default() },
+            cx,
+        );
         Backend::install(Engine::new(&folder.0), cx);
     });
     // The engine answers from its own threads.

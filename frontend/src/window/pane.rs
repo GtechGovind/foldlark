@@ -14,6 +14,7 @@ use super::{MainWindow, words::place_name};
 use crate::{
     files::{FolderFacts, FolderView},
     home::HomeView,
+    settings::SettingsView,
     ui::{controls::icon_button, icons::icon, motion, text::t, theme::colors},
 };
 
@@ -23,7 +24,9 @@ pub struct Pane {
     pub focus: FocusHandle,
     pub folder: Option<Entity<FolderView>>,
     home: Option<Entity<HomeView>>,
-    is_home: bool,
+    settings: Option<Entity<SettingsView>>,
+    /// Which of the three is on screen.
+    place: Place,
     /// Looks whether the folder exists. Dropping it cancels the look.
     pub check: Option<Task<()>>,
     /// Counts the places shown, so that each one fades in once.
@@ -37,7 +40,8 @@ impl Pane {
             focus: cx.focus_handle(),
             folder: None,
             home: None,
-            is_home: true,
+            settings: None,
+            place: Place::Home,
             check: None,
             shown: 0,
             observed: None,
@@ -46,7 +50,7 @@ impl Pane {
 
     /// The folder on screen, `None` on Home.
     pub fn shown_folder(&self) -> Option<&Entity<FolderView>> {
-        self.folder.as_ref().filter(|_| !self.is_home)
+        self.folder.as_ref().filter(|_| !matches!(self.place, Place::Home | Place::Settings))
     }
 
     pub fn facts(&self, cx: &App) -> FolderFacts {
@@ -59,7 +63,7 @@ impl Pane {
     }
 
     pub fn refresh_home(&self, cx: &mut Context<MainWindow>) {
-        if let Some(home) = self.home.as_ref().filter(|_| self.is_home) {
+        if let Some(home) = self.home.as_ref().filter(|_| self.place == Place::Home) {
             home.update(cx, HomeView::refresh);
         }
     }
@@ -90,8 +94,10 @@ impl MainWindow {
         let pane = self.panes.entry(key).or_insert_with(|| Pane::new(cx));
         pane.check = None;
         pane.shown += 1;
-        pane.is_home = visit.place == Place::Home;
-        if pane.is_home {
+        pane.place = visit.place.clone();
+        if pane.place == Place::Settings {
+            pane.settings.get_or_insert_with(|| cx.new(|cx| SettingsView::new(run, window, cx)));
+        } else if pane.place == Place::Home {
             match &pane.home {
                 Some(home) => home.update(cx, HomeView::refresh),
                 None => pane.home = Some(cx.new(|cx| HomeView::new(run, window, cx))),
@@ -231,9 +237,12 @@ impl MainWindow {
             .child(motion::replace(
                 div().flex_1().min_h_0().map(|content| match pane.shown_folder() {
                     Some(folder) => content.child(folder.clone()),
+                    None if pane.place == Place::Settings => content.children(pane.settings.clone()),
                     None => content.children(pane.home.clone()),
                 }),
                 ("shown", pane.shown),
+                true,
+                cx,
             ));
         Some(element.into_any_element())
     }

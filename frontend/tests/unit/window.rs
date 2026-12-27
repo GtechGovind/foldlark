@@ -76,7 +76,10 @@ pub fn start(
     let place = place(&folder);
     cx.update(|cx| {
         gpui_component::init(cx);
-        theme::apply(backend_core::settings::Theme::Dark, cx);
+        theme::apply(
+            &backend_core::settings::Settings { theme: backend_core::settings::Theme::Dark, ..Default::default() },
+            cx,
+        );
         Backend::install(Engine::new(&folder.make("data")), cx);
         opening::open_tabs(Tabs::new(place), None, None, cx);
     });

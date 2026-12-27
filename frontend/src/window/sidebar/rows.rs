@@ -64,7 +64,7 @@ impl MainWindow {
             .child(if is_folder {
                 folder(px(17.), cx).into_any_element()
             } else {
-                file(colors.document, px(17.)).into_any_element()
+                file(colors.document, px(17.), cx).into_any_element()
             })
             .child(row_name(name.into()))
             .children(problem.map(note))

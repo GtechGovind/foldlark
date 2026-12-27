@@ -1,6 +1,7 @@
 //! Puts a folder's items in order: folders first, then by the chosen column.
 
 use super::{Item, ItemKind, names::push_sort_text};
+use serde::{Deserialize, Serialize};
 use std::{
     cmp::Ordering,
     collections::{HashMap, HashSet},
@@ -8,7 +9,8 @@ use std::{
 };
 
 /// The column a folder is sorted by.
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
 pub enum SortBy {
     #[default]
     Name,

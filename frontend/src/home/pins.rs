@@ -51,7 +51,7 @@ fn draw_pin(pin: &Rc<Pin>, place: usize, cx: &Context<HomeView>) -> impl IntoEle
         .gap(px(11.))
         .child(match kind {
             ItemKind::Folder => icons::folder(px(22.), cx).into_any_element(),
-            ItemKind::File => icons::file(words::color(&pin.path, &colors), px(22.)).into_any_element(),
+            ItemKind::File => icons::file(words::color(&pin.path, &colors), px(22.), cx).into_any_element(),
         })
         .child(div().flex_1().min_w_0().truncate().text_size(px(13.5)).child(name.clone()))
         .children(state.map(|state| div().flex_none().text_size(px(12.5)).text_color(colors.muted).child(state)))

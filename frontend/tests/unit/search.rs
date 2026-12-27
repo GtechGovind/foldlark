@@ -1,6 +1,6 @@
 use std::{cell::RefCell, fs, path::PathBuf, time::Duration};
 
-use backend_core::{actions::ActionId, settings::Theme};
+use backend_core::actions::ActionId;
 use backend_engine::{
     Engine, Running,
     search::{Answer, Pixels as IconPixels},
@@ -66,7 +66,10 @@ fn open<'a>(name: &str, cx: &'a mut TestAppContext) -> Test<'a> {
     cx.executor().allow_parking();
     cx.update(|cx| {
         gpui_component::init(cx);
-        theme::apply(Theme::Dark, cx);
+        theme::apply(
+            &backend_core::settings::Settings { theme: backend_core::settings::Theme::Dark, ..Default::default() },
+            cx,
+        );
         Backend::install(Engine::new(&folder.0.join("data")), cx);
     });
     let (sent, mut host) = (asked.clone(), None);

@@ -226,7 +226,7 @@ impl FolderView {
         match &self.place {
             Place::Folder(folder) => self.rows.items.get(item).map(|item| folder.join(&item.name)),
             Place::RecycleBin => self.rows.bin.get(item).map(|item| item.path.clone()),
-            Place::Home => None,
+            Place::Home | Place::Settings => None,
         }
     }
 

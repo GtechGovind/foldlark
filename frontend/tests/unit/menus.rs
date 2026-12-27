@@ -13,7 +13,7 @@ use std::{
     time::{Duration, Instant},
 };
 
-use backend_core::{actions::ActionId, settings::Theme};
+use backend_core::actions::ActionId;
 use backend_engine::{
     Engine, Running,
     shell::{App as OtherApp, Offer, Verb},
@@ -95,7 +95,10 @@ impl<'a> Test<'a> {
         cx.executor().allow_parking();
         cx.update(|cx| {
             gpui_component::init(cx);
-            theme::apply(Theme::Dark, cx);
+            theme::apply(
+                &backend_core::settings::Settings { theme: backend_core::settings::Theme::Dark, ..Default::default() },
+                cx,
+            );
             Backend::install(Engine::new(&folder.0), cx);
         });
         let (host, cx) = cx.add_window_view(|_, cx| Host { list: cx.focus_handle(), pressed: None });

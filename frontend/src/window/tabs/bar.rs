@@ -56,7 +56,7 @@ impl MainWindow {
             .items_end()
             .gap(px(4.))
             .pl(px(10.))
-            .bg(colors(cx).title_bar)
+            .bg(colors(cx).frame)
             .child(
                 div()
                     .id("tabs")

@@ -416,7 +416,7 @@ fn above(place: &Place, code: &str) -> Option<ItemPath> {
 fn read(place: &Place, cancel: &Cancel, on_batch: &mut dyn FnMut(Vec<Item>, Vec<InBin>)) -> Result<(), &'static str> {
     let stopped = || cancel.is_stopped();
     match place {
-        Place::Home => Ok(()),
+        Place::Home | Place::Settings => Ok(()),
         Place::Folder(folder) => list_folder(folder, &stopped, &mut |items| on_batch(items, Vec::new()))
             .map(drop)
             .map_err(|error| error.code()),

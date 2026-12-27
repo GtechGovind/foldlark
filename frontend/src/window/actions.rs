@@ -44,6 +44,7 @@ impl MainWindow {
             Command::Pin(item) => self.pin(&item, window, cx),
             Command::Unpin(item) => self.unpin(&item, window, cx),
             Command::ShowMenu(position) => self.show_menu(position, window, cx),
+            Command::EditSettingsFile => self.edit_settings(window, cx),
             Command::Tell(key) => self.tell(key, window, cx),
         }
     }
@@ -76,14 +77,7 @@ impl MainWindow {
         use ActionId::*;
         match id {
             ShowCommands => self.show_palette(window, cx),
-            OpenSettings => {
-                let this = cx.weak_entity();
-                let edit = move |window: &mut Window, cx: &mut gpui::App| {
-                    // The window may be closing.
-                    let _ = this.update(cx, |this, cx| this.edit_settings(window, cx));
-                };
-                settings::open(edit, window, cx);
-            }
+            OpenSettings => self.show_settings(window, cx),
             ShowHelp => settings::show_help(window, cx),
             ShowDetails => app::change_settings(|settings| settings.show_details = !settings.show_details, cx),
             NewWindow => super::opening::open_tabs(backend_core::navigation::Tabs::new(Place::Home), None, None, cx),
@@ -174,6 +168,15 @@ impl MainWindow {
 
     pub(super) fn work(&mut self, work: FileWork, window: &mut Window, cx: &mut Context<Self>) {
         self.transfers.update(cx, |transfers, cx| transfers.start(work, window, cx));
+    }
+
+    /// Settings has a tab of its own, and never more than one in a window.
+    fn show_settings(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        let open = self.tabs.all().iter().find(|tab| tab.panes.active().current().place == Place::Settings);
+        match open.map(|tab| tab.id()) {
+            Some(tab) => self.choose_tab(tab, window, cx),
+            None => self.open_tab(Place::Settings, window, cx),
+        }
     }
 
     fn toggle_preview(&mut self, window: &mut Window, cx: &mut Context<Self>) {

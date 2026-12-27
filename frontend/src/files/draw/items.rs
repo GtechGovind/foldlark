@@ -263,7 +263,7 @@ impl FolderView {
         let picture = match self.pictures.get(picture_name(&self.rows, position)) {
             Some(image) => img(image).size(px(size)).object_fit(gpui::ObjectFit::ScaleDown).into_any_element(),
             None if kind == Kind::Folder => icons::folder(px(size), cx).into_any_element(),
-            None => icons::file(kind.color(&colors(cx)), px(size)).into_any_element(),
+            None => icons::file(kind.color(&colors(cx)), px(size), cx).into_any_element(),
         };
         let cloud = item.cloud_only.then(|| {
             icons::icon("cloud", px((size / 3.).clamp(11., 24.)))
