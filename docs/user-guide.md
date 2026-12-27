@@ -94,13 +94,15 @@ gone, the nearest folder above it that still exists is offered.
 ### List and icons
 
 - **List** (Ctrl+1) has the columns Name, Changed, Type and Size. Click a column name to sort by it, and click again
-  to turn the order around. Drag the edge of a column name to change its width. With the keyboard, move to a column
+  to turn the order around. Shift+click another column name, or press Shift+Enter on it, to sort equal items by that
+  one too. Drag the edge of a column name to change its width. With the keyboard, move to a column
   name and press Shift+Left or Shift+Right.
 - **Icons** (Ctrl+2) shows tiles. Pictures show a small copy of themselves. Ctrl with the mouse wheel changes the
   size.
-- **Sort and group** in the head sorts by name, date, type or size, and can divide the folder by the date of the last
-  change: Today, Yesterday, Earlier this week, Last week, Earlier this month, then by month. Ctrl+G turns the groups
-  on and off.
+- **Only names** (Ctrl+3) shows many columns of names, which scroll sideways.
+- **Sort and group** in the head sorts by name, date, type or size, and can divide the folder by any of them: by the
+  last change (Today, Yesterday, Earlier this week, then by month), by type, by size, or by first letter. Ctrl+G turns
+  the groups by date on and off. A click on the title of a group folds it, and **Fold or unfold all** does it for all.
 - Ctrl+H shows or hides hidden files, Ctrl+Shift+H protected Windows files, and Ctrl+Shift+E the endings of file
   names.
 
@@ -518,7 +520,7 @@ be changed in this version.
 | Alt+Home | Home |
 | Alt+D, Ctrl+L, F4 | Type a folder path |
 | F5 | Refresh |
-| Ctrl+1, Ctrl+2 | Show as list, as icons |
+| Ctrl+1, Ctrl+2, Ctrl+3 | Show as list, as icons, only names |
 | Ctrl+F | Filter this folder |
 | Ctrl+G | Group by last change |
 | Alt+P | Show or hide details |

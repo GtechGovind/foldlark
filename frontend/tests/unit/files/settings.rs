@@ -33,22 +33,22 @@ fn an_open_folder_follows_the_settings(cx: &mut TestAppContext) {
         settings.show_endings = false;
         settings.sort_by = SortBy::Size;
         settings.sort_descending = true;
-        settings.group_by_date = true;
+        settings.group_by = Some(SortBy::Date);
         settings.row_height = 52;
         settings.folders_first = false;
         settings.one_click = true;
     });
     test.view.read_with(test.cx, |view, _| {
-        assert!(view.look.show.hidden && view.look.show.system && view.look.is_grouped);
+        assert!(view.look.show.hidden && view.look.show.system && view.look.group == Some(SortBy::Date));
         assert_eq!((view.look.order.by, view.look.order.descending), (SortBy::Size, true));
         assert!(!view.look.order.folders_first);
         assert_eq!((view.line_height(), view.chosen.endings, view.chosen.one_click), (52., false, true));
     });
     test.change(|settings| {
-        settings.open_as_icons = true;
+        settings.open_as = ViewAs::Icons;
         settings.icon_size = 128;
     });
-    assert_eq!(test.view.read_with(test.cx, |view, _| view.icons), Some(128.));
+    assert_eq!(test.view.read_with(test.cx, |view, _| view.icons()), Some(128.));
 }
 
 #[gpui::test]
@@ -65,11 +65,11 @@ fn what_is_changed_in_the_list_is_saved(cx: &mut TestAppContext) {
             now.sort_by == SortBy::Date
                 && now.sort_descending
                 && !now.show_endings
-                && now.open_as_icons
+                && now.open_as == ViewAs::Icons
                 && now.icon_size == 120
         })
     });
-    assert_eq!(test.view.read_with(test.cx, |view, _| view.icons), Some(120.));
+    assert_eq!(test.view.read_with(test.cx, |view, _| view.icons()), Some(120.));
     assert!(test.saved(|settings| settings.thumbnails));
 }
 

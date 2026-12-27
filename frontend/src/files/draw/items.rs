@@ -12,7 +12,7 @@ use gpui_component::tooltip::Tooltip;
 use crate::files::{
     FolderView,
     cut::{has_cut, is_cut},
-    sizes::{GAP, SIDE},
+    sizes::{GAP, ROW_ICON, SIDE},
     words::{changed, deleted, size_of, type_of},
 };
 use crate::ui::theme::{Colors, colors};
@@ -78,7 +78,7 @@ impl FolderView {
             .rounded(px(11.))
             .gap(px(GAP))
             .px(px(SIDE - FRAME))
-            .child(self.row_picture(position, frame, window, cx))
+            .child(self.row_picture(position, ROW_ICON, frame, window, cx))
             .child(
                 div()
                     .flex_1()
@@ -115,7 +115,7 @@ impl FolderView {
         cx: &mut Context<Self>,
     ) -> Stateful<Div> {
         let position = self.rows.visible[row];
-        let tile = self.tile(self.icons.unwrap_or(self.last_icons));
+        let tile = self.tile(self.icon_size);
         let name = self.shown_name(position);
         self.option(row, name.clone(), frame, cx)
             .w(px(tile.width))
@@ -149,12 +149,18 @@ impl FolderView {
         self.selection.is_selected(position) || self.is_renamed(position)
     }
 
-    fn name_weight(&self, position: usize) -> FontWeight {
+    pub(in crate::files) fn name_weight(&self, position: usize) -> FontWeight {
         FontWeight(if self.selection.is_selected(position) && !self.is_renamed(position) { 620. } else { 500. })
     }
 
     /// What a row and a tile share: selection, the keyboard's place and a name for screen readers.
-    fn option(&self, row: usize, name: SharedString, frame: &Frame, cx: &mut Context<Self>) -> Stateful<Div> {
+    pub(in crate::files) fn option(
+        &self,
+        row: usize,
+        name: SharedString,
+        frame: &Frame,
+        cx: &mut Context<Self>,
+    ) -> Stateful<Div> {
         let colors = frame.colors;
         let position = self.rows.visible[row];
         let has_keyboard = frame.focused == Some(row);
@@ -197,14 +203,14 @@ impl FolderView {
             .map(|item| if is_strong { item.bg(colors.selected) } else { item.hover(|item| item.bg(colors.raised)) })
     }
 
-    fn name(&self, position: usize, name: SharedString, cx: &mut Context<Self>) -> AnyElement {
+    pub(in crate::files) fn name(&self, position: usize, name: SharedString, cx: &mut Context<Self>) -> AnyElement {
         match self.rename_box(position, cx) {
             Some(renaming) => renaming,
             None => div().min_w_0().truncate().child(name).into_any_element(),
         }
     }
 
-    fn shown_name(&self, position: usize) -> SharedString {
+    pub(in crate::files) fn shown_name(&self, position: usize) -> SharedString {
         SharedString::new(self.rows.items[position].shown_name(self.chosen.endings))
     }
 }

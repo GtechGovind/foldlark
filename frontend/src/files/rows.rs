@@ -107,7 +107,7 @@ impl FolderView {
 
     /// Takes new rows and keeps the selection, the scroll and a rename on the same items.
     pub(super) fn show(&mut self, rows: Rows, window: &mut Window, cx: &mut Context<Self>) {
-        let top_row = self.rows_from((self.scrolled() / self.line_height()) as usize).start;
+        let top_row = self.rows_from(self.first_line(self.scrolled())).start;
         let top_line = self.line_of(top_row);
         let top = self.rows.visible.get(top_row).copied();
         let keyboard = self.selection.focused_row(&self.rows.visible);
@@ -134,8 +134,8 @@ impl FolderView {
             let new_row = top.and_then(place).and_then(|item| self.row_of(item));
             // At the very top, new items should come into view instead of pushing the list down.
             if let Some(new_row) = new_row.filter(|_| self.scrolled() > 0.) {
-                let moved = self.line_of(new_row) as f32 - top_line as f32;
-                self.scroll_to(self.scrolled() + moved * self.line_height());
+                let moved = self.start_of(self.line_of(new_row)) - self.start_of(top_line);
+                self.scroll_to(self.scrolled() + moved);
             }
         }
         self.selection.keep_visible(&self.rows.visible);

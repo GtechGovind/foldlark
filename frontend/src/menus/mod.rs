@@ -20,7 +20,12 @@ mod rows_tests;
 mod tests;
 mod work;
 
-use backend_core::{actions::Situation, items::ItemPath, items::SortOrder, navigation::Place};
+use backend_core::{
+    actions::Situation,
+    items::{ItemPath, SortBy, SortOrder},
+    navigation::Place,
+    settings::ViewAs,
+};
 use gpui::{App, Pixels, Point, Window};
 
 use crate::app::Run;
@@ -33,9 +38,10 @@ pub use work::{choose_app, copy_paths, problem, show_properties};
 /// How the folder is shown now, for the check marks.
 #[derive(Clone, Copy, Debug, Default)]
 pub struct Shown {
-    pub icons: bool,
+    pub view_as: ViewAs,
     pub order: SortOrder,
-    pub is_grouped: bool,
+    /// Divided by this column.
+    pub group: Option<SortBy>,
     /// Hidden files are shown.
     pub hidden: bool,
     /// The details panel is open.

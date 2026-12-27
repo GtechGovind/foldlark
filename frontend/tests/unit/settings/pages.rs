@@ -67,8 +67,8 @@ fn every_control_changes_the_field_it_names_and_no_other() {
     let other_names = [
         ("settings.folders", "accent_folders"),
         ("settings.sort", "sort_by sort_descending"),
-        ("settings.group", "group_by_date"),
-        ("settings.open_as", "open_as_icons"),
+        ("settings.group", "group_by"),
+        ("settings.open_as", "open_as"),
         ("settings.details", "show_details"),
         ("settings.free_space", "show_free_space"),
         ("settings.double_click_tab", "double_click_closes_tab"),

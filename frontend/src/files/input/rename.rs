@@ -201,7 +201,7 @@ impl FolderView {
                     .appearance(false)
                     .h(px(28.))
                     .px_0()
-                    .text_size(px(if self.icons.is_some() { self.tile_text() } else { self.text + 0.5 })),
+                    .text_size(px(if self.icons().is_some() { self.tile_text() } else { self.text + 0.5 })),
             )
             .children(problem);
         Some(boxed.into_any_element())

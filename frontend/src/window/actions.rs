@@ -246,9 +246,9 @@ impl MainWindow {
         let (hidden, details) =
             Backend::engine(cx).settings.read(|settings| (settings.show_hidden, settings.show_details));
         view.map_or_else(Default::default, |view| menus::Shown {
-            icons: view.icons,
+            view_as: view.view_as,
             order: view.order,
-            is_grouped: view.is_grouped,
+            group: view.group,
             hidden,
             details,
         })

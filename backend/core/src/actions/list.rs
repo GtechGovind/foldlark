@@ -90,6 +90,7 @@ actions! {
     // How the folder looks.
     ViewDetails       "action.view_details"        Window ctrl("1"), [];
     ViewIcons         "action.view_icons"          Window ctrl("2"), [];
+    ViewNames         "action.view_names"          Window ctrl("3"), [];
     LargerIcons       "action.larger_icons"        Window None, [];
     SmallerIcons      "action.smaller_icons"       Window None, [];
     SortByName        "action.sort_by_name"        Window None, [];
@@ -98,6 +99,10 @@ actions! {
     SortBySize        "action.sort_by_size"        Window None, [];
     FilterFolder      "action.filter_folder"       Window ctrl("f"), [];
     GroupByDate       "action.group_by_date"       Window ctrl("g"), [Folder];
+    GroupByType       "action.group_by_type"       Window None, [Folder];
+    GroupBySize       "action.group_by_size"       Window None, [Folder];
+    GroupByName       "action.group_by_name"       Window None, [Folder];
+    FoldGroups        "action.fold_groups"         Window None, [Folder];
     ShowDetails       "action.show_details"        Window alt("p"), [];
     ShowHidden        "action.show_hidden"         Window ctrl("h"), [];
     ShowSystem        "action.show_system"         Window ctrl_shift("h"), [];

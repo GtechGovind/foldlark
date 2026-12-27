@@ -6,7 +6,7 @@ use std::time::Duration;
 
 use gpui::{
     Animation, AnimationExt, AnyElement, App, Context, FontWeight, InteractiveElement, IntoElement, ParentElement,
-    Role, StatefulInteractiveElement, Styled, UniformList, div, prelude::FluentBuilder, px, relative,
+    Role, StatefulInteractiveElement, Styled, div, prelude::FluentBuilder, px, relative,
 };
 
 use crate::files::{
@@ -42,7 +42,7 @@ impl FolderView {
 
     /// Placeholders below the items that are here already.
     pub(in crate::files) fn waiting_rows(&self) -> usize {
-        match (self.waited(), self.icons) {
+        match (self.waited(), self.icons()) {
             (None, _) => 0,
             (Some(_), None) => NAMES.len(),
             (Some(_), Some(_)) => ICON_ROWS,
@@ -52,7 +52,7 @@ impl FolderView {
     pub(in crate::files) fn waiting_row(&self, at: usize, cx: &App) -> AnyElement {
         let color = colors(cx).line;
         let bar = |width: f32| div().w(px(width)).h(px(11.)).rounded(px(6.)).bg(color);
-        if let Some(icons) = self.icons {
+        if let Some(icons) = self.icons() {
             let tile = self.tile(icons);
             let (width, height) = tile.thumbnail;
             let tiles = (0..self.in_a_row()).map(|_| {
@@ -86,7 +86,7 @@ impl FolderView {
         };
         let row = div()
             .w_full()
-            .h(px(self.row))
+            .h(px(self.line_height()))
             .flex()
             .items_center()
             .gap(px(GAP))
@@ -123,9 +123,9 @@ impl FolderView {
     }
 
     /// The first rows after placeholders come up a little. Later ones and scrolled ones never move.
-    pub(in crate::files) fn first_rise(&self, rows: UniformList, cx: &App) -> AnyElement {
+    pub(in crate::files) fn first_rise(&self, rows: AnyElement, cx: &App) -> AnyElement {
         if !self.rises {
-            return rows.into_any_element();
+            return rows;
         }
         let rise = Animation::new(motion::time(RISE, cx)).with_easing(motion::slower_at_the_end);
         div()

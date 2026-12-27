@@ -128,12 +128,12 @@ fn icons_zoom_smoothly_and_keep_the_first_item_in_view(cx: &mut TestAppContext) 
         ..ScrollEvent::default()
     };
     test.cx.simulate_event(wheel(3.));
-    let (after, size) = test.view.read_with(test.cx, |view, _| (first(view), view.icons.unwrap()));
+    let (after, size) = test.view.read_with(test.cx, |view, _| (first(view), view.icons().unwrap()));
     assert!(before.abs_diff(after) < across && size > 96. && size < 120., "{before} {after} {size}");
     test.cx.simulate_event(wheel(300.));
-    assert_eq!(test.view.read_with(test.cx, |view, _| view.icons), Some(256.));
+    assert_eq!(test.view.read_with(test.cx, |view, _| view.icons()), Some(256.));
     test.cx.simulate_event(wheel(-300.));
-    assert_eq!(test.view.read_with(test.cx, |view, _| view.icons), Some(48.));
+    assert_eq!(test.view.read_with(test.cx, |view, _| view.icons()), Some(48.));
 }
 
 #[gpui::test]

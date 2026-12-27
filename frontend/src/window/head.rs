@@ -1,6 +1,6 @@
 //! The head of the open sheet: its name, what is in it, and what is done most, one click away.
 
-use backend_core::{actions::ActionId, navigation::Place};
+use backend_core::{actions::ActionId, navigation::Place, settings::ViewAs};
 use gpui::{
     AnyElement, ClickEvent, Context, InteractiveElement, IntoElement, ParentElement, Role, StatefulInteractiveElement,
     Styled, div, prelude::FluentBuilder, px,
@@ -75,8 +75,8 @@ impl MainWindow {
         } else {
             let selected = colors(cx).selected;
             let is_on = |action| match action {
-                ActionId::ViewDetails => !shown.icons,
-                ActionId::ViewIcons => shown.icons,
+                ActionId::ViewDetails => shown.view_as == ViewAs::Rows,
+                ActionId::ViewIcons => shown.view_as == ViewAs::Icons,
                 ActionId::SplitPanes => is_split,
                 _ => false,
             };

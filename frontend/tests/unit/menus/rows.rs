@@ -6,6 +6,7 @@ use backend_core::{
     actions::{ActionId, Situation},
     items::{SortBy, SortOrder},
     navigation::Place,
+    settings::ViewAs,
 };
 use backend_engine::shell::{App as OtherApp, Verb};
 
@@ -99,12 +100,14 @@ fn the_recycle_bin_and_home_have_no_rows_that_make_no_sense() {
 
 #[test]
 fn check_marks_show_how_the_folder_is_shown() {
-    let order = SortOrder { by: SortBy::Date, descending: true, folders_first: true };
-    let shown = Shown { icons: true, order, is_grouped: true, hidden: true, details: false };
+    let order = SortOrder { by: SortBy::Date, descending: true, ..SortOrder::default() };
+    let shown = Shown { view_as: ViewAs::Icons, order, group: Some(SortBy::Date), hidden: true, details: false };
     let checked = |menu: &Menu| -> Vec<_> {
         menu.all().filter(|row| row.checked == Some(true)).map(|row| row.label.trim_start_matches("menus.")).collect()
     };
-    assert_eq!(checked(&sort_menu(shown)), ["sort.date", "sort.newest_first", "group_by_date"]);
+    assert_eq!(checked(&sort_menu(shown)), ["sort.date", "sort.newest_first"]);
+    let group = sort_menu(shown).all().find_map(|row| row.sub.clone()).unwrap();
+    assert_eq!(checked(&group), ["sort.date"]);
     assert_eq!(checked(&view_menu(shown)), ["view.icons"]);
     let empty = menu(&[], &Place::Folder(r"C:\a".into()), &folder_with(0), shown, None);
     assert_eq!(checked(&empty), ["show_hidden"]);

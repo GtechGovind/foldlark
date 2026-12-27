@@ -120,7 +120,7 @@ impl FolderView {
 
     /// How large pictures have to be for this screen.
     fn pixels(&self, window: &Window) -> u32 {
-        let wanted = self.icons.map_or(ROW_ICON, |icons| self.tile(icons).thumbnail.0) * window.scale_factor();
+        let wanted = self.icons().map_or(ROW_ICON, |icons| self.tile(icons).thumbnail.0) * window.scale_factor();
         EDGES.into_iter().find(|&edge| edge >= wanted as u32).unwrap_or(512)
     }
 

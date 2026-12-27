@@ -4,11 +4,13 @@ mod file;
 #[cfg(test)]
 #[path = "../../tests/unit/settings.rs"]
 mod tests;
+mod views;
 
 use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value};
 
 pub use file::{SettingsError, SettingsFile};
+pub use views::ViewAs;
 
 use crate::items::SortBy;
 
@@ -25,10 +27,10 @@ pub struct Settings {
     pub sort_descending: bool,
     /// Folders come before files, in both directions.
     pub folders_first: bool,
-    /// Folders are divided into Today, Yesterday and so on.
-    pub group_by_date: bool,
-    /// Folders open as icons instead of rows.
-    pub open_as_icons: bool,
+    /// Folders are divided by this column, such as into Today, Yesterday and so on.
+    pub group_by: Option<SortBy>,
+    /// How folders open.
+    pub open_as: ViewAs,
     /// How large those icons are, in pixels.
     pub icon_size: u16,
     pub thumbnails: bool,
@@ -126,8 +128,8 @@ impl Default for Settings {
             sort_by: SortBy::default(),
             sort_descending: false,
             folders_first: true,
-            group_by_date: false,
-            open_as_icons: false,
+            group_by: None,
+            open_as: ViewAs::default(),
             icon_size: 96,
             thumbnails: true,
             show_details: true,

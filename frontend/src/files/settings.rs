@@ -4,8 +4,8 @@ use std::time::Duration;
 
 use backend_core::{
     actions::ActionId,
-    items::{Show, SortBy, SortOrder},
-    settings::{Settings, Typing},
+    items::{Column, Common, Show, SortBy, SortOrder},
+    settings::{Settings, Typing, ViewAs},
 };
 use backend_engine::files::Look;
 use gpui::Context;
@@ -45,9 +45,11 @@ pub fn look_of(settings: &Settings) -> Look {
         order: SortOrder {
             by: settings.sort_by,
             descending: settings.sort_descending,
+            then: None,
             folders_first: settings.folders_first,
         },
-        is_grouped: settings.group_by_date,
+        group: settings.group_by,
+        folded: Vec::new(),
         show: Show { hidden: settings.show_hidden, system: settings.show_protected },
         filter: String::new(),
     }
@@ -63,18 +65,13 @@ impl FolderView {
         let settings = Backend::engine(cx).settings.read(Settings::clone);
         let sizes = sizes(cx);
         // The file keeps whole pixels, and our own size comes back from it after zooming.
-        let is_ours = self.saver.is_some() || self.last_icons.round() == icons_of(&settings);
-        let icons = if is_ours { self.last_icons } else { icons_of(&settings) };
-        let as_icons = if settings.open_as_icons == self.seen.open_as_icons {
-            self.icons.is_some()
-        } else {
-            settings.open_as_icons
-        };
-        let now = (sizes.row, sizes.text, as_icons.then_some(icons));
-        if now != (self.row, self.text, self.icons) {
-            self.keep_first_row(|this| (this.row, this.text, this.icons) = now);
+        let is_ours = self.saver.is_some() || self.icon_size.round() == icons_of(&settings);
+        let icons = if is_ours { self.icon_size } else { icons_of(&settings) };
+        let view_as = if settings.open_as == self.seen.open_as { self.view_as } else { settings.open_as };
+        let now = (sizes.row, sizes.text, view_as, icons);
+        if now != (self.row, self.text, self.view_as, self.icon_size) {
+            self.keep_first_row(|this| (this.row, this.text, this.view_as, this.icon_size) = now);
         }
-        self.last_icons = icons;
         let chosen = Chosen::read(&settings);
         if chosen.thumbnails != self.chosen.thumbnails {
             self.pictures.clear(None, cx);
@@ -83,10 +80,11 @@ impl FolderView {
         let (old, mut look) = (look_of(&self.seen), look_of(&settings));
         look.filter.clone_from(&self.look.filter);
         if (look.order.by, look.order.descending) == (old.order.by, old.order.descending) {
-            (look.order.by, look.order.descending) = (self.look.order.by, self.look.order.descending);
+            look.order = SortOrder { folders_first: look.order.folders_first, ..self.look.order };
         }
-        if look.is_grouped == old.is_grouped {
-            look.is_grouped = self.look.is_grouped;
+        if look.group == old.group {
+            look.group = self.look.group;
+            look.folded.clone_from(&self.look.folded);
         }
         self.seen = settings;
         if look != self.look {
@@ -100,25 +98,69 @@ impl FolderView {
     pub(super) fn sort_by(&mut self, by: SortBy, cx: &mut Context<Self>) {
         let order = &mut self.look.order;
         order.descending = if order.by == by { !order.descending } else { matches!(by, SortBy::Date | SortBy::Size) };
-        order.by = by;
+        (order.by, order.then) = (by, None);
         let SortOrder { by, descending, .. } = *order;
         self.save(move |settings| (settings.sort_by, settings.sort_descending) = (by, descending), cx);
         self.look_again(cx);
     }
 
-    /// Shows or hides hidden files, system files or name endings, or divides the folder by date.
+    /// Decides between items that are equal in the first column. The first column itself only turns around.
+    pub(super) fn sort_then_by(&mut self, by: SortBy, cx: &mut Context<Self>) {
+        let order = &mut self.look.order;
+        if order.by == by {
+            order.descending = !order.descending;
+        } else {
+            let is_same = order.then.filter(|then| then.by == by);
+            let descending = is_same.map_or(matches!(by, SortBy::Date | SortBy::Size), |then| !then.descending);
+            order.then = Some(Column { by, descending });
+        }
+        self.look_again(cx);
+    }
+
+    /// Divides the folder by this column. The same one again ends it.
+    pub(super) fn group_by(&mut self, by: SortBy, cx: &mut Context<Self>) {
+        let group = (self.look.group != Some(by)).then_some(by);
+        self.look.group = group;
+        self.look.folded.clear();
+        self.save(move |settings| settings.group_by = group, cx);
+        self.look_again(cx);
+    }
+
+    /// Shows only the title of a group, or its items again.
+    pub(super) fn fold(&mut self, group: &Common, cx: &mut Context<Self>) {
+        let folded = &mut self.look.folded;
+        match folded.iter().position(|other| other == group) {
+            Some(at) => _ = folded.remove(at),
+            None => folded.push(group.clone()),
+        }
+        self.fold_changed(cx);
+    }
+
+    /// Folds every group, or unfolds them when all are folded.
+    pub(super) fn fold_all(&mut self, cx: &mut Context<Self>) {
+        let groups = &self.rows.groups;
+        let are_all = groups.iter().all(|group| group.is_folded);
+        self.look.folded = if are_all { Vec::new() } else { groups.iter().map(|group| group.common.clone()).collect() };
+        self.fold_changed(cx);
+    }
+
+    /// The order stays, so the list stays where it is too.
+    fn fold_changed(&mut self, cx: &mut Context<Self>) {
+        self.look_again(cx);
+        self.look_changed = false;
+    }
+
+    /// Shows or hides hidden files, system files or name endings.
     pub(super) fn toggle(&mut self, action: ActionId, cx: &mut Context<Self>) {
-        let Look { show, is_grouped, .. } = &mut self.look;
+        let show = &mut self.look.show;
         let value = match action {
             ActionId::ShowHidden => &mut show.hidden,
             ActionId::ShowSystem => &mut show.system,
-            ActionId::GroupByDate => is_grouped,
             _ => &mut self.chosen.endings,
         };
         *value = !*value;
         let value = *value;
         match action {
-            ActionId::GroupByDate => self.save(move |settings| settings.group_by_date = value, cx),
             ActionId::ShowHidden => change_settings(move |settings| settings.show_hidden = value, cx),
             ActionId::ShowSystem => change_settings(move |settings| settings.show_protected = value, cx),
             _ => change_settings(move |settings| settings.show_endings = value, cx),
@@ -136,20 +178,18 @@ impl FolderView {
         }
     }
 
-    pub(super) fn show_icons(&mut self, is_icons: bool, cx: &mut Context<Self>) {
-        let icons = is_icons.then_some(self.last_icons);
-        self.keep_first_row(|this| this.icons = icons);
+    pub(super) fn show_as(&mut self, view_as: ViewAs, cx: &mut Context<Self>) {
+        self.keep_first_row(|this| this.view_as = view_as);
         self.pictures.rows_changed();
-        self.save(move |settings| settings.open_as_icons = is_icons, cx);
+        self.save(move |settings| settings.open_as = view_as, cx);
         cx.notify();
     }
 
     /// Makes the icons larger or smaller.
     pub(super) fn zoom(&mut self, by: f32, cx: &mut Context<Self>) {
-        let Some(icons) = self.icons else { return };
+        let Some(icons) = self.icons() else { return };
         let icons = (icons * by).clamp(ICONS[0], ICONS[2]);
-        self.last_icons = icons;
-        self.keep_first_row(|this| this.icons = Some(icons));
+        self.keep_first_row(|this| this.icon_size = icons);
         self.saver = Some(cx.spawn(async move |this, cx| {
             cx.background_executor().timer(RESTED).await;
             // Closing the pane drops this task, so the view is still here.

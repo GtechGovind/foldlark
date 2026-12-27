@@ -26,6 +26,9 @@ mod tests_groups;
 #[path = "../../tests/unit/files/loading.rs"]
 mod tests_loading;
 #[cfg(test)]
+#[path = "../../tests/unit/files/names.rs"]
+mod tests_names;
+#[cfg(test)]
 #[path = "../../tests/unit/files/select.rs"]
 mod tests_select;
 #[cfg(test)]
@@ -46,7 +49,7 @@ pub use facts::{FolderFacts, ShownAs};
 use backend_core::{
     items::{ItemKind, ItemPath, Jump, SavedSelection, Selection},
     navigation::{Place, Visit},
-    settings::Settings,
+    settings::{Settings, ViewAs},
 };
 use backend_engine::files::{Look, OpenFolder, Rows};
 use gpui::{
@@ -102,11 +105,12 @@ pub struct FolderView {
     awaited: Option<(String, bool)>,
 
     scroll: UniformListScrollHandle,
-    /// How wide the list was drawn. Icons need it to know how many fit.
+    /// How large the list was drawn. Icons and columns of names need it to know how many fit.
     width: f32,
-    /// The size of the icons, or `None` for rows.
-    icons: Option<f32>,
-    last_icons: f32,
+    height: f32,
+    view_as: ViewAs,
+    /// How large the icons are, also while there are none.
+    icon_size: f32,
     /// How high a row and how large its text is.
     row: f32,
     text: f32,
@@ -131,7 +135,7 @@ impl FolderView {
     pub fn new(place: Place, run: Run, window: &mut Window, cx: &mut Context<Self>) -> Self {
         let engine = Backend::engine(cx);
         let settings = engine.settings.read(Settings::clone);
-        let (sizes, icons) = (sizes(cx), settings::icons_of(&settings));
+        let sizes = sizes(cx);
         let mut view = Self {
             place,
             run,
@@ -158,8 +162,9 @@ impl FolderView {
             scroll: UniformListScrollHandle::new(),
             // A guess until the first frame.
             width: 800.,
-            icons: settings.open_as_icons.then_some(icons),
-            last_icons: icons,
+            height: 600.,
+            view_as: settings.open_as,
+            icon_size: settings::icons_of(&settings),
             row: sizes.row,
             text: sizes.text,
             chosen: Chosen::read(&settings),

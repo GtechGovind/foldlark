@@ -47,6 +47,8 @@ pub const TERMINAL_OPEN: &str = "terminal.open";
 pub const THEME_CHANGE: &str = "theme.change";
 pub const THUMBS_LOAD: &str = "thumbs.load";
 pub const UNDO_RUN: &str = "undo.run";
+/// Another order or other groups.
+pub const VIEW_ARRANGE: &str = "view.arrange";
 
 // Single moments.
 pub const OPERATION_CONFLICT_ANSWERED: &str = "operation.conflict.answered";

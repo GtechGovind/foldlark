@@ -6,6 +6,7 @@ use backend_core::{
     actions::{ActionId, Situation},
     items::{ItemPath, SortBy},
     navigation::Place,
+    settings::ViewAs,
 };
 use gpui::{App, Window};
 
@@ -51,15 +52,34 @@ pub fn sort_menu(shown: Shown) -> Menu {
             by(SortBy::Size, ActionId::SortBySize, "ruler", "menus.sort.size"),
         ],
         vec![direction(!shown.order.descending, "up", up), direction(shown.order.descending, "down", down)],
-        vec![act(ActionId::GroupByDate, "calendar", "menus.group_by_date").checked(shown.is_grouped)],
+        vec![Row::sub("shelf", "menus.group", group_menu(shown))],
+    ])
+}
+
+/// Choosing the one that is on again ends it.
+fn group_menu(shown: Shown) -> Menu {
+    let by = |by, id, icon, label| act(id, icon, label).checked(shown.group == Some(by));
+    let fold = Row {
+        blocked: shown.group.is_none().then_some(""),
+        ..act(ActionId::FoldGroups, "chevron-down", "menus.fold_groups")
+    };
+    Menu::new(vec![
+        vec![
+            by(SortBy::Date, ActionId::GroupByDate, "calendar", "menus.sort.date"),
+            by(SortBy::Type, ActionId::GroupByType, "shapes", "menus.sort.type"),
+            by(SortBy::Size, ActionId::GroupBySize, "ruler", "menus.sort.size"),
+            by(SortBy::Name, ActionId::GroupByName, "sort-name", "menus.sort.name"),
+        ],
+        vec![fold],
     ])
 }
 
 pub fn view_menu(shown: Shown) -> Menu {
     Menu::new(vec![
         vec![
-            act(ActionId::ViewDetails, "list", "menus.view.list").checked(!shown.icons),
-            act(ActionId::ViewIcons, "grid", "menus.view.icons").checked(shown.icons),
+            act(ActionId::ViewDetails, "list", "menus.view.list").checked(shown.view_as == ViewAs::Rows),
+            act(ActionId::ViewNames, "columns", "menus.view.names").checked(shown.view_as == ViewAs::Names),
+            act(ActionId::ViewIcons, "grid", "menus.view.icons").checked(shown.view_as == ViewAs::Icons),
         ],
         vec![
             act(ActionId::LargerIcons, "zoom-in", "menus.view.larger"),

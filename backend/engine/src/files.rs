@@ -18,8 +18,8 @@ use std::{
 
 use backend_core::{
     items::{
-        Filter, Filtered, Group, Item, ItemPath, Show, SortBy, SortOrder, Today, group_items, groups, remove_items,
-        sort_items,
+        Common, Filter, Filtered, Group, Item, ItemPath, Show, SortBy, SortOrder, Today, fold, group_items, groups,
+        remove_items, sort_items,
     },
     logs::{Job, events},
     navigation::{Place, nearest_folder},
@@ -48,8 +48,10 @@ pub struct Files;
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct Look {
     pub order: SortOrder,
-    /// Divided by when things were last changed.
-    pub is_grouped: bool,
+    /// Divided by this column.
+    pub group: Option<SortBy>,
+    /// The groups that show only their title.
+    pub folded: Vec<Common>,
     pub show: Show,
     /// What the user typed in the filter bar.
     pub filter: String,
@@ -124,6 +126,7 @@ impl Files {
                 look: Look::default(),
                 rows: Rows::default(),
                 sorted: Vec::new(),
+                ranks: Vec::new(),
                 filter: Filter::default(),
                 waiting: VecDeque::new(),
                 cost,
@@ -198,6 +201,8 @@ struct Folder<'a> {
     /// What was sent last, without `places`.
     rows: Rows,
     sorted: Vec<usize>,
+    /// The group of each item. Empty when the folder is not divided.
+    ranks: Vec<i64>,
     /// The last text that could be used.
     filter: Filter,
     /// Changes that came while the folder was being read.
@@ -248,9 +253,10 @@ impl Folder<'_> {
         Ok(())
     }
 
-    /// Waits for the next message. Groups are also made again when a new day starts.
+    /// Waits for the next message. Groups of dates are also made again when a new day starts.
     fn next_message(&self) -> Option<Message> {
-        if !self.look.is_grouped {
+        // Only the groups of dates change by themselves.
+        if self.look.group != Some(SortBy::Date) {
             return self.messages.recv().ok();
         }
         let since_midnight = SystemTime::now().duration_since(start_of_today()).unwrap_or_default();
@@ -341,7 +347,7 @@ impl Folder<'_> {
         }
         let mut gone = Vec::new();
         // A file that only grows stays where it is when names give the order.
-        let mut is_order_same = self.look.order.by == SortBy::Name && !self.look.is_grouped;
+        let mut is_order_same = self.look.order.by == SortBy::Name && self.look.group.is_none();
         for change in changes {
             is_order_same &= matches!(
                 &change,
@@ -392,10 +398,12 @@ impl Folder<'_> {
             Ok(filter) => (self.filter, self.rows.is_filter_bad) = (filter, false),
             Err(_) => self.rows.is_filter_bad = true,
         }
-        let is_order_new = (look.order, look.is_grouped) != (self.look.order, self.look.is_grouped);
+        let is_order_new = (look.order, look.group) != (self.look.order, self.look.group);
         self.look = look;
-        if is_order_new {
+        if is_order_new && !self.rows.items.is_empty() {
+            let job = Job::start(events::VIEW_ARRANGE);
             self.sort();
+            job.done(Some(self.sorted.len() as u64));
         }
     }
 
@@ -403,9 +411,10 @@ impl Folder<'_> {
         let cancel = self.cancel;
         if let Some(sorted) = sort_items(&self.rows.items, self.look.order, &|| cancel.is_stopped()) {
             self.sorted = sorted;
-            if self.look.is_grouped {
-                group_items(&self.rows.items, &mut self.sorted, self.look.order, today());
-            }
+            self.ranks = match self.look.group {
+                Some(by) => group_items(&self.rows.items, &mut self.sorted, by, self.look.order, today()),
+                None => Vec::new(),
+            };
         }
     }
 
@@ -417,9 +426,12 @@ impl Folder<'_> {
         }
         let filtered = self.filter.apply(&self.rows.items, &self.sorted, self.look.show, &|| cancel.is_stopped());
         let Some(filtered) = filtered else { return };
-        let groups =
-            if self.look.is_grouped { groups(&self.rows.items, &filtered.visible, today()) } else { Vec::new() };
-        let Filtered { visible, filtered_out } = filtered;
+        let Filtered { mut visible, filtered_out } = filtered;
+        let mut groups = match self.look.group {
+            Some(by) => groups(&self.rows.items, &visible, by, &self.ranks, today()),
+            None => Vec::new(),
+        };
+        fold(&mut groups, &mut visible, &self.look.folded);
         let rows = Rows { visible, groups, filtered_out, places, ..self.rows.clone() };
         self.events.send(FolderEvent::Rows(rows));
     }

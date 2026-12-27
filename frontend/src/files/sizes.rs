@@ -1,5 +1,7 @@
 //! How large everything in the list is, in pixels.
 
+use backend_core::settings::ViewAs;
+
 use super::FolderView;
 
 /// Between the sheet and the rows.
@@ -10,6 +12,13 @@ pub const SIDE: f32 = 14.;
 pub const GAP: f32 = 14.;
 /// The icon in a row.
 pub const ROW_ICON: f32 = 30.;
+/// The icon beside a name when only names are shown.
+pub const SMALL_ICON: f32 = 20.;
+/// How high a line with only a name is, in parts of a row.
+const NAMES_LINE: f32 = 0.75;
+/// One column of names, and the room between two.
+pub const NAMES_WIDTH: f32 = 236.;
+pub const NAMES_GAP: f32 = 8.;
 /// Between two icons in the icon view.
 pub const BETWEEN: f32 = 6.;
 /// The title of a group above icons. Lines are made to come close to it.
@@ -32,6 +41,21 @@ pub struct Tile {
 }
 
 impl FolderView {
+    /// The size of the icons, or `None` for lines.
+    pub(super) fn icons(&self) -> Option<f32> {
+        (self.view_as == ViewAs::Icons).then_some(self.icon_size)
+    }
+
+    /// Columns of names go on to the right, not down.
+    pub(super) fn is_sideways(&self) -> bool {
+        self.view_as == ViewAs::Names
+    }
+
+    /// The lines in one column. All of them, unless there are more columns to the right.
+    pub(super) fn lines_down(&self) -> usize {
+        if self.is_sideways() { ((self.height / self.line_height()) as usize).max(1) } else { usize::MAX }
+    }
+
     /// The tile for icons of this size, 150 wide at the usual one.
     pub(super) fn tile(&self, icons: f32) -> Tile {
         let thumbnail = ((icons * 4. / 3.).round(), (icons * 11. / 12.).round());
@@ -57,33 +81,37 @@ impl FolderView {
 
     /// Between the pane and the first item on a line.
     pub(super) fn left(&self) -> f32 {
-        self.edge() + if self.icons.is_some() { 4. } else { 0. }
+        self.edge() + if self.icons().is_some() { 4. } else { 0. }
     }
 
     /// Above the first line. A title brings its own room.
     pub(super) fn top(&self) -> f32 {
-        if self.icons.is_some() && self.rows.groups.is_empty() { 8. } else { 0. }
+        if self.icons().is_some() && self.rows.groups.is_empty() { 8. } else { 0. }
     }
 
     pub(super) fn in_a_row(&self) -> usize {
-        let Some(icons) = self.icons else { return 1 };
+        let Some(icons) = self.icons() else { return 1 };
         let room = self.width - 2. * self.left() + BETWEEN;
         ((room / (self.tile(icons).width + BETWEEN)) as usize).max(1)
     }
 
     /// From one tile to the next.
     pub(super) fn tile_step(&self) -> f32 {
-        self.icons.map_or(self.width, |icons| self.tile(icons).width + BETWEEN)
+        self.icons().map_or(self.width, |icons| self.tile(icons).width + BETWEEN)
     }
 
     /// From one row to the next, or from one row of icons to the next.
     pub(super) fn row_step(&self) -> f32 {
-        self.icons.map_or(self.row, |icons| self.tile(icons).height + BETWEEN)
+        match self.view_as {
+            ViewAs::Rows => self.row,
+            ViewAs::Names => (self.row * NAMES_LINE).round(),
+            ViewAs::Icons => self.tile(self.icon_size).height + BETWEEN,
+        }
     }
 
     /// Lines that one row of icons takes. Only titles need lines lower than that.
     pub(super) fn lines_in_row(&self) -> usize {
-        if self.icons.is_none() || self.rows.groups.is_empty() {
+        if self.icons().is_none() || self.rows.groups.is_empty() {
             return 1;
         }
         ((self.row_step() / TITLE).round() as usize).max(1)
