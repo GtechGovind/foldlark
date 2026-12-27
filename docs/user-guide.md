@@ -95,14 +95,16 @@ gone, the nearest folder above it that still exists is offered.
 
 - **List** (Ctrl+1) has the columns Name, Changed, Type and Size. Click a column name to sort by it, and click again
   to turn the order around. Shift+click another column name, or press Shift+Enter on it, to sort equal items by that
-  one too. Drag the edge of a column name to change its width. With the keyboard, move to a column
-  name and press Shift+Left or Shift+Right.
+  one too. Drag the edge of a column name to change its width, or double-click the edge to fit the longest text. With
+  the keyboard, move to a column name and press Shift+Left or Shift+Right.
 - **Icons** (Ctrl+2) shows tiles. Pictures show a small copy of themselves. Ctrl with the mouse wheel changes the
-  size.
+  size. A long name takes up to three lines.
 - **Only names** (Ctrl+3) shows many columns of names, which scroll sideways.
 - **Sort and group** in the head sorts by name, date, type or size, and can divide the folder by any of them: by the
   last change (Today, Yesterday, Earlier this week, then by month), by type, by size, or by first letter. Ctrl+G turns
-  the groups by date on and off. A click on the title of a group folds it, and **Fold or unfold all** does it for all.
+  the groups by date on and off. **Folders first** can be turned off, so that files and folders are sorted together. A
+  click on the title of a group folds it, and **Fold or unfold all** does it for all.
+- A name that is too long loses its middle, never its ending. The pointer shows it whole.
 - Ctrl+H shows or hides hidden files, Ctrl+Shift+H protected Windows files, and Ctrl+Shift+E the endings of file
   names.
 

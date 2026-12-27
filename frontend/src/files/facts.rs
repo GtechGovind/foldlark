@@ -48,6 +48,11 @@ impl FolderView {
         rows.into_iter().filter_map(of).collect()
     }
 
+    /// The titles say already on which day something was changed.
+    pub(super) fn has_day_titles(&self) -> bool {
+        self.look.group == Some(SortBy::Date) && !self.rows.groups.is_empty()
+    }
+
     /// Items of groups that show only their title.
     fn folded_away(&self) -> usize {
         self.rows.groups.iter().filter(|group| group.is_folded).map(|group: &Group| group.items).sum()

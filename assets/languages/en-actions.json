@@ -68,6 +68,8 @@
   "action.group_by_size": "Group by size",
   "action.group_by_name": "Group by first letter",
   "action.fold_groups": "Fold or unfold all groups",
+  "action.folders_first": "Folders before files, on or off",
+  "action.fit_columns": "Fit the columns to their longest text",
   "action.show_details": "Show or hide details",
   "action.open_terminal": "Open terminal here",
   "action.open_terminal_as_admin": "Open terminal here as administrator",

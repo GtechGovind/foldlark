@@ -124,7 +124,9 @@ impl FolderView {
             self.state = State::Loading { waited: None };
             self.wait(cx);
         }
+        let top_start = self.start_of(top_line);
         self.replace_rows(rows, cx);
+        self.measure_names(cx);
         if self.place == Place::RecycleBin {
             self.bin_size = self.rows.items.iter().map(|item| item.size).sum();
         }
@@ -138,7 +140,7 @@ impl FolderView {
             let new_row = top.and_then(place).and_then(|item| self.row_of(item));
             // At the very top, new items should come into view instead of pushing the list down.
             if let Some(new_row) = new_row.filter(|_| self.scrolled() > 0.) {
-                let moved = self.start_of(self.line_of(new_row)) - self.start_of(top_line);
+                let moved = self.start_of(self.line_of(new_row)) - top_start;
                 self.scroll_to(self.scrolled() + moved);
             }
         }

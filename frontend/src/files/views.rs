@@ -49,6 +49,7 @@ impl FolderView {
         self.keep_first_row(|this| {
             (this.view_as, this.icon_size) = (view.view_as, clamp_icons(view.icon_size));
             this.columns = view.columns.map_or_else(Columns::default, Columns::from_saved);
+            this.measure_names(cx);
         });
         self.pictures.rows_changed();
         if self.origin.has_asked

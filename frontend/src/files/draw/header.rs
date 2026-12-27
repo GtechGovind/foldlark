@@ -172,7 +172,12 @@ impl FolderView {
                             cx.stop_propagation();
                         }),
                     )
-                    .on_click(|_, _, cx| cx.stop_propagation())
+                    .on_click(cx.listener(move |this, event: &ClickEvent, _, cx| {
+                        if event.click_count() == 2 {
+                            this.fit_column(by, cx);
+                        }
+                        cx.stop_propagation();
+                    }))
             }))
     }
 

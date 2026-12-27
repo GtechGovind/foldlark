@@ -33,6 +33,8 @@ impl FolderView {
             ActionId::GroupByType => self.group_by(SortBy::Type, cx),
             ActionId::GroupBySize => self.group_by(SortBy::Size, cx),
             ActionId::GroupByName => self.group_by(SortBy::Name, cx),
+            ActionId::FoldersFirst => self.toggle_folders_first(cx),
+            ActionId::FitColumns => self.fit_all_columns(cx),
             ActionId::FoldGroups => self.fold_all(cx),
             ActionId::ShowHidden | ActionId::ShowSystem | ActionId::ShowEndings => self.toggle(action, cx),
             ActionId::Refresh => self.refresh(window, cx),

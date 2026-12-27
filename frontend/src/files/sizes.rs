@@ -19,6 +19,8 @@ const NAMES_LINE: f32 = 0.75;
 /// One column of names, and the room between two.
 pub const NAMES_WIDTH: f32 = 236.;
 pub const NAMES_GAP: f32 = 8.;
+/// Inside a tile, left and right of the name.
+pub const TILE_SIDE: f32 = 10.;
 /// Between two icons in the icon view.
 pub const BETWEEN: f32 = 6.;
 /// The title of a group above icons. Lines are made to come close to it.
@@ -63,11 +65,25 @@ impl FolderView {
         Tile {
             width: (thumbnail.0 + 22.).max(96.),
             // Above the picture, between it and the name, and below.
-            height: 12. + picture + 9. + (self.tile_text() * TEXT_LINE).round() + 10.,
+            height: 12. + picture + 9. + (self.tile_text() * TEXT_LINE * self.name_lines as f32).round() + 10.,
             picture,
             icon: (icons * 5. / 6.).round(),
             thumbnail,
         }
+    }
+
+    /// How large the names are in the view of now.
+    pub(super) fn name_text(&self) -> f32 {
+        match self.view_as {
+            ViewAs::Rows => self.text + 0.5,
+            ViewAs::Names => self.text,
+            ViewAs::Icons => self.tile_text(),
+        }
+    }
+
+    /// The room for a name below an icon.
+    pub(super) fn tile_name_width(&self) -> f32 {
+        self.tile(self.icon_size).width - 2. * TILE_SIDE
     }
 
     pub(super) fn tile_text(&self) -> f32 {

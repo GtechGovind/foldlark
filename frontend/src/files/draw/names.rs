@@ -13,6 +13,8 @@ use crate::files::{
 
 /// Between the icon and the name.
 const ICON_GAP: f32 = 9.;
+/// What is left for the name. The frame around the item is on both sides.
+const NAME_ROOM: f32 = NAMES_WIDTH - SIDE - 4. - SMALL_ICON - ICON_GAP;
 
 impl FolderView {
     /// The columns that can be seen, inside a space as wide as all of them.
@@ -65,9 +67,9 @@ impl FolderView {
                 div()
                     .flex_1()
                     .min_w_0()
-                    .text_size(px(self.text))
+                    .text_size(px(self.name_text()))
                     .font_weight(self.name_weight(position))
-                    .child(self.name(position, name, cx)),
+                    .child(self.name(position, name, NAME_ROOM, frame, cx)),
             )
     }
 

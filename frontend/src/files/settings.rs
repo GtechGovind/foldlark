@@ -71,7 +71,10 @@ impl FolderView {
         let view_as = if !is_usual || settings.open_as == self.seen.open_as { self.view_as } else { settings.open_as };
         let now = (sizes.row, sizes.text, view_as, icons);
         if now != (self.row, self.text, self.view_as, self.icon_size) {
-            self.keep_first_row(|this| (this.row, this.text, this.view_as, this.icon_size) = now);
+            self.keep_first_row(|this| {
+                (this.row, this.text, this.view_as, this.icon_size) = now;
+                this.measure_names(cx);
+            });
         }
         let chosen = Chosen::read(&settings);
         if chosen.thumbnails != self.chosen.thumbnails {
@@ -164,6 +167,14 @@ impl FolderView {
         self.look_changed = false;
     }
 
+    /// With folders first, or all sorted together.
+    pub(super) fn toggle_folders_first(&mut self, cx: &mut Context<Self>) {
+        let is_on = !self.look.order.folders_first;
+        self.look.order.folders_first = is_on;
+        self.view_changed(move |settings| settings.folders_first = is_on, cx);
+        self.look_again(cx);
+    }
+
     /// Shows or hides hidden files, system files or name endings.
     pub(super) fn toggle(&mut self, action: ActionId, cx: &mut Context<Self>) {
         let show = &mut self.look.show;
@@ -186,7 +197,10 @@ impl FolderView {
     }
 
     pub(super) fn show_as(&mut self, view_as: ViewAs, cx: &mut Context<Self>) {
-        self.keep_first_row(|this| this.view_as = view_as);
+        self.keep_first_row(|this| {
+            this.view_as = view_as;
+            this.measure_names(cx);
+        });
         self.pictures.rows_changed();
         self.view_changed(move |settings| settings.open_as = view_as, cx);
         cx.notify();
@@ -196,7 +210,10 @@ impl FolderView {
     pub(super) fn zoom(&mut self, by: f32, cx: &mut Context<Self>) {
         let Some(icons) = self.icons() else { return };
         let icons = (icons * by).clamp(ICONS[0], ICONS[2]);
-        self.keep_first_row(|this| this.icon_size = icons);
+        self.keep_first_row(|this| {
+            this.icon_size = icons;
+            this.measure_names(cx);
+        });
         self.view_changes(cx);
     }
 }

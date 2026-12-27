@@ -118,6 +118,8 @@ pub struct FolderView {
     /// How high a row and how large its text is.
     row: f32,
     text: f32,
+    /// How many lines each name has room for. More than one only below icons.
+    name_lines: usize,
     chosen: Chosen,
     /// The settings when this view last looked at them. Only what changed since then is taken over.
     seen: Settings,
@@ -126,6 +128,8 @@ pub struct FolderView {
     /// Saves the size of the icons and the columns when they have come to rest.
     saver: Option<Task<()>>,
     columns: Columns,
+    /// Finds how wide the columns have to be.
+    fitter: Task<()>,
     clock_offset: i64,
 
     pictures: Pictures,
@@ -173,11 +177,13 @@ impl FolderView {
             icon_size: settings::icons_of(&settings),
             row: sizes.row,
             text: sizes.text,
+            name_lines: 1,
             chosen: Chosen::read(&settings),
             seen: settings,
             is_split: false,
             saver: None,
             columns: Columns::default(),
+            fitter: Task::ready(()),
             clock_offset: engine.files.clock_offset(),
             pictures: Pictures::default(),
             filter: None,

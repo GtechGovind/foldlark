@@ -12,7 +12,8 @@ use gpui_component::tooltip::Tooltip;
 use crate::files::{
     FolderView,
     cut::{has_cut, is_cut},
-    sizes::{GAP, ROW_ICON, SIDE},
+    draw::fit::{Measure, fitted},
+    sizes::{GAP, ROW_ICON, SIDE, TILE_SIDE},
     words::{changed, deleted, size_of, type_of},
 };
 use crate::ui::theme::{Colors, colors};
@@ -30,6 +31,7 @@ pub struct Frame {
     is_keyboard_used: bool,
     /// Whether any files were cut, here or elsewhere.
     has_cut: bool,
+    measure: Measure,
 }
 
 impl Frame {
@@ -42,6 +44,7 @@ impl Frame {
             focused: focused.map(|row| rows.start + row),
             is_keyboard_used: window.last_input_was_keyboard(),
             has_cut: has_cut(cx),
+            measure: Measure::new(view.name_text(), cx),
         }
     }
 }
@@ -64,7 +67,7 @@ impl FolderView {
             cell(width).child(if in_bin {
                 deleted(item.modified, frame.now, self.clock_offset)
             } else {
-                changed(item.modified, frame.now, self.clock_offset, !self.rows.groups.is_empty())
+                changed(item.modified, frame.now, self.clock_offset, self.has_day_titles())
             })
         };
         let kind = |width| match self.rows.bin.get(position) {
@@ -83,9 +86,9 @@ impl FolderView {
                 div()
                     .flex_1()
                     .min_w_0()
-                    .text_size(px(self.text + 0.5))
+                    .text_size(px(self.name_text()))
                     .font_weight(self.name_weight(position))
-                    .child(self.name(position, name, cx)),
+                    .child(self.name(position, name, self.name_width() - ROW_ICON - GAP, frame, cx)),
             )
             .children(self.column_width(SortBy::Type).map(kind))
             .children(self.column_width(SortBy::Date).map(date))
@@ -124,7 +127,7 @@ impl FolderView {
             .flex_col()
             .rounded(px(14.))
             .pt(px(12. - FRAME))
-            .px(px(10. - FRAME))
+            .px(px(TILE_SIDE - FRAME))
             .gap(px(9.))
             .child(
                 div()
@@ -140,7 +143,7 @@ impl FolderView {
                     .text_center()
                     .text_size(px(self.tile_text()))
                     .font_weight(self.name_weight(position))
-                    .child(self.name(position, name, cx)),
+                    .child(self.name(position, name, self.tile_name_width(), frame, cx)),
             )
     }
 
@@ -203,11 +206,31 @@ impl FolderView {
             .map(|item| if is_strong { item.bg(colors.selected) } else { item.hover(|item| item.bg(colors.raised)) })
     }
 
-    pub(in crate::files) fn name(&self, position: usize, name: SharedString, cx: &mut Context<Self>) -> AnyElement {
-        match self.rename_box(position, cx) {
-            Some(renaming) => renaming,
-            None => div().min_w_0().truncate().child(name).into_any_element(),
+    /// The name in a room this wide. When a part is missing, the pointer shows it whole.
+    pub(in crate::files) fn name(
+        &self,
+        position: usize,
+        whole: SharedString,
+        width: f32,
+        frame: &Frame,
+        cx: &mut Context<Self>,
+    ) -> AnyElement {
+        if let Some(renaming) = self.rename_box(position, cx) {
+            return renaming;
         }
+        let lines = self.name_lines;
+        let (name, is_cut) = fitted(&frame.measure, whole.clone(), px(width), lines);
+        let text = match lines {
+            1 => div().min_w_0().truncate().text_ellipsis_middle(),
+            _ => div().w_full().overflow_hidden().text_ellipsis().line_clamp(lines),
+        };
+        let text = text.child(name);
+        if !is_cut {
+            return text.into_any_element();
+        }
+        text.id(("name", position))
+            .tooltip(move |window, cx| Tooltip::new(whole.clone()).build(window, cx))
+            .into_any_element()
     }
 
     pub(in crate::files) fn shown_name(&self, position: usize) -> SharedString {

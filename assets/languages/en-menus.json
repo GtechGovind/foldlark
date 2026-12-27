@@ -58,6 +58,7 @@
   "menus.sort.date": "Changed",
   "menus.sort.type": "Type",
   "menus.sort.size": "Size",
+  "menus.sort.folders_first": "Folders first",
   "menus.sort.a_first": "A to Z",
   "menus.sort.z_first": "Z to A",
   "menus.sort.oldest_first": "Oldest first",

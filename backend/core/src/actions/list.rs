@@ -106,6 +106,8 @@ actions! {
     GroupByType       "action.group_by_type"       Window None, [Folder];
     GroupBySize       "action.group_by_size"       Window None, [Folder];
     GroupByName       "action.group_by_name"       Window None, [Folder];
+    FoldersFirst      "action.folders_first"       Window None, [];
+    FitColumns        "action.fit_columns"         Window None, [];
     FoldGroups        "action.fold_groups"         Window None, [Folder];
     ShowDetails       "action.show_details"        Window alt("p"), [];
     ShowHidden        "action.show_hidden"         Window ctrl("h"), [];

@@ -53,6 +53,7 @@ pub fn sort_menu(shown: &Shown) -> Menu {
             by(SortBy::Size, ActionId::SortBySize, "ruler", "menus.sort.size"),
         ],
         vec![direction(!shown.order.descending, "up", up), direction(shown.order.descending, "down", down)],
+        vec![act(ActionId::FoldersFirst, "folder", "menus.sort.folders_first").checked(shown.order.folders_first)],
         vec![Row::sub("shelf", "menus.group", group_menu(shown))],
     ])
 }
