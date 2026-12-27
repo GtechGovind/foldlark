@@ -19,6 +19,6 @@ mod user;
 pub use apps::{App, apps_for, choose_app, open_with};
 pub use error::ShellError;
 pub use explorer::{is_special, open_in_file_explorer, pass_on};
-pub use launch::{Verb, offered_verbs, open, open_as_text, run_verb};
+pub use launch::{Verb, let_others_in_front, offered_verbs, open, open_as_text, run_verb};
 pub use memory::trim_memory;
 pub use terminal::open_terminal;

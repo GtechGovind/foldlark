@@ -30,6 +30,7 @@ pub const HOME_WINDOWS: &str = "home.windows";
 pub const INDEX_LOAD: &str = "index.load";
 pub const INDEX_RESCAN: &str = "index.rescan";
 pub const INDEX_SCAN: &str = "index.scan";
+pub const MENU_OPEN: &str = "menu.open";
 pub const NAV_GO: &str = "nav.go";
 pub const OPERATION_RENAME: &str = "operation.rename";
 pub const OPERATION_RUN: &str = "operation.run";

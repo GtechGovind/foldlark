@@ -6,12 +6,13 @@ use windows::{
     Win32::{
         Foundation::{ERROR_FILE_NOT_FOUND, WIN32_ERROR},
         System::Registry::{
-            HKEY, HKEY_CURRENT_USER, KEY_READ, KEY_WRITE, REG_OPTION_NON_VOLATILE, REG_SAM_FLAGS, REG_SZ,
-            REG_VALUE_TYPE, RegCloseKey, RegCreateKeyExW, RegDeleteKeyW, RegDeleteTreeW, RegDeleteValueW,
-            RegOpenKeyExW, RegQueryInfoKeyW, RegQueryValueExW, RegSetValueExW,
+            HKEY, HKEY_CLASSES_ROOT, HKEY_CURRENT_USER, HKEY_LOCAL_MACHINE, KEY_READ, KEY_WRITE, REG_EXPAND_SZ,
+            REG_OPTION_NON_VOLATILE, REG_SAM_FLAGS, REG_SZ, REG_VALUE_TYPE, RegCloseKey, RegCreateKeyExW,
+            RegDeleteKeyW, RegDeleteTreeW, RegDeleteValueW, RegEnumKeyExW, RegOpenKeyExW, RegQueryInfoKeyW,
+            RegQueryValueExW, RegSetValueExW,
         },
     },
-    core::{HSTRING, Result},
+    core::{HSTRING, PWSTR, Result},
 };
 
 /// An open key. Paths are below it.
@@ -28,12 +29,29 @@ impl Value {
     pub fn text(text: &str) -> Self {
         Self { kind: REG_SZ, data: text.encode_utf16().chain([0]).flat_map(u16::to_le_bytes).collect() }
     }
+
+    /// `None` when it is no text. Names such as `%SystemRoot%` stay as they are.
+    pub fn as_text(&self) -> Option<String> {
+        let units = self.data.as_chunks::<2>().0.iter().copied().map(u16::from_le_bytes);
+        let text: Vec<_> = units.take_while(|unit| *unit != 0).collect();
+        [REG_SZ, REG_EXPAND_SZ].contains(&self.kind).then(|| String::from_utf16_lossy(&text))
+    }
 }
 
 impl Key {
     /// The settings of the signed-in user. Needs no admin rights.
     pub fn of_user() -> Self {
         Self(HKEY_CURRENT_USER)
+    }
+
+    /// What the programs of this PC wrote about kinds of files, for this user and for all. Only to read.
+    pub fn of_classes() -> Self {
+        Self(HKEY_CLASSES_ROOT)
+    }
+
+    /// The settings for all users. Only to read.
+    pub fn of_machine() -> Self {
+        Self(HKEY_LOCAL_MACHINE)
     }
 
     /// `None` when there is no such key.
@@ -86,6 +104,25 @@ impl Key {
             .ok()?;
         data.truncate(size as usize);
         Ok(Some(Value { kind, data }))
+    }
+
+    /// The value `name` at `path` as text. `None` also when it cannot be read.
+    pub fn text(&self, path: &str, name: &str) -> Option<String> {
+        self.read(path, name).ok()??.as_text()
+    }
+
+    /// The names of the keys right below this one, in the order Windows has them.
+    pub fn names(&self) -> Vec<String> {
+        // The longest name Windows allows, and its end mark.
+        let mut name = [0; 256];
+        let next = |at| {
+            let mut length = name.len() as u32;
+            let text = Some(PWSTR(name.as_mut_ptr()));
+            // SAFETY: the key is open, and Windows gets the length of `name`.
+            let result = unsafe { RegEnumKeyExW(self.0, at, text, &mut length, None, None, None, None) };
+            result.is_ok().then(|| String::from_utf16_lossy(&name[..length as usize]))
+        };
+        (0..).map_while(next).collect()
     }
 
     /// Writes a value, or removes it for `None`.

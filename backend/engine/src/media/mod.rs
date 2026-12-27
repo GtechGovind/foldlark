@@ -60,6 +60,13 @@ impl From<Pixels> for Picture {
     }
 }
 
+/// A picture that a plugin sent, once its size was checked.
+impl From<plugin_api::shell::Image> for Picture {
+    fn from(from: plugin_api::shell::Image) -> Self {
+        Pixels { width: from.width, height: from.height, rgba: from.rgba }.into()
+    }
+}
+
 /// A file whose picture is wanted. Size and date find the saved copy again.
 #[derive(Clone, Debug)]
 pub struct Wanted {

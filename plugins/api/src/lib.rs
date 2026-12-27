@@ -2,6 +2,7 @@
 
 mod host;
 mod serve;
+pub mod shell;
 
 use std::io::{self, Read, Write};
 

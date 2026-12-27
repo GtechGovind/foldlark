@@ -10,7 +10,7 @@ use windows::{
             ASSOCSTR_DROPTARGET, AssocQueryStringW, SEE_MASK_CLASSNAME, SEE_MASK_INVOKEIDLIST, SEE_MASK_NOASYNC,
             SHELLEXECUTEINFOW, ShellExecuteExW,
         },
-        WindowsAndMessaging::SW_SHOWNORMAL,
+        WindowsAndMessaging::{ASFW_ANY, AllowSetForegroundWindow, SW_SHOWNORMAL},
     },
     core::{HSTRING, PCWSTR, w},
 };
@@ -46,6 +46,12 @@ impl Verb {
             Self::Properties => w!("properties"),
         }
     }
+}
+
+/// Lets the next program open its window in front of ours. Only works after the user did something in our window.
+pub fn let_others_in_front() {
+    // SAFETY: no pointers. When Windows refuses, the window opens behind ours.
+    let _ = unsafe { AllowSetForegroundWindow(ASFW_ANY) };
 }
 
 /// Opens `path` with its default app. When there is none, Windows shows its own app chooser.

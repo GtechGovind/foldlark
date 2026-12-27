@@ -1,0 +1,38 @@
+[package]
+name = "plugin-shell-host"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[[bin]]
+name = "foldlark-shell-host"
+path = "src/main.rs"
+
+[dependencies]
+backend-core.workspace = true
+backend-system.workspace = true
+plugin-api.workspace = true
+windows = { workspace = true, features = [
+    "Win32_Graphics_Gdi",
+    "Win32_Storage_FileSystem",
+    "Win32_System_Com",
+    "Win32_System_Com_StructuredStorage",
+    "Win32_System_Environment",
+    "Win32_System_Ole",
+    "Win32_System_Registry",
+    "Win32_System_SystemServices",
+    "Win32_System_Threading",
+    "Win32_UI_Controls",
+    "Win32_UI_Shell",
+    "Win32_UI_Shell_Common",
+    "Win32_UI_Shell_PropertiesSystem",
+    "Win32_UI_WindowsAndMessaging",
+] }
+
+[dev-dependencies]
+# Only so that tests can pretend to be an add-on. The `windows` library brings it anyway.
+windows-core = "0.62"
+
+[lints]
+workspace = true

@@ -10,7 +10,13 @@ async-channel.workspace = true
 backend-core.workspace = true
 backend-index.workspace = true
 backend-system.workspace = true
+plugin-api.workspace = true
 serde_json.workspace = true
+
+[[test]]
+name = "menus"
+# This test starts itself again as the plugin, so it needs its own main function.
+harness = false
 
 [lints]
 workspace = true

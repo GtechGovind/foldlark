@@ -102,6 +102,11 @@ pub struct Settings {
     /// Pages of Windows' own settings among the results of Ctrl K.
     pub search_pages: bool,
 
+    /// What other programs add to right-click menus.
+    pub other_menus: bool,
+    /// Add-ons of other programs that had trouble, or that the user turned off.
+    pub add_ons: Vec<AddOn>,
+
     /// Search by our own list of names. Off means no list in memory and no work for it.
     pub index: bool,
     /// Drives the list leaves out, such as "E:".
@@ -167,12 +172,34 @@ impl Default for Settings {
             search_in: SearchIn::default(),
             search_apps: true,
             search_pages: true,
+            other_menus: true,
+            add_ons: Vec::new(),
             index: true,
             index_skips: Vec::new(),
             keep_running: true,
             start_with_windows: false,
             window: None,
             other: Map::new(),
+        }
+    }
+}
+
+impl Settings {
+    /// Remembers what an add-on did wrong. One that crashed is not used any more.
+    pub fn note_trouble(&mut self, id: &str, name: &str, trouble: Trouble) {
+        let is_off = trouble == Trouble::Crashed;
+        match self.add_ons.iter_mut().find(|add_on| add_on.id == id) {
+            Some(known) => (known.trouble, known.is_off) = (Some(trouble), known.is_off || is_off),
+            None => self.add_ons.push(AddOn { id: id.into(), name: name.into(), trouble: Some(trouble), is_off }),
+        }
+    }
+
+    /// Turns an add-on off, or on again. Then its trouble is forgotten too.
+    pub fn use_add_on(&mut self, id: &str, is_on: bool) {
+        if is_on {
+            self.add_ons.retain(|add_on| add_on.id != id);
+        } else if let Some(known) = self.add_ons.iter_mut().find(|add_on| add_on.id == id) {
+            known.is_off = true;
         }
     }
 }
@@ -185,6 +212,25 @@ pub struct WindowPlace {
     pub width: u16,
     pub height: u16,
     pub maximized: bool,
+}
+
+/// A part of another program that adds something to the app.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct AddOn {
+    pub id: String,
+    pub name: String,
+    pub trouble: Option<Trouble>,
+    pub is_off: bool,
+}
+
+/// Why an add-on was left out.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum Trouble {
+    /// It took too long. It is asked again the next time.
+    Slow,
+    /// It crashed. It stays off until the user turns it on.
+    Crashed,
 }
 
 /// Light, dark, or whatever Windows uses.
