@@ -1,7 +1,7 @@
 //! Stands in for parts of `backend_engine` that are made at the same time. Has their names and types.
 //!
 //! To take the real ones: delete this file, take `Explore`, `Explored`, `IndexInfo` and `IndexState` from
-//! `backend_engine::search`, `explorer` from `backend_engine`, and drop the imports of the two traits.
+//! `backend_engine::search`, and drop the imports of the two traits.
 
 // The real ones make every value; these do not.
 #![allow(dead_code)]
@@ -96,31 +96,4 @@ pub trait TryOut {
 
 impl TryOut for SettingsStore {
     fn try_out(&self, _: impl FnOnce(&mut Settings)) {}
-}
-
-pub mod explorer {
-    use super::{Running, io};
-
-    #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-    pub enum Takeover {
-        Off,
-        On,
-        Broken,
-    }
-
-    pub fn state() -> io::Result<Running<Takeover>> {
-        Err(io::ErrorKind::Unsupported.into())
-    }
-
-    pub fn take_over() -> io::Result<Running<Result<(), &'static str>>> {
-        Err(io::ErrorKind::Unsupported.into())
-    }
-
-    pub fn give_back() -> io::Result<Running<Result<(), &'static str>>> {
-        Err(io::ErrorKind::Unsupported.into())
-    }
-
-    pub fn start_with_windows(_: bool) -> io::Result<Running<Result<(), &'static str>>> {
-        Err(io::ErrorKind::Unsupported.into())
-    }
 }

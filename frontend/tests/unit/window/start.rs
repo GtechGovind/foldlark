@@ -7,7 +7,7 @@ use backend_core::{
 use gpui::TestAppContext;
 
 use super::{
-    opening::{open_from_outside, tell},
+    opening::{open_from_outside, select_from_outside, tell},
     tests::{messages, place, start, until, windows},
 };
 use crate::{
@@ -39,6 +39,10 @@ fn a_later_start_opens_its_folder_in_a_new_tab_here(cx: &mut TestAppContext) {
     let file = one.join("file.txt");
     cx.update(|_, cx| cx.defer(move |cx| open_from_outside(file, cx)));
     until(cx, |cx| place(&view, cx) == Place::Folder(one.clone()));
+    // What another program wants to point at is selected.
+    let file = one.join("file.txt");
+    cx.update(|_, cx| cx.defer(move |cx| select_from_outside(&file, cx)));
+    until(cx, |cx| view.read_with(cx, |view, cx| view.active_pane().unwrap().facts(cx).selected == 1));
 }
 
 #[gpui::test]

@@ -100,6 +100,14 @@ pub fn open_from_outside(folder: ItemPath, cx: &mut App) {
     open(place, Job::start(backend_core::logs::events::APP), cx);
 }
 
+/// Selects this item of the folder that was just opened.
+pub fn select_from_outside(item: &ItemPath, cx: &mut App) {
+    if let Some((handle, view)) = windows(cx).first().cloned() {
+        // A window that is closing has nothing to select.
+        let _ = handle.update(cx, |_, window, cx| view.update(cx, |this, cx| this.reveal(item, window, cx)));
+    }
+}
+
 /// Shows a short message in the window used last. `key` is from `assets/languages`.
 pub fn tell(key: &'static str, cx: &mut App) {
     if let Some((handle, view)) = windows(cx).first().cloned() {
