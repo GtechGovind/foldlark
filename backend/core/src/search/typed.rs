@@ -43,8 +43,8 @@ pub(super) fn key_and_value(part: &str) -> Option<(String, &str)> {
 
 /// The value of `key` in `typed`.
 pub fn filter_value(typed: &str, key: &str) -> Option<String> {
-    let values = split(typed).parts.into_iter().filter_map(key_and_value);
-    values.filter(|(own, _)| own == key).last().map(|(_, value)| value.to_ascii_lowercase())
+    let mut values = split(typed).parts.into_iter().filter_map(key_and_value);
+    values.rfind(|(own, _)| own == key).map(|(_, value)| value.to_ascii_lowercase())
 }
 
 /// `typed` with `key` set to `value`, or without it.

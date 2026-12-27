@@ -14,7 +14,8 @@ use std::{
 use backend_core::search::{Build, BuildDone, BuildPart, Find, Hit, TextAsk, TextDone, TextPart, Touched, WaitsFor};
 use plugin_api::{Plugin, PluginError};
 
-const LIMIT: Duration = Duration::from_secs(20);
+/// Threads that read for the index wait while other programs need the processor, such as a compiler.
+const LIMIT: Duration = Duration::from_secs(60);
 
 struct Test {
     folder: PathBuf,
@@ -178,6 +179,32 @@ fn documents_are_read_by_the_filters_of_windows_and_a_damaged_one_is_passed_over
     if test.build(None).is_some() {
         assert_eq!(test.find_indexed("text:zebra"), found, "the index kept the text of documents");
     }
+}
+
+/// `attrib` marks the files as if their content was not on this PC. Opening them would really work.
+#[test]
+fn a_file_that_is_only_in_the_cloud_is_never_opened() {
+    let test = Test::new("cloud");
+    let files = [
+        test.write("away.txt", "zebra"),
+        test.write("away.docx", samples::docx(&["zebra"])),
+        test.write("away.mp3", samples::mp3("zebra", "someone")),
+    ];
+    for file in &files {
+        assert!(std::process::Command::new("attrib").arg("+O").arg(file).status().unwrap().success());
+    }
+    test.write("here.txt", "zebra");
+    let (hits, done) = test.ask(test.direct("text:zebra")).unwrap();
+    assert_eq!(test.short(hits), [hit("here.txt", 1, "zebra")]);
+    assert_eq!((done.looked.read, done.looked.skipped), (1, 3));
+    assert_eq!(test.find("title:zebra"), []);
+    if test.build(None).is_some() {
+        assert_eq!(test.find_indexed("text:zebra"), [hit("here.txt", 1, "zebra")]);
+    }
+    // The way of a change that was just heard of asks nobody else.
+    let changed = files.map(|path| Touched { path, moved: false }).into();
+    let ask = Find { index: true, known: vec![test.files()], changed, ..test.direct("text:zebra") };
+    assert_eq!(test.ask(ask).unwrap().0.len(), 1);
 }
 
 #[test]
