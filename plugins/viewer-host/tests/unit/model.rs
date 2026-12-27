@@ -35,6 +35,14 @@ fn stl_as_numbers_and_as_text() {
 }
 
 #[test]
+fn a_model_with_too_many_triangles_is_refused() {
+    let mut file = vec![0; 80];
+    file.extend((MOST_TRIANGLES as u32 + 1).to_le_bytes());
+    file.resize(84 + (MOST_TRIANGLES + 1) * 50, 0);
+    assert_eq!(stl::read(&file).err(), Some("too_many_triangles"));
+}
+
+#[test]
 fn obj_with_areas_of_four_corners() {
     let shape = obj::read(SQUARE_OBJ).ok().unwrap();
     assert_eq!(shape.triangles, [[0, 1, 2], [0, 2, 3]]);

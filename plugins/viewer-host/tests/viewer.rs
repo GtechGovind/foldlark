@@ -156,6 +156,12 @@ fn icons_show_every_size() {
     assert_eq!(sizes, [(48, 48), (32, 32), (16, 16)]);
     let (width, height, pixels) = icon.draw(2, 0);
     assert_eq!((width, height, &pixels[..4]), (16, 16, &[0, 0, 255, 255][..]));
+
+    // A mouse pointer is the same, with another number at its beginning.
+    let mut pointer = samples::icon(&[32]);
+    pointer[2] = 2;
+    let Answer::Sizes(sizes) = Shown::new(&pointer, Kind::Icon, "cur").open().unwrap() else { panic!() };
+    assert_eq!(sizes, [(32, 32)]);
 }
 
 #[test]
