@@ -168,13 +168,14 @@ impl Drop for OpenFolder {
 /// Follows `folder` on a thread of its own. Returns once no change can be missed, false if it cannot be followed.
 fn watch(folder: &Path, updates: Sender<Message>, cancel: &Cancel) -> bool {
     let (ready, wait) = mpsc::channel();
-    let (folder, cancel) = (folder.to_owned(), cancel.clone());
+    let Ok(stop) = cancel.signal() else { return false };
+    let folder = folder.to_owned();
     let thread = thread::Builder::new().name("folder watch".into()).spawn(move || {
         let watch = FolderWatch::open(&folder);
         // Failed sends below mean the folder was closed.
         let _ = ready.send(watch.is_ok());
         let Ok(watch) = watch else { return };
-        let ended = watch.run(&|| cancel.is_stopped(), &mut |update| _ = updates.send(Message::Update(update)));
+        let ended = watch.run(&stop, &mut |update| _ = updates.send(Message::Update(update)));
         if let Err(error) = ended {
             let _ = updates.send(Message::WatchEnded(error.code()));
         }

@@ -10,6 +10,7 @@ async-channel.workspace = true
 backend-core.workspace = true
 backend-index.workspace = true
 backend-system.workspace = true
+serde_json.workspace = true
 
 [lints]
 workspace = true

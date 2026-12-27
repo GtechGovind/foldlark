@@ -26,3 +26,15 @@ fn dropping_the_job_stops_the_worker() {
     drop(running);
     assert!(wait.recv_timeout(Duration::from_secs(2)).is_ok());
 }
+
+#[test]
+fn a_sleeping_worker_is_woken_also_when_it_asks_too_late() {
+    let cancel = Cancel::default();
+    let signal = cancel.signal().unwrap();
+    assert!(!signal.is_set());
+    cancel.stop();
+    assert!(signal.is_set());
+    let late = Cancel::default();
+    late.stop();
+    assert!(late.signal().unwrap().is_set());
+}

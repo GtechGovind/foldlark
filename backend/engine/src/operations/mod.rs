@@ -257,6 +257,8 @@ impl Job {
     /// Stops the work, and still tells how it ended.
     pub fn stop(&self) {
         self.stop.stop();
+        // Wakes a job that waits for an answer. It looks at `stop` first, so the answer itself does not count.
+        let _ = self.replies.send(Reply::No);
     }
 }
 
