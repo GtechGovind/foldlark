@@ -21,6 +21,8 @@ pub struct Settings {
     /// Files that Windows itself needs.
     pub show_protected: bool,
     pub show_endings: bool,
+    /// A column with the SHA-256 checksum of each file.
+    pub show_checksums: bool,
     pub sort_by: SortBy,
     pub sort_descending: bool,
     /// Folders come before files, in both directions.
@@ -125,6 +127,7 @@ impl Default for Settings {
             show_hidden: false,
             show_protected: false,
             show_endings: true,
+            show_checksums: false,
             sort_by: SortBy::default(),
             sort_descending: false,
             folders_first: true,

@@ -6,6 +6,7 @@
 mod details;
 mod draw;
 mod general;
+mod hood;
 mod safety;
 mod special;
 #[cfg(test)]
@@ -33,6 +34,7 @@ enum Page {
     General,
     Details,
     Safety,
+    Hood,
 }
 
 /// A box to type in. It is made once its value is known.
@@ -60,6 +62,9 @@ pub struct Properties {
     boxes: Vec<TextBox>,
     safety: safety::Safety,
     safety_reader: Task<()>,
+    under: hood::Under,
+    hood_reader: Task<()>,
+    sum_reader: Task<()>,
     dialog: Option<DialogId>,
     /// Dropping it stops the reading.
     _reader: Task<()>,
@@ -108,6 +113,9 @@ impl Properties {
             boxes: Vec::new(),
             safety: safety::Safety::default(),
             safety_reader: Task::ready(()),
+            under: hood::Under::default(),
+            hood_reader: Task::ready(()),
+            sum_reader: Task::ready(()),
             dialog: None,
             _reader: reader,
         }
@@ -115,8 +123,10 @@ impl Properties {
 
     fn open_page(&mut self, page: Page, window: &Window, cx: &mut Context<Self>) {
         self.page = page;
-        if page == Page::Safety {
-            self.read_safety(window, cx);
+        match page {
+            Page::Safety => self.read_safety(window, cx),
+            Page::Hood => self.read_hood(window, cx),
+            Page::General | Page::Details => {}
         }
         cx.notify();
     }

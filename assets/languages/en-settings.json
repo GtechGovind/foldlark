@@ -48,6 +48,7 @@
   "settings.sample.folder": "Design",
   "settings.show": "Show",
   "settings.show_hidden": "Hidden files",
+  "settings.show_checksums": "Checksums",
   "settings.show_endings": "File name endings",
   "settings.show_protected": "Protected Windows files",
   "settings.order": "Order",

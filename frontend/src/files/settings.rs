@@ -23,6 +23,7 @@ const RESTED: Duration = Duration::from_millis(400);
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Chosen {
     pub endings: bool,
+    pub checksums: bool,
     pub thumbnails: bool,
     pub one_click: bool,
     pub typing: Typing,
@@ -32,6 +33,7 @@ impl Chosen {
     pub fn read(settings: &Settings) -> Self {
         Self {
             endings: settings.show_endings,
+            checksums: settings.show_checksums,
             thumbnails: settings.thumbnails,
             one_click: settings.one_click,
             typing: settings.typing,
@@ -113,6 +115,7 @@ impl FolderView {
             ActionId::ShowHidden => &mut show.hidden,
             ActionId::ShowSystem => &mut show.system,
             ActionId::GroupByDate => is_grouped,
+            ActionId::ShowChecksums => &mut self.chosen.checksums,
             _ => &mut self.chosen.endings,
         };
         *value = !*value;
@@ -121,10 +124,11 @@ impl FolderView {
             ActionId::GroupByDate => self.save(move |settings| settings.group_by_date = value, cx),
             ActionId::ShowHidden => change_settings(move |settings| settings.show_hidden = value, cx),
             ActionId::ShowSystem => change_settings(move |settings| settings.show_protected = value, cx),
+            ActionId::ShowChecksums => change_settings(move |settings| settings.show_checksums = value, cx),
             _ => change_settings(move |settings| settings.show_endings = value, cx),
         }
-        // With the endings only the drawn names change, not the rows.
-        if action != ActionId::ShowEndings {
+        // With the endings and checksums only the drawn names change, not the rows.
+        if !matches!(action, ActionId::ShowEndings | ActionId::ShowChecksums) {
             self.look_again(cx);
         }
     }

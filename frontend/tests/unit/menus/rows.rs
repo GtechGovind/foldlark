@@ -106,7 +106,7 @@ fn the_recycle_bin_and_home_have_no_rows_that_make_no_sense() {
 #[test]
 fn check_marks_show_how_the_folder_is_shown() {
     let order = SortOrder { by: SortBy::Date, descending: true, folders_first: true };
-    let shown = Shown { icons: true, order, is_grouped: true, hidden: true, details: false };
+    let shown = Shown { icons: true, order, is_grouped: true, hidden: true, checksums: false, details: false };
     let checked = |menu: &Menu| -> Vec<_> {
         menu.all().filter(|row| row.checked == Some(true)).map(|row| row.label.trim_start_matches("menus.")).collect()
     };

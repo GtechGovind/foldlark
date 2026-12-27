@@ -102,6 +102,7 @@ actions! {
     ShowHidden        "action.show_hidden"         Window ctrl("h"), [];
     ShowSystem        "action.show_system"         Window ctrl_shift("h"), [];
     ShowEndings       "action.show_endings"        Window ctrl_shift("e"), [];
+    ShowChecksums     "action.show_checksums"      Window None, [Folder];
 
     // Selecting.
     SelectAll         "action.select_all"          Files ctrl("a"), [];

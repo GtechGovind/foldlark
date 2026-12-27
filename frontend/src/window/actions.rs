@@ -263,13 +263,15 @@ impl MainWindow {
     /// How the active folder is shown, for the check marks of the menus.
     pub(super) fn shown(&self, cx: &Context<Self>) -> menus::Shown {
         let view = self.active_pane().and_then(|pane| pane.shown_folder()).map(|folder| folder.read(cx).view());
-        let (hidden, details) =
-            Backend::engine(cx).settings.read(|settings| (settings.show_hidden, settings.show_details));
+        let (hidden, checksums, details) = Backend::engine(cx)
+            .settings
+            .read(|settings| (settings.show_hidden, settings.show_checksums, settings.show_details));
         view.map_or_else(Default::default, |view| menus::Shown {
             icons: view.icons,
             order: view.order,
             is_grouped: view.is_grouped,
             hidden,
+            checksums,
             details,
         })
     }

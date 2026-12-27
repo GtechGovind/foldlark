@@ -68,6 +68,7 @@
   "menus.view.icons": "Icons",
   "menus.view.larger": "Larger",
   "menus.view.smaller": "Smaller",
+  "menus.view.checksums": "Checksums",
   "menus.view.details": "Details panel",
   "menus.new.folder": "Folder",
   "menus.new.file": "File",

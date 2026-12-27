@@ -66,7 +66,10 @@ pub fn view_menu(shown: Shown) -> Menu {
             act(ActionId::LargerIcons, "zoom-in", "menus.view.larger"),
             act(ActionId::SmallerIcons, "zoom-out", "menus.view.smaller"),
         ],
-        vec![act(ActionId::ShowDetails, "panel", "menus.view.details").checked(shown.details)],
+        vec![
+            act(ActionId::ShowChecksums, "tag", "menus.view.checksums").checked(shown.checksums),
+            act(ActionId::ShowDetails, "panel", "menus.view.details").checked(shown.details),
+        ],
     ])
 }
 

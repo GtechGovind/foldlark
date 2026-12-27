@@ -71,6 +71,7 @@ impl Properties {
                 Page::General => self.general(cx).into_any_element(),
                 Page::Details => self.details_page(cx).into_any_element(),
                 Page::Safety => self.safety_page(cx),
+                Page::Hood => self.hood_page(cx),
             },
         };
         div()
@@ -124,6 +125,7 @@ impl Properties {
             (Page::General, "properties.page.general", true),
             (Page::Details, "properties.page.details", has_details),
             (Page::Safety, "properties.page.safety", self.items.len() == 1),
+            (Page::Hood, "properties.page.hood", self.items.len() == 1),
         ];
         let pages = pages.into_iter().filter(|(_, _, is_there)| *is_there).map(|(page, label, _)| {
             let is_open = self.page == page;

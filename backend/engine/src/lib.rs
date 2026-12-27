@@ -8,6 +8,7 @@ pub mod explorer;
 pub mod files;
 pub mod home;
 mod index;
+pub mod inspect;
 pub mod media;
 pub mod operations;
 pub mod properties;
@@ -31,6 +32,7 @@ pub struct Engine {
     pub drives: drives::Drives,
     pub files: files::Files,
     pub home: home::Home,
+    pub inspect: inspect::Inspect,
     pub media: media::Media,
     pub operations: operations::Operations,
     pub properties: properties::Properties,
@@ -48,6 +50,7 @@ impl Engine {
             drives: drives::Drives,
             files: files::Files,
             home: home::Home::new(&shared),
+            inspect: inspect::Inspect,
             media: media::Media::new(&shared),
             operations: operations::Operations::new(&shared),
             properties: properties::Properties,

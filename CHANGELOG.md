@@ -24,6 +24,7 @@ The first version.
 - **Preview with Space** for pictures and for text of any size, and a details panel beside the files.
 - **Properties** of one or many files, with title, artist, stars and other details to change and undo.
 - **Folders in colours,** or with an icon of your choice. Shortcuts and libraries are edited in the same window.
+- **Hidden parts.** Hidden data and other names of a file, where a link leads, and checksums, also as a column.
 - **Safe files.** Where a download came from, with Unblock, and a check for viruses with Microsoft Defender. Who can
   use a file, who signed a program, and a warning before names that pretend to be another kind of file.
 - **Home** shows the files, folders and apps you may need next, and says why. Anything can be hidden from it for

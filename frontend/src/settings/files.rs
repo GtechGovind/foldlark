@@ -28,6 +28,10 @@ pub const PAGE: Page = Page {
                         control: Switch(|now| now.show_endings, |new, is_on| new.show_endings = is_on),
                     },
                     Setting {
+                        label: "settings.show_checksums",
+                        control: Switch(|now| now.show_checksums, |new, is_on| new.show_checksums = is_on),
+                    },
+                    Setting {
                         label: "settings.show_protected",
                         control: Switch(|now| now.show_protected, |new, is_on| new.show_protected = is_on),
                     },

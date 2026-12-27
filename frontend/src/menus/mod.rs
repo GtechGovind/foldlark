@@ -38,6 +38,8 @@ pub struct Shown {
     pub is_grouped: bool,
     /// Hidden files are shown.
     pub hidden: bool,
+    /// The column with checksums is there.
+    pub checksums: bool,
     /// The details panel is open.
     pub details: bool,
 }

@@ -373,3 +373,27 @@ fn a_page_that_cannot_be_read_gives_the_reason(cx: &mut TestAppContext) {
     test.until("the reason is here", |view| matches!(view.safety, safety::Safety::Failed("not_found")));
     assert!(test.shows("properties-problem"));
 }
+
+#[gpui::test]
+fn hidden_parts_are_listed_and_opened(cx: &mut TestAppContext) {
+    let folder = Folder::new();
+    let file = folder.file("a.txt", "abc");
+    fs::hard_link(&file, folder.0.join("b.txt")).unwrap();
+    fs::write(format!("{}:note", file.display()), "written inside").unwrap();
+    let mut test = Test::new(vec![file], cx);
+    test.click("properties.page.hood");
+    test.until("the parts are read", |view| view.under.is_read());
+    let heard = test.heard();
+    assert!(heard.contains("note, 14 bytes") && heard.contains("b.txt"), "{heard}");
+    test.click("stream-0");
+    test.until("the text is read", |view| view.under.shows_text());
+    assert!(test.heard().contains("written inside"));
+    test.click("stream-0");
+    assert!(!test.shows("stream-text"));
+    test.click("sum-start");
+    test.until("the checksum is there", |view| view.under.has_sum());
+    assert!(test.heard().contains("Checksum: ba7816bf8f01cfea"));
+    test.click("name-0");
+    assert!(matches!(test.asked.borrow_mut().pop(), Some(Command::Reveal(place)) if place.ends_with("b.txt")));
+    assert!(!test.shows("properties"));
+}

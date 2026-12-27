@@ -93,6 +93,7 @@ impl FolderView {
                     .font_weight(self.name_weight(position))
                     .child(self.name(position, name, cx)),
             )
+            .children(self.sum(position))
             .children(self.column_width(SortBy::Type).map(kind))
             .children(self.column_width(SortBy::Date).map(date))
             .children(self.column_width(SortBy::Size).map(|width| cell(width).text_right().child(size_of(item))))

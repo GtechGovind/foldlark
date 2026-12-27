@@ -7,6 +7,7 @@
 mod com;
 mod edits;
 mod error;
+mod hash;
 mod items;
 mod listener;
 mod perform;
@@ -22,6 +23,7 @@ mod tests_safety;
 
 pub use edits::{apply_edits, clean_up_edits, has_edits, read_field};
 pub use error::OperationError;
+pub use hash::checksum;
 pub use recycle_bin::{BinItem, empty_recycle_bin, has_recycle_bin, list_recycle_bin};
 
 pub(crate) use com::on_com_thread;

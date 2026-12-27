@@ -33,6 +33,7 @@
   "action.filter_folder": "Filter this folder",
   "action.show_hidden": "Show or hide hidden files",
   "action.show_system": "Show or hide system files",
+  "action.show_checksums": "Show or hide checksums",
   "action.show_endings": "Show or hide file name endings",
   "action.select_all": "Select all",
   "action.invert_selection": "Invert selection",
