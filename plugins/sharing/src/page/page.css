@@ -1,0 +1,22 @@
+:root { --back: #f3f3f3; --card: #ffffff; --text: #1b1b1b; --quiet: #5c5c5c; --line: #e0e0e0; --main: #005fb8; --on: #ffffff; }
+@media (prefers-color-scheme: dark) {
+  :root { --back: #1c1c1c; --card: #2b2b2b; --text: #ffffff; --quiet: #c0c0c0; --line: #3d3d3d; --main: #60cdff; --on: #000000; }
+}
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+body { margin: 0; min-height: 100dvh; display: grid; place-items: center; padding: max(16px, env(safe-area-inset-top)) 16px max(16px, env(safe-area-inset-bottom)); background: var(--back); color: var(--text); font: 17px/1.45 system-ui, sans-serif; }
+main { width: 100%; max-width: 440px; padding: 28px 22px; border-radius: 20px; background: var(--card); text-align: center; }
+h1 { margin: 0 0 8px; font-size: 24px; line-height: 1.25; outline: none; overflow-wrap: anywhere; }
+p { margin: 0 0 20px; color: var(--quiet); }
+#code { padding: 12px; border: 1px solid var(--line); border-radius: 12px; }
+#code strong { display: block; color: var(--text); font-size: 32px; letter-spacing: 0.2em; margin-right: -0.2em; font-variant-numeric: tabular-nums; }
+progress { width: 100%; height: 8px; margin: 0 0 20px; accent-color: var(--main); }
+ul { list-style: none; margin: 0 0 16px; padding: 0; max-height: 50dvh; overflow-y: auto; text-align: left; border: 1px solid var(--line); border-radius: 12px; }
+li + li { border-top: 1px solid var(--line); }
+li a { display: flex; gap: 12px; align-items: center; min-height: 56px; padding: 8px 14px; color: inherit; text-decoration: none; }
+li .name { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+li .size { flex: none; color: var(--quiet); font-size: 14px; }
+.main, button { display: flex; align-items: center; justify-content: center; width: 100%; min-height: 52px; padding: 10px 16px; border: 0; border-radius: 12px; background: var(--main); color: var(--on); font: inherit; font-weight: 600; text-decoration: none; cursor: pointer; }
+button.quiet { background: none; border: 1px solid var(--line); color: var(--text); }
+input { position: absolute; opacity: 0; width: 1px; height: 1px; }
+:focus-visible, .main:focus-within { outline: 3px solid var(--text); outline-offset: 2px; }
