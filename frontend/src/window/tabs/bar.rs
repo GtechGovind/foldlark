@@ -1,33 +1,30 @@
 //! The title bar: the tabs, "new tab" and the window's own buttons.
 
+use std::rc::Rc;
+
 use backend_core::{
     actions::ActionId,
     navigation::{Tab, TabId},
 };
 use gpui::{
-    AccessibleAction, AnyElement, AppContext, Context, Div, ElementId, InteractiveElement, IntoElement, MouseButton,
-    ParentElement, Render, Role, SharedString, Stateful, StatefulInteractiveElement, Styled, Window, WindowControlArea,
-    div, prelude::FluentBuilder, px,
+    AccessibleAction, AnyElement, App, AppContext, Context, Div, ElementId, InteractiveElement, IntoElement,
+    MouseButton, ParentElement, Render, Role, SharedString, Stateful, StatefulInteractiveElement, Styled, Window,
+    WindowControlArea, div, prelude::FluentBuilder, px,
 };
-use gpui_component::{
-    Disableable, Sizable,
-    menu::{ContextMenuExt, PopupMenu, PopupMenuItem},
-};
+use gpui_component::{Disableable, Sizable};
 
 use crate::ui::{
     controls::{icon_button, pressable, quiet, with_shortcut},
     icons::{folder, icon},
     text::{shortcut, t, t_with},
-    theme::{colors, shadow},
+    theme::{colors, shadow, sizes},
 };
 use crate::window::{
     MainWindow,
     stack::{Layout, TOP},
     words::{place_icon, place_name},
 };
-
-/// The first tab begins where its icon stands above the edge of the sheets.
-const LEFT: f32 = 232.;
+use crate::{app::Backend, menus};
 
 /// A tab on its way to another position or window.
 pub struct DraggedTab(TabId);
@@ -83,7 +80,8 @@ impl MainWindow {
             .items_center()
             .child(
                 div()
-                    .when(!is_small, |start| start.w(px(LEFT)).pl(px(12.)))
+                    // The icon of the first tab stands above the edge of the sheets.
+                    .when(!is_small, |start| start.w(px(12. + sizes(cx).sidebar)).pl(px(12.)))
                     .when(is_small, |start| start.pl(px(10.)).pr(px(4.)))
                     .h_full()
                     .flex_none()
@@ -169,7 +167,28 @@ impl MainWindow {
             .when(!pinned, |element| element.child(div().min_w_0().truncate().child(name.clone())))
             // Only the active one, so that a click to choose a tab never closes it.
             .when(!pinned && is_active, |element| element.child(self.close_button(tab, at, cx)))
-            .on_click(cx.listener(move |this, _, window, cx| this.choose_tab(id, window, cx)))
+            .on_click(cx.listener(move |this, event: &gpui::ClickEvent, window, cx| {
+                let closes = Backend::engine(cx).settings.read(|settings| settings.double_click_closes_tab);
+                if closes && !pinned && event.click_count() == 2 {
+                    this.close_tab(id, window, cx);
+                } else {
+                    this.choose_tab(id, window, cx);
+                }
+            }))
+            .on_mouse_down(
+                MouseButton::Right,
+                cx.listener(move |this, event: &gpui::MouseDownEvent, window, cx| {
+                    let view = cx.weak_entity();
+                    let heard = Rc::new(move |action, window: &mut Window, cx: &mut App| {
+                        // The window may be closing.
+                        let _ = view.update(cx, |this, cx| {
+                            this.choose_tab(id, window, cx);
+                            this.run_action(action, window, cx);
+                        });
+                    });
+                    menus::open(menus::tab_menu(pinned, heard), event.position, this.run.clone(), window, cx);
+                }),
+            )
             .on_mouse_up(
                 MouseButton::Middle,
                 cx.listener(move |this, _, window, cx| {
@@ -189,20 +208,7 @@ impl MainWindow {
                 this.tabs.move_to(dragged.0, at);
                 cx.notify();
             }));
-        let this = cx.weak_entity();
-        Some(
-            element
-                .context_menu(move |menu, _, _| {
-                    let this = this.clone();
-                    tab_menu(menu, pinned, move |action, window, cx| {
-                        let _ = this.update(cx, |this, cx| {
-                            this.choose_tab(id, window, cx);
-                            this.run_action(action, window, cx);
-                        });
-                    })
-                })
-                .into_any_element(),
-        )
+        Some(element.into_any_element())
     }
 
     fn close_button(&self, tab: &Tab, at: usize, cx: &mut Context<Self>) -> impl IntoElement {
@@ -249,24 +255,6 @@ fn search_box(cx: &mut Context<MainWindow>) -> impl IntoElement + use<> {
                 .map(|keys| div().text_size(px(12.)).child(shortcut(keys))),
         )
         .on_click(cx.listener(|this, _, window, cx| this.run_action(ActionId::ShowCommands, window, cx)))
-}
-
-fn tab_menu(
-    menu: PopupMenu,
-    pinned: bool,
-    run: impl Fn(ActionId, &mut Window, &mut gpui::App) + Clone + 'static,
-) -> PopupMenu {
-    let pin = if pinned { "window.tab.unpin" } else { "window.tab.pin" };
-    let items = [
-        ("window.tab.duplicate", ActionId::DuplicateTab),
-        (pin, ActionId::PinTab),
-        ("window.tab.to_window", ActionId::MoveTabToWindow),
-        ("window.close_tab", ActionId::CloseTab),
-    ];
-    items.into_iter().fold(menu, |menu, (label, action)| {
-        let run = run.clone();
-        menu.item(PopupMenuItem::new(t(label)).on_click(move |_, window, cx| run(action, window, cx)))
-    })
 }
 
 /// Windows itself does what these say, because of the area. That also gives the snap layouts on Maximize.

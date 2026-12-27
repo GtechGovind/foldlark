@@ -1,7 +1,7 @@
 //! What the app asks Windows as it starts: is a copy running already, and can Windows draw Mica.
 //!
-//! The first copy owns a named pipe that only the same user can open. A later copy sends its
-//! folder through it, waits for the answer and closes.
+//! The first copy owns a named pipe that only the same user can open. A later copy sends what it was
+//! asked to do through it, waits for the answer and closes. A pipe ends with its process, also after a crash.
 
 use std::{
     ffi::OsString,
@@ -9,10 +9,10 @@ use std::{
     io::{self, Read, Write},
     os::windows::{
         ffi::{OsStrExt, OsStringExt},
-        fs::OpenOptionsExt,
+        fs::{MetadataExt, OpenOptionsExt},
         io::{AsRawHandle, FromRawHandle},
     },
-    path::{Path, PathBuf},
+    path::PathBuf,
     sync::mpsc::{SyncSender, sync_channel},
     thread,
     time::{Duration, Instant},
@@ -20,13 +20,11 @@ use std::{
 
 use windows::{
     Win32::{
-        Foundation::{CloseHandle, ERROR_PIPE_BUSY, ERROR_PIPE_CONNECTED, GENERIC_ALL, HANDLE},
+        Foundation::{ERROR_PIPE_BUSY, ERROR_PIPE_CONNECTED, GENERIC_ALL, HANDLE},
         Security::{
-            ACCESS_ALLOWED_ACE, ACL, ACL_REVISION, AddAccessAllowedAce, EqualSid, GetKernelObjectSecurity,
-            GetLengthSid, GetSecurityDescriptorOwner, GetTokenInformation, InitializeAcl, InitializeSecurityDescriptor,
-            OWNER_SECURITY_INFORMATION, PSECURITY_DESCRIPTOR, PSID, SECURITY_ATTRIBUTES, SECURITY_DESCRIPTOR,
-            SetSecurityDescriptorDacl, SetSecurityDescriptorOwner, TOKEN_INFORMATION_CLASS, TOKEN_QUERY, TOKEN_USER,
-            TokenSessionId, TokenUser,
+            ACCESS_ALLOWED_ACE, ACL, ACL_REVISION, AddAccessAllowedAce, InitializeAcl, InitializeSecurityDescriptor,
+            PSECURITY_DESCRIPTOR, SECURITY_ATTRIBUTES, SECURITY_DESCRIPTOR, SetSecurityDescriptorDacl,
+            SetSecurityDescriptorOwner,
         },
         Storage::FileSystem::{FILE_FLAG_FIRST_PIPE_INSTANCE, PIPE_ACCESS_DUPLEX, SECURITY_IDENTIFICATION},
         System::{
@@ -35,7 +33,6 @@ use windows::{
                 PIPE_READMODE_MESSAGE, PIPE_REJECT_REMOTE_CLIENTS, PIPE_TYPE_MESSAGE,
             },
             Registry::{HKEY_LOCAL_MACHINE, RRF_RT_REG_SZ, RegGetValueW},
-            Threading::{GetCurrentProcess, OpenProcessToken},
         },
         UI::WindowsAndMessaging::{
             AllowSetForegroundWindow, SPI_GETCLIENTAREAANIMATION, SYSTEM_PARAMETERS_INFO_UPDATE_FLAGS,
@@ -45,10 +42,17 @@ use windows::{
     core::{BOOL, Error, HSTRING, w},
 };
 
+use super::user::User;
+
 /// After this the new copy opens its own window.
 const ANSWER_LIMIT: Duration = Duration::from_secs(1);
-/// The longest path Windows knows, in bytes, and one byte that says whether there is a path.
-const MAX_MESSAGE: usize = 2 * 32_767 + 1;
+/// How long a new copy waits for an old one to save its data and end.
+const LEAVE_LIMIT: Duration = Duration::from_secs(3);
+/// What is asked, how new the program is, and the longest path Windows knows.
+const MAX_MESSAGE: usize = 1 + size_of::<u64>() + 2 * 32_767;
+/// Answers: the running copy does it, or it ends so that the newer program can.
+const TAKEN: u8 = 1;
+const LEAVING: u8 = 2;
 /// The first Windows that draws Mica for windows such as ours: Windows 11 22H2.
 const MICA_BUILD: u32 = 22_621;
 
@@ -62,23 +66,63 @@ pub enum Start {
     NoAnswer,
 }
 
-/// Looks for a running copy of `app` and gives it `folder`. Takes at most one second.
-pub fn start_or_hand_over(app: &str, folder: Option<&Path>) -> Start {
+/// What a start of the program is for.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum Ask {
+    Window,
+    /// Show this folder.
+    Folder(PathBuf),
+    /// Show the folder that holds this item, with the item selected.
+    Select(PathBuf),
+    /// Only be ready in the background.
+    Ready,
+}
+
+/// Looks for a running copy of `app` and gives it `ask`. Takes at most one second, or a few when an
+/// older copy ends first.
+pub fn start_or_hand_over(app: &str, ask: &Ask) -> Start {
+    start_as(app, ask, program_date())
+}
+
+fn start_as(app: &str, ask: &Ask, date: u64) -> Start {
     let Ok(user) = User::current() else { return Start::NoAnswer };
     let name = user.pipe_name(app);
     if let Ok(pipe) = create_pipe(&name, &user) {
-        return Start::First(Listener { pipe });
+        return Start::First(Listener { pipe, date });
     }
-    let message = to_message(folder);
+    let message = to_message(ask, date);
     let (answered, wait) = sync_channel(1);
+    let pipe_name = name.clone();
     // On its own thread, because a copy that hangs would keep the pipe waiting for ever.
     let asked = thread::Builder::new().name("hand over".into()).spawn(move || {
-        if send(&name, &user, &message).is_ok() {
+        if let Ok(answer) = User::current().and_then(|user| send(&pipe_name, &user, &message)) {
             // Nobody listens any more after the limit.
-            let _ = answered.send(());
+            let _ = answered.send(answer);
         }
     });
-    if asked.is_ok() && wait.recv_timeout(ANSWER_LIMIT).is_ok() { Start::HandedOver } else { Start::NoAnswer }
+    if asked.is_err() {
+        return Start::NoAnswer;
+    }
+    match wait.recv_timeout(ANSWER_LIMIT) {
+        Ok(LEAVING) => {
+            let started = Instant::now();
+            while started.elapsed() < LEAVE_LIMIT {
+                if let Ok(pipe) = create_pipe(&name, &user) {
+                    return Start::First(Listener { pipe, date });
+                }
+                thread::sleep(Duration::from_millis(10));
+            }
+            Start::NoAnswer
+        }
+        Ok(_) => Start::HandedOver,
+        Err(_) => Start::NoAnswer,
+    }
+}
+
+/// When this program file was made. A copy of the file keeps the date, a newer build has a later one.
+fn program_date() -> u64 {
+    let made = std::env::current_exe().and_then(std::fs::metadata);
+    made.map_or(0, |file| file.last_write_time())
 }
 
 /// Whether Windows shows animations. People who do not like them, or get dizzy, turn them off there.
@@ -119,41 +163,58 @@ pub fn can_draw_mica() -> bool {
 /// The first copy's side of the pipe.
 pub struct Listener {
     pipe: File,
+    /// The date of the program that runs, read at its start. The file may be replaced later.
+    date: u64,
 }
 
 /// Another copy was started.
 pub struct Request {
-    /// `None` when it was started without a folder.
-    pub folder: Option<PathBuf>,
-    answer: SyncSender<()>,
+    pub ask: Ask,
+    /// The other copy is a newer program than this one.
+    pub newer: bool,
+    answer: SyncSender<u8>,
 }
 
 impl Request {
     /// Tells the other copy that it can close. Without this it opens its own window.
     pub fn accept(&self) {
         // The other copy may have stopped waiting.
-        let _ = self.answer.try_send(());
+        let _ = self.answer.try_send(TAKEN);
+    }
+
+    /// Tells the other copy to wait until this one has ended, and then to start itself.
+    pub fn leave(&self) {
+        let _ = self.answer.try_send(LEAVING);
     }
 }
 
 impl Listener {
     /// Waits for other copies until `on_request` returns false. It never returns by itself, so give it a thread.
-    pub fn run(mut self, on_request: &mut dyn FnMut(Request) -> bool) {
+    ///
+    /// After [`Request::leave`] it returns itself. The other copy starts when it is dropped or the program
+    /// ends, so keep it until all data is saved.
+    pub fn run(mut self, on_request: &mut dyn FnMut(Request) -> bool) -> Option<Self> {
         while self.connect() {
             let mut goes_on = true;
-            if let Some(folder) = self.read() {
+            if let Some((ask, date)) = self.read() {
                 let (answer, wait) = sync_channel(1);
-                goes_on = on_request(Request { folder, answer });
-                if wait.recv_timeout(ANSWER_LIMIT).is_ok() && self.pipe.write_all(&[1]).is_ok() {
+                goes_on = on_request(Request { ask, newer: date > self.date, answer });
+                if let Ok(answer) = wait.recv_timeout(ANSWER_LIMIT)
+                    && self.pipe.write_all(&[answer]).is_ok()
+                {
                     // Waits until the answer was read. An error means the other copy is gone.
                     let _ = self.pipe.sync_all();
+                    if answer == LEAVING {
+                        return Some(self);
+                    }
                 }
             }
             // SAFETY: the pipe is open as long as `self`.
             if unsafe { DisconnectNamedPipe(handle(&self.pipe)) }.is_err() || !goes_on {
-                return;
+                return None;
             }
         }
+        None
     }
 
     fn connect(&self) -> bool {
@@ -166,7 +227,7 @@ impl Listener {
     }
 
     /// `None` when the message makes no sense.
-    fn read(&mut self) -> Option<Option<PathBuf>> {
+    fn read(&mut self) -> Option<(Ask, u64)> {
         let mut message = vec![0; MAX_MESSAGE];
         // A message that is too long is an error here.
         let size = self.pipe.read(&mut message).ok()?;
@@ -178,23 +239,33 @@ fn is_closing(error: &Error) -> bool {
     error.code() == windows::Win32::Foundation::ERROR_NO_DATA.to_hresult()
 }
 
-fn to_message(folder: Option<&Path>) -> Vec<u8> {
-    let mut message = vec![u8::from(folder.is_some())];
-    message.extend(folder.iter().flat_map(|folder| folder.as_os_str().encode_wide()).flat_map(u16::to_le_bytes));
+fn to_message(ask: &Ask, date: u64) -> Vec<u8> {
+    let (kind, path) = match ask {
+        Ask::Window => (0, None),
+        Ask::Folder(folder) => (1, Some(folder)),
+        Ask::Select(item) => (2, Some(item)),
+        Ask::Ready => (3, None),
+    };
+    let mut message = vec![kind];
+    message.extend(date.to_le_bytes());
+    message.extend(path.iter().flat_map(|path| path.as_os_str().encode_wide()).flat_map(u16::to_le_bytes));
     message
 }
 
-fn from_message(message: &[u8]) -> Option<Option<PathBuf>> {
-    let (kind, path) = message.split_first()?;
-    let (units, rest) = path.as_chunks::<2>();
-    match kind {
-        0 if path.is_empty() => Some(None),
-        1 if rest.is_empty() && !units.is_empty() => {
-            let units: Vec<u16> = units.iter().map(|unit| u16::from_le_bytes(*unit)).collect();
-            Some(Some(OsString::from_wide(&units).into()))
-        }
-        _ => None,
-    }
+fn from_message(message: &[u8]) -> Option<(Ask, u64)> {
+    let (kind, rest) = message.split_first()?;
+    let (date, path) = rest.split_first_chunk()?;
+    let (units, odd) = path.as_chunks::<2>();
+    let units: Vec<u16> = units.iter().map(|unit| u16::from_le_bytes(*unit)).collect();
+    let path = PathBuf::from(OsString::from_wide(&units));
+    let ask = match (kind, units.is_empty() && odd.is_empty()) {
+        (0, true) => Ask::Window,
+        (1, false) if odd.is_empty() => Ask::Folder(path),
+        (2, false) if odd.is_empty() => Ask::Select(path),
+        (3, true) => Ask::Ready,
+        _ => return None,
+    };
+    Some((ask, u64::from_le_bytes(*date)))
 }
 
 /// Fails when a pipe with this name exists. Windows decides, so of two copies started together only one wins.
@@ -236,7 +307,7 @@ fn create_pipe(name: &str, user: &User) -> io::Result<File> {
 }
 
 /// Sends the message and waits for the answer.
-fn send(name: &str, user: &User, message: &[u8]) -> io::Result<()> {
+fn send(name: &str, user: &User, message: &[u8]) -> io::Result<u8> {
     let started = Instant::now();
     let mut pipe = loop {
         // The other side may learn who we are, but cannot act as us.
@@ -265,73 +336,13 @@ fn send(name: &str, user: &User, message: &[u8]) -> io::Result<()> {
         }
     }
     pipe.write_all(message)?;
-    pipe.read_exact(&mut [0])
+    let mut answer = [0];
+    pipe.read_exact(&mut answer)?;
+    Ok(answer[0])
 }
 
 fn handle(pipe: &File) -> HANDLE {
     HANDLE(pipe.as_raw_handle())
-}
-
-/// The user this program runs as.
-struct User {
-    /// As 8-byte numbers, because Windows reads parts of it as larger numbers.
-    sid: Vec<u64>,
-    session: u32,
-}
-
-impl User {
-    fn current() -> io::Result<Self> {
-        let mut token = HANDLE::default();
-        // SAFETY: the token is closed once, after its last use. The id inside `user` points into `user`, which
-        // is alive while it is copied, and the copy has room for the whole id.
-        unsafe {
-            OpenProcessToken(GetCurrentProcess(), TOKEN_QUERY, &mut token)?;
-            let user = token_information(token, TokenUser);
-            let session = token_information(token, TokenSessionId);
-            CloseHandle(token)?;
-            let user = user?;
-            let id = (*user.as_ptr().cast::<TOKEN_USER>()).User.Sid;
-            let bytes = GetLengthSid(id) as usize;
-            let mut sid = vec![0_u64; bytes.div_ceil(8)];
-            std::ptr::copy_nonoverlapping(id.0.cast::<u8>(), sid.as_mut_ptr().cast(), bytes);
-            Ok(Self { sid, session: *session?.as_ptr().cast() })
-        }
-    }
-
-    fn id(&self) -> PSID {
-        PSID(self.sid.as_ptr().cast_mut().cast())
-    }
-
-    /// Different for each user and each time they are signed in, because each has a desktop of their own.
-    fn pipe_name(&self, app: &str) -> String {
-        let sid: String = self.sid.iter().map(|part| format!("{part:x}-")).collect();
-        format!(r"\\.\pipe\{app}-{sid}{}", self.session)
-    }
-
-    fn owns(&self, pipe: &File) -> io::Result<bool> {
-        // More than an owner's id can need.
-        let mut buffer = [0_u64; 64];
-        let descriptor = PSECURITY_DESCRIPTOR(buffer.as_mut_ptr().cast());
-        let (mut owner, mut by_default, mut needed) = (PSID::default(), BOOL(0), 0);
-        // SAFETY: Windows writes at most the given size, and the owner points into `buffer`, which is still alive.
-        unsafe {
-            let size = size_of_val(&buffer) as u32;
-            GetKernelObjectSecurity(handle(pipe), OWNER_SECURITY_INFORMATION.0, Some(descriptor), size, &mut needed)?;
-            GetSecurityDescriptorOwner(descriptor, &mut owner, &mut by_default)?;
-            Ok(!owner.is_invalid() && EqualSid(owner, self.id()).is_ok())
-        }
-    }
-}
-
-/// # Safety
-/// `token` must be open.
-unsafe fn token_information(token: HANDLE, what: TOKEN_INFORMATION_CLASS) -> io::Result<Vec<u64>> {
-    // More than one user's id can need.
-    let mut buffer = vec![0_u64; 32];
-    let mut used = 0;
-    // SAFETY: Windows writes at most the size we give, and the caller keeps the token open.
-    unsafe { GetTokenInformation(token, what, Some(buffer.as_mut_ptr().cast()), 256, &mut used)? };
-    Ok(buffer)
 }
 
 #[cfg(test)]

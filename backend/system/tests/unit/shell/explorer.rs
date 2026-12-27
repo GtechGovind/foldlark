@@ -17,3 +17,32 @@ fn wrong_places_are_refused() {
         assert_eq!(argument(OsStr::new(place)), Err(ShellError::NotFound));
     }
 }
+
+#[test]
+fn only_places_without_a_real_folder_are_special() {
+    let special = [
+        "shell:Downloads",
+        "Shell:ControlPanelFolder",
+        "::{20D04FE0-3AEA-1069-A2D8-08002B30309D}",
+        "search-ms:query=a",
+        r"\\server",
+        r"\\server\",
+    ];
+    for place in special {
+        assert!(is_special(OsStr::new(place)), "{place}");
+    }
+    for place in [r"C:\", r"C:\shell:", r"\\server\share", r"\\?\C:\a", "", "she", "ü"] {
+        assert!(!is_special(OsStr::new(place)), "{place}");
+    }
+}
+
+#[test]
+fn a_place_that_comes_back_is_not_passed_on_again() {
+    let place = OsString::from(format!("shell:test-{}", std::process::id()));
+    let mark = Mark::set(&place).unwrap();
+    // Refused before File Explorer is started.
+    assert_eq!(pass_on(&place), Err(ShellError::Failed));
+    assert!(Mark::set(OsStr::new("shell:another-test")).is_ok());
+    drop(mark);
+    assert!(Mark::set(&place).is_ok());
+}

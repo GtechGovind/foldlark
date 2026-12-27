@@ -1,20 +1,16 @@
 //! The head of the open sheet: its name, what is in it, and what is done most, one click away.
 
-use backend_core::{actions::ActionId, items::SortBy, navigation::Place};
+use backend_core::{actions::ActionId, navigation::Place};
 use gpui::{
-    AnyElement, Context, InteractiveElement, IntoElement, ParentElement, Role, StatefulInteractiveElement, Styled, div,
-    prelude::FluentBuilder, px,
+    AnyElement, ClickEvent, Context, InteractiveElement, IntoElement, ParentElement, Role, StatefulInteractiveElement,
+    Styled, div, prelude::FluentBuilder, px,
 };
-use gpui_component::{
-    Disableable,
-    button::{Button, ButtonVariants},
-    menu::{DropdownMenu, PopupMenu, PopupMenuItem},
-};
+use gpui_component::{Disableable, button::Button};
 
 use super::{MainWindow, words};
 use crate::{
-    app::{Command, Run},
-    files::{FolderFacts, ShownAs},
+    files::FolderFacts,
+    menus::{self, Menu, Row},
     ui::{
         controls::{component_icon, icon_button, pressable, text_button, with_shortcut},
         text::{number, size, t, t_with},
@@ -65,7 +61,7 @@ impl MainWindow {
         let bar = bar.pl(px(20.)).pr(px(14.)).child(self.title(place, cx));
         let button = |(icon, label, action): Tool, cx: &mut Context<Self>| self.action_button(icon, label, action, cx);
         let bar = if *place == Place::RecycleBin {
-            bar.child(self.arrange_button(shown))
+            bar.child(self.arrange_button(cx))
                 .child(gap(10.))
                 .child(self.labelled("undo", "window.tool.restore", ActionId::RestoreFromBin, true, cx))
                 .child(gap(8.))
@@ -73,9 +69,9 @@ impl MainWindow {
         } else if width < ROOM {
             bar.child(button(EDIT[1], cx))
                 .child(button(EDIT[4], cx))
-                .child(self.more_button(shown))
+                .child(self.more_button(cx))
                 .child(gap(4.))
-                .child(self.new_button())
+                .child(self.new_button(cx))
         } else {
             let selected = colors(cx).selected;
             let is_on = |action| match action {
@@ -86,7 +82,7 @@ impl MainWindow {
             };
             bar.children(EDIT.map(|tool| button(tool, cx)))
                 .child(gap(10.))
-                .child(self.arrange_button(shown))
+                .child(self.arrange_button(cx))
                 .children(VIEW.map(|tool| {
                     let on = is_on(tool.2);
                     button(tool, cx)
@@ -94,7 +90,7 @@ impl MainWindow {
                         .when(tool.2 != ActionId::OpenTerminal, |button| button.toggled(on))
                 }))
                 .child(gap(10.))
-                .child(self.new_button())
+                .child(self.new_button(cx))
         };
         Some(bar.into_any_element())
     }
@@ -171,59 +167,39 @@ impl MainWindow {
             .on_click(cx.listener(move |this, _, window, cx| this.run_action(action, window, cx)))
     }
 
-    fn new_button(&self) -> impl IntoElement + use<> {
-        let run = self.run.clone();
-        Button::new("new")
-            .primary()
-            .icon(component_icon("plus"))
-            .label(t("window.tool.new"))
-            .h(px(38.))
-            .px(px(16.))
-            .rounded(px(11.))
-            .font_weight(gpui::FontWeight(620.))
-            .dropdown_menu(move |menu, _, _| {
-                [("folder-plus", ActionId::NewFolder), ("file-plus", ActionId::NewFile)]
-                    .into_iter()
-                    .fold(menu, |menu, (icon, action)| menu.item(entry(action, &run).icon(component_icon(icon))))
-            })
+    fn new_button(&self, cx: &mut Context<Self>) -> Button {
+        let button = text_button("new", t("window.tool.new"), true, cx).icon(component_icon("plus"));
+        opens(button, cx, |_, _| menus::new_menu())
     }
 
     /// How the folder is sorted and divided.
-    fn arrange_button(&self, shown: ShownAs) -> impl IntoElement + use<> {
-        let run = self.run.clone();
-        icon_button("arrange", "sort", t("window.tool.arrange"))
-            .dropdown_menu(move |menu: PopupMenu, _, _| arrange(menu, shown, &run))
+    fn arrange_button(&self, cx: &mut Context<Self>) -> Button {
+        let button = icon_button("arrange", "sort", t("window.tool.arrange"));
+        opens(button, cx, |this, cx| menus::arrange_menu(this.shown(cx)))
     }
 
     /// Every tool that a narrow window has no room for.
-    fn more_button(&self, shown: ShownAs) -> impl IntoElement + use<> {
-        let run = self.run.clone();
-        icon_button("more", "more", t("window.tool.more")).dropdown_menu(move |menu: PopupMenu, _, _| {
-            let tool =
-                |menu: PopupMenu, (icon, _, action): Tool| menu.item(entry(action, &run).icon(component_icon(icon)));
-            let menu = [EDIT[0], EDIT[2], EDIT[3]].into_iter().fold(menu, tool).separator();
-            arrange(VIEW.into_iter().fold(menu, tool).separator(), shown, &run)
+    fn more_button(&self, cx: &mut Context<Self>) -> Button {
+        opens(icon_button("more", "more", t("window.tool.more")), cx, |this, cx| {
+            let now = this.situation(true, cx);
+            let row = |(icon, label, action): Tool| Row::action(action, icon, label, &now);
+            let edit = [EDIT[0], EDIT[2], EDIT[3]].map(row).into();
+            let view = [VIEW[2], VIEW[3]].map(row).into();
+            let sort = Row::sub("sort", "window.tool.arrange", menus::arrange_menu(this.shown(cx)));
+            Menu::new(vec![edit, view, vec![sort]])
         })
     }
 }
 
-fn arrange(menu: PopupMenu, shown: ShownAs, run: &Run) -> PopupMenu {
-    let sorts = [
-        (SortBy::Name, ActionId::SortByName),
-        (SortBy::Date, ActionId::SortByDate),
-        (SortBy::Type, ActionId::SortByType),
-        (SortBy::Size, ActionId::SortBySize),
-    ];
-    sorts
-        .into_iter()
-        .fold(menu, |menu, (by, action)| menu.item(entry(action, run).checked(shown.order.by == by)))
-        .separator()
-        .item(entry(ActionId::GroupByDate, run).checked(shown.is_grouped))
-}
-
-fn entry(action: ActionId, run: &Run) -> PopupMenuItem {
-    let run = run.clone();
-    PopupMenuItem::new(t(action.action().name)).on_click(move |_, window, cx| run(Command::Action(action), window, cx))
+/// Makes this a button that opens a menu.
+fn opens(
+    button: Button,
+    cx: &mut Context<MainWindow>,
+    menu: impl Fn(&MainWindow, &mut Context<MainWindow>) -> Menu + 'static,
+) -> Button {
+    button.on_click(cx.listener(move |this, event: &ClickEvent, window, cx| {
+        menus::open(menu(this, cx), event.position(), this.run.clone(), window, cx);
+    }))
 }
 
 /// Such as "14 items" and "2 hidden by the filter", or "3 of 14 selected, 13.5 MB".
