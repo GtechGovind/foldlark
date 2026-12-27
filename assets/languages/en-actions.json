@@ -20,6 +20,7 @@
   "action.go_up": "Up one folder",
   "action.go_home": "Home",
   "action.open_recycle_bin": "Recycle Bin",
+  "action.show_changes": "What changed",
   "action.edit_address": "Type a folder path",
   "action.refresh": "Refresh",
   "action.view_details": "Show as list",

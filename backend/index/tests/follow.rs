@@ -352,3 +352,122 @@ fn the_log_shows_scan_load_and_search_and_no_names() {
     assert!(text.contains("\"code\":\"damaged\""));
     assert!(!text.contains("secret") && !text.contains(MARK));
 }
+
+/// Waits until a search was answered with everything that happened.
+fn catch_up(index: &Index) {
+    std::thread::sleep(Duration::from_millis(1200));
+    in_index(index);
+    wait_until(LIMIT, || !index.is_behind());
+}
+
+const LIMIT: Duration = Duration::from_secs(15);
+
+fn wait_for_scan(index: &Index) {
+    wait_until(LIMIT, || {
+        let status = &index.status()[0];
+        status.updated.is_some() && !status.scanning && status.names > 0
+    });
+}
+
+#[test]
+fn what_changed_is_written_down_and_what_nobody_watched_is_marked() {
+    let folder = TestFolder::new("changed");
+    let disk = folder.disk();
+    for name in ["zq old.txt", "zq gone.txt", "zq stays.txt"] {
+        fs::write(disk.join(name), "1").unwrap();
+    }
+    fs::create_dir_all(disk.join("zq docs\\zq inside")).unwrap();
+    let index = folder.index();
+    wait_for_scan(&index);
+    let all = |index: &Index| {
+        let changes = index.changes(SystemTime::UNIX_EPOCH, 100);
+        assert!(changes.since.is_some() && !changes.has_more);
+        let line = |changed: backend_index::Changed| {
+            let name = |path: &Path| path.strip_prefix(&disk).unwrap_or(path).display().to_string();
+            let old = changed.note.old.map(|old| old.display().to_string());
+            (changed.note.what, name(&changed.path), old, changed.note.unwatched)
+        };
+        let mut lines: Vec<_> = changes.list.into_iter().map(line).collect();
+        lines.sort_by(|a, b| a.1.cmp(&b.1));
+        lines
+    };
+    assert_eq!(all(&index), [], "the first look at a drive is not news");
+
+    use backend_index::What::{Added, Deleted, Renamed};
+    fs::rename(disk.join("zq old.txt"), disk.join("zq new.txt")).unwrap();
+    fs::rename(disk.join("zq docs"), disk.join("zq papers")).unwrap();
+    fs::remove_file(disk.join("zq gone.txt")).unwrap();
+    fs::create_dir_all(disk.join("zq made\\zq deep")).unwrap();
+    fs::write(disk.join("zq made\\zq deep\\zq x.txt"), "1").unwrap();
+    // A write is not a change of this kind.
+    fs::write(disk.join("zq stays.txt"), "longer").unwrap();
+    catch_up(&index);
+    let watched = vec![
+        (Deleted, "zq gone.txt".to_owned(), None, false),
+        (Added, "zq made".to_owned(), None, false),
+        (Renamed, "zq new.txt".to_owned(), Some("zq old.txt".to_owned()), false),
+        (Renamed, "zq papers".to_owned(), Some("zq docs".to_owned()), false),
+    ];
+    assert_eq!(all(&index), watched);
+    drop(index);
+
+    fs::rename(disk.join("zq new.txt"), disk.join("zq while closed.txt")).unwrap();
+    let index = folder.index();
+    wait_for_scan(&index);
+    let mut both = watched;
+    // Nobody saw that it is the same file, so nothing says it is.
+    both.insert(2, (Deleted, "zq new.txt".to_owned(), None, true));
+    both.push((Added, "zq while closed.txt".to_owned(), None, true));
+    let mut found = all(&index);
+    found.sort_by(|a, b| (&a.1, a.3).cmp(&(&b.1, b.3)));
+    both.sort_by(|a, b| (&a.1, a.3).cmp(&(&b.1, b.3)));
+    assert_eq!(found, both);
+}
+
+#[test]
+fn folder_sizes_follow_the_disk_and_count_a_file_with_two_names_once() {
+    let folder = TestFolder::new("sizes");
+    let disk = folder.disk();
+    fs::create_dir_all(disk.join("zq a\\zq b")).unwrap();
+    fs::create_dir_all(disk.join("zq empty")).unwrap();
+    fs::write(disk.join("zq a\\zq one"), vec![0; 1000]).unwrap();
+    fs::hard_link(disk.join("zq a\\zq one"), disk.join("zq a\\zq b\\zq two")).unwrap();
+    let index = folder.index();
+    wait_for_scan(&index);
+    let sizes = |folder: &Path| {
+        let mut sizes: Vec<_> = index
+            .folder_sizes(folder, &|| false)
+            .unwrap()
+            .into_iter()
+            .map(|(name, total)| (name.into_string().unwrap(), total.bytes, total.files, total.is_partial))
+            .collect();
+        sizes.sort();
+        sizes
+    };
+    assert_eq!(sizes(&disk), [("zq a".into(), 1000, 1, false), ("zq empty".into(), 0, 0, false)]);
+    assert_eq!(sizes(&disk.join("ZQ A")), [("zq b".into(), 1000, 1, false)]);
+    assert_eq!(sizes(&folder.0), []);
+
+    fs::write(disk.join("zq a\\zq b\\zq more"), vec![0; 50]).unwrap();
+    catch_up(&index);
+    assert_eq!(sizes(&disk)[0], ("zq a".into(), 1050, 2, false));
+    assert_eq!(index.folder_sizes(&disk, &|| true), None);
+}
+
+/// Whoever waits is woken by a change and sleeps while nothing happens.
+#[test]
+fn news_wakes_those_who_wait() {
+    let folder = TestFolder::new("news");
+    fs::write(folder.disk().join("zq one"), "1").unwrap();
+    let news = std::sync::Arc::new(backend_index::News::default());
+    let index = Index::telling(&folder.0.join("saved"), news.clone());
+    let next = news.next().unwrap();
+    index.add_drive(&folder.disk()).unwrap();
+    assert!(next.wait(LIMIT));
+    wait_for_scan(&index);
+    let next = news.next().unwrap();
+    assert!(!next.wait(Duration::from_millis(300)));
+    index.search(&Words::parse(MARK).unwrap(), &Scope::Everywhere, 1, &|| false);
+    fs::write(folder.disk().join("zq two"), "1").unwrap();
+    assert!(next.wait(LIMIT));
+}

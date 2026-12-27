@@ -20,6 +20,7 @@ use backend_index::search_folder;
 use backend_system::{
     apps::{list_apps, load_app_icon},
     folders::{list_folder, long_path},
+    signal::Signal,
 };
 
 pub use crate::index::{IndexDrive, IndexInfo, IndexState};
@@ -139,6 +140,20 @@ impl Search {
                 events.send(Ok(explored));
             }
         })
+    }
+
+    /// Is set when names, sizes or drives of the index change after this call.
+    pub(crate) fn news(&self) -> io::Result<Arc<Signal>> {
+        self.0.index.news.next()
+    }
+
+    #[cfg(test)]
+    pub(crate) fn index(&self) -> &Indexing {
+        &self.0.index
+    }
+
+    pub(crate) fn session(&self) -> Option<Arc<Session>> {
+        self.0.index.session()
     }
 
     /// Whether searching everywhere is fast.

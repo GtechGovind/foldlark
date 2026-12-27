@@ -48,7 +48,14 @@ impl Drop for TestFolder {
 
 fn scan(root: &Path, names: &RwLock<Names>) {
     let pool = rayon::ThreadPoolBuilder::new().num_threads(4).build().unwrap();
-    let refresh = Refresh { names, pool: Some(&pool), skipped: &AtomicUsize::new(0), stopped: &|| false };
+    let refresh = Refresh {
+        names,
+        pool: Some(&pool),
+        skipped: &AtomicUsize::new(0),
+        stopped: &|| false,
+        seen: None,
+        files: None,
+    };
     refresh.folder(ROOT, root.into(), true).unwrap();
 }
 
@@ -227,7 +234,8 @@ fn links_are_not_entered_and_forbidden_folders_are_counted() {
 
     let (names, skipped) = (RwLock::new(Names::new()), AtomicUsize::new(0));
     let pool = rayon::ThreadPoolBuilder::new().num_threads(1).build().unwrap();
-    let refresh = Refresh { names: &names, pool: Some(&pool), skipped: &skipped, stopped: &|| false };
+    let refresh =
+        Refresh { names: &names, pool: Some(&pool), skipped: &skipped, stopped: &|| false, seen: None, files: None };
     let result = refresh.folder(ROOT, drive.join("System Volume Information"), true);
     assert_eq!((result, skipped.into_inner()), (Err(ListError::Denied), 1));
 }

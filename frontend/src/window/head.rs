@@ -214,7 +214,7 @@ fn folder_texts(facts: FolderFacts) -> Vec<String> {
     let shown = if facts.selected > 0 {
         let selected = t_with("window.selected_of", number(facts.selected));
         let selected = selected.replacen("{all}", &number(facts.shown), 1);
-        // Folders have no size here, so nothing is better than "0 bytes".
+        // Folders may have no size, so nothing is better than "0 bytes".
         if facts.selected_size > 0 { format!("{selected}, {}", size(facts.selected_size)) } else { selected }
     } else if facts.bin_size > 0 {
         format!("{}, {}", count(facts.shown), size(facts.bin_size))

@@ -26,8 +26,14 @@ impl TestFolder {
     }
 
     fn open(&self, look: Look) -> (Running<FolderEvent>, OpenFolder) {
-        Files.open(&Place::Folder(self.0.clone()), look).unwrap()
+        files().open(&Place::Folder(self.0.clone()), look).unwrap()
     }
+}
+
+/// Without an index, so no folder has a size.
+fn files() -> Files {
+    let nowhere = std::env::temp_dir().join("engine-files-no-data");
+    crate::Engine::new(&nowhere).files
 }
 
 impl Drop for TestFolder {
@@ -154,7 +160,7 @@ fn a_folder_that_can_no_longer_be_followed_stays_on_screen() {
 #[test]
 fn the_day_starts_at_midnight_on_the_users_clock() {
     let midnight = start_of_today().duration_since(UNIX_EPOCH).unwrap().as_secs() as i64;
-    let offset = Files.clock_offset();
+    let offset = clock_offset();
     assert_eq!((midnight + offset) % DAY as i64, 0);
     assert!((-11 * 3600..=13 * 3600).contains(&offset));
 }

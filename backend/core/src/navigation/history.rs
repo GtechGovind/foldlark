@@ -9,6 +9,14 @@ pub enum Place {
     Settings,
     RecycleBin,
     Folder(ItemPath),
+    Tool(Tool),
+}
+
+/// A page of its own that is neither a folder nor about one.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub enum Tool {
+    /// Files and folders that came, went or got a new name.
+    Changes,
 }
 
 /// A visited place and how the user left it.
@@ -127,7 +135,7 @@ impl History {
 fn above(place: &Place) -> Option<Place> {
     match place {
         Place::Home => None,
-        Place::RecycleBin | Place::Settings => Some(Place::Home),
+        Place::RecycleBin | Place::Settings | Place::Tool(_) => Some(Place::Home),
         Place::Folder(folder) => Some(folder.parent().map_or(Place::Home, |parent| Place::Folder(parent.to_owned()))),
     }
 }

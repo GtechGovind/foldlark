@@ -8,7 +8,7 @@ use backend_core::{
 };
 use backend_engine::drives::{Drive, DriveKind, DriveState};
 
-use crate::ui::text::t;
+use crate::{tools, ui::text::t};
 
 /// The name of a place for tabs, titles and the address bar.
 pub fn place_name(place: &Place, drives: &[Drive]) -> String {
@@ -16,6 +16,7 @@ pub fn place_name(place: &Place, drives: &[Drive]) -> String {
         Place::Home => t("window.home").into(),
         Place::Settings => t("settings.title").into(),
         Place::RecycleBin => t("window.recycle_bin").into(),
+        Place::Tool(tool) => t(tools::title(*tool)).into(),
         Place::Folder(folder) => folder_name(folder, drives),
     }
 }
@@ -52,6 +53,7 @@ pub fn place_icon(place: &Place) -> Option<&'static str> {
         Place::Home => Some("home"),
         Place::Settings => Some("gear"),
         Place::RecycleBin => Some("trash"),
+        Place::Tool(tool) => Some(tools::icon(*tool)),
         Place::Folder(folder) if folder.parent().is_none() => Some("drive"),
         Place::Folder(_) => None,
     }

@@ -9,7 +9,7 @@ pub(crate) mod watch;
 use std::{
     path::PathBuf,
     sync::{
-        Mutex, PoisonError, RwLock,
+        Arc, Mutex, PoisonError, RwLock,
         atomic::{AtomicBool, AtomicU32, AtomicU64, AtomicUsize, Ordering},
         mpsc::Sender,
     },
@@ -17,7 +17,7 @@ use std::{
 
 use backend_system::signal::Signal;
 
-use crate::{drive::watch::Heard, names::Names, names::search::now};
+use crate::{drive::watch::Heard, names::Names, names::search::now, news::News};
 
 /// Changes that may wait while the drive is read. With more, reading it once again is less work.
 const MOST_WAITING: usize = 100_000;
@@ -57,6 +57,8 @@ pub struct Drive {
     pub messages: Mutex<Sender<Message>>,
     /// The last [`Self::size`], for when the names are being changed.
     size: Mutex<(usize, usize)>,
+    /// Told whenever the names are others.
+    pub news: Arc<News>,
 }
 
 impl Drive {
@@ -75,6 +77,7 @@ impl Drive {
             stopping: AtomicBool::new(false),
             messages: Mutex::new(messages),
             size: Mutex::default(),
+            news: Arc::default(),
         }
     }
 
@@ -131,6 +134,11 @@ impl Drive {
 
     pub fn is_online(&self) -> bool {
         self.online.load(Ordering::Acquire)
+    }
+
+    /// Whether every name was known at some time. Before that, sums would be far too small.
+    pub fn is_known(&self) -> bool {
+        self.is_online() && self.updated.load(Ordering::Relaxed) != 0
     }
 
     pub fn is_right_now(&self) {

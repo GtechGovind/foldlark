@@ -86,6 +86,7 @@
   "files.size.gb": "{} GB",
   "files.size.kb": "{} KB",
   "files.size.mb": "{} MB",
+  "files.size.partial": "over {}",
   "files.size.pb": "{} PB",
   "files.size.tb": "{} TB",
   "files.slow": "{} is slow to answer",

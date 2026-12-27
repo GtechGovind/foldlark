@@ -7,6 +7,7 @@ mod background;
 mod drive;
 mod live;
 mod names;
+mod news;
 #[cfg(test)]
 #[path = "../tests/unit/lib/speed.rs"]
 mod speed;
@@ -15,6 +16,7 @@ mod speed;
 mod tests;
 
 use std::{
+    ffi::OsString,
     fs, io,
     path::{Path, PathBuf},
     sync::{
@@ -24,7 +26,10 @@ use std::{
     time::{Duration, SystemTime},
 };
 
-use backend_core::search::Words;
+use backend_core::{
+    logs::{Job, events},
+    search::Words,
+};
 use backend_system::signal::Signal;
 
 use crate::{background::Workers, drive::Drive, names::Names, names::snapshot};
@@ -32,7 +37,10 @@ use crate::{background::Workers, drive::Drive, names::Names, names::snapshot};
 pub use drive::list::ListError;
 pub use live::search_folder;
 pub use names::explore::{Explore, Explored, KindShare};
+pub use names::journal::{Changed, Note, What};
 pub use names::search::{Found, Results, Scope};
+pub use names::totals::Total;
+pub use news::News;
 
 /// How one drive is doing.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -67,12 +75,30 @@ pub struct Index {
     /// Held while a drive is added or let go, which may take a while. `threads` never is.
     changing: Mutex<()>,
     previous: names::search::Previous,
+    news: Arc<News>,
+}
+
+/// What came, went or got another name.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct Changes {
+    /// The newest first.
+    pub list: Vec<Changed>,
+    /// There are more than the ones here.
+    pub has_more: bool,
+    /// From here on every change is known. `None` when no drive was read to the end yet.
+    pub since: Option<SystemTime>,
 }
 
 impl Index {
     /// An empty index that keeps its saved names in `folder`.
     pub fn new(folder: &Path) -> Self {
+        Self::telling(folder, Arc::default())
+    }
+
+    /// Like [`Self::new`], and tells `news` whenever names, sizes or drives changed.
+    pub fn telling(folder: &Path, news: Arc<News>) -> Self {
         Self {
+            news,
             folder: folder.into(),
             workers: Arc::default(),
             drives: RwLock::default(),
@@ -97,7 +123,9 @@ impl Index {
         let stop = Signal::new()?;
         let old = known.map(|at| &drives[at]);
         let names = old.map_or_else(Names::new, |old| std::mem::replace(&mut *write(&old.names), Names::new()));
-        let drive = Arc::new(Drive::new(root.into(), names, stop, sender));
+        let mut drive = Drive::new(root.into(), names, stop, sender);
+        drive.news = self.news.clone();
+        let drive = Arc::new(drive);
         if let Some(old) = old {
             drive.online.store(old.is_online(), Ordering::Release);
             drive.saved.store(old.saved.load(Ordering::Relaxed), Ordering::Relaxed);
@@ -173,6 +201,63 @@ impl Index {
     /// The first `limit` rows of a list about all drives, or `None` when `stopped` said so.
     pub fn explore(&self, view: Explore, limit: usize, stopped: &dyn Fn() -> bool) -> Option<Explored> {
         names::explore::explore(&read(&self.drives).clone(), view, limit, stopped)
+    }
+
+    /// What each folder directly inside `folder` holds in all. Empty when the index does not know `folder`.
+    /// `None` when `stopped` said so. The names stay free for others between two folders.
+    pub fn folder_sizes(&self, folder: &Path, stopped: &dyn Fn() -> bool) -> Option<Vec<(OsString, Total)>> {
+        let Some((drive, below)) = self.drive_of(folder) else { return Some(Vec::new()) };
+        let job = Job::start(events::INDEX_SIZES);
+        let inside: Vec<OsString> = {
+            let names = read(&drive.names);
+            let folders = names.find(&below).into_iter().flat_map(|id| names.children(id));
+            // What a link leads to is counted where it really is.
+            folders.filter(|id| names.is_folder(*id) && !names.is_link(*id)).map(|id| names.block.exact(id)).collect()
+        };
+        let mut sizes = Vec::with_capacity(inside.len());
+        for name in inside {
+            if stopped() {
+                return None;
+            }
+            let names = read(&drive.names);
+            if let Some(id) = names.find(&below.join(&name)) {
+                let total = names::totals::total(&names, id, false, stopped)?;
+                drop(names);
+                sizes.push((name, total));
+            }
+        }
+        job.done(Some(sizes.len() as u64));
+        Some(sizes)
+    }
+
+    /// The newest `limit` changes from `since` on, below `folder` or everywhere.
+    pub fn changes(&self, since: SystemTime, limit: usize) -> Changes {
+        let since = since.duration_since(SystemTime::UNIX_EPOCH).map_or(0, |since| since.as_secs() as u32);
+        let drives: Vec<_> = read(&self.drives).iter().filter(|drive| drive.is_known()).cloned().collect();
+        let mut changes = Changes::default();
+        let mut watched = 0;
+        for drive in drives {
+            let names = read(&drive.names);
+            let (list, has_more) = names::journal::newest(&names, &drive.root, since, limit);
+            changes.list.extend(list);
+            changes.has_more |= has_more;
+            // All drives together are known only from the time the last of them is.
+            watched = watched.max(names.journal.since);
+        }
+        changes.list.sort_by_key(|changed| std::cmp::Reverse(changed.note.when));
+        changes.has_more |= changes.list.len() > limit;
+        changes.list.truncate(limit);
+        changes.since = (watched != 0).then(|| SystemTime::UNIX_EPOCH + Duration::from_secs(watched.into()));
+        changes
+    }
+
+    /// The drive that holds `folder`, when it was read completely once, and the way from its top folder.
+    fn drive_of(&self, folder: &Path) -> Option<(Arc<Drive>, PathBuf)> {
+        let drives = read(&self.drives);
+        let known = drives.iter().filter(|drive| drive.is_known());
+        // A folder tree inside another one is the closer answer.
+        let own = known.filter_map(|drive| Some((drive.clone(), folder.strip_prefix(&drive.root).ok()?.to_path_buf())));
+        own.max_by_key(|(drive, _)| drive.root.as_os_str().len())
     }
 
     /// Says that something at `path` turned out to be different, such as a result that no longer exists.

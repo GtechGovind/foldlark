@@ -4,21 +4,20 @@
 //! Anything that does not fit is refused, and the caller scans again.
 
 use std::{
-    ffi::OsString,
     fs::{self, File},
     io::{self, Write},
-    os::windows::{
-        ffi::{OsStrExt, OsStringExt},
-        fs::FileExt,
-    },
+    os::windows::{ffi::OsStrExt, fs::FileExt},
     path::Path,
 };
 
-use crate::names::Names;
+use crate::names::{
+    Names,
+    journal::{Journal, number, text},
+};
 
 const MAGIC: u64 = u64::from_le_bytes(*b"NAMEIDX\0");
 /// Change this number whenever the lists or the way names are written change.
-const VERSION: u64 = 1;
+const VERSION: u64 = 2;
 const HEAD: usize = 7;
 /// Read and checked in pieces of this size, so that each is still in the processor's cache.
 const PIECE: usize = 4 << 20;
@@ -172,41 +171,39 @@ fn lists_mut(names: &mut Names) -> [&mut [u8]; 9] {
     ]
 }
 
-/// The few large sizes and odd names: how many, then each one with its number.
+/// The few large sizes, links and odd names: how many, then each one with its number. Then the journal.
 fn extra(names: &Names) -> Vec<u8> {
-    let mut out = (names.large_sizes.len() as u32).to_le_bytes().to_vec();
-    for (id, size) in &names.large_sizes {
-        out.extend(id.to_le_bytes());
-        out.extend(size.to_le_bytes());
+    let mut out = Vec::new();
+    for numbers in [&names.large_sizes, &names.links] {
+        out.extend((numbers.len() as u32).to_le_bytes());
+        for (id, number) in numbers {
+            out.extend(id.to_le_bytes());
+            out.extend(number.to_le_bytes());
+        }
     }
+    out.extend((names.block.odd.len() as u32).to_le_bytes());
     for (id, name) in &names.block.odd {
         let units: Vec<u16> = name.encode_wide().collect();
         out.extend(id.to_le_bytes());
         out.extend((units.len() as u32).to_le_bytes());
         out.extend(units.iter().flat_map(|unit| unit.to_le_bytes()));
     }
+    names.journal.write(&mut out);
     out
 }
 
 fn add_extra(names: &mut Names, mut rest: &[u8]) -> Option<()> {
+    for numbers in [&mut names.large_sizes, &mut names.links] {
+        for _ in 0..number(&mut rest)? {
+            let (id, low, high) = (number(&mut rest)?, number(&mut rest)?, number(&mut rest)?);
+            numbers.insert(id, u64::from(high) << 32 | u64::from(low));
+        }
+    }
     for _ in 0..number(&mut rest)? {
-        let (id, low, high) = (number(&mut rest)?, number(&mut rest)?, number(&mut rest)?);
-        names.large_sizes.insert(id, u64::from(high) << 32 | u64::from(low));
+        names.block.odd.insert(number(&mut rest)?, text(&mut rest)?);
     }
-    while !rest.is_empty() {
-        let (id, length) = (number(&mut rest)?, number(&mut rest)?);
-        let (name, after) = rest.split_at_checked(length as usize * 2)?;
-        let units: Vec<u16> = name.as_chunks().0.iter().map(|two| u16::from_le_bytes(*two)).collect();
-        names.block.odd.insert(id, OsString::from_wide(&units));
-        rest = after;
-    }
-    Some(())
-}
-
-fn number(rest: &mut &[u8]) -> Option<u32> {
-    let (first, after) = rest.split_first_chunk()?;
-    *rest = after;
-    Some(u32::from_le_bytes(*first))
+    names.journal = Journal::read(&mut rest)?;
+    rest.is_empty().then_some(())
 }
 
 fn total(head: &[u64; HEAD], mut sums: Vec<u64>) -> u64 {

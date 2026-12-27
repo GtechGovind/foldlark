@@ -1,0 +1,20 @@
+{
+  "tools.changes.title": "What changed",
+  "tools.changes.since": "Since",
+  "tools.changes.day": "Today",
+  "tools.changes.week": "7 days",
+  "tools.changes.month": "30 days",
+  "tools.changes.all": "All",
+  "tools.changes.added": "New",
+  "tools.changes.deleted": "Deleted",
+  "tools.changes.renamed": "Was {}",
+  "tools.changes.unwatched": "While Foldlark was closed",
+  "tools.changes.known": "Watched since {}",
+  "tools.changes.more": "Only the newest {} are shown",
+  "tools.changes.none": "Nothing changed",
+  "tools.changes.not_read": "The drives are still being read",
+  "tools.changes.off": "Turn on the search index in Settings to see what changed",
+  "tools.changes.show": "{name}, {what}, {when}. Show in its folder",
+  "tools.changes.gone": "{name}, {what}, {when}",
+  "tools.failed": "This did not work. Try again"
+}

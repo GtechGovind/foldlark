@@ -59,7 +59,8 @@ fn without_the_index_the_folder_is_searched_live() {
 fn the_index_answers_while_drives_are_read_and_forgets_a_deleted_file() {
     let (folder, engine) = TestFolder::new("index");
     // Without its thread, so none of this PC's drives is read.
-    let session = Session::new(&folder.0.join("data/index"), Vec::new(), Arc::new(find_drives)).unwrap();
+    let session =
+        Session::new(&folder.0.join("data/index"), Vec::new(), Arc::new(find_drives), Arc::default()).unwrap();
     let session = engine.search.0.index.use_for_test(session);
     let first = engine.search.files(Words::parse("report").unwrap(), Scope::Everywhere).unwrap();
     assert_eq!(first.next_blocking().unwrap().unwrap().state, State::ReadingDrives, "no drive is known yet");

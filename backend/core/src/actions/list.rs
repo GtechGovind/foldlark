@@ -84,6 +84,7 @@ actions! {
     GoUp              "action.go_up"               Window alt("up"), [Up];
     GoHome            "action.go_home"             Window alt("home"), [];
     OpenRecycleBin    "action.open_recycle_bin"    Window None, [];
+    ShowChanges       "action.show_changes"        Window None, [];
     EditAddress       "action.edit_address"        Window alt("d"), [];
     Refresh           "action.refresh"             Window key("f5"), [];
 

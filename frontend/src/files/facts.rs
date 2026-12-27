@@ -1,6 +1,7 @@
 //! What the window asks about the folder that is shown.
 
-use backend_core::items::{Item, ItemPath, SortOrder};
+use backend_core::items::{Item, ItemKind, ItemPath, SortOrder};
+use backend_engine::sizes::Total;
 
 use super::{FolderView, draw::states::State};
 
@@ -13,6 +14,11 @@ impl FolderView {
     /// What the buttons above the files show as chosen.
     pub fn view(&self) -> ShownAs {
         ShownAs { icons: self.icons.is_some(), order: self.look.order, is_grouped: self.look.is_grouped }
+    }
+
+    /// What this folder holds in all, when the index knows it.
+    pub fn total(&self, item: &Item) -> Option<&Total> {
+        self.rows.sizes.get(&item.name).filter(|_| item.kind == ItemKind::Folder)
     }
 
     /// The one selected item, for the panel beside the files.
@@ -70,7 +76,7 @@ pub struct FolderFacts {
     pub shown: usize,
     pub filtered_out: usize,
     pub selected: usize,
-    /// Bytes of the selected files. Folders are not counted.
+    /// Bytes of what is selected, with the folders as far as the index knows them.
     pub selected_size: u64,
     /// The active filter hides something.
     pub is_filtered: bool,

@@ -6,7 +6,7 @@ use backend_core::{
     actions::{ActionId, Focus, Needs, Situation},
     items::{Item, ItemKind, ItemPath},
     logs::{Job, events},
-    navigation::{PaneError, Place, Tabs},
+    navigation::{PaneError, Place, Tabs, Tool},
     settings::{NewTab as NewTabShows, OpensIn},
 };
 use backend_engine::media::Wanted;
@@ -116,6 +116,7 @@ impl MainWindow {
             GoUp => self.go_to(Step::Up, window, cx),
             GoHome => self.go_to(Step::To(Place::Home), window, cx),
             OpenRecycleBin => self.go_to(Step::To(Place::RecycleBin), window, cx),
+            ShowChanges => self.go_to(Step::To(Place::Tool(Tool::Changes)), window, cx),
             EditAddress => self.edit_address(window, cx),
             ShowUndoHistory => self.transfers.update(cx, |transfers, cx| transfers.show_history(window, cx)),
             _ => return false,

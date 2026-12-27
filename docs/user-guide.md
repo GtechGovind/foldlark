@@ -104,6 +104,10 @@ gone, the nearest folder above it that still exists is offered.
 - Ctrl+H shows or hides hidden files, Ctrl+Shift+H protected Windows files, and Ctrl+Shift+E the endings of file
   names.
 
+The Size column shows folders too, with everything inside them, as soon as the drive is in
+[the list of file names](#the-list-of-file-names). The sizes follow changes by themselves. A file with two names counts
+once, and a link counts nothing. "over 2 GB" means that Windows did not let the app read all of it.
+
 The order, the groups and the view are the same for every folder. They are not remembered for each folder
 separately.
 
@@ -262,6 +266,13 @@ Before you type, the box shows your last three searches and a few apps and folde
 kept only until the window closes.
 
 A command that cannot run now is grey and says why, for example "Select something first".
+
+### What changed
+
+"What changed" in the search box lists the files and folders that were added, renamed or deleted: today, in the last 7
+or 30 days, or as far back as the app has watched. A click shows the item in its folder. What happened while Foldlark
+was closed is found at the next start and marked "While Foldlark was closed", because its time is not known. The list
+keeps the newest 10,000 changes of each drive.
 
 ### The list of file names
 
@@ -556,7 +567,7 @@ while you type in a text box.
 ### Without a shortcut
 
 These actions are in menus and in the search box: Duplicate tab, Pin or unpin tab, Move tab to a new window, Recycle
-Bin, Larger icons, Smaller icons, Sort by name, date, type or size, Open with, Open terminal here as administrator,
+Bin, What changed, Larger icons, Smaller icons, Sort by name, date, type or size, Open with, Open terminal here as administrator,
 Open in File Explorer, Pin, New file, Restore, Empty Recycle Bin, Undo history.
 
 ## Known limits
@@ -567,6 +578,7 @@ Open in File Explorer, Pin, New file, Restore, Empty Recycle Bin, Undo history.
 - Items that other programs add to the right-click menu of File Explorer are not shown.
 - A shortcut to a file cannot be made yet. Holding Alt while dragging, and "Make a shortcut here", only show a
   message.
+- A second name (hard link) that was made while the app runs counts twice in folder sizes until the drive is read again.
 - Search finds names, not text inside files.
 - The preview shows pictures and text. PDF, video, sound and office documents show their icon.
 - The app does not look for new versions. New versions are on the releases page of the project.

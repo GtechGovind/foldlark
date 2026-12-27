@@ -18,8 +18,8 @@ use std::{
 
 use backend_core::{
     items::{
-        Filter, Filtered, Group, Item, ItemPath, Show, SortBy, SortOrder, Today, group_items, groups, remove_items,
-        sort_items,
+        Filter, Filtered, Group, Item, ItemKind, ItemPath, Show, SortBy, SortOrder, Today, group_items, groups,
+        remove_items, sort_items,
     },
     logs::{Job, events},
     navigation::{Place, nearest_folder},
@@ -30,7 +30,11 @@ use backend_system::{
     operations::{OperationError, list_recycle_bin},
 };
 
-use crate::{Cancel, Events, Running};
+use crate::{
+    Cancel, Events, Running,
+    search::Search,
+    sizes::{FolderSizes, follow},
+};
 
 /// While a slow folder loads, its rows are sent again this often.
 const SHOW_EVERY: Duration = Duration::from_millis(200);
@@ -41,8 +45,11 @@ const SHARE: u32 = 20;
 const DAY: u64 = 24 * 60 * 60;
 
 /// Folders and their items.
-#[derive(Clone, Copy)]
-pub struct Files;
+#[derive(Clone)]
+pub struct Files {
+    /// Knows what folders hold in all.
+    search: Search,
+}
 
 /// How the rows are ordered and which are shown.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
@@ -66,6 +73,8 @@ pub struct Rows {
     /// How `visible` is divided. Empty when it is not.
     pub groups: Vec<Group>,
     pub filtered_out: usize,
+    /// What the folders hold in all, by name, as far as the index knows. Their items have the size too.
+    pub sizes: FolderSizes,
     /// The filter text cannot be used yet. These rows follow the last good one.
     pub is_filter_bad: bool,
     pub is_loading: bool,
@@ -104,15 +113,21 @@ enum Message {
     /// "Today" has become "Yesterday".
     NewDay,
     Update(Update),
+    Sizes(FolderSizes),
     WatchEnded(&'static str),
     Stop,
 }
 
 impl Files {
+    pub(crate) fn new(search: &Search) -> Self {
+        Self { search: search.clone() }
+    }
+
     /// Lists a folder or the Recycle Bin and keeps sending rows until one of the two is dropped.
     pub fn open(&self, place: &Place, look: Look) -> io::Result<(Running<FolderEvent>, OpenFolder)> {
         let (ask, messages) = mpsc::channel();
-        let (place, updates) = (place.clone(), ask.clone());
+        let (place, updates, sizes) = (place.clone(), ask.clone(), ask.clone());
+        let search = self.search.clone();
         let running = Running::start("folder", move |events, cancel| {
             let cost = Arc::new(AtomicU64::new(0));
             let is_watched = match &place {
@@ -132,7 +147,7 @@ impl Files {
                 cancel,
             };
             folder.set_look(look);
-            let failed = folder.run(is_watched).err();
+            let failed = folder.run(is_watched, &|folder| follow_sizes(&search, folder, &sizes, cancel)).err();
             if let Some(code) = failed {
                 events.send(FolderEvent::Failed { code, above: above(&place, code) });
             }
@@ -142,11 +157,22 @@ impl Files {
 
     /// Seconds to add to world time for the user's clock.
     pub fn clock_offset(&self) -> i64 {
-        let midnight = start_of_today().duration_since(UNIX_EPOCH).map_or(0, |since| since.as_secs());
-        let behind = (midnight % DAY) as i64;
-        // Midnight alone cannot tell 11 hours behind from 13 ahead. Far more people live ahead.
-        if behind < 11 * 60 * 60 { -behind } else { DAY as i64 - behind }
+        clock_offset()
     }
+}
+
+fn clock_offset() -> i64 {
+    let midnight = start_of_today().duration_since(UNIX_EPOCH).map_or(0, |since| since.as_secs());
+    let behind = (midnight % DAY) as i64;
+    // Midnight alone cannot tell 11 hours behind from 13 ahead. Far more people live ahead.
+    if behind < 11 * 60 * 60 { -behind } else { DAY as i64 - behind }
+}
+
+/// Adds up the folders on a thread of its own. Without a thread they only have no size.
+fn follow_sizes(search: &Search, folder: &Path, messages: &Sender<Message>, cancel: &Cancel) {
+    let (search, folder, messages, cancel) = (search.clone(), folder.to_owned(), messages.clone(), cancel.clone());
+    let work = move || follow(&search, &folder, &cancel, &|sizes| messages.send(Message::Sizes(sizes)).is_ok());
+    let _ = thread::Builder::new().name("folder sizes".into()).spawn(work);
 }
 
 impl OpenFolder {
@@ -210,8 +236,12 @@ struct Folder<'a> {
 }
 
 impl Folder<'_> {
-    fn run(mut self, is_watched: bool) -> Result<(), &'static str> {
+    /// `add_up` is called once the folder is listed. Its answers come as messages.
+    fn run(mut self, is_watched: bool, add_up: &dyn Fn(&Path)) -> Result<(), &'static str> {
         self.first_list()?;
+        if let Place::Folder(folder) = &self.place {
+            add_up(folder);
+        }
         if !is_watched {
             self.events.send(FolderEvent::NotWatched);
         }
@@ -233,6 +263,7 @@ impl Folder<'_> {
                     self.change(changes);
                     self.cost.store(started.elapsed().as_millis() as u64, Ordering::Relaxed);
                 }
+                Message::Sizes(sizes) => self.set_sizes(sizes),
                 Message::WatchEnded("not_found") => return Err("not_found"),
                 // Following it ended, but the folder may still be there. Listing says the real reason when not.
                 Message::WatchEnded(_) => {
@@ -342,6 +373,7 @@ impl Folder<'_> {
         let mut gone = Vec::new();
         // A file that only grows stays where it is when names give the order.
         let mut is_order_same = self.look.order.by == SortBy::Name && !self.look.is_grouped;
+        let sizes = self.rows.sizes.clone();
         for change in changes {
             is_order_same &= matches!(
                 &change,
@@ -366,6 +398,7 @@ impl Folder<'_> {
                     (to, position.or(replaced))
                 }
             };
+            let item = with_size(item, &sizes);
             let position = position.unwrap_or(items.len());
             found.insert(item.name.clone(), position);
             if position == items.len() { items.push(item) } else { items[position] = item }
@@ -375,6 +408,19 @@ impl Folder<'_> {
             self.sort();
         }
         self.send(Some(places));
+    }
+
+    /// Only sizes are other ones, so every item stays where it is unless they give the order.
+    fn set_sizes(&mut self, sizes: FolderSizes) {
+        let items = Arc::make_mut(&mut self.rows.items);
+        for item in items.iter_mut().filter(|item| item.kind == ItemKind::Folder) {
+            item.size = sizes.get(&item.name).map_or(0, |total| total.bytes);
+        }
+        self.rows.sizes = sizes;
+        if self.look.order.by == SortBy::Size {
+            self.sort();
+        }
+        self.send(None);
     }
 
     /// Takes the newest look and keeps everything else for later.
@@ -425,8 +471,16 @@ impl Folder<'_> {
     }
 }
 
+/// A folder with what it holds in all.
+fn with_size(mut item: Item, sizes: &FolderSizes) -> Item {
+    if item.kind == ItemKind::Folder {
+        item.size = sizes.get(&item.name).map_or(0, |total| total.bytes);
+    }
+    item
+}
+
 fn today() -> Today {
-    Today::new(SystemTime::now(), Files.clock_offset())
+    Today::new(SystemTime::now(), clock_offset())
 }
 
 fn above(place: &Place, code: &str) -> Option<ItemPath> {
@@ -440,7 +494,7 @@ fn above(place: &Place, code: &str) -> Option<ItemPath> {
 fn read(place: &Place, cancel: &Cancel, on_batch: &mut dyn FnMut(Vec<Item>, Vec<InBin>)) -> Result<(), &'static str> {
     let stopped = || cancel.is_stopped();
     match place {
-        Place::Home | Place::Settings => Ok(()),
+        Place::Home | Place::Settings | Place::Tool(_) => Ok(()),
         Place::Folder(folder) => list_folder(folder, &stopped, &mut |items| on_batch(items, Vec::new()))
             .map(drop)
             .map_err(|error| error.code()),

@@ -89,7 +89,10 @@ impl FolderView {
             )
             .children(self.column_width(SortBy::Type).map(kind))
             .children(self.column_width(SortBy::Date).map(date))
-            .children(self.column_width(SortBy::Size).map(|width| cell(width).text_right().child(size_of(item))))
+            .children(
+                self.column_width(SortBy::Size)
+                    .map(|width| cell(width).text_right().child(size_of(item, self.total(item)))),
+            )
     }
 
     /// Where a deleted item was: the last two folders, and all of them at the pointer.

@@ -2,6 +2,7 @@
 //!
 //! Only the folder asked for is read. Links inside it are rows like any other and are never followed.
 
+mod entries;
 mod error;
 mod joined;
 mod list;
@@ -14,6 +15,7 @@ mod records;
 pub(crate) mod test_folder;
 mod watch;
 
+pub use entries::{RawEntry, read_entries};
 pub use error::FolderError;
 pub use list::list_folder;
 pub use notice::{Notice, Woken};

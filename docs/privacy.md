@@ -38,7 +38,7 @@ cannot read it unless they are administrators. Nothing in it is encrypted by the
 |---|---|---|
 | `settings.json` | Your settings, the size and place of the last window, and the order of the sidebar sections. Readable text. | One small file |
 | `app.db` | The undo history, what Home remembers, your pins and your "never suggest" rules. See below. | Grows with the undo history |
-| `index\*.names` | One file per drive with the name, size, date and folder of every file on it. No file contents. | Grows with the number of files |
+| `index\*.names` | One file per drive with the name, size, date and folder of every file on it, and the last 10,000 changes: what was added, renamed or deleted, and when. No file contents. | Grows with the number of files |
 | `thumbnails\*.thumb` | Small copies of your pictures, about 256 pixels on the longest side. The file names are numbers, not the names of your pictures. | 256 MB, oldest removed first |
 | `logs\app.log` | What the app did and how long it took, without names. See [Logs](#logs). | 5 files of 10 MB |
 
@@ -64,7 +64,8 @@ when the database was damaged and replaced.
 ### The list of file names
 
 For search, the app keeps the names of all files on your internal and USB drives in memory and saves them in
-`index`. The list holds names, sizes, dates and folders. It never reads what is in a file. It includes files in
+`index`. The list holds names, sizes, dates and folders, and for the page
+"What changed" the names of the last 10,000 files on each drive that were added, renamed or deleted. It never reads what is in a file. It includes files in
 folders that only you can open. Network drives are not included.
 
 You can leave out drives, or turn the list off, in Settings on the page "Search". Turned off, the list is removed

@@ -42,7 +42,7 @@ pub fn menu(items: &[ItemPath], place: &Place, now: &Situation, shown: Shown, ki
             vec![Row::action(ActionId::RestoreFromBin, "undo", "menus.restore", now)],
             vec![Row::action(ActionId::DeleteForever, "trash", "menus.delete_forever", now).danger()],
         ]),
-        (Place::Settings, _) | (Place::Home, []) => Menu::default(),
+        (Place::Settings | Place::Tool(_), _) | (Place::Home, []) => Menu::default(),
         (Place::Home, [first, ..]) => on_home(first, items, kind),
     }
 }

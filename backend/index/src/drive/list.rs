@@ -1,20 +1,16 @@
 //! Reads one folder from the disk, without admin rights.
 //!
-//! The standard library asks Windows for name, size, date and attributes in one go. A walk of our own
-//! with FindFirstFileExW and its large buffer was measured 10% slower on normal folders.
+//! Name, size, date, attributes and the number of each file come in one go, and nothing is opened.
 
 use std::{
     ffi::OsString,
-    fs, io,
-    os::windows::{
-        ffi::{OsStrExt, OsStringExt},
-        fs::MetadataExt,
-    },
+    os::windows::ffi::{OsStrExt, OsStringExt},
     path::{Path, PathBuf},
     time::{Duration, SystemTime},
 };
 
 use backend_core::items::{Item, ItemKind};
+use backend_system::folders::{FolderError, RawEntry, read_entries};
 use windows::{
     Win32::Storage::FileSystem::{
         FILE_ATTRIBUTE_DIRECTORY, FILE_ATTRIBUTE_HIDDEN, FILE_ATTRIBUTE_OFFLINE, FILE_ATTRIBUTE_RECALL_ON_DATA_ACCESS,
@@ -46,6 +42,8 @@ pub struct Entry {
     /// Seconds since 1970, or zero when unknown.
     pub modified: u32,
     pub flags: u8,
+    /// The same for every name of one file on the drive. Zero when it is not known.
+    pub file: u64,
 }
 
 /// Why a folder could not be read.
@@ -69,8 +67,12 @@ impl ListError {
 
 /// Everything directly inside `folder`.
 pub fn list_folder(folder: &Path) -> Result<Vec<Entry>, ListError> {
-    let entries = fs::read_dir(long_path(folder)).map_err(|error| reason(&error))?;
-    entries.map(|entry| entry.and_then(|entry| describe(&entry)).map_err(|error| reason(&error))).collect()
+    let entries = read_entries(folder).map_err(reason)?;
+    let describe = |raw: RawEntry| Entry {
+        file: raw.file,
+        ..entry(raw.name, raw.attributes, raw.is_link, raw.size, raw.modified)
+    };
+    Ok(entries.into_iter().map(describe).collect())
 }
 
 /// One item as its folder's list describes it. The item itself is not opened. `None` when it cannot be found.
@@ -121,13 +123,6 @@ pub fn item(name: OsString, size: u64, modified: u32, flags: u8) -> Item {
     }
 }
 
-fn describe(listed: &fs::DirEntry) -> io::Result<Entry> {
-    // Both are already known from the list, so neither asks the disk again.
-    let (data, kind) = (listed.metadata()?, listed.file_type()?);
-    // For the standard library a junction is a link too. A cloud folder is not.
-    Ok(entry(listed.file_name(), data.file_attributes(), kind.is_symlink(), data.file_size(), data.last_write_time()))
-}
-
 fn entry(name: OsString, attributes: u32, is_link: bool, size: u64, modified: u64) -> Entry {
     let has = |attribute: FILE_FLAGS_AND_ATTRIBUTES| attributes & attribute.0 != 0;
     let folder = has(FILE_ATTRIBUTE_DIRECTORY);
@@ -143,6 +138,7 @@ fn entry(name: OsString, attributes: u32, is_link: bool, size: u64, modified: u6
             | flag(has(FILE_ATTRIBUTE_SYSTEM), SYSTEM)
             | flag(cloud, CLOUD_ONLY)
             | flag(folder && (is_link || on_open), CLOSED),
+        file: 0,
     }
 }
 
@@ -151,10 +147,10 @@ fn seconds(time: u64) -> u32 {
     u32::try_from((time / 10_000_000).saturating_sub(SECONDS_TO_1970)).unwrap_or(u32::MAX)
 }
 
-fn reason(error: &io::Error) -> ListError {
-    match error.kind() {
-        io::ErrorKind::NotFound | io::ErrorKind::NotADirectory => ListError::Missing,
-        io::ErrorKind::PermissionDenied => ListError::Denied,
+fn reason(error: FolderError) -> ListError {
+    match error {
+        FolderError::NotFound | FolderError::NotAFolder => ListError::Missing,
+        FolderError::AccessDenied => ListError::Denied,
         _ => ListError::Unreadable,
     }
 }

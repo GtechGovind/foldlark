@@ -119,7 +119,6 @@ fn ranks(items: &[Item], by: SortBy) -> Vec<i64> {
     match by {
         SortBy::Name => Vec::new(),
         SortBy::Date => items.iter().map(|item| item.modified.map_or(i64::MIN, date_rank)).collect(),
-        // A folder's own size is not shown yet, so folders stay in name order.
         SortBy::Size => items.iter().map(|item| i64::try_from(item.size).unwrap_or(i64::MAX)).collect(),
         SortBy::Type => type_ranks(items),
     }
