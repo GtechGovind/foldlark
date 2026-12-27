@@ -29,8 +29,8 @@ names go too. Your own files are never touched.
 
 - **Title bar.** The tabs, a button for a new tab, the search field, and the buttons of the window. Drag an empty
   part to move the window.
-- **Sidebar.** Home, Downloads, Recycle Bin, and three sections: **Pinned** (your pins), **Drives**, and
-  **Elsewhere** (network drives). Settings and the list of shortcuts are at the bottom. While files are copied, moved
+- **Sidebar.** Home, Downloads, Recycle Bin, and four sections: **Pinned** (your pins), **Drives**,
+  **Elsewhere** (network drives) and **Folders** (the folder tree). Settings and the list of shortcuts are at the bottom. While files are copied, moved
   or deleted, a card with the progress appears above them.
 - **Sheets.** The open folder is a sheet. The folders above it lie behind it as narrower sheets, so the way back
   stays in sight. Click a sheet behind to go there.
@@ -46,8 +46,12 @@ the three dots.
 
 - Click a place to open it. A click with the middle button opens it in a new tab or a new window, as chosen in
   Settings.
-- Drag a pin to another position, or right-click it to move it up or down or to unpin it. A pin whose drive is not connected says "Offline". One
-  that was moved or deleted says "Missing".
+- Drag a pin to another position, or right-click it to move it up or down or to unpin it. A pin whose drive is not
+  connected says "Offline". One that was moved or deleted says "Missing". Alt+1 to Alt+9 open the first nine.
+- "Group" in a pin's menu puts it in a group with a name. A pin that is dropped in a group joins it. Right-click the
+  name of a group to change it or to take the pins out.
+- Unfold **Folders** to see the folder tree. It follows the open folder. With the keyboard, the arrows move, open and
+  close folders, and Enter goes to one.
 - Click the title of a section to fold it. Drag a title to change the order, or right-click it to move or hide the
   section. Right-click the sidebar to bring a hidden section back.
 - Each drive shows its free space. This can be turned off in Settings.
@@ -536,6 +540,7 @@ be changed in this version.
 | Alt+Home | Home |
 | Alt+D, Ctrl+L, F4 | Type a folder path |
 | Ctrl+G | Go to a visited folder |
+| Alt+1 to Alt+9 | Open the first nine pins |
 | F5 | Refresh |
 | Ctrl+1, Ctrl+2 | Show as list, as icons |
 | Ctrl+F | Filter this folder |

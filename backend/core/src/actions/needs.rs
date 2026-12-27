@@ -20,6 +20,8 @@ pub enum Needs {
     OtherFolder,
     Undo,
     Redo,
+    /// At least this many pins.
+    Pin(usize),
     /// A tab that was closed.
     ClosedTab,
     /// Windows of the last time that did not come back by themselves.
@@ -42,6 +44,7 @@ pub struct Situation {
     pub can_undo: bool,
     pub can_redo: bool,
     pub can_reopen: bool,
+    pub pins: usize,
     pub can_bring_back: bool,
 }
 
@@ -61,6 +64,7 @@ impl Needs {
             Self::OtherFolder => now.other_in_folder,
             Self::Undo => now.can_undo,
             Self::Redo => now.can_redo,
+            Self::Pin(number) => now.pins >= number,
             Self::ClosedTab => now.can_reopen,
             Self::LastSession => now.can_bring_back,
         }
@@ -81,6 +85,7 @@ impl Needs {
             Self::OtherFolder => "not_a_folder",
             Self::Undo => "nothing_to_undo",
             Self::Redo => "nothing_to_redo",
+            Self::Pin(_) => "no_such_pin",
             Self::ClosedTab => "no_closed_tab",
             Self::LastSession => "nothing_to_bring_back",
         }

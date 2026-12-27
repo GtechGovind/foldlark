@@ -88,6 +88,15 @@ actions! {
     OpenRecycleBin    "action.open_recycle_bin"    Window None, [];
     EditAddress       "action.edit_address"        Window alt("d"), [];
     FindVisited       "action.find_visited"        Window ctrl("g"), [];
+    OpenPin1          "action.open_pin_1"          Window alt("1"), [Pin(1)];
+    OpenPin2          "action.open_pin_2"          Window alt("2"), [Pin(2)];
+    OpenPin3          "action.open_pin_3"          Window alt("3"), [Pin(3)];
+    OpenPin4          "action.open_pin_4"          Window alt("4"), [Pin(4)];
+    OpenPin5          "action.open_pin_5"          Window alt("5"), [Pin(5)];
+    OpenPin6          "action.open_pin_6"          Window alt("6"), [Pin(6)];
+    OpenPin7          "action.open_pin_7"          Window alt("7"), [Pin(7)];
+    OpenPin8          "action.open_pin_8"          Window alt("8"), [Pin(8)];
+    OpenPin9          "action.open_pin_9"          Window alt("9"), [Pin(9)];
     Refresh           "action.refresh"             Window key("f5"), [];
 
     // How the folder looks.

@@ -11,10 +11,12 @@ pub enum Section {
     Pinned,
     Drives,
     Elsewhere,
+    /// The folder tree.
+    Folders,
 }
 
 impl Section {
-    const ALL: [Self; 3] = [Self::Pinned, Self::Drives, Self::Elsewhere];
+    const ALL: [Self; 4] = [Self::Pinned, Self::Drives, Self::Elsewhere, Self::Folders];
 
     /// Its name in the settings file.
     fn id(self) -> &'static str {
@@ -22,6 +24,7 @@ impl Section {
             Self::Pinned => "pinned",
             Self::Drives => "drives",
             Self::Elsewhere => "elsewhere",
+            Self::Folders => "folders",
         }
     }
 
@@ -31,6 +34,7 @@ impl Section {
             Self::Pinned => "window.section.pinned",
             Self::Drives => "window.section.drives",
             Self::Elsewhere => "window.section.elsewhere",
+            Self::Folders => "window.section.folders",
         }
     }
 }
@@ -44,7 +48,7 @@ pub struct Shown {
 
 /// All sections in the user's order, each once.
 #[derive(Clone, Debug, PartialEq, Eq)]
-pub struct Sections(pub [Shown; 3]);
+pub struct Sections(pub [Shown; 4]);
 
 impl Sections {
     /// Takes what makes sense from the file. The rest is as it is for a new user.
@@ -53,7 +57,9 @@ impl Sections {
         let mut sections = Section::ALL.map(|section| {
             let own = saved.iter().find(|entry| entry["section"] == section.id());
             let is = |name: &str| own.is_some_and(|entry| entry[name] == true);
-            Shown { section, is_folded: is("folded"), is_hidden: is("hidden") }
+            // The tree reads folders, so it waits until somebody wants it.
+            let is_folded = is("folded") || own.is_none() && section == Section::Folders;
+            Shown { section, is_folded, is_hidden: is("hidden") }
         });
         // Sections the file does not name come last.
         sections.sort_by_key(|shown| {

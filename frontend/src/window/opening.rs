@@ -176,6 +176,7 @@ pub(super) fn show_sections(sections: &Sections, cx: &mut App) {
     for (_, view) in windows(cx) {
         let _ = view.update(cx, |this, cx| {
             this.sidebar.sections = sections.clone();
+            this.follow_tree(cx);
             cx.notify();
         });
     }

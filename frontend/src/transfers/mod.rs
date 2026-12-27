@@ -37,9 +37,11 @@ use crate::{
     app::{Backend, Command, FileWork, Run},
     ui::text::{t, t_with},
 };
+pub use confirm::{WIDTH, body};
 use conflict::Asked;
 use history::HistoryList;
 pub use keep::{is_working, quit, window_closed};
+pub use parts::{question, sheet};
 use work::Work;
 
 /// Work that ends sooner is not shown, because it would only flash.

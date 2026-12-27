@@ -199,6 +199,7 @@ impl MainWindow {
 
     /// Shows the result of file work where the user is looking. It never takes them to another place.
     fn work_ended(&mut self, _: &Entity<Transfers>, ended: &Ended, window: &mut Window, cx: &mut Context<Self>) {
+        self.read_tree_again(cx);
         match &ended.task {
             // Ready to type a better name.
             Task::New { .. } => {

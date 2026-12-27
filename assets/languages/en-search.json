@@ -91,6 +91,7 @@
   "search.blocked.nothing_to_undo": "There is nothing to undo",
   "search.blocked.nothing_to_redo": "There is nothing to redo",
   "search.blocked.no_closed_tab": "No tab was closed",
+  "search.blocked.no_such_pin": "There are not so many pins",
   "search.blocked.nothing_to_bring_back": "Your last tabs are open already",
   "search.copy_path": "Copy path",
   "search.preview": "Preview",

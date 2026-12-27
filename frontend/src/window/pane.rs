@@ -143,6 +143,7 @@ impl MainWindow {
         // The sheets behind are others now. Their folders are read again when they are opened.
         self.close_fan(cx);
         self.details_follow(window, cx);
+        self.follow_tree(cx);
         cx.notify();
     }
 

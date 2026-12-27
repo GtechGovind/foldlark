@@ -28,7 +28,8 @@ The first version.
 - **Preview with Space** for pictures and for text of any size, and a details panel beside the files.
 - **Home** shows the files, folders and apps you may need next, and says why. Anything can be hidden from it for
   good.
-- **Pins and drives in the sidebar,** with free space.
+- **Pins and drives in the sidebar,** with free space. Pins can be in groups, and Alt+1 to Alt+9 open them.
+- **A folder tree in the sidebar,** if you unfold it. It follows the open folder.
 - **In place of File Explorer, if you want.** Off at first. Folders, drives and Win+E then open here. One switch, a
   script, or removing the app gives them back exactly as they were.
 - **Ready in the background.** After the last window closes, the app stays in memory without drawing, so that the

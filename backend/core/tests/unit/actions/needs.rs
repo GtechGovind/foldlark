@@ -35,6 +35,7 @@ fn every_action_can_run_somewhere() {
         can_undo: true,
         can_redo: true,
         can_reopen: true,
+        pins: 9,
         can_bring_back: true,
     };
     let bin = Situation { in_folder: false, in_recycle_bin: true, ..folder };

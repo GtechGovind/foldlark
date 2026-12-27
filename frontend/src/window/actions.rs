@@ -13,7 +13,7 @@ use backend_engine::media::Wanted;
 use gpui::{Anchor, Context, Pixels, Point, Window};
 use gpui_component::{WindowExt, notification::Notification};
 
-use super::{MainWindow, going::Step, opening, pane::Pane, session, words::blocked};
+use super::{MainWindow, going::Step, opening, pane::Pane, session, sidebar::rows::OPEN_PIN, words::blocked};
 use crate::{
     app::{self, Backend, Command, FileWork},
     menus,
@@ -121,6 +121,10 @@ impl MainWindow {
             OpenRecycleBin => self.go_to(Step::To(Place::RecycleBin), window, cx),
             EditAddress => self.edit_address(window, cx),
             FindVisited => self.find_visited(window, cx),
+            OpenPin1 | OpenPin2 | OpenPin3 | OpenPin4 | OpenPin5 | OpenPin6 | OpenPin7 | OpenPin8 | OpenPin9 => {
+                let at = OPEN_PIN.iter().position(|open| *open == id);
+                self.open_pin(at.unwrap_or_default(), window, cx);
+            }
             ShowUndoHistory => self.transfers.update(cx, |transfers, cx| transfers.show_history(window, cx)),
             _ => return false,
         }
@@ -285,6 +289,7 @@ impl MainWindow {
             can_redo: transfers.can_redo(),
             can_reopen,
             can_bring_back,
+            pins: self.sidebar.pins.len(),
         }
     }
 

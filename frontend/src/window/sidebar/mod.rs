@@ -1,8 +1,10 @@
 //! The sidebar: Home, Recycle Bin, and sections with pins, drives and network places.
 
+mod groups;
 pub(in crate::window) mod rail;
 pub(in crate::window) mod rows;
 pub(in crate::window) mod sections;
+mod tree;
 
 use backend_core::{actions::ActionId, items::ItemPath, navigation::Place};
 use backend_engine::{
@@ -39,6 +41,7 @@ pub struct Sidebar {
     downloads: Option<ItemPath>,
     /// The list beside the rail of a small window.
     pub popup: Option<rail::Popup>,
+    tree: tree::TreeView,
     _drives: Task<()>,
     _pins: Task<()>,
 }
@@ -55,6 +58,7 @@ impl Sidebar {
                 while let Some(drives) = drives.next().await {
                     let update = this.update(cx, |this, cx| {
                         this.sidebar.drives = drives;
+                        this.follow_tree(cx);
                         cx.notify();
                     });
                     if update.is_err() {
@@ -82,6 +86,7 @@ impl Sidebar {
             drives: Vec::new(),
             downloads: engine.shell.downloads(),
             popup: None,
+            tree: tree::TreeView::new(cx),
             _drives: drives,
             _pins: pins,
         }
@@ -154,10 +159,9 @@ impl MainWindow {
         let rows: Vec<AnyElement> = match shown.section {
             // A title without rows says nothing.
             Section::Pinned if self.sidebar.pins.is_empty() => return Vec::new(),
-            Section::Pinned if !shown.is_folded => {
-                (0..self.sidebar.pins.len()).filter_map(|at| self.pin_row(at, cx)).collect()
-            }
-            Section::Pinned => Vec::new(),
+            Section::Pinned if !shown.is_folded => self.pin_rows(cx),
+            Section::Folders if !shown.is_folded => vec![self.tree_rows(cx)],
+            Section::Pinned | Section::Folders => Vec::new(),
             Section::Drives | Section::Elsewhere => {
                 let is_elsewhere = shown.section == Section::Elsewhere;
                 let drives = self.sidebar.drives.iter();
@@ -239,6 +243,7 @@ impl MainWindow {
         cx: &mut Context<Self>,
     ) {
         change(&mut self.sidebar.sections);
+        self.follow_tree(cx);
         cx.notify();
         let sections = self.sidebar.sections.clone();
         let shown = sections.clone();

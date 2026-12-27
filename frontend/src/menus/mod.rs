@@ -26,7 +26,10 @@ use gpui::{App, Pixels, Point, Window};
 use crate::app::Run;
 
 pub use layer::{MenuLayer, layer};
-pub use parts::{Dropped, arrange_menu, drive_menu, drop_menu, new_menu, pin_menu, sort_menu, tab_menu, view_menu};
+pub use parts::{
+    Dropped, Grouping, Heard, arrange_menu, drive_menu, drop_menu, group_menu, groups, new_menu, pin_menu, sort_menu,
+    tab_menu, view_menu,
+};
 pub use rows::{Choice, Menu, Row};
 pub use work::{choose_app, copy_paths, problem, show_properties};
 
