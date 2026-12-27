@@ -4397,6 +4397,7 @@ name = "plugin-archives"
 version = "0.1.0"
 dependencies = [
  "backend-core",
+ "backend-engine",
  "backend-system",
  "plugin-api",
  "windows 0.62.2",

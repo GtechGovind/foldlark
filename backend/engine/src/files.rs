@@ -30,7 +30,10 @@ use backend_system::{
     operations::{OperationError, list_recycle_bin},
 };
 
-use crate::{Cancel, Events, Running};
+use crate::{
+    Cancel, Events, Running,
+    archives::{Archives, CANCELLED, InArchive},
+};
 
 /// While a slow folder loads, its rows are sent again this often.
 const SHOW_EVERY: Duration = Duration::from_millis(200);
@@ -41,8 +44,8 @@ const SHARE: u32 = 20;
 const DAY: u64 = 24 * 60 * 60;
 
 /// Folders and their items.
-#[derive(Clone, Copy)]
-pub struct Files;
+#[derive(Clone)]
+pub struct Files(Archives);
 
 /// How the rows are ordered and which are shown.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
@@ -69,6 +72,8 @@ pub struct Rows {
     /// The filter text cannot be used yet. These rows follow the last good one.
     pub is_filter_bad: bool,
     pub is_loading: bool,
+    /// Set when the folder is in an archive, or is one.
+    pub archive: Option<InArchive>,
     /// Set when the folder itself changed: where each item of the rows before is now.
     pub places: Option<Vec<Option<usize>>>,
 }
@@ -109,18 +114,28 @@ enum Message {
 }
 
 impl Files {
+    pub(crate) fn new(archives: &Archives) -> Self {
+        Self(archives.clone())
+    }
+
     /// Lists a folder or the Recycle Bin and keeps sending rows until one of the two is dropped.
     pub fn open(&self, place: &Place, look: Look) -> io::Result<(Running<FolderEvent>, OpenFolder)> {
         let (ask, messages) = mpsc::channel();
-        let (place, updates) = (place.clone(), ask.clone());
+        let (place, updates, archives) = (place.clone(), ask.clone(), self.0.clone());
         let running = Running::start("folder", move |events, cancel| {
             let cost = Arc::new(AtomicU64::new(0));
             let is_watched = match &place {
-                Place::Folder(folder) => watch(folder, updates, cost.clone(), cancel),
+                Place::Folder(folder) => {
+                    // An archive is a file, so the folder it is in tells when it changes.
+                    let archive = archives.split(folder);
+                    let folder = archive.as_ref().and_then(|place| place.file.parent()).unwrap_or(folder);
+                    watch(folder, updates, cost.clone(), cancel)
+                }
                 _ => true,
             };
             let mut folder = Folder {
                 place: place.clone(),
+                archives: archives.clone(),
                 look: Look::default(),
                 rows: Rows::default(),
                 sorted: Vec::new(),
@@ -134,7 +149,7 @@ impl Files {
             folder.set_look(look);
             let failed = folder.run(is_watched).err();
             if let Some(code) = failed {
-                events.send(FolderEvent::Failed { code, above: above(&place, code) });
+                events.send(FolderEvent::Failed { code, above: above(&place, code, &archives) });
             }
         })?;
         Ok((running, OpenFolder(ask)))
@@ -142,11 +157,15 @@ impl Files {
 
     /// Seconds to add to world time for the user's clock.
     pub fn clock_offset(&self) -> i64 {
-        let midnight = start_of_today().duration_since(UNIX_EPOCH).map_or(0, |since| since.as_secs());
-        let behind = (midnight % DAY) as i64;
-        // Midnight alone cannot tell 11 hours behind from 13 ahead. Far more people live ahead.
-        if behind < 11 * 60 * 60 { -behind } else { DAY as i64 - behind }
+        clock_offset()
     }
+}
+
+fn clock_offset() -> i64 {
+    let midnight = start_of_today().duration_since(UNIX_EPOCH).map_or(0, |since| since.as_secs());
+    let behind = (midnight % DAY) as i64;
+    // Midnight alone cannot tell 11 hours behind from 13 ahead. Far more people live ahead.
+    if behind < 11 * 60 * 60 { -behind } else { DAY as i64 - behind }
 }
 
 impl OpenFolder {
@@ -194,6 +213,7 @@ fn watch(folder: &Path, updates: Sender<Message>, cost: Arc<AtomicU64>, cancel: 
 
 struct Folder<'a> {
     place: Place,
+    archives: Archives,
     look: Look,
     /// What was sent last, without `places`.
     rows: Rows,
@@ -228,6 +248,8 @@ impl Folder<'_> {
                     self.send(None);
                 }
                 Message::ListAgain | Message::Update(Update::ListAgain) => self.list_again()?,
+                // These are about the folder that the archive is in. Its list is kept, so asking again is quick.
+                Message::Update(Update::Changes(_)) if self.rows.archive.is_some() => self.list_again()?,
                 Message::Update(Update::Changes(changes)) => {
                     let started = Instant::now();
                     self.change(changes);
@@ -265,8 +287,8 @@ impl Folder<'_> {
     fn first_list(&mut self) -> Result<(), &'static str> {
         self.rows.is_loading = true;
         let mut shown_at = None;
-        let (place, cancel) = (self.place.clone(), self.cancel);
-        read(&place, cancel, &mut |items, bin| {
+        let (place, cancel, archives) = (self.place.clone(), self.cancel, self.archives.clone());
+        self.rows.archive = read(&place, &archives, cancel, &mut |items, bin| {
             Arc::make_mut(&mut self.rows.items).extend(items);
             Arc::make_mut(&mut self.rows.bin).extend(bin);
             self.take_looks();
@@ -284,7 +306,7 @@ impl Folder<'_> {
 
     fn list_again(&mut self) -> Result<(), &'static str> {
         let (mut items, mut bin) = (Vec::new(), Vec::new());
-        read(&self.place, self.cancel, &mut |more, more_bin| {
+        self.rows.archive = read(&self.place, &self.archives, self.cancel, &mut |more, more_bin| {
             items.extend(more);
             bin.extend(more_bin);
         })?;
@@ -293,6 +315,9 @@ impl Folder<'_> {
         }
         if self.place == Place::RecycleBin {
             self.replace_bin(items, bin);
+            return Ok(());
+        }
+        if self.rows.archive.is_some() && items == *self.rows.items {
             return Ok(());
         }
         let names: HashSet<&str> = items.iter().map(|item| item.name.as_str()).collect();
@@ -426,25 +451,47 @@ impl Folder<'_> {
 }
 
 fn today() -> Today {
-    Today::new(SystemTime::now(), Files.clock_offset())
+    Today::new(SystemTime::now(), clock_offset())
 }
 
-fn above(place: &Place, code: &str) -> Option<ItemPath> {
+fn above(place: &Place, code: &str, archives: &Archives) -> Option<ItemPath> {
     match place {
-        Place::Folder(folder) if code == "not_found" => nearest_folder(folder.parent()?, Path::is_dir),
+        Place::Folder(folder) if code == "not_found" => {
+            nearest_folder(folder.parent()?, |folder| folder.is_dir() || archives.is_folder(folder, &|| false))
+        }
         _ => None,
     }
 }
 
-/// Reads all of `place` and gives it to `on_batch` in parts.
-fn read(place: &Place, cancel: &Cancel, on_batch: &mut dyn FnMut(Vec<Item>, Vec<InBin>)) -> Result<(), &'static str> {
+/// Reads all of `place` and gives it to `on_batch` in parts. Says so when it is in an archive.
+fn read(
+    place: &Place,
+    archives: &Archives,
+    cancel: &Cancel,
+    on_batch: &mut dyn FnMut(Vec<Item>, Vec<InBin>),
+) -> Result<Option<InArchive>, &'static str> {
     let stopped = || cancel.is_stopped();
     match place {
-        Place::Home | Place::Settings => Ok(()),
+        Place::Home | Place::Settings => Ok(None),
+        Place::Folder(folder) if archives.split(folder).is_some() => {
+            let job = Job::start(events::FOLDER_OPEN);
+            match archives.list(folder, &stopped) {
+                Ok((items, archive)) => {
+                    job.done(Some(items.len() as u64));
+                    on_batch(items, Vec::new());
+                    Ok(Some(archive))
+                }
+                Err(CANCELLED) => Ok(None),
+                Err(code) => {
+                    job.failed(code);
+                    Err(code)
+                }
+            }
+        }
         Place::Folder(folder) => list_folder(folder, &stopped, &mut |items| on_batch(items, Vec::new()))
-            .map(drop)
+            .map(|_| None)
             .map_err(|error| error.code()),
-        Place::RecycleBin => list_bin(&stopped, on_batch),
+        Place::RecycleBin => list_bin(&stopped, on_batch).map(|()| None),
     }
 }
 

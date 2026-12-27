@@ -1,0 +1,105 @@
+//! Archives as folders, and what is in them as files.
+
+use std::{fs, path::Path};
+
+use backend_core::navigation::Place as Folder;
+use backend_engine::{
+    drives::Found,
+    files::{FolderEvent, Look, Rows},
+    media::Preview,
+    operations::Task,
+};
+use plugin_api::archives::Format;
+
+use crate::place::Place;
+
+fn names(rows: &Rows) -> Vec<&str> {
+    rows.visible.iter().map(|at| rows.items[*at].name.as_str()).collect()
+}
+
+fn look(place: &Place, path: &Path) -> Found {
+    place.engine().drives.look(vec![path.into()]).unwrap().next_blocking().unwrap().1
+}
+
+#[test]
+fn an_archive_lists_like_a_folder_and_follows_changes() {
+    let place = Place::new();
+    place.file("in/a/one.txt", "one");
+    place.file("in/two.txt", "two");
+    let archive = place.pack("in", "x.zip", Format::Zip);
+    let (running, _open) = place.engine().files.open(&Folder::Folder(archive.clone()), Look::default()).unwrap();
+    let next = || loop {
+        match running.next_blocking().unwrap() {
+            FolderEvent::Rows(rows) if !rows.is_loading => return rows,
+            FolderEvent::Rows(_) => {}
+            other => panic!("{other:?}"),
+        }
+    };
+    let rows = next();
+    assert_eq!(names(&rows), ["a", "two.txt"]);
+    let facts = rows.archive.unwrap();
+    assert_eq!((facts.archive, facts.can_change), (archive.clone(), true));
+    place.done(Task::Rename { item: archive.join("two.txt"), name: "three.txt".into() });
+    while names(&next()) != ["a", "three.txt"] {}
+
+    let gone = place.engine().files.open(&Folder::Folder(archive.join("no")), Look::default()).unwrap();
+    let event = gone.0.next_blocking().unwrap();
+    assert!(matches!(event, FolderEvent::Failed { code: "not_found", above: Some(above) } if above == archive));
+}
+
+#[test]
+fn says_what_is_at_a_path() {
+    let place = Place::new();
+    place.file("in/a/one.txt", "one");
+    let archive = place.pack("in", "x.zip", Format::Zip);
+    let folder = place.folder("folder.zip");
+    assert_eq!(look(&place, &archive), Found::Folder);
+    assert_eq!(look(&place, &folder), Found::Folder);
+    assert_eq!(look(&place, &archive.join("a")), Found::Folder);
+    assert_eq!(look(&place, &archive.join(r"a\one.txt")), Found::Packed);
+    assert_eq!(look(&place, &archive.join(r"a\b\c")), Found::Gone { nearest: Some(archive.join("a")) });
+    let inside = place.engine().drives.folders_in(archive.clone(), true).unwrap().next_blocking().unwrap().unwrap();
+    assert_eq!(inside.folders, [archive.join("a")]);
+}
+
+#[test]
+fn an_archive_in_an_archive_opens_and_cannot_be_changed() {
+    let place = Place::new();
+    place.file("deep/one.txt", "one");
+    fs::create_dir(place.path("in")).unwrap();
+    place.pack("deep", "in/inner.7z", Format::SevenZip);
+    let outer = place.pack("in", "outer.zip", Format::Zip);
+    let inner = outer.join("inner.7z");
+    assert_eq!(look(&place, &inner), Found::Folder);
+    assert_eq!(look(&place, &inner.join("one.txt")), Found::Packed);
+    let to = place.folder("out");
+    place.done(Task::Copy { items: vec![inner.join("one.txt")], to });
+    assert_eq!(place.tree("out"), ["one.txt=one"]);
+    let ran = place.run(Task::Delete { items: vec![inner.join("one.txt")], forever: false, ask: false });
+    assert_eq!(ran.failures[0].code, "archive_read_only");
+}
+
+#[test]
+fn a_file_is_taken_out_to_open_or_preview_it() {
+    let place = Place::new();
+    place.file("in/a/one.txt", "some text");
+    let archive = place.pack("in", "x.zip", Format::Zip);
+    let item = archive.join(r"a\one.txt");
+    let fetch = |read_only| place.done(Task::Fetch { items: vec![item.clone()], read_only }).fetched;
+    let opened = fetch(true);
+    assert_eq!(fs::read_to_string(&opened[0]).unwrap(), "some text");
+    assert!(fs::metadata(&opened[0]).unwrap().permissions().readonly());
+    assert_eq!(fetch(true), opened, "the same copy again");
+    let copy = fetch(false);
+    assert!(!fs::metadata(&copy[0]).unwrap().permissions().readonly());
+
+    let preview = place.engine().media.preview(item, 100, 80).unwrap();
+    let mut last = None;
+    while let Some(next) = preview.next_blocking() {
+        last = Some(next);
+    }
+    assert!(matches!(last, Some(Preview::Text(..))));
+    let preview = place.engine().media.preview(archive, 100, 80).unwrap();
+    let Some(Preview::Archive(contents)) = preview.next_blocking() else { panic!("no list") };
+    assert_eq!(contents.amount("").files, 1);
+}

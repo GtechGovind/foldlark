@@ -35,15 +35,24 @@ pub enum OperationKind {
     New,
     Delete,
     Restore,
+    /// Take something out of an archive.
+    Extract,
+    /// Make an archive.
+    Pack,
+    /// Change what is in an archive.
+    ChangeArchive,
 }
 
-const KINDS: [(OperationKind, &str); 6] = [
+const KINDS: [(OperationKind, &str); 9] = [
     (OperationKind::Copy, "copy"),
     (OperationKind::Move, "move"),
     (OperationKind::Rename, "rename"),
     (OperationKind::New, "new"),
     (OperationKind::Delete, "delete"),
     (OperationKind::Restore, "restore"),
+    (OperationKind::Extract, "extract"),
+    (OperationKind::Pack, "pack"),
+    (OperationKind::ChangeArchive, "change_archive"),
 ];
 
 /// Whether steps take an operation back or do it again.
@@ -163,8 +172,11 @@ pub fn history(store: &Store, limit: usize) -> Result<Vec<HistoryEntry>, Operati
          )
          SELECT newest.id, newest.kind, started, sum(looked.id = origin AND state <> 0),
              min(state) > 0 AND max(can AND NOT backward), min(state) > 0 AND max(can AND backward),
-             (SELECT iif(kind = 'restore', target, coalesce(source, target)) FROM steps
-              WHERE operation = newest.id AND state <> 0 ORDER BY origin, id LIMIT 1)
+             (SELECT iif(kind IN ('restore', 'unpack') OR (newest.kind = 'change_archive' AND kind = 'move_over'),
+                 target, coalesce(source, target)) FROM steps
+              WHERE operation = newest.id AND state <> 0
+              -- The new archive first has another name. The old one, which goes to the bin, has the right one.
+              ORDER BY newest.kind = 'change_archive' AND kind <> 'recycle', origin, id LIMIT 1)
          FROM newest JOIN looked ON looked.operation = newest.id GROUP BY newest.id ORDER BY newest.id DESC",
     )?;
     let rows = read.query_map([i64::try_from(limit).unwrap_or(i64::MAX)], |row| {

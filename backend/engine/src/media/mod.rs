@@ -18,7 +18,7 @@ use std::{
 
 use backend_system::media::{Pixels, ThumbnailCache, Wanted as SystemWanted};
 
-use crate::{Running, Shared};
+use crate::{Running, Shared, archives::Archives};
 use pictures::Slots;
 
 pub use facts::PictureFacts;
@@ -76,15 +76,17 @@ pub struct Media(Arc<Parts>);
 
 struct Parts {
     shared: Shared,
+    archives: Archives,
     saved: OnceLock<ThumbnailCache>,
     picture_slots: Slots,
     icon_slots: Slots,
 }
 
 impl Media {
-    pub(crate) fn new(shared: &Shared) -> Self {
+    pub(crate) fn new(shared: &Shared, archives: &Archives) -> Self {
         Self(Arc::new(Parts {
             shared: shared.clone(),
+            archives: archives.clone(),
             saved: OnceLock::new(),
             picture_slots: Slots::new(PICTURE_WORKERS),
             icon_slots: Slots::new(ICON_WORKERS),

@@ -107,7 +107,10 @@ pub enum Part {
     /// Also says that the plugin is still at work.
     Progress(Progress),
     /// Something that was not packed or unpacked, or that is damaged. The rest goes on.
-    LeftOut { name: String, code: String },
+    LeftOut {
+        name: String,
+        code: String,
+    },
 }
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]

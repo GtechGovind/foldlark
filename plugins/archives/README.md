@@ -29,3 +29,6 @@ An archive is untrusted. A crash here does not reach the app.
 - Links are never made. One that points to a file inside becomes a copy of it (`unpack.rs`).
 - What grows suspiciously large is stopped and needs a clear yes, and free space is looked at first (`guard.rs`).
 - Files get the download mark of the archive, so Windows still warns before running them (`mark.rs`).
+
+May use: plugins/api, core, system, index.
+Must never use: frontend, engine, another plugin.

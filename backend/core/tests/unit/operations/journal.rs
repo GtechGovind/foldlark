@@ -9,7 +9,12 @@ use crate::store::{
     Store,
     tests::{TempFolder, helper_folder, run_and_kill},
 };
-use std::{fs, path::PathBuf, time::Duration};
+use std::{
+    fs,
+    path::PathBuf,
+    sync::atomic::{AtomicU32, Ordering},
+    time::Duration,
+};
 
 struct Desk {
     /// First, so the database is closed before its folder is removed.
@@ -35,17 +40,18 @@ impl Desk {
     }
 
     /// Does one step. Returns the new place in the bin for a recycled item.
-    fn carry_out(&self, step: &Step, number: usize) -> Option<PathBuf> {
+    fn carry_out(&self, step: &Step) -> Option<PathBuf> {
         match step {
             Step::Copy { from, to, .. } => drop(fs::copy(from, to).unwrap()),
-            Step::Move { from, to, .. } | Step::Rename { from, to } | Step::Restore { bin: from, to } => {
-                fs::rename(from, to).unwrap();
-            }
+            Step::Move { from, to, .. }
+            | Step::Rename { from, to }
+            | Step::Unpack { from, to }
+            | Step::Restore { bin: from, to } => fs::rename(from, to).unwrap(),
             Step::New { path, kind: ItemKind::Folder } => fs::create_dir(path).unwrap(),
             Step::New { path, .. } => fs::write(path, "").unwrap(),
             Step::Recycle { path } => {
-                let place =
-                    self.path("bin").join(format!("{number}-{}", fs::read_dir(self.path("bin")).unwrap().count()));
+                static NEXT: AtomicU32 = AtomicU32::new(0);
+                let place = self.path("bin").join(NEXT.fetch_add(1, Ordering::Relaxed).to_string());
                 fs::rename(path, &place).unwrap();
                 return Some(place);
             }
@@ -55,8 +61,8 @@ impl Desk {
     }
 
     fn finish(&self, ids: &[StepId], steps: &[Step]) {
-        for (number, (id, step)) in ids.iter().zip(steps).enumerate() {
-            let bin = self.carry_out(step, number);
+        for (id, step) in ids.iter().zip(steps) {
+            let bin = self.carry_out(step);
             mark_done(&self.store, *id, step.target().and_then(look), bin.as_deref()).unwrap();
         }
     }
@@ -128,6 +134,7 @@ fn one_of_each(work: &Path) -> Vec<Step> {
         Step::Rename { from: path("a.txt"), to: path("A.txt") },
         Step::Recycle { path: path("b.txt") },
         Step::Move { from: path("A.txt"), to: path("new/b.txt"), replace: false },
+        Step::Unpack { from: work.with_file_name("unpacked.txt"), to: path("unpacked.txt") },
     ]
 }
 
@@ -137,6 +144,7 @@ fn every_kind() -> (Desk, Vec<Step>) {
     fs::create_dir(desk.path("work")).unwrap();
     fs::write(desk.path("work/a.txt"), "a").unwrap();
     fs::write(desk.path("work/b.txt"), "b").unwrap();
+    fs::write(desk.path("unpacked.txt"), "unpacked").unwrap();
     let steps = one_of_each(&desk.path("work"));
     (desk, steps)
 }
@@ -159,7 +167,7 @@ fn every_kind_is_undone_and_redone_after_restarts() {
         assert_eq!(desk.state(), after);
     }
     let entry = desk.entry();
-    assert_eq!((entry.id, entry.kind, entry.steps), (operation, OperationKind::Move, 6));
+    assert_eq!((entry.id, entry.kind, entry.steps), (operation, OperationKind::Move, 7));
     assert_eq!(entry.example, desk.path("work").join("new"));
     assert!(entry.started.elapsed().unwrap() < Duration::from_secs(60));
 }
@@ -191,10 +199,10 @@ fn an_undo_that_stopped_halfway_can_go_on() {
     let ids = plan_reverse(&desk.store, operation, Direction::Undo, &part).unwrap();
     desk.finish(&ids[..1], std::slice::from_ref(&part[0].step));
     mark_not_done(&desk.store, &ids[1..]).unwrap();
-    assert_eq!((desk.entry().can_undo, desk.entry().can_redo, desk.entry().steps), (true, true, 6));
-    assert_eq!(desk.reverse(operation, Direction::Undo), 5);
+    assert_eq!((desk.entry().can_undo, desk.entry().can_redo, desk.entry().steps), (true, true, 7));
+    assert_eq!(desk.reverse(operation, Direction::Undo), 6);
     assert_eq!(desk.state(), before);
-    assert_eq!(desk.reverse(operation, Direction::Redo), 6);
+    assert_eq!(desk.reverse(operation, Direction::Redo), 7);
 }
 
 #[test]
@@ -290,7 +298,28 @@ fn helper_stops_between_the_writes() {
     let operation = begin(&desk.store, OperationKind::Move).unwrap();
     let ids = plan(&desk.store, operation, &steps).unwrap();
     desk.finish(&ids[..3], &steps[..3]);
-    desk.carry_out(&steps[3], 3);
+    desk.carry_out(&steps[3]);
     fs::write(folder.join("ready"), "").unwrap();
     std::thread::sleep(Duration::from_secs(60));
+}
+
+#[test]
+fn work_on_archives_is_named_after_what_the_user_knows() {
+    let store = Store::in_memory().unwrap();
+    let path = |name: &str| PathBuf::from(r"C:\x").join(name);
+    let unpack = |to: &str| Step::Unpack { from: path(r"~own\a.zip"), to: path(to) };
+    let example = |kind, steps: &[Step]| {
+        let ids = plan(&store, begin(&store, kind).unwrap(), steps).unwrap();
+        ids.iter().for_each(|id| mark_done(&store, *id, None, None).unwrap());
+        history(&store, 1).unwrap().remove(0).example
+    };
+    assert_eq!(example(OperationKind::Extract, &[unpack("one.txt")]), path("one.txt"));
+    let steps = [
+        unpack("a (2).zip"),
+        Step::Recycle { path: path("a.zip") },
+        Step::Rename { from: path("a (2).zip"), to: path("a.zip") },
+    ];
+    assert_eq!(example(OperationKind::ChangeArchive, &steps), path("a.zip"));
+    let over = Step::Move { from: path(r"~own\a.zip"), to: path("a.zip"), replace: true };
+    assert_eq!(example(OperationKind::ChangeArchive, &[over]), path("a.zip"));
 }

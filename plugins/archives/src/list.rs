@@ -35,7 +35,13 @@ pub fn identify(item: &Item, names: &mut Names) -> Result<Option<(String, ItemKi
 pub fn list(archive: &Path, talk: &Talk) -> Result<Done, Code> {
     let mut reader = Reader::open(archive, None, talk)?;
     let (mut names, mut batch, mut done) = (Names::default(), Vec::new(), Done::default());
-    while let Some(item) = reader.next_item()? {
+    let mut buffer = Vec::new();
+    while let Some(mut item) = reader.next_item()? {
+        // One packed file, such as `.gz`, does not say how large it becomes. A list without sizes helps nobody.
+        if item.size.is_none() && matches!(item.kind, Kind::File) && !item.locked {
+            buffer.resize(crate::BUFFER, 0);
+            item.size = Some(read_all(&mut reader, &mut buffer, talk)?);
+        }
         let entry = |name, kind, problem: Option<Code>| Entry {
             name,
             folder: kind == ItemKind::Folder,
