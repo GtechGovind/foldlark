@@ -1,0 +1,17 @@
+# Monthly, in one pull request each, so updates stay easy to review.
+version: 2
+updates:
+  - package-ecosystem: cargo
+    directory: /
+    schedule:
+      interval: monthly
+    groups:
+      libraries:
+        patterns: ["*"]
+    ignore:
+      # GPUI and its component library must be updated together, by hand.
+      - dependency-name: "gpui*"
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: monthly
