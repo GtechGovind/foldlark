@@ -3,7 +3,8 @@
 use backend_core::{actions::ActionId, navigation::Place};
 use gpui::{
     AnyElement, Context, Div, FocusHandle, InteractiveElement, IntoElement, KeyDownEvent, ParentElement, Role,
-    Stateful, StatefulInteractiveElement, Styled, Window, anchored, deferred, div, point, prelude::FluentBuilder, px,
+    SharedString, Stateful, StatefulInteractiveElement, Styled, Window, anchored, deferred, div, point,
+    prelude::FluentBuilder, px,
 };
 
 use super::rows::opens;
@@ -45,7 +46,7 @@ impl MainWindow {
     pub(in crate::window) fn rail(&self, cx: &mut Context<Self>) -> impl IntoElement + use<> {
         let here = self.spot();
         let place = |spot, name, label, place, cx: &mut Context<Self>| {
-            opens(button(name, t(label), here == Some(spot), cx), place, cx)
+            opens(self.rail_button(name, t(label), here == Some(spot), cx), place, cx)
         };
         let downloads = self.sidebar.downloads.clone().map(Place::Folder);
         div()
@@ -65,7 +66,7 @@ impl MainWindow {
             .child(self.list_button(List::Drives, "drive", "window.section.drives", here == Some(Spot::Drives), cx))
             .child(div().flex_1())
             .child(
-                button(
+                self.rail_button(
                     "gear",
                     with_shortcut(t("window.open_settings"), ActionId::OpenSettings),
                     here == Some(Spot::Settings),
@@ -100,11 +101,38 @@ impl MainWindow {
             .relative()
             .flex_none()
             .child(
-                button(name, t(label), is_here || popup.is_some(), cx)
+                self.rail_button(name, t(label), is_here || popup.is_some(), cx)
                     .aria_expanded(popup.is_some())
                     .on_click(cx.listener(move |this, _, window, cx| this.open_list(list, window, cx))),
             )
             .children(popup.map(|popup| self.popup(popup, label, cx)))
+    }
+
+    fn rail_button(
+        &self,
+        name: &'static str,
+        label: impl Into<SharedString>,
+        is_here: bool,
+        cx: &Context<Self>,
+    ) -> Stateful<Div> {
+        let (colors, label) = (colors(cx), label.into());
+        pressable(name, label.clone(), cx)
+            .aria_selected(is_here)
+            .size(px(WIDTH))
+            .flex_none()
+            .justify_center()
+            .rounded(px(10.))
+            .cursor_pointer()
+            // It would lie over the open list.
+            .when(self.sidebar.popup.is_none(), |button| {
+                button.tooltip(move |window, cx| gpui_component::tooltip::Tooltip::new(label.clone()).build(window, cx))
+            })
+            .map(
+                |button| {
+                    if is_here { button.bg(colors.selected) } else { button.hover(|button| button.bg(colors.raised)) }
+                },
+            )
+            .child(icon(name, px(20.)).text_color(colors.text))
     }
 
     pub(in crate::window) fn open_list(&mut self, list: List, window: &mut Window, cx: &mut Context<Self>) {
@@ -187,29 +215,6 @@ impl MainWindow {
         }
         cx.stop_propagation();
     }
-}
-
-fn button(
-    name: &'static str,
-    label: impl Into<gpui::SharedString>,
-    is_here: bool,
-    cx: &Context<MainWindow>,
-) -> Stateful<Div> {
-    let (colors, label) = (colors(cx), label.into());
-    pressable(name, label.clone(), cx)
-        .aria_selected(is_here)
-        .size(px(WIDTH))
-        .flex_none()
-        .justify_center()
-        .rounded(px(10.))
-        .cursor_pointer()
-        .tooltip(move |window, cx| gpui_component::tooltip::Tooltip::new(label.clone()).build(window, cx))
-        .map(
-            |button| {
-                if is_here { button.bg(colors.selected) } else { button.hover(|button| button.bg(colors.raised)) }
-            },
-        )
-        .child(icon(name, px(20.)).text_color(colors.text))
 }
 
 #[cfg(test)]

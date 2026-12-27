@@ -170,7 +170,8 @@ fn page(rows: &[Row], kind: Kind) -> Inside {
         && rest.first().is_none_or(|next| next.position != first.position)
     {
         title = Some(SharedString::from(first.text.trim_start_matches('#').trim().to_owned()));
-        rows = rest;
+        // The gap below the title is always the same.
+        rows = &rest[rest.iter().position(|row| !row.text.trim().is_empty()).unwrap_or(rest.len())..];
     }
     let rows: Vec<&str> = rows.iter().take(ROWS).map(|row| &*row.text).collect();
     Inside::Text(title, rows.join("\n").into())

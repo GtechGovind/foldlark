@@ -60,7 +60,7 @@ fn the_panel_shows_what_is_inside_and_the_facts(cx: &mut TestAppContext) {
     select(&view, "notes.md", cx);
     view.read_with(cx, |view, _| {
         let Inside::Text(title, rows) = &view.details.inside else { panic!("no page") };
-        assert_eq!((title.as_deref(), rows.trim()), (Some("Brand voice"), "Warm and short."));
+        assert_eq!((title.as_deref(), rows.as_ref()), (Some("Brand voice"), "Warm and short."));
     });
     let has = |label: &str, cx: &mut VisualTestContext| spoken(cx).iter().any(|node| node["label"] == label);
     assert!(facts(cx).contains("notes.md, Type") && has("Preview", cx));

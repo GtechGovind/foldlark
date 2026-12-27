@@ -280,6 +280,7 @@ impl Render for MainWindow {
                     .flex_1()
                     .min_h_0()
                     .flex()
+                    .bg(colors.frame)
                     // In a small window only its icons fit.
                     .child(if f32::from(window.viewport_size().width) < 900. {
                         div().pt(px(6.)).pb(px(12.)).px(px(10.)).child(self.rail(cx))

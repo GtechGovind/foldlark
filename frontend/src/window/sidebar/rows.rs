@@ -176,6 +176,7 @@ impl MainWindow {
         cx: &Context<Self>,
     ) -> Stateful<Div> {
         let colors = colors(cx);
+        let says_all = tooltip == label;
         let row = pressable(id, label, cx)
             .aria_selected(is_here)
             .h(px(36.))
@@ -186,7 +187,10 @@ impl MainWindow {
             .rounded(px(10.))
             .cursor_pointer()
             .font_weight(FontWeight(if is_here { 650. } else { 480. }))
-            .tooltip(move |window, cx| gpui_component::tooltip::Tooltip::new(tooltip.clone()).build(window, cx));
+            // What the row says itself needs no second time.
+            .when(!says_all, |row| {
+                row.tooltip(move |window, cx| gpui_component::tooltip::Tooltip::new(tooltip.clone()).build(window, cx))
+            });
         match (is_here, self.sidebar.popup.is_some()) {
             (false, _) => row.hover(|row| row.bg(colors.raised)),
             (true, false) => row.bg(colors.panel).shadow(shadow(false, cx)),
