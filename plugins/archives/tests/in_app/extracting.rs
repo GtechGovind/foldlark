@@ -108,21 +108,21 @@ fn a_bomb_needs_a_yes_and_leaves_nothing_without() {
 #[test]
 fn stopping_removes_only_what_this_job_made() {
     let place = Place::new();
-    let mut state = 1_u64;
-    let noise: Vec<u8> = (0..40 << 20)
-        .map(|_| {
-            state = state.wrapping_mul(6_364_136_223_846_793_005).wrapping_add(1);
-            (state >> 56) as u8
-        })
-        .collect();
-    let big = place.file("big.bin", noise);
+    let big = place.path("big.bin");
+    fs::File::create(&big).unwrap().set_len(1 << 30).unwrap();
     let archive = place.path("big.zip");
     place.done(Task::Pack { items: vec![big], to: archive.clone(), how: how(Format::Zip) });
     place.file("out/mine.txt", "mine");
     let job = place.engine().operations.start(extract(&archive, place.path("out"), Layout::Folder)).unwrap();
+    let mut is_writing = false;
     while let Some(event) = job.next_blocking() {
         match event {
-            Event::Progress(_) => job.stop(),
+            Event::Ask(_) => {
+                is_writing = true;
+                job.reply(Reply::Yes);
+            }
+            Event::Progress(now) if is_writing && now.bytes_done > 0 => job.stop(),
+            Event::Progress(_) => {}
             Event::Finished(summary) => assert!(summary.cancelled),
             other => panic!("{other:?}"),
         }

@@ -41,6 +41,9 @@ const SHOW_EVERY: Duration = Duration::from_millis(200);
 /// Showing changes may take one part in this many of the time. With 100,000 items it is slow work.
 const SHARE: u32 = 20;
 
+/// Putting a changed archive in place of the old one takes no longer than this.
+const REPLACED_IN: Duration = Duration::from_secs(3);
+
 const DAY: u64 = 24 * 60 * 60;
 
 /// Folders and their items.
@@ -305,6 +308,7 @@ impl Folder<'_> {
     }
 
     fn list_again(&mut self) -> Result<(), &'static str> {
+        self.wait_for_archive();
         let (mut items, mut bin) = (Vec::new(), Vec::new());
         self.rows.archive = read(&self.place, &self.archives, self.cancel, &mut |more, more_bin| {
             items.extend(more);
@@ -326,6 +330,16 @@ impl Folder<'_> {
         changes.extend(items.into_iter().map(Change::Changed));
         self.change(changes);
         Ok(())
+    }
+
+    /// A changed archive takes the place of the old one, and in between there is none. That is not the end of it.
+    fn wait_for_archive(&self) {
+        let (Place::Folder(folder), true) = (&self.place, self.rows.archive.is_some()) else { return };
+        let started = Instant::now();
+        let is_away = || self.archives.split(folder).is_none();
+        while is_away() && started.elapsed() < REPLACED_IN && !self.cancel.is_stopped() {
+            thread::sleep(Duration::from_millis(20));
+        }
     }
 
     /// Names may repeat in the bin, so its items are told apart by where they are now.
