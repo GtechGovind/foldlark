@@ -8,21 +8,21 @@ fn name(test: &str) -> String {
 #[test]
 fn a_second_copy_hands_its_folder_over() {
     let app = name("hand-over");
-    let Start::First(listener) = start_or_hand_over(&app, None) else { panic!("not the first") };
+    let Start::First(listener) = start_or_hand_over(&app, &Ask::Window) else { panic!("not the first") };
     let (sender, folders) = channel();
     let running = thread::spawn(move || {
         listener.run(&mut |request| {
             request.accept();
-            sender.send(request.folder.clone()).unwrap();
-            request.folder.is_some()
+            sender.send(request.ask.clone()).unwrap();
+            !request.newer && request.ask != Ask::Window
         });
     });
     // Not valid text, but a possible name in Windows.
     let folder = PathBuf::from(OsString::from_wide(&[0x43, 0x3A, 0x5C, 0xD800, 0x31]));
-    assert!(matches!(start_or_hand_over(&app, Some(&folder)), Start::HandedOver));
-    assert!(matches!(start_or_hand_over(&app, None), Start::HandedOver));
+    assert!(matches!(start_or_hand_over(&app, &Ask::Folder(folder.clone())), Start::HandedOver));
+    assert!(matches!(start_or_hand_over(&app, &Ask::Window), Start::HandedOver));
     running.join().unwrap();
-    assert_eq!(folders.iter().collect::<Vec<_>>(), [Some(folder), None]);
+    assert_eq!(folders.iter().collect::<Vec<_>>(), [Ask::Folder(folder), Ask::Window]);
 }
 
 #[test]
@@ -30,7 +30,7 @@ fn of_two_copies_started_together_only_one_stays() {
     for round in 0..20 {
         let app = name(&format!("together-{round}"));
         let start = |app: String| {
-            thread::spawn(move || match start_or_hand_over(&app, Some(Path::new(r"C:\"))) {
+            thread::spawn(move || match start_or_hand_over(&app, &Ask::Folder(r"C:\".into())) {
                 Start::First(listener) => {
                     listener.run(&mut |request| {
                         request.accept();
@@ -52,9 +52,9 @@ fn of_two_copies_started_together_only_one_stays() {
 #[test]
 fn a_copy_that_does_not_answer_is_given_up_after_a_second() {
     let app = name("silent");
-    let Start::First(_listener) = start_or_hand_over(&app, None) else { panic!("not the first") };
+    let Start::First(_listener) = start_or_hand_over(&app, &Ask::Window) else { panic!("not the first") };
     let started = Instant::now();
-    assert!(matches!(start_or_hand_over(&app, None), Start::NoAnswer));
+    assert!(matches!(start_or_hand_over(&app, &Ask::Window), Start::NoAnswer));
     assert!(started.elapsed() < ANSWER_LIMIT + Duration::from_millis(500));
 }
 
@@ -71,11 +71,43 @@ fn only_this_user_owns_and_opens_the_pipe() {
 }
 
 #[test]
+fn a_newer_program_starts_once_the_old_one_has_ended() {
+    let app = name("newer");
+    let Start::First(old) = start_as(&app, &Ask::Ready, 5) else { panic!("not the first") };
+    let (sender, asked) = channel();
+    let running = thread::spawn(move || {
+        let kept = old.run(&mut |request| {
+            sender.send((request.ask.clone(), request.newer)).unwrap();
+            if request.newer {
+                request.leave()
+            } else {
+                request.accept()
+            }
+            true
+        });
+        // Saving the data takes a moment.
+        thread::sleep(Duration::from_millis(100));
+        sender.send((Ask::Ready, false)).unwrap();
+        drop(kept.unwrap());
+    });
+    // The same program, or an older one, hands over.
+    assert!(matches!(start_as(&app, &Ask::Ready, 5), Start::HandedOver));
+    let item = Ask::Select(r"C:\a.txt".into());
+    assert!(matches!(start_as(&app, &item, 4), Start::HandedOver));
+    assert!(matches!(start_as(&app, &Ask::Window, 6), Start::First(_)));
+    let asked: Vec<_> = asked.try_iter().collect();
+    assert_eq!(asked, [(Ask::Ready, false), (item, false), (Ask::Window, true), (Ask::Ready, false)]);
+    running.join().unwrap();
+}
+
+#[test]
 fn a_message_that_makes_no_sense_is_refused() {
-    for message in [&[][..], &[0, 1], &[1], &[1, 65], &[1, 65, 0, 66], &[2, 65, 0]] {
-        assert_eq!(from_message(message), None, "{message:?}");
+    let with = |kind: u8, path: &[u8]| [&[kind][..], &[0; 8], path].concat();
+    let wrong = [vec![], vec![0], vec![1; 8], with(0, &[1]), with(1, &[]), with(1, &[65]), with(2, &[65, 0, 66])];
+    for message in wrong.into_iter().chain([with(3, &[65, 0]), with(4, &[])]) {
+        assert_eq!(from_message(&message), None, "{message:?}");
     }
-    let folder = Path::new(r"C:\a");
-    assert_eq!(from_message(&to_message(Some(folder))), Some(Some(folder.to_owned())));
-    assert_eq!(from_message(&to_message(None)), Some(None));
+    for ask in [Ask::Window, Ask::Ready, Ask::Folder(r"C:\a".into()), Ask::Select(r"C:\a".into())] {
+        assert_eq!(from_message(&to_message(&ask, 7)), Some((ask, 7)));
+    }
 }
