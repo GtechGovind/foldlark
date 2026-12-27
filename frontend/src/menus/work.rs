@@ -3,7 +3,7 @@
 use std::io;
 
 use backend_core::items::ItemPath;
-use backend_engine::{Running, shell::Verb};
+use backend_engine::{Running, menus::Target, shell::Verb};
 use gpui::{App, ClipboardItem, Window};
 
 use super::rows::Choice;
@@ -19,6 +19,10 @@ pub fn carry_out(choice: Choice, run: Run, window: &mut Window, cx: &mut App) {
         Choice::ShowInExplorer(place) => follow(shell.show_in_explorer(place), run, window, cx),
         Choice::ChooseApp(file) => choose_app(file, run, window, cx),
         Choice::OpenWith(file, app) => follow(shell.open_with(file, app), run, window, cx),
+        Choice::Other(target, choice) => {
+            follow(Backend::engine(cx).menus.choose(Target::clone(&target), choice), run, window, cx);
+        }
+        Choice::SendTo(files, to) => follow(Backend::engine(cx).menus.send_to(files.to_vec(), to), run, window, cx),
         Choice::Nothing => {}
     }
 }
@@ -46,6 +50,10 @@ pub fn problem(code: &str) -> &'static str {
         "access_denied" => "menus.problem.access_denied",
         "no_app" => "menus.problem.no_app",
         "clipboard_busy" => "menus.problem.clipboard_busy",
+        "changed" | "no_add_on" => "menus.problem.changed",
+        "not_taken" => "menus.problem.not_taken",
+        "plugin_missing" | "plugin_other_version" => "menus.problem.no_plugin",
+        "plugin_broken" | "plugin_gave_up" | "plugin_too_slow" => "menus.problem.other_program",
         "nothing_selected" => "menus.problem.nothing_selected",
         _ => "menus.problem.failed",
     }

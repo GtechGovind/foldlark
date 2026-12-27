@@ -1,14 +1,15 @@
 //! Every menu that opens with the right mouse button or from a button.
 //!
 //! [`show`] is the big one for files and folders. The small ones come from the functions of `parts`
-//! and open with [`open`]. Only our own rows and what Windows offers by itself. Rows of other
-//! programs come from `plugins/shell-host` later.
+//! and open with [`open`]. What other programs add comes later, from the engine, and goes
+//! below our own rows.
 
 mod draw;
 mod items;
 mod keys;
 mod layer;
 mod open;
+mod others;
 mod parts;
 mod place;
 mod rows;

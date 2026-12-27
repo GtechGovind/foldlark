@@ -1,5 +1,6 @@
 //! The Settings page and the list of shortcuts. A change shows at once and is saved behind it.
 
+mod add_ons;
 mod controls;
 mod draw;
 mod explore;
@@ -118,6 +119,7 @@ impl SettingsView {
 
     fn load_parts(&mut self, cx: &mut Context<Self>) {
         match PAGES[self.page].title {
+            "settings.files" => self.read_add_ons(cx),
             "settings.home" => self.read_never(cx),
             "settings.search" => self.open_index(cx),
             "settings.windows" => self.read_main_app(cx),

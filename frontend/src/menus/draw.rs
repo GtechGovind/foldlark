@@ -1,9 +1,9 @@
 //! Draws the open menu and the one beside it.
 
 use gpui::{
-    AnyElement, Bounds, Context, Div, FontWeight, InteractiveElement, IntoElement, MouseDownEvent, ParentElement,
-    Pixels, Render, Rgba, Role, ScrollHandle, SharedString, Stateful, StatefulInteractiveElement, Styled, Window,
-    anchored, deferred, div, prelude::FluentBuilder, px, relative,
+    AnyElement, Bounds, Context, Div, FontWeight, InteractiveElement, IntoElement, MouseDownEvent, ObjectFit,
+    ParentElement, Pixels, Render, Rgba, Role, ScrollHandle, SharedString, Stateful, StatefulInteractiveElement,
+    Styled, StyledImage, Window, anchored, deferred, div, img, prelude::FluentBuilder, px, relative,
 };
 
 use super::{
@@ -165,7 +165,7 @@ fn tile(row: &Row, at: usize, part: Part, cx: &mut Context<MenuLayer>) -> impl I
 
 fn line_of(row: &Row, at: usize, part: Part, cx: &mut Context<MenuLayer>) -> impl IntoElement + use<> {
     let colors = colors(cx);
-    let has_icons = part.menu.all().any(|row| row.icon.is_some());
+    let has_icons = part.menu.all().any(|row| row.icon.is_some() || row.picture.is_some());
     let hint = hint(row).filter(|_| row.name.is_none());
     part_of(row, at, part, cx)
         .h(ROW)
@@ -197,6 +197,9 @@ fn mark(row: &Row, has_icons: bool, colors: &Colors) -> AnyElement {
             .font_weight(FontWeight(650.))
             .children(letter)
             .into_any_element();
+    }
+    if let Some(picture) = &row.picture {
+        return img(picture.clone()).size(px(19.)).flex_none().object_fit(ObjectFit::ScaleDown).into_any_element();
     }
     match row.icon {
         Some(name) => icon(name, px(19.)).text_color(text_color(row, colors)).into_any_element(),

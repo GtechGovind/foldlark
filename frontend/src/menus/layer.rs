@@ -2,7 +2,11 @@
 
 use std::{collections::HashMap, time::Duration};
 
-use backend_core::{items::ItemPath, navigation::Place};
+use backend_core::{
+    items::ItemPath,
+    logs::{Job, events},
+    navigation::Place,
+};
 use backend_engine::{Running, shell::Offer};
 use gpui::{
     App, Context, Entity, FutureExt, Global, KeyDownEvent, Pixels, Point, ScrollHandle, Task, WeakEntity, Window,
@@ -14,7 +18,7 @@ use super::{
     items::{Apps, Kind, apps_menu, menu},
     keys,
     open::{Beside, Open},
-    place,
+    others, place,
     rows::Menu,
     work::carry_out,
 };
@@ -32,6 +36,10 @@ pub struct MenuLayer {
     pub(super) open: Option<Open>,
     /// Asks Windows about the item. A newer menu replaces it, and with it the old answers.
     looking: Option<Task<()>>,
+    /// Asks other programs what they add.
+    pub(super) others: Vec<Task<()>>,
+    /// How many rows they added the last time, so that there is room for them.
+    pub(super) usual_others: Option<usize>,
 }
 
 /// The layer of each window, so that a screen can open a menu without knowing the window's parts.
@@ -67,6 +75,7 @@ pub fn with(
 impl MenuLayer {
     /// Opens the menu, at the latest after [`PATIENCE`].
     pub fn show(&mut self, request: Request, window: &mut Window, cx: &mut Context<Self>) {
+        let job = Job::start(events::MENU_OPEN);
         let one = match (&request.items[..], &request.place) {
             ([item], Place::Folder(_) | Place::Home) => Some(item.clone()),
             _ => None,
@@ -74,10 +83,10 @@ impl MenuLayer {
         // When no thread can start, the menu opens with what is known.
         let offers = one.and_then(|item| Some((Backend::engine(cx).shell.offers(item.clone()).ok()?, item)));
         let Some((offers, item)) = offers else {
-            let menu = menu(&request.items, &request.place, &request.now, request.shown, None);
-            return self.open(menu, request.position, request.run, window, cx);
+            self.close(window, cx);
+            return self.open_for(&request, None, job, window, cx);
         };
-        self.show_one(request, item, offers, window, cx);
+        self.show_one(request, item, offers, job, window, cx);
     }
 
     /// Opens the menu of one item as soon as its kind is known, and fills in the apps later.
@@ -86,6 +95,7 @@ impl MenuLayer {
         request: Request,
         item: ItemPath,
         offers: Running<Offer>,
+        job: Job,
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
@@ -97,9 +107,7 @@ impl MenuLayer {
                 _ => None,
             };
             let opened = layer.update_in(cx, |layer, window, cx| {
-                let mut menu = menu(&request.items, &request.place, &request.now, request.shown, kind.as_ref());
-                menu.set_apps(apps_menu(Apps::Looking, &item));
-                layer.place(menu, request.position, request.run, window, cx);
+                layer.open_for(&request, kind.as_ref(), job, window, cx);
             });
             if opened.is_err() {
                 return;
@@ -128,13 +136,45 @@ impl MenuLayer {
         }));
     }
 
+    /// Opens the big menu and asks other programs what they add to it.
+    fn open_for(
+        &mut self,
+        request: &Request,
+        kind: Option<&Kind>,
+        job: Job,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        let mut menu = menu(&request.items, &request.place, &request.now, request.shown, kind);
+        if let [item] = &request.items[..] {
+            menu.set_apps(apps_menu(Apps::Looking, item));
+        }
+        let count = menu.all().count();
+        let target = others::target(request);
+        let room = target.as_ref().map_or(0, |_| self.room_for_others(cx));
+        self.place(menu, room, request.position, request.run.clone(), window, cx);
+        if let Some(target) = target {
+            self.ask_others(target, cx);
+        }
+        job.done(Some(count as u64));
+    }
+
     /// Opens this menu now, in place of the last one.
     pub fn open(&mut self, menu: Menu, position: Point<Pixels>, run: Run, window: &mut Window, cx: &mut Context<Self>) {
         self.close(window, cx);
-        self.place(menu, position, run, window, cx);
+        self.place(menu, 0, position, run, window, cx);
     }
 
-    fn place(&mut self, menu: Menu, position: Point<Pixels>, run: Run, window: &mut Window, cx: &mut Context<Self>) {
+    /// `more` rows may come later.
+    fn place(
+        &mut self,
+        menu: Menu,
+        more: usize,
+        position: Point<Pixels>,
+        run: Run,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
         if menu.is_empty() {
             return;
         }
@@ -143,13 +183,11 @@ impl MenuLayer {
         focus.focus(window, cx);
         // Something else took the keyboard, or the user went to another window.
         let left = cx.on_focus_out(&focus, window, |layer, _, _, cx| {
-            layer.open = None;
-            layer.looking = None;
-            cx.notify();
+            layer.forget(cx);
         });
         self.open = Some(Open {
+            corner: place::corner(&menu, more, position, window.viewport_size()),
             menu,
-            position,
             at: None,
             scroll: ScrollHandle::new(),
             beside: None,
@@ -164,14 +202,24 @@ impl MenuLayer {
 
     /// Takes the menu away and gives the keyboard back.
     pub fn close(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        self.looking = None;
-        let Some(open) = self.open.take() else { return };
+        let Some(open) = self.forget(cx) else { return };
         if let Some(before) = open.before
             && open.focus.is_focused(window)
         {
             before.focus(window, cx);
         }
+    }
+
+    /// Takes the menu off the screen and stops everything that was asked for it.
+    fn forget(&mut self, cx: &mut Context<Self>) -> Option<Open> {
+        self.looking = None;
+        self.others.clear();
+        let mut open = self.open.take()?;
+        for picture in open.menu.take_pictures() {
+            cx.drop_image(picture, None);
+        }
         cx.notify();
+        Some(open)
     }
 
     /// The pointer came to a row of the first menu.

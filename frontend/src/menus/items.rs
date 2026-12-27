@@ -10,6 +10,7 @@ use gpui::SharedString;
 
 use super::{
     Shown,
+    others::send_to,
     parts::{sort_menu, view_menu},
     rows::{Choice, Menu, Row},
     work::copy_paths,
@@ -85,7 +86,7 @@ fn in_folder(folder: &ItemPath, items: &[ItemPath], now: &Situation, kind: Optio
         Vec::new()
     };
     let copy_path = Row::action(ActionId::CopyPath, "link", "menus.copy_path", now);
-    let more = [verbs(items, kind), vec![copy_path]].concat();
+    let more = [verbs(items, kind), vec![send_to(), copy_path]].concat();
     // In a selected folder, otherwise in the open one like the shortcut.
     let terminal = match items {
         [inner] if is_folder(items, kind) => terminals(inner, None),
@@ -114,7 +115,7 @@ fn on_home(first: &ItemPath, items: &[ItemPath], kind: Option<&Kind>) -> Menu {
     }
     let paths = items.to_vec();
     let copy_path = Row::run("link", "menus.copy_path", move |_, cx| copy_paths(&paths, cx));
-    let more = [verbs(items, kind), vec![copy_path]].concat();
+    let more = [verbs(items, kind), vec![send_to(), copy_path]].concat();
     let terminal = if is_folder(items, kind) { terminals(first, None) } else { Vec::new() };
     Menu::new(vec![open, more, terminal, about(items)])
 }

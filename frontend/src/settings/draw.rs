@@ -246,6 +246,7 @@ impl SettingsView {
             Part::Drives => self.index_drives(cx),
             Part::IndexState => Some(self.index_state(cx)),
             Part::Explore => self.explore(cx),
+            Part::AddOns => self.add_on_list(cx),
             Part::Never => Some(self.never_list(label, cx)),
             Part::Shortcuts => Some(self.shortcut_list(label, cx)),
             Part::Takeover => Some(self.main_app(label, cx)),

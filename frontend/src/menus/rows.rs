@@ -1,13 +1,16 @@
 //! What a menu is made of, and which of its rows are greyed out. Nothing is drawn here.
 
-use std::rc::Rc;
+use std::{path::PathBuf, rc::Rc, sync::Arc};
 
 use backend_core::{
     actions::{ActionId, Needs, Shortcut, Situation},
     items::ItemPath,
 };
-use backend_engine::shell::{App as OtherApp, Verb};
-use gpui::{App, SharedString, Window};
+use backend_engine::{
+    menus::{Choice as OtherChoice, Target},
+    shell::{App as OtherApp, Verb},
+};
+use gpui::{App, RenderImage, SharedString, Window};
 
 use crate::app::Command;
 
@@ -22,6 +25,8 @@ pub struct Menu {
 #[derive(Clone)]
 pub struct Row {
     pub icon: Option<&'static str>,
+    /// The icon of another program, in place of ours.
+    pub picture: Option<Arc<RenderImage>>,
     pub label: &'static str,
     /// Shown instead of the label, for what has a name of its own, such as an app.
     pub name: Option<SharedString>,
@@ -49,6 +54,10 @@ pub enum Choice {
     /// Opens the list of apps beside the row, or Windows' chooser when there is no list.
     ChooseApp(ItemPath),
     OpenWith(ItemPath, OtherApp),
+    /// Something that another program added.
+    Other(Rc<Target>, OtherChoice),
+    /// Sends files to a place of Windows' "Send to".
+    SendTo(Rc<[ItemPath]>, PathBuf),
     /// Only a note, or a row that is as the user wants it already.
     Nothing,
 }
@@ -74,10 +83,24 @@ impl Menu {
 
     /// Shows the apps for a file beside "Open with".
     pub fn set_apps(&mut self, apps: Menu) {
-        let mut rows = self.groups.iter_mut().flatten();
-        if let Some(row) = rows.find(|row| matches!(row.choice, Choice::ChooseApp(_))) {
-            row.sub = Some(apps);
+        self.set_beside(|row| matches!(row.choice, Choice::ChooseApp(_)), apps);
+    }
+
+    /// Gives the first row that `is_it` another menu beside it.
+    pub fn set_beside(&mut self, is_it: impl Fn(&Row) -> bool, menu: Menu) {
+        if let Some(row) = self.groups.iter_mut().flatten().find(|row| is_it(row)) {
+            row.sub = Some(menu);
         }
+    }
+
+    /// The icons of other programs, also in the menus beside.
+    pub fn take_pictures(&mut self) -> Vec<Arc<RenderImage>> {
+        let rows = self.tiles.iter_mut().chain(self.groups.iter_mut().flatten());
+        rows.flat_map(|row| {
+            let beside = row.sub.as_mut().map(Self::take_pictures).unwrap_or_default();
+            row.picture.take().into_iter().chain(beside)
+        })
+        .collect()
     }
 }
 
@@ -85,6 +108,7 @@ impl Row {
     pub fn new(icon: &'static str, label: &'static str, choice: Choice) -> Self {
         Self {
             icon: Some(icon),
+            picture: None,
             label,
             name: None,
             shortcut: None,

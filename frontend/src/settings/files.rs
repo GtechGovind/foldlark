@@ -100,45 +100,57 @@ pub const PAGE: Page = Page {
                 ],
             },
         ],
-        &[Group {
-            title: "settings.layout",
-            rows: &[
-                Setting {
-                    label: "settings.open_as",
-                    control: Choice(&[
-                        Pick {
-                            label: "settings.as_list",
-                            is_chosen: |now| !now.open_as_icons,
-                            choose: |new| new.open_as_icons = false,
-                        },
-                        Pick {
-                            label: "settings.as_icons",
-                            is_chosen: |now| now.open_as_icons,
-                            choose: |new| new.open_as_icons = true,
-                        },
-                    ]),
-                },
-                Setting {
-                    label: "settings.icon_size",
-                    control: Slider(Range {
-                        least: 64,
-                        most: 192,
-                        step: 8,
-                        is_doubling: false,
-                        read: |now| now.icon_size,
-                        write: |new, value| new.icon_size = value,
-                        words: Words::Pixels,
-                    }),
-                },
-                Setting {
-                    label: "settings.details",
-                    control: Switch(|now| now.show_details, |new, is_on| new.show_details = is_on),
-                },
-                Setting {
-                    label: "settings.free_space",
-                    control: Switch(|now| now.show_free_space, |new, is_on| new.show_free_space = is_on),
-                },
-            ],
-        }],
+        &[
+            Group {
+                title: "settings.layout",
+                rows: &[
+                    Setting {
+                        label: "settings.open_as",
+                        control: Choice(&[
+                            Pick {
+                                label: "settings.as_list",
+                                is_chosen: |now| !now.open_as_icons,
+                                choose: |new| new.open_as_icons = false,
+                            },
+                            Pick {
+                                label: "settings.as_icons",
+                                is_chosen: |now| now.open_as_icons,
+                                choose: |new| new.open_as_icons = true,
+                            },
+                        ]),
+                    },
+                    Setting {
+                        label: "settings.icon_size",
+                        control: Slider(Range {
+                            least: 64,
+                            most: 192,
+                            step: 8,
+                            is_doubling: false,
+                            read: |now| now.icon_size,
+                            write: |new, value| new.icon_size = value,
+                            words: Words::Pixels,
+                        }),
+                    },
+                    Setting {
+                        label: "settings.details",
+                        control: Switch(|now| now.show_details, |new, is_on| new.show_details = is_on),
+                    },
+                    Setting {
+                        label: "settings.free_space",
+                        control: Switch(|now| now.show_free_space, |new, is_on| new.show_free_space = is_on),
+                    },
+                ],
+            },
+            Group {
+                title: "settings.menus",
+                rows: &[
+                    Setting {
+                        label: "settings.other_menus",
+                        control: Switch(|now| now.other_menus, |new, is_on| new.other_menus = is_on),
+                    },
+                    Setting { label: "settings.add_ons", control: Part(super::options::Part::AddOns) },
+                ],
+            },
+        ],
     ],
 };

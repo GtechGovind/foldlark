@@ -7,7 +7,8 @@ use crate::app::Run;
 
 pub struct Open {
     pub menu: Menu,
-    pub position: Point<Pixels>,
+    /// Its corner. It stays there when rows are added.
+    pub corner: Point<Pixels>,
     /// The row that is lit.
     pub at: Option<usize>,
     pub scroll: ScrollHandle,
@@ -39,7 +40,7 @@ impl Open {
     /// Where the menus are in the window now.
     pub fn areas(&self, window: &Window) -> (Bounds<Pixels>, Option<Bounds<Pixels>>) {
         let whole = window.viewport_size();
-        let main = place::main(&self.menu, self.position, whole);
+        let main = place::fixed(&self.menu, self.corner, whole);
         let beside = self.beside.as_ref().zip(self.menu_beside()).map(|(beside, menu)| {
             let top = main.top() + place::row_top(&self.menu, beside.of).0 + self.scroll.offset().y;
             place::beside(menu, main, top, whole)
