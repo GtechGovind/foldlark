@@ -10,6 +10,7 @@ use gpui::{
 };
 use gpui_component::scroll::Scrollbar;
 
+use super::panel::SIDE;
 use crate::ui::{
     icons::icon,
     text::{number, t, t_with},
@@ -177,6 +178,7 @@ impl Render for TreeView {
             .aria_label(t("preview.tree"))
             .relative()
             .size_full()
+            .px(px(SIDE))
             .font_family(MONO)
             .text_size(px(sizes(cx).text))
             .child(uniform_list("preview-lines", self.visible.len(), rows).size_full().track_scroll(&self.scroll))

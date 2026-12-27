@@ -279,6 +279,18 @@ fn give_to_components(theme: &mut Theme, ours: &Colors) {
     to.title_bar = color(ours.frame);
     to.title_bar_border = color(ours.frame);
     to.danger = color(ours.danger);
+    to.slider_bar = color(ours.accent);
+    to.slider_thumb = color(ours.accent);
+    // The rows are like the paper of a preview, and the names above them stand out.
+    let (paper, head) = if ours.dark { (ours.background, ours.raised) } else { (ours.raised, ours.background) };
+    to.table = color(paper);
+    to.table_even = color(paper);
+    to.table_head = color(head);
+    to.table_head_foreground = color(ours.muted);
+    to.table_hover = color(ours.panel);
+    to.table_active = color(ours.selected);
+    to.table_active_border = color(ours.accent);
+    to.table_row_border = color(ours.line);
 }
 
 #[cfg(test)]

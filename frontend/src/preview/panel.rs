@@ -20,6 +20,8 @@ pub const HEADER: f32 = 70.;
 pub const PAD: f32 = 20.;
 /// Above and below text.
 const TEXT_PAD: f32 = 18.;
+/// Free space on both sides of a written page, a table and JSON.
+pub const SIDE: f32 = 20.;
 /// The panel is never closer than this to the edge of the window.
 const EDGE: f32 = 12.;
 pub const CORNERS: f32 = 12.;

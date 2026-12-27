@@ -14,7 +14,7 @@ use gpui::{
 };
 use gpui_component::text::{TextView, TextViewState};
 
-use super::{is_shown_as_picture, pixels};
+use super::{is_shown_as_picture, panel::SIDE, pixels};
 use crate::{
     app::{Backend, Command, Run},
     ui::{
@@ -126,7 +126,7 @@ impl WrittenView {
                 let image = match found {
                     Some(Preview::Sharp(picture)) => pixels::to_image(picture),
                     Some(Preview::Drawing(svg)) => {
-                        let Ok(drawing) = cx.update(|_, cx| pixels::draw(svg.into(), EDGE, cx)) else { return };
+                        let Ok(drawing) = cx.update(|_, cx| pixels::draw_usual(svg.into(), EDGE, cx)) else { return };
                         drawing.await
                     }
                     _ => None,
@@ -286,6 +286,7 @@ impl Render for WrittenView {
             .role(Role::Document)
             .aria_label(t("preview.text"))
             .size_full()
+            .px(px(SIDE))
             .text_size(px(sizes(cx).text))
             .child(text)
     }

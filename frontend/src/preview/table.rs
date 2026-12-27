@@ -7,6 +7,7 @@ use gpui_component::{
     tooltip::Tooltip,
 };
 
+use super::panel::SIDE;
 use crate::ui::{
     text::{number, t, t_with},
     theme::colors,
@@ -116,6 +117,8 @@ impl TableView {
         let state = cx.new(|cx| {
             TableState::new(Rows::new(table), window, cx)
                 .cell_selectable(true)
+                // The first column has our own numbers.
+                .row_header(false)
                 .row_selectable(false)
                 .col_selectable(false)
                 .col_movable(false)
@@ -193,7 +196,8 @@ impl Render for TableView {
         div()
             .debug_selector(|| "preview-table".into())
             .size_full()
-            .child(DataTable::new(&self.state).stripe(true).bordered(false).accessibility_label(t("preview.table")))
+            .px(px(SIDE))
+            .child(DataTable::new(&self.state).bordered(false).accessibility_label(t("preview.table")))
     }
 }
 
