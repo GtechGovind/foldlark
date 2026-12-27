@@ -3,11 +3,10 @@
 use backend_core::operations::edits::Field;
 use backend_engine::properties::{Detail, Value};
 use gpui::{AnyElement, Context, IntoElement, SharedString, div, prelude::*, px};
-use gpui_component::input::Input;
 
 use super::{
     Properties,
-    draw::{fact, line, typing_box},
+    draw::{fact, line},
 };
 use crate::ui::{
     controls::pressable,
@@ -98,10 +97,8 @@ impl Properties {
         if detail.can_change && kind == Kind::Stars {
             return Some(self.stars(label, &field, cx).into_any_element());
         }
-        if let Some(typing) = self.text_box(&field) {
-            let input = Input::new(&typing.input).aria_label(t(label)).appearance(false).px_0().flex_1();
-            let boxed = typing_box(cx).debug_selector(move || label.into()).child(input);
-            return Some(line(label, cx).child(boxed).into_any_element());
+        if let Some(typing) = self.typing(label, &field, cx) {
+            return Some(typing);
         }
         let shown =
             if detail.value == Value::Different { t("properties.different").into() } else { detail.shown.clone() };

@@ -23,7 +23,7 @@ use crate::{
 const WIDTH: f32 = 620.;
 const TOP: f32 = 90.;
 /// Head, pages and buttons around the body.
-const AROUND: f32 = 210.;
+const AROUND: f32 = 250.;
 const BODY: f32 = 500.;
 /// Names of facts, before their values.
 const LABEL: f32 = 170.;
@@ -80,6 +80,8 @@ impl Properties {
             .child(self.head(cx))
             .when(self.failed.is_none(), |window| window.child(self.pages(cx)))
             .child(div().h(px(body)).overflow_y_scrollbar().child(div().px(px(26.)).py(px(12.)).child(page)))
+            // Always in sight, because it says how far a change goes.
+            .children(self.inside_switch(cx).map(|inside| div().px(px(26.)).child(inside)))
             .child(self.foot(cx))
     }
 

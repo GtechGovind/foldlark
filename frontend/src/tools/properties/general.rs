@@ -60,10 +60,31 @@ impl Properties {
         if let Some(about) = &about {
             lines.extend(facts_of(about, Backend::engine(cx).files.clock_offset()));
         }
-        let lines: Vec<_> = lines.into_iter().map(|(label, value)| fact(label, value, cx)).collect();
+        lines.extend(self.storage());
+        let lines = lines.into_iter().enumerate();
+        // Two lines can have the same name, so the number tells them apart.
+        let lines: Vec<_> = lines.map(|(at, (label, value))| div().id(at).child(fact(label, value, cx))).collect();
         let marks: Vec<_> = MARKS.iter().filter_map(|(field, label)| self.mark(field, label, cx)).collect();
         let blocked = self.blocked(cx);
-        div().children(lines).child(div().h(px(10.))).children(blocked).children(marks).children(self.inside_switch(cx))
+        div().children(lines).child(div().h(px(10.))).child(self.special(cx)).children(blocked).children(marks)
+    }
+
+    /// How the one item is kept, when that is not the usual way.
+    fn storage(&self) -> Vec<(&'static str, String)> {
+        let Some(facts) = &self.facts else { return Vec::new() };
+        let Some(about) = &facts.about else { return Vec::new() };
+        let mut all = Vec::new();
+        let mut add = |is_so: bool, text: String| {
+            if is_so {
+                all.push(("properties.storage", text));
+            }
+        };
+        add(about.is_only_in_cloud, t("properties.storage.cloud").into());
+        add(about.is_compressed && !about.is_folder, t("properties.storage.compressed").into());
+        add(about.is_sparse, t("properties.storage.sparse").into());
+        add(about.names > 1 && !about.is_folder, t_with("properties.storage.names", about.names));
+        add(!facts.streams.is_empty(), t_with("properties.storage.streams", facts.streams.join(", ")));
+        all
     }
 
     /// The folder that holds all of them.
@@ -129,7 +150,7 @@ impl Properties {
     }
 
     /// Only when there is something to change inside.
-    fn inside_switch(&self, cx: &mut Context<Self>) -> Option<impl IntoElement + use<>> {
+    pub(super) fn inside_switch(&self, cx: &mut Context<Self>) -> Option<impl IntoElement + use<>> {
         let has_folder = self.facts.as_ref().is_some_and(|facts| facts.folders > 0);
         let is_mark = MARKS.iter().any(|(field, _)| self.changes.contains_key(field));
         let this = cx.weak_entity();

@@ -270,3 +270,82 @@ fn a_download_shows_its_address_and_can_be_unblocked(cx: &mut TestAppContext) {
     test.click("properties-save");
     assert_eq!(test.saved(), Some((vec![file], vec![(Field::Origin, None)], false)));
 }
+
+/// A shortcut with a comment, arguments and nothing it opens.
+fn shortcut() -> Vec<u8> {
+    let mut link = vec![0x4C, 0, 0, 0, 1, 0x14, 2, 0, 0, 0, 0, 0, 0xC0, 0, 0, 0, 0, 0, 0, 0x46];
+    // It has a name and arguments, in UTF-16.
+    link.extend(0xA4_u32.to_le_bytes());
+    link.resize(0x4C, 0);
+    link[60] = 1;
+    for text in ["Old", "/a"] {
+        link.extend((text.len() as u16).to_le_bytes());
+        link.extend(text.encode_utf16().flat_map(u16::to_le_bytes));
+    }
+    link.extend([0; 4]);
+    link
+}
+
+#[gpui::test]
+fn a_shortcut_is_edited_in_place(cx: &mut TestAppContext) {
+    let folder = Folder::new();
+    let file = folder.file("to.lnk", shortcut());
+    let mut test = Test::new(vec![file.clone()], cx);
+    let now = |test: &mut Test, field: Field| test.view.read_with(test.cx, |view, _| view.now(&field)).unwrap();
+    assert_eq!(now(&mut test, Field::ShortcutComment), Value::Same(Some("Old".into())));
+    assert_eq!(now(&mut test, Field::ShortcutArguments), Value::Same(Some("/a".into())));
+    test.click("properties.shortcut.target");
+    test.cx.simulate_input(r"C:\Windows\notepad.exe");
+    test.click("properties-save");
+    let wanted = vec![(Field::ShortcutTarget, Some(r"C:\Windows\notepad.exe".to_owned()))];
+    assert_eq!(test.saved(), Some((vec![file], wanted, false)));
+}
+
+#[gpui::test]
+fn a_library_gets_and_loses_folders(cx: &mut TestAppContext) {
+    let folder = Folder::new();
+    let library = r#"<?xml version="1.0" encoding="UTF-8"?>
+        <libraryDescription xmlns="http://schemas.microsoft.com/windows/2009/library"><version>1</version>
+        <searchConnectorDescriptionList/></libraryDescription>"#;
+    let file = folder.file("My.library-ms", library);
+    let mut test = Test::new(vec![file], cx);
+    let folders = [PathBuf::from(r"C:\a"), r"C:\b".into(), r"c:\A".into()];
+    test.view.clone().update(test.cx, |view, cx| view.add_to_library(&folders, cx));
+    assert!(test.heard().contains(r"Take out C:\\b"));
+    test.click("library-remove-0");
+    // The last one stays.
+    test.click("library-remove-0");
+    test.click("properties-save");
+    assert_eq!(test.saved().unwrap().1, [(Field::LibraryFolders, Some(r"C:\b".into()))]);
+}
+
+#[gpui::test]
+fn a_folder_gets_a_colour_or_an_icon(cx: &mut TestAppContext) {
+    let folder = Folder::new();
+    let mut test = Test::new(vec![folder.0.join("")], cx);
+    test.cx.update(|_, cx| Backend::install(Engine::new(&folder.0.join("data")), cx));
+    test.click("properties.look.green");
+    test.until("the icon is made", |view| view.can_save());
+    let Some(Value::Same(Some(look))) = test.view.read_with(test.cx, |view, _| view.now(&Field::FolderIcon)) else {
+        panic!("no look");
+    };
+    assert!(Path::new(look.strip_suffix(",0").unwrap()).is_file());
+    test.click("look-usual");
+    assert!(!test.view.read_with(test.cx, |view, _| view.can_save()));
+    test.view.clone().update(test.cx, |view, cx| view.use_icon(&[r"C:\a.txt".into()], cx));
+    assert!(!test.view.read_with(test.cx, |view, _| view.can_save()));
+    test.view.clone().update(test.cx, |view, cx| view.use_icon(&[r"C:\a.ico".into()], cx));
+    test.click("properties-save");
+    assert_eq!(test.saved().unwrap().1, [(Field::FolderIcon, Some(r"C:\a.ico,0".into()))]);
+}
+
+#[gpui::test]
+fn how_a_file_is_kept_is_told_in_plain_words(cx: &mut TestAppContext) {
+    let folder = Folder::new();
+    let file = folder.file("a.txt", "1");
+    fs::hard_link(&file, folder.0.join("b.txt")).unwrap();
+    fs::write(format!("{}:note", file.display()), "x").unwrap();
+    let mut test = Test::new(vec![file], cx);
+    let heard = test.heard();
+    assert!(heard.contains("One file with 2 names.") && heard.contains("More data is hidden in it: note"), "{heard}");
+}

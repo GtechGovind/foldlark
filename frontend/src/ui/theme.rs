@@ -177,6 +177,12 @@ fn colors_of(dark: bool, accent: Accent, accent_folders: bool) -> Colors {
     colors
 }
 
+/// Back and front of a folder in this colour. The same in both themes, because other programs show it too.
+pub fn folder_colors(accent: Accent) -> (Rgba, Rgba) {
+    let color = accent_color(accent, false);
+    (mix(color, rgb(0x00_0000), 0.85), mix(color, rgb(0xFF_FFFF), 0.75))
+}
+
 /// `part` of one colour with the rest of the other.
 fn mix(one: Rgba, other: Rgba, part: f32) -> Rgba {
     let mix = |one: f32, other: f32| one * part + other * (1. - part);

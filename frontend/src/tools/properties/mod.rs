@@ -6,6 +6,7 @@
 mod details;
 mod draw;
 mod general;
+mod special;
 #[cfg(test)]
 #[path = "../../../tests/unit/tools/properties.rs"]
 mod tests;
@@ -108,7 +109,10 @@ impl Properties {
 
     fn hear(&mut self, event: Event, window: &mut Window, cx: &mut Context<Self>) {
         match event {
-            Event::Facts(facts) => self.facts = Some(*facts),
+            Event::Facts(facts) => {
+                self.facts = Some(*facts);
+                self.add_shortcut_boxes(window, cx);
+            }
             Event::Contents(contents) => self.contents = contents,
             Event::Failed(code) => self.failed = Some(code),
             Event::Details(details) => {

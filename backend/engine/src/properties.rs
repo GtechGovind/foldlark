@@ -13,7 +13,7 @@ use backend_core::{
     operations::edits::{Field, ON},
 };
 use backend_system::{
-    folders::{about, long_path},
+    folders::{about, long_path, streams},
     media::read_details,
     operations::read_field,
 };
@@ -63,6 +63,8 @@ pub struct Facts {
     pub about: Option<About>,
     pub files: usize,
     pub folders: usize,
+    /// Data beside its content that lists do not show, by name. Only for one item.
+    pub streams: Vec<String>,
     /// Where it was downloaded from. Only for one item.
     pub origin: Option<Origin>,
     /// What can be changed, with its value now.
@@ -158,8 +160,12 @@ fn read_facts(items: &[ItemPath], cancel: &Cancel) -> Result<Facts, &'static str
         only = Some(about);
     }
     if let [path] = items {
+        facts.fields.extend(special(path, facts.folders == 1));
         facts.about = only;
         facts.origin = backend_system::security::origin(path).unwrap_or_default();
+        // The mark of a download is told in words of its own.
+        let streams = streams(path).unwrap_or_default().into_iter().map(|stream| stream.name);
+        facts.streams = streams.filter(|name| name != "Zone.Identifier").collect();
     }
     // The mark of a download counts for all files at once.
     if facts.folders == 0 && facts.files > 0 {
@@ -175,6 +181,25 @@ fn read_facts(items: &[ItemPath], cancel: &Cancel) -> Result<Facts, &'static str
         facts.fields.extend(mark.map(|mark| (Field::Origin, mark)));
     }
     Ok(facts)
+}
+
+/// What only shortcuts, libraries and folders have.
+fn special(path: &ItemPath, is_folder: bool) -> Vec<(Field, Value)> {
+    let is = |wanted: &str| path.extension().is_some_and(|ending| ending.eq_ignore_ascii_case(wanted));
+    let fields = match () {
+        () if is_folder => vec![Field::FolderIcon],
+        () if is("lnk") => {
+            vec![Field::ShortcutTarget, Field::ShortcutArguments, Field::ShortcutFolder, Field::ShortcutComment]
+        }
+        () if is("library-ms") => vec![Field::LibraryFolders],
+        () => Vec::new(),
+    };
+    // What cannot be read is not offered. A broken shortcut still has its other parts.
+    fields
+        .into_iter()
+        .filter_map(|field| Some((read_field(path, &field).ok()?, field)))
+        .map(|(value, field)| (field, Value::Same(value)))
+        .collect()
 }
 
 fn details_of(items: &[ItemPath], names: &'static [&'static str], cancel: &Cancel) -> Vec<Detail> {

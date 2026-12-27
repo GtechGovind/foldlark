@@ -120,3 +120,16 @@ fn a_missing_file_says_so() {
     assert!(matches!(job.next_blocking(), Some(Event::Failed("not_found"))));
     assert!(job.next_blocking().is_none());
 }
+
+#[test]
+fn folders_and_libraries_have_more_to_change() {
+    let folder = Folder::new();
+    let (facts, ..) = read(vec![folder.0.clone()]);
+    assert_eq!(field(&facts, &Field::FolderIcon), Value::Same(None));
+    let library = "<libraryDescription xmlns=\"http://schemas.microsoft.com/windows/2009/library\"/>";
+    let (facts, ..) = read(vec![folder.file("a.library-ms", library)]);
+    assert_eq!(field(&facts, &Field::LibraryFolders), Value::Same(None));
+    // What only has the ending is a file like any other.
+    let (facts, ..) = read(vec![folder.file("a.lnk", "text")]);
+    assert!(!facts.fields.iter().any(|(field, _)| *field == Field::ShortcutTarget));
+}

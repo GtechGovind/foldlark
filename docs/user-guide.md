@@ -189,6 +189,10 @@ values" for the rest.
   encryption, not part of Windows Home) are switches. For a folder they can also go for everything inside.
 - **Downloaded from** shows where a file from the internet came from. Turn off **Blocked by Windows** and save, and
   Windows opens the file without its warning.
+- **Look** gives a folder a colour or an icon, for File Explorer and every other program too.
+- The parts of a **shortcut** and the folders of a **library** are changed in the same window.
+- **On the drive** says when a file is kept in a special way: smaller, with empty parts, under several names, with
+  hidden data, or only in the cloud.
 - **Details** has the title, artist, stars, tags and more of photos, music, videos and documents.
 - Nothing changes until you press **Save**. A saved change is one line in the undo history. **Cancel** or Esc leaves
   everything as it was.
