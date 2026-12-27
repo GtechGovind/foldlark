@@ -28,6 +28,18 @@ pub const ALL: &[&str] = &[
     ) STRICT;
     CREATE INDEX steps_by_operation ON steps (operation, origin);
     CREATE INDEX steps_planned ON steps (id) WHERE state = 0;",
+    // 2: what Home knows. Times are seconds since 1970, paths are UTF-16 bytes, and pins keep their order.
+    "CREATE TABLE home_uses (
+        path BLOB NOT NULL,
+        folder INTEGER NOT NULL,
+        edited INTEGER NOT NULL,
+        time INTEGER NOT NULL,
+        from_windows INTEGER NOT NULL
+    ) STRICT;
+    CREATE INDEX home_uses_by_time ON home_uses (time);
+    CREATE TABLE home_apps (id TEXT PRIMARY KEY, name TEXT NOT NULL, used INTEGER) STRICT;
+    CREATE TABLE home_pins (path BLOB NOT NULL, folder INTEGER NOT NULL) STRICT;
+    CREATE TABLE home_never (kind TEXT NOT NULL, what BLOB NOT NULL) STRICT;",
 ];
 
 /// Brings the database to the newest version. All missing upgrades are saved together, or none.

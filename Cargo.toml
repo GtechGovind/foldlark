@@ -10,6 +10,7 @@ publish = false
 
 [workspace.dependencies]
 backend-core = { path = "backend/core" }
+backend-index = { path = "backend/index" }
 backend-system = { path = "backend/system" }
 
 # These versions and libraries are the ones GPUI already brings, so they add almost nothing.

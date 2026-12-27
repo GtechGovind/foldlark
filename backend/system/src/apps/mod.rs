@@ -1,7 +1,9 @@
 //! Installed apps and Settings pages.
 
+mod recent;
 mod settings_pages;
 
+pub use recent::{Look, RecentItem, is_on_network, last_starts, look, recent_items, start_of_today};
 pub use settings_pages::{SETTINGS_PAGES, SettingsPage};
 
 use crate::media::{MediaError, Pixels, from_shell_bitmap, prepare_icons, use_com};

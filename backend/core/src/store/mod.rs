@@ -3,6 +3,7 @@
 //! It holds real paths, because undo needs them, so it never leaves this PC.
 
 mod error;
+mod home;
 #[cfg(test)]
 pub(crate) mod tests;
 mod upgrades;
@@ -15,6 +16,7 @@ use std::{
 };
 
 pub use error::StoreError;
+pub use home::SavedHome;
 
 /// The open database. Keep one per app and use it from one thread at a time.
 #[derive(Debug)]

@@ -1,0 +1,549 @@
+//! Suggestions for Home, pins, and the history they come from. Nothing here leaves this PC.
+//!
+//! Pins and "never suggest" rules live in memory and are saved after each change. So a rule counts
+//! from the moment it is made, and no list ranked afterwards can break it.
+
+use std::{
+    collections::HashMap,
+    io,
+    path::{Path, PathBuf},
+    sync::{Arc, Mutex, MutexGuard, PoisonError},
+    thread,
+    time::{Duration, Instant, SystemTime},
+};
+
+use async_channel::{Receiver, Sender};
+use backend_core::{
+    home::{AppUse, Known, Never, NeverSuggest, Reason, Suggestion, Use, UseAction, rank},
+    items::{ItemKind, ItemPath},
+    logs::{Job, events},
+    store::{Store, StoreError},
+};
+pub use backend_system::drives::{Drive, DriveKind, DriveState};
+use backend_system::{
+    apps::{Look, is_on_network, last_starts, list_apps, look, recent_items, start_of_today},
+    drives::list_drives,
+};
+
+use crate::{Cancel, Events, Running, Shared};
+
+/// Installed apps change rarely, and listing them takes Windows a moment.
+const APPS_STAY_KNOWN: Duration = Duration::from_secs(10 * 60);
+/// Files we look at to learn whether they were edited after they were opened.
+const MOST_LOOKS: usize = 300;
+
+/// Home and pins.
+#[derive(Clone)]
+pub struct Home {
+    shared: Shared,
+    memory: Arc<Mutex<Memory>>,
+}
+
+#[derive(Default)]
+struct Memory {
+    /// False until the database was read. Before that nothing may be shown or saved.
+    is_loaded: bool,
+    pins: Vec<Pin>,
+    never: NeverSuggest,
+    listeners: Vec<Sender<Vec<Pin>>>,
+    /// Installed apps, their names, and when we asked.
+    apps: Option<(Instant, NamedApps)>,
+    /// Whether network items were there the last time, so the first list need not wait for them.
+    network: HashMap<ItemPath, bool>,
+}
+
+type NamedApps = Vec<(AppUse, String)>;
+
+/// A file or folder the user keeps at hand.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Pin {
+    pub path: ItemPath,
+    pub kind: ItemKind,
+    pub state: PinState,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum PinState {
+    Ready,
+    /// Its drive or network folder does not answer now.
+    Offline,
+    /// It was deleted, moved or renamed.
+    Gone,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum HomeEvent {
+    /// From saved data at first, then once more with what Windows knows now.
+    Page(Page),
+    /// The saved choices could not be read, so nothing is suggested: it could be something the user hid.
+    Failed(&'static str),
+}
+
+/// What Home suggests, best first.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct Page {
+    pub files: Vec<SuggestedItem>,
+    pub folders: Vec<SuggestedItem>,
+    pub apps: Vec<SuggestedApp>,
+    /// Nothing more will come.
+    pub is_complete: bool,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct SuggestedItem {
+    pub path: ItemPath,
+    pub reason: Reason,
+    /// The latest use of the item itself.
+    pub used: Option<SystemTime>,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct SuggestedApp {
+    pub id: String,
+    pub name: String,
+    pub reason: Reason,
+}
+
+/// Asks Windows, given our history and the apps we knew. Tests answer themselves.
+type Ask = fn(&Home, &[Use], &NamedApps, &Cancel) -> FromWindows;
+
+/// What Windows told us. `None` means it could not be read, so the saved copy stays.
+#[derive(Default)]
+struct FromWindows {
+    recent: Option<Vec<Use>>,
+    apps: Option<NamedApps>,
+}
+
+impl Home {
+    pub(crate) fn new(shared: &Shared) -> Self {
+        Self { shared: shared.clone(), memory: Arc::default() }
+    }
+
+    /// Remembers that the user opened a file or folder. Returns at once.
+    pub fn opened(&self, path: &Path, is_folder: bool) {
+        let kind = if is_folder { ItemKind::Folder } else { ItemKind::File };
+        let one = Use { path: path.to_owned(), kind, action: UseAction::Opened, time: SystemTime::now(), app: None };
+        let home = self.clone();
+        // Losing one line of history changes only the order on Home, so the user is not told.
+        let _ = thread::Builder::new().name("home-opened".into()).spawn(move || {
+            home.remember(|store| store.add_use(&one));
+        });
+    }
+
+    /// Remembers that the user started an app from here, by its id. Returns at once.
+    pub fn started(&self, app: &str) {
+        let (home, app, now) = (self.clone(), app.to_owned(), SystemTime::now());
+        // As above, a lost line only changes the order.
+        let _ = thread::Builder::new().name("home-started".into()).spawn(move || {
+            // An empty name keeps the one in the database.
+            let name = home.app_name(&app).unwrap_or_default();
+            home.remember(|store| store.add_app_start(&app, &name, now));
+        });
+    }
+
+    /// Saves something the user can do without, so a failure is only logged.
+    fn remember(&self, work: impl FnOnce(&Store) -> Result<(), StoreError>) {
+        let job = Job::start(events::HOME_SAVE);
+        match self.shared.with_store(|store| work(store)).and_then(|saved| saved) {
+            Ok(()) => job.done(None),
+            Err(error) => job.failed(error.code()),
+        }
+    }
+
+    /// Ranks what is worth showing now.
+    pub fn page(&self) -> io::Result<Running<HomeEvent>> {
+        let home = self.clone();
+        Running::start("home", move |events, cancel| home.send_pages(events, cancel, Self::ask_windows))
+    }
+
+    /// The drives of this PC: each at once, and again when it answers.
+    pub fn drives(&self) -> io::Result<Running<Drive>> {
+        Running::start("home-drives", |events, cancel| {
+            // The failure is logged there. Home then shows no drives, and the sidebar tells why.
+            let _ = list_drives(&|| cancel.is_stopped(), &mut |drive| _ = events.send(drive));
+        })
+    }
+
+    /// The pins in the user's order. Empty until they were read, see [`Self::watch_pins`].
+    pub fn pins(&self) -> Vec<Pin> {
+        self.memory().pins.clone()
+    }
+
+    /// Sends all pins as soon as they are read, and again after every change.
+    pub fn watch_pins(&self) -> Receiver<Vec<Pin>> {
+        let (sender, receiver) = async_channel::unbounded();
+        let mut memory = self.memory();
+        memory.listeners.push(sender.clone());
+        if memory.is_loaded {
+            // The channel is new and has no limit, so this cannot fail.
+            let _ = sender.try_send(memory.pins.clone());
+        }
+        drop(memory);
+        let home = self.clone();
+        // Without a thread the pins come with the next page.
+        let _ = thread::Builder::new().name("home-pins".into()).spawn(move || {
+            // A failure is logged by the store and shown on Home.
+            if home.load().is_ok() {
+                home.check_pins();
+            }
+        });
+        receiver
+    }
+
+    /// Adds a pin at the end. Like all changes here it is saved in the background, and an error code comes if that failed.
+    pub fn pin(&self, path: &Path) -> io::Result<Running<&'static str>> {
+        let (home, path) = (self.clone(), path.to_owned());
+        Running::start("home-pin", move |events, _| {
+            let (kind, state) = match look(&path) {
+                Look::There { kind, .. } => (kind, PinState::Ready),
+                Look::Gone => (ItemKind::Folder, PinState::Gone),
+                Look::Unreachable => (ItemKind::Folder, PinState::Offline),
+            };
+            home.save(events, |memory| {
+                if !memory.pins.iter().any(|pin| is_same(&pin.path, &path)) {
+                    memory.pins.push(Pin { path, kind, state });
+                }
+            });
+        })
+    }
+
+    pub fn unpin(&self, path: &Path) -> io::Result<Running<&'static str>> {
+        let path = path.to_owned();
+        self.change(move |memory| memory.pins.retain(|pin| !is_same(&pin.path, &path)))
+    }
+
+    /// Moves a pin so that it becomes number `place`, counted from 0.
+    pub fn move_pin(&self, path: &Path, place: usize) -> io::Result<Running<&'static str>> {
+        let path = path.to_owned();
+        self.change(move |memory| {
+            if let Some(old) = memory.pins.iter().position(|pin| is_same(&pin.path, &path)) {
+                let pin = memory.pins.remove(old);
+                memory.pins.insert(place.min(memory.pins.len()), pin);
+            }
+        })
+    }
+
+    /// Hides something from now on. Pages asked for after this call follow the rule.
+    pub fn never_suggest(&self, rule: Never) -> io::Result<Running<&'static str>> {
+        self.change(move |memory| memory.never.add(rule))
+    }
+
+    /// Takes a rule back.
+    pub fn suggest_again(&self, rule: &Never) -> io::Result<Running<&'static str>> {
+        let rule = rule.clone();
+        self.change(move |memory| memory.never.remove(&rule))
+    }
+
+    /// All "never suggest" rules, oldest first.
+    pub fn never_rules(&self) -> Vec<Never> {
+        self.memory().never.rules().to_vec()
+    }
+
+    /// The name of an installed app, once Windows has told us.
+    pub fn app_name(&self, id: &str) -> Option<String> {
+        let memory = self.memory();
+        let (_, apps) = memory.apps.as_ref()?;
+        apps.iter().find(|(app, _)| app.id == id).map(|(_, name)| name.clone())
+    }
+
+    /// Changes the memory at once when it is loaded, otherwise after loading. Then saves.
+    fn change(&self, change: impl FnOnce(&mut Memory) + Send + 'static) -> io::Result<Running<&'static str>> {
+        let mut memory = self.memory();
+        let later = if memory.is_loaded {
+            memory.apply(change);
+            None
+        } else {
+            Some(change)
+        };
+        drop(memory);
+        let home = self.clone();
+        Running::start("home-save", move |events, _| {
+            home.save(events, |memory| {
+                if let Some(change) = later {
+                    change(memory);
+                }
+            });
+        })
+    }
+
+    /// Saves what the memory holds after `change`. The last save always has the newest choices.
+    fn save(&self, events: &Events<&'static str>, change: impl FnOnce(&mut Memory)) {
+        let job = Job::start(events::HOME_SAVE);
+        let saved = self.load().and_then(|()| {
+            self.memory().apply(change);
+            self.shared.with_store(|store| {
+                let memory = self.memory();
+                let pins: Vec<_> = memory.pins.iter().map(|pin| (pin.path.clone(), pin.kind)).collect();
+                let never = memory.never.clone();
+                drop(memory);
+                store.save_home_choices(&pins, &never)
+            })?
+        });
+        match saved {
+            Ok(()) => job.done(None),
+            Err(error) => {
+                job.failed(error.code());
+                events.send(error.code());
+            }
+        }
+    }
+
+    /// Reads pins and rules the first time.
+    fn load(&self) -> Result<(), StoreError> {
+        if self.memory().is_loaded {
+            return Ok(());
+        }
+        let saved = self.shared.with_store(|store| store.home())??;
+        let mut memory = self.memory();
+        if !memory.is_loaded {
+            let pin = |(path, kind)| Pin { path, kind, state: PinState::Ready };
+            memory.pins = saved.pins.into_iter().map(pin).collect();
+            memory.never = saved.never;
+            memory.is_loaded = true;
+            memory.tell();
+        }
+        Ok(())
+    }
+
+    fn send_pages(&self, events: &Events<HomeEvent>, cancel: &Cancel, ask: Ask) {
+        let result = (|| {
+            self.load()?;
+            let asked = SystemTime::now();
+            let saved = self.shared.with_store(|store| store.home())??;
+            let (history, mut recent, mut apps) = (saved.history, saved.windows_recent, saved.apps);
+            let Some(page) = self.rank(&history, &recent, &apps, false, cancel) else { return Ok(()) };
+            if !events.send(HomeEvent::Page(page)) {
+                return Ok(());
+            }
+            self.check_pins();
+            let new = ask(self, &history, &apps, cancel);
+            if cancel.is_stopped() {
+                return Ok(());
+            }
+            recent = new.recent.unwrap_or(recent);
+            apps = new.apps.unwrap_or(apps);
+            if let Some(page) = self.rank(&history, &recent, &apps, true, cancel) {
+                events.send(HomeEvent::Page(page));
+            }
+            // This copy only makes the next start quicker. A disk that is full now is reported by the next choice.
+            self.remember(|store| store.save_windows_uses(&recent, &apps, asked));
+            Ok(())
+        })();
+        if let Err(error) = result {
+            let error: StoreError = error;
+            events.send(HomeEvent::Failed(error.code()));
+        }
+    }
+
+    /// `is_complete` is false for the first page, which must not wait for the network.
+    fn rank(
+        &self,
+        history: &[Use],
+        windows_recent: &[Use],
+        apps: &NamedApps,
+        is_complete: bool,
+        cancel: &Cancel,
+    ) -> Option<Page> {
+        let memory = self.memory();
+        let (pins, never) = (memory.pins.iter().map(|pin| pin.path.clone()).collect::<Vec<_>>(), memory.never.clone());
+        drop(memory);
+        let exists = |path: &Path| {
+            if !is_on_network(path) {
+                return matches!(look(path), Look::There { .. });
+            }
+            if !is_complete {
+                return self.memory().network.get(path).copied().unwrap_or(false);
+            }
+            let is_there = matches!(look(path), Look::There { .. });
+            self.memory().network.insert(path.to_owned(), is_there);
+            is_there
+        };
+        let app_uses: Vec<AppUse> = apps.iter().map(|(app, _)| app.clone()).collect();
+        let known = Known {
+            history,
+            windows_recent,
+            pins: &pins,
+            apps: &app_uses,
+            never: &never,
+            now: SystemTime::now(),
+            today_started: start_of_today(),
+        };
+        let found = rank(&known, &exists, &|| cancel.is_stopped())?;
+        let mut last_uses: HashMap<PathBuf, SystemTime> = HashMap::new();
+        for one in history.iter().chain(windows_recent) {
+            let last = last_uses.entry(plain(&one.path).into()).or_insert(one.time);
+            *last = one.time.max(*last);
+        }
+        let item = |one: Suggestion<ItemPath>| SuggestedItem {
+            used: last_uses.get(Path::new(&plain(&one.what))).copied(),
+            path: one.what,
+            reason: one.reason,
+        };
+        let name =
+            |id: &str| apps.iter().find(|(app, name)| app.id == id && !name.is_empty()).map(|(_, name)| name.clone());
+        Some(Page {
+            files: found.files.into_iter().map(item).collect(),
+            folders: found.folders.into_iter().map(item).collect(),
+            apps: found
+                .apps
+                .into_iter()
+                .filter_map(|app| Some(SuggestedApp { name: name(&app.what)?, id: app.what, reason: app.reason }))
+                .collect(),
+            is_complete,
+        })
+    }
+
+    /// Asks Windows for recent items and for apps with their last start.
+    fn ask_windows(&self, history: &[Use], before: &NamedApps, cancel: &Cancel) -> FromWindows {
+        let stopped = || cancel.is_stopped();
+        let job = Job::start(events::HOME_WINDOWS);
+        let mut problem = None;
+        let recent = recent_items(&stopped).map_err(|error| problem = Some(error)).ok().map(|items| {
+            let opened = items.into_iter().map(|item| Use {
+                path: item.path,
+                kind: item.kind,
+                action: UseAction::Opened,
+                time: item.opened,
+                app: None,
+            });
+            let mut uses: Vec<Use> = opened.collect();
+            uses.extend(self.find_edits(history.iter().chain(&uses), cancel));
+            uses
+        });
+        let known = self.memory().apps.clone().filter(|(asked, _)| asked.elapsed() < APPS_STAY_KNOWN);
+        let mut apps = known.map(|(_, apps)| apps);
+        if apps.is_none() {
+            let mut all = Vec::new();
+            let add = &mut |batch: Vec<_>| all.extend(batch);
+            let listed = list_apps(&stopped, add);
+            if let Err(error) = listed {
+                problem = Some(error);
+            } else if !cancel.is_stopped() {
+                let app = |app: backend_system::apps::App| (AppUse { id: app.launch_id, last_used: None }, app.name);
+                let named: NamedApps = all.into_iter().map(app).collect();
+                self.memory().apps = Some((Instant::now(), named.clone()));
+                apps = Some(named);
+            }
+        }
+        if let Some(apps) = &mut apps {
+            let starts = last_starts();
+            apps.retain_mut(|(app, name)| {
+                let shortcut = starts.get(&format!("{}.lnk", name.to_lowercase()));
+                let from_windows = starts.get(&app.id.to_lowercase()).max(shortcut).copied();
+                let known = before.iter().find(|(old, _)| old.id == app.id).and_then(|(old, _)| old.last_used);
+                app.last_used = from_windows.max(known);
+                app.last_used.is_some()
+            });
+        }
+        // The page still works with the saved copy, so the user is not told.
+        match problem {
+            _ if cancel.is_stopped() => drop(job),
+            Some(error) => job.failed(error.code()),
+            None => job.done(None),
+        }
+        FromWindows { recent, apps }
+    }
+
+    /// A file that changed after it was opened was edited. Windows does not say so itself.
+    fn find_edits<'a>(&self, uses: impl Iterator<Item = &'a Use>, cancel: &Cancel) -> Vec<Use> {
+        let never = self.never_rules();
+        let mut first_opened: HashMap<&Path, SystemTime> = HashMap::new();
+        for one in uses.filter(|one| one.kind == ItemKind::File) {
+            if first_opened.len() == MOST_LOOKS || never.iter().any(|rule| hides(rule, &one.path, one.kind)) {
+                continue;
+            }
+            let first = first_opened.entry(&one.path).or_insert(one.time);
+            *first = one.time.min(*first);
+        }
+        let edited = first_opened.into_iter().filter_map(|(path, opened)| {
+            if cancel.is_stopped() || is_on_network(path) {
+                return None;
+            }
+            let Look::There { kind: ItemKind::File, modified: Some(time) } = look(path) else { return None };
+            // Saved times have no parts of a second.
+            (time > opened + Duration::from_secs(1)).then(|| Use {
+                path: path.to_owned(),
+                kind: ItemKind::File,
+                action: UseAction::Edited,
+                time,
+                app: None,
+            })
+        });
+        edited.collect()
+    }
+
+    /// Finds out which pins can be opened now, and tells when that changed.
+    fn check_pins(&self) {
+        let looks: Vec<_> = self.pins().into_iter().map(|pin| (look(&pin.path), pin.path)).collect();
+        let mut memory = self.memory();
+        let before = memory.pins.clone();
+        for (look, path) in looks {
+            // It may have been unpinned in the meantime.
+            let Some(pin) = memory.pins.iter_mut().find(|pin| pin.path == path) else { continue };
+            pin.state = match look {
+                Look::There { kind, .. } => {
+                    pin.kind = kind;
+                    PinState::Ready
+                }
+                Look::Gone => PinState::Gone,
+                Look::Unreachable => PinState::Offline,
+            };
+        }
+        if memory.pins != before {
+            memory.tell();
+        }
+    }
+
+    fn memory(&self) -> MutexGuard<'_, Memory> {
+        self.memory.lock().unwrap_or_else(PoisonError::into_inner)
+    }
+}
+
+impl Memory {
+    fn apply(&mut self, change: impl FnOnce(&mut Self)) {
+        let before = self.pins.clone();
+        change(self);
+        if self.pins != before {
+            self.tell();
+        }
+    }
+
+    /// Sends the pins to everyone who still listens.
+    fn tell(&mut self) {
+        let pins = &self.pins;
+        self.listeners.retain(|listener| listener.try_send(pins.clone()).is_ok());
+    }
+}
+
+/// Whether `rule` hides this file or folder. A test holds it to the same answers as the ranking.
+pub fn hides(rule: &Never, path: &Path, kind: ItemKind) -> bool {
+    match rule {
+        Never::Item(item) => is_same(item, path),
+        Never::Folder(folder) => !folder.as_os_str().is_empty() && Path::new(&plain(path)).starts_with(plain(folder)),
+        Never::FileType(ending) => {
+            kind == ItemKind::File
+                && Path::new(&plain(path))
+                    .extension()
+                    .is_some_and(|own| own.to_string_lossy() == ending.trim_start_matches('.').to_lowercase())
+        }
+        Never::App(_) => false,
+    }
+}
+
+fn is_same(one: &Path, other: &Path) -> bool {
+    one == other || Path::new(&plain(one)) == Path::new(&plain(other))
+}
+
+/// Small letters and no long-path mark. `Path` itself takes care of slashes.
+fn plain(path: &Path) -> String {
+    let text = path.to_string_lossy().to_lowercase();
+    match (text.strip_prefix(r"\\?\unc\"), text.strip_prefix(r"\\?\")) {
+        (Some(network), _) => format!(r"\\{network}"),
+        (_, Some(rest)) => rest.to_owned(),
+        _ => text,
+    }
+}
+
+#[cfg(test)]
+#[path = "home_tests.rs"]
+mod tests;

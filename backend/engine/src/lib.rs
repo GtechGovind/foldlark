@@ -1,12 +1,44 @@
 //! The one door between the window and everything else.
 //!
-//! Each area has its own file that adds methods to [`Engine`]. A method returns at
-//! once with a [`Running`] job, and results arrive through its events.
+//! Each area is one field of [`Engine`] and one file here. Methods return at once,
+//! and results arrive through the events of a [`Running`] job.
 
+pub mod files;
+pub mod home;
+pub mod media;
 mod running;
+pub mod search;
+pub mod settings;
+mod shared;
+pub mod shell;
+
+use std::path::Path;
 
 pub use running::{Cancel, Events, Running};
+pub(crate) use shared::Shared;
 
-/// Starts work for the window. Cheap to clone.
-#[derive(Clone, Default)]
-pub struct Engine {}
+/// Everything the window may ask for. Cheap to clone.
+#[derive(Clone)]
+pub struct Engine {
+    pub files: files::Files,
+    pub home: home::Home,
+    pub media: media::Media,
+    pub search: search::Search,
+    pub settings: settings::SettingsStore,
+    pub shell: shell::Shell,
+}
+
+impl Engine {
+    /// `data` is the app's own folder. Nothing slow happens here: files open when first needed.
+    pub fn new(data: &Path) -> Self {
+        let shared = Shared::new(data);
+        Self {
+            files: files::Files,
+            home: home::Home::new(&shared),
+            media: media::Media::new(&shared),
+            search: search::Search::new(&shared),
+            settings: settings::SettingsStore::new(&shared),
+            shell: shell::Shell,
+        }
+    }
+}

@@ -3,12 +3,12 @@
 //! A job adds its own ending: `folder.open` writes `folder.open.start`, then
 //! exactly one of `.done`, `.failed` or `.cancelled`.
 
-pub const APP_START: &str = "app.start";
 pub const APP_LOG_READY: &str = "app.log.ready";
 pub const APP_READY: &str = "app.ready";
 pub const APP_STOP: &str = "app.stop";
 
 // Jobs.
+pub const APP: &str = "app";
 pub const A11Y_CHECK: &str = "a11y.check";
 pub const ACTION_RUN: &str = "action.run";
 pub const DRAG_DROP: &str = "drag.drop";
@@ -19,6 +19,8 @@ pub const FOLDER_OPEN: &str = "folder.open";
 pub const FOLDER_WATCH: &str = "folder.watch";
 pub const HOME_OPEN: &str = "home.open";
 pub const HOME_RANK: &str = "home.rank";
+pub const HOME_SAVE: &str = "home.save";
+pub const HOME_WINDOWS: &str = "home.windows";
 pub const INDEX_LOAD: &str = "index.load";
 pub const INDEX_RESCAN: &str = "index.rescan";
 pub const INDEX_SCAN: &str = "index.scan";
