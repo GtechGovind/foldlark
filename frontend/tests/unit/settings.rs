@@ -18,17 +18,17 @@ use backend_core::{
     items::{Item, ItemKind},
     settings::{Accent, NewTab, Theme},
 };
-use backend_engine::Engine;
+use backend_engine::{
+    Engine,
+    search::{Explored, IndexDrive, IndexInfo, IndexState, KindShare},
+};
 use gpui::{
     Bounds, IntoElement, KeyDownEvent, KeyUpEvent, Keystroke, Modifiers, MouseButton, ParentElement, Pixels, Render,
     Styled, TestAppContext, VisualTestContext, div, point, px, size,
 };
 use gpui_component::Root;
 
-use super::{
-    stand_in::{Explored, IndexDrive, IndexInfo, IndexState, KindShare},
-    *,
-};
+use super::*;
 use crate::{app::Command, menus};
 
 /// The sheet in a window of 1280 by 800, and in the smallest window.

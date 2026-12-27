@@ -1,17 +1,20 @@
 //! What reaches the window from outside: a second start and an edited settings file.
 
 use backend_core::{
+    actions::ActionId,
     logs::{Job, events},
     navigation::Place,
+    settings::WindowPlace,
 };
-use gpui::TestAppContext;
+use gpui::{TestAppContext, point, px, size};
 
 use super::{
     opening::{open_from_outside, select_from_outside, tell},
-    tests::{messages, place, start, until, windows},
+    remember,
+    tests::{messages, place, run, start, until, windows},
 };
 use crate::{
-    app::{Command, follow_settings},
+    app::{Backend, Command, follow_settings},
     ui::theme::colors,
 };
 
@@ -56,6 +59,24 @@ fn an_edited_settings_file_counts_at_once(cx: &mut TestAppContext) {
     std::fs::write(&file, "{ not json").unwrap();
     until(cx, |cx| messages(cx) == 1);
     assert!(cx.update(|_, cx| colors(cx).dark));
+}
+
+#[gpui::test]
+fn a_new_window_opens_where_the_last_one_was(cx: &mut TestAppContext) {
+    let (_folder, view, cx) = start(cx, |_| Place::Home);
+    cx.simulate_resize(size(px(900.), px(600.)));
+    let last = cx.update(|_, cx| Backend::engine(cx).settings.read(|settings| settings.window)).unwrap();
+    assert_eq!((last.width, last.height), (900, 600));
+    // The first window is still there, so the second one does not cover it.
+    run(&view, Command::Action(ActionId::NewWindow), cx);
+    let (bounds, _) = cx.update(|_, cx| remember::place(None, cx)).unwrap();
+    assert_eq!(bounds.get_bounds().origin, point(px(last.left as f32 + 32.), px(last.top as f32 + 32.)));
+    assert_eq!(bounds.get_bounds().size, size(px(900.), px(600.)));
+    // On a monitor that is gone, Windows chooses the place.
+    cx.update(|_, cx| {
+        Backend::engine(cx).settings.try_out(|settings| settings.window = Some(WindowPlace { left: 90_000, ..last }));
+        assert!(remember::place(None, cx).is_none());
+    });
 }
 
 #[gpui::test]

@@ -109,6 +109,8 @@ pub struct Settings {
     /// Stay ready without a window after the last one closes.
     pub keep_running: bool,
     pub start_with_windows: bool,
+    /// Where the last window was, for the next one.
+    pub window: Option<WindowPlace>,
     /// Fields we do not know, such as those of a newer version. Kept as they are.
     #[serde(flatten)]
     pub other: Map<String, Value>,
@@ -169,9 +171,20 @@ impl Default for Settings {
             index_skips: Vec::new(),
             keep_running: true,
             start_with_windows: false,
+            window: None,
             other: Map::new(),
         }
     }
+}
+
+/// The size and place of a window on the desktop, in pixels before scaling.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct WindowPlace {
+    pub left: i32,
+    pub top: i32,
+    pub width: u16,
+    pub height: u16,
+    pub maximized: bool,
 }
 
 /// Light, dark, or whatever Windows uses.

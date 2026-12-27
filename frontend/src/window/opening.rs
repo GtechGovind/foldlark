@@ -6,12 +6,12 @@ use backend_core::{
     settings::{Blur, OpensIn, Settings, StartIn},
 };
 use gpui::{
-    AnyWindowHandle, App, AppContext, Bounds, Context, Global, Pixels, Point, Styled, WeakEntity, Window,
-    WindowBackgroundAppearance, WindowBounds, WindowOptions, px, size,
+    AnyWindowHandle, App, AppContext, Context, Global, Pixels, Point, Styled, WeakEntity, Window,
+    WindowBackgroundAppearance, WindowOptions, px, size,
 };
 use gpui_component::{Root, TitleBar};
 
-use super::{MainWindow, going::Missing, sidebar::sections::Sections};
+use super::{MainWindow, going::Missing, remember, sidebar::sections::Sections};
 use crate::app::Backend;
 use backend_core::items::ItemPath;
 
@@ -36,9 +36,11 @@ pub fn start_place(cx: &App) -> Place {
 
 /// Opens a window around `tabs`, with its corner at `at` on the screen.
 pub(super) fn open_tabs(tabs: Tabs, start: Option<Job>, at: Option<Point<Pixels>>, cx: &mut App) {
+    let place = remember::place(at, cx);
     let options = WindowOptions {
         window_background: Backend::engine(cx).settings.read(material),
-        window_bounds: at.map(|at| WindowBounds::Windowed(Bounds::new(at, size(px(1100.), px(720.))))),
+        window_bounds: place.map(|(bounds, _)| bounds),
+        display_id: place.and_then(|(_, display)| display),
         window_min_size: Some(size(px(640.), px(400.))),
         ..TitleBar::window_options()
     };
@@ -116,8 +118,10 @@ pub fn tell(key: &'static str, cx: &mut App) {
     }
 }
 
-/// Someone edited the settings file.
+/// Someone changed a setting, here or in the file.
 pub fn settings_changed(cx: &mut App) {
+    let engine = Backend::engine(cx);
+    engine.search.follow(&engine.settings);
     let (sections, material) =
         Backend::engine(cx).settings.read(|settings| (Sections::read(settings), material(settings)));
     show_sections(&sections, cx);
