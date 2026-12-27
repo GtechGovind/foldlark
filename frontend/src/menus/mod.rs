@@ -24,7 +24,7 @@ mod tests;
 mod work;
 
 use backend_core::{actions::Situation, items::ItemPath, items::SortOrder, navigation::Place};
-use backend_engine::menus::Target;
+use backend_engine::{archives::may_be_inside, menus::Target};
 use gpui::{App, Pixels, Point, Window};
 
 use crate::app::{Backend, Run};
@@ -66,19 +66,26 @@ pub fn show(request: Request, window: &mut Window, cx: &mut App) {
     }
 }
 
-/// Asks what to do with `files` that were dragged to the folder `to` with the right button.
-pub fn show_drop(
-    files: Vec<ItemPath>,
-    to: ItemPath,
-    position: Point<Pixels>,
-    heard: Heard<Dropped>,
-    run: Run,
-    window: &mut Window,
-    cx: &mut App,
-) {
+/// Files that were dragged with the right button.
+pub struct DropRequest {
+    pub files: Vec<ItemPath>,
+    /// They are still in an archive, so they can only be copied out of it.
+    pub is_packed: bool,
+    pub to: ItemPath,
+    pub position: Point<Pixels>,
+    pub run: Run,
+}
+
+/// Asks what to do with files that were dragged with the right button.
+pub fn show_drop(request: DropRequest, heard: Heard<Dropped>, window: &mut Window, cx: &mut App) {
+    let DropRequest { files, is_packed, to, position, run } = request;
     layer::with(window, cx, |layer, window, cx| {
-        layer.open(drop_menu(heard), position, run, window, cx);
-        layer.ask_others(Target { folder: to, items: files, is_drop: true }, cx);
+        let into_archive = may_be_inside(&to);
+        layer.open(drop_menu(heard, !is_packed, !is_packed && !into_archive), position, run, window, cx);
+        // Other programs cannot look into an archive.
+        if !is_packed && !into_archive {
+            layer.ask_others(Target { folder: to, items: files, is_drop: true }, cx);
+        }
     });
 }
 

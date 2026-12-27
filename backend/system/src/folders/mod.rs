@@ -17,5 +17,5 @@ mod watch;
 pub use error::FolderError;
 pub use list::list_folder;
 pub use notice::{Notice, Woken};
-pub use path::long_path;
+pub use path::{hide, long_path};
 pub use watch::{Change, FolderWatch, Update};

@@ -3,6 +3,10 @@
 use std::rc::Rc;
 
 use backend_core::{actions::ActionId, items::ItemPath, navigation::Place};
+use backend_engine::{
+    archives::How,
+    operations::{Fetched, Layout},
+};
 use gpui::{App, Pixels, Point, Window};
 
 /// Asks the window to run a command. Every screen gets one when it is made.
@@ -81,6 +85,25 @@ pub enum FileWork {
     /// Items of the Recycle Bin, by their file inside the bin.
     Restore(Vec<ItemPath>),
     EmptyRecycleBin,
+    /// Unpacks each archive into the folder `to`.
+    Extract {
+        archives: Vec<ItemPath>,
+        to: ItemPath,
+        layout: Layout,
+    },
+    /// Makes the archive `to`.
+    Pack {
+        items: Vec<ItemPath>,
+        to: ItemPath,
+        how: How,
+    },
+    /// Looks whether archives are complete.
+    Test(Vec<ItemPath>),
+    /// Takes items out of an open archive for a while. The window goes on once they are there.
+    Fetch {
+        items: Vec<ItemPath>,
+        reason: Fetched,
+    },
     Undo,
     Redo,
 }

@@ -49,6 +49,11 @@ pub enum Step {
     Recycle {
         path: ItemPath,
     },
+    /// Give an item that our own work made next to `to`, such as an unpacked file, its place. `from` is of no use to anyone.
+    Unpack {
+        from: ItemPath,
+        to: ItemPath,
+    },
     /// Take an item out of the Recycle Bin. `bin` is the file inside the bin.
     Restore {
         bin: ItemPath,
@@ -69,7 +74,10 @@ impl Step {
     /// What must exist before the step.
     pub fn source(&self) -> Option<&Path> {
         match self {
-            Self::Copy { from, .. } | Self::Move { from, .. } | Self::Rename { from, .. } => Some(from),
+            Self::Copy { from, .. }
+            | Self::Move { from, .. }
+            | Self::Rename { from, .. }
+            | Self::Unpack { from, .. } => Some(from),
             Self::Recycle { path } | Self::Delete { path } => Some(path),
             Self::Restore { bin, .. } => Some(bin),
             Self::New { .. } => None,
@@ -79,9 +87,11 @@ impl Step {
     /// What the step makes.
     pub fn target(&self) -> Option<&Path> {
         match self {
-            Self::Copy { to, .. } | Self::Move { to, .. } | Self::Rename { to, .. } | Self::Restore { to, .. } => {
-                Some(to)
-            }
+            Self::Copy { to, .. }
+            | Self::Move { to, .. }
+            | Self::Rename { to, .. }
+            | Self::Restore { to, .. }
+            | Self::Unpack { to, .. } => Some(to),
             Self::New { path, .. } => Some(path),
             Self::Recycle { .. } | Self::Delete { .. } => None,
         }

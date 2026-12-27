@@ -3,6 +3,7 @@
 
 mod actions;
 mod address_bar;
+mod archives;
 mod details;
 mod details_panel;
 mod from_outside;
@@ -20,6 +21,9 @@ mod tabs;
 #[cfg(test)]
 #[path = "../../tests/unit/window.rs"]
 mod tests;
+#[cfg(test)]
+#[path = "../../tests/unit/window/archives.rs"]
+mod tests_archives;
 #[cfg(test)]
 #[path = "../../tests/unit/window/moves.rs"]
 mod tests_moves;
@@ -192,6 +196,14 @@ impl MainWindow {
                 if let Some(made) = &ended.made {
                     self.select_here(made, true, cx);
                 }
+            }
+            Task::Extract { .. } | Task::Pack { .. } => {
+                if let Some(made) = &ended.made {
+                    self.select_here(made, false, cx);
+                }
+            }
+            Task::Fetch { items, reason } if !ended.fetched.is_empty() => {
+                self.taken_out(items, *reason, ended.fetched.clone(), window, cx);
             }
             Task::Rename { item, name } if ended.all_done => self.select_here(&item.with_file_name(name), false, cx),
             // Pasting files again that were cut and have moved would only fail.

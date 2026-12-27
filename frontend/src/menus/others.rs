@@ -30,8 +30,11 @@ const SEND_TO: &str = "menus.send_to";
 const OTHER: &str = "menus.other";
 const WAITING: &str = "menus.others.looking";
 
-/// What to ask other programs about. `None` for places that are not on a disk.
+/// What to ask other programs about. `None` for places that are not on a disk, such as an open archive.
 pub fn target(request: &Request) -> Option<Target> {
+    if request.now.in_archive {
+        return None;
+    }
     let folder = match (&request.place, &request.items[..]) {
         (Place::Folder(folder), []) => folder.clone(),
         // Search results are in other folders than the open one. A drive is in none.

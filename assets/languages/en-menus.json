@@ -106,5 +106,16 @@
   "menus.drop.copy": "Copy here",
   "menus.drop.move": "Move here",
   "menus.drop.link": "Make a shortcut here",
-  "menus.drop.cancel": "Cancel"
+  "menus.drop.cancel": "Cancel",
+  "menus.extract": "Extract",
+  "menus.extract.here": "Extract here",
+  "menus.extract.selected": "Extract beside the archive",
+  "menus.extract.smart": "Extract smart",
+  "menus.extract.to": "Extract to…",
+  "menus.extract.to_folder": "Extract to folders of their own",
+  "menus.extract.to_named": "Extract to \"{}\"",
+  "menus.make_archive": "Make an archive",
+  "menus.test_archive": "Test the archive",
+  "menus.why.in_archive": "Extract it first",
+  "menus.why.read_only": "Archive can only be read"
 }

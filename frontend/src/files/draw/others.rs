@@ -113,7 +113,8 @@ impl Others {
 impl FolderView {
     /// Asks other programs about these rows. Without the plugin nothing comes, and our own icons stay.
     pub(super) fn ask_others(&mut self, rows: Range<usize>, edge: u32, window: &mut Window, cx: &mut Context<Self>) {
-        if !matches!(self.place, Place::Folder(_)) {
+        // Other programs cannot look into an archive.
+        if !matches!(self.place, Place::Folder(_)) || self.rows.archive.is_some() {
             return;
         }
         let (mut wanted, mut names, mut old) = (Vec::new(), Vec::new(), Vec::new());

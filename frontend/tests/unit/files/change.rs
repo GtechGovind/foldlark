@@ -86,7 +86,7 @@ fn a_right_drag_let_go_outside_the_window_ends(cx: &mut TestAppContext) {
     assert!(test.view.read_with(test.cx, |view, _| view.pointer.over.is_some()));
     test.cx.simulate_mouse_move(from, None, Modifiers::default());
     assert!(test.view.read_with(test.cx, |view, _| view.pointer.over.is_none()));
-    assert!(!test.cx.update(|_, cx| cx.has_global::<input::right_drag::RightDrag>()));
+    assert!(!test.cx.update(|_, cx| cx.has_global::<input::inner_drag::InnerDrag>()));
 }
 
 #[gpui::test]

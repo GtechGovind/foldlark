@@ -1,6 +1,7 @@
 //! What the window asks about the folder that is shown.
 
 use backend_core::items::{Item, ItemPath, SortOrder};
+use backend_engine::archives::InArchive;
 
 use super::{FolderView, draw::states::State};
 
@@ -8,6 +9,11 @@ impl FolderView {
     /// Full paths of the selected items, in the order shown.
     pub fn selected(&self) -> Vec<ItemPath> {
         self.selection.selected(&self.rows.visible).filter_map(|item| self.path(item)).collect()
+    }
+
+    /// The archive that the open folder is in, once it was read.
+    pub fn archive(&self) -> Option<&InArchive> {
+        self.rows.archive.as_ref()
     }
 
     /// What the buttons above the files show as chosen.
@@ -46,6 +52,7 @@ impl FolderView {
             filtered_out: self.rows.filtered_out,
             selected: self.selection.count(),
             selected_size: self.selected_size,
+            only_archives: self.only_archives,
             is_filtered: self.rows.filtered_out > 0,
             is_loading: matches!(self.state, State::Loading { .. }),
             waited: match self.state {
@@ -72,6 +79,8 @@ pub struct FolderFacts {
     pub selected: usize,
     /// Bytes of the selected files. Folders are not counted.
     pub selected_size: u64,
+    /// Every selected item is an archive.
+    pub only_archives: bool,
     /// The active filter hides something.
     pub is_filtered: bool,
     pub is_loading: bool,

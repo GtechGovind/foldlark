@@ -8,7 +8,23 @@ use gpui_component::dialog::DialogId;
 use super::conflict::Asked;
 
 /// Trying again would end the same way.
-const HOPELESS: [&str; 10] = [
+const HOPELESS: [&str; 26] = [
+    "archive_cannot_lock",
+    "archive_damaged",
+    "archive_device_name",
+    "archive_disc_only",
+    "archive_link",
+    "archive_name_twice",
+    "archive_no_library",
+    "archive_other_lock",
+    "archive_read_only",
+    "archive_special",
+    "archive_too_deep",
+    "archive_too_many",
+    "archive_unknown",
+    "archive_unsafe_name",
+    "plugin_missing",
+    "plugin_other_version",
     "bad_name",
     "deleted_for_good",
     "empty_name",
@@ -56,6 +72,12 @@ impl Work {
             || end.identical > 0
             || end.cannot_undo > 0
             || (end.cancelled && end.done > 0)
+            || self.is_proved()
+    }
+
+    /// Archives were read to the end. Nothing changed, so only this message says it.
+    pub fn is_proved(&self) -> bool {
+        self.job.is_none() && self.summary.tested.is_some() && self.summary.done > 0 && !self.summary.cancelled
     }
 
     pub fn find_ways_out(&mut self) {

@@ -17,6 +17,9 @@ mod sizes;
 #[path = "../../tests/unit/files.rs"]
 mod tests;
 #[cfg(test)]
+#[path = "../../tests/unit/files/archives.rs"]
+mod tests_archives;
+#[cfg(test)]
 #[path = "../../tests/unit/files/change.rs"]
 mod tests_change;
 #[cfg(test)]
@@ -42,13 +45,19 @@ pub mod words;
 pub use cut::set_cut;
 pub use draw::icons::{file_icon, kind_icon};
 pub use facts::{FolderFacts, ShownAs};
+pub use input::drag::packed_files_ready;
+
+use std::path::Path;
 
 use backend_core::{
     items::{ItemKind, ItemPath, Jump, SavedSelection, Selection},
     navigation::{Place, Visit},
     settings::Settings,
 };
-use backend_engine::files::{Look, OpenFolder, Rows};
+use backend_engine::{
+    archives::is_archive,
+    files::{Look, OpenFolder, Rows},
+};
 use gpui::{
     AnyWindowHandle, App, Context, FocusHandle, Focusable, InteractiveElement, IntoElement, ParentElement, Render,
     Styled, Subscription, Task, UniformListScrollHandle, Window, div, px, relative,
@@ -91,6 +100,8 @@ pub struct FolderView {
 
     selection: Selection,
     selected_size: u64,
+    /// Every selected item is an archive.
+    only_archives: bool,
     /// Bytes of everything in the Recycle Bin. Zero in a folder, where nothing shows it.
     bin_size: u64,
     /// Whether an item that is shown has the keyboard.
@@ -150,6 +161,7 @@ impl FolderView {
             look_changed: false,
             selection: Selection::default(),
             selected_size: 0,
+            only_archives: false,
             bin_size: 0,
             has_focused_row: false,
             jump: Jump::default(),
@@ -225,8 +237,9 @@ impl FolderView {
 
     /// Call it after every change, so the status bar never has to count.
     fn selection_changed(&mut self, cx: &mut Context<Self>) {
-        let items = self.selection.selected(&self.rows.visible).map(|item| &self.rows.items[item]);
-        self.selected_size = items.map(|item| item.size).sum();
+        let selected = || self.selection.selected(&self.rows.visible);
+        self.selected_size = selected().map(|item| self.rows.items[item].size).sum();
+        self.only_archives = self.selection.count() > 0 && selected().all(|item| self.is_archive(item));
         self.has_focused_row = self.selection.focused_row(&self.rows.visible).is_some();
         cx.notify();
     }
@@ -265,6 +278,17 @@ impl FolderView {
 
     fn is_folder(&self, item: usize) -> bool {
         self.rows.items.get(item).is_some_and(|item| item.kind == ItemKind::Folder)
+    }
+
+    /// A file that opens like a folder.
+    fn is_archive(&self, item: usize) -> bool {
+        let item = self.rows.items.get(item).filter(|item| item.kind == ItemKind::File);
+        item.is_some_and(|item| is_archive(Path::new(&item.name)))
+    }
+
+    /// In an archive that cannot be changed.
+    fn is_read_only(&self) -> bool {
+        self.rows.archive.as_ref().is_some_and(|archive| !archive.can_change)
     }
 
     fn row_of(&self, item: usize) -> Option<usize> {

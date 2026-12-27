@@ -62,5 +62,11 @@
   "action.show_details": "Show or hide details",
   "action.open_terminal": "Open terminal here",
   "action.open_terminal_as_admin": "Open terminal here as administrator",
-  "action.show_help": "Keyboard shortcuts"
+  "action.show_help": "Keyboard shortcuts",
+  "action.extract_here": "Extract here",
+  "action.extract_smart": "Extract smart: in a folder only when it is needed",
+  "action.extract_to": "Extract to another folder",
+  "action.extract_to_folder": "Extract to a folder with the archive's name",
+  "action.make_archive": "Make an archive",
+  "action.test_archive": "Test the archive"
 }

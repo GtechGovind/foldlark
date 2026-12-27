@@ -126,17 +126,20 @@ pub fn pin_menu(folder: &ItemPath, at: usize, count: usize, move_to: Heard<usize
     ])
 }
 
-pub fn drop_menu(run: Heard<Dropped>) -> Menu {
+pub fn drop_menu(run: Heard<Dropped>, can_move: bool, can_link: bool) -> Menu {
     let row = |how, icon, label| {
         let run = run.clone();
         Row::run(icon, label, move |window, cx| run(how, window, cx))
     };
     Menu::new(vec![
-        vec![
-            row(Dropped::Copy, "copy", "menus.drop.copy"),
-            row(Dropped::Move, "move", "menus.drop.move"),
-            row(Dropped::Link, "link", "menus.drop.link"),
-        ],
+        [
+            Some(row(Dropped::Copy, "copy", "menus.drop.copy")),
+            can_move.then(|| row(Dropped::Move, "move", "menus.drop.move")),
+            can_link.then(|| row(Dropped::Link, "link", "menus.drop.link")),
+        ]
+        .into_iter()
+        .flatten()
+        .collect(),
         vec![Row::new("close", "menus.drop.cancel", Choice::Nothing)],
     ])
 }

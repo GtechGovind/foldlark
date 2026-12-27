@@ -19,6 +19,16 @@ pub fn retry(task: &Task, failures: &[Failure]) -> Option<Task> {
         Task::Move { .. } => pairs(true),
         Task::Again { moving, .. } => pairs(*moving),
         Task::Delete { forever, .. } => Some(Task::Delete { items: paths()?, forever: *forever, ask: false }),
+        Task::Extract { archives, to, layout } => {
+            // A whole archive that could not be read, or else single files out of one.
+            let whole = |failure: &Failure| archives.contains(&failure.path);
+            let again: Vec<_> =
+                failures.iter().filter(|failed| whole(failed)).map(|failed| failed.path.clone()).collect();
+            if again.is_empty() {
+                return pairs(false);
+            }
+            Some(Task::Extract { archives: again, to: to.clone(), layout: *layout })
+        }
         Task::Restore(_) => Some(Task::Restore(paths()?)),
         other => Some(other.clone()),
     }

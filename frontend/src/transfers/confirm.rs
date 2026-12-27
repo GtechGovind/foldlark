@@ -142,8 +142,15 @@ pub fn steps(question: &Question) -> Vec<Step> {
             yes: t("transfers.ask.changed.yes"),
             weight: Weight::Danger,
         }],
-        // It has its own dialog with both files.
-        Question::Conflict { .. } => Vec::new(),
+        Question::LargeArchive { archive } => vec![Step {
+            icon: "warning",
+            title: t_with("transfers.ask.large", name(archive)),
+            meaning: t("transfers.ask.large.why").into(),
+            yes: t("transfers.ask.large.yes"),
+            weight: Weight::Danger,
+        }],
+        // They have their own dialogs.
+        Question::Conflict { .. } | Question::Password { .. } => Vec::new(),
     }
 }
 

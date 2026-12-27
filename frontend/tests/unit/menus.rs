@@ -451,7 +451,7 @@ fn a_tab_a_pin_and_a_drop_run_their_own_work(cx: &mut TestAppContext) {
     let menus = [
         (tab_menu(false, Rc::new(move |id, _, _| say(&one, format!("{id:?}")))), "menus.tab.to_window"),
         (pin_menu(&r"C:\a".into(), 1, 3, Rc::new(move |to, _, _| say(&two, to.to_string()))), "menus.move_down"),
-        (drop_menu(Rc::new(move |how, _, _| say(&three, format!("{how:?}")))), "menus.drop.move"),
+        (drop_menu(Rc::new(move |how, _, _| say(&three, format!("{how:?}"))), true, true), "menus.drop.move"),
     ];
     for (menu, row) in menus {
         test.open(menu, point(px(40.), px(40.)));

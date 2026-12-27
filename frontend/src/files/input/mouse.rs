@@ -132,7 +132,7 @@ impl FolderView {
     /// A folder under the wheel opens in a tab or window of its own.
     fn open_aside(&self, at: Point<Pixels>, window: &Window, cx: &mut Context<Self>) {
         let item = self.row_at(at).map(|(row, _)| self.rows.visible[row]);
-        if let Some(item) = item.filter(|&item| self.is_folder(item))
+        if let Some(item) = item.filter(|&item| self.is_folder(item) || self.is_archive(item))
             && matches!(self.place, Place::Folder(_))
             && let Some(folder) = self.path(item)
         {
@@ -188,7 +188,7 @@ impl FolderView {
                 None => self.pointer.resize = None,
             };
         }
-        self.right_drag_moved(event, window, cx);
+        self.inner_drag_moved(event, window, cx);
         if self.pointer.boxed.is_some() {
             // The button was let go where we could not see it.
             if event.pressed_button.is_none() {
@@ -207,8 +207,8 @@ impl FolderView {
         }
         let Some(press) = self.pointer.press.take() else { return };
         match (press.on_item, press.button) {
-            (true, MouseButton::Left) => self.drag_out(window, cx),
-            (true, _) => self.start_right_drag(cx),
+            (true, MouseButton::Left) if self.rows.archive.is_none() => self.drag_out(window, cx),
+            (true, button) => self.start_inner_drag(button, cx),
             (false, MouseButton::Left) => self.start_box(&press, event.position, window, cx),
             (false, _) => {}
         }
@@ -219,7 +219,7 @@ impl FolderView {
         if self.pointer.boxed.is_some() {
             return self.end_box(cx);
         }
-        if event.button == MouseButton::Right && self.right_dropped(event, window, cx) {
+        if self.inner_dropped(event, window, cx) {
             return;
         }
         let Some(press) = self.pointer.press.take().filter(|press| press.button == event.button) else { return };

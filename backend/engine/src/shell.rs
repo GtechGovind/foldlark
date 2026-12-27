@@ -138,6 +138,11 @@ impl Shell {
     pub fn drag(&self, files: &[PathBuf]) -> Dragged {
         input::drag_out(files)
     }
+
+    /// Whether the pointer is over the window that the mouse button was pressed in.
+    pub fn is_over_own_window(&self) -> bool {
+        input::is_over_own_window()
+    }
 }
 
 /// A job of one step that cannot be stopped halfway.

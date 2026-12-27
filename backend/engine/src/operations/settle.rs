@@ -75,6 +75,8 @@ impl Operations {
                 unfinished += usize::from(is_last || !paths(&cut.step).any(|path| renamed.contains(path)));
             }
         }
+        // Not before: whether a step was done also shows in what is left in these folders.
+        self.archives.remove_unfinished();
         *self.settled() = Settled { done: true, unfinished };
         Ok(())
     }

@@ -6,7 +6,7 @@ use std::{
 };
 
 use backend_core::{
-    items::{Item, ItemKind, ItemPath},
+    items::{Item, ItemPath},
     navigation::Place,
 };
 use backend_engine::media::{Media, Picture, PictureFacts, Preview, Row, Wanted};
@@ -67,6 +67,7 @@ impl MainWindow {
         let folder = self.active_pane().filter(|_| self.details_fit(window, cx)).and_then(|pane| pane.shown_folder());
         let is_loading = folder.is_some_and(|folder| is_empty_yet(folder.read(cx).facts()));
         let selected = folder.and_then(|folder| folder.read(cx).only_selected());
+        let is_packed = folder.is_some_and(|folder| folder.read(cx).archive().is_some());
         let of = match (&selected, self.active_panes().map(|panes| &panes.active().current().place)) {
             (Some((path, item)), _) => Some((path.clone(), item.modified)),
             // The folder itself, so that its placeholder comes in time.
@@ -83,7 +84,12 @@ impl MainWindow {
         self.details.of = of;
         match selected {
             // Reading a file that is only in the cloud would download it.
-            Some((_, item)) if item.cloud_only || item.kind == ItemKind::Folder => self.details.inside = Inside::Closed,
+            // One in an archive would have to be unpacked for it, and an archive only has a list.
+            Some((_, item))
+                if item.cloud_only || is_packed || matches!(Kind::of(&item), Kind::Folder | Kind::Archive) =>
+            {
+                self.details.inside = Inside::Closed;
+            }
             Some((path, item)) => self.read_details(path, &item, cx),
             None => {}
         }
