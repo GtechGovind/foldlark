@@ -47,7 +47,7 @@ use gpui::{
 };
 
 pub use from_outside::{can_run_from_outside, open_from_outside, run_from_outside};
-pub use opening::{open, open_on, settings_changed, start_place, tell};
+pub use opening::{in_front, open, open_on, settings_changed, start_place, tell};
 pub use words::settings_problem;
 
 use crate::{

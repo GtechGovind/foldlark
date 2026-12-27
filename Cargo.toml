@@ -1,6 +1,6 @@
 [workspace]
 resolver = "3"
-members = ["backend/core", "backend/engine", "backend/index", "backend/system", "frontend", "plugins/api", "plugins/command-line", "tests", "tools/logcheck"]
+members = ["backend/core", "backend/engine", "backend/index", "backend/system", "frontend", "plugins/api", "plugins/command-line", "plugins/dialog-helper", "plugins/updater", "tests", "tools/logcheck"]
 
 [workspace.package]
 version = "0.1.0"
@@ -13,6 +13,7 @@ backend-core = { path = "backend/core" }
 backend-engine = { path = "backend/engine" }
 backend-index = { path = "backend/index" }
 backend-system = { path = "backend/system" }
+plugin-api = { path = "plugins/api" }
 
 # The window. These versions belong together: update them in one step.
 gpui = { version = "=0.3.0", default-features = false }

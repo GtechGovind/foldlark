@@ -49,7 +49,10 @@ These are the properties we defend. A way around one of them is a vulnerability.
   administrator" asks Windows, and only for the terminal.
 - **Only your own account.** Changes to the registry are under `HKEY_CURRENT_USER`. The program and its data are in
   your profile.
-- **Nothing is sent.** No account, no telemetry, no update check. See [docs/privacy.md](docs/privacy.md).
+- **Nothing is sent.** No account and no telemetry. The app looks for updates only when the user wants it. See
+  [docs/privacy.md](docs/privacy.md).
+- **Updates are signed.** The app starts the setup of an update only when the owner of the project signed exactly
+  this file. The key for that is not on GitHub. See [installer/README.md](installer/README.md).
 - **One user.** A second start of the app talks to the running copy through a named pipe that only the same user
   can open.
 - **Plugins are separate programs.** A plugin is asked through its own standard input and output, which no other

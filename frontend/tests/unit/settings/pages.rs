@@ -60,6 +60,9 @@ fn every_control_changes_the_field_it_names_and_no_other() {
                 }
             }
             Control::Part(Part::Summon) => check_picks(setting.label, summon::KEYS, &mut of),
+            Control::Part(Part::DailyLook) => {
+                of.entry(setting.label.into()).or_default().push("look_for_updates".into())
+            }
             Control::Accent => of.entry(setting.label.into()).or_default().push("accent".into()),
             Control::Part(_) => {}
         }
@@ -86,7 +89,8 @@ fn every_control_changes_the_field_it_names_and_no_other() {
         fields.extend(names);
     }
     // No other field is without a control. The drives have switches made from what is there, and the window is moved.
-    fields.extend(["index_skips", "window"].map(String::from));
+    // The first screen is shown once.
+    fields.extend(["index_skips", "welcomed", "window"].map(String::from));
     let mut every: Vec<_> = serde_json::to_value(&start).unwrap().as_object().unwrap().keys().cloned().collect();
     every.sort();
     fields.sort();

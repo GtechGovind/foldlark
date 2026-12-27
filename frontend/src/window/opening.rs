@@ -124,6 +124,14 @@ pub fn tell(key: &'static str, cx: &mut App) {
     }
 }
 
+/// Does something in the window used last, if there is one.
+pub fn in_front(work: impl FnOnce(&mut Window, &mut App), cx: &mut App) {
+    if let Some((handle, _)) = windows(cx).first().cloned() {
+        // A window that is closing shows nothing more.
+        let _ = handle.update(cx, |_, window, cx| work(window, cx));
+    }
+}
+
 /// Someone changed a setting, here or in the file.
 pub fn settings_changed(cx: &mut App) {
     let engine = Backend::engine(cx);

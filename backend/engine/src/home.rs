@@ -156,6 +156,39 @@ impl Home {
         Running::start("home", move |events, cancel| home.send_pages(events, cancel, Self::ask_windows))
     }
 
+    /// The folders used last, newest first, then pinned ones. Only what Home may show. Not for the window's thread.
+    pub(crate) fn recent_folders(&self, most: usize) -> Vec<ItemPath> {
+        // Without the rules it could be something the user hid.
+        if self.load().is_err() {
+            return Vec::new();
+        }
+        let Ok(Ok(saved)) = self.shared.with_store(|store| store.home()) else { return Vec::new() };
+        let mut uses: Vec<Use> = saved.history.into_iter().chain(saved.windows_recent).collect();
+        uses.sort_by_key(|one| std::cmp::Reverse(one.time));
+        let (pins, never) = (self.pins(), self.never_rules());
+        let is_hidden = |path: &Path, kind| never.iter().any(|rule| hides(rule, path, kind));
+        let used = uses.into_iter().filter(|one| !is_hidden(&one.path, one.kind));
+        let used = used.filter_map(|one| match one.kind {
+            ItemKind::Folder => Some(one.path),
+            ItemKind::File => one.path.parent().map(Path::to_owned),
+        });
+        let pinned = pins.into_iter().filter(|pin| pin.kind == ItemKind::Folder).map(|pin| pin.path);
+        let mut folders: Vec<ItemPath> = Vec::new();
+        for folder in used.chain(pinned) {
+            if folders.len() == most {
+                break;
+            }
+            let is_known = folders.iter().any(|known| is_same(known, &folder));
+            // One on the network could make everybody wait. Whoever opens it finds out.
+            let is_there =
+                || is_on_network(&folder) || matches!(look(&folder), Look::There { kind: ItemKind::Folder, .. });
+            if !is_known && !is_hidden(&folder, ItemKind::Folder) && is_there() {
+                folders.push(folder);
+            }
+        }
+        folders
+    }
+
     /// The drives of this PC: each at once, and again when it answers.
     pub fn drives(&self) -> io::Result<Running<Drive>> {
         Running::start("home-drives", |events, cancel| {

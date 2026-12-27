@@ -40,6 +40,7 @@ use crate::{
 use conflict::Asked;
 use history::HistoryList;
 pub use keep::{is_working, quit, window_closed};
+pub use parts::sheet;
 use work::Work;
 
 /// Work that ends sooner is not shown, because it would only flash.

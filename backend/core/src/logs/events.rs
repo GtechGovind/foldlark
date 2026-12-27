@@ -49,6 +49,10 @@ pub const TERMINAL_OPEN: &str = "terminal.open";
 pub const THEME_CHANGE: &str = "theme.change";
 pub const THUMBS_LOAD: &str = "thumbs.load";
 pub const UNDO_RUN: &str = "undo.run";
+pub const UPDATE_CHECK: &str = "update.check";
+pub const UPDATE_FETCH: &str = "update.fetch";
+/// Done when the setup has started. It ends the app.
+pub const UPDATE_INSTALL: &str = "update.install";
 
 // Single moments.
 pub const OPERATION_CONFLICT_ANSWERED: &str = "operation.conflict.answered";

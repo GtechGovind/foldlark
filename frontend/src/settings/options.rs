@@ -76,6 +76,7 @@ pub enum Part {
     Takeover,
     Quit,
     Version,
+    DailyLook,
     SettingsFile,
     Reset,
 }

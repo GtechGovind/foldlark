@@ -251,7 +251,8 @@ impl SettingsView {
             Part::Shortcuts => Some(self.shortcut_list(label, cx)),
             Part::Takeover => Some(self.main_app(label, cx)),
             Part::Quit => Some(self.quit(label, cx)),
-            Part::Version => Some(self.version(label)),
+            Part::Version => Some(self.version(label, cx)),
+            Part::DailyLook => self.daily_look(label, cx),
             Part::SettingsFile => Some(self.settings_file(label, cx)),
             Part::Reset => Some(self.reset_all(label, cx)),
         }

@@ -445,7 +445,10 @@ dependencies = [
  "backend-core",
  "backend-index",
  "backend-system",
+ "plugin-api",
+ "plugin-updater",
  "serde_json",
+ "windows 0.62.2",
 ]
 
 [[package]]
@@ -4398,6 +4401,23 @@ dependencies = [
  "backend-core",
  "backend-system",
  "serde_json",
+ "windows 0.62.2",
+]
+
+[[package]]
+name = "plugin-dialog-helper"
+version = "0.1.0"
+dependencies = [
+ "backend-core",
+ "plugin-api",
+ "windows 0.62.2",
+]
+
+[[package]]
+name = "plugin-updater"
+version = "0.1.0"
+dependencies = [
+ "plugin-api",
  "windows 0.62.2",
 ]
 

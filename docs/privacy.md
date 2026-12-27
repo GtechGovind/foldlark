@@ -1,7 +1,7 @@
 # Privacy
 
-Foldlark has no account, no telemetry, no crash reports and no update check. It sends nothing to the project or to
-anybody else. Everything it remembers is in files on your PC, in your own Windows account, and this page lists all of
+Foldlark has no account, no telemetry and no crash reports. It sends nothing to the project or to anybody else, and
+looks for a new version only when you ask for that. Everything it remembers is in files on your PC, in your own Windows account, and this page lists all of
 them and how to remove them.
 
 The statements here name the code they come from, so that they can be checked.
@@ -10,7 +10,12 @@ The statements here name the code they come from, so that they can be checked.
 
 - The app's own code opens no network connection. It contains no HTTP client and no socket. The window library
   (GPUI) defines an interface for an HTTP client, and the app does not supply one.
-- The app does not look for new versions. You get a new version from the releases page.
+- With "Recent folders in Open and Save windows" on, a small program of ours hears from Windows which window is in
+  front. It looks only at Open and Save windows, and it reads no keys and no files. It is off at first.
+- The app looks for a new version only when you press the button in Settings, page "Windows", or turn on "Look once
+  a day" there. It is off at first. A separate program (`plugins/updater`) then reads a small file from the releases
+  page on GitHub. It does not say which version you have and sends no cookie. GitHub sees your IP address, as for
+  every page you open. Nothing is downloaded or installed until you press the button for it.
 - Logs stay on the PC and cannot hold file names. See [Logs](#logs).
 
 What does use the network, through Windows file sharing and only for places you use:
@@ -99,9 +104,10 @@ writes to the system-wide registry.
 | What | When | Where |
 |---|---|---|
 | The program | Installing with the setup file | `%LOCALAPPDATA%\Programs\Foldlark`, an entry in "Installed apps", and a Start menu shortcut |
-| A copy of the program | Turning on "Open folders with this app" or "Start with Windows" from the zip version | `%LOCALAPPDATA%\Programs\Foldlark` |
+| A copy of the programs | Turning on "Open folders with this app" or "Start with Windows" from the zip version | `%LOCALAPPDATA%\Programs\Foldlark` |
 | Opening folders | Turning on "Open folders with this app" | `Software\Classes\Directory\shell`, `Software\Classes\Drive\shell`, and the Win+E entry under `Software\Classes\CLSID` |
 | The values that were there before | The same | `Software\Foldlark\Before` |
+| The command `lark` | Choosing it in the setup, or typing `lark --add-to-path` | The program folder at the end of `Path` under `Environment`. The uninstaller or `lark --remove-from-path` takes it out. |
 | Start with Windows | Turning it on | One value, `Foldlark`, under `Software\Microsoft\Windows\CurrentVersion\Run` |
 | The name of the app for Windows | Running the app | `Software\Classes\AppUserModelId\Foldlark`. The uninstaller removes it. |
 
@@ -125,7 +131,7 @@ settings, the undo history and the list of file names. Answer **Yes** to delete 
 
 1. In Settings, page "Windows", turn off "Open folders with this app" and "Start with Windows". Or run
    `Foldlark.exe --give-back`.
-2. Choose "Quit completely".
+2. Choose "Quit completely". If you typed `lark --add-to-path`, type `lark --remove-from-path`.
 3. Delete the folder `%LOCALAPPDATA%\Foldlark`.
 4. Delete the folder `%LOCALAPPDATA%\Programs\Foldlark`, if it exists, and the folder you unpacked.
 

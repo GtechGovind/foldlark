@@ -111,6 +111,12 @@ pub struct Settings {
     /// Stay ready without a window after the last one closes.
     pub keep_running: bool,
     pub start_with_windows: bool,
+    /// A button with recent folders beside the Open and Save windows of other programs, while the app runs.
+    pub dialog_folders: bool,
+    /// Ask GitHub once a day for a newer version. The app sends nothing before the user turns this on.
+    pub look_for_updates: bool,
+    /// The screen of the first start was shown.
+    pub welcomed: bool,
     /// Where the last window was, for the next one.
     pub window: Option<WindowPlace>,
     /// Fields we do not know, such as those of a newer version. Kept as they are.
@@ -174,6 +180,9 @@ impl Default for Settings {
             index_skips: Vec::new(),
             keep_running: true,
             start_with_windows: false,
+            dialog_folders: false,
+            look_for_updates: false,
+            welcomed: false,
             window: None,
             other: Map::new(),
         }

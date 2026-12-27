@@ -44,7 +44,7 @@ impl Value {
         if ![REG_SZ, REG_EXPAND_SZ].contains(&self.kind) {
             return None;
         }
-        let units: Vec<u16> = self.data.chunks_exact(2).map(|unit| u16::from_le_bytes([unit[0], unit[1]])).collect();
+        let units: Vec<u16> = self.data.as_chunks().0.iter().map(|unit| u16::from_le_bytes(*unit)).collect();
         String::from_utf16(units.split(|unit| *unit == 0).next()?).ok()
     }
 }

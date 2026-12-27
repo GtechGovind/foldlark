@@ -13,8 +13,11 @@ Contents: [Install](#install) · [The window](#the-window) · [Folders](#folders
 Each release has two files:
 
 - **`Foldlark-<version>-x64-setup.exe`** installs the app for the signed-in user. It needs no administrator rights
-  and installs to `%LOCALAPPDATA%\Programs\Foldlark`. Windows 10 version 1809 or newer is required.
-- **`Foldlark-<version>-x64.zip`** needs no installation. Unpack it and start `Foldlark.exe`.
+  and installs to `%LOCALAPPDATA%\Programs\Foldlark`. Windows 10 version 1809 or newer is required. It asks
+  whether to open folders from a terminal with the command `lark`.
+- **`Foldlark-<version>-x64.zip`** needs no installation. Unpack it and start `Foldlark.exe`. Keep all files
+  together. For the command, type `.\lark --add-to-path` once in that folder, and `lark --remove-from-path` before
+  you delete it.
 
 Both keep their data in `%LOCALAPPDATA%\Foldlark`. [privacy.md](privacy.md) lists what is stored there.
 
@@ -24,6 +27,9 @@ check a download.
 To remove the app, use "Installed apps" in Windows Settings. The uninstaller first lets folders open in File
 Explorer again, then removes the program, and then asks whether your settings, the undo history and the list of file
 names go too. Your own files are never touched.
+
+At the first start, one screen asks for the theme, whether folders open in Foldlark, and whether it starts with
+Windows. **Skip** changes nothing. All of it is in Settings, too.
 
 ## The window
 
@@ -134,6 +140,11 @@ items the filter hides.
 Typing letters jumps to the next name that starts with them. A setting sends typed letters to the filter instead.
 
 The Menu key or Shift+F10 opens the right-click menu for the selection.
+
+### With a pen
+
+Hold the pen still just above a file, and a card shows its picture or its first lines. Touch the file with the button of
+the pen pressed to open its menu.
 
 ## Working with files
 
@@ -485,8 +496,10 @@ With "Use the Recycle Bin" off, Delete removes items for good, and the app asks 
 | Open folders with this app | See [In place of File Explorer](#in-place-of-file-explorer). Off by default. |
 | Keep ready in the background | After the last window closes, the app stays in memory so that the next window opens at once. On by default. |
 | Start with Windows | Starts the app without a window when you sign in. Off by default. |
+| Recent folders in Open and Save windows | Puts a button below such windows of other apps, while Foldlark runs. It opens a list of the folders you used last, and Ctrl+G does the same. Off by default. |
 | Quit completely | Ends the app, also the part without a window. |
-| Version | The version of the app. |
+| Version | The version of the app, and a button that looks for a newer one. "Download" fetches it, and "Install and open again" replaces the app. That waits until no files are being copied. |
+| Look for a newer version once a day | Asks GitHub once a day and tells you in a short message. It never downloads anything by itself. Off by default. |
 | Settings file | Opens `settings.json` in a text editor. |
 | All settings: Reset | Sets everything back to the defaults, after a question. |
 
@@ -569,6 +582,6 @@ Open in File Explorer, Pin, New file, Restore, Empty Recycle Bin, Undo history.
   message.
 - Search finds names, not text inside files.
 - The preview shows pictures and text. PDF, video, sound and office documents show their icon.
-- The app does not look for new versions. New versions are on the releases page of the project.
+- The zip version finds a new version but does not replace itself. It opens the page to download it from.
 - The undo history keeps every change and has no way to clear it in the app. Removing the app with its data, or
   deleting `%LOCALAPPDATA%\Foldlark\app.db` while the app is closed, clears it.
