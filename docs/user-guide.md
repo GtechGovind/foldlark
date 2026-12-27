@@ -39,6 +39,9 @@ names go too. Your own files are never touched.
   date, and for pictures the size in pixels and when they were taken. For a folder or several items it adds up the size
   of everything inside, the room it takes on the drive, and the number of files and folders. Alt+P shows or hides it.
 
+A right click on the icon on the taskbar lists your pins and the folders you used last. The icon also shows how far
+copying, moving and deleting is.
+
 In a window narrower than 900 pixels the sidebar shrinks to icons, only one sheet lies behind, and only the active
 tab is shown. Pins and drives then open as a list beside their icon. In a narrow head, tools move into the menu with
 the three dots.
@@ -499,6 +502,7 @@ With "Use the Recycle Bin" off, Delete removes items for good, and the app asks 
 | Setting | What it does |
 |---|---|
 | Open folders with this app | See [In place of File Explorer](#in-place-of-file-explorer). Off by default. |
+| Pins and options of File Explorer | **Bring over** adds the pins of File Explorer and takes over how it shows folders. What you have changed in Foldlark stays, and nothing comes twice. File Explorer itself is not changed. |
 | Keep ready in the background | After the last window closes, the app stays in memory so that the next window opens at once. On by default. |
 | Start with Windows | Starts the app without a window when you sign in. Off by default. |
 | Quit completely | Ends the app, also the part without a window. |

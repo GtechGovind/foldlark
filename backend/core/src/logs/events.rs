@@ -17,6 +17,7 @@ pub const DRAG_DROP: &str = "drag.drop";
 pub const DRIVES_LIST: &str = "drives.list";
 /// Opening folders was switched to our app or back.
 pub const DEFAULT_SWITCH: &str = "default.switch";
+pub const EXPLORER_IMPORT: &str = "explorer.import";
 pub const EXPLORER_REFRESH: &str = "explorer.refresh";
 pub const EXPLORER_START: &str = "explorer.start_with_windows";
 pub const FILE_OPEN: &str = "file.open";

@@ -133,7 +133,11 @@ impl MainWindow {
             palette: cx.new(|cx| Palette::new(run.clone(), window, cx)),
             _remembered: remember::follow(window, cx),
             _subscriptions: vec![
-                cx.observe(&transfers, |_, _, cx| cx.notify()),
+                cx.observe(&transfers, |_, _, cx| {
+                    // Later, because the work is being changed right now.
+                    cx.defer(app::taskbar::work_changed);
+                    cx.notify();
+                }),
                 cx.subscribe(&preview, Self::preview_beside),
                 cx.subscribe_in(&transfers, window, Self::work_ended),
                 cx.observe_window_activation(window, |_, window, cx| {

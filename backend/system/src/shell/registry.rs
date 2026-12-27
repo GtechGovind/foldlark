@@ -4,14 +4,14 @@
 
 use windows::{
     Win32::{
-        Foundation::{ERROR_FILE_NOT_FOUND, WIN32_ERROR},
+        Foundation::{ERROR_FILE_NOT_FOUND, ERROR_NO_MORE_ITEMS, WIN32_ERROR},
         System::Registry::{
-            HKEY, HKEY_CURRENT_USER, KEY_READ, KEY_WRITE, REG_OPTION_NON_VOLATILE, REG_SAM_FLAGS, REG_SZ,
+            HKEY, HKEY_CURRENT_USER, KEY_READ, KEY_WRITE, REG_DWORD, REG_OPTION_NON_VOLATILE, REG_SAM_FLAGS, REG_SZ,
             REG_VALUE_TYPE, RegCloseKey, RegCreateKeyExW, RegDeleteKeyW, RegDeleteTreeW, RegDeleteValueW,
-            RegOpenKeyExW, RegQueryInfoKeyW, RegQueryValueExW, RegSetValueExW,
+            RegEnumKeyExW, RegOpenKeyExW, RegQueryInfoKeyW, RegQueryValueExW, RegSetValueExW,
         },
     },
-    core::{HSTRING, Result},
+    core::{HSTRING, PWSTR, Result},
 };
 
 /// An open key. Paths are below it.
@@ -27,6 +27,15 @@ pub struct Value {
 impl Value {
     pub fn text(text: &str) -> Self {
         Self { kind: REG_SZ, data: text.encode_utf16().chain([0]).flat_map(u16::to_le_bytes).collect() }
+    }
+
+    /// `None` when it is not a number.
+    pub fn number(&self) -> Option<u32> {
+        (self.kind == REG_DWORD).then(|| Some(u32::from_le_bytes(*self.data.first_chunk()?))).flatten()
+    }
+
+    pub fn bytes(&self) -> &[u8] {
+        &self.data
     }
 }
 
@@ -68,6 +77,26 @@ impl Key {
         }
         .ok()?;
         Ok(Self(key))
+    }
+
+    /// The names of the keys in this one.
+    pub fn names(&self) -> Result<Vec<String>> {
+        let mut names = Vec::new();
+        loop {
+            // No name of a key is longer than 255 letters.
+            let mut name = [0; 256];
+            let mut length = name.len() as u32;
+            let index = names.len() as u32;
+            // SAFETY: the key is open, and the buffer is passed with its length.
+            let result = unsafe {
+                RegEnumKeyExW(self.0, index, Some(PWSTR(name.as_mut_ptr())), &mut length, None, None, None, None)
+            };
+            if result == ERROR_NO_MORE_ITEMS {
+                return Ok(names);
+            }
+            result.ok()?;
+            names.push(String::from_utf16_lossy(&name[..length as usize]));
+        }
     }
 
     /// The value `name` of the key at `path`. An empty name is the key's own value.

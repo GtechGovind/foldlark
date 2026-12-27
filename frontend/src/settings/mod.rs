@@ -8,6 +8,7 @@ mod explore;
 mod files;
 mod help;
 mod home;
+mod import;
 mod index;
 mod keys;
 mod look;
@@ -32,6 +33,7 @@ use gpui_component::{
 
 use self::{
     editor::Editors,
+    import::FromExplorer,
     index::IndexPage,
     never::NeverList,
     options::{Control, Page, Range},
@@ -74,6 +76,7 @@ pub struct SettingsView {
     index: IndexPage,
     never: NeverList,
     main_app: MainApp,
+    from_explorer: FromExplorer,
     editors: Editors,
     /// The keys of an action are being changed.
     new_keys: Option<NewKeys>,
@@ -115,6 +118,7 @@ impl SettingsView {
             index: IndexPage::default(),
             never: NeverList::default(),
             main_app: MainApp::default(),
+            from_explorer: FromExplorer::default(),
             editors: Editors::default(),
             new_keys: None,
             asks_reset: false,

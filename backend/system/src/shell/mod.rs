@@ -5,6 +5,7 @@
 //! `plugins/shell-host`, never inside the app.
 
 mod apps;
+mod choices;
 mod editor;
 mod error;
 mod explorer;
@@ -14,13 +15,16 @@ mod memory;
 pub mod program;
 pub mod registry;
 pub mod takeover;
+mod taskbar;
 mod terminal;
 mod user;
 
 pub use apps::{App, apps_for, choose_app, open_with};
+pub use choices::{explorer_choices, explorer_pins};
 pub use editor::open_in_editor;
 pub use error::ShellError;
 pub use explorer::{is_special, open_in_file_explorer, pass_on};
 pub use launch::{Verb, offered_verbs, open, open_as_text, run_verb};
 pub use memory::trim_memory;
+pub use taskbar::{JumpGroup, TaskbarProgress, set_jump_list, show_progress};
 pub use terminal::open_terminal;

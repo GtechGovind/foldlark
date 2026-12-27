@@ -86,7 +86,17 @@ fn every_control_changes_the_field_it_names_and_no_other() {
     }
     // No other field is without a control. The drives have switches made from what is there, and the window is moved.
     // The keys, the buttons, the editor and the parts of Home are lists that their page draws itself.
-    let drawn = ["keys", "toolbar", "editor", "home_order", "home_continue", "home_apps", "home_recent"];
+    let drawn = [
+        "keys",
+        "toolbar",
+        "editor",
+        "home_order",
+        "from_explorer",
+        "not_on_taskbar",
+        "home_continue",
+        "home_apps",
+        "home_recent",
+    ];
     fields.extend(["index_skips", "window"].into_iter().chain(drawn).map(String::from));
     let mut every: Vec<_> = serde_json::to_value(&start).unwrap().as_object().unwrap().keys().cloned().collect();
     every.sort();

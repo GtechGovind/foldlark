@@ -85,6 +85,8 @@
   "window.folder_missing": "That folder is gone, so this is the nearest one.",
   "window.start_folder_missing": "That folder does not exist, so this is Home.",
   "window.start_folder_missing.no_home": "That folder does not exist, so this is Downloads.",
+  "window.taskbar.pinned": "Pinned",
+  "window.taskbar.recent": "Recent folders",
   "window.restore_first": "Restore it first, then you can open it.",
   "window.clipboard_failed": "Another app is using the clipboard. Try again.",
   "window.busy": "Your PC is very busy. Try again in a moment.",

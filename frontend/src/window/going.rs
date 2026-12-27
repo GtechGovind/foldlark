@@ -9,7 +9,7 @@ use backend_engine::drives::Found;
 use gpui::{Context, Window};
 
 use super::{MainWindow, opening};
-use crate::app::Backend;
+use crate::app::{Backend, taskbar};
 
 /// One step in the history of a pane.
 #[derive(Clone, Debug)]
@@ -59,7 +59,7 @@ impl MainWindow {
         }
         let job = Job::start(events::NAV_GO);
         if let (Place::Folder(folder), false) = (&place, from_history) {
-            Backend::engine(cx).home.opened(folder, true);
+            taskbar::opened(folder, cx);
         }
         self.show_place(key, window, cx);
         self.going = Some(Going { key, job });
@@ -128,7 +128,7 @@ impl MainWindow {
         cx: &mut Context<Self>,
     ) {
         let (place, file, message) = match (found, missing) {
-            (Found::Folder, Missing::Home) => return Backend::engine(cx).home.opened(&folder, true),
+            (Found::Folder, Missing::Home) => return taskbar::opened(&folder, cx),
             (Found::Folder, Missing::Nearest) => return,
             // The app was started with a file: show where it is.
             (Found::File, _) => {

@@ -252,6 +252,7 @@ impl SettingsView {
             Part::ResetKeys => self.reset_keys(label, cx),
             Part::Toolbar => Some(self.toolbar(label, cx)),
             Part::HomeParts => Some(self.home_list(cx)),
+            Part::FromExplorer => Some(self.explorer_import(label, cx)),
             Part::Editor => Some(self.editor(label, cx)),
             Part::Takeover => Some(self.main_app(label, cx)),
             Part::Quit => Some(self.quit(label, cx)),

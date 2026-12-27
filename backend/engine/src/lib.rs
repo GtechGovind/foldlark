@@ -5,6 +5,7 @@
 
 pub mod drives;
 pub mod explorer;
+pub mod explorer_import;
 pub mod files;
 pub mod home;
 mod index;
@@ -17,6 +18,7 @@ pub mod settings;
 mod shared;
 pub mod shell;
 pub mod sums;
+pub mod taskbar;
 
 use std::path::Path;
 

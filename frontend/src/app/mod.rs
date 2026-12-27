@@ -6,6 +6,7 @@ mod commands;
 mod keys;
 mod look;
 mod start;
+pub mod taskbar;
 
 use std::{path::PathBuf, time::Duration};
 
@@ -19,7 +20,7 @@ use gpui::{App, Global, QuitMode, WindowingRequest};
 pub use background::window_closed;
 pub use commands::{Command, FileWork, Run};
 pub use keys::{action_for_key, press_of};
-pub use look::{apply_look, change_settings};
+pub use look::{apply_look, change_settings, settings_changed};
 pub use start::after_first_frame;
 #[cfg(test)]
 pub use start::follow_settings;

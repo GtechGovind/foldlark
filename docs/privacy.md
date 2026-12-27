@@ -59,6 +59,8 @@ when the database was damaged and replaced.
   Windows keeps, and when apps were last started, and stores a copy so that the page appears at once. The copy is
   replaced each time Home asks Windows again. The app only reads these lists of Windows. It never changes them. When
   you turned them off in Windows, they are empty for Foldlark too.
+- **The taskbar.** Windows keeps the list of the app's taskbar icon in its own file: your pinned folders and the last
+  ten folders you opened. Turning off "Recent files" on Home leaves the recent folders out.
 - **Pins** (`home_pins`) and **"never suggest" rules** (`home_never`): the paths, file types and apps you chose.
 
 ### The list of file names

@@ -27,6 +27,10 @@ struct Everywhere(Vec<Entity<Transfers>>);
 
 impl Global for Everywhere {}
 
+pub fn everywhere(cx: &App) -> &[Entity<Transfers>] {
+    cx.try_global::<Everywhere>().map_or(&[], |all| &all.0)
+}
+
 /// Whether file work runs in any window, or without one.
 pub fn is_working(cx: &App) -> bool {
     let all = cx.try_global::<Everywhere>();

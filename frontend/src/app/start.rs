@@ -18,7 +18,7 @@ use backend_engine::{
 };
 use gpui::{App, Global, Task};
 
-use super::{Backend, background};
+use super::{Backend, background, taskbar};
 use crate::{transfers, window};
 
 /// The window waits no longer than this for the log file. The app also works without logs.
@@ -75,6 +75,7 @@ pub fn start_work(cx: &mut App) {
     let engine = Backend::engine(cx);
     cx.set_global(Working { problem: engine.settings.problem() });
     engine.search.start(&engine.settings);
+    taskbar::start(cx);
     // A copy for a test must not replace the program of the user.
     if std::env::var_os(super::DATA).is_none() {
         explorer::refresh_program();
@@ -92,10 +93,7 @@ pub fn follow_settings(cx: &mut App) -> Task<()> {
     cx.spawn(async move |cx| {
         while let Some(news) = news.next().await {
             cx.update(|cx| match news {
-                SettingsNews::Changed => {
-                    super::apply_look(cx);
-                    window::settings_changed(cx);
-                }
+                SettingsNews::Changed => super::settings_changed(cx),
                 SettingsNews::NotUsed(_) => window::tell("window.settings.edit_not_used", cx),
                 SettingsNews::DatabaseReplaced => window::tell("window.database_replaced", cx),
             });

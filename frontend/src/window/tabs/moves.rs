@@ -3,7 +3,7 @@
 use backend_core::navigation::{Place, Side, Tab, TabId, Tabs};
 use gpui::{Context, Pixels, Point, Window};
 
-use crate::app::Backend;
+use crate::app::taskbar;
 use crate::window::{MainWindow, opening, stack::TOP};
 
 impl MainWindow {
@@ -15,7 +15,7 @@ impl MainWindow {
     /// Opens a tab without showing it. It loads when it is first shown.
     pub(in crate::window) fn open_behind(&mut self, place: Place, cx: &mut Context<Self>) {
         if let Place::Folder(folder) = &place {
-            Backend::engine(cx).home.opened(folder, true);
+            taskbar::opened(folder, cx);
         }
         self.tabs.open(place, false);
         cx.notify();

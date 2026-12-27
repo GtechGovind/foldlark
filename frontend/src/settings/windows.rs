@@ -18,7 +18,10 @@ pub const PAGE: Page = Page {
         &[
             Group {
                 title: "settings.main_app",
-                rows: &[Setting { label: "settings.takeover", control: Part(Part::Takeover) }],
+                rows: &[
+                    Setting { label: "settings.takeover", control: Part(Part::Takeover) },
+                    Setting { label: "settings.import", control: Part(Part::FromExplorer) },
+                ],
             },
             Group {
                 title: "settings.background",

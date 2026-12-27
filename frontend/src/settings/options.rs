@@ -82,6 +82,7 @@ pub enum Part {
     Toolbar,
     HomeParts,
     Editor,
+    FromExplorer,
     Takeover,
     Quit,
     Version,

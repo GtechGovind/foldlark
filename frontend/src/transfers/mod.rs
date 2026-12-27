@@ -7,6 +7,7 @@ mod keep;
 mod panel;
 mod parts;
 mod stopped;
+mod taskbar;
 #[cfg(test)]
 #[path = "../../tests/unit/transfers/test_place.rs"]
 mod test_place;
@@ -40,6 +41,7 @@ use crate::{
 use conflict::Asked;
 use history::HistoryList;
 pub use keep::{is_working, quit, window_closed};
+pub use taskbar::progress;
 use work::Work;
 
 /// Work that ends sooner is not shown, because it would only flash.

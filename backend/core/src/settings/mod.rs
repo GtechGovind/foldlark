@@ -1,5 +1,6 @@
 //! The settings: one readable file that may be edited by hand.
 
+mod explorer;
 mod file;
 mod layout;
 #[cfg(test)]
@@ -9,6 +10,7 @@ mod tests;
 use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value};
 
+pub use explorer::ExplorerChoices;
 pub use file::{SettingsError, SettingsFile};
 pub use layout::{HomePart, Tool, home_parts, tools};
 
@@ -121,6 +123,10 @@ pub struct Settings {
     /// Stay ready without a window after the last one closes.
     pub keep_running: bool,
     pub start_with_windows: bool,
+    /// What came over from File Explorer once: names of settings, and paths of pins.
+    pub from_explorer: Vec<String>,
+    /// Folders the user has taken off the list of the taskbar icon.
+    pub not_on_taskbar: Vec<String>,
     /// Where the last window was, for the next one.
     pub window: Option<WindowPlace>,
     /// Fields we do not know, such as those of a newer version. Kept as they are.
@@ -188,6 +194,8 @@ impl Default for Settings {
             index_skips: Vec::new(),
             keep_running: true,
             start_with_windows: false,
+            from_explorer: Vec::new(),
+            not_on_taskbar: Vec::new(),
             window: None,
             other: Map::new(),
         }
