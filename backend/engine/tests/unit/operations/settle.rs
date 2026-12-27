@@ -52,7 +52,7 @@ fn a_cut_off_replace_keeps_the_only_copy_where_the_user_finds_it() {
 fn a_cut_off_delete_can_still_be_undone() {
     let mut place = Place::with_bin();
     let file = place.file("a.txt", "a");
-    place.run(Task::Delete { items: vec![file.clone()], forever: false });
+    place.run(Task::Delete { items: vec![file.clone()], forever: false, ask: false });
     let bin = place.operations.store(|store| {
         let plan = journal::undo_plan(store, journal::history(store, 1)?[0].id)?;
         Ok(plan.steps[0].step.source().unwrap().to_owned())

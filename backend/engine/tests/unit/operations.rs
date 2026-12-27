@@ -218,7 +218,7 @@ fn a_permanent_delete_asks_with_count_and_size_and_no_means_no() {
     let place = Place::new();
     place.file("tree/a.txt", "12345");
     place.file("tree/deep/b.txt", "123");
-    let task = Task::Delete { items: vec![place.path("tree"), place.path("tree/a.txt")], forever: false };
+    let task = Task::Delete { items: vec![place.path("tree"), place.path("tree/a.txt")], forever: false, ask: false };
     let ran = place.run_with(task.clone(), |_| Reply::No);
     let Question::Delete(asked) = &ran.questions[0] else { panic!() };
     assert_eq!((asked.chosen, asked.count, asked.bytes, asked.counted_all), (1, 4, 8, true));
@@ -252,6 +252,7 @@ fn deleting_what_the_pc_needs_is_asked_as_a_danger() {
     for number in 0..1_001 {
         place.file(&format!("many/{number}"), "");
     }
-    let ran = place.run_with(Task::Delete { items: vec![place.path("many")], forever: true }, |_| Reply::No);
+    let ran =
+        place.run_with(Task::Delete { items: vec![place.path("many")], forever: true, ask: false }, |_| Reply::No);
     assert!(matches!(&ran.questions[0], Question::Delete(asked) if asked.dangers == [Danger::ManyItems]));
 }

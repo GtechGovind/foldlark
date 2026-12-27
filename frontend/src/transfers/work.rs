@@ -2,7 +2,7 @@
 
 use std::rc::Rc;
 
-use backend_engine::operations::{Failure, Job, Progress, Summary, Task, delete_for_good, retry};
+use backend_engine::operations::{Failure, Job, Progress, Question, Summary, Task, delete_for_good, retry};
 use gpui_component::dialog::DialogId;
 
 use super::conflict::Asked;
@@ -32,6 +32,8 @@ pub struct Work {
     /// Cancelled, but Windows has not stopped yet.
     pub stopping: bool,
     pub progress: Progress,
+    /// Not answered yet. `conflict` and `dialog` show it in the window.
+    pub question: Option<Question>,
     pub conflict: Option<Asked>,
     /// The dialog of the open question.
     pub dialog: Option<DialogId>,

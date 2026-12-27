@@ -81,11 +81,6 @@ impl<'a> Test<'a> {
     pub fn new(place: &Folder, cx: &'a mut TestAppContext) -> Self {
         // The engine answers from its own threads.
         cx.executor().allow_parking();
-        let asked = Rc::new(RefCell::new(Vec::new()));
-        let run: Run = {
-            let asked = asked.clone();
-            Rc::new(move |command, _, _| asked.borrow_mut().push(command))
-        };
         cx.update(|cx| {
             gpui_component::init(cx);
             cx.set_reduce_motion(true);
@@ -94,7 +89,19 @@ impl<'a> Test<'a> {
                 cx,
             );
             Backend::install(Engine::new(&place.folder("data")), cx);
+            // Later starts can open a window, as in the running app.
+            cx.on_window_closed(|cx, _| _ = window_closed(true, cx)).detach();
         });
+        Self::window(cx)
+    }
+
+    /// A window of its own, in the same app.
+    pub fn window(cx: &'a mut TestAppContext) -> Self {
+        let asked = Rc::new(RefCell::new(Vec::new()));
+        let run: Run = {
+            let asked = asked.clone();
+            Rc::new(move |command, _, _| asked.borrow_mut().push(command))
+        };
         let mut view = None;
         let (_, cx) = cx.add_window_view(|window, cx| {
             let transfers = cx.new(|cx| Transfers::new(run, window, cx));
@@ -111,13 +118,19 @@ impl<'a> Test<'a> {
         self.view.update_in(self.cx, |view, window, cx| view.start(work, window, cx));
     }
 
-    /// Waits for work on other threads.
+    /// Waits for work on other threads, and draws the window.
     pub fn until(&mut self, what: &str, is_so: impl Fn(&Transfers) -> bool) {
+        self.wait(what, is_so);
+        self.draw();
+    }
+
+    /// The same, also when the window is closed.
+    pub fn wait(&mut self, what: &str, is_so: impl Fn(&Transfers) -> bool) {
         let started = Instant::now();
         loop {
             self.cx.run_until_parked();
             if self.view.read_with(self.cx, |view, _| is_so(view)) {
-                return self.draw();
+                return;
             }
             // Windows sometimes holds a delete or rename back for 30 to 90 seconds.
             assert!(started.elapsed() < Duration::from_secs(200), "waited in vain: {what}");
@@ -171,6 +184,6 @@ impl Drop for Test<'_> {
         // Running work and the engine hold the database open, and the folder is removed next.
         self.view.update(self.cx, |view, _| view.works.clear());
         self.cx.run_until_parked();
-        self.cx.update(|_, cx| Backend::install(Engine::new(Path::new("")), cx));
+        self.cx.cx.update(|cx| Backend::install(Engine::new(Path::new("")), cx));
     }
 }

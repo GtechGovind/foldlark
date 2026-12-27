@@ -286,6 +286,7 @@ impl Render for MainWindow {
             .child(self.title_bar(&layout, window, cx))
             // Below the title bar, so that popups of the stack do not lie under it.
             .child(div().absolute().top(px(TOP)).left_0().right_0().bottom_0().child(side).child(stack))
+            .children(layout.is_small.then(|| self.transfers.read(cx).floating_card(cx)).flatten())
             .child(self.transfers.clone())
             .child(self.preview.clone())
             .child(self.palette.clone())

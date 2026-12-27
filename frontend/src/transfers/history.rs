@@ -104,9 +104,9 @@ impl Transfers {
     }
 
     /// Reads it again. An older answer still on its way is dropped.
-    pub(super) fn read_history(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+    pub(super) fn read_history(&mut self, cx: &mut Context<Self>) {
         let reading = Backend::engine(cx).operations.history(LIMIT);
-        self.history.reader = Some(cx.spawn_in(window, async move |this, cx| {
+        self.history.reader = Some(cx.spawn(async move |this, cx| {
             let answer = match reading {
                 Ok(reading) => reading.next().await.unwrap_or(Err("failed")),
                 Err(_) => Err("failed"),
@@ -213,9 +213,9 @@ impl Transfers {
                 action.child(
                     word(("transfers-history-action", at), name, format!("{name}: {title}"), cx)
                         .debug_selector(move || format!("transfers-history-action-{at}"))
-                        .on_click(cx.listener(move |this, _, window, cx| {
+                        .on_click(cx.listener(move |this, _, _, cx| {
                             let task = if undo { Task::Undo(Some(id)) } else { Task::Redo(Some(id)) };
-                            this.begin(task, window, cx);
+                            this.begin(task, cx);
                         })),
                 )
             } else {

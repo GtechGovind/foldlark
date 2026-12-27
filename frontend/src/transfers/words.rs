@@ -100,8 +100,8 @@ pub fn task_title(task: &Task) -> String {
         }
         Task::Rename { item, .. } => t_with("transfers.task.rename", name(item)),
         Task::New { name, .. } => t_with("transfers.task.new", name),
-        Task::Delete { items, forever: true } => t_with("transfers.task.delete", some(items)),
-        Task::Delete { items, forever: false } => t_with("transfers.task.recycle", some(items)),
+        Task::Delete { items, forever: true, .. } => t_with("transfers.task.delete", some(items)),
+        Task::Delete { items, forever: false, .. } => t_with("transfers.task.recycle", some(items)),
         // Files in the bin have names that mean nothing to people.
         Task::Restore(items) if items.len() == 1 => t("transfers.task.restore_one").into(),
         Task::Restore(items) => t_with("transfers.task.restore", items.len()),

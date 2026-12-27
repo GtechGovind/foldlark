@@ -94,7 +94,7 @@ fn running_work_shows_how_far_it_is_and_can_be_cancelled(cx: &mut TestAppContext
         speed: 112 << 20,
         left: Some(Duration::from_secs(110)),
     };
-    test.view.update_in(test.cx, |view, window, cx| view.heard(0, Event::Progress(progress), window, cx));
+    test.view.update_in(test.cx, |view, window, cx| view.heard(0, Event::Progress(progress), Some(window), cx));
     let heard = test.heard();
     assert!(heard.contains("Copying a.txt to to. 6.0 GB of 10 GB, about 2 min left"), "{heard}");
     assert!(heard.contains("Copying to to, 60%"), "{heard}");
@@ -159,7 +159,7 @@ fn many_failures_are_drawn_quickly(cx: &mut TestAppContext) {
         view.show_panel(Panel::Asked, cx);
     });
     let failures = (0..100_000).map(failure).collect();
-    test.view.update_in(test.cx, |view, window, cx| view.heard(0, Event::Failed(failures), window, cx));
+    test.view.update_in(test.cx, |view, window, cx| view.heard(0, Event::Failed(failures), Some(window), cx));
     test.draw();
     // The best of a few, because other programs can hold up a single frame.
     let frames = (0..5).map(|_| {
@@ -215,8 +215,8 @@ fn a_drive_that_is_gone_or_full_gets_a_dialog(cx: &mut TestAppContext) {
         test.view.update_in(test.cx, |view, window, cx| {
             // Only what the test says counts.
             view.work(id).unwrap()._readers = [gpui::Task::ready(()), gpui::Task::ready(())];
-            view.heard(id, Event::Progress(progress), window, cx);
-            view.heard(id, Event::Finished(summary), window, cx);
+            view.heard(id, Event::Progress(progress), Some(window), cx);
+            view.heard(id, Event::Finished(summary), Some(window), cx);
         });
         let heard = test.heard();
         assert!(heard.contains(words) && heard.contains("41 of 214 items are done."), "{heard}");

@@ -13,7 +13,7 @@ const UNDO: Task = Task::Undo(None);
 const REDO: Task = Task::Redo(None);
 
 fn delete(path: PathBuf) -> Task {
-    Task::Delete { items: vec![path], forever: false }
+    Task::Delete { items: vec![path], forever: false, ask: false }
 }
 
 fn move_to(from: &Path, to: PathBuf) -> Task {

@@ -107,6 +107,8 @@ pub enum Task {
     Delete {
         items: Vec<ItemPath>,
         forever: bool,
+        /// Ask also when it only goes to the Recycle Bin.
+        ask: bool,
     },
     /// Items of the Recycle Bin, by their file inside the bin.
     Restore(Vec<ItemPath>),

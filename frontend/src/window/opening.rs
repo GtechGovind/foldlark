@@ -12,7 +12,7 @@ use gpui::{
 use gpui_component::{Root, TitleBar};
 
 use super::{MainWindow, going::Missing, remember, sidebar::sections::Sections};
-use crate::app::Backend;
+use crate::{app::Backend, transfers};
 use backend_core::items::ItemPath;
 
 /// All windows, the one used last at the end.
@@ -57,7 +57,7 @@ pub(super) fn open_tabs(tabs: Tabs, start: Option<Job>, at: Option<Point<Pixels>
         // The start-up job was dropped, which logs it. Without a window there is nothing to tell the user in.
         if opened.await.is_err() {
             cx.update(|cx| {
-                if cx.windows().is_empty() {
+                if cx.windows().is_empty() && !transfers::is_working(cx) {
                     cx.quit();
                 }
             });

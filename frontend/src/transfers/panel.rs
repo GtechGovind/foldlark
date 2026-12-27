@@ -25,8 +25,11 @@ use crate::ui::{
 
 const WIDTH: f32 = 540.;
 /// To the right of the sidebar, and above the lower edge of the window.
-const LEFT: f32 = 244.;
+const LEFT: f32 = 24.;
 const BOTTOM: f32 = 26.;
+/// The card of a small window, beside the narrow sidebar.
+const SMALL_LEFT: f32 = 64.;
+const CARD: f32 = 210.;
 /// Failed items shown at once. The others are reached by scrolling.
 const FAILURES: usize = 4;
 const FAILURE_HEIGHT: f32 = 24.;
@@ -40,7 +43,7 @@ impl Render for Transfers {
         }
         let colors = colors(cx);
         let room = window.viewport_size();
-        let left = px(LEFT).min(room.width - px(WIDTH + 16.)).max(px(16.));
+        let left = px(sizes(cx).sidebar + LEFT).min(room.width - px(WIDTH + 16.)).max(px(16.));
         let works: Vec<_> =
             self.works.iter().filter(|work| work.is_visible()).map(|work| self.draw_work(work, cx)).collect();
         let notices: Vec<_> = (0..self.notices.len()).map(|at| self.draw_notice(at, cx)).collect();
@@ -140,7 +143,6 @@ impl Transfers {
             .items_stretch()
             .px(px(12.))
             .py(px(11.))
-            .mb(px(6.))
             .rounded(px(12.))
             .cursor_pointer()
             .bg(quiet(cx))
@@ -160,6 +162,15 @@ impl Transfers {
                 });
             });
         Some(card.into_any_element())
+    }
+
+    /// The card for a small window, where the sidebar is too narrow for it.
+    pub fn floating_card(&self, cx: &App) -> Option<AnyElement> {
+        // The panel says the same.
+        let card = self.card(cx).filter(|_| self.panel == Panel::Closed)?;
+        let floating = div().absolute().left(px(SMALL_LEFT)).bottom(px(BOTTOM)).w(px(CARD));
+        let sheet = div().occlude().rounded(px(12.)).bg(colors(cx).panel).shadow(shadow(true, cx)).child(card);
+        Some(floating.child(sheet).into_any_element())
     }
 
     fn draw_notice(&self, at: usize, cx: &Context<Self>) -> impl IntoElement + use<> {
@@ -230,7 +241,7 @@ impl Transfers {
             let task = task.clone();
             text_button((name, id), t(label), false, cx)
                 .debug_selector(move || name.into())
-                .on_click(cx.listener(move |this, _, window, cx| this.instead(id, (*task).clone(), window, cx)))
+                .on_click(cx.listener(move |this, _, _, cx| this.instead(id, (*task).clone(), cx)))
         };
         let again = |task| button("transfers-retry", "transfers.retry", task).icon(component_icon("refresh"));
         let for_good = |task| button("transfers-for-good", "transfers.delete_for_good", task);
@@ -276,7 +287,7 @@ impl Transfers {
         let undo = text_button("transfers-done-undo", t("transfers.undo"), false, cx)
             .icon(component_icon("undo"))
             .accessibility_label(format!("{}: {title}", t("transfers.undo")))
-            .on_click(cx.listener(move |this, _, window, cx| this.begin(Task::Undo(Some(id)), window, cx)));
+            .on_click(cx.listener(move |this, _, _, cx| this.begin(Task::Undo(Some(id)), cx)));
         row(icon("check-circle", px(22.)).text_color(colors.success), None)
             .id(("transfers-done", at))
             .role(Role::Group)

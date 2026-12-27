@@ -3,6 +3,7 @@
 mod confirm;
 mod conflict;
 mod history;
+mod keep;
 mod panel;
 mod parts;
 mod stopped;
@@ -15,14 +16,21 @@ mod tests;
 #[cfg(test)]
 #[path = "../../tests/unit/transfers/ask.rs"]
 mod tests_ask;
+#[cfg(test)]
+#[path = "../../tests/unit/transfers/keep.rs"]
+mod tests_keep;
 mod words;
 mod work;
 
 use std::{path::Path, rc::Rc, time::Duration};
 
-use backend_core::items::{ItemKind, ItemPath};
+use backend_core::{
+    items::{ItemKind, ItemPath},
+    operations::conflicts::Answer,
+    settings::SameName,
+};
 use backend_engine::operations::{Event, Progress, Question, Reply, Summary, Task};
-use gpui::{Context, EventEmitter, SharedString, WeakEntity, Window};
+use gpui::{AnyWindowHandle, Context, EventEmitter, SharedString, WeakEntity, Window};
 use gpui_component::WindowExt;
 
 use crate::{
@@ -31,6 +39,7 @@ use crate::{
 };
 use conflict::Asked;
 use history::HistoryList;
+pub use keep::{is_working, quit, window_closed};
 use work::Work;
 
 /// Work that ends sooner is not shown, because it would only flash.
@@ -50,6 +59,8 @@ enum Panel {
 pub struct Transfers {
     this: WeakEntity<Self>,
     run: Run,
+    /// It may be closed while the work goes on.
+    window: AnyWindowHandle,
     panel: Panel,
     works: Vec<Work>,
     next_id: usize,
@@ -73,6 +84,7 @@ impl Transfers {
         let mut this = Self {
             this: cx.weak_entity(),
             run,
+            window: window.window_handle(),
             panel: Panel::Closed,
             works: Vec::new(),
             next_id: 0,
@@ -80,7 +92,8 @@ impl Transfers {
             notices: Vec::new(),
         };
         // Reading it also settles what a crash cut off.
-        this.read_history(window, cx);
+        this.read_history(cx);
+        this.join(window, cx);
         this
     }
 
@@ -97,16 +110,21 @@ impl Transfers {
             FileWork::NewFile { inside } => {
                 Task::New { inside, name: t("transfers.new_file").into(), kind: ItemKind::File }
             }
-            FileWork::Delete { items, forever } => Task::Delete { items, forever },
+            FileWork::Delete { items, forever } => {
+                let (use_bin, ask) = Backend::engine(cx)
+                    .settings
+                    .read(|settings| (settings.use_recycle_bin, settings.ask_before_delete));
+                Task::Delete { items, forever: forever || !use_bin, ask }
+            }
             FileWork::Restore(items) => Task::Restore(items),
             FileWork::EmptyRecycleBin => Task::EmptyRecycleBin(None),
             FileWork::Undo => Task::Undo(None),
             FileWork::Redo => Task::Redo(None),
         };
-        self.begin(task, window, cx);
+        self.begin(task, cx);
     }
 
-    fn begin(&mut self, task: Task, window: &mut Window, cx: &mut Context<Self>) {
+    fn begin(&mut self, task: Task, cx: &mut Context<Self>) {
         let id = self.next_id;
         self.next_id += 1;
         let job = Backend::engine(cx).operations.start(task.clone()).map(Rc::new).ok();
@@ -118,6 +136,7 @@ impl Transfers {
             waiting: false,
             stopping: false,
             progress: Progress::default(),
+            question: None,
             conflict: None,
             dialog: None,
             failures: Vec::new(),
@@ -127,13 +146,7 @@ impl Transfers {
             _readers: [gpui::Task::ready(()), gpui::Task::ready(())],
         };
         if let Some(job) = job {
-            let reader = cx.spawn_in(window, async move |this, cx| {
-                while let Some(event) = job.next().await {
-                    if this.update_in(cx, |this, window, cx| this.heard(id, event, window, cx)).is_err() {
-                        return;
-                    }
-                }
-            });
+            let reader = keep::listen(id, job, cx);
             let timer = cx.spawn(async move |this, cx| {
                 cx.background_executor().timer(SHOW_AFTER).await;
                 // The window may be closed by now.
@@ -159,7 +172,8 @@ impl Transfers {
         self.works.iter_mut().find(|work| work.id == id)
     }
 
-    fn heard(&mut self, id: usize, event: Event, window: &mut Window, cx: &mut Context<Self>) {
+    /// Without a window, questions and bad news wait for the next one.
+    fn heard(&mut self, id: usize, event: Event, window: Option<&mut Window>, cx: &mut Context<Self>) {
         cx.notify();
         let Some(work) = self.work(id) else { return };
         work.waiting = matches!(event, Event::Waiting);
@@ -168,52 +182,74 @@ impl Transfers {
             Event::Progress(progress) => work.progress = progress,
             Event::Failed(failures) => work.failures.extend(failures),
             Event::Ask(_) if work.stopping => {}
-            Event::Ask(Question::Conflict { conflict, waiting, for_good }) => {
-                work.conflict = Some(Asked::new(id, conflict, waiting, for_good, cx));
-                self.show_conflict(id, window, cx);
-            }
             Event::Ask(question) => {
-                let steps = confirm::steps(&question);
-                let dialog = confirm::open(cx.weak_entity(), id, steps, window, cx);
-                if let Some(work) = self.work(id) {
-                    work.dialog = Some(dialog);
+                if let Some(reply) = settled(&question, cx) {
+                    work.job.iter().for_each(|job| job.reply(reply));
+                    return;
+                }
+                work.question = Some(question);
+                if let Some(window) = window {
+                    self.ask(id, window, cx);
                 }
             }
             Event::Finished(summary) => self.finished(id, summary, window, cx),
         }
     }
 
-    fn finished(&mut self, id: usize, summary: Summary, window: &mut Window, cx: &mut Context<Self>) {
-        self.close_question(id, window, cx);
-        if let Some(work) = self.work(id) {
-            let all_done = summary.done > 0
-                && summary.failed == 0
-                && summary.skipped == 0
-                && summary.problem.is_none()
-                && !summary.cancelled;
-            cx.emit(Ended { task: work.task.clone(), made: summary.made.clone(), all_done });
-            work.job = None;
-            // Trying again later must not take back something newer.
-            if let (Task::Undo(id) | Task::Redo(id), Some(reversed)) = (&mut work.task, summary.reversed) {
-                *id = Some(reversed);
+    /// Shows the open question of this work.
+    fn ask(&mut self, id: usize, window: &mut Window, cx: &mut Context<Self>) {
+        let Some(work) = self.work(id) else { return };
+        match work.question.clone() {
+            None => {}
+            Some(Question::Conflict { conflict, waiting, for_good }) => {
+                work.conflict = Some(Asked::new(id, conflict, waiting, for_good, cx));
+                self.show_conflict(id, window, cx);
             }
-            work.summary = summary;
-            work.find_ways_out();
-            if stopped::needs_dialog(work) {
-                stopped::open(cx.weak_entity(), work, window, cx);
-            }
-            if work.has_news() {
-                self.panel = self.panel.told();
-            } else {
-                self.works.retain(|work| work.id != id);
-                self.close_empty_panel();
+            Some(question) => {
+                let dialog = confirm::open(cx.weak_entity(), id, confirm::steps(&question), window, cx);
+                if let Some(work) = self.work(id) {
+                    work.dialog = Some(dialog);
+                }
             }
         }
-        self.read_history(window, cx);
+    }
+
+    fn finished(&mut self, id: usize, summary: Summary, window: Option<&mut Window>, cx: &mut Context<Self>) {
+        let Some(work) = self.work(id) else { return };
+        work.question = None;
+        let all_done = summary.done > 0
+            && summary.failed == 0
+            && summary.skipped == 0
+            && summary.problem.is_none()
+            && !summary.cancelled;
+        let ended = Ended { task: work.task.clone(), made: summary.made.clone(), all_done };
+        work.job = None;
+        // Trying again later must not take back something newer.
+        if let (Task::Undo(id) | Task::Redo(id), Some(reversed)) = (&mut work.task, summary.reversed) {
+            *id = Some(reversed);
+        }
+        work.summary = summary;
+        work.find_ways_out();
+        let has_news = work.has_news();
+        cx.emit(ended);
+        if let Some(window) = window {
+            self.close_question(id, window, cx);
+            if let Some(work) = self.work(id).filter(|work| stopped::needs_dialog(work)) {
+                stopped::open(cx.weak_entity(), work, window, cx);
+            }
+        }
+        if has_news {
+            self.panel = self.panel.told();
+        } else {
+            self.works.retain(|work| work.id != id);
+            self.close_empty_panel();
+        }
+        self.read_history(cx);
     }
 
     fn close_question(&mut self, id: usize, window: &mut Window, cx: &mut Context<Self>) {
         let Some(work) = self.work(id) else { return };
+        work.question = None;
         if let Some(asked) = work.conflict.take() {
             asked.free(window, cx);
         }
@@ -281,10 +317,10 @@ impl Transfers {
     }
 
     /// Does `task` in place of the ended work with this id.
-    fn instead(&mut self, id: usize, task: Task, window: &mut Window, cx: &mut Context<Self>) {
+    fn instead(&mut self, id: usize, task: Task, cx: &mut Context<Self>) {
         self.works.retain(|work| work.id != id);
         self.close_empty_panel();
-        self.begin(task, window, cx);
+        self.begin(task, cx);
     }
 
     /// Jobs that are running now, for the status bar.
@@ -307,4 +343,18 @@ impl Panel {
     fn told(self) -> Self {
         if self == Self::Closed { Self::Told } else { self }
     }
+}
+
+/// The answer that the user gave for all times in Settings. What cannot come back is always asked.
+fn settled(question: &Question, cx: &gpui::App) -> Option<Reply> {
+    let Question::Conflict { for_good, .. } = question else { return None };
+    let answer = match Backend::engine(cx).settings.read(|settings| settings.same_name) {
+        SameName::Ask => return None,
+        SameName::KeepBoth => Answer::KeepBoth,
+        SameName::Skip => Answer::Skip,
+        SameName::NewerOnly if !for_good => Answer::NewerOnly,
+        SameName::Replace if !for_good => Answer::Replace,
+        SameName::NewerOnly | SameName::Replace => return None,
+    };
+    Some(Reply::Conflict { answer, same_for_the_rest: false })
 }

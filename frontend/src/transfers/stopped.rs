@@ -62,7 +62,7 @@ pub fn open(view: WeakEntity<Transfers>, work: &Work, window: &mut Window, cx: &
                     if is_full {
                         (view.run)(Command::OpenSettingsPage(STORAGE_PAGE), window, cx);
                     } else if let Some(task) = again {
-                        view.instead(id, (*task).clone(), window, cx);
+                        view.instead(id, (*task).clone(), cx);
                     }
                 });
             });

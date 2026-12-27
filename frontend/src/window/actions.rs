@@ -13,7 +13,7 @@ use gpui_component::{WindowExt, notification::Notification};
 use super::{MainWindow, going::Step, opening, words::blocked};
 use crate::{
     app::{self, Backend, Command, FileWork},
-    menus, settings,
+    menus, settings, transfers,
     ui::text::t,
 };
 
@@ -55,7 +55,7 @@ impl MainWindow {
             Command::Unpin(item) => self.unpin(&item, window, cx),
             Command::ShowMenu(position) => self.show_menu(position, window, cx),
             Command::EditSettingsFile => self.edit_settings(window, cx),
-            Command::QuitFully => cx.quit(),
+            Command::QuitFully => transfers::quit(window, cx),
             Command::Tell(key) => self.tell(key, window, cx),
         }
     }
