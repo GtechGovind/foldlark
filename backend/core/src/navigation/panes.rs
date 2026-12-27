@@ -109,6 +109,14 @@ impl Panes {
         }
     }
 
+    /// The history of one side, to move in it. `None` when there is no such pane.
+    pub fn side_mut(&mut self, side: Side) -> Option<&mut History> {
+        match side {
+            Side::Left => Some(&mut self.left),
+            Side::Right => self.right.as_mut(),
+        }
+    }
+
     /// Where "Copy to other pane" goes. In the same folder, the copy needs a new name.
     pub fn copy_target(&self) -> Result<&ItemPath, PaneError> {
         let other = self.right.as_ref().and(self.side(self.other_side())).ok_or(PaneError::NotSplit)?;

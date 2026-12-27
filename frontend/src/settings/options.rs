@@ -1,7 +1,11 @@
 //! What a page of the settings is made of. The pages are plain lists, so the search finds everything in them.
 
-use backend_core::settings::Settings;
+use backend_core::{
+    actions::Area,
+    settings::{HomePart, Settings},
+};
 
+use super::{arrange::home_name, shortcuts::actions_about};
 use crate::ui::text::{t, t_with};
 
 pub struct Page {
@@ -72,6 +76,12 @@ pub enum Part {
     Explore,
     Never,
     Shortcuts,
+    /// The keys of all actions that work there.
+    Keys(Area),
+    ResetKeys,
+    Toolbar,
+    HomeParts,
+    Editor,
     Takeover,
     Quit,
     Version,
@@ -86,6 +96,8 @@ impl Setting {
         has(self.label)
             || match &self.control {
                 Control::Choice(picks) | Control::List(picks) => picks.iter().any(|pick| has(pick.label)),
+                Control::Part(Part::Keys(area)) => actions_about(*area, wanted).next().is_some(),
+                Control::Part(Part::HomeParts) => HomePart::ALL.iter().any(|part| has(home_name(*part))),
                 _ => false,
             }
     }

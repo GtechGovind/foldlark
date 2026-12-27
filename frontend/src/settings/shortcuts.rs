@@ -1,0 +1,219 @@
+//! The page "Shortcuts": the keys of every action, and changing them by pressing the new ones.
+
+use backend_core::actions::{ACTIONS, Action, ActionId, Area, KeyMap, Keys, Press};
+use gpui::{
+    AnyElement, Context, FocusHandle, FontWeight, InputPreference, InteractiveElement, IntoElement, KeystrokeEvent,
+    ParentElement, Role, StatefulInteractiveElement, Styled, Subscription, Window, div, prelude::FluentBuilder, px,
+};
+
+use super::{
+    SettingsView,
+    controls::{button, caps},
+    draw::row,
+    options::{Control::*, Group, Page, Part, Setting},
+};
+use crate::ui::{
+    controls::pressable,
+    keys::map_of,
+    text::{shortcut, t, t_with},
+    theme::colors,
+};
+
+pub const PAGE: Page = Page {
+    title: "settings.shortcuts",
+    icon: "keyboard",
+    columns: [
+        &[Group {
+            title: "settings.help.files",
+            rows: &[Setting { label: "settings.keys.files", control: Part(Part::Keys(Area::Files)) }],
+        }],
+        &[
+            Group {
+                title: "settings.help.window",
+                rows: &[Setting { label: "settings.keys.window", control: Part(Part::Keys(Area::Window)) }],
+            },
+            Group {
+                title: "settings.all_shortcuts",
+                rows: &[Setting { label: "settings.keys.reset", control: Part(Part::ResetKeys) }],
+            },
+        ],
+    ],
+};
+
+/// The action that gets new keys right now.
+pub struct NewKeys {
+    action: ActionId,
+    pressed: Option<Keys>,
+    focus: FocusHandle,
+    /// Hears every key before anything else does, also Tab and Enter.
+    _heard: Subscription,
+    _left: Subscription,
+}
+
+/// The actions whose name has `wanted` in it.
+pub fn actions_about(area: Area, wanted: &str) -> impl Iterator<Item = &'static Action> {
+    ACTIONS.iter().filter(move |action| {
+        action.area == area && (wanted.is_empty() || t(action.name).to_lowercase().contains(wanted))
+    })
+}
+
+impl SettingsView {
+    pub(super) fn action_keys(&self, area: Area, cx: &mut Context<Self>) -> AnyElement {
+        let map = map_of(&self.now);
+        let rows = actions_about(area, &self.wanted).map(|action| self.keys_row(action, &map, cx));
+        div().children(rows.collect::<Vec<_>>()).into_any_element()
+    }
+
+    fn keys_row(&self, action: &'static Action, map: &KeyMap, cx: &mut Context<Self>) -> AnyElement {
+        if let Some(new) = self.new_keys.as_ref().filter(|new| new.action == action.id) {
+            return self.new_keys_row(action, new, map, cx);
+        }
+        let spoken = map.of(action.id).map(shortcut).collect::<Vec<_>>().join(", ");
+        let has_none = spoken.is_empty();
+        let spoken = if has_none { t("settings.keys.none").to_string() } else { spoken };
+        let raised = colors(cx).raised;
+        let keys = pressable(action.name, format!("{}, {spoken}", t(action.name)), cx)
+            .debug_selector(|| format!("keys-{}", action.id.name()))
+            .min_h(px(34.))
+            .min_w(px(60.))
+            .px(px(6.))
+            .gap(px(12.))
+            .justify_end()
+            .rounded(px(9.))
+            .cursor_pointer()
+            .hover(move |style| style.bg(raised))
+            .when(has_none, |keys| keys.text_color(colors(cx).muted).child(t("settings.keys.none")))
+            .children(map.of(action.id).map(|keys| caps(keys, cx)))
+            .on_click(cx.listener(move |view, _, window, cx| view.hear_keys(action.id, window, cx)));
+        row(t(action.name), keys).into_any_element()
+    }
+
+    /// Waits for the new keys, shows them, and says whose they are now.
+    fn new_keys_row(&self, action: &'static Action, new: &NewKeys, map: &KeyMap, cx: &mut Context<Self>) -> AnyElement {
+        let owner = new.pressed.as_ref().and_then(|keys| map.owner(keys)).filter(|owner| *owner != action.id);
+        let words = match (&new.pressed, owner) {
+            (None, _) => t("settings.keys.press").to_string(),
+            (Some(keys), None) => shortcut(keys),
+            (Some(keys), Some(owner)) => {
+                format!("{}, {}", shortcut(keys), t_with("settings.keys.taken", t(owner.action().name)))
+            }
+        };
+        let pressed = div()
+            .id("new-keys")
+            .debug_selector(|| "new-keys".into())
+            .track_focus(&new.focus)
+            .role(Role::Status)
+            .aria_label(format!("{}, {words}", t(action.name)))
+            .min_h(px(34.))
+            .px(px(10.))
+            .flex()
+            .items_center()
+            .rounded(px(9.))
+            .border_1()
+            .border_color(colors(cx).accent_text)
+            .map(|field| match &new.pressed {
+                Some(keys) => field.child(caps(keys, cx)),
+                None => field.text_color(colors(cx).muted).child(t("settings.keys.press")),
+            });
+        let taken = owner.map(|owner| {
+            let words = t_with("settings.keys.taken", t(owner.action().name));
+            div().debug_selector(|| "keys-taken".into()).text_size(px(13.)).text_color(colors(cx).danger).child(words)
+        });
+        let mut choices = div().pb(px(6.)).flex().flex_wrap().items_center().justify_end().gap(px(8.)).children(taken);
+        let mut choice = |label: &'static str, work: fn(&mut Self, ActionId, &mut Context<Self>)| {
+            let id = action.id;
+            // The keyboard stays with the field, which would hear Tab and Enter as new keys.
+            let press = button(None, label, format!("{}, {}", t(label), t(action.name)), cx)
+                .tab_stop(false)
+                .on_mouse_down(gpui::MouseButton::Left, |_, window, _| window.prevent_default())
+                .on_click(cx.listener(move |view, _, _, cx| work(view, id, cx)));
+            choices = std::mem::replace(&mut choices, div()).child(press);
+        };
+        if new.pressed.is_some() {
+            choice(if owner.is_some() { "settings.keys.take" } else { "settings.keys.save" }, |view, _, cx| {
+                view.save_keys(cx);
+            });
+        }
+        if map.of(action.id).next().is_some() {
+            choice("settings.keys.remove", |view, id, cx| view.set_keys(id, None, cx));
+        }
+        if self.now.keys.contains_key(action.id.name()) {
+            choice("settings.keys.usual", |view, id, cx| view.usual_keys(id, cx));
+        }
+        choice("settings.keys.cancel", |view, _, cx| view.stop_hearing(cx));
+        div()
+            .child(row(div().font_weight(FontWeight(640.)).child(t(action.name)), pressed))
+            .child(choices)
+            .into_any_element()
+    }
+
+    fn hear_keys(&mut self, action: ActionId, window: &mut Window, cx: &mut Context<Self>) {
+        let focus = cx.focus_handle();
+        focus.focus(window, cx);
+        let (view, of_field) = (cx.weak_entity(), focus.clone());
+        let heard = cx.intercept_keystrokes(move |event, window, cx| {
+            if of_field.is_focused(window) {
+                cx.stop_propagation();
+                // The page may be closed by now.
+                let _ = view.update(cx, |view, cx| view.heard(event, cx));
+            }
+        });
+        let left = cx.on_blur(&focus, window, |view, _, cx| view.stop_hearing(cx));
+        self.new_keys = Some(NewKeys { action, pressed: None, focus, _heard: heard, _left: left });
+        cx.notify();
+    }
+
+    fn heard(&mut self, event: &KeystrokeEvent, cx: &mut Context<Self>) {
+        let Some(new) = &mut self.new_keys else { return };
+        let held = event.keystroke.modifiers;
+        let is_plain = !held.control && !held.alt && !held.shift;
+        // The Windows key belongs to Windows, and AltGr types a sign.
+        if held.platform || held.function || event.input_preference == InputPreference::CharacterInput {
+            return;
+        }
+        match event.keystroke.key.as_str() {
+            "escape" if is_plain => return self.stop_hearing(cx),
+            "enter" if is_plain && new.pressed.is_some() => return self.save_keys(cx),
+            _ => {}
+        }
+        let key = event.keystroke.key.to_lowercase();
+        let press = Press { ctrl: held.control, alt: held.alt, shift: held.shift, key };
+        new.pressed = Some(match new.pressed.take() {
+            // The second of two. A third one starts again.
+            Some(Keys { first, then: None }) => Keys { first, then: Some(press) },
+            _ => Keys { first: press, then: None },
+        });
+        cx.notify();
+    }
+
+    fn save_keys(&mut self, cx: &mut Context<Self>) {
+        if let Some(NewKeys { action, pressed: Some(keys), .. }) = self.new_keys.take() {
+            self.set_keys(action, Some(keys), cx);
+        }
+    }
+
+    fn set_keys(&mut self, action: ActionId, keys: Option<Keys>, cx: &mut Context<Self>) {
+        self.stop_hearing(cx);
+        self.change(move |settings| map_of(settings).give(&mut settings.keys, action, keys.clone()), cx);
+    }
+
+    fn usual_keys(&mut self, action: ActionId, cx: &mut Context<Self>) {
+        self.stop_hearing(cx);
+        self.change(move |settings| _ = settings.keys.remove(action.name()), cx);
+    }
+
+    pub(super) fn stop_hearing(&mut self, cx: &mut Context<Self>) {
+        self.new_keys = None;
+        cx.notify();
+    }
+
+    /// Nothing to go back to shows nothing.
+    pub(super) fn reset_keys(&self, label: &'static str, cx: &mut Context<Self>) -> Option<AnyElement> {
+        if self.now.keys.is_empty() {
+            return None;
+        }
+        let reset = button(None, "settings.keys.usual", t(label), cx)
+            .on_click(cx.listener(|view, _, _, cx| view.change(|settings| settings.keys.clear(), cx)));
+        Some(row(t(label), reset).into_any_element())
+    }
+}

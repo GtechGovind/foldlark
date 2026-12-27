@@ -1,18 +1,24 @@
 //! Turns a pressed key into an action of `backend_core::actions`.
 
-use backend_core::actions::{ActionId, Focus, Shortcut, action_for};
+use backend_core::actions::{ActionId, Focus, Found, KeyMap, Press};
 use gpui::KeyDownEvent;
 
-/// The action for this key. `None` leaves the key to whatever has the keyboard.
-pub fn action_for_key(event: &KeyDownEvent, focus: Focus) -> Option<ActionId> {
+/// What was pressed. `None` when the key is not for us.
+pub fn press_of(event: &KeyDownEvent) -> Option<Press> {
     let held = event.keystroke.modifiers;
     // AltGr types a sign, and the Windows key belongs to Windows.
-    if event.prefer_character_input || held.platform || held.function {
-        return None;
+    let is_ours = !(event.prefer_character_input || held.platform || held.function);
+    let key = || event.keystroke.key.to_lowercase();
+    is_ours.then(|| Press { ctrl: held.control, alt: held.alt, shift: held.shift, key: key() })
+}
+
+/// What this key does, after `before` when that was the first of two. `Nothing` leaves it to whatever has the keyboard.
+pub fn action_for_key(event: &KeyDownEvent, before: Option<&Press>, focus: Focus, keys: &KeyMap) -> Found {
+    match press_of(event).map_or(Found::Nothing, |press| keys.find(before, &press, focus)) {
+        Found::Action(action) if event.is_held && !may_repeat(action) => Found::Nothing,
+        Found::Waits if event.is_held => Found::Nothing,
+        found => found,
     }
-    let pressed = Shortcut { ctrl: held.control, alt: held.alt, shift: held.shift, key: &event.keystroke.key };
-    let action = action_for(pressed, focus)?.id;
-    (!event.is_held || may_repeat(action)).then_some(action)
 }
 
 /// Holding a key must not close every tab or paste a hundred times.

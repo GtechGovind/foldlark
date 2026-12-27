@@ -3,7 +3,7 @@
 use std::rc::Rc;
 
 use backend_core::{
-    actions::{ActionId, Needs, Shortcut, Situation},
+    actions::{ActionId, Needs, Situation},
     items::ItemPath,
 };
 use backend_engine::shell::{App as OtherApp, Verb};
@@ -25,7 +25,8 @@ pub struct Row {
     pub label: &'static str,
     /// Shown instead of the label, for what has a name of its own, such as an app.
     pub name: Option<SharedString>,
-    pub shortcut: Option<Shortcut<'static>>,
+    /// The action whose keys are shown at the right.
+    pub shortcut: Option<ActionId>,
     /// Why it cannot be chosen now.
     pub blocked: Option<&'static str>,
     pub danger: bool,
@@ -104,7 +105,7 @@ impl Row {
     pub fn action(id: ActionId, icon: &'static str, label: &'static str, now: &Situation) -> Self {
         let action = id.action();
         Self {
-            shortcut: action.shortcut,
+            shortcut: Some(id),
             blocked: action.blocked_by(now).map(reason),
             ..Self::ask(icon, label, Command::Action(id))
         }

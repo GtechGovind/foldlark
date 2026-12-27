@@ -7,7 +7,10 @@ use std::{
     time::{Duration, Instant, SystemTime},
 };
 
-use backend_core::settings::{Settings, SettingsError, SettingsFile};
+use backend_core::{
+    logs::{Job, events::SETTINGS_SAVE},
+    settings::{Settings, SettingsError, SettingsFile},
+};
 use backend_system::folders::{Notice, Woken};
 use serde_json::Value;
 
@@ -112,8 +115,13 @@ impl SettingsStore {
             let current = lock(&self.current);
             (current.in_use.clone(), current.in_file.clone())
         };
+        let job = Job::start(SETTINGS_SAVE);
         let result = file.change(|settings| *settings = with_changes(settings, &in_file, &in_use));
         self.take_over(file, &in_use);
+        match result {
+            Ok(()) => job.done(None),
+            Err(error) => job.failed(error.code()),
+        }
         result
     }
 

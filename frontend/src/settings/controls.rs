@@ -3,11 +3,11 @@
 use std::{cell::Cell, rc::Rc};
 
 use backend_core::{
-    actions::Shortcut,
+    actions::Keys,
     settings::{Accent, Settings},
 };
 use gpui::{
-    App, Bounds, Context, Div, FontWeight, InteractiveElement, IntoElement, ParentElement, Pixels, Role, SharedString,
+    App, Context, Div, FontWeight, InteractiveElement, IntoElement, ParentElement, Pixels, Point, Role, SharedString,
     Stateful, StatefulInteractiveElement, Styled, Window, div, prelude::FluentBuilder, px,
 };
 use gpui_component::{ElementExt, slider::Slider};
@@ -21,7 +21,7 @@ use crate::{
     ui::{
         controls::{pressable, quiet},
         icons::icon,
-        text::{shortcut, t},
+        text::{press_parts, t},
         theme::{accent_color, colors},
     },
 };
@@ -100,10 +100,27 @@ pub fn list(
     cx: &mut Context<SettingsView>,
 ) -> Stateful<Div> {
     let chosen = picks.iter().find(|pick| (pick.is_chosen)(now)).map_or("", |pick| t(pick.label));
-    // Where the menu opens, known once the button is drawn.
-    let area = Rc::new(Cell::new(Bounds::<Pixels>::default()));
-    let drawn = area.clone();
-    box_button(label, format!("{}, {chosen}", t(label)), cx)
+    let (button, below) = drop_button(label, chosen, cx);
+    button.on_click(cx.listener(move |view, _, window, cx| {
+        let row = |pick: &'static Pick| {
+            let page = cx.weak_entity();
+            let work = move |_: &mut Window, cx: &mut App| {
+                // The page may be closed by now.
+                let _ = page.update(cx, |view, cx| view.change(pick.choose, cx));
+            };
+            Row { icon: None, ..Row::new("", pick.label, Choice::Do(Rc::new(work))) }
+                .checked((pick.is_chosen)(&view.now))
+        };
+        let menu = Menu::new(vec![picks.iter().map(row).collect()]);
+        menus::open(menu, below.get(), view.run.clone(), window, cx);
+    }))
+}
+
+/// A button that shows the chosen value, and where the menu of the others opens, known once it is drawn.
+pub fn drop_button(label: &'static str, chosen: &'static str, cx: &App) -> (Stateful<Div>, Rc<Cell<Point<Pixels>>>) {
+    let below = Rc::new(Cell::new(Point::default()));
+    let drawn = below.clone();
+    let button = box_button(label, format!("{}, {chosen}", t(label)), cx)
         .h(px(36.))
         .pl(px(14.))
         .pr(px(12.))
@@ -111,20 +128,8 @@ pub fn list(
         .font_weight(FontWeight(560.))
         .child(chosen)
         .child(icon("chevron-down", px(16.)).text_color(colors(cx).text))
-        .on_prepaint(move |bounds, _, _| drawn.set(bounds))
-        .on_click(cx.listener(move |view, _, window, cx| {
-            let row = |pick: &'static Pick| {
-                let page = cx.weak_entity();
-                let work = move |_: &mut Window, cx: &mut App| {
-                    // The page may be closed by now.
-                    let _ = page.update(cx, |view, cx| view.change(pick.choose, cx));
-                };
-                Row { icon: None, ..Row::new("", pick.label, Choice::Do(Rc::new(work))) }
-                    .checked((pick.is_chosen)(&view.now))
-            };
-            let menu = Menu::new(vec![picks.iter().map(row).collect()]);
-            menus::open(menu, area.get().bottom_left() + gpui::point(px(0.), px(4.)), view.run.clone(), window, cx);
-        }))
+        .on_prepaint(move |bounds, _, _| drawn.set(bounds.bottom_left() + gpui::point(px(0.), px(4.))));
+    (button, below)
 }
 
 pub fn slider(view: &SettingsView, label: &'static str, range: &'static Range, cx: &App) -> Div {
@@ -197,12 +202,10 @@ fn box_button(label: &'static str, spoken: impl Into<SharedString>, cx: &App) ->
         .cursor_pointer()
 }
 
-/// One cap for each key of a shortcut.
-pub fn caps(keys: &Shortcut, cx: &App) -> Div {
-    let held = [(keys.ctrl, "window.key.ctrl"), (keys.alt, "window.key.alt"), (keys.shift, "window.key.shift")];
-    let held = held.into_iter().filter(|(is_held, _)| *is_held).map(|(_, name)| t(name).to_string());
-    let key = shortcut(&Shortcut { ctrl: false, alt: false, shift: false, key: keys.key });
-    key_caps(held.chain([key]), cx)
+/// One cap for each key of a shortcut, and some room between two presses.
+pub fn caps(keys: &Keys, cx: &App) -> Div {
+    let presses = keys.presses().map(|press| key_caps(press_parts(press), cx));
+    div().flex().flex_none().gap(px(14.)).children(presses)
 }
 
 pub fn key_caps(names: impl IntoIterator<Item = String>, cx: &App) -> Div {

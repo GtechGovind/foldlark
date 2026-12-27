@@ -2,7 +2,7 @@
 
 use std::{collections::HashMap, sync::OnceLock};
 
-use backend_core::actions::Shortcut;
+use backend_core::actions::{Keys, Press};
 
 /// Each part of the screen has its own file, so they are easy to find and translate.
 const ENGLISH: [&str; 9] = [
@@ -57,15 +57,26 @@ pub fn size(bytes: u64) -> String {
     t_with(UNITS[unit], format_args!("{value:.digits$}"))
 }
 
-/// A shortcut as people write it, such as "Ctrl Shift P".
-pub fn shortcut(shortcut: &Shortcut) -> String {
-    let held =
-        [(shortcut.ctrl, "window.key.ctrl"), (shortcut.alt, "window.key.alt"), (shortcut.shift, "window.key.shift")];
+/// A shortcut as people write it, such as "Ctrl Shift P" or "Ctrl K, Ctrl S".
+pub fn shortcut(keys: &Keys) -> String {
+    keys.presses().map(press).collect::<Vec<_>>().join(", ")
+}
+
+pub fn press(press: &Press) -> String {
+    press_parts(press).join(" ")
+}
+
+/// Each key of a press by its name.
+pub fn press_parts(press: &Press) -> Vec<String> {
+    let held = [(press.ctrl, "window.key.ctrl"), (press.alt, "window.key.alt"), (press.shift, "window.key.shift")];
     let mut parts: Vec<String> = held.iter().filter(|(held, _)| *held).map(|(_, key)| t(key).to_string()).collect();
-    parts.push(match shortcut.key {
+    parts.push(match press.key.as_str() {
         "left" => t("window.key.left").into(),
         "right" => t("window.key.right").into(),
         "up" => t("window.key.up").into(),
+        "down" => t("window.key.down").into(),
+        "end" => t("window.key.end").into(),
+        "insert" => t("window.key.insert").into(),
         "enter" => t("window.key.enter").into(),
         "space" => t("window.key.space").into(),
         "backspace" => t("window.key.backspace").into(),
@@ -77,7 +88,7 @@ pub fn shortcut(shortcut: &Shortcut) -> String {
         "pagedown" => t("window.key.pagedown").into(),
         key => key.to_uppercase(),
     });
-    parts.join(" ")
+    parts
 }
 
 fn texts() -> &'static HashMap<String, String> {

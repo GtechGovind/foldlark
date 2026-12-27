@@ -1,7 +1,7 @@
 //! Draws the open menu and the one beside it.
 
 use gpui::{
-    AnyElement, Bounds, Context, Div, FontWeight, InteractiveElement, IntoElement, MouseDownEvent, ParentElement,
+    AnyElement, App, Bounds, Context, Div, FontWeight, InteractiveElement, IntoElement, MouseDownEvent, ParentElement,
     Pixels, Render, Rgba, Role, ScrollHandle, SharedString, Stateful, StatefulInteractiveElement, Styled, Window,
     anchored, deferred, div, prelude::FluentBuilder, px, relative,
 };
@@ -13,7 +13,8 @@ use super::{
 };
 use crate::ui::{
     icons::icon,
-    text::{shortcut, t},
+    keys,
+    text::t,
     theme::{Colors, colors, shadow, sizes},
 };
 
@@ -126,7 +127,7 @@ fn part_of(row: &Row, at: usize, part: Part, cx: &mut Context<MenuLayer>) -> Sta
         .id((if is_beside { "beside" } else { "row" }, at))
         .debug_selector(|| label.into())
         .role(if row.checked.is_some() { Role::MenuItemCheckBox } else { Role::MenuItem })
-        .aria_label(spoken(row))
+        .aria_label(spoken(row, cx))
         .aria_position_in_set(at + 1)
         .aria_size_of_set(part.menu.all().count())
         .when_some(row.checked, |this, is_on| this.aria_toggled(is_on.into()))
@@ -166,7 +167,7 @@ fn tile(row: &Row, at: usize, part: Part, cx: &mut Context<MenuLayer>) -> impl I
 fn line_of(row: &Row, at: usize, part: Part, cx: &mut Context<MenuLayer>) -> impl IntoElement + use<> {
     let colors = colors(cx);
     let has_icons = part.menu.all().any(|row| row.icon.is_some());
-    let hint = hint(row).filter(|_| row.name.is_none());
+    let hint = hint(row, cx).filter(|_| row.name.is_none());
     part_of(row, at, part, cx)
         .h(ROW)
         .gap(px(13.))
@@ -219,16 +220,16 @@ fn name(row: &Row) -> SharedString {
 }
 
 /// The keys at the right, or why the row cannot be chosen.
-fn hint(row: &Row) -> Option<SharedString> {
+fn hint(row: &Row, cx: &App) -> Option<SharedString> {
     match (row.blocked, row.shortcut) {
         (Some(""), _) | (None, None) => None,
         (Some(reason), _) => Some(t(reason).into()),
-        (None, Some(keys)) => Some(shortcut(&keys).into()),
+        (None, Some(action)) => keys::text_of(action, cx).map(SharedString::from),
     }
 }
 
-fn spoken(row: &Row) -> SharedString {
-    match hint(row) {
+fn spoken(row: &Row, cx: &App) -> SharedString {
+    match hint(row, cx) {
         Some(hint) => format!("{}, {hint}", name(row)).into(),
         None => name(row),
     }

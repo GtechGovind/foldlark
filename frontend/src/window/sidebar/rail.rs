@@ -59,7 +59,7 @@ impl MainWindow {
             .flex()
             .flex_col()
             .gap(px(4.))
-            .child(place(Spot::Home, "home", "window.home", Place::Home, cx))
+            .children(super::has_home(cx).then(|| place(Spot::Home, "home", "window.home", Place::Home, cx)))
             .children(downloads.map(|folder| place(Spot::Downloads, "download", "window.downloads", folder, cx)))
             .child(place(Spot::RecycleBin, "trash", "window.recycle_bin", Place::RecycleBin, cx))
             .child(self.list_button(List::Pinned, "pin", "window.section.pinned", here == Some(Spot::Pinned), cx))
@@ -68,7 +68,7 @@ impl MainWindow {
             .child(
                 self.rail_button(
                     "gear",
-                    with_shortcut(t("window.open_settings"), ActionId::OpenSettings),
+                    with_shortcut(t("window.open_settings"), ActionId::OpenSettings, cx),
                     here == Some(Spot::Settings),
                     cx,
                 )

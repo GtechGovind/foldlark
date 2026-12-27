@@ -169,7 +169,7 @@ fn about_file(found: &Found) -> SharedString {
 }
 
 /// The icon of a command. Those without one of their own look like something to type.
-fn sign_of(action: ActionId) -> &'static str {
+pub fn sign_of(action: ActionId) -> &'static str {
     match action {
         ActionId::OpenSettings => "gear",
         ActionId::ShowHelp => "help",
@@ -198,6 +198,27 @@ fn sign_of(action: ActionId) -> &'static str {
         ActionId::NewFile => "file-plus",
         ActionId::Undo | ActionId::RestoreFromBin => "undo",
         ActionId::ShowUndoHistory => "history",
+        ActionId::ShowCommands | ActionId::EditAddress => "search",
+        ActionId::NextTab | ActionId::PreviousTab | ActionId::DuplicateTab | ActionId::OpenInNewTab => "tab",
+        ActionId::MoveTabLeft => "back",
+        ActionId::MoveTabRight => "forward",
+        ActionId::MoveTabToWindow | ActionId::Open | ActionId::ShowInExplorer => "window",
+        ActionId::SwitchPane => "split",
+        ActionId::LargerIcons => "zoom-in",
+        ActionId::SmallerIcons => "zoom-out",
+        ActionId::FilterFolder => "filter",
+        ActionId::GroupByDate => "calendar",
+        ActionId::ShowDetails => "panel",
+        ActionId::ShowEndings => "tag",
+        ActionId::SelectAll => "check",
+        ActionId::InvertSelection => "replace",
+        ActionId::ClearSelection => "close",
+        ActionId::OpenWith => "grid",
+        ActionId::CopyPath => "link",
+        ActionId::ShowProperties => "info",
+        ActionId::Redo => "rotate",
+        ActionId::OpenTerminalAsAdmin => "shield",
+        ActionId::OpenInEditor => "code",
         _ => "terminal",
     }
 }

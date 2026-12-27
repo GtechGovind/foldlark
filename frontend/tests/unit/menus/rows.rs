@@ -51,7 +51,7 @@ fn each_kind_of_item_has_its_own_rows() {
     assert_eq!(
         labels(&rows(&one, &folder, &now, Some(&file))),
         words(
-            "cut copy rename delete open open_with preview verb.edit verb.print copy_path open_terminal
+            "cut copy rename delete open open_with preview verb.edit verb.print copy_path open_in_editor open_terminal
             open_terminal_as_admin show_in_explorer
             properties"
         )
@@ -59,18 +59,18 @@ fn each_kind_of_item_has_its_own_rows() {
     assert_eq!(
         labels(&rows(&one, &folder, &now, Some(&inner))),
         words(
-            "cut copy rename delete open open_in_new_tab preview pin copy_path open_terminal
+            "cut copy rename delete open open_in_new_tab preview pin copy_path open_in_editor open_terminal
             open_terminal_as_admin show_in_explorer properties"
         )
     );
     assert_eq!(
         labels(&rows(&two, &folder, &folder_with(2), None)),
-        words("cut copy rename delete open preview copy_path open_terminal open_terminal_as_admin")
+        words("cut copy rename delete open preview copy_path open_in_editor open_terminal open_terminal_as_admin")
     );
     assert_eq!(
         labels(&rows(&[], &folder, &folder_with(0), None)),
         words(
-            "new_folder new_file paste undo sort view show_hidden refresh open_terminal
+            "new_folder new_file paste undo sort view show_hidden refresh open_in_editor open_terminal
             open_terminal_as_admin copy_path show_in_explorer properties"
         )
     );
@@ -137,7 +137,8 @@ fn blocked_rows_say_why() {
 
 #[test]
 fn shortcuts_come_from_the_action_table() {
-    let text = |id: ActionId| crate::ui::text::shortcut(&id.action().shortcut.unwrap());
+    let map = backend_core::actions::KeyMap::default();
+    let text = |id: ActionId| crate::ui::text::shortcut(map.of(id).next().unwrap());
     assert_eq!(text(ActionId::Cut), "Ctrl X");
     assert_eq!(text(ActionId::NewFolder), "Ctrl Shift N");
     assert_eq!(text(ActionId::Delete), "Del");

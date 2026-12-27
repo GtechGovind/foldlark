@@ -5,6 +5,7 @@
 //! `plugins/shell-host`, never inside the app.
 
 mod apps;
+mod editor;
 mod error;
 mod explorer;
 pub mod instance;
@@ -17,6 +18,7 @@ mod terminal;
 mod user;
 
 pub use apps::{App, apps_for, choose_app, open_with};
+pub use editor::open_in_editor;
 pub use error::ShellError;
 pub use explorer::{is_special, open_in_file_explorer, pass_on};
 pub use launch::{Verb, offered_verbs, open, open_as_text, run_verb};

@@ -1,6 +1,7 @@
 //! The settings: one readable file that may be edited by hand.
 
 mod file;
+mod layout;
 #[cfg(test)]
 #[path = "../../tests/unit/settings.rs"]
 mod tests;
@@ -9,8 +10,9 @@ use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value};
 
 pub use file::{SettingsError, SettingsFile};
+pub use layout::{HomePart, Tool, home_parts, tools};
 
-use crate::items::SortBy;
+use crate::{actions::UserKeys, items::SortBy};
 
 /// Everything the user can set. A missing field means its default.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
@@ -59,6 +61,10 @@ pub struct Settings {
 
     /// What a new window without a folder shows.
     pub start_in: StartIn,
+    /// Off means no Home page at all.
+    pub show_home: bool,
+    /// The parts of Home from the top. Read it with [`home_parts`].
+    pub home_order: Vec<String>,
     pub home_continue: bool,
     pub home_apps: bool,
     pub home_recent: bool,
@@ -86,6 +92,12 @@ pub struct Settings {
     pub swipe_distance: u16,
     pub backspace: Backspace,
     pub typing: Typing,
+    /// Keys the user chose, by the name of their action.
+    pub keys: UserKeys,
+    /// The buttons above the files. Read it with [`tools`].
+    pub toolbar: Vec<String>,
+    /// The program for "Open in editor", by its short name. Empty means the first one found.
+    pub editor: String,
 
     pub ask_before_delete: bool,
     /// Off means that Delete removes for good. The app still asks first then.
@@ -145,6 +157,8 @@ impl Default for Settings {
             corners: 20,
             sidebar_width: 220,
             start_in: StartIn::default(),
+            show_home: true,
+            home_order: layout::home_order(),
             home_continue: true,
             home_apps: true,
             home_recent: true,
@@ -160,6 +174,9 @@ impl Default for Settings {
             swipe_distance: 120,
             backspace: Backspace::default(),
             typing: Typing::default(),
+            keys: UserKeys::new(),
+            toolbar: layout::toolbar(),
+            editor: String::new(),
             ask_before_delete: false,
             use_recycle_bin: true,
             same_name: SameName::default(),

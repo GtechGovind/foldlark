@@ -2,7 +2,7 @@
 
 use std::path::Path;
 
-use backend_core::{items::ItemKind, navigation::Place};
+use backend_core::{items::ItemKind, navigation::Place, settings::HomePart};
 use gpui::{
     ClickEvent, Context, Div, FontWeight, IntoElement, MouseButton, ParentElement, Render, Role, Stateful, Styled,
     Window, div, prelude::*, px, relative,
@@ -113,7 +113,7 @@ impl HomeView {
     }
 
     /// Soft shapes where the page will be.
-    fn draw_waiting(&self, parts: Parts, cx: &Context<Self>) -> impl IntoElement + use<> {
+    fn draw_waiting(&self, parts: &Parts, cx: &Context<Self>) -> impl IntoElement + use<> {
         let line = colors(cx).line;
         let bone = move |width: f32, height: f32| div().h(px(height)).w(relative(width)).rounded(px(6.)).bg(line);
         let cards = (0..CARDS).map(|_| {
@@ -151,19 +151,22 @@ impl Render for HomeView {
         }
         let is_empty = self.files.is_empty() && self.folders.is_empty();
         let apps = self.parts.apps && !self.apps.is_empty();
+        let parts = self.parts.order.iter().map(|part| match part {
+            HomePart::Continue => (!self.cards.is_empty()).then(|| self.draw_cards(cx).into_any_element()),
+            HomePart::Apps => apps.then(|| self.draw_apps(cx).into_any_element()),
+            HomePart::Recent => (!self.recent.is_empty()).then(|| self.draw_recent(cx).into_any_element()),
+        });
         let page = div()
             .px(px(32.))
             .py(px(26.))
             .flex()
             .flex_col()
             .gap(px(30.))
-            .when(!self.cards.is_empty(), |page| page.child(self.draw_cards(cx)))
-            .when(apps, |page| page.child(self.draw_apps(cx)))
-            .when(!self.recent.is_empty(), |page| page.child(self.draw_recent(cx)))
+            .children(parts.flatten())
             .when(self.is_first_day(), |page| page.child(self.draw_first_day(cx)))
             .when(self.is_unreadable, |page| page.child(self.draw_problem(cx)))
             .when(is_empty && self.is_slow && !self.is_complete && !self.is_unreadable, |page| {
-                page.child(self.draw_waiting(self.parts, cx))
+                page.child(self.draw_waiting(&self.parts, cx))
             });
         let view = cx.entity();
         div()

@@ -97,7 +97,7 @@ impl MainWindow {
             NewTab => {
                 let same = Backend::engine(cx).settings.read(|settings| settings.new_tab) == NewTabShows::SameFolder;
                 let here = self.current().map(|(_, place)| place).filter(|place| same && *place != Place::Settings);
-                self.open_tab(here.unwrap_or(Place::Home), window, cx);
+                self.open_tab(here.unwrap_or_else(|| opening::home(cx)), window, cx);
             }
             CloseTab => self.with_active_tab(Self::close_tab, window, cx),
             NextTab => self.change_tab(|tabs| tabs.activate_next(), window, cx),
@@ -114,7 +114,7 @@ impl MainWindow {
             GoBack => self.go_to(Step::Back, window, cx),
             GoForward => self.go_to(Step::Forward, window, cx),
             GoUp => self.go_to(Step::Up, window, cx),
-            GoHome => self.go_to(Step::To(Place::Home), window, cx),
+            GoHome => self.go_to(Step::To(opening::home(cx)), window, cx),
             OpenRecycleBin => self.go_to(Step::To(Place::RecycleBin), window, cx),
             EditAddress => self.edit_address(window, cx),
             ShowUndoHistory => self.transfers.update(cx, |transfers, cx| transfers.show_history(window, cx)),
@@ -139,6 +139,10 @@ impl MainWindow {
                 if let Some(item) = items(self, cx).into_iter().next() {
                     self.choose_app(item, window, cx);
                 }
+            }
+            (OpenInEditor, Some(folder)) => {
+                let selected = items(self, cx);
+                self.open_in_editor(if selected.is_empty() { vec![folder] } else { selected }, window, cx);
             }
             (OpenTerminal | OpenTerminalAsAdmin, Some(folder)) => {
                 self.open_terminal(folder, id == OpenTerminalAsAdmin, window, cx);
@@ -273,7 +277,8 @@ impl MainWindow {
             can_paste: ask_clipboard && Backend::engine(cx).shell.can_paste(),
             can_go_back: history.can_go_back(),
             can_go_forward: history.can_go_forward(),
-            can_go_up: history.can_go_up(),
+            can_go_up: history.can_go_up()
+                && (history.above() != Some(Place::Home) || opening::home(cx) == Place::Home),
             is_split: panes.is_split(),
             other_in_folder: panes.copy_target().is_ok(),
             can_undo: transfers.can_undo(),

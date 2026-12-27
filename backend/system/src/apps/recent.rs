@@ -69,7 +69,7 @@ pub fn downloads_folder() -> Option<PathBuf> {
     known_folder(&FOLDERID_Downloads).ok()
 }
 
-fn known_folder(id: &windows::core::GUID) -> windows::core::Result<PathBuf> {
+pub(crate) fn known_folder(id: &windows::core::GUID) -> windows::core::Result<PathBuf> {
     // SAFETY: Windows gives text that ends with a zero, and we free it after copying.
     unsafe {
         let text: PWSTR = SHGetKnownFolderPath(id, KF_FLAG_DEFAULT, None)?;

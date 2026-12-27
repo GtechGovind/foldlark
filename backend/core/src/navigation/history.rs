@@ -118,6 +118,11 @@ impl History {
         self.current + 1 < self.visits.len()
     }
 
+    /// Where Up would lead.
+    pub fn above(&self) -> Option<Place> {
+        above(&self.current().place)
+    }
+
     /// Whether Up does something.
     pub fn can_go_up(&self) -> bool {
         self.current().place != Place::Home

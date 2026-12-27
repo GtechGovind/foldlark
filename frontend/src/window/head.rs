@@ -1,16 +1,16 @@
 //! The head of the open sheet: its name, what is in it, and what is done most, one click away.
 
-use backend_core::{actions::ActionId, navigation::Place};
+use backend_core::{actions::ActionId, navigation::Place, settings::Tool};
 use gpui::{
     AnyElement, ClickEvent, Context, InteractiveElement, IntoElement, ParentElement, Role, StatefulInteractiveElement,
-    Styled, div, prelude::FluentBuilder, px,
+    Styled, div, px,
 };
 use gpui_component::{Disableable, button::Button};
 
 use super::{MainWindow, words};
 use crate::{
     files::FolderFacts,
-    menus::{self, Menu, Row},
+    menus::{self, Menu},
     ui::{
         controls::{component_icon, icon_button, pressable, text_button, with_shortcut},
         text::{number, size, t, t_with},
@@ -19,30 +19,12 @@ use crate::{
 };
 
 const HEIGHT: f32 = 68.;
-/// Below this width most tools move into the menu with the three dots.
-const ROOM: f32 = 760.;
-
-type Tool = (&'static str, &'static str, ActionId);
-
-const EDIT: [Tool; 5] = [
-    ("cut", "action.cut", ActionId::Cut),
-    ("copy", "action.copy", ActionId::Copy),
-    ("paste", "action.paste", ActionId::Paste),
-    ("edit", "action.rename", ActionId::Rename),
-    ("trash", "action.delete", ActionId::Delete),
-];
-const VIEW: [Tool; 4] = [
-    ("list", "window.view_details", ActionId::ViewDetails),
-    ("grid", "window.view_icons", ActionId::ViewIcons),
-    ("split", "window.split", ActionId::SplitPanes),
-    ("terminal", "action.open_terminal", ActionId::OpenTerminal),
-];
 
 impl MainWindow {
     /// `None` on Home and in Settings, which have heads of their own.
     pub(super) fn head(&self, width: f32, cx: &mut Context<Self>) -> Option<AnyElement> {
         let panes = self.active_panes()?;
-        let (place, is_split) = (&panes.active().current().place, panes.is_split());
+        let place = &panes.active().current().place;
         let shown = self.active_pane()?.shown_folder().map(|folder| folder.read(cx).view());
         let bar = div()
             .id("head")
@@ -57,40 +39,15 @@ impl MainWindow {
             return Some(bar.px(px(14.)).child(self.address_box(cx)).into_any_element());
         }
         let shown = shown?;
-        let gap = |width: f32| div().w(px(width)).flex_none();
         let bar = bar.pl(px(20.)).pr(px(14.)).child(self.title(place, cx));
-        let button = |(icon, label, action): Tool, cx: &mut Context<Self>| self.action_button(icon, label, action, cx);
         let bar = if *place == Place::RecycleBin {
-            bar.child(self.arrange_button(cx))
-                .child(gap(10.))
+            bar.child(self.tool(Tool::Arrange, shown.icons, cx))
+                .child(self.tool(Tool::Gap, shown.icons, cx))
                 .child(self.labelled("undo", "window.tool.restore", ActionId::RestoreFromBin, true, cx))
-                .child(gap(8.))
+                .child(div().w(px(8.)).flex_none())
                 .child(self.labelled("trash", "window.tool.empty", ActionId::EmptyRecycleBin, false, cx))
-        } else if width < ROOM {
-            bar.child(button(EDIT[1], cx))
-                .child(button(EDIT[4], cx))
-                .child(self.more_button(cx))
-                .child(gap(4.))
-                .child(self.new_button(cx))
         } else {
-            let selected = colors(cx).selected;
-            let is_on = |action| match action {
-                ActionId::ViewDetails => !shown.icons,
-                ActionId::ViewIcons => shown.icons,
-                ActionId::SplitPanes => is_split,
-                _ => false,
-            };
-            bar.children(EDIT.map(|tool| button(tool, cx)))
-                .child(gap(10.))
-                .child(self.arrange_button(cx))
-                .children(VIEW.map(|tool| {
-                    let on = is_on(tool.2);
-                    button(tool, cx)
-                        .when(on, |button| button.bg(selected))
-                        .when(tool.2 != ActionId::OpenTerminal, |button| button.toggled(on))
-                }))
-                .child(gap(10.))
-                .child(self.new_button(cx))
+            bar.children(self.tools(width, shown.icons, cx))
         };
         Some(bar.into_any_element())
     }
@@ -107,7 +64,7 @@ impl MainWindow {
             .items_center()
             .gap(px(8.))
             .child(
-                pressable("name", with_shortcut(t("window.address.type"), ActionId::EditAddress), cx)
+                pressable("name", with_shortcut(t("window.address.type"), ActionId::EditAddress, cx), cx)
                     .debug_selector(|| "name".into())
                     .min_w_0()
                     .px(px(4.))
@@ -144,9 +101,10 @@ impl MainWindow {
         let blocked = action.action().blocked_by(&self.situation(action == ActionId::Paste, cx));
         let tooltip = match blocked {
             Some(needs) => t(words::blocked(needs)).to_string(),
-            None => with_shortcut(t(label), action),
+            None => with_shortcut(t(label), action, cx),
         };
-        icon_button(icon, icon, t(label))
+        // Two actions may have the same icon.
+        icon_button(label, icon, t(label))
             .tooltip(tooltip)
             .disabled(blocked.is_some())
             .on_click(cx.listener(move |this, _, window, cx| this.run_action(action, window, cx)))
@@ -166,33 +124,10 @@ impl MainWindow {
             .disabled(blocked)
             .on_click(cx.listener(move |this, _, window, cx| this.run_action(action, window, cx)))
     }
-
-    fn new_button(&self, cx: &mut Context<Self>) -> Button {
-        let button = text_button("new", t("window.tool.new"), true, cx).icon(component_icon("plus"));
-        opens(button, cx, |_, _| menus::new_menu())
-    }
-
-    /// How the folder is sorted and divided.
-    fn arrange_button(&self, cx: &mut Context<Self>) -> Button {
-        let button = icon_button("arrange", "sort", t("window.tool.arrange"));
-        opens(button, cx, |this, cx| menus::arrange_menu(this.shown(cx)))
-    }
-
-    /// Every tool that a narrow window has no room for.
-    fn more_button(&self, cx: &mut Context<Self>) -> Button {
-        opens(icon_button("more", "more", t("window.tool.more")), cx, |this, cx| {
-            let now = this.situation(true, cx);
-            let row = |(icon, label, action): Tool| Row::action(action, icon, label, &now);
-            let edit = [EDIT[0], EDIT[2], EDIT[3]].map(row).into();
-            let view = [VIEW[2], VIEW[3]].map(row).into();
-            let sort = Row::sub("sort", "window.tool.arrange", menus::arrange_menu(this.shown(cx)));
-            Menu::new(vec![edit, view, vec![sort]])
-        })
-    }
 }
 
 /// Makes this a button that opens a menu.
-fn opens(
+pub(super) fn opens(
     button: Button,
     cx: &mut Context<MainWindow>,
     menu: impl Fn(&MainWindow, &mut Context<MainWindow>) -> Menu + 'static,

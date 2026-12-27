@@ -60,6 +60,7 @@
   "action.show_undo_history": "Undo history",
   "action.group_by_date": "Group by last edited",
   "action.show_details": "Show or hide details",
+  "action.open_in_editor": "Open in editor",
   "action.open_terminal": "Open terminal here",
   "action.open_terminal_as_admin": "Open terminal here as administrator",
   "action.show_help": "Keyboard shortcuts"

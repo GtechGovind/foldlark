@@ -1,9 +1,6 @@
 //! The shortcuts that matter most, on one page. All others are shown next to their action in Ctrl K.
 
-use backend_core::{
-    actions::{ActionId, Shortcut, shortcuts},
-    settings::Backspace,
-};
+use backend_core::actions::{ActionId, Keys};
 use gpui::{
     AnyElement, App, Context, Div, FontWeight, InteractiveElement, IntoElement, ParentElement, Role,
     StatefulInteractiveElement, Styled, Window, div, px,
@@ -19,6 +16,7 @@ use crate::{
     app::Backend,
     ui::{
         controls::icon_button,
+        keys::keys,
         text::t,
         theme::{colors, shadow},
     },
@@ -142,16 +140,14 @@ fn line(name: &'static str, id: ActionId, cx: &App) -> AnyElement {
 }
 
 /// The shortcut people know best. Backspace does what the user chose.
-fn keys_of(id: ActionId, cx: &App) -> Option<Shortcut<'static>> {
-    let mut all = shortcuts(id);
-    let backspace = Shortcut { ctrl: false, alt: false, shift: false, key: "backspace" };
-    let goes_up = Backend::engine(cx).settings.read(|settings| settings.backspace) == Backspace::Up;
-    match id {
-        ActionId::GoBack if !goes_up => Some(backspace),
-        ActionId::GoUp if goes_up => Some(backspace),
-        ActionId::EditAddress => all.find(|keys| keys.ctrl),
-        _ => all.next(),
-    }
+fn keys_of(id: ActionId, cx: &App) -> Option<Keys> {
+    let map = keys(cx);
+    let known = match id {
+        ActionId::GoBack | ActionId::GoUp => map.of(id).find(|keys| keys.first.key == "backspace"),
+        ActionId::EditAddress => map.of(id).find(|keys| keys.first.ctrl),
+        _ => None,
+    };
+    known.or_else(|| map.of(id).next()).cloned()
 }
 
 fn with_caps(name: &'static str, caps: Div) -> AnyElement {

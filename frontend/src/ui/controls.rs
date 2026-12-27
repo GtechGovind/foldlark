@@ -10,10 +10,7 @@ use gpui_component::{
     button::{Button, ButtonVariants},
 };
 
-use super::{
-    text::{self, t},
-    theme::colors,
-};
+use super::{keys, text::t, theme::colors};
 
 /// A square button with one of our icons. The label is read aloud and shown at the pointer.
 pub fn icon_button(id: impl Into<ElementId>, icon: &str, label: impl Into<SharedString>) -> Button {
@@ -52,9 +49,9 @@ pub fn pressable(id: impl Into<ElementId>, label: impl Into<SharedString>, cx: &
 }
 
 /// A text with the shortcut of its action behind it, such as "Back (Alt Left)".
-pub fn with_shortcut(label: &str, action: ActionId) -> String {
-    match &action.action().shortcut {
-        Some(shortcut) => format!("{label} ({})", text::shortcut(shortcut)),
+pub fn with_shortcut(label: &str, action: ActionId, cx: &App) -> String {
+    match keys::text_of(action, cx) {
+        Some(keys) => format!("{label} ({keys})"),
         None => label.into(),
     }
 }

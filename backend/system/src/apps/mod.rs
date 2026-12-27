@@ -1,8 +1,11 @@
 //! Installed apps and Settings pages.
 
+mod editors;
 mod recent;
 mod settings_pages;
 
+pub(crate) use editors::editor_for;
+pub use editors::{Editor, editors};
 pub use recent::{Look, RecentItem, downloads_folder, is_on_network, last_starts, look, recent_items, start_of_today};
 pub use settings_pages::{SETTINGS_PAGES, SettingsPage};
 

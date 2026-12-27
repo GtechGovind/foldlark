@@ -98,9 +98,18 @@ pub fn not_listed(code: &str) -> &'static str {
 pub fn settings_problem(code: &str) -> &'static str {
     match code {
         "broken" => "window.settings.broken",
+        "partly_broken" => "window.settings.partly_broken",
         "read_only" => "window.settings.read_only",
         "disk_full" => "window.settings.disk_full",
         _ => "window.settings.failed",
+    }
+}
+
+/// Why no editor opened.
+pub fn no_editor(code: &str) -> &'static str {
+    match code {
+        "no_app" => "window.no_editor",
+        code => not_opened(code),
     }
 }
 

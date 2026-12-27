@@ -1,5 +1,8 @@
 //! Reads and saves the settings file without ever losing it.
 
+use serde::Deserialize;
+use serde_json::{Map, Value};
+
 use super::Settings;
 use std::{
     fs::{self, File},
@@ -12,6 +15,8 @@ use std::{
 pub enum SettingsError {
     /// The text is not valid settings.
     Broken,
+    /// Some values are not valid. The others are in use.
+    PartlyBroken,
     ReadOnly,
     AccessDenied,
     DiskFull,
@@ -23,6 +28,7 @@ impl SettingsError {
     pub fn code(&self) -> &'static str {
         match self {
             Self::Broken => "broken",
+            Self::PartlyBroken => "partly_broken",
             Self::ReadOnly => "read_only",
             Self::AccessDenied => "access_denied",
             Self::DiskFull => "disk_full",
@@ -53,12 +59,18 @@ pub struct SettingsFile {
 impl SettingsFile {
     /// Reads the file at `path`. Always gives settings: the defaults when the file is missing or cannot be used.
     ///
-    /// The second value is what to tell the user. A broken file has then been moved to `<name>.broken-1` or the next free number.
+    /// The second value is what to tell the user. A broken file has then been moved to `<name>.broken-1` or the next
+    /// free number. When only some values are wrong, as after an update or from another PC, the others count.
     pub fn open(path: &Path) -> (Self, Option<SettingsError>) {
         let mut file = Self { path: path.to_owned(), settings: Settings::default(), known: None };
         let problem = match file.reload() {
             Ok(_) => None,
-            Err(SettingsError::Broken) => Some(file.move_aside().err().unwrap_or(SettingsError::Broken)),
+            Err(SettingsError::Broken) => {
+                let usable = fs::read(path).ok().and_then(|text| usable_fields(&text));
+                let problem = if usable.is_some() { SettingsError::PartlyBroken } else { SettingsError::Broken };
+                file.settings = usable.unwrap_or_default();
+                Some(file.move_aside().err().unwrap_or(problem))
+            }
             Err(error) => Some(error),
         };
         (file, problem)
@@ -82,9 +94,7 @@ impl SettingsFile {
         if self.known.as_ref() == Some(&text) {
             return Ok(false);
         }
-        // Some editors put a byte-order mark first.
-        let json = text.strip_prefix(b"\xEF\xBB\xBF").unwrap_or(&text);
-        let settings: Settings = serde_json::from_slice(json).map_err(|_| SettingsError::Broken)?;
+        let settings: Settings = serde_json::from_slice(json(&text)).map_err(|_| SettingsError::Broken)?;
         let changed = settings != self.settings;
         self.settings = settings;
         self.known = Some(text);
@@ -148,4 +158,21 @@ impl SettingsFile {
         name.push(ending);
         name.into()
     }
+}
+
+/// Some editors put a byte-order mark first.
+fn json(text: &[u8]) -> &[u8] {
+    text.strip_prefix(b"\xEF\xBB\xBF").unwrap_or(text)
+}
+
+/// The settings with every value that can be read. `None` when it is no list of settings at all.
+fn usable_fields(text: &[u8]) -> Option<Settings> {
+    let fields: Map<String, Value> = serde_json::from_slice(json(text)).ok()?;
+    let is_usable = |name: &String, value: &mut Value| {
+        let alone = Map::from_iter([(name.clone(), value.clone())]);
+        Settings::deserialize(Value::Object(alone)).is_ok()
+    };
+    let mut usable = fields;
+    usable.retain(is_usable);
+    Settings::deserialize(Value::Object(usable)).ok()
 }

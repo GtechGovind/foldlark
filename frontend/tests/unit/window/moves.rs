@@ -1,20 +1,25 @@
 //! What must survive when tabs, windows and answers cross each other.
 
-use std::{fs, path::PathBuf, time::Duration};
+use std::{
+    fs,
+    path::{Path, PathBuf},
+    time::Duration,
+};
 
 use backend_core::{
     actions::ActionId,
     logs::{Job, events},
     navigation::Place,
+    settings::Settings,
 };
 use gpui::{Entity, Modifiers, TestAppContext, VisualTestContext, point, px, size};
 
 use super::{
     MainWindow,
     sidebar::sections::Section,
-    tests::{messages, place, run, spoken, start, until, windows},
+    tests::{go, messages, place, run, spoken, start, until, windows},
 };
-use crate::app::{Command, FileWork};
+use crate::app::{Backend, Command, FileWork};
 
 /// Selects "b.txt" in the active pane, once the folder is loaded.
 fn select_b(view: &Entity<MainWindow>, cx: &mut VisualTestContext) {
@@ -72,6 +77,57 @@ fn the_shortcuts_of_the_window_work_in_the_file_list(cx: &mut TestAppContext) {
     cx.simulate_keystrokes("ctrl-shift-pageup");
     let first = view.read_with(cx, |view, _| view.tabs.all()[0].panes.active().current().place.clone());
     assert_eq!(first, Place::Folder(two));
+}
+
+fn change(cx: &mut VisualTestContext, change: impl FnOnce(&mut Settings) + 'static) {
+    cx.update(|_, cx| crate::app::change_settings(change, cx));
+    cx.run_until_parked();
+}
+
+#[gpui::test]
+fn own_keys_work_at_once_also_letters_and_two_after_each_other(cx: &mut TestAppContext) {
+    let (folder, view, cx) = start(cx, |folder| Place::Folder(with_files(folder.make("two"))));
+    let tabs = |cx: &mut VisualTestContext| view.read_with(cx, |view, _| view.tabs.all().len());
+    select_b(&view, cx);
+    change(cx, |settings| {
+        let keys = |list: &[&str]| list.iter().map(|keys| keys.to_string()).collect::<Vec<_>>();
+        settings.keys.insert("new_tab".into(), keys(&["ctrl+j ctrl+t"]));
+        settings.keys.insert("go_up".into(), keys(&["u"]));
+        settings.keys.insert("split_panes".into(), keys(&["ctrl+t"]));
+    });
+    cx.simulate_keystrokes("ctrl-j");
+    cx.update(|window, _| window.refresh());
+    cx.run_until_parked();
+    assert!(cx.debug_bounds("begun-keys").is_some());
+    // Another key is its own press, and does what it always does.
+    cx.simulate_keystrokes("escape");
+    assert_eq!((tabs(cx), view.read_with(cx, |view, _| view.begun.is_some())), (1, false));
+    cx.simulate_keystrokes("ctrl-j");
+    cx.executor().advance_clock(Duration::from_secs(4));
+    cx.run_until_parked();
+    assert!(view.read_with(cx, |view, _| view.begun.is_none()), "nobody waits for ever");
+    // The letter goes up instead of jumping to a file.
+    cx.simulate_keystrokes("u");
+    assert_eq!(place(&view, cx), Place::Folder(folder.0.clone()));
+    cx.simulate_keystrokes("ctrl-j ctrl-t");
+    assert_eq!(tabs(cx), 2);
+}
+
+#[gpui::test]
+fn without_home_every_way_leads_elsewhere(cx: &mut TestAppContext) {
+    let (_folder, view, cx) = start(cx, |_| Place::Home);
+    change(cx, |settings| settings.show_home = false);
+    let downloads = cx.update(|_, cx| Backend::engine(cx).shell.downloads()).unwrap();
+    cx.simulate_keystrokes("ctrl-t");
+    assert_eq!(place(&view, cx), Place::Folder(downloads.clone()));
+    run(&view, Command::Action(ActionId::OpenRecycleBin), cx);
+    run(&view, Command::Action(ActionId::GoHome), cx);
+    assert_eq!(place(&view, cx), Place::Folder(downloads));
+    // Above a drive there was only Home.
+    go(&view, Path::new(r"C:\"), cx);
+    run(&view, Command::Action(ActionId::GoUp), cx);
+    assert_eq!(place(&view, cx), Place::Folder(r"C:\".into()));
+    assert!(spoken(cx).iter().all(|node| node["label"] != "Home"));
 }
 
 #[gpui::test]

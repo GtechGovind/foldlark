@@ -40,6 +40,7 @@ pub const PREVIEW_OPEN: &str = "preview.open";
 pub const RECYCLE_RESTORE: &str = "recycle.restore";
 pub const SEARCH_RUN: &str = "search.run";
 pub const SELECTION_CHANGE: &str = "selection.change";
+pub const SETTINGS_SAVE: &str = "settings.save";
 pub const STORE_OPEN: &str = "store.open";
 pub const STORE_UPGRADE: &str = "store.upgrade";
 pub const TAB_OPEN: &str = "tab.open";

@@ -8,7 +8,7 @@ use backend_core::{
 use backend_engine::drives::Found;
 use gpui::{Context, Window};
 
-use super::MainWindow;
+use super::{MainWindow, opening};
 use crate::app::Backend;
 
 /// One step in the history of a pane.
@@ -48,6 +48,10 @@ impl MainWindow {
             Step::Back => _ = history.back(),
             Step::Forward => _ = history.forward(),
             Step::Up => _ = history.up(),
+        }
+        // Home may have been switched off since then.
+        if history.current().place == Place::Home {
+            history.replace(opening::home(cx));
         }
         let place = history.current().place.clone();
         if place == before {
@@ -131,12 +135,15 @@ impl MainWindow {
                 let name = folder.file_name().map(|name| name.to_string_lossy().into_owned());
                 (folder.parent().map(|parent| Place::Folder(parent.to_owned())), name, None)
             }
-            (Found::Gone { .. }, Missing::Home) => (Some(Place::Home), None, Some("window.start_folder_missing")),
+            (Found::Gone { .. }, Missing::Home) => match opening::home(cx) {
+                Place::Home => (None, None, Some("window.start_folder_missing")),
+                other => (Some(other), None, Some("window.start_folder_missing.no_home")),
+            },
             (Found::Gone { nearest }, Missing::Nearest) => {
                 (nearest.map(Place::Folder), None, Some("window.folder_missing"))
             }
         };
-        self.change_history(key, |history| history.replace(place.unwrap_or(Place::Home)));
+        self.change_history(key, |history| history.replace(place.unwrap_or_else(|| opening::home(cx))));
         self.show_place(key, window, cx);
         if let (Some(name), Some(view)) = (file, self.panes.get(&key).and_then(|pane| pane.folder.clone())) {
             view.update(cx, |view, cx| view.select_name(name, false, cx));

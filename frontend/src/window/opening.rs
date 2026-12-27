@@ -2,7 +2,7 @@
 
 use backend_core::{
     logs::Job,
-    navigation::{Place, Tabs},
+    navigation::{Place, Side, Tabs},
     settings::{Blur, OpensIn, Settings, StartIn},
 };
 use gpui::{
@@ -28,10 +28,18 @@ pub fn open(place: Place, start: Job, cx: &mut App) {
 
 /// What a new window without a folder shows.
 pub fn start_place(cx: &App) -> Place {
-    let engine = Backend::engine(cx);
-    let downloads = engine.settings.read(|settings| settings.start_in == StartIn::Downloads);
-    let folder = if downloads { engine.shell.downloads() } else { None };
-    folder.map_or(Place::Home, Place::Folder)
+    let downloads = Backend::engine(cx).settings.read(|settings| settings.start_in == StartIn::Downloads);
+    if downloads { without_home(cx) } else { home(cx) }
+}
+
+/// The Home page, or the place that stands in for it when the user has switched it off.
+pub(super) fn home(cx: &App) -> Place {
+    if Backend::engine(cx).settings.read(|settings| settings.show_home) { Place::Home } else { without_home(cx) }
+}
+
+fn without_home(cx: &App) -> Place {
+    // Every user has this folder. Without it Home is all that is left.
+    Backend::engine(cx).shell.downloads().map_or(Place::Home, Place::Folder)
 }
 
 /// Opens a window around `tabs`, with its corner at `at` on the screen.
@@ -118,6 +126,27 @@ pub fn tell(key: &'static str, cx: &mut App) {
     }
 }
 
+impl MainWindow {
+    /// When Home has been switched off, no tab stays there.
+    fn leave_home(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        let place = home(cx);
+        if place == Place::Home {
+            return;
+        }
+        let tabs: Vec<_> = self.tabs.all().iter().map(|tab| tab.id()).collect();
+        for key in tabs.into_iter().flat_map(|id| [(id, Side::Left), (id, Side::Right)]) {
+            let history = self.tabs.get_mut(key.0).and_then(|tab| tab.panes.side_mut(key.1));
+            let Some(history) = history.filter(|history| history.current().place == Place::Home) else { continue };
+            history.replace(place.clone());
+            // A tab that was not opened yet stays closed.
+            if self.panes.contains_key(&key) {
+                self.show_place(key, window, cx);
+            }
+            cx.notify();
+        }
+    }
+}
+
 /// Someone changed a setting, here or in the file.
 pub fn settings_changed(cx: &mut App) {
     let engine = Backend::engine(cx);
@@ -133,6 +162,7 @@ pub fn settings_changed(cx: &mut App) {
                 for folder in this.panes.values().filter_map(|pane| pane.folder.as_ref()) {
                     folder.update(cx, FolderView::settings_changed);
                 }
+                this.leave_home(window, cx);
                 this.details_follow(window, cx);
             });
         });

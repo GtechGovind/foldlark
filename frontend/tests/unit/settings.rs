@@ -190,6 +190,78 @@ fn the_keyboard_reaches_and_changes_controls(cx: &mut TestAppContext) {
     test.until("endings", |saved| saved.show_endings != Settings::default().show_endings);
 }
 
+fn own_keys(saved: &Settings, action: &str) -> Vec<String> {
+    saved.keys.get(action).cloned().unwrap_or_default()
+}
+
+#[gpui::test]
+fn new_keys_are_pressed_and_taken_from_another_action_after_a_warning(cx: &mut TestAppContext) {
+    let mut test = Test::new(cx);
+    // High enough to click everything without scrolling.
+    test.resize((1020., 4000.));
+    test.open("settings.shortcuts");
+    test.click("keys-rename");
+    test.press("ctrl-j");
+    assert!(test.sees("keys-taken").is_none());
+    test.press("enter");
+    test.until("free keys are saved", |saved| own_keys(saved, "rename") == ["ctrl+j"]);
+
+    // Two presses. The first one belongs to the search.
+    test.click("keys-new_file");
+    test.press("ctrl-k");
+    assert!(test.sees("keys-taken").is_some());
+    test.press("tab");
+    assert!(test.sees("settings.keys.take").is_some());
+    test.click("settings.keys.take");
+    test.until("both changed", |saved| {
+        own_keys(saved, "new_file") == ["ctrl+k tab"] && own_keys(saved, "show_commands") == ["ctrl+e", "f3"]
+    });
+    // Every text says so at once.
+    let shown = test.cx.update(|_, cx| crate::ui::keys::text_of(backend_core::actions::ActionId::ShowCommands, cx));
+    assert_eq!(shown.as_deref(), Some("Ctrl E"));
+
+    test.click("keys-rename");
+    test.press("ctrl-q");
+    test.press("escape");
+    assert!(test.sees("new-keys").is_none());
+    assert_eq!(own_keys(&test.saved(), "rename"), ["ctrl+j"], "Escape changes nothing");
+    test.click("keys-rename");
+    test.click("settings.keys.remove");
+    test.until("no keys", |saved| saved.keys.get("rename").is_some_and(Vec::is_empty));
+    test.click("keys-rename");
+    test.click("settings.keys.usual");
+    test.until("the usual ones", |saved| !saved.keys.contains_key("rename"));
+}
+
+#[gpui::test]
+fn the_toolbar_and_home_are_put_in_order(cx: &mut TestAppContext) {
+    let mut test = Test::new(cx);
+    test.resize((1020., 4000.));
+    test.open("settings.files");
+    let press = |test: &mut Test, name: &'static str| {
+        let button = test.cx.update(|window, _| window.debug_a11y_tree_json()).unwrap_or_default();
+        assert!(button.contains(name), "{name}");
+    };
+    test.cx.simulate_accessibility_activation();
+    test.draw();
+    press(&mut test, "Remove Cut");
+    press(&mut test, "Move Copy up");
+    test.cx.update(|_, cx| app::change_settings(|new| new.toolbar = vec!["copy".into(), "of_the_future".into()], cx));
+    test.until("two buttons", |saved| saved.toolbar.len() == 2);
+    assert!(test.sees("tool-copy").is_some() && test.sees("tool-cut").is_none());
+    test.click("settings.toolbar.usual");
+    test.until("the usual ones", |saved| saved.toolbar == Settings::default().toolbar);
+    test.click("settings.toolbar.add");
+    test.cx.simulate_keystrokes("down enter");
+    test.until("one more gap", |saved| saved.toolbar.last().is_some_and(|name| name == "gap"));
+
+    test.open("settings.home");
+    test.click("switch-Recent files");
+    test.until("off", |saved| !saved.home_recent);
+    test.click("switch-Show Home");
+    test.until("no Home", |saved| !saved.show_home);
+}
+
 #[gpui::test]
 fn a_dragged_slider_changes_the_screen_and_is_saved_once_at_the_end(cx: &mut TestAppContext) {
     let mut test = Test::new(cx);

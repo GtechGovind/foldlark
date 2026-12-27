@@ -1,7 +1,9 @@
 //! The Settings page and the list of shortcuts. A change shows at once and is saved behind it.
 
+mod arrange;
 mod controls;
 mod draw;
+mod editor;
 mod explore;
 mod files;
 mod help;
@@ -14,6 +16,7 @@ mod options;
 mod preview;
 mod sample;
 mod search;
+mod shortcuts;
 mod takeover;
 mod windows;
 mod work;
@@ -28,9 +31,11 @@ use gpui_component::{
 };
 
 use self::{
+    editor::Editors,
     index::IndexPage,
     never::NeverList,
     options::{Control, Page, Range},
+    shortcuts::NewKeys,
     takeover::MainApp,
 };
 use crate::{
@@ -41,8 +46,17 @@ use crate::{
 pub use help::show_help;
 
 /// In the order of the list at the left.
-static PAGES: [&Page; 8] =
-    [&look::PAGE, &files::PAGE, &home::PAGE, &search::PAGE, &work::PAGE, &keys::PAGE, &preview::PAGE, &windows::PAGE];
+static PAGES: [&Page; 9] = [
+    &look::PAGE,
+    &files::PAGE,
+    &home::PAGE,
+    &search::PAGE,
+    &work::PAGE,
+    &keys::PAGE,
+    &shortcuts::PAGE,
+    &preview::PAGE,
+    &windows::PAGE,
+];
 
 pub struct SettingsView {
     run: Run,
@@ -60,6 +74,9 @@ pub struct SettingsView {
     index: IndexPage,
     never: NeverList,
     main_app: MainApp,
+    editors: Editors,
+    /// The keys of an action are being changed.
+    new_keys: Option<NewKeys>,
     /// The user pressed "Reset" and is asked once more.
     asks_reset: bool,
     room: draw::Room,
@@ -98,6 +115,8 @@ impl SettingsView {
             index: IndexPage::default(),
             never: NeverList::default(),
             main_app: MainApp::default(),
+            editors: Editors::default(),
+            new_keys: None,
             asks_reset: false,
             room: draw::Room::of(window.viewport_size().width),
             _subscriptions: subscriptions,
@@ -108,6 +127,7 @@ impl SettingsView {
     fn go(&mut self, page: usize, window: &mut Window, cx: &mut Context<Self>) {
         self.page = page;
         self.asks_reset = false;
+        self.new_keys = None;
         if !self.wanted.is_empty() {
             self.wanted.clear();
             self.find.update(cx, |find, cx| find.set_value("", window, cx));
@@ -118,6 +138,7 @@ impl SettingsView {
 
     fn load_parts(&mut self, cx: &mut Context<Self>) {
         match PAGES[self.page].title {
+            "settings.files" => self.find_editors(cx),
             "settings.home" => self.read_never(cx),
             "settings.search" => self.open_index(cx),
             "settings.windows" => self.read_main_app(cx),

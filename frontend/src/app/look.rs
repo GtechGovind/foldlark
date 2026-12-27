@@ -6,7 +6,7 @@ use gpui::App;
 
 use super::Backend;
 use crate::{
-    ui::{motion, theme},
+    ui::{keys, motion, theme},
     window,
 };
 
@@ -14,6 +14,7 @@ use crate::{
 pub fn apply_look(cx: &mut App) {
     let settings = Backend::engine(cx).settings.read(Settings::clone);
     cx.set_reduce_motion(settings.motion == Motion::Off || !instance::has_animations());
+    keys::set(&settings, cx);
     motion::set(&settings, cx);
     theme::apply(&settings, cx);
 }

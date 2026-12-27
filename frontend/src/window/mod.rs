@@ -8,6 +8,7 @@ mod details_panel;
 mod gestures;
 mod going;
 mod head;
+mod keys;
 mod opening;
 mod outside;
 mod pane;
@@ -28,16 +29,16 @@ mod tests_places;
 #[cfg(test)]
 #[path = "../../tests/unit/window/start.rs"]
 mod tests_start;
+mod toolbar;
 mod words;
 
 use std::{collections::HashMap, rc::Rc};
 
 use backend_core::{
-    actions::{ActionId, Focus},
+    actions::ActionId,
     items::ItemPath,
     logs::Job,
     navigation::{Panes, Place, Side, TabId, Tabs},
-    settings::Backspace,
 };
 use backend_engine::operations::Task;
 use gpui::{
@@ -93,6 +94,8 @@ pub struct MainWindow {
     palette: Entity<Palette>,
     transfers: Entity<Transfers>,
     details: details::Details,
+    /// The first press of a shortcut with two.
+    begun: Option<keys::Begun>,
     _remembered: [Subscription; 2],
     _subscriptions: Vec<Subscription>,
 }
@@ -152,6 +155,7 @@ impl MainWindow {
             ],
             transfers,
             details: details::Details::default(),
+            begun: None,
             preview,
             run,
         };
@@ -237,28 +241,6 @@ impl MainWindow {
             });
         }
     }
-
-    /// The file list moves with Page Up and other keys, so the window's own shortcuts come before it.
-    fn on_key_first(&mut self, event: &gpui::KeyDownEvent, window: &mut Window, cx: &mut Context<Self>) {
-        if app::action_for_key(event, Focus::Other).is_some() && self.focus_now(window, cx) == Focus::Files {
-            self.on_key(event, window, cx);
-        }
-    }
-
-    fn on_key(&mut self, event: &gpui::KeyDownEvent, window: &mut Window, cx: &mut Context<Self>) {
-        // A question must be answered first.
-        if gpui_component::WindowExt::has_active_dialog(window, cx) {
-            return;
-        }
-        if let Some(mut action) = app::action_for_key(event, self.focus_now(window, cx)) {
-            cx.stop_propagation();
-            let backspace = event.keystroke.key == "backspace";
-            if backspace && Backend::engine(cx).settings.read(|settings| settings.backspace) == Backspace::Up {
-                action = ActionId::GoUp;
-            }
-            self.run_action(action, window, cx);
-        }
-    }
 }
 
 impl Render for MainWindow {
@@ -302,6 +284,7 @@ impl Render for MainWindow {
             .child(self.preview.clone())
             .child(self.palette.clone())
             .children(self.address.places.as_ref().and_then(|places| places.element()))
+            .children(self.begun_keys(cx))
             .child(menus::layer(window, cx))
     }
 }

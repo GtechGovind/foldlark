@@ -87,7 +87,7 @@ pub fn new_menu() -> Menu {
 pub fn tab_menu(is_pinned: bool, run: Heard<ActionId>) -> Menu {
     let row = |id: ActionId, icon, label| {
         let run = run.clone();
-        Row { shortcut: id.action().shortcut, ..Row::run(icon, label, move |window, cx| run(id, window, cx)) }
+        Row { shortcut: Some(id), ..Row::run(icon, label, move |window, cx| run(id, window, cx)) }
     };
     let (icon, pin) = if is_pinned { ("unpin", "menus.tab.unpin") } else { ("pin", "menus.tab.pin") };
     Menu::new(vec![

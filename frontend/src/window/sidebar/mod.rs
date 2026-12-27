@@ -88,6 +88,11 @@ impl Sidebar {
     }
 }
 
+/// Home can be switched off.
+fn has_home(cx: &App) -> bool {
+    Backend::engine(cx).settings.read(|settings| settings.show_home)
+}
+
 impl MainWindow {
     /// The wide sidebar. `card` lies above Settings, such as the progress of a copy.
     pub(in crate::window) fn sidebar(
@@ -119,7 +124,7 @@ impl MainWindow {
             .flex_col()
             .gap(px(2.))
             .overflow_y_scroll()
-            .child(self.place_row("home", "window.home", Place::Home, cx))
+            .children(has_home(cx).then(|| self.place_row("home", "window.home", Place::Home, cx)))
             .children(
                 self.sidebar
                     .downloads
@@ -144,7 +149,7 @@ impl MainWindow {
                 div().flex_none().flex().gap(px(4.)).child(self.settings_row(cx).flex_1().min_w_0()).child(
                     icon_button("help", "help", t("action.show_help"))
                         .size(px(36.))
-                        .tooltip(with_shortcut(t("action.show_help"), ActionId::ShowHelp))
+                        .tooltip(with_shortcut(t("action.show_help"), ActionId::ShowHelp, cx))
                         .on_click(cx.listener(|this, _, window, cx| this.run_action(ActionId::ShowHelp, window, cx))),
                 ),
             )

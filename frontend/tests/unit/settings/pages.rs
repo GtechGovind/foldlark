@@ -85,7 +85,9 @@ fn every_control_changes_the_field_it_names_and_no_other() {
         fields.extend(names);
     }
     // No other field is without a control. The drives have switches made from what is there, and the window is moved.
-    fields.extend(["index_skips", "window"].map(String::from));
+    // The keys, the buttons, the editor and the parts of Home are lists that their page draws itself.
+    let drawn = ["keys", "toolbar", "editor", "home_order", "home_continue", "home_apps", "home_recent"];
+    fields.extend(["index_skips", "window"].into_iter().chain(drawn).map(String::from));
     let mut every: Vec<_> = serde_json::to_value(&start).unwrap().as_object().unwrap().keys().cloned().collect();
     every.sort();
     fields.sort();
@@ -115,11 +117,14 @@ fn every_text_is_in_the_language_file() {
 #[test]
 fn the_search_finds_settings_by_name_and_by_value() {
     let find = |wanted: &str| all().filter(|row| row.is_about(wanted)).map(|row| row.label).collect::<Vec<_>>();
-    assert_eq!(find("recycle"), ["settings.use_recycle_bin"]);
+    assert_eq!(find("recycle"), ["settings.use_recycle_bin", "settings.keys.files", "settings.keys.window"]);
     assert_eq!(find("two clicks"), ["settings.open_with"]);
     assert_eq!(find("newest"), ["settings.sort"]);
     assert!(find("background").contains(&"settings.keep_running"));
     assert!(find("no such thing").is_empty());
+    assert_eq!(find("recent files"), ["settings.home_parts"]);
+    // Keys are found by the name of their action.
+    assert_eq!(find("invert"), ["settings.keys.files"]);
 }
 
 #[test]

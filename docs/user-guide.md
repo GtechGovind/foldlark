@@ -36,7 +36,8 @@ names go too. Your own files are never touched.
   stays in sight. Click a sheet behind to go there.
 - **Head.** At the top of the open sheet: the name of the folder, how many items it has, and the tools used most.
 - **Details.** A panel beside the files shows a first look at the selected item and facts about it: type, size,
-  date, and for pictures the size in pixels and when they were taken. Alt+P shows or hides it.
+  date, and for pictures the size in pixels and when they were taken. For a folder or several items it adds up the size
+  of everything inside, the room it takes on the drive, and the number of files and folders. Alt+P shows or hides it.
 
 In a window narrower than 900 pixels the sidebar shrinks to icons, only one sheet lies behind, and only the active
 tab is shown. Pins and drives then open as a list beside their icon. In a narrow head, tools move into the menu with
@@ -417,6 +418,11 @@ Animations on, the app follows the animation setting of Windows.
 | Icon size | 64 to 192 px | 96 px |
 | Details panel | On, Off | On |
 | Free space in the sidebar | On, Off | On |
+| Buttons | The buttons above the files. Move them up and down, remove them, and **Add** others or a space. **Usual buttons** brings the first set back. | |
+| Open in editor | The code editors found on this PC | The first one found |
+
+An editor is used by "Open in editor" in the right-click menu and by Ctrl+Shift+O. Without a selection the open folder
+opens in it.
 
 ### Start and Home
 
@@ -425,7 +431,8 @@ Animations on, the app follows the animation setting of Windows.
 | Open with | Home, Downloads | Home |
 | Start with Windows | On, Off | Off |
 | Keep ready in the background | On, Off | On |
-| Continue, Apps, Recent files | On, Off for each part of Home | On |
+| Show Home | On, Off. When off, Downloads takes its place. | On |
+| Continue, Apps, Recent files | On, Off for each part of Home. The arrows change their order. | On |
 | Files shown | 4 to 20 | 8 |
 | New tab opens | Home, The same folder | Home |
 | From other apps | New tab, New window | New tab |
@@ -461,6 +468,15 @@ most room, the largest files and the newest.
 
 The page also lists the most important shortcuts.
 
+### Shortcuts
+
+Every action has a row with its keys. Click the keys and press the new ones: one press such as Ctrl+J, or two after
+each other such as Ctrl+K Ctrl+S. When the keys belong to another action already, its name shows, and **Use here** takes
+them over. **No keys** leaves an action without a shortcut, **Usual keys** brings back what it had at first, and Esc
+changes nothing. Menus, buttons and the search box show the new keys at once.
+
+In a text box, letters and the keys for editing text always write and edit.
+
 ### Preview
 
 | Setting | Choices | Default |
@@ -495,8 +511,8 @@ good settings stay in use and a message says so.
 
 ## Shortcuts
 
-F1 shows the most important shortcuts. Every action shows its shortcut in the search box (Ctrl+K). Shortcuts cannot
-be changed in this version.
+F1 shows the most important shortcuts. Every action shows its shortcut in the search box (Ctrl+K). The tables
+below show the usual keys. All of them can be changed in Settings, page "Shortcuts".
 
 ### Window
 
@@ -544,6 +560,7 @@ These work while the file list has the keyboard.
 | Ctrl+Shift+N | New folder |
 | Alt+Enter | Properties |
 | Shift+F4 | Open terminal here |
+| Ctrl+Shift+O | Open in editor |
 | Shift+F5, Shift+F6 | Copy, move to the other side |
 | Ctrl+A | Select all |
 | Ctrl+Shift+A | Invert selection |

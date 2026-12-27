@@ -38,17 +38,10 @@ pub const PAGE: Page = Page {
                 title: "settings.home_place",
                 rows: &[
                     Setting {
-                        label: "settings.home_continue",
-                        control: Switch(|now| now.home_continue, |new, is_on| new.home_continue = is_on),
+                        label: "settings.show_home",
+                        control: Switch(|now| now.show_home, |new, is_on| new.show_home = is_on),
                     },
-                    Setting {
-                        label: "settings.home_apps",
-                        control: Switch(|now| now.home_apps, |new, is_on| new.home_apps = is_on),
-                    },
-                    Setting {
-                        label: "settings.home_recent",
-                        control: Switch(|now| now.home_recent, |new, is_on| new.home_recent = is_on),
-                    },
+                    Setting { label: "settings.home_parts", control: Part(Part::HomeParts) },
                     Setting {
                         label: "settings.recent_files",
                         control: Slider(Range {

@@ -80,13 +80,31 @@ fn choices_are_plain_words_in_the_file() {
 fn a_broken_file_is_kept_as_a_copy_and_reported() {
     let folder = TempFolder::new();
     let path = folder.0.join("settings.json");
-    for broken in ["{ \"theme\": ", "", "{ \"theme\": \"no such theme\" }"] {
+    for broken in ["{ \"theme\": ", "", "[1, 2]"] {
         fs::write(&path, broken).unwrap();
         let (file, problem) = SettingsFile::open(&path);
         assert_eq!((file.settings(), problem), (&Settings::default(), Some(SettingsError::Broken)));
     }
     assert_eq!(names(&folder), ["settings.json.broken-1", "settings.json.broken-2", "settings.json.broken-3"]);
     assert_eq!(fs::read_to_string(folder.0.join("settings.json.broken-1")).unwrap(), "{ \"theme\": ");
+}
+
+#[test]
+fn one_wrong_value_does_not_cost_the_others() {
+    let folder = TempFolder::new();
+    let path = folder.0.join("settings.json");
+    let text = r#"{ "accent": "pink", "corners": -4, "text_size": 17, "toolbar": [1], "theme": "dark", "new": 1,
+        "keys": { "pin": "ctrl+q" }, "window": {}, "recent_files": 70000, "home_order": ["recent"], "blur": null }"#;
+    fs::write(&path, text).unwrap();
+    let (mut file, problem) = SettingsFile::open(&path);
+    assert_eq!(problem, Some(SettingsError::PartlyBroken));
+    let mut expected =
+        Settings { theme: Theme::Dark, text_size: 17, home_order: vec!["recent".into()], ..Settings::default() };
+    expected.other.insert("new".into(), 1.into());
+    assert_eq!(file.settings(), &expected);
+    assert_eq!(fs::read_to_string(folder.0.join("settings.json.broken-1")).unwrap(), text, "nothing is lost");
+    file.change(|_| {}).unwrap();
+    assert_eq!(SettingsFile::open(&path).1, None);
 }
 
 #[test]

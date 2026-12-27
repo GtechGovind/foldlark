@@ -29,9 +29,11 @@ const fn ctrl_shift(key: &'static str) -> Option<Shortcut<'static>> {
     Some(Shortcut { ctrl: true, alt: false, shift: true, key })
 }
 
-/// Second shortcuts, for people who come from other programs. Off while typing text.
+/// Goes back or up, as the user set.
+pub(super) const BACKSPACE: Shortcut<'static> = Shortcut { ctrl: false, alt: false, shift: false, key: "backspace" };
+
+/// Second shortcuts, for people who come from other programs.
 pub(super) const ALSO: &[(Option<Shortcut<'static>>, ActionId)] = &[
-    (key("backspace"), ActionId::GoBack),
     (ctrl("l"), ActionId::EditAddress),
     (key("f4"), ActionId::EditAddress),
     (ctrl("e"), ActionId::ShowCommands),
@@ -112,6 +114,7 @@ actions! {
     Open              "action.open"                Files key("enter"), [Selection];
     OpenInNewTab      "action.open_in_new_tab"     Files ctrl("enter"), [Selection];
     OpenWith          "action.open_with"           Files None, [Selection, Folder];
+    OpenInEditor      "action.open_in_editor"      Files ctrl_shift("o"), [Folder];
     OpenTerminal      "action.open_terminal"       Files shift("f4"), [Folder];
     OpenTerminalAsAdmin "action.open_terminal_as_admin" Files None, [Folder];
     ShowInExplorer    "action.show_in_explorer"    Files None, [Folder];

@@ -1,7 +1,7 @@
 //! The menus for files, folders, the empty part of a folder, the Recycle Bin and Home.
 
 use backend_core::{
-    actions::{ActionId, Shortcut, Situation},
+    actions::{ActionId, Situation},
     items::ItemPath,
     navigation::Place,
 };
@@ -14,7 +14,7 @@ use super::{
     rows::{Choice, Menu, Row},
     work::copy_paths,
 };
-use crate::app::Command;
+use crate::{app::Command, files::words::Kind as FileKind};
 
 /// More would only be hard to choose from. Windows' own chooser has the rest.
 const MOST_APPS: usize = 6;
@@ -63,7 +63,7 @@ fn empty_space(folder: &ItemPath, now: &Situation, shown: Shown) -> Menu {
             Row::action(ActionId::ShowHidden, "eye", "menus.show_hidden", now).checked(shown.hidden),
             Row::action(ActionId::Refresh, "refresh", "menus.refresh", now),
         ],
-        terminals(folder, ActionId::OpenTerminal.action().shortcut),
+        [vec![editor(now)], terminals(folder, Some(ActionId::OpenTerminal))].concat(),
         vec![copy_folder_path(folder), show_in_explorer(folder), properties(folder)],
     ])
 }
@@ -89,8 +89,15 @@ fn in_folder(folder: &ItemPath, items: &[ItemPath], now: &Situation, kind: Optio
     // In a selected folder, otherwise in the open one like the shortcut.
     let terminal = match items {
         [inner] if is_folder(items, kind) => terminals(inner, None),
-        _ => terminals(folder, ActionId::OpenTerminal.action().shortcut),
+        _ => terminals(folder, Some(ActionId::OpenTerminal)),
     };
+    // An editor shows only signs for a picture or a program.
+    let is_text = |item: &ItemPath| {
+        let ending = item.extension().unwrap_or_default().to_string_lossy();
+        matches!(FileKind::of_ending(&ending), FileKind::Text | FileKind::Code | FileKind::Other)
+    };
+    let can_edit = is_folder(items, kind) || items.iter().all(is_text);
+    let terminal = [if can_edit { vec![editor(now)] } else { Vec::new() }, terminal].concat();
     let tiles = vec![
         Row::action(ActionId::Cut, "cut", "menus.cut", now),
         Row::action(ActionId::Copy, "copy", "menus.copy", now),
@@ -103,7 +110,7 @@ fn in_folder(folder: &ItemPath, items: &[ItemPath], now: &Situation, kind: Optio
 /// These items are not the selection of a folder, so each command names them.
 fn on_home(first: &ItemPath, items: &[ItemPath], kind: Option<&Kind>) -> Menu {
     let open = Row {
-        shortcut: ActionId::Open.action().shortcut,
+        shortcut: Some(ActionId::Open),
         ..Row::ask(open_icon(items, kind), "menus.open", Command::Open(items.to_vec()))
     };
     let mut open = opening(items, kind, open, || {
@@ -155,12 +162,16 @@ fn opening(items: &[ItemPath], kind: Option<&Kind>, open: Row, new_tab: impl Fn(
     rows
 }
 
-pub fn terminals(folder: &ItemPath, shortcut: Option<Shortcut<'static>>) -> Vec<Row> {
+pub fn terminals(folder: &ItemPath, shortcut: Option<ActionId>) -> Vec<Row> {
     let open = |as_admin| Command::OpenTerminal { folder: folder.clone(), as_admin };
     vec![
         Row { shortcut, ..Row::ask("terminal", "menus.open_terminal", open(false)) },
         Row::ask("shield", "menus.open_terminal_as_admin", open(true)),
     ]
+}
+
+fn editor(now: &Situation) -> Row {
+    Row::action(ActionId::OpenInEditor, "code", "menus.open_in_editor", now)
 }
 
 /// What Windows itself offers for one item.
@@ -207,7 +218,7 @@ fn copy_folder_path(folder: &ItemPath) -> Row {
 
 pub fn properties(item: &ItemPath) -> Row {
     Row {
-        shortcut: ActionId::ShowProperties.action().shortcut,
+        shortcut: Some(ActionId::ShowProperties),
         ..Row::new("info", "menus.properties", Choice::Verb(item.clone(), Verb::Properties))
     }
 }

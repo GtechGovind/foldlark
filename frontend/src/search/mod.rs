@@ -13,6 +13,8 @@ mod tests;
 mod view;
 mod words;
 
+pub use details::sign_of;
+
 use std::{collections::HashMap, rc::Rc, sync::Arc, time::SystemTime};
 
 use backend_core::{
