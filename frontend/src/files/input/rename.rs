@@ -9,7 +9,8 @@ use backend_core::{
 };
 use gpui::{
     AnyElement, AppContext, Context, Entity, Focusable, InteractiveElement, IntoElement, ParentElement, Role,
-    StatefulInteractiveElement, Styled, Subscription, Window, anchored, deferred, div, point, px,
+    StatefulInteractiveElement, Styled, Subscription, Window, anchored, deferred, div, point, prelude::FluentBuilder,
+    px,
 };
 use gpui_component::input::{Input, InputEvent, InputState};
 
@@ -18,7 +19,7 @@ use crate::{
     app::{Command, FileWork},
     ui::{
         text::{t, t_with},
-        theme::colors,
+        theme::{colors, shadow},
     },
 };
 
@@ -161,6 +162,10 @@ impl FolderView {
         }
     }
 
+    pub(in crate::files) fn is_renamed(&self, item: usize) -> bool {
+        self.renaming.as_ref().is_some_and(|renaming| renaming.item == item)
+    }
+
     /// The text box for `item`, if that is the one being renamed.
     pub(in crate::files) fn rename_box(&self, item: usize, cx: &Context<Self>) -> Option<AnyElement> {
         let renaming = self.renaming.as_ref().filter(|renaming| renaming.item == item)?;
@@ -173,11 +178,11 @@ impl FolderView {
                 .max_w(px(360.))
                 .px(px(10.))
                 .py(px(6.))
-                .rounded(px(7.))
-                .border_1()
-                .border_color(if problem.is_final { colors.danger } else { colors.line })
-                .bg(colors.raised)
+                .rounded(px(10.))
+                .bg(colors.panel)
+                .shadow(shadow(true, cx))
                 .text_size(px(12.5))
+                .when(problem.is_final, |text| text.text_color(colors.danger))
                 .child(problem.text.clone());
             // Drawn above the rows below it.
             deferred(anchored().offset(point(px(0.), px(4.))).snap_to_window().child(text))
@@ -190,7 +195,14 @@ impl FolderView {
             .flex_col()
             // Clicks in the box choose letters, not rows.
             .on_any_mouse_down(|_, _, cx| cx.stop_propagation())
-            .child(Input::new(&renaming.input).aria_label(t("files.rename")).h(px(28.)).px(px(6.)))
+            .child(
+                Input::new(&renaming.input)
+                    .aria_label(t("files.rename"))
+                    .appearance(false)
+                    .h(px(28.))
+                    .px_0()
+                    .text_size(px(if self.icons.is_some() { self.tile_text() } else { self.text + 0.5 })),
+            )
             .children(problem);
         Some(boxed.into_any_element())
     }

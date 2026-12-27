@@ -3,11 +3,16 @@
 //! The engine sends finished rows, and the view keeps the last ones. What the user does is
 //! spread over `input`, and `draw` puts it on screen.
 
+mod cut;
 mod draw;
+mod facts;
 mod filter;
 mod input;
 mod lines;
 mod rows;
+mod scroll;
+mod settings;
+mod sizes;
 #[cfg(test)]
 #[path = "../../tests/unit/files.rs"]
 mod tests;
@@ -18,8 +23,14 @@ mod tests_change;
 #[path = "../../tests/unit/files/groups.rs"]
 mod tests_groups;
 #[cfg(test)]
+#[path = "../../tests/unit/files/loading.rs"]
+mod tests_loading;
+#[cfg(test)]
 #[path = "../../tests/unit/files/select.rs"]
 mod tests_select;
+#[cfg(test)]
+#[path = "../../tests/unit/files/settings.rs"]
+mod tests_settings;
 #[cfg(test)]
 #[path = "../../tests/unit/files/show.rs"]
 mod tests_show;
@@ -28,26 +39,28 @@ mod tests_show;
 mod tests_work;
 pub mod words;
 
+pub use cut::set_cut;
+pub use facts::{FolderFacts, ShownAs};
+
 use backend_core::{
-    items::{Item, ItemKind, ItemPath, Jump, SavedSelection, Selection, SortOrder},
+    items::{ItemKind, ItemPath, Jump, SavedSelection, Selection},
     navigation::{Place, Visit},
+    settings::Settings,
 };
 use backend_engine::files::{Look, OpenFolder, Rows};
 use gpui::{
     AnyWindowHandle, App, Context, FocusHandle, Focusable, InteractiveElement, IntoElement, ParentElement, Render,
-    ScrollStrategy, Styled, Subscription, Task, UniformListScrollHandle, Window, div, point, px,
+    Styled, Subscription, Task, UniformListScrollHandle, Window, div, px, relative,
 };
 
 use crate::{
     app::{Backend, Command, Run},
     files::{
         draw::header::Columns, draw::pictures::Pictures, draw::states::State, filter::FilterBar, input::mouse::Pointer,
-        input::rename::Renaming,
+        input::rename::Renaming, settings::Chosen, sizes::TEXT_LINE,
     },
+    ui::theme::sizes,
 };
-
-/// The smallest, usual and largest icons, in pixels.
-const ICONS: [f32; 3] = [48., 96., 256.];
 
 /// One pane that shows a folder or the Recycle Bin.
 pub struct FolderView {
@@ -60,6 +73,14 @@ pub struct FolderView {
     /// Reads the folder's events. Dropping it cancels the work.
     reader: Task<()>,
     state: State,
+    /// Counts the seconds while the folder is being read, and ends with it.
+    waiter: Task<()>,
+    /// The user chose to go on waiting for a slow place.
+    is_patient: bool,
+    /// The rows took the place of placeholders, so they come up a little.
+    rises: bool,
+    /// How many folders this pane has opened. Each one may come up once.
+    loads: usize,
     /// Later changes will not appear by themselves.
     not_watched: bool,
     rows: Rows,
@@ -69,6 +90,10 @@ pub struct FolderView {
 
     selection: Selection,
     selected_size: u64,
+    /// Bytes of everything in the Recycle Bin. Zero in a folder, where nothing shows it.
+    bin_size: u64,
+    /// Whether an item that is shown has the keyboard.
+    has_focused_row: bool,
     jump: Jump,
     /// The scroll and selection to put back once the rows are here.
     restore: Option<(f32, SavedSelection)>,
@@ -81,7 +106,14 @@ pub struct FolderView {
     /// The size of the icons, or `None` for rows.
     icons: Option<f32>,
     last_icons: f32,
-    endings: bool,
+    /// How high a row and how large its text is.
+    row: f32,
+    text: f32,
+    chosen: Chosen,
+    /// One of two folders side by side. It leaves out the column names and the type.
+    is_split: bool,
+    /// Saves the size of the icons when zooming has come to rest.
+    saver: Option<Task<()>>,
     columns: Columns,
     clock_offset: i64,
 
@@ -95,9 +127,8 @@ pub struct FolderView {
 impl FolderView {
     pub fn new(place: Place, run: Run, window: &mut Window, cx: &mut Context<Self>) -> Self {
         let engine = Backend::engine(cx);
-        let mut look = Look::default();
-        (look.show.hidden, look.is_grouped) =
-            engine.settings.read(|settings| (settings.show_hidden, settings.group_by_date));
+        let settings = engine.settings.read(Settings::clone);
+        let (sizes, icons) = (sizes(cx), settings::icons_of(&settings));
         let mut view = Self {
             place,
             run,
@@ -105,22 +136,32 @@ impl FolderView {
             window: window.window_handle(),
             folder: None,
             reader: Task::ready(()),
-            state: State::Loading { is_slow: false },
+            state: State::Loading { waited: None },
+            waiter: Task::ready(()),
+            is_patient: false,
+            rises: false,
+            loads: 0,
             not_watched: false,
             rows: Rows::default(),
-            look,
+            look: settings::look_of(&settings),
             look_changed: false,
             selection: Selection::default(),
             selected_size: 0,
+            bin_size: 0,
+            has_focused_row: false,
             jump: Jump::default(),
             restore: None,
             awaited: None,
             scroll: UniformListScrollHandle::new(),
             // A guess until the first frame.
             width: 800.,
-            icons: None,
-            last_icons: ICONS[1],
-            endings: true,
+            icons: settings.open_as_icons.then_some(icons),
+            last_icons: icons,
+            row: sizes.row,
+            text: sizes.text,
+            chosen: Chosen::read(&settings),
+            is_split: false,
+            saver: None,
             columns: Columns::default(),
             clock_offset: engine.files.clock_offset(),
             pictures: Pictures::default(),
@@ -154,11 +195,6 @@ impl FolderView {
         (self.scrolled(), self.selection.save(&self.rows.items))
     }
 
-    /// Full paths of the selected items, in the order shown.
-    pub fn selected(&self) -> Vec<ItemPath> {
-        self.selection.selected(&self.rows.visible).filter_map(|item| self.path(item)).collect()
-    }
-
     /// Selects this item by its name when it appears, and scrolls to it. With `rename`, starts renaming it.
     pub fn select_name(&mut self, name: String, rename: bool, cx: &mut Context<Self>) {
         self.restore = None;
@@ -170,27 +206,11 @@ impl FolderView {
         });
     }
 
-    /// What the buttons above the files show as chosen.
-    pub fn view(&self) -> ShownAs {
-        ShownAs { icons: self.icons.is_some(), order: self.look.order, is_grouped: self.look.is_grouped }
-    }
-
-    /// The one selected item, for the panel beside the files.
-    pub fn only_selected(&self) -> Option<(ItemPath, Item)> {
-        let mut selected = self.selection.selected(&self.rows.visible);
-        let item = selected.next().filter(|_| self.selection.count() == 1)?;
-        Some((self.path(item)?, self.rows.items[item].clone()))
-    }
-
-    /// What the status bar and the menus need to know.
-    pub fn facts(&self) -> FolderFacts {
-        FolderFacts {
-            shown: self.rows.visible.len(),
-            filtered_out: self.rows.filtered_out,
-            selected: self.selection.count(),
-            selected_size: self.selected_size,
-            is_filtered: self.rows.filtered_out > 0,
-            is_loading: matches!(self.state, State::Loading { .. }),
+    /// Tells the view whether another folder is shown beside it.
+    pub fn set_split(&mut self, is_split: bool, cx: &mut Context<Self>) {
+        if self.is_split != is_split {
+            self.keep_first_row(|this| this.is_split = is_split);
+            cx.notify();
         }
     }
 
@@ -203,14 +223,23 @@ impl FolderView {
     fn selection_changed(&mut self, cx: &mut Context<Self>) {
         let items = self.selection.selected(&self.rows.visible).map(|item| &self.rows.items[item]);
         self.selected_size = items.map(|item| item.size).sum();
+        self.has_focused_row = self.selection.focused_row(&self.rows.visible).is_some();
         cx.notify();
     }
 
     /// Asks the engine for rows in the current look.
     fn look_again(&mut self, cx: &mut Context<Self>) {
         self.look_changed = true;
+        self.rises = false;
         if let Some(folder) = &self.folder {
             folder.look(self.look.clone());
+        } else if self.not_watched && self.state == State::Ready {
+            // Reading was stopped halfway, and only the engine can bring the rows in another order.
+            let (this, window) = (cx.weak_entity(), self.window);
+            cx.defer(move |cx| {
+                // The window or the pane may be closing.
+                let _ = window.update(cx, |_, window, cx| this.update(cx, |this, cx| this.load(window, cx)));
+            });
         }
         cx.notify();
     }
@@ -237,26 +266,6 @@ impl FolderView {
     fn row_of(&self, item: usize) -> Option<usize> {
         self.rows.visible.iter().position(|&other| other == item)
     }
-
-    fn scrolled(&self) -> f32 {
-        f32::from(-self.scroll.0.borrow().base_handle.offset().y).max(0.)
-    }
-
-    fn scroll_to(&self, down: f32) {
-        self.scroll.0.borrow().base_handle.set_offset(point(px(0.), px(-down.max(0.))));
-    }
-
-    fn reveal(&self, row: usize) {
-        // With the first row, the title above it comes into view too.
-        let line = if row == 0 { 0 } else { self.line_of(row) };
-        self.scroll.scroll_to_item(line, ScrollStrategy::Nearest);
-    }
-
-    fn reveal_focused(&self) {
-        if let Some(row) = self.selection.focused_row(&self.rows.visible) {
-            self.reveal(row);
-        }
-    }
 }
 
 impl Focusable for FolderView {
@@ -266,39 +275,22 @@ impl Focusable for FolderView {
 }
 
 impl Render for FolderView {
-    fn render(&mut self, _window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+    fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         div()
             .size_full()
             .relative()
             .flex()
             .flex_col()
-            .text_size(px(13.5))
+            .text_size(px(self.text))
+            .line_height(relative(TEXT_LINE))
             .children(self.filter.as_ref().map(|bar| self.filter_bar(bar, cx)))
-            .children(self.icons.is_none().then(|| self.header(cx)))
-            .child(self.list(cx))
-            .children(self.not_watched.then(|| draw::states::note(crate::ui::text::t("files.not_watched"), cx)))
+            .children(self.has_header().then(|| self.header(cx)))
+            .child(self.list(window, cx))
+            .children(self.slow_note(cx))
+            .children(self.not_watched.then(|| self.note("files.not_watched", cx)))
+            .children(self.moving_line(cx))
             .children(self.drop_label(cx))
             .children(self.drop_menu())
             .on_key_down(cx.listener(Self::key_down))
     }
-}
-
-/// How the folder is drawn.
-#[derive(Clone, Copy, Debug)]
-pub struct ShownAs {
-    pub icons: bool,
-    pub order: SortOrder,
-    pub is_grouped: bool,
-}
-
-#[derive(Clone, Copy, Debug, Default)]
-pub struct FolderFacts {
-    pub shown: usize,
-    pub filtered_out: usize,
-    pub selected: usize,
-    /// Bytes of the selected files. Folders are not counted.
-    pub selected_size: u64,
-    /// The active filter hides something.
-    pub is_filtered: bool,
-    pub is_loading: bool,
 }

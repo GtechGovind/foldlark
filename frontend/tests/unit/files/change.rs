@@ -6,7 +6,7 @@ use backend_core::actions::ActionId;
 use backend_engine::files::{FolderEvent, InBin};
 use gpui::{
     AppContext, ExternalPaths, FileDropEvent, Modifiers, MouseButton, MouseDownEvent, ScrollDelta, ScrollEvent,
-    TestAppContext, size,
+    TestAppContext, point, size,
 };
 
 use super::tests::{Test, item, many, named, rows};

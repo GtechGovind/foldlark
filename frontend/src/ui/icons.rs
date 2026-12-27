@@ -4,7 +4,8 @@ use std::{borrow::Cow, sync::Arc};
 
 use backend_engine::search::Pixels as AppPixels;
 use gpui::{
-    App, AssetSource, Image, IntoElement, ParentElement, Pixels, Result, Rgba, SharedString, Styled, Svg, div, svg,
+    App, AssetSource, Div, FontWeight, Image, IntoElement, ParentElement, Pixels, Result, Rgba, SharedString, Styled,
+    Svg, div, relative, svg,
 };
 
 use super::theme::colors;
@@ -34,10 +35,43 @@ pub fn folder(size: Pixels, cx: &App) -> impl IntoElement {
     layers([("folder-back", colors.folder_back), ("folder-front", colors.folder_front)], size)
 }
 
+/// A folder with a zipper.
+pub fn archive(size: Pixels, cx: &App) -> impl IntoElement {
+    let colors = colors(cx);
+    let zipper = ("folder-zipper", colors.archive);
+    layers([("folder-back", colors.folder_back), ("folder-front", colors.folder_front), zipper], size)
+}
+
 /// A sheet with a badge in the colour of its kind, such as `colors(cx).image`.
 pub fn file(kind: Rgba, size: Pixels, cx: &App) -> impl IntoElement {
+    file_with("", kind, size, cx)
+}
+
+/// Like [`file`], with up to three letters on the badge that say the kind, such as "PDF".
+pub fn file_with(letters: &'static str, kind: Rgba, size: Pixels, cx: &App) -> impl IntoElement {
     let colors = colors(cx);
-    layers([("file-page", colors.page), ("file-edge", colors.page_edge), ("file-badge", kind)], size)
+    // Parts of a drawing that is 30 wide.
+    let part = |of: f32| size * (of / 30.);
+    let (width, text) = if letters.len() > 1 { (19., 7.5) } else { (12., 9.5) };
+    let badge = div()
+        .absolute()
+        .left(part(1.5))
+        .top(part(14.))
+        .w(part(width))
+        .h(part(10.5))
+        // Capital letters stand a little low in their line.
+        .pb(part(1.2))
+        .rounded(part(2.))
+        .bg(kind)
+        .flex()
+        .items_center()
+        .justify_center()
+        .text_size(part(text))
+        .line_height(relative(1.))
+        .font_weight(FontWeight(750.))
+        .text_color(colors.page)
+        .child(letters);
+    layers([("file-page", colors.page), ("file-edge", colors.page_edge)], size).child(badge)
 }
 
 /// The real icon of an app.
@@ -49,7 +83,7 @@ pub fn app(icon: AppPixels) -> Arc<Image> {
     Arc::new(Image::from_bytes(gpui::ImageFormat::Pnm, [header.as_bytes(), &icon.rgba].concat()))
 }
 
-fn layers<const N: usize>(layers: [(&'static str, Rgba); N], size: Pixels) -> impl IntoElement {
+fn layers<const N: usize>(layers: [(&'static str, Rgba); N], size: Pixels) -> Div {
     div()
         .relative()
         .flex_none()
@@ -69,9 +103,8 @@ fn find(name: &str) -> Option<String> {
     })
 }
 
-/// Layers of the folder and the sheet.
-const FILLED: [(&str, &str); 5] = [
-    ("file-badge", r#"<rect x="1.500" y="14" width="13" height="10.500" rx="2"/>"#),
+/// Layers of the folder and the sheet, and the sign on a video.
+const FILLED: [(&str, &str); 6] = [
     (
         "file-edge",
         r#"<path d="M7 2.500h11.500L25 9v16.500a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2v-21a2 2 0 0 1 2-2zM18.500 2.500V9H25" fill="none" stroke="black" stroke-width="1.200"/>"#,
@@ -82,12 +115,14 @@ const FILLED: [(&str, &str); 5] = [
         r#"<path d="M3 8a2.500 2.500 0 0 1 2.500-2.500h6l3 3h10A2.500 2.500 0 0 1 27 11v11.500a2.500 2.500 0 0 1-2.500 2.500h-19A2.500 2.500 0 0 1 3 22.500z"/>"#,
     ),
     ("folder-front", r#"<path d="M3 12.500h24v10a2.500 2.500 0 0 1-2.500 2.500h-19A2.500 2.500 0 0 1 3 22.500z"/>"#),
+    ("folder-zipper", r#"<path d="M20 9.500v13" fill="none" stroke="black" stroke-width="2" stroke-dasharray="2 2"/>"#),
+    ("play-mark", r#"<path d="M12 8.750v12.500l10-6.250z"/>"#),
 ];
 
 /// The line icons are from Lucide 1.x, under the ISC licence: see `assets/icons/README.md`.
 /// The component library asks for `check`, `loader-circle` and the arrows by these names.
 #[rustfmt::skip]
-const LINES: [(&str, &str); 72] = [
+const LINES: [(&str, &str); 76] = [
     ("back", r#"<path d="m12 19-7-7 7-7"/><path d="M19 12H5"/>"#),
     ("calendar", r#"<path d="M8 2v3"/><path d="M16 2v3"/><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M3 9h18"/><path d="M8 13h.01"/><path d="M12 13h.01"/><path d="M16 13h.01"/><path d="M8 17h.01"/><path d="M12 17h.01"/><path d="M16 17h.01"/>"#),
     ("check", r#"<path d="M20 6 9 17l-5-5"/>"#),
@@ -108,6 +143,8 @@ const LINES: [(&str, &str); 72] = [
     ("eye", r#"<path d="M2.062 12.348a1 1 0 0 1 0-.696 10.75 10.75 0 0 1 19.876 0 1 1 0 0 1 0 .696 10.75 10.75 0 0 1-19.876 0"/><circle cx="12" cy="12" r="3"/>"#),
     ("file", r#"<path d="M6 22a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h8a2.4 2.4 0 0 1 1.704.706l3.588 3.588A2.4 2.4 0 0 1 20 8v12a2 2 0 0 1-2 2z"/><path d="M14 2v5a1 1 0 0 0 1 1h5"/><path d="M10 9H8"/><path d="M16 13H8"/><path d="M16 17H8"/>"#),
     ("file-plus", r#"<path d="M6 22a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h8a2.4 2.4 0 0 1 1.704.706l3.588 3.588A2.4 2.4 0 0 1 20 8v12a2 2 0 0 1-2 2z"/><path d="M14 2v5a1 1 0 0 0 1 1h5"/><path d="M9 15h6"/><path d="M12 18v-6"/>"#),
+    ("filter", r#"<path d="M10 20a1 1 0 0 0 .553.895l2 1A1 1 0 0 0 14 21v-7a2 2 0 0 1 .517-1.341L21.74 4.67A1 1 0 0 0 21 3H3a1 1 0 0 0-.742 1.67l7.225 7.989A2 2 0 0 1 10 14z"/>"#),
+    ("filter-off", r#"<path d="M12.531 3H3a1 1 0 0 0-.742 1.67l7.225 7.989A2 2 0 0 1 10 14v6a1 1 0 0 0 .553.895l2 1A1 1 0 0 0 14 21v-7a2 2 0 0 1 .517-1.341l.427-.473"/><path d="m16.5 3.5 5 5"/><path d="m21.5 3.5-5 5"/>"#),
     ("folder", r#"<path d="m6 14 1.5-2.9A2 2 0 0 1 9.24 10H20a2 2 0 0 1 1.94 2.5l-1.54 6a2 2 0 0 1-1.95 1.5H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h3.9a2 2 0 0 1 1.69.9l.81 1.2a2 2 0 0 0 1.67.9H18a2 2 0 0 1 2 2v2"/>"#),
     ("folder-plus", r#"<path d="M12 10v6"/><path d="M9 13h6"/><path d="M20 20a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.9a2 2 0 0 1-1.69-.9L9.6 3.9A2 2 0 0 0 7.93 3H4a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2Z"/>"#),
     ("forward", r#"<path d="M5 12h14"/><path d="m12 5 7 7-7 7"/>"#),
@@ -119,6 +156,7 @@ const LINES: [(&str, &str); 72] = [
     ("image", r#"<rect width="18" height="18" x="3" y="3" rx="2" ry="2"/><circle cx="9" cy="9" r="2"/><path d="m21 15-3.086-3.086a2 2 0 0 0-2.828 0L6 21"/>"#),
     ("info", r#"<circle cx="12" cy="12" r="10"/><path d="M12 16v-4"/><path d="M12 8h.01"/>"#),
     ("link", r#"<path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/>"#),
+    ("link-off", r#"<path d="M9 17H7A5 5 0 0 1 7 7"/><path d="M15 7h2a5 5 0 0 1 4 8"/><line x1="8" x2="12" y1="12" y2="12"/><line x1="2" x2="22" y1="2" y2="22"/>"#),
     ("list", r#"<path d="M3 5h.01"/><path d="M3 12h.01"/><path d="M3 19h.01"/><path d="M8 5h13"/><path d="M8 12h13"/><path d="M8 19h13"/>"#),
     ("loader-circle", r#"<path d="M21 12a9 9 0 1 1-6.219-8.56"/>"#),
     ("lock", r#"<rect width="18" height="11" x="3" y="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/>"#),
@@ -153,6 +191,7 @@ const LINES: [(&str, &str); 72] = [
     ("trash", r#"<path d="M10 11v6"/><path d="M14 11v6"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6"/><path d="M3 6h18"/><path d="M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/>"#),
     ("undo", r#"<path d="M9 14 4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 0 1 5.5 5.5a5.5 5.5 0 0 1-5.5 5.5H11"/>"#),
     ("unpin", r#"<path d="M12 17v5"/><path d="M15 9.34V7a1 1 0 0 1 1-1 2 2 0 0 0 0-4H7.89"/><path d="m2 2 20 20"/><path d="M9 9v1.76a2 2 0 0 1-1.11 1.79l-1.78.9A2 2 0 0 0 5 15.24V16a1 1 0 0 0 1 1h11"/>"#),
+    ("unplugged", r#"<path d="m19 5 3-3"/><path d="m2 22 3-3"/><path d="M6.3 20.3a2.4 2.4 0 0 0 3.4 0L12 18l-6-6-2.3 2.3a2.4 2.4 0 0 0 0 3.4Z"/><path d="M7.5 13.5 10 11"/><path d="M10.5 16.5 13 14"/><path d="m12 6 6 6 2.3-2.3a2.4 2.4 0 0 0 0-3.4l-2.6-2.6a2.4 2.4 0 0 0-3.4 0Z"/>"#),
     ("up", r#"<path d="m5 12 7-7 7 7"/><path d="M12 19V5"/>"#),
     ("usb", r#"<circle cx="10" cy="7" r="1"/><circle cx="4" cy="20" r="1"/><path d="M4.7 19.3 19 5"/><path d="m21 3-3 1 2 2Z"/><path d="M9.26 7.68 5 12l2 5"/><path d="m10 14 5 2 3.5-3.5"/><path d="m18 12 1-1 1 1-1 1Z"/>"#),
     ("warning", r#"<path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3"/><path d="M12 9v4"/><path d="M12 17h.01"/>"#),

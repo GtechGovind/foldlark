@@ -99,7 +99,7 @@ fn the_recycle_bin_and_home_have_no_rows_that_make_no_sense() {
 
 #[test]
 fn check_marks_show_how_the_folder_is_shown() {
-    let order = SortOrder { by: SortBy::Date, descending: true };
+    let order = SortOrder { by: SortBy::Date, descending: true, folders_first: true };
     let shown = Shown { icons: true, order, is_grouped: true, hidden: true, details: false };
     let checked = |menu: &Menu| -> Vec<_> {
         menu.all().filter(|row| row.checked == Some(true)).map(|row| row.label.trim_start_matches("menus.")).collect()
@@ -163,7 +163,7 @@ fn every_text_is_in_the_language_file() {
         apps_menu(Apps::Found(vec![app], verbs.clone()), &item[0]),
     ];
     for by in [SortBy::Name, SortBy::Date, SortBy::Type, SortBy::Size] {
-        let order = SortOrder { by, descending: false };
+        let order = SortOrder { by, ..SortOrder::default() };
         menus.extend([arrange_menu(Shown { order, ..Shown::default() }), view_menu(Shown::default())]);
     }
     for place in [Place::Home, Place::RecycleBin, Place::Folder(r"C:\".into())] {

@@ -1,0 +1,124 @@
+//! What an item looks like: the icon of its kind, its Windows icon, or a picture of what is inside.
+
+use gpui::{
+    AnyElement, App, Context, IntoElement, ObjectFit, ParentElement, Rgba, Styled, StyledImage, Window, div, img, px,
+};
+
+use crate::files::{FolderView, draw::items::Frame, draw::pictures::Found, sizes::ROW_ICON, words::Kind};
+use crate::ui::{
+    controls::quiet,
+    icons::{self, icon},
+    motion,
+    theme::{Colors, colors},
+};
+
+impl FolderView {
+    pub(in crate::files) fn row_picture(
+        &self,
+        position: usize,
+        frame: &Frame,
+        window: &Window,
+        cx: &Context<Self>,
+    ) -> AnyElement {
+        let item = &self.rows.items[position];
+        let kind = Kind::of(item);
+        let found = self.found(position, window, cx);
+        let is_video = kind == Kind::Video && matches!(found, Found::Picture(_));
+        let picture = match found {
+            Found::Picture(image) if kind.is_picture() => {
+                let image = img(image).w(px(ROW_ICON)).h(px(23.)).rounded(px(3.)).object_fit(ObjectFit::Cover);
+                image.into_any_element()
+            }
+            Found::Picture(image) => img(image).size(px(ROW_ICON)).object_fit(ObjectFit::ScaleDown).into_any_element(),
+            _ => kind_icon(kind, ROW_ICON, cx),
+        };
+        let play = is_video.then(|| {
+            let disc = div().absolute().left(px(9.)).top(px(9.)).size(px(12.)).rounded_full().bg(ink(&frame.colors));
+            disc.child(icon("play-mark", px(12.)).text_color(frame.colors.page))
+        });
+        let cloud = item.cloud_only.then(|| self.cloud(11., frame));
+        div()
+            .relative()
+            .flex_none()
+            .size(px(ROW_ICON))
+            .flex()
+            .items_center()
+            .child(picture)
+            .children(play)
+            .children(cloud)
+            .into_any_element()
+    }
+
+    pub(in crate::files) fn tile_picture(
+        &self,
+        position: usize,
+        frame: &Frame,
+        window: &Window,
+        cx: &Context<Self>,
+    ) -> AnyElement {
+        let item = &self.rows.items[position];
+        let kind = Kind::of(item);
+        let tile = self.tile(self.icons.unwrap_or(self.last_icons));
+        let (width, height) = tile.thumbnail;
+        let shows_inside = kind.is_picture() && self.chosen.thumbnails && !item.cloud_only;
+        match self.found(position, window, cx) {
+            Found::Picture(image) if kind.is_picture() => {
+                let image = img(image).w(px(width)).h(px(height)).rounded(px(8.)).object_fit(ObjectFit::Cover);
+                let play = (kind == Kind::Video).then(|| {
+                    div()
+                        .absolute()
+                        .left(px((width - 34.) / 2.))
+                        .top(px((height - 34.) / 2.))
+                        .size(px(34.))
+                        .rounded_full()
+                        .bg(ink(&frame.colors))
+                        .flex()
+                        .items_center()
+                        .justify_center()
+                        .child(icon("play", px(22.)).text_color(frame.colors.page))
+                });
+                div().relative().child(image).children(play).into_any_element()
+            }
+            Found::Picture(image) => img(image).size(px(tile.icon)).object_fit(ObjectFit::ScaleDown).into_any_element(),
+            found @ (Found::NotAsked | Found::Coming) if shows_inside => {
+                let place = div()
+                    .w(px(width))
+                    .h(px(height))
+                    .rounded(px(8.))
+                    .bg(quiet(cx))
+                    .flex()
+                    .items_center()
+                    .justify_center()
+                    .child(icon("image", px(26.)).text_color(frame.colors.muted));
+                if matches!(found, Found::Coming) {
+                    motion::waiting(place, ("coming", position)).into_any_element()
+                } else {
+                    place.into_any_element()
+                }
+            }
+            _ => {
+                let cloud = item.cloud_only.then(|| self.cloud(24., frame));
+                div().relative().child(kind_icon(kind, tile.icon, cx)).children(cloud).into_any_element()
+            }
+        }
+    }
+
+    /// The file is not on this PC.
+    fn cloud(&self, size: f32, frame: &Frame) -> impl IntoElement + use<> {
+        icon("cloud", px(size)).absolute().bottom_0().right_0().text_color(frame.colors.muted)
+    }
+}
+
+/// Our own icon for this kind of item.
+pub fn kind_icon(kind: Kind, size: f32, cx: &App) -> AnyElement {
+    match kind {
+        Kind::Folder => icons::folder(px(size), cx).into_any_element(),
+        Kind::Archive => icons::archive(px(size), cx).into_any_element(),
+        _ => icons::file_with(kind.letters(), kind.color(&colors(cx)), px(size), cx).into_any_element(),
+    }
+}
+
+/// Behind the white sign on a video, dark in both themes.
+fn ink(colors: &Colors) -> Rgba {
+    if colors.dark { colors.on_accent } else { colors.text }
+}

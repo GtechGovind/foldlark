@@ -12,8 +12,8 @@ use gpui::{AppContext, Context, Task, Window};
 use super::{FolderView, draw::states::State};
 use crate::app::Backend;
 
-/// A folder that answers sooner than this never shows "Loading".
-const SLOW: Duration = Duration::from_millis(300);
+/// A folder that answers sooner than this never shows placeholders.
+const PATIENCE: Duration = Duration::from_millis(100);
 
 impl FolderView {
     /// Opens the place from the start. Everything of the old one is dropped first, which stops its work.
@@ -27,7 +27,11 @@ impl FolderView {
         self.look_changed = false;
         self.pictures.clear(Some(window), cx);
         self.scroll_to(0.);
-        self.state = State::Loading { is_slow: false };
+        self.state = State::Loading { waited: None };
+        self.waiter = Task::ready(());
+        (self.is_patient, self.rises) = (false, false);
+        (self.bin_size, self.has_focused_row) = (0, false);
+        self.loads += 1;
         cx.notify();
         if matches!(self.place, Place::Home | Place::Settings) {
             self.reader = Task::ready(());
@@ -38,25 +42,49 @@ impl FolderView {
             Err(_) => return self.state = State::Failed { code: "other", above: None },
         };
         self.folder = Some(folder);
+        self.wait(cx);
         self.reader = cx.spawn_in(window, async move |this, cx| {
-            let slow = cx.background_executor().timer(SLOW);
-            let slow_view = this.clone();
-            let _slow = cx.spawn(async move |cx| {
-                slow.await;
-                // The pane may be closed by now.
-                let _ = slow_view.update(cx, |this, cx| {
-                    if let State::Loading { is_slow } = &mut this.state {
-                        *is_slow = true;
-                        cx.notify();
-                    }
-                });
-            });
             while let Some(event) = events.next().await {
                 if this.update_in(cx, |this, window, cx| this.folder_event(event, window, cx)).is_err() {
                     break;
                 }
             }
         });
+    }
+
+    /// Placeholders come after a moment. From then on the seconds are counted, until the folder is here.
+    fn wait(&mut self, cx: &Context<Self>) {
+        self.waiter = cx.spawn(async move |this, cx| {
+            let mut pause = PATIENCE;
+            for seconds in 0.. {
+                cx.background_executor().timer(pause).await;
+                pause = Duration::from_secs(1);
+                let goes_on = this.update(cx, |this, cx| {
+                    let State::Loading { waited } = &mut this.state else { return false };
+                    *waited = Some(seconds);
+                    cx.notify();
+                    true
+                });
+                // The folder is here, or the pane is closed.
+                if !matches!(goes_on, Ok(true)) {
+                    break;
+                }
+            }
+        });
+    }
+
+    /// Gives up on a slow place. What is here already stays.
+    pub(super) fn stop(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        self.folder = None;
+        (self.reader, self.waiter) = (Task::ready(()), Task::ready(()));
+        if self.rows.items.is_empty() {
+            self.state = State::Failed { code: "stopped", above: None };
+        } else {
+            self.state = State::Ready;
+            self.not_watched = true;
+        }
+        self.focus(window, cx);
+        cx.notify();
     }
 
     pub(super) fn folder_event(&mut self, event: FolderEvent, window: &mut Window, cx: &mut Context<Self>) {
@@ -79,12 +107,23 @@ impl FolderView {
 
     /// Takes new rows and keeps the selection, the scroll and a rename on the same items.
     pub(super) fn show(&mut self, rows: Rows, window: &mut Window, cx: &mut Context<Self>) {
-        let top_row = self.rows_from((self.scrolled() / self.row_height()) as usize).start;
+        let top_row = self.rows_from((self.scrolled() / self.line_height()) as usize).start;
         let top_line = self.line_of(top_row);
         let top = self.rows.visible.get(top_row).copied();
         let keyboard = self.selection.focused_row(&self.rows.visible);
-        self.state = if rows.is_loading { State::Loading { is_slow: false } } else { State::Ready };
+        let waited = if let State::Loading { waited } = self.state { waited } else { None };
+        self.rises |= waited.is_some() && self.rows.visible.is_empty() && !rows.visible.is_empty();
+        if !rows.is_loading {
+            self.state = State::Ready;
+            self.waiter = Task::ready(());
+        } else if !matches!(self.state, State::Loading { .. }) {
+            self.state = State::Loading { waited: None };
+            self.wait(cx);
+        }
         self.replace_rows(rows, cx);
+        if self.place == Place::RecycleBin {
+            self.bin_size = self.rows.items.iter().map(|item| item.size).sum();
+        }
 
         let places = self.rows.places.take();
         let was_moved = places.is_some();
@@ -96,7 +135,7 @@ impl FolderView {
             // At the very top, new items should come into view instead of pushing the list down.
             if let Some(new_row) = new_row.filter(|_| self.scrolled() > 0.) {
                 let moved = self.line_of(new_row) as f32 - top_line as f32;
-                self.scroll_to(self.scrolled() + moved * self.row_height());
+                self.scroll_to(self.scrolled() + moved * self.line_height());
             }
         }
         self.selection.keep_visible(&self.rows.visible);
@@ -133,6 +172,7 @@ impl FolderView {
         self.pointer.over = None;
         if let Some(press) = &mut self.pointer.press {
             press.then_click = None;
+            press.then_open = false;
         }
         cx.background_spawn(async move { drop(old) }).detach();
     }

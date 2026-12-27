@@ -10,7 +10,7 @@ fn the_head_speaks_plainly() {
         is_filtered: true,
         selected: 3,
         selected_size: 2048,
-        is_loading: false,
+        ..Default::default()
     };
     assert_eq!(folder_texts(facts), ["3 of 14,000 selected, 2.0 KB", "2 hidden by the filter"]);
     assert_eq!(folder_texts(FolderFacts::default()), ["No items"]);

@@ -1,9 +1,9 @@
 //! What an item is called, and its date and size in words.
 
-use std::time::SystemTime;
+use std::time::{SystemTime, UNIX_EPOCH};
 
 use backend_core::items::{Age, Item, ItemKind, calendar, day_of};
-use gpui::Rgba;
+use gpui::{Rgba, SharedString};
 
 use crate::ui::{
     text::{t, t_with},
@@ -15,6 +15,8 @@ use crate::ui::{
 pub enum Kind {
     Folder,
     Document,
+    Text,
+    Slides,
     Image,
     Video,
     Sound,
@@ -23,11 +25,16 @@ pub enum Kind {
     Pdf,
     Archive,
     /// Drawn with its Windows icon.
+    /// A program, which has its own icon.
+    App,
     Other,
 }
 
-const ENDINGS: [(Kind, &[&str]); 8] = [
-    (Kind::Document, &["doc", "docx", "odt", "rtf", "txt", "md", "ppt", "pptx", "odp"]),
+const ENDINGS: [(Kind, &[&str]); 11] = [
+    (Kind::App, &["exe", "msi"]),
+    (Kind::Document, &["doc", "docx", "odt", "rtf"]),
+    (Kind::Text, &["txt", "md", "log"]),
+    (Kind::Slides, &["ppt", "pptx", "odp"]),
     (Kind::Image, &["jpg", "jpeg", "png", "gif", "webp", "svg", "bmp", "tif", "tiff", "heic", "avif", "ico"]),
     (Kind::Video, &["mp4", "mkv", "mov", "avi", "webm", "wmv", "m4v"]),
     (Kind::Sound, &["mp3", "wav", "flac", "ogg", "m4a", "aac", "wma"]),
@@ -42,10 +49,10 @@ const ENDINGS: [(Kind, &[&str]); 8] = [
 
 impl Kind {
     pub fn of(item: &Item) -> Self {
-        if item.kind == ItemKind::Folder {
-            return Self::Folder;
-        }
-        let ending = item.ending();
+        if item.kind == ItemKind::Folder { Self::Folder } else { Self::of_ending(item.ending()) }
+    }
+
+    pub fn of_ending(ending: &str) -> Self {
         let is_ours = |endings: &&(Kind, &[&str])| endings.1.iter().any(|own| own.eq_ignore_ascii_case(ending));
         ENDINGS.iter().find(is_ours).map_or(Self::Other, |(kind, _)| *kind)
     }
@@ -54,14 +61,40 @@ impl Kind {
         match self {
             Self::Folder => colors.accent,
             Self::Document => colors.document,
+            // Dark in both themes, because the letters on it are white.
+            Self::Text | Self::App | Self::Other => {
+                if colors.dark {
+                    colors.line
+                } else {
+                    colors.muted
+                }
+            }
             Self::Image => colors.image,
             Self::Video | Self::Sound => colors.video,
             Self::Code => colors.code,
             Self::Sheet => colors.sheet,
             Self::Pdf => colors.pdf,
-            Self::Archive => colors.archive,
-            Self::Other => colors.muted,
+            Self::Archive | Self::Slides => colors.archive,
         }
+    }
+
+    /// What the badge on its icon says.
+    pub fn letters(self) -> &'static str {
+        match self {
+            Self::Document => "W",
+            Self::Text => "TXT",
+            Self::Slides => "P",
+            Self::Code => "{ }",
+            Self::Sheet => "X",
+            Self::Pdf => "PDF",
+            Self::App => "EXE",
+            Self::Folder | Self::Image | Self::Video | Self::Sound | Self::Archive | Self::Other => "",
+        }
+    }
+
+    /// Whether the list shows what is inside instead of an icon.
+    pub fn is_picture(self) -> bool {
+        matches!(self, Self::Image | Self::Video)
     }
 
     /// Whether Windows may have a small picture of what is inside.
@@ -70,22 +103,25 @@ impl Kind {
     }
 }
 
-/// Such as "JPG image".
+/// Such as "Picture" or "JSON file".
 pub fn type_of(item: &Item) -> String {
-    let kind = match Kind::of(item) {
-        Kind::Folder => return t("files.type.folder").into(),
-        Kind::Document => "files.type.document",
+    let ending = item.ending();
+    t(match Kind::of(item) {
+        Kind::Folder => "files.type.folder",
+        Kind::Document if ending.to_ascii_lowercase().starts_with("doc") => "files.type.word",
+        Kind::Text => "files.type.text",
+        Kind::Slides => "files.type.slides",
         Kind::Image => "files.type.image",
         Kind::Video => "files.type.video",
         Kind::Sound => "files.type.sound",
-        Kind::Code => "files.type.code",
         Kind::Sheet => "files.type.sheet",
         Kind::Pdf => "files.type.pdf",
         Kind::Archive => "files.type.archive",
-        Kind::Other if item.ending().is_empty() => return t("files.type.none").into(),
-        Kind::Other => "files.type.other",
-    };
-    t_with(kind, item.ending().to_uppercase())
+        Kind::App => "files.type.app",
+        _ if ending.is_empty() => "files.type.none",
+        _ => return t_with("files.type.other", ending.to_uppercase()),
+    })
+    .into()
 }
 
 /// Such as "1.9 GB". Folders have none, because nobody added theirs up.
@@ -144,8 +180,55 @@ pub fn date(date: Option<SystemTime>, now: SystemTime, offset: i64) -> String {
     if year == this_year { day } else { t_with("files.date.year", day).replacen("{}", &year.to_string(), 1) }
 }
 
+/// For the column of dates: "18:22", "Yesterday", "Fri 16:20", "2 Dec" or "2 Dec 2025".
+///
+/// Under a title that names the day, yesterday's items say the time instead.
+pub fn changed(date: Option<SystemTime>, now: SystemTime, offset: i64, has_title: bool) -> String {
+    let Some(date) = date else { return String::new() };
+    let (day, today) = (day_of(date, offset), day_of(now, offset));
+    match today - day {
+        0 => clock(date, offset),
+        1 if has_title => clock(date, offset),
+        1 => t("files.date.yesterday").into(),
+        // The first day of 1970 was a Thursday.
+        2..7 => format!("{} {}", t(WEEKDAYS[(day + 3).rem_euclid(7) as usize]), clock(date, offset)),
+        _ => {
+            let ((year, month, of_month), (this_year, ..)) = (calendar(day), calendar(today));
+            let month = t(MONTHS[month - 1]);
+            if year == this_year { format!("{of_month} {month}") } else { format!("{of_month} {month} {year}") }
+        }
+    }
+}
+
+/// Like [`changed`], for the Recycle Bin: "Today 16:02".
+pub fn deleted(date: Option<SystemTime>, now: SystemTime, offset: i64) -> String {
+    let text = changed(date, now, offset, false);
+    let is_today = date.is_some_and(|date| day_of(date, offset) == day_of(now, offset));
+    if is_today { format!("{} {text}", t("files.group.today")) } else { text }
+}
+
+/// Such as "09:15".
+fn clock(date: SystemTime, offset: i64) -> String {
+    let seconds = match date.duration_since(UNIX_EPOCH) {
+        Ok(since) => since.as_secs() as i64,
+        Err(before) => -(before.duration().as_secs() as i64),
+    };
+    let minutes = (seconds + offset).rem_euclid(24 * 60 * 60) / 60;
+    format!("{:02}:{:02}", minutes / 60, minutes % 60)
+}
+
+const WEEKDAYS: [&str; 7] = [
+    "files.weekday.1",
+    "files.weekday.2",
+    "files.weekday.3",
+    "files.weekday.4",
+    "files.weekday.5",
+    "files.weekday.6",
+    "files.weekday.7",
+];
+
 /// The title of a group, such as "Last week" or "March".
-pub fn age(age: Age) -> String {
+pub fn age(age: Age) -> SharedString {
     let key = match age {
         Age::Today => "files.group.today",
         Age::Yesterday => "files.date.yesterday",
@@ -153,10 +236,10 @@ pub fn age(age: Age) -> String {
         Age::LastWeek => "files.group.last_week",
         Age::ThisMonth => "files.group.this_month",
         Age::Month(month) => LONG_MONTHS[month - 1],
-        Age::Year(year) => return year.to_string(),
+        Age::Year(year) => return year.to_string().into(),
         Age::Unknown => "files.group.unknown",
     };
-    t(key).into()
+    SharedString::new_static(t(key))
 }
 
 const LONG_MONTHS: [&str; 12] = [
