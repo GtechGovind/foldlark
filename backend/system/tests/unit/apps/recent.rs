@@ -15,8 +15,9 @@ fn shortcut(at: &Path, to: &Path) {
 #[test]
 fn recent_items_have_their_real_place_kind_and_time() {
     let folder = TestFolder::new();
-    // Shortcuts hold the plain form of a path.
-    let plain = PathBuf::from(folder.0.to_str().unwrap().trim_start_matches(r"\\?\"));
+    // Shortcuts hold the plain form of a path, with every name in full.
+    let full = fs::canonicalize(&folder.0).unwrap();
+    let plain = PathBuf::from(full.to_str().unwrap().trim_start_matches(r"\\?\"));
     fs::create_dir(folder.0.join("inside")).unwrap();
     folder.file("report.txt");
     shortcut(&plain.join("a.lnk"), &plain.join("report.txt"));

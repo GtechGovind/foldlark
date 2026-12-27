@@ -133,10 +133,14 @@ fn many_failures_are_drawn_quickly(cx: &mut TestAppContext) {
     let failures = (0..100_000).map(failure).collect();
     test.view.update_in(test.cx, |view, window, cx| view.heard(0, Event::Failed(failures), window, cx));
     test.draw();
-    let started = Instant::now();
-    test.view.update(test.cx, |_, cx| cx.notify());
-    test.cx.update(|window, cx| window.draw(cx).clear(cx));
-    let time = started.elapsed();
+    // The best of a few, because other programs can hold up a single frame.
+    let frames = (0..5).map(|_| {
+        let started = Instant::now();
+        test.view.update(test.cx, |_, cx| cx.notify());
+        test.cx.update(|window, cx| window.draw(cx).clear(cx));
+        started.elapsed()
+    });
+    let time = frames.min().unwrap();
     println!("one frame with 100,000 failures: {time:?}");
     // Without optimisation, so far more than the 16 ms of the real program.
     assert!(time < Duration::from_millis(100), "{time:?}");

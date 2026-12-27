@@ -10,13 +10,16 @@ use windows::{
         System::Com::{CLSCTX_INPROC_SERVER, CoCreateInstance, StructuredStorage::PROPVARIANT},
         UI::WindowsAndMessaging::HICON,
     },
-    core::{Interface, w},
+    core::{HRESULT, Interface, w},
 };
 
 /// Bigger pictures are refused. Some codecs unpack the whole picture, here at most 1 GB.
 const MAX_SOURCE_PIXELS: u64 = 250_000_000;
 /// The longest side we return, which keeps the result under 256 MB.
 const MAX_SIDE: u32 = 8192;
+/// Windows knows HEIC and AVIF, but the video codec inside them is a separate install.
+/// This is MF_E_TOPO_CODEC_NOT_FOUND.
+const VIDEO_CODEC_NOT_FOUND: HRESULT = HRESULT(0xC00D_5212_u32 as i32);
 /// Rows read between two looks at `stopped`.
 const ROWS: u32 = 64;
 
@@ -85,7 +88,7 @@ fn decode(file: &File, longest: u32, stopped: &dyn Fn() -> bool) -> Result<Pixel
 /// What Windows says about a file while reading it. Anything unexpected means the file is broken.
 fn picture_error(error: windows::core::Error) -> MediaError {
     match error.code() {
-        WINCODEC_ERR_COMPONENTNOTFOUND => MediaError::NoCodec,
+        WINCODEC_ERR_COMPONENTNOTFOUND | VIDEO_CODEC_NOT_FOUND => MediaError::NoCodec,
         E_ACCESSDENIED => MediaError::AccessDenied,
         E_OUTOFMEMORY => MediaError::TooLarge,
         _ => MediaError::Damaged,
