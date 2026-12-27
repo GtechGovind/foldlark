@@ -21,6 +21,7 @@ pub enum Place {
 /// One search: the words of a name in small letters, and what else a result must be.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Words {
+    typed: String,
     text: String,
     words: Vec<String>,
     filter: Option<Filter>,
@@ -53,7 +54,12 @@ impl Words {
         let filter = Some(filter).filter(|filter| *filter != Filter::default());
         let inside = parts.inside.map(|(mark, text)| Inside::parse(mark, text));
         let has_any = !words.is_empty() || filter.is_some() || !details.is_empty() || inside.is_some();
-        has_any.then(|| Self { text: words.join(" "), words, filter, details, inside })
+        has_any.then(|| Self { typed: typed.clone(), text: words.join(" "), words, filter, details, inside })
+    }
+
+    /// All of it, as it was typed.
+    pub fn typed(&self) -> &str {
+        &self.typed
     }
 
     /// The words that a name must contain, in small letters. Empty when only the rest counts.

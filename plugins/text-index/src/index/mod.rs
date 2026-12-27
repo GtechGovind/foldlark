@@ -17,7 +17,7 @@ use backend_core::{
     items::{Item, ItemKind},
     search::Inside,
 };
-use rusqlite::{Connection, OpenFlags, params};
+use rusqlite::{Connection, OpenFlags};
 
 pub use build::{Building, build};
 
@@ -29,6 +29,7 @@ const SCHEMA: &str = "
     CREATE TABLE folders (id INTEGER PRIMARY KEY, path TEXT NOT NULL UNIQUE COLLATE NOCASE);
     CREATE TABLE files (id INTEGER PRIMARY KEY, folder INTEGER NOT NULL, name TEXT NOT NULL COLLATE NOCASE,
         size INTEGER NOT NULL, modified INTEGER NOT NULL, state INTEGER NOT NULL, UNIQUE (folder, name));
+    CREATE INDEX large ON files (id) WHERE state = 3;
     CREATE TABLE texts (id INTEGER PRIMARY KEY, packed BLOB NOT NULL);
     CREATE VIRTUAL TABLE parts USING fts5
         (text, content = '', contentless_delete = 1, detail = none, tokenize = 'trigram');
@@ -101,11 +102,12 @@ impl Index {
             .db
             .prepare(
                 "SELECT files.id, path, name, size, modified, state FROM files JOIN folders ON folders.id = folder
-                 WHERE files.id IN (SELECT rowid FROM parts WHERE parts MATCH ?1) OR state = ?2
+                 WHERE files.id IN (SELECT rowid FROM parts WHERE parts MATCH ?1
+                    UNION ALL SELECT id FROM files WHERE state = 3)
                  ORDER BY modified DESC",
             )
             .ok()?;
-        let mut rows = files.query(params![query, State::Large as i64]).ok()?;
+        let mut rows = files.query([query]).ok()?;
         while let Some(row) = rows.next().ok()? {
             let modified: u32 = row.get(4).ok()?;
             let item = Item {

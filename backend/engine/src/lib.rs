@@ -8,6 +8,7 @@ pub mod explorer;
 pub mod files;
 pub mod home;
 mod index;
+mod inside;
 pub mod media;
 pub mod operations;
 mod running;
@@ -16,6 +17,8 @@ mod session;
 pub mod settings;
 mod shared;
 pub mod shell;
+mod text_index;
+mod text_session;
 
 use std::path::Path;
 

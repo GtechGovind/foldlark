@@ -1,10 +1,10 @@
 //! Looking inside files: what is looked for, and what the app and `plugins/text-index` say to each other.
 
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 
 use serde::{Deserialize, Serialize};
 
-use super::typed::TEXT;
+use super::{small_letter, typed::TEXT};
 
 /// What a file must hold.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -40,6 +40,18 @@ impl Inside {
     }
 }
 
+/// Whether `path` is `folder` or somewhere below it. Capitals make no difference to Windows.
+pub fn is_within(path: &Path, folder: &Path) -> bool {
+    let mut parts = path.components();
+    folder.components().all(|own| {
+        parts.next().is_some_and(|part| {
+            let (part, own) = (part.as_os_str(), own.as_os_str());
+            part == own
+                || part.to_string_lossy().chars().map(small_letter).eq(own.to_string_lossy().chars().map(small_letter))
+        })
+    })
+}
+
 /// What the app asks the plugin.
 #[derive(Debug, Serialize, Deserialize)]
 pub enum TextAsk {
@@ -61,8 +73,8 @@ pub struct Find {
     pub index: bool,
     /// Folders whose files are all in the index, so only the index is asked about them.
     pub known: Vec<PathBuf>,
-    /// Files in those folders that changed since.
-    pub changed: Vec<PathBuf>,
+    /// What changed in those folders since.
+    pub changed: Vec<Touched>,
 }
 
 #[derive(Debug, Serialize, Deserialize)]
@@ -146,3 +158,7 @@ pub enum WaitsFor {
     /// Other programs need the processor.
     Quiet,
 }
+
+#[cfg(test)]
+#[path = "../../tests/unit/search/inside.rs"]
+mod tests;

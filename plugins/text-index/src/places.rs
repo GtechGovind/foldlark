@@ -13,18 +13,6 @@ use backend_core::{
 use backend_index::Found;
 use backend_system::folders::long_path;
 
-/// Whether `path` is `folder` or somewhere below it. Capitals make no difference to Windows.
-pub fn is_within(path: &Path, folder: &Path) -> bool {
-    let mut parts = path.components();
-    folder.components().all(|own| {
-        parts.next().is_some_and(|part| {
-            let (part, own) = (part.as_os_str(), own.as_os_str());
-            part == own
-                || part.to_string_lossy().chars().map(small_letter).eq(own.to_string_lossy().chars().map(small_letter))
-        })
-    })
-}
-
 /// Seconds since 1970, or zero when unknown.
 pub fn seconds(time: Option<SystemTime>) -> u32 {
     let since = time.and_then(|time| time.duration_since(UNIX_EPOCH).ok());
@@ -61,7 +49,3 @@ pub fn look_at(path: &Path) -> Option<Item> {
         cloud_only: false,
     })
 }
-
-#[cfg(test)]
-#[path = "../tests/unit/places.rs"]
-mod tests;

@@ -15,7 +15,7 @@ use std::{
 
 use backend_core::{
     logs::{Job, events},
-    search::{Build, BuildDone, BuildPart, Touched, WaitsFor, Words},
+    search::{Build, BuildDone, BuildPart, Touched, WaitsFor, Words, is_within},
 };
 use backend_index::search_folder;
 use backend_system::{
@@ -32,7 +32,7 @@ use super::{
 };
 use crate::{
     documents::{Documents, is_document},
-    places::{is_within, look_at, seconds},
+    places::{look_at, seconds},
     read::{Buffers, Skipped, read_text},
 };
 

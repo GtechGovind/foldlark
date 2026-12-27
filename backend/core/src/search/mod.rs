@@ -12,6 +12,7 @@ mod words;
 pub use filter::{Detail, Filter, Media, Wanted};
 pub use inside::{
     Build, BuildDone, BuildPart, Find, Hit, Inside, Looked, MatchLine, TextAsk, TextDone, TextPart, Touched, WaitsFor,
+    is_within,
 };
 pub use letters::small_letter;
 pub use rank::rank;

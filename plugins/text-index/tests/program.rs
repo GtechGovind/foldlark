@@ -83,7 +83,7 @@ impl Test {
             match done.waits_for {
                 None => return Some(done.files),
                 Some(WaitsFor::Power) => return None,
-                Some(WaitsFor::Quiet) => {}
+                Some(WaitsFor::Quiet) => println!("others need the processor, {} files so far", done.files),
             }
         }
         panic!("the PC never calmed down");
@@ -222,8 +222,12 @@ fn the_index_gives_the_same_answers_and_follows_changes() {
     // Changed, but the index was not told yet.
     fs::write(&first, "Zebra").unwrap();
     assert_eq!(test.find_indexed("text:größe"), [], "an old answer is never shown");
-    let changed =
-        Find { index: true, known: vec![test.files()], changed: vec![first.clone()], ..test.direct("text:zebra") };
+    let changed = Find {
+        index: true,
+        known: vec![test.files()],
+        changed: vec![touched(first.clone(), false)],
+        ..test.direct("text:zebra")
+    };
     assert_eq!(test.short(test.ask(changed).unwrap().0), [hit("a.txt", 1, "Zebra")]);
     test.build(Some(vec![touched(first.clone(), false)]));
     assert_eq!(test.find_indexed("text:zebra"), [hit("a.txt", 1, "Zebra")]);
@@ -231,6 +235,9 @@ fn the_index_gives_the_same_answers_and_follows_changes() {
     // A folder with a new name, and one file that is gone.
     fs::rename(test.files().join("deep"), test.files().join("other")).unwrap();
     fs::remove_file(&first).unwrap();
+    let moved = vec![touched(test.files().join("other"), true), touched(test.files().join("other/b.txt"), false)];
+    let not_yet = Find { index: true, known: vec![test.files()], changed: moved, ..test.direct("text:haushalt") };
+    assert_eq!(test.short(test.ask(not_yet).unwrap().0).len(), 2, "a folder with a new name is looked through itself");
     let news =
         vec![touched(test.files().join("deep"), true), touched(test.files().join("other"), true), touched(first, true)];
     assert_eq!(test.build(Some(news)), Some(2));
@@ -260,4 +267,76 @@ fn a_damaged_index_is_made_anew_and_other_folders_leave_it() {
     let nothing = Build { folders: Vec::new(), changed: None };
     let done: BuildDone = test.plugin.call(&TextAsk::Build(nothing), LIMIT, &|| false, &mut |_: BuildPart| ()).unwrap();
     assert!(done.files == 0 || done.waits_for.is_some());
+}
+
+/// Run with `cargo test --release -p plugin-text-index --test program -- --ignored --nocapture`.
+#[test]
+#[ignore = "makes 20,000 files and only measures"]
+fn speed_with_many_files() {
+    let test = Test::new("speed");
+    let syllables =
+        ["ba", "ker", "lo", "min", "ta", "re", "sul", "vi", "on", "da", "pre", "gu", "sto", "ne", "fi", "qua"];
+    let mut seed = 1_u64;
+    let mut next = |below: u64| {
+        seed = seed.wrapping_mul(6_364_136_223_846_793_005).wrapping_add(1_442_695_040_888_963_407);
+        (seed >> 33) % below
+    };
+    let mut bytes = 0;
+    for number in 0..20_000 {
+        let mut text = String::new();
+        for at in 0..next(1000) + 20 {
+            (0..next(3) + 1).for_each(|_| text += syllables[next(16) as usize]);
+            text.push(if at % 11 == 10 { '\n' } else { ' ' });
+        }
+        if number % 4000 == 7 {
+            text += "\nthe hidden Wombat";
+        }
+        bytes += text.len();
+        test.write(&format!("{}/{}/{number}.txt", number % 20, number % 317), text);
+    }
+    println!("20,000 files, {} MB", bytes >> 20);
+    let measure = |name: &str, find: &dyn Fn() -> Find| {
+        let mut times: Vec<_> = (0..7)
+            .map(|_| {
+                let started = Instant::now();
+                let mut first = None;
+                let mut count = 0;
+                let done: TextDone = test
+                    .plugin
+                    .call(&TextAsk::Find(find()), LIMIT, &|| false, &mut |part| {
+                        if let TextPart::Hits(hits) = part {
+                            first.get_or_insert_with(|| started.elapsed());
+                            count += hits.len();
+                        }
+                    })
+                    .unwrap();
+                (started.elapsed(), first, count, done.looked.read)
+            })
+            .collect();
+        times.sort();
+        println!("{name:34} middle {:?}, slowest {:?}", times[3], times[6].0);
+    };
+    let test = &test;
+    let direct = |typed: &'static str| move || test.direct(typed);
+    for typed in ["text:wombat", "text:hidden wombat", "text:baker", r"pattern:w\w+bat", "text:nowhere"] {
+        measure(&format!("direct {typed}"), &direct(typed));
+    }
+    let started = Instant::now();
+    if test.build(None).is_none() {
+        return;
+    }
+    let size = |name: &str| fs::metadata(test.folder.join("data/text-index").join(name)).map_or(0, |data| data.len());
+    println!(
+        "built in {:?}, {} MB and {} MB of log",
+        started.elapsed(),
+        size("words.db") >> 20,
+        size("words.db-wal") >> 20
+    );
+    let started = Instant::now();
+    test.build(None);
+    println!("compared in {:?}", started.elapsed());
+    for typed in ["text:wombat", "text:hidden wombat", "text:baker", "text:nowhere", "text:sulviondapre"] {
+        let known = || Find { index: true, known: vec![test.files()], ..test.direct(typed) };
+        measure(&format!("index {typed}"), &known);
+    }
 }

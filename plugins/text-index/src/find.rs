@@ -13,8 +13,9 @@ use std::{
 };
 
 use backend_core::{
+    items::ItemKind,
     logs::{Job, events},
-    search::{Find, Hit, Looked, MatchLine, TextDone, TextPart, Words, small_letter},
+    search::{Find, Hit, Looked, MatchLine, TextDone, TextPart, Touched, Words, is_within, small_letter},
 };
 use backend_index::{Found, search_folder};
 use backend_system::folders::list_folder;
@@ -24,7 +25,7 @@ use crate::{
     documents::{Documents, has_details, is_document},
     index::Index,
     look::{Look, Wanted},
-    places::{as_found, is_within, look_at, now, seconds},
+    places::{as_found, look_at, now, seconds},
     read::{Buffers, read_text},
 };
 
@@ -171,33 +172,42 @@ impl Search {
             // Too short a word, a pattern, or no index: then the files themselves are read.
             known = &[];
         }
-        let mut offer = |found: Found| {
+        let offer = |found: Found| {
             // An odd name cannot be told to the app.
-            let is_new = found.path.to_str().is_some() && !seen.contains(&found.path);
-            if is_new && !is_stopped() {
+            if found.path.to_str().is_some() && !is_stopped() {
                 // Nobody listens any more when it was stopped.
                 let _ = to_look.send(Candidate { found, text: None });
             }
         };
-        for path in ask.changed.iter().filter(|_| !known.is_empty()) {
-            let folder = path.parent().filter(|folder| ask.places.iter().any(|place| self.is_in_place(folder, place)));
-            if let (Some(folder), Some(item)) = (folder, look_at(path)) {
-                as_found(folder, item, &self.words, now).into_iter().for_each(&mut offer);
+        let is_known = |path: &Path| known.iter().any(|folder| is_within(path, folder));
+        for Touched { path, moved } in ask.changed.iter().filter(|touched| is_known(&touched.path)) {
+            let Some(folder) = path.parent() else { continue };
+            let mut new = |found: Found| {
+                let folder = found.path.parent().unwrap_or(folder);
+                let is_file = found.item.kind == ItemKind::File;
+                let is_here = ask.places.iter().any(|place| self.is_in_place(folder, place));
+                if is_file && is_here && seen.insert(found.path.clone()) {
+                    offer(found);
+                }
+            };
+            if let Some(item) = look_at(path) {
+                as_found(folder, item, &self.words, now).into_iter().for_each(&mut new);
+            } else if *moved {
+                // A folder that came with all its files. One that is gone gives nothing.
+                let _ =
+                    search_folder(path, &self.words, &is_stopped, &mut |batch| batch.into_iter().for_each(&mut new));
             }
         }
         let mut result = Ok(());
         for (at, place) in ask.places.iter().enumerate() {
-            if is_stopped() || known.iter().any(|folder| is_within(place, folder)) {
+            if is_stopped() || is_known(place) {
                 continue;
             }
             let earlier = &ask.places[..at];
-            let is_done = |path: &Path| {
-                known.iter().any(|folder| is_within(path, folder))
-                    || ask.below && earlier.iter().any(|old| is_within(path, old))
-            };
+            let is_done = |path: &Path| is_known(path) || ask.below && earlier.iter().any(|old| is_within(path, old));
             let mut add = |batch: Vec<Found>| {
-                let files = batch.into_iter().filter(|found| found.item.kind == backend_core::items::ItemKind::File);
-                files.filter(|found| !is_done(&found.path)).for_each(&mut offer);
+                let files = batch.into_iter().filter(|found| found.item.kind == ItemKind::File);
+                files.filter(|found| !is_done(&found.path)).for_each(offer);
             };
             let listed = if ask.below {
                 search_folder(place, &self.words, &is_stopped, &mut add).map(drop).map_err(|error| error.code())

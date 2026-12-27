@@ -445,6 +445,7 @@ dependencies = [
  "backend-core",
  "backend-index",
  "backend-system",
+ "plugin-api",
  "serde_json",
 ]
 
