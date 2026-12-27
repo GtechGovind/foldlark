@@ -5,11 +5,13 @@
 //! `plugins/shell-host`, never inside the app.
 
 mod apps;
+mod awake;
 mod error;
 mod explorer;
 pub mod instance;
 mod launch;
 mod memory;
+mod notice;
 pub mod program;
 pub mod registry;
 pub mod takeover;
@@ -17,8 +19,10 @@ mod terminal;
 mod user;
 
 pub use apps::{App, apps_for, choose_app, open_with};
+pub use awake::Awake;
 pub use error::ShellError;
 pub use explorer::{is_special, open_in_file_explorer, pass_on};
 pub use launch::{Verb, offered_verbs, open, open_as_text, run_verb};
 pub use memory::trim_memory;
+pub use notice::show_notice;
 pub use terminal::open_terminal;

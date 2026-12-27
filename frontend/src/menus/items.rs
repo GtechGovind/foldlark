@@ -76,14 +76,14 @@ fn in_folder(folder: &ItemPath, items: &[ItemPath], now: &Situation, kind: Optio
     if is_folder(items, kind) {
         open.push(Row::action(ActionId::Pin, "pin", "menus.pin", now));
     }
-    let other_pane = if now.is_split {
-        vec![
-            Row::action(ActionId::CopyToOtherPane, "split", "menus.copy_to_other_pane", now),
-            Row::action(ActionId::MoveToOtherPane, "move", "menus.move_to_other_pane", now),
-        ]
-    } else {
-        Vec::new()
-    };
+    let mut send = vec![
+        Row::action(ActionId::CopyTo, "copy", "menus.copy_to", now),
+        Row::action(ActionId::MoveTo, "move", "menus.move_to", now),
+    ];
+    if now.is_split {
+        send.push(Row::action(ActionId::CopyToOtherPane, "split", "menus.copy_to_other_pane", now));
+        send.push(Row::action(ActionId::MoveToOtherPane, "move", "menus.move_to_other_pane", now));
+    }
     let copy_path = Row::action(ActionId::CopyPath, "link", "menus.copy_path", now);
     let more = [verbs(items, kind), vec![copy_path]].concat();
     // In a selected folder, otherwise in the open one like the shortcut.
@@ -97,7 +97,7 @@ fn in_folder(folder: &ItemPath, items: &[ItemPath], now: &Situation, kind: Optio
         Row::action(ActionId::Rename, "edit", "menus.rename", now),
         Row::action(ActionId::Delete, "trash", "menus.delete", now),
     ];
-    Menu { tiles, ..Menu::new(vec![open, other_pane, more, terminal, about(items)]) }
+    Menu { tiles, ..Menu::new(vec![open, send, more, terminal, about(items)]) }
 }
 
 /// These items are not the selection of a folder, so each command names them.

@@ -104,6 +104,11 @@ pub fn run() {
     });
 }
 
+/// Opens a window, also when the app was only ready in the background.
+pub fn open_window(cx: &mut App) {
+    start::open_window(Ask::Window, logs::Job::start(events::APP), cx);
+}
+
 /// Settings, database, logs and saved pictures live here. Also the name that all copies with this data share.
 ///
 /// Speed tests give another folder, so that they touch neither the user's data nor their running copy.

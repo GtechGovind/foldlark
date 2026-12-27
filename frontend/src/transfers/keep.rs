@@ -139,6 +139,8 @@ impl Transfers {
             stopped::open(cx.weak_entity(), &work, window, cx);
         }
         self.works.push(work);
+        // It does nothing while the work runs.
+        self.find_holders(id, cx);
         if asks {
             self.ask(id, window, cx);
         }

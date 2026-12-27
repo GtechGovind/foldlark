@@ -77,6 +77,8 @@ actions! {
     SwitchPane        "action.switch_pane"         Window key("f6"), [OtherPane];
     CopyToOtherPane   "action.copy_to_other_pane"  Files shift("f5"), [OtherPane, OtherFolder, Selection, Folder];
     MoveToOtherPane   "action.move_to_other_pane"  Files shift("f6"), [OtherPane, OtherFolder, Selection, Folder];
+    CopyTo            "action.copy_to"             Files None, [Selection, Folder];
+    MoveTo            "action.move_to"             Files None, [Selection, Folder];
 
     // Going places.
     GoBack            "action.go_back"             Window alt("left"), [Back];

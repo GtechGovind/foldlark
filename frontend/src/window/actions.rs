@@ -171,6 +171,10 @@ impl MainWindow {
             (Undo, _) => self.work(FileWork::Undo, window, cx),
             (Redo, _) => self.work(FileWork::Redo, window, cx),
             (CopyToOtherPane | MoveToOtherPane, _) => self.send_across(id == MoveToOtherPane, window, cx),
+            (CopyTo | MoveTo, _) => {
+                let items = items(self, cx);
+                self.transfers.update(cx, |transfers, cx| transfers.pick(items, id == MoveTo, window, cx));
+            }
             _ => return false,
         }
         true
@@ -189,6 +193,7 @@ impl MainWindow {
     }
 
     pub(super) fn work(&mut self, work: FileWork, window: &mut Window, cx: &mut Context<Self>) {
+        self.remember_paste(&work, cx);
         self.transfers.update(cx, |transfers, cx| transfers.start(work, window, cx));
     }
 

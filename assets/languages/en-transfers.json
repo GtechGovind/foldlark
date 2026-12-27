@@ -164,5 +164,21 @@
     "transfers.go_on": "Go on",
     "transfers.pause": "Pause",
     "transfers.paused": "Paused",
-    "transfers.resume": "Resume"
+    "transfers.resume": "Resume",
+    "transfers.holder": "Open in {}",
+    "transfers.holder.ask": "End {}?",
+    "transfers.holder.ask.why": "What it has not saved is lost.",
+    "transfers.holder.close": "Close it",
+    "transfers.holder.end": "End it",
+    "transfers.holder.stays": "That app did not close.",
+    "transfers.when_free": "Do it when it is free",
+    "transfers.when_free.delete": "Delete when it is free",
+    "transfers.when_free.waits": "Waiting until it is free",
+    "transfers.pick.copy": "Copy {} to",
+    "transfers.pick.move": "Move {} to",
+    "transfers.pick.placeholder": "Name of a folder, or its path",
+    "transfers.pick.looking": "Looking",
+    "transfers.pick.nothing": "No folder found",
+    "transfers.pick.type": "Type a few letters of a folder",
+    "transfers.notice.done": "Done"
 }

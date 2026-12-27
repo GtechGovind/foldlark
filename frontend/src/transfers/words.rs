@@ -78,7 +78,7 @@ fn left(time: Duration) -> String {
 }
 
 /// One item by its name, more of them by their number.
-fn some(items: &[ItemPath]) -> String {
+pub fn some(items: &[ItemPath]) -> String {
     match items {
         [one] => name(one),
         many => t_with("transfers.items", many.len()),
@@ -109,6 +109,11 @@ pub fn task_title(task: &Task) -> String {
         Task::Undo(_) => t("transfers.task.undo").into(),
         Task::Redo(_) => t("transfers.task.redo").into(),
     }
+}
+
+/// What waiting for a busy file is called.
+pub fn when_free(task: &Task) -> &'static str {
+    if matches!(task, Task::Delete { .. }) { "transfers.when_free.delete" } else { "transfers.when_free" }
 }
 
 /// The icon of work that runs.

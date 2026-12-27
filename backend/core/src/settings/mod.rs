@@ -91,6 +91,8 @@ pub struct Settings {
     /// Off means that Delete removes for good. The app still asks first then.
     pub use_recycle_bin: bool,
     pub same_name: SameName,
+    /// A message when long work ends while no window of ours is in front.
+    pub tell_when_done: bool,
 
     /// The text of files in the preview, in pixels.
     pub code_text_size: u16,
@@ -163,6 +165,7 @@ impl Default for Settings {
             ask_before_delete: false,
             use_recycle_bin: true,
             same_name: SameName::default(),
+            tell_when_done: true,
             code_text_size: 14,
             search_in: SearchIn::default(),
             search_apps: true,

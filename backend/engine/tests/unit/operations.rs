@@ -16,7 +16,7 @@ fn copy_and_move_keep_everything_and_say_how_it_went() {
     let tree = tree.parent().unwrap().parent().unwrap().to_path_buf();
     let to = place.folder("to");
     let ran = place.run(Task::Copy { items: vec![one.clone(), tree.clone()], to: to.clone() });
-    assert_eq!(ran.summary, Summary { done: 2, ..Summary::default() });
+    assert_eq!(ran.summary, Summary { done: 2, placed: vec![to.join("one.txt"), to.join("tree")], ..Summary::default() });
     assert_eq!(place.tree("to"), ["one.txt=one", "tree/", "tree/deep/", "tree/deep/two.txt=two"]);
     assert_eq!(place.tree("from"), place.tree("to"));
 
@@ -255,4 +255,15 @@ fn deleting_what_the_pc_needs_is_asked_as_a_danger() {
     let ran =
         place.run_with(Task::Delete { items: vec![place.path("many")], forever: true, ask: false }, |_| Reply::No);
     assert!(matches!(&ran.questions[0], Question::Delete(asked) if asked.dangers == [Danger::ManyItems]));
+}
+
+#[test]
+fn a_copy_tells_what_is_new_in_the_folder() {
+    let place = Place::new();
+    let items = vec![place.file("from/a.txt", "a"), place.file("from/Photos/1.jpg", "1").parent().unwrap().into()];
+    place.file("to/a.txt", "other");
+    place.file("to/Photos/2.jpg", "2");
+    let ran = place.run_with(Task::Copy { items, to: place.path("to") }, all(Answer::KeepBoth));
+    // Of a folder that was there already, the user sees the folder.
+    assert_eq!(ran.summary.placed, [place.path("to/Photos"), place.path("to/a (2).txt")]);
 }

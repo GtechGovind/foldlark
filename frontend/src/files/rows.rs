@@ -1,6 +1,6 @@
 //! Opens the folder and takes what the engine sends: new rows, or why there are none.
 
-use std::{mem, time::Duration};
+use std::{collections::HashSet, mem, time::Duration};
 
 use backend_core::{
     items::{Jump, Selection},
@@ -178,10 +178,18 @@ impl FolderView {
     }
 
     pub(super) fn find_awaited(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        let Some((name, _)) = &self.awaited else { return };
-        let Some(row) = self.rows.visible.iter().position(|&item| self.rows.items[item].name == *name) else { return };
+        let Some((names, _)) = &self.awaited else { return };
+        // The engine tells about new files in parts. Selecting only some of them would look like a mistake.
+        let wanted: HashSet<&str> = names.iter().map(String::as_str).collect();
+        let is_wanted = |item: usize| wanted.contains(self.rows.items[item].name.as_str());
+        if (0..self.rows.items.len()).filter(|item| is_wanted(*item)).count() < wanted.len() {
+            return;
+        }
+        let rows: Vec<usize> = (0..self.rows.visible.len()).filter(|row| is_wanted(self.rows.visible[*row])).collect();
+        // A filter may hide them.
+        let Some(&row) = rows.first() else { return };
         let rename = self.awaited.take().is_some_and(|(_, rename)| rename);
-        self.selection.click(&self.rows.visible, row);
+        self.selection.these(&self.rows.visible, &rows);
         self.reveal(row);
         self.selection_changed(cx);
         if rename {

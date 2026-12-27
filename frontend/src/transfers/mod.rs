@@ -3,9 +3,12 @@
 mod confirm;
 mod conflict;
 mod history;
+mod holders;
 mod keep;
+mod notice;
 mod panel;
 mod parts;
+mod picker;
 mod queue;
 mod stopped;
 #[cfg(test)]
@@ -18,8 +21,17 @@ mod tests;
 #[path = "../../tests/unit/transfers/ask.rs"]
 mod tests_ask;
 #[cfg(test)]
+#[path = "../../tests/unit/transfers/holders.rs"]
+mod tests_holders;
+#[cfg(test)]
 #[path = "../../tests/unit/transfers/keep.rs"]
 mod tests_keep;
+#[cfg(test)]
+#[path = "../../tests/unit/transfers/notice.rs"]
+mod tests_notice;
+#[cfg(test)]
+#[path = "../../tests/unit/transfers/picker.rs"]
+mod tests_picker;
 #[cfg(test)]
 #[path = "../../tests/unit/transfers/queue.rs"]
 mod tests_queue;
@@ -78,6 +90,8 @@ pub struct Ended {
     pub task: Task,
     /// The new file or folder.
     pub made: Option<ItemPath>,
+    /// What came into the folder of a copy or move.
+    pub placed: Vec<ItemPath>,
     pub all_done: bool,
 }
 
@@ -210,7 +224,8 @@ impl Transfers {
             && summary.skipped == 0
             && summary.problem.is_none()
             && !summary.cancelled;
-        let ended = Ended { task: work.task.clone(), made: summary.made.clone(), all_done };
+        let ended =
+            Ended { task: work.task.clone(), made: summary.made.clone(), placed: summary.placed.clone(), all_done };
         work.job = None;
         // Trying again later must not take back something newer.
         if let (Task::Undo(id) | Task::Redo(id), Some(reversed)) = (&mut work.task, summary.reversed) {
@@ -220,6 +235,7 @@ impl Transfers {
         work.find_ways_out();
         let has_news = work.has_news();
         cx.emit(ended);
+        self.tell_end(id, cx);
         if let Some(window) = window {
             self.close_question(id, window, cx);
             if let Some(work) = self.work(id).filter(|work| stopped::needs_dialog(work)) {
@@ -228,6 +244,7 @@ impl Transfers {
         }
         if has_news {
             self.panel = self.panel.told();
+            self.find_holders(id, cx);
         } else {
             self.works.retain(|work| work.id != id);
             self.close_empty_panel();

@@ -1,6 +1,12 @@
 //! One running operation: saves each step, lets Windows do it, and marks how it ended.
 
-use std::{cell::RefCell, collections::HashMap, fs, ops::Range, path::Path};
+use std::{
+    cell::RefCell,
+    collections::{BTreeSet, HashMap},
+    fs,
+    ops::Range,
+    path::Path,
+};
 
 use backend_core::{
     items::{ItemKind, ItemPath},
@@ -46,11 +52,21 @@ pub struct Worker<'a> {
     pub summary: Summary,
     /// The files inside a copied folder that did not work, by that folder.
     pub inside: RefCell<HashMap<ItemPath, Vec<Failure>>>,
+    /// The folder that items are brought into, and what is new in it.
+    placed: Option<(ItemPath, BTreeSet<ItemPath>)>,
 }
 
 impl<'a> Worker<'a> {
     pub fn new(operations: &'a Operations, talk: &'a Talk<'a>, turn: Turn) -> Self {
-        Self { operations, talk, turn, journal: None, summary: Summary::default(), inside: RefCell::default() }
+        Self {
+            operations,
+            talk,
+            turn,
+            journal: None,
+            summary: Summary::default(),
+            inside: RefCell::default(),
+            placed: None,
+        }
     }
 
     /// Does the whole task and always ends with [`Event::Finished`].
@@ -97,7 +113,9 @@ impl<'a> Worker<'a> {
         };
         let items: Vec<_> = items.into_iter().filter_map(named).collect();
         if self.agrees(mode, &items) {
+            self.placed = Some((folder.to_owned(), BTreeSet::new()));
             self.bring(mode, items);
+            self.summary.placed = self.placed.take().into_iter().flat_map(|(_, placed)| placed).collect();
         }
     }
 
@@ -214,8 +232,11 @@ impl<'a> Worker<'a> {
             let mut not_done = Vec::new();
             for (at, outcome) in ready.into_iter().zip(outcomes) {
                 let last = phase + 1 == units[order[at].0].steps.len();
+                let place = place_of(&steps[at], &outcome);
                 if let Err(code) = self.settle_step(ids[at], &steps[at], outcome, last, &mut not_done) {
                     failed[order[at].0] = Some(if phase > 0 { KEPT_BOTH } else { code });
+                } else if let Some(place) = place.filter(|_| last) {
+                    self.note_placed(&place);
                 }
             }
             self.forget(&not_done);
@@ -236,6 +257,15 @@ impl<'a> Worker<'a> {
         self.summary.failed += failures.len();
         self.talk.failed(failures);
         true
+    }
+
+    /// Of something inside a folder, that folder is what the user sees.
+    fn note_placed(&mut self, place: &Path) {
+        if let Some((folder, placed)) = &mut self.placed
+            && let Some(first) = place.strip_prefix(&*folder).ok().and_then(|inside| inside.components().next())
+        {
+            placed.insert(folder.join(first));
+        }
     }
 
     /// Saves steps before they are done. `None` means that none may be done.
@@ -320,4 +350,11 @@ impl<'a> Worker<'a> {
     pub fn store<T>(&self, work: impl FnOnce(&Store) -> Result<T, CoreError>) -> Result<T, &'static str> {
         self.operations.store(work)
     }
+}
+
+/// Where the item of a finished step is, when Windows gave it another name too.
+fn place_of(step: &Step, outcome: &Outcome) -> Option<ItemPath> {
+    let planned = step.target()?;
+    let name = outcome.now_at.as_deref().and_then(Path::file_name);
+    Some(name.map_or_else(|| planned.to_owned(), |name| planned.with_file_name(name)))
 }

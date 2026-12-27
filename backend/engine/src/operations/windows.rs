@@ -1,13 +1,14 @@
 //! Hands steps to Windows' copy engine and hears how each one ended.
 
-use std::path::Path;
+use std::{cell::RefCell, path::Path};
 
 use backend_core::{
     items::{ItemKind, ItemPath},
     operations::{Step, undo::was_done},
 };
-use backend_system::operations::{
-    self as system, Copied, Inside, OperationError, Outcome, Restore, Signals, Transfer, Work,
+use backend_system::{
+    operations::{self as system, Copied, Inside, OperationError, Outcome, Restore, Signals, Transfer, Work},
+    shell::Awake,
 };
 
 use super::{Failure, look, work::Worker};
@@ -32,7 +33,15 @@ impl Worker<'_> {
         // On a full disk these steps still work.
         let is_gone = || self.talk.halted() == Some(OperationError::DriveGone.code());
         let stopped = || if finish { is_gone() } else { self.talk.stopped() };
-        let paused = || !finish && self.turn.must_rest();
+        // The PC may sleep while the work stands still.
+        let awake = RefCell::new(Some(Awake::new()));
+        let paused = || {
+            let rests = !finish && self.turn.must_rest();
+            if rests != awake.borrow().is_none() {
+                awake.replace((!rests).then(Awake::new));
+            }
+            rests
+        };
         let signals = Signals { stopped: &stopped, paused: &paused };
         // A name can only change by its capital letters this way, and it is the user's own rename.
         if let [Step::Rename { from, to }] = steps {

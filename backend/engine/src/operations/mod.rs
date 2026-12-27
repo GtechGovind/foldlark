@@ -9,6 +9,7 @@ mod bin;
 mod check;
 mod claims;
 mod delete;
+mod holders;
 mod journal;
 #[cfg(test)]
 #[path = "../../tests/unit/operations/kill.rs"]
@@ -65,6 +66,7 @@ use backend_system::operations::has_recycle_bin;
 use crate::{Cancel, Running, Shared};
 pub use again::{delete_for_good, leave, retry};
 pub use check::Trouble;
+pub use holders::{Holder, LetGo};
 use settle::Settled;
 use talk::Talk;
 use turns::{InLine, Turns};
@@ -224,6 +226,8 @@ pub struct Summary {
     pub history_problem: Option<&'static str>,
     /// The new file or folder, to select it.
     pub made: Option<ItemPath>,
+    /// What a copy or move brought into its folder, by where it is now.
+    pub placed: Vec<ItemPath>,
     /// The entry that Undo or Redo worked on. Trying again must not take another one.
     pub reversed: Option<OperationId>,
 }

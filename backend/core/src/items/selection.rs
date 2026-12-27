@@ -57,6 +57,16 @@ impl Selection {
         self.finish(job);
     }
 
+    /// Selects these rows and nothing else. The first one gets the keyboard.
+    pub fn these(&mut self, visible: &[usize], rows: &[usize]) {
+        let items: Vec<usize> = rows.iter().filter_map(|row| visible.get(*row).copied()).collect();
+        let Some(&first) = items.first() else { return };
+        let job = Job::start(events::SELECTION_CHANGE);
+        self.select_only(items);
+        self.start_at(first);
+        self.finish(job);
+    }
+
     /// Selects every visible item. Items a filter hides are left out.
     pub fn all(&mut self, visible: &[usize]) {
         let job = Job::start(events::SELECTION_CHANGE);

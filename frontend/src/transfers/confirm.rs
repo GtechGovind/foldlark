@@ -39,6 +39,18 @@ pub enum Weight {
     Danger,
 }
 
+/// Hears the answer. It closes the dialog too.
+type Heard = Rc<dyn Fn(Reply, &mut Window, &mut App)>;
+
+/// Asks something that no running work waits for. `heard` gets the answer after the dialog has closed.
+pub fn ask_yes(step: Step, heard: impl Fn(Reply, &mut Window, &mut App) + 'static, window: &mut Window, cx: &mut App) {
+    let heard = move |reply, window: &mut Window, cx: &mut App| {
+        window.close_dialog(cx);
+        heard(reply, window, cx);
+    };
+    show(Rc::new(vec![step]), 0, Rc::new(heard), window, cx);
+}
+
 /// Asks all `steps`. One "no" is enough to leave everything as it is.
 pub fn open(view: WeakEntity<Transfers>, id: usize, steps: Vec<Step>, window: &mut Window, cx: &mut App) -> DialogId {
     ask(view, id, Rc::new(steps), 0, window, cx)
@@ -52,19 +64,30 @@ fn ask(
     window: &mut Window,
     cx: &mut App,
 ) -> DialogId {
-    let answer = {
-        let view = view.clone();
-        move |reply, window: &mut Window, cx: &mut App| {
-            // The window may be closing.
-            let _ = view.update(cx, |view, cx| view.answer(id, reply, window, cx));
-        }
+    let all = steps.clone();
+    let heard = move |reply, window: &mut Window, cx: &mut App| {
+        // The window may be closing.
+        let _ = if reply == Reply::Yes && at + 1 < steps.len() {
+            window.close_dialog(cx);
+            let next = ask(view.clone(), id, steps.clone(), at + 1, window, cx);
+            view.update(cx, |view, _| {
+                if let Some(work) = view.work(id) {
+                    work.dialog = Some(next);
+                }
+            })
+        } else {
+            view.update(cx, |view, cx| view.answer(id, reply, window, cx))
+        };
     };
+    show(all, at, Rc::new(heard), window, cx)
+}
+
+fn show(steps: Rc<Vec<Step>>, at: usize, heard: Heard, window: &mut Window, cx: &mut App) -> DialogId {
     let safe = cx.focus_handle();
     let focus = safe.clone();
     let dialog = window.open_dialog(cx, move |dialog, _, cx| {
         let Some(step) = steps.get(at) else { return dialog };
-        let (on_no, on_enter, on_escape, on_yes) = (answer.clone(), answer.clone(), answer.clone(), answer.clone());
-        let (view, steps_left) = (view.clone(), steps.clone());
+        let (on_no, on_enter, on_escape, on_yes) = (heard.clone(), heard.clone(), heard.clone(), heard.clone());
         let colors = colors(cx);
         let no = text_button("transfers-no", t("transfers.cancel"), step.weight == Weight::Danger, cx)
             .track_focus(&safe)
@@ -73,20 +96,7 @@ fn ask(
         let yes = text_button("transfers-yes", step.yes, step.weight == Weight::Little, cx)
             .when(step.weight == Weight::ForGood, |button| button.bg(colors.danger).text_color(colors.on_accent))
             .debug_selector(|| "transfers-yes".into())
-            .on_click(move |_, window, cx| {
-                if at + 1 < steps_left.len() {
-                    window.close_dialog(cx);
-                    let next = ask(view.clone(), id, steps_left.clone(), at + 1, window, cx);
-                    // The window may be closing.
-                    let _ = view.update(cx, |view, _| {
-                        if let Some(work) = view.work(id) {
-                            work.dialog = Some(next);
-                        }
-                    });
-                } else {
-                    on_yes(Reply::Yes, window, cx);
-                }
-            });
+            .on_click(move |_, window, cx| on_yes(Reply::Yes, window, cx));
         let color = if step.weight == Weight::Little { colors.accent_text } else { colors.danger };
         let head = question(step.icon, color, step.title.clone(), step.meaning.clone(), cx);
         sheet(dialog, WIDTH, 24., step.title.clone(), body(head, None::<gpui::Div>, [no, yes]), cx)

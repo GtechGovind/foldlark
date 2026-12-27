@@ -15,6 +15,8 @@
   "action.switch_pane": "Go to the other pane",
   "action.copy_to_other_pane": "Copy to the other pane",
   "action.move_to_other_pane": "Move to the other pane",
+  "action.copy_to": "Copy to a folder",
+  "action.move_to": "Move to a folder",
   "action.go_back": "Back",
   "action.go_forward": "Forward",
   "action.go_up": "Up one folder",

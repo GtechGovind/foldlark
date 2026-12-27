@@ -115,6 +115,16 @@ impl Shell {
         input::put_on_clipboard(files, cut).map_err(|reason| reason.code())
     }
 
+    /// Shows a message in the corner of the screen. Sends once when the user clicks on it.
+    pub fn show_notice(&self, title: String, text: String) -> io::Result<Running<()>> {
+        Running::start("notice", move |events, _| {
+            // Without the message the panel in the window still tells it.
+            if shell::show_notice(&title, &text) == Ok(true) {
+                events.send(());
+            }
+        })
+    }
+
     /// Files on the clipboard, and whether they were cut.
     pub fn from_clipboard(&self) -> Option<(Vec<PathBuf>, bool)> {
         let (sender, files) = mpsc::channel();

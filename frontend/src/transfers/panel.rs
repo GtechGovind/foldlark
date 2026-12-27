@@ -229,7 +229,8 @@ impl Transfers {
                             .child(div().flex_1().min_w_0().child(detail))
                             .children(speed),
                     )
-                    .when(work.failures.len() > 1, |words| words.child(self.draw_failures(work, cx))),
+                    .when(work.failures.len() > 1, |words| words.child(self.draw_failures(work, cx)))
+                    .children(self.draw_holders(work, cx)),
             )
             .children(self.draw_actions(work, cx))
             .children(self.draw_queue(work, &title, cx))

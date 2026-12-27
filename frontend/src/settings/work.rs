@@ -10,36 +10,42 @@ pub const PAGE: Page = Page {
     columns: [
         &[Group {
             title: "settings.copying",
-            rows: &[Setting {
-                label: "settings.same_name",
-                control: List(&[
-                    Pick {
-                        label: "settings.ask",
-                        is_chosen: |now| now.same_name == SameName::Ask,
-                        choose: |new| new.same_name = SameName::Ask,
-                    },
-                    Pick {
-                        label: "settings.keep_both",
-                        is_chosen: |now| now.same_name == SameName::KeepBoth,
-                        choose: |new| new.same_name = SameName::KeepBoth,
-                    },
-                    Pick {
-                        label: "settings.skip",
-                        is_chosen: |now| now.same_name == SameName::Skip,
-                        choose: |new| new.same_name = SameName::Skip,
-                    },
-                    Pick {
-                        label: "settings.newer_only",
-                        is_chosen: |now| now.same_name == SameName::NewerOnly,
-                        choose: |new| new.same_name = SameName::NewerOnly,
-                    },
-                    Pick {
-                        label: "settings.replace",
-                        is_chosen: |now| now.same_name == SameName::Replace,
-                        choose: |new| new.same_name = SameName::Replace,
-                    },
-                ]),
-            }],
+            rows: &[
+                Setting {
+                    label: "settings.same_name",
+                    control: List(&[
+                        Pick {
+                            label: "settings.ask",
+                            is_chosen: |now| now.same_name == SameName::Ask,
+                            choose: |new| new.same_name = SameName::Ask,
+                        },
+                        Pick {
+                            label: "settings.keep_both",
+                            is_chosen: |now| now.same_name == SameName::KeepBoth,
+                            choose: |new| new.same_name = SameName::KeepBoth,
+                        },
+                        Pick {
+                            label: "settings.skip",
+                            is_chosen: |now| now.same_name == SameName::Skip,
+                            choose: |new| new.same_name = SameName::Skip,
+                        },
+                        Pick {
+                            label: "settings.newer_only",
+                            is_chosen: |now| now.same_name == SameName::NewerOnly,
+                            choose: |new| new.same_name = SameName::NewerOnly,
+                        },
+                        Pick {
+                            label: "settings.replace",
+                            is_chosen: |now| now.same_name == SameName::Replace,
+                            choose: |new| new.same_name = SameName::Replace,
+                        },
+                    ]),
+                },
+                Setting {
+                    label: "settings.tell_when_done",
+                    control: Switch(|now| now.tell_when_done, |new, is_on| new.tell_when_done = is_on),
+                },
+            ],
         }],
         &[Group {
             title: "settings.deleting",

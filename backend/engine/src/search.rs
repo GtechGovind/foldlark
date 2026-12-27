@@ -13,6 +13,7 @@ use std::{
 };
 
 use backend_core::{
+    items::{ItemKind, ItemPath},
     logs::{Job, events},
     search::{Words, rank, small_letter},
 };
@@ -38,6 +39,9 @@ use crate::{
 
 /// More than anyone reads. One more letter finds the rest.
 const LIMIT: usize = 200;
+/// Folders to choose from in a small list, and how many names they are looked for among.
+const FOLDERS: usize = 40;
+const AMONG: usize = 5_000;
 /// While drives are being read, new names are looked for this often.
 const LOOK_AGAIN: Duration = Duration::from_secs(1);
 /// The same before the first names are there, which takes a moment when the saved ones are loaded.
@@ -157,6 +161,36 @@ impl Search {
         Running::start("search", move |events, cancel| match inner.index_for(&scope) {
             Some(session) => search_index(&session, &words, &scope, events, cancel),
             None => search_live(&words, &scope, events, cancel),
+        })
+    }
+
+    /// Finds folders everywhere, best first. Each answer replaces the one before. Drop the job when the words change.
+    pub fn folders(&self, words: Words) -> io::Result<Running<Vec<ItemPath>>> {
+        let inner = self.0.clone();
+        Running::start("find folders", move |events, cancel| {
+            let stopped = || cancel.is_stopped();
+            let is_folder = |found: &Found| found.item.kind == ItemKind::Folder;
+            let paths = |found: &[Found]| found.iter().take(FOLDERS).map(|found| found.path.clone()).collect();
+            if let Some(session) = inner.index_for(&Scope::Everywhere) {
+                // Files with the same words come between them, so it looks at many names.
+                if let Some(mut results) = session.index.search(&words, &Scope::Everywhere, AMONG, &stopped) {
+                    results.found.retain(is_folder);
+                    events.send(paths(&results.found));
+                }
+                return;
+            }
+            let mut best = Vec::new();
+            let mut drives = Vec::new();
+            find_drives(&stopped, &mut |drive| drives.push(drive));
+            for drive in drives {
+                // A drive that cannot be read must not hide the others. It is logged there.
+                let _ = search_folder(&drive, &words, &stopped, &mut |batch: Vec<Found>| {
+                    best.extend(batch.into_iter().filter(is_folder));
+                    best.sort_unstable_by_key(|found| Reverse(found.rank));
+                    best.truncate(FOLDERS);
+                    events.send(paths(&best));
+                });
+            }
         })
     }
 

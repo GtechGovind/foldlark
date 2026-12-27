@@ -19,6 +19,8 @@
   "menus.delete_forever": "Delete forever",
   "menus.copy_to_other_pane": "Copy to other pane",
   "menus.move_to_other_pane": "Move to other pane",
+  "menus.copy_to": "Copy to",
+  "menus.move_to": "Move to",
   "menus.new_folder": "New folder",
   "menus.new_file": "New file",
   "menus.undo": "Undo",

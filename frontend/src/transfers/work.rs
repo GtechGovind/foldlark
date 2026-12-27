@@ -1,8 +1,10 @@
 //! One job of the user, and how it ended.
 
-use std::rc::Rc;
+use std::{rc::Rc, time::Instant};
 
-use backend_engine::operations::{Failure, Job, Progress, Question, Summary, Task, delete_for_good, leave, retry};
+use backend_engine::operations::{
+    Failure, Holder, Job, Progress, Question, Summary, Task, delete_for_good, leave, retry,
+};
 use gpui_component::dialog::DialogId;
 
 use super::conflict::Asked;
@@ -30,6 +32,7 @@ pub struct Work {
     pub task: Task,
     /// `None` once it has ended.
     pub job: Option<Rc<Job>>,
+    pub started: Instant,
     pub shown: bool,
     pub waiting: bool,
     pub paused: bool,
@@ -46,6 +49,11 @@ pub struct Work {
     /// What the buttons do after it ended: try again, and delete what the Recycle Bin refused.
     pub again: Option<Rc<Task>>,
     pub for_good: Option<Rc<Task>>,
+    /// The apps that keep the failed files busy, and what looks for them.
+    pub holders: Vec<Holder>,
+    pub finder: Option<gpui::Task<()>>,
+    /// The user wants it done as soon as those apps let go.
+    pub when_free: bool,
     /// Dropping them stops the job.
     pub _readers: [gpui::Task<()>; 2],
 }
@@ -56,6 +64,7 @@ impl Work {
             id,
             task,
             job,
+            started: Instant::now(),
             shown: false,
             waiting: false,
             paused: false,
@@ -68,6 +77,9 @@ impl Work {
             summary: Summary::default(),
             again: None,
             for_good: None,
+            holders: Vec::new(),
+            finder: None,
+            when_free: false,
             _readers: [gpui::Task::ready(()), gpui::Task::ready(())],
         }
     }
