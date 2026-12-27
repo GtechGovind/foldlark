@@ -34,6 +34,8 @@ use crate::{
 
 /// Changes are collected this long before they are applied together. The promise is 2 seconds.
 const COLLECT: Duration = Duration::from_millis(500);
+/// The same while nobody searches. Programs write to the same few files all the time, and that is one look then.
+const COLLECT_UNSEEN: Duration = Duration::from_secs(10);
 /// With more written files than this, listing their folder is less work than looking at each.
 const FEW: usize = 16;
 /// After a flood of changes the whole drive is read again, but that takes at most one part in this many of the time.
@@ -186,7 +188,9 @@ impl Worker<'_> {
                 scan_at.get_or_insert(ended + took * REST);
             }
             if !changes.is_empty() {
+                let count = changes.len();
                 self.apply(changes);
+                self.drive.applied(count);
                 self.drive.is_right_now();
             }
             if scan_at.is_some_and(|at| at <= Instant::now()) {
@@ -213,16 +217,14 @@ impl Worker<'_> {
                 message => message.ok(),
             },
         };
-        let until = Instant::now() + COLLECT;
+        let until = Instant::now() + if self.drive.is_wanted() { COLLECT } else { COLLECT_UNSEEN };
         while let Some(message) = next {
             match message {
                 Message::Stop | Message::WatchEnded => return None,
+                Message::Wanted => break,
                 Message::Heard(Heard::Ready) => {}
                 Message::Heard(Heard::Overflow) => overflow = true,
-                Message::Heard(Heard::Changes(more)) => {
-                    self.drive.taken(more.len());
-                    changes.extend(more);
-                }
+                Message::Heard(Heard::Changes(more)) => changes.extend(more),
             }
             next = messages.recv_timeout(until.saturating_duration_since(Instant::now())).ok();
         }

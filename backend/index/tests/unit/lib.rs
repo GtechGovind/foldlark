@@ -135,6 +135,7 @@ fn an_overflow_reads_the_whole_drive_again() {
     let deep = drive.names.read().unwrap().find(Path::new("deep")).unwrap();
     drive.names.write().unwrap().remove(ROOT, &[deep]);
     assert_eq!(index.status()[0].names, 0);
+    drive.want();
     assert!(drive.send(Message::Heard(Heard::Overflow)));
     wait_for_both();
 }
@@ -158,6 +159,25 @@ fn a_file_that_grows_is_looked_at_alone_and_new_folders_are_read_completely() {
         }
     };
     wait_for("log.txt", 4);
+    // Unseen changes wait longer, until someone searches.
+    let words = Words::parse("log").unwrap();
+    let search = || _ = index.search(&words, &crate::Scope::Everywhere, 1, &|| false);
+    fs::write(folder.0.join("disk\\log.txt"), "longer").unwrap();
+    let started = Instant::now();
+    while !index.is_behind() {
+        assert!(started.elapsed() < Duration::from_secs(10));
+        std::thread::sleep(Duration::from_millis(10));
+    }
+    std::thread::sleep(Duration::from_secs(1));
+    assert_eq!(size("log.txt"), Some(4));
+    search();
+    wait_for("log.txt", 6);
+    // A place that is asked about by hand is counted like any other change.
+    index.check(&folder.0.join("disk\\log.txt"));
+    while index.is_behind() {
+        assert!(started.elapsed() < Duration::from_secs(10));
+        std::thread::sleep(Duration::from_millis(10));
+    }
     fs::write(folder.0.join("disk\\log.txt"), "longer text").unwrap();
     wait_for("log.txt", 11);
     // Made elsewhere and moved in, so Windows tells about the top folder only.

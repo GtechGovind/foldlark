@@ -161,7 +161,13 @@ impl Index {
         stopped: &(dyn Fn() -> bool + Sync),
     ) -> Option<Results> {
         let drives = read(&self.drives).clone();
+        drives.iter().for_each(|drive| drive.want());
         names::search::search(&drives, &self.previous, words, scope, limit, stopped)
+    }
+
+    /// Whether something changed that [`Self::search`] cannot find yet. It will within two seconds of a search.
+    pub fn is_behind(&self) -> bool {
+        read(&self.drives).iter().any(|drive| drive.is_online() && drive.is_behind())
     }
 
     /// The first `limit` rows of a list about all drives, or `None` when `stopped` said so.
@@ -174,7 +180,7 @@ impl Index {
         for drive in read(&self.drives).iter() {
             if let Ok(below) = path.strip_prefix(&drive.root) {
                 let change = drive::watch::Change::Touched(below.into());
-                drive.send(drive::Message::Heard(drive::watch::Heard::Changes(vec![change])));
+                drive.hear(drive::watch::Heard::Changes(vec![change]));
             }
         }
     }

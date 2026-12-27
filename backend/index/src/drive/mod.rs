@@ -21,9 +21,14 @@ use crate::{drive::watch::Heard, names::Names, names::search::now};
 /// Changes that may wait while the drive is read. With more, reading it once again is less work.
 const MOST_WAITING: usize = 100_000;
 
+/// Seconds after a search in which changes are followed at once.
+const WANTED: u32 = 60;
+
 /// What the drive's thread is told.
 pub enum Message {
     Heard(Heard),
+    /// Someone searches, so what was collected counts now.
+    Wanted,
     WatchEnded,
     Stop,
 }
@@ -41,8 +46,10 @@ pub struct Drive {
     pub saved: AtomicU64,
     /// When the names were last known to be right, in seconds since 1970. Zero for never.
     pub updated: AtomicU32,
-    /// Changes in `messages` that nobody has looked at yet.
+    /// Changes that were heard and are not in `names` yet.
     waiting: AtomicUsize,
+    /// When someone searched last, in seconds since 1970.
+    wanted: AtomicU32,
     /// Ends the watcher.
     pub stop: Signal,
     pub stopping: AtomicBool,
@@ -62,6 +69,7 @@ impl Drive {
             saved: AtomicU64::new(0),
             updated: AtomicU32::new(0),
             waiting: AtomicUsize::new(0),
+            wanted: AtomicU32::new(0),
             stop,
             stopping: AtomicBool::new(false),
             messages: Mutex::new(messages),
@@ -84,8 +92,26 @@ impl Drive {
         self.send(Message::Heard(heard))
     }
 
-    /// `count` changes left the queue.
-    pub fn taken(&self, count: usize) {
+    /// Someone searches. The first time after a while, the thread is woken to catch up.
+    pub fn want(&self) {
+        let was_wanted = self.is_wanted();
+        self.wanted.store(now(), Ordering::Relaxed);
+        if !was_wanted {
+            self.send(Message::Wanted);
+        }
+    }
+
+    pub fn is_wanted(&self) -> bool {
+        now().saturating_sub(self.wanted.load(Ordering::Relaxed)) < WANTED
+    }
+
+    /// Something changed that a search does not see yet.
+    pub fn is_behind(&self) -> bool {
+        self.waiting.load(Ordering::Relaxed) > 0
+    }
+
+    /// `count` changes are in the names now.
+    pub fn applied(&self, count: usize) {
         self.waiting.fetch_sub(count, Ordering::Relaxed);
     }
 

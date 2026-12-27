@@ -239,14 +239,21 @@ fn is_link(folder: &Path) -> bool {
 
 fn search_index(session: &Session, words: &Words, scope: &Scope, events: Send, cancel: &Cancel) {
     let Ok(stop) = cancel.signal() else { return };
+    let mut looks_again = true;
     loop {
         // Asked before the search, so the last answer has every name.
         let reading = session.is_reading();
+        // While nobody searches, the index lets changes wait. It catches up now, and then a second look finds them.
+        let is_behind = looks_again && !reading && session.index.is_behind();
+        looks_again &= !is_behind;
         let has_names = session.index.status().iter().any(|drive| drive.online);
         let Some(results) = session.index.search(words, scope, LIMIT, &|| cancel.is_stopped()) else { return };
         let state = if reading { State::ReadingDrives } else { State::Complete };
         let answer = Answer { found: results.found, total: results.total, state };
-        if !events.send(Ok(answer)) || !reading || stop.wait(if has_names { LOOK_AGAIN } else { LOOK_SOON }) {
+        if !events.send(Ok(answer))
+            || !(reading || is_behind)
+            || stop.wait(if has_names { LOOK_AGAIN } else { LOOK_SOON })
+        {
             return;
         }
     }
