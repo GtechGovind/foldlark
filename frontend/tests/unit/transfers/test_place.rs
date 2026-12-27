@@ -24,6 +24,8 @@ impl Folder {
         static NEXT: AtomicU32 = AtomicU32::new(0);
         let name = format!("transfers-view-{}-{}", std::process::id(), NEXT.fetch_add(1, Ordering::Relaxed));
         let root = std::env::temp_dir().join(name);
+        // Left by an earlier run with the same process id, whose database was still open.
+        let _ = fs::remove_dir_all(&root);
         fs::create_dir(&root).unwrap();
         let long = fs::canonicalize(&root).unwrap();
         Self(PathBuf::from(long.to_str().unwrap().trim_start_matches(r"\\?\")))

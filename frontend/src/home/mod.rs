@@ -219,7 +219,7 @@ impl HomeView {
         if self.is_first_day() {
             self.load_drives(cx);
         } else {
-            self.drives = Vec::new();
+            (self.drives, self.drives_task) = (Vec::new(), Task::ready(()));
         }
         self.read_rules();
         self.end_opening(Ok(self.files.len() + self.folders.len() + self.apps.len()));

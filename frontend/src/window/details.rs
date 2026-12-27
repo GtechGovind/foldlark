@@ -165,7 +165,7 @@ fn page(rows: &[Row], kind: Kind) -> Inside {
     let start = rows.iter().position(|row| !row.text.trim().is_empty()).unwrap_or(rows.len());
     let mut rows = &rows[start..];
     let mut title = None;
-    if kind == Kind::Document
+    if matches!(kind, Kind::Document | Kind::Text)
         && let [first, rest @ ..] = rows
         && rest.first().is_none_or(|next| next.position != first.position)
     {

@@ -134,6 +134,10 @@ impl MainWindow {
                 cx.observe_window_activation(window, |_, window, cx| {
                     if window.is_window_active() {
                         opening::came_to_front(window, cx);
+                        // Another app may have put something else on the clipboard.
+                        if !Backend::engine(cx).shell.can_paste() {
+                            crate::files::set_cut(Vec::new(), cx);
+                        }
                     }
                 }),
                 cx.observe_window_bounds(window, |this, window, cx| {

@@ -20,6 +20,7 @@ use serde_json::Value;
 use super::{MainWindow, going::Step, opening};
 use crate::{
     app::{Backend, Command},
+    transfers,
     ui::theme,
 };
 
@@ -51,6 +52,14 @@ impl Drop for Folder {
             }
         });
         self.1.run_until_parked();
+        // File work goes on without its window, and needs the app until it ends.
+        for _ in 0..400 {
+            if !self.1.update(|cx| transfers::window_closed(false, cx)) {
+                break;
+            }
+            std::thread::sleep(Duration::from_millis(5));
+            self.1.run_until_parked();
+        }
         self.1.update(|cx| drop(cx.remove_global::<Backend>()));
         self.1.run_until_parked();
         // A late worker may still hold the database, or make it again, so the folder must stay away for a while.

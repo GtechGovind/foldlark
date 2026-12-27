@@ -12,7 +12,7 @@ use gpui::{
 use gpui_component::{Root, TitleBar};
 
 use super::{MainWindow, going::Missing, remember, sidebar::sections::Sections};
-use crate::{app::Backend, transfers};
+use crate::{app::Backend, files::FolderView, transfers};
 use backend_core::items::ItemPath;
 
 /// All windows, the one used last at the end.
@@ -129,7 +129,12 @@ pub fn settings_changed(cx: &mut App) {
         // A window that is closing needs no new look.
         let _ = handle.update(cx, |_, window, cx| {
             window.set_background_appearance(material);
-            let _ = view.update(cx, |this, cx| this.details_follow(window, cx));
+            let _ = view.update(cx, |this, cx| {
+                for folder in this.panes.values().filter_map(|pane| pane.folder.as_ref()) {
+                    folder.update(cx, FolderView::settings_changed);
+                }
+                this.details_follow(window, cx);
+            });
         });
     }
 }

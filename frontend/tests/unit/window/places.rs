@@ -10,6 +10,7 @@ use std::{
 
 use backend_core::{
     actions::{ActionId, Focus},
+    items::SortBy,
     logs::{Job, events},
     navigation::{Place, Side},
     settings::{Backspace, NewTab, OpensIn, Settings},
@@ -304,6 +305,31 @@ fn help_opens_and_closes_by_key_and_settings_once_as_a_tab(cx: &mut TestAppConte
     cx.simulate_keystrokes("ctrl-, ctrl-shift-tab ctrl-,");
     assert_eq!(place(&view, cx), Place::Settings);
     assert_eq!(view.read_with(cx, |view, _| view.tabs.all().len()), 2);
+}
+
+#[gpui::test]
+fn two_folders_side_by_side_are_sorted_each_for_itself(cx: &mut TestAppContext) {
+    let (folder, view, cx) = start(cx, |folder| Place::Folder(folder.make("one")));
+    let sorted_by_size = |side, cx: &mut VisualTestContext| {
+        view.read_with(cx, |view, cx| {
+            let pane = &view.panes[&(view.tabs.active().unwrap().id(), side)];
+            pane.shown_folder().unwrap().read(cx).view().order.by == SortBy::Size
+        })
+    };
+    run(&view, Command::Action(ActionId::SplitPanes), cx);
+    go(&view, &folder.0.join("one"), cx);
+    run(&view, Command::Action(ActionId::SortBySize), cx);
+    assert_eq!([Side::Left, Side::Right].map(|side| sorted_by_size(side, cx)), [true, false]);
+    assert!(cx.update(|_, cx| Backend::engine(cx).settings.read(|settings| settings.sort_by != SortBy::Size)));
+    // Another setting does not bring them together, but the same setting does.
+    let set = |change: fn(&mut Settings), cx: &mut VisualTestContext| {
+        cx.update(|_, cx| crate::app::change_settings(change, cx));
+        cx.run_until_parked();
+    };
+    set(|settings| settings.show_endings = false, cx);
+    assert_eq!([Side::Left, Side::Right].map(|side| sorted_by_size(side, cx)), [true, false]);
+    set(|settings| settings.sort_by = SortBy::Size, cx);
+    assert_eq!([Side::Left, Side::Right].map(|side| sorted_by_size(side, cx)), [true, true]);
 }
 
 #[gpui::test]

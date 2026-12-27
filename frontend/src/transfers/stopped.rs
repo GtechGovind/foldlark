@@ -41,7 +41,7 @@ pub fn open(view: WeakEntity<Transfers>, work: &Work, window: &mut Window, cx: &
         let (icon, title, way_on, go_on) = if is_full {
             ("drive", "transfers.stopped.full", "transfers.stopped.full.why", "transfers.stopped.free_up")
         } else {
-            ("unplug", "transfers.stopped.gone", "transfers.stopped.gone.why", "transfers.stopped.again")
+            ("unplugged", "transfers.stopped.gone", "transfers.stopped.gone.why", "transfers.stopped.again")
         };
         let head = question(icon, colors(cx).accent_text, t(title).into(), format!("{done} {}", t(way_on)), cx);
         let (stop, on) = (view.clone(), view.clone());

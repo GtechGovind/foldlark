@@ -100,3 +100,17 @@ fn a_double_click_opens_and_a_right_click_shows_the_menu(cx: &mut TestAppContext
     assert!(matches!(test.asked.borrow_mut().pop(), Some(Command::ShowMenu(place)) if place == at));
     assert_eq!(test.selected(), ["a.txt"]);
 }
+
+#[gpui::test]
+fn the_middle_button_opens_only_folders_aside(cx: &mut TestAppContext) {
+    let mut test = Test::with(named(&["sub", "a.txt"]), cx);
+    for row in [1, 0] {
+        let at = test.at_row(row);
+        test.cx.simulate_mouse_down(at, MouseButton::Middle, Modifiers::default());
+        test.cx.simulate_mouse_up(at, MouseButton::Middle, Modifiers::default());
+    }
+    let asked = test.asked.take();
+    let [Command::GoAside(Place::Folder(folder))] = asked.as_slice() else { panic!("{asked:?}") };
+    assert_eq!(folder, &ItemPath::from(r"C:\made up\sub"));
+    assert!(test.selected().is_empty());
+}
