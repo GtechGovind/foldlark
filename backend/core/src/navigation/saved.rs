@@ -12,7 +12,7 @@ use std::{
 use serde::{Deserialize, Deserializer, Serialize, Serializer};
 use serde_json::Value;
 
-use super::Visit;
+use super::{Side, Visit};
 use crate::{
     items::{ItemPath, SavedSelection},
     settings::WindowPlace,
@@ -67,6 +67,7 @@ pub struct SavedPane {
     #[serde(deserialize_with = "those_we_know")]
     pub visits: Vec<Visit>,
     pub current: usize,
+    pub side: Side,
 }
 
 /// A closed tab and its position in the window.
@@ -140,7 +141,11 @@ impl SavedPane {
             let focused = visit.selection.focused.clone();
             Visit { selection: SavedSelection { names: Vec::new(), focused }, place: visit.place.clone(), ..*visit }
         };
-        Self { visits: visits[first..end].iter().map(shorten).collect(), current: current - first }
+        Self {
+            visits: visits[first..end].iter().map(shorten).collect(),
+            current: current - first,
+            side: Side::default(),
+        }
     }
 }
 

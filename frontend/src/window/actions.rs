@@ -113,6 +113,7 @@ impl MainWindow {
                 self.with_active_tab(|this, tab, window, cx| this.pull_out(tab, None, window, cx), window, cx)
             }
             SplitPanes => self.toggle_split(window, cx),
+            SplitDown => self.toggle_split_down(window, cx),
             SwitchPane => self.switch_side(window, cx),
             SwapPanes => self.swap_sides(window, cx),
             GoBack => self.go_to(Step::Back, window, cx),

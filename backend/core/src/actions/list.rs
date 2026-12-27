@@ -76,6 +76,7 @@ actions! {
 
     // Panes.
     SplitPanes        "action.split_panes"         Window ctrl_shift("p"), [];
+    SplitDown         "action.split_down"          Window ctrl_shift("d"), [];
     SwitchPane        "action.switch_pane"         Window key("f6"), [OtherPane];
     SwapPanes         "action.swap_panes"          Window ctrl("u"), [OtherPane];
     CopyToOtherPane   "action.copy_to_other_pane"  Files shift("f5"), [OtherPane, OtherFolder, Selection, Folder];

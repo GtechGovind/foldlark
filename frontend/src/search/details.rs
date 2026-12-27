@@ -182,6 +182,7 @@ fn sign_of(action: ActionId) -> &'static str {
         ActionId::NewTab => "plus",
         ActionId::CloseTab => "close",
         ActionId::SplitPanes => "split",
+        ActionId::SplitDown => "split-down",
         ActionId::OpenRecycleBin | ActionId::EmptyRecycleBin | ActionId::Delete => "trash",
         ActionId::DeleteForever => "shredder",
         ActionId::ViewDetails => "list",

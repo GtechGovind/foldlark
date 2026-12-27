@@ -3,7 +3,7 @@
 use backend_core::{
     items::ItemPath,
     logs::{Job, events},
-    navigation::{History, Place, Side, TabId},
+    navigation::{History, Moves, Place, Side, TabId},
 };
 use backend_engine::drives::Found;
 use gpui::{Context, Window};
@@ -73,32 +73,34 @@ impl MainWindow {
         }
     }
 
-    /// The sides of this tab changed places.
-    pub(super) fn swap_going(&mut self, id: TabId) {
-        if let Some(going) = self.going.as_mut().filter(|going| going.key.0 == id) {
-            going.key.1 = match going.key.1 {
-                Side::Left => Side::Right,
-                Side::Right => Side::Left,
-            };
+    /// The panes of this tab changed places.
+    pub(super) fn move_going(&mut self, id: TabId, moves: &Moves) {
+        if let Some(going) = self.going.as_mut().filter(|going| going.key.0 == id)
+            && let Some((_, to)) = moves.iter().find(|(from, _)| *from == going.key.1)
+        {
+            going.key.1 = *to;
         }
     }
 
     /// Keeps the scroll and selection of a tab's panes for when they are shown again.
     pub(super) fn remember_positions(&mut self, id: TabId, cx: &mut Context<Self>) {
-        for key in [(id, Side::Left), (id, Side::Right)] {
+        for key in self.keys_of(id) {
             if let Some((scroll, selection)) = self.panes.get(&key).and_then(|pane| pane.position(cx)) {
                 self.change_history(key, |history| history.leave(scroll, selection));
             }
         }
     }
 
+    /// Every pane of a tab.
+    pub(super) fn keys_of(&self, id: TabId) -> Vec<(TabId, Side)> {
+        self.tabs.get(id).map(|tab| tab.panes.sides().map(|side| (id, side)).collect()).unwrap_or_default()
+    }
+
     /// Changes the history of one pane, also when another one is active.
     fn change_history(&mut self, key: (TabId, Side), change: impl FnOnce(&mut History)) {
-        let Some(tab) = self.tabs.get_mut(key.0) else { return };
-        let active = tab.panes.active_side();
-        tab.panes.activate(key.1);
-        change(tab.panes.active_mut());
-        tab.panes.activate(active);
+        if let Some(history) = self.tabs.get_mut(key.0).and_then(|tab| tab.panes.side_mut(key.1)) {
+            change(history);
+        }
     }
 
     /// Ends the log job once the folder is loaded. Called whenever a pane changes.

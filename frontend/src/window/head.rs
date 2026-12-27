@@ -20,7 +20,7 @@ use crate::{
 
 const HEIGHT: f32 = 68.;
 /// Below this width most tools move into the menu with the three dots.
-const ROOM: f32 = 760.;
+const ROOM: f32 = 800.;
 
 type Tool = (&'static str, &'static str, ActionId);
 
@@ -31,10 +31,11 @@ const EDIT: [Tool; 5] = [
     ("edit", "action.rename", ActionId::Rename),
     ("trash", "action.delete", ActionId::Delete),
 ];
-const VIEW: [Tool; 4] = [
+const VIEW: [Tool; 5] = [
     ("list", "window.view_details", ActionId::ViewDetails),
     ("grid", "window.view_icons", ActionId::ViewIcons),
     ("split", "window.split", ActionId::SplitPanes),
+    ("split-down", "window.split_down", ActionId::SplitDown),
     ("terminal", "action.open_terminal", ActionId::OpenTerminal),
 ];
 
@@ -42,7 +43,8 @@ impl MainWindow {
     /// `None` on Home and in Settings, which have heads of their own.
     pub(super) fn head(&self, width: f32, cx: &mut Context<Self>) -> Option<AnyElement> {
         let panes = self.active_panes()?;
-        let (place, is_split) = (&panes.active().current().place, panes.is_split());
+        let place = &panes.active().current().place;
+        let (is_split, is_split_down) = (panes.has_two_columns(), panes.is_split_down());
         let shown = self.active_pane()?.shown_folder().map(|folder| folder.read(cx).view());
         let bar = div()
             .id("head")
@@ -78,6 +80,7 @@ impl MainWindow {
                 ActionId::ViewDetails => !shown.icons,
                 ActionId::ViewIcons => shown.icons,
                 ActionId::SplitPanes => is_split,
+                ActionId::SplitDown => is_split_down,
                 _ => false,
             };
             bar.children(EDIT.map(|tool| button(tool, cx)))
@@ -186,7 +189,7 @@ impl MainWindow {
             let now = this.situation(true, cx);
             let row = |(icon, label, action): Tool| Row::action(action, icon, label, &now);
             let edit = [EDIT[0], EDIT[2], EDIT[3]].map(row).into();
-            let view = [VIEW[2], VIEW[3]].map(row).into();
+            let view = [VIEW[2], VIEW[3], VIEW[4]].map(row).into();
             let sort = Row::sub("sort", "window.tool.arrange", menus::arrange_menu(this.shown(cx)));
             Menu::new(vec![edit, view, vec![sort]])
         })

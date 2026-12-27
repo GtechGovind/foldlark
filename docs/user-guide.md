@@ -352,8 +352,9 @@ open in Foldlark. [privacy.md](privacy.md) has the details.
 | Move the tab left, right | Ctrl+Shift+Page Up, Ctrl+Shift+Page Down |
 | New window | Ctrl+N |
 | Two sides | Ctrl+Shift+P |
-| Go to the other side | F6 |
-| Swap the two sides | Ctrl+U |
+| One below the other | Ctrl+Shift+D |
+| Go to the next side | F6 |
+| Swap with the other side | Ctrl+U |
 | Copy the selection to the other side | Shift+F5 |
 | Move the selection to the other side | Shift+F6 |
 
@@ -361,7 +362,9 @@ Right-click a tab to duplicate it, pin it, move it to a new window or close it. 
 middle click or a double-click. Drag a tab to change its position, onto another window to move it there, or out of
 the title bar to give it its own window.
 
-Each side of a split tab has its own folder and its own history. Ctrl+Shift+P again keeps only the active side.
+Each side of a split tab has its own folder and its own history. Ctrl+Shift+P again keeps only the active side. Both
+sides can be divided once more with Ctrl+Shift+D, so a tab shows up to four folders. With three or four, copying and
+moving go to the one you were in before. It has a small sign in its title.
 
 The next start brings back your windows and tabs, with both sides, the way back, scroll position and selection. A tab
 whose folder is gone opens at the nearest folder that still exists. Settings, page "Start and Home", can start with
@@ -545,8 +548,9 @@ be changed in this version.
 | Ctrl+Tab, Ctrl+Shift+Tab | Next, previous tab |
 | Ctrl+Shift+Page Up, Ctrl+Shift+Page Down | Move tab left, right |
 | Ctrl+Shift+P | Two sides |
-| F6 | Go to the other side |
-| Ctrl+U | Swap the two sides |
+| Ctrl+Shift+D | One below the other |
+| F6 | Go to the next side |
+| Ctrl+U | Swap with the other side |
 | Alt+Left, Alt+Right | Back, forward |
 | Backspace | Back, or up if set so |
 | Alt+Up | Up one folder |

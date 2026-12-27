@@ -1,6 +1,6 @@
 //! History, visited folders, pins, tabs, panes and the saved session.
 //!
-//! A window has [`Tabs`]. Each tab has one or two [`Panes`]. Each pane has its own [`History`].
+//! A window has [`Tabs`]. Each tab has one to four [`Panes`]. Each pane has its own [`History`].
 
 mod address;
 mod history;
@@ -13,7 +13,7 @@ mod visited;
 
 pub use address::{AddressPart, address_parts, nearest_folder, typed_path};
 pub use history::{History, Place, Visit};
-pub use panes::{PaneError, Panes, Side};
+pub use panes::{Moves, PaneError, Panes, Side};
 pub use saved::{ClosedTab, SavedPane, SavedSession, SavedTab, SavedWindow};
 pub use tabs::{Tab, TabId, Tabs};
 pub use tree::{Branch, BranchState, Tree};

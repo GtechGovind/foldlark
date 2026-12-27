@@ -7,7 +7,7 @@ use std::time::Duration;
 
 use backend_core::{
     logs::{Job, events},
-    navigation::{ClosedTab, SavedSession, SavedTab, SavedWindow, Side, Tab, Tabs},
+    navigation::{ClosedTab, SavedSession, SavedTab, SavedWindow, Tab, Tabs},
     settings::StartIn,
 };
 use backend_engine::last_session::LastTime;
@@ -278,8 +278,8 @@ impl MainWindow {
     /// With the scroll and selection as they are on screen now.
     fn saved_tab(&self, tab: &Tab, cx: &App) -> SavedTab {
         let mut saved = tab.save();
-        for (pane, side) in saved.panes.iter_mut().zip([Side::Left, Side::Right]) {
-            if let Some((scroll, selection)) = self.panes.get(&(tab.id(), side)).and_then(|pane| pane.position(cx))
+        for pane in &mut saved.panes {
+            if let Some((scroll, selection)) = self.panes.get(&(tab.id(), pane.side)).and_then(|pane| pane.position(cx))
                 && let Some(visit) = pane.visits.get_mut(pane.current)
             {
                 (visit.scroll, visit.selection) = (scroll, selection);
@@ -308,8 +308,8 @@ impl MainWindow {
     /// The folders of a tab that comes back may be gone since. They are looked at when it is first shown.
     pub(super) fn check_restored(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         let Some(id) = self.tabs.active().map(Tab::id).filter(|id| self.unchecked.remove(id)) else { return };
-        for side in [Side::Left, Side::Right] {
-            self.check_pane((id, side), Missing::Restored, window, cx);
+        for key in self.keys_of(id) {
+            self.check_pane(key, Missing::Restored, window, cx);
         }
     }
 }

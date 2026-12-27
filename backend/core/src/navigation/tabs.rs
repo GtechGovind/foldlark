@@ -30,7 +30,7 @@ impl Tab {
 
     /// What to write down, to bring it back later.
     pub fn save(&self) -> SavedTab {
-        SavedTab { pinned: self.pinned, panes: self.panes.save(), active: self.panes.active_side() as usize }
+        SavedTab { pinned: self.pinned, panes: self.panes.save(), active: self.panes.active_number() }
     }
 
     /// The name of this tab.
