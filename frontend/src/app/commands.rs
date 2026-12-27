@@ -37,6 +37,8 @@ pub enum Command {
     OpenSettingsPage(&'static str),
     /// Change files. The transfers screen asks what must be asked, then does it.
     Work(FileWork),
+    /// Make the drive with this top folder safe to take out.
+    Eject(ItemPath),
     Pin(ItemPath),
     Unpin(ItemPath),
     /// The right-click menu for what is selected in the active pane.

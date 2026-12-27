@@ -318,10 +318,15 @@ Home shows what you may need next:
 
 - **Continue**: files and folders you worked with lately, as cards with a look inside
 - **Apps**: apps you used lately
+- **New downloads**: what came into your Downloads folder in the last 7 days, with the website it came from. **Move
+  to Pictures** (or Videos, Music, Documents) files it away in one click, and Undo brings it back. A download that is
+  still running is shown as running and is never moved.
 - **Recent**: a list of recent files
+- **Drives**: each drive with its free space. A line below it warns when Windows says that the disk is failing.
+  **Eject** makes a USB drive, a card or a disc safe to take out.
 
-Each item says why it is there, for example "Edited today" or "Opened on 5 of the last 30 days". On the first day,
-before there is anything to suggest, Home shows your drives.
+Each item says why it is there, for example "Edited today" or "Opened on 5 of the last 30 days". The website is the one
+that the browser noted beside the file. Without such a note it says "Unknown website".
 
 Right-click an item, or press Shift+F10, to open it, open it in a new tab, show it in its folder, pin it, or ask
 "Why is this here?". The same menu hides things for good: never suggest this file, this folder and everything in it,
@@ -361,6 +366,12 @@ The Recycle Bin in the sidebar lists your deleted items, with the folder each on
 - **Restore** puts the selected items back. An item has to be restored before it can be opened.
 - **Delete forever** removes the selected items for good, after a question.
 - **Empty Recycle Bin** removes everything in it, after a question.
+
+## Ejecting a drive
+
+**Eject** is on Home and in the right-click menu of a drive in the sidebar. Foldlark closes what it has open there
+itself. When a copy to or from the drive is running, it waits and says so. When another program has a file open on the
+drive, the message names that program.
 
 ## In place of File Explorer
 
@@ -436,7 +447,7 @@ Animations on, the app follows the animation setting of Windows.
 | Open with | Home, Downloads | Home |
 | Start with Windows | On, Off | Off |
 | Keep ready in the background | On, Off | On |
-| Continue, Apps, Recent files | On, Off for each part of Home | On |
+| Continue, Apps, New downloads, Recent files, Drives | On, Off for each part of Home | On |
 | Files shown | 4 to 20 | 8 |
 | New tab opens | Home, The same folder | Home |
 | From other apps | New tab, New window | New tab |

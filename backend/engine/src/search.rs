@@ -147,6 +147,20 @@ impl Search {
         self.0.index.news.next()
     }
 
+    /// Ends all work of the index on a drive that is to be ejected. Its names are saved.
+    pub(crate) fn let_go(&self, root: &std::path::Path) {
+        if let Some(session) = self.session() {
+            session.index.remove_drive(root);
+        }
+    }
+
+    /// Asks for the drives again, because one that was let go of is still here.
+    pub(crate) fn look_at_drives(&self) {
+        if let Some(session) = self.session() {
+            session.ask_drives();
+        }
+    }
+
     #[cfg(test)]
     pub(crate) fn index(&self) -> &Indexing {
         &self.0.index

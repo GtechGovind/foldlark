@@ -100,8 +100,9 @@ pub fn tab_menu(is_pinned: bool, run: Heard<ActionId>) -> Menu {
     ])
 }
 
-pub fn drive_menu(root: &ItemPath) -> Menu {
-    Menu::new(vec![going(root), terminals(root, None), vec![properties(root)]])
+pub fn drive_menu(root: &ItemPath, can_eject: bool) -> Menu {
+    let eject = can_eject.then(|| Row::ask("eject", "menus.eject", Command::Eject(root.clone())));
+    Menu::new(vec![going(root), terminals(root, None), eject.into_iter().collect(), vec![properties(root)]])
 }
 
 /// `move_to` hears the new place of the pin that is at `at` now.

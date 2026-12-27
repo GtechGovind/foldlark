@@ -15,6 +15,8 @@ pub const A11Y_CHECK: &str = "a11y.check";
 pub const ACTION_RUN: &str = "action.run";
 pub const DRAG_DROP: &str = "drag.drop";
 pub const DRIVES_LIST: &str = "drives.list";
+pub const DRIVE_EJECT: &str = "drive.eject";
+pub const DRIVE_MOUNT: &str = "drive.mount";
 /// Opening folders was switched to our app or back.
 pub const DEFAULT_SWITCH: &str = "default.switch";
 pub const EXPLORER_REFRESH: &str = "explorer.refresh";
@@ -26,6 +28,7 @@ pub const FOLDER_WATCH: &str = "folder.watch";
 pub const HOME_OPEN: &str = "home.open";
 pub const HOME_RANK: &str = "home.rank";
 pub const HOME_SAVE: &str = "home.save";
+pub const HOME_SHELF: &str = "home.shelf";
 pub const HOME_WINDOWS: &str = "home.windows";
 pub const INDEX_LOAD: &str = "index.load";
 pub const INDEX_RESCAN: &str = "index.rescan";

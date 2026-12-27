@@ -137,7 +137,7 @@ pub fn size_of(item: &Item, total: Option<&Total>) -> String {
     }
 }
 
-fn size(bytes: u64) -> String {
+pub fn size(bytes: u64) -> String {
     const UNITS: [&str; 5] = ["files.size.kb", "files.size.mb", "files.size.gb", "files.size.tb", "files.size.pb"];
     if bytes < 1024 {
         return t_with("files.size.bytes", bytes);

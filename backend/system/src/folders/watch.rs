@@ -22,6 +22,8 @@ use windows::Win32::{Foundation::HANDLE, Storage::FileSystem::FILE_FLAGS_AND_ATT
 const JOIN: Duration = Duration::from_millis(100);
 /// Where Windows does not tell us about the folder above, we look this often whether ours was moved.
 const LOOK: Duration = Duration::from_secs(5);
+/// How long a drive that someone ejects is left alone. If it is still there after that, it stayed.
+const AWAY: Duration = Duration::from_secs(3);
 
 /// What must happen to a listed folder to make it current again.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -61,9 +63,8 @@ impl FolderWatch {
     pub fn open(folder: &Path) -> Result<Self, FolderError> {
         let job = Job::start(events::FOLDER_WATCH);
         let opened = long_path(folder).and_then(|path| {
-            // First, so that a move right after opening is heard too.
-            let beside = path.parent().and_then(|above| Notice::of_folders(above).ok());
-            Ok((beside, Listener::open(&path)?, path))
+            let (beside, listener) = listen(&path)?;
+            Ok((beside, listener, path))
         });
         match opened {
             Ok((beside, listener, path)) => Ok(Self { path, beside, listener, job }),
@@ -82,9 +83,9 @@ impl FolderWatch {
         rest: &dyn Fn() -> Duration,
         on_update: &mut dyn FnMut(Update),
     ) -> Result<(), FolderError> {
-        let Self { path, beside, listener, job } = self;
+        let Self { path, mut beside, mut listener, job } = self;
         let mut updates = 0;
-        let ended = follow(listener, beside.as_ref(), &path, stop, rest, &mut |update| {
+        let mut tell = |update| {
             // Only the first is logged. Watching the log's own folder would otherwise never end.
             if updates == 0 {
                 let count = if let Update::Changes(changes) = &update { changes.len() } else { 1 };
@@ -92,7 +93,19 @@ impl FolderWatch {
             }
             updates += 1;
             on_update(update);
-        });
+        };
+        let ended = loop {
+            match follow(listener, beside, &path, stop, rest, &mut tell) {
+                Ok(End::Leaving) if !stop.wait(AWAY) => {}
+                Ok(_) => break Ok(()),
+                Err(error) => break Err(error),
+            }
+            match listen(&path) {
+                Ok(again) => (beside, listener) = again,
+                Err(error) => break Err(error),
+            }
+            tell(Update::ListAgain);
+        };
         // Windows reports a deleted folder as "access denied". Looking again gives the real reason.
         let ended = ended.map_err(|error| match open_folder(&path, FILE_FLAGS_AND_ATTRIBUTES(0)) {
             Err(reason) => reason,
@@ -109,26 +122,44 @@ impl FolderWatch {
     }
 }
 
-/// Takes the listener, because a deleted folder may keep existing until its handle is closed.
+fn listen(path: &Path) -> Result<(Option<Notice>, Listener), FolderError> {
+    // First, so that a move right after opening is heard too.
+    let beside = path.parent().and_then(|above| Notice::of_folders(above).ok());
+    Ok((beside, Listener::open(path)?))
+}
+
+/// Why following ended without an error.
+enum End {
+    Stopped,
+    /// Someone ejects the drive. Nothing here is open on it any more.
+    Leaving,
+}
+
+/// Takes the listeners, because a deleted folder may keep existing until its handle is closed.
 fn follow(
-    mut listener: Listener,
-    beside: Option<&Notice>,
+    listener: Listener,
+    beside: Option<Notice>,
     folder: &Path,
     stop: &Signal,
     rest: &dyn Fn() -> Duration,
     on_update: &mut dyn FnMut(Update),
-) -> Result<(), FolderError> {
+) -> Result<End, FolderError> {
+    let leaving = listener.leaving();
+    // What is made last goes first, and whoever ejects the drive waits until both of these are closed.
+    let (beside, mut listener) = (beside, listener);
     let mut joined = Joined::default();
     let mut send_at: Option<Instant> = None;
     let mut sent_at: Option<Instant> = None;
     // The top folder of a drive cannot be moved.
     let look = (beside.is_none() && folder.parent().is_some()).then_some(LOOK);
-    let handles = [Some(stop.handle()), Some(listener.arrived()), beside.map(Notice::handle)];
+    let asked = leaving.as_ref().map(|leaving| leaving.asked().handle());
+    let handles = [Some(stop.handle()), Some(listener.arrived()), asked, beside.as_ref().map(Notice::handle)];
     let handles: Vec<HANDLE> = handles.into_iter().flatten().collect();
     loop {
         // Without news this sleeps, so an open folder costs nothing.
         match wait_any(&handles, send_at.map(|at| at.saturating_duration_since(Instant::now())).or(look)) {
-            Some(0) => return Ok(()),
+            Some(0) => return Ok(End::Stopped),
+            Some(2) if asked.is_some() => return Ok(End::Leaving),
             Some(1) => {
                 listener.take(&mut joined)?;
                 send_at.get_or_insert_with(|| {
@@ -137,7 +168,7 @@ fn follow(
                 });
             }
             woken => {
-                if let (Some(_), Some(beside)) = (woken, beside) {
+                if let (Some(_), Some(beside)) = (woken, &beside) {
                     beside.listen_again();
                 }
                 if listener.was_moved() {

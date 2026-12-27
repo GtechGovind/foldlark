@@ -5,6 +5,7 @@ mod actions;
 mod address_bar;
 mod details;
 mod details_panel;
+mod ejecting;
 mod gestures;
 mod going;
 mod head;

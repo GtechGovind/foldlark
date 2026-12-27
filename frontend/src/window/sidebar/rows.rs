@@ -140,8 +140,11 @@ impl MainWindow {
             .children(end.map(|end| note(end, cx)))
             .map(|row| opens(row, place, cx))
             .map(|row| {
-                let root = drive.root.clone();
-                right_click(row, cx, move |_, _| menus::drive_menu(&root))
+                let (root, is_elsewhere) = (drive.root.clone(), drive.kind == DriveKind::Network);
+                right_click(row, cx, move |_, cx| {
+                    let can_eject = !is_elsewhere && Backend::engine(cx).drives.can_eject(&root);
+                    menus::drive_menu(&root, can_eject)
+                })
             })
             .into_any_element()
     }

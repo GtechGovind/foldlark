@@ -4,6 +4,7 @@
 //! and results arrive through the events of a [`Running`] job.
 
 pub mod drives;
+pub mod eject;
 pub mod explorer;
 pub mod files;
 pub mod home;
@@ -15,6 +16,7 @@ pub mod search;
 mod session;
 pub mod settings;
 mod shared;
+pub mod shelf;
 pub mod shell;
 pub mod sizes;
 

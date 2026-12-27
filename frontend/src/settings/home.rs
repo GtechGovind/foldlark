@@ -46,6 +46,10 @@ pub const PAGE: Page = Page {
                         control: Switch(|now| now.home_apps, |new, is_on| new.home_apps = is_on),
                     },
                     Setting {
+                        label: "settings.home_downloads",
+                        control: Switch(|now| now.home_downloads, |new, is_on| new.home_downloads = is_on),
+                    },
+                    Setting {
                         label: "settings.home_recent",
                         control: Switch(|now| now.home_recent, |new, is_on| new.home_recent = is_on),
                     },
@@ -60,6 +64,10 @@ pub const PAGE: Page = Page {
                             write: |new, value| new.recent_files = value,
                             words: Words::Number,
                         }),
+                    },
+                    Setting {
+                        label: "settings.home_drives",
+                        control: Switch(|now| now.home_drives, |new, is_on| new.home_drives = is_on),
                     },
                 ],
             },

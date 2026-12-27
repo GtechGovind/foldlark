@@ -2,8 +2,18 @@
 //!
 //! Each drive is asked on its own thread, so a sleeping or dead one never makes the others wait.
 
+mod blockers;
+mod device;
+mod eject;
+mod health;
+mod image;
+mod leaving;
 mod watch;
 
+pub use eject::{EjectError, can_eject, eject};
+pub use health::{Health, health};
+pub use image::{MountError, is_image, mount};
+pub use leaving::Leaving;
 pub use watch::watch_drives;
 
 use crate::folders::{FolderError, long_path};

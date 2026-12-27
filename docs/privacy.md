@@ -73,6 +73,8 @@ from memory, and **Delete** on the same page removes the saved files.
 
 ### Kept only in memory
 
+- New downloads on Home: names, sizes and the website that the browser noted in the file's `Zone.Identifier`. Only the
+  name of the website is shown, and nothing of it is saved (`backend/system/src/security/origin.rs`).
 - Your last three searches in the search box, until the window closes. Search words are not written to the disk or
   the log.
 - The clipboard holds what you copy: files, or a path as text. Other programs can read the clipboard, as always in

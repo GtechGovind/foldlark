@@ -78,9 +78,10 @@ fn each_kind_of_item_has_its_own_rows() {
     assert!(labels(&rows(&one, &folder, &split, Some(&file))).contains(&"move_to_other_pane"));
     assert_eq!(labels(&pins(0, 2)), words("open open_in_new_tab move_up move_down unpin"));
     assert_eq!(
-        labels(&drive_menu(&PathBuf::from(r"C:\"))),
+        labels(&drive_menu(&PathBuf::from(r"C:\"), false)),
         words("open open_in_new_tab open_terminal open_terminal_as_admin properties")
     );
+    assert!(labels(&drive_menu(&PathBuf::from(r"E:\"), true)).contains(&"eject"));
 }
 
 #[test]
@@ -153,7 +154,7 @@ fn every_text_is_in_the_language_file() {
     let app = OtherApp { name: "Notes".into(), id: "none".into() };
     let mut menus = vec![
         pins(0, 1),
-        drive_menu(&item[0]),
+        drive_menu(&item[0], true),
         new_menu(),
         tab_menu(true, Rc::new(|_, _, _| {})),
         tab_menu(false, Rc::new(|_, _, _| {})),

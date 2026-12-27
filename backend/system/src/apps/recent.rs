@@ -30,7 +30,8 @@ use windows::{
             Registry::{HKEY, HKEY_CURRENT_USER, KEY_READ, RegCloseKey, RegEnumValueW, RegOpenKeyExW},
         },
         UI::Shell::{
-            FOLDERID_Downloads, FOLDERID_Recent, IShellLinkW, KF_FLAG_DEFAULT, SHGetKnownFolderPath, ShellLink,
+            FOLDERID_Desktop, FOLDERID_Documents, FOLDERID_Downloads, FOLDERID_Music, FOLDERID_Pictures,
+            FOLDERID_Recent, FOLDERID_Videos, IShellLinkW, KF_FLAG_DEFAULT, SHGetKnownFolderPath, ShellLink,
         },
     },
     core::{HSTRING, Interface, PWSTR},
@@ -66,7 +67,31 @@ pub fn recent_items(stopped: &dyn Fn() -> bool) -> Result<Vec<RecentItem>, AppsE
 
 /// Where Windows keeps downloads, also when the user moved that folder.
 pub fn downloads_folder() -> Option<PathBuf> {
-    known_folder(&FOLDERID_Downloads).ok()
+    my_folder(MyFolder::Downloads)
+}
+
+/// One of the folders every user has.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum MyFolder {
+    Desktop,
+    Documents,
+    Downloads,
+    Music,
+    Pictures,
+    Videos,
+}
+
+/// Where it is now, also when the user moved it.
+pub fn my_folder(folder: MyFolder) -> Option<PathBuf> {
+    known_folder(match folder {
+        MyFolder::Desktop => &FOLDERID_Desktop,
+        MyFolder::Documents => &FOLDERID_Documents,
+        MyFolder::Downloads => &FOLDERID_Downloads,
+        MyFolder::Music => &FOLDERID_Music,
+        MyFolder::Pictures => &FOLDERID_Pictures,
+        MyFolder::Videos => &FOLDERID_Videos,
+    })
+    .ok()
 }
 
 fn known_folder(id: &windows::core::GUID) -> windows::core::Result<PathBuf> {

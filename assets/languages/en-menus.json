@@ -49,6 +49,7 @@
   "menus.group_by_date": "Group by last change",
   "menus.app": "App",
   "menus.properties": "Properties",
+  "menus.eject": "Eject",
   "menus.copy_path": "Copy path",
   "menus.sort": "Sort and group",
   "menus.view": "View",

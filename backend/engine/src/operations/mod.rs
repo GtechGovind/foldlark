@@ -35,6 +35,7 @@ mod undo;
 #[cfg(test)]
 #[path = "../../tests/unit/operations/undo.rs"]
 mod undo_tests;
+mod used;
 mod windows;
 mod work;
 
@@ -66,6 +67,7 @@ use settle::Settled;
 use talk::Talk;
 use turns::Turns;
 pub use undo::{next_redo, next_undo};
+use used::Used;
 use work::Worker;
 
 /// Everything that changes files. Nothing else in the app may.
@@ -73,6 +75,7 @@ use work::Worker;
 pub struct Operations {
     shared: Shared,
     turns: Turns,
+    used: Used,
     settled: Arc<Mutex<Settled>>,
     /// Tests turn this off to work as on a USB drive.
     has_bin: fn(&Path) -> bool,
@@ -266,7 +269,13 @@ impl Job {
 
 impl Operations {
     pub(crate) fn new(shared: &Shared) -> Self {
-        Self { shared: shared.clone(), turns: Turns::default(), settled: Arc::default(), has_bin: has_recycle_bin }
+        Self {
+            shared: shared.clone(),
+            turns: Turns::default(),
+            used: Used::default(),
+            settled: Arc::default(),
+            has_bin: has_recycle_bin,
+        }
     }
 
     /// Does `task` when all earlier ones are done.
@@ -274,7 +283,9 @@ impl Operations {
         let (replies, inbox) = channel();
         let stop = Cancel::default();
         let (this, worker_stop, turn) = (self.clone(), stop.clone(), self.turns.join());
+        let using = self.use_drives(&task);
         let running = Running::start("operation", move |events, cancel| {
+            let _using = using;
             let talk = Talk::new(events, cancel, worker_stop, inbox);
             Worker::new(&this, &talk, turn).run(task);
         })

@@ -10,7 +10,7 @@ use backend_core::{
     settings::{NewTab as NewTabShows, OpensIn},
 };
 use backend_engine::media::Wanted;
-use gpui::{Anchor, Context, Pixels, Point, Window};
+use gpui::{Anchor, Context, Pixels, Point, SharedString, Window};
 use gpui_component::{WindowExt, notification::Notification};
 
 use super::{MainWindow, going::Step, opening, pane::Pane, words::blocked};
@@ -53,6 +53,7 @@ impl MainWindow {
             }
             Command::OpenSettingsPage(address) => cx.open_url(address),
             Command::Work(work) => self.work(work, window, cx),
+            Command::Eject(root) => self.eject(root, window, cx),
             Command::Pin(item) => self.pin(&item, window, cx),
             Command::Unpin(item) => self.unpin(&item, window, cx),
             Command::ShowMenu(position) => self.show_menu(position, window, cx),
@@ -293,9 +294,20 @@ impl MainWindow {
         if in_files { Focus::Files } else { Focus::Other }
     }
 
+    /// Shows `text` at the bottom, in place of the last one with the same `key`.
+    pub(super) fn say(
+        &mut self,
+        key: &'static str,
+        text: impl Into<SharedString>,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        let message = Notification::new().id1::<Message>(key).message(text).placement(Anchor::BottomCenter);
+        window.push_notification(message, cx);
+    }
+
     /// A short message at the bottom. `key` is from `assets/languages`.
     pub(super) fn tell(&mut self, key: &'static str, window: &mut Window, cx: &mut Context<Self>) {
-        let message = Notification::new().id1::<Message>(key).message(t(key)).placement(Anchor::BottomCenter);
-        window.push_notification(message, cx);
+        self.say(key, t(key), window, cx);
     }
 }

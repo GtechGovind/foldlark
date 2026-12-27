@@ -1,0 +1,73 @@
+//! Which drives the waiting and running work uses, so that none is ejected meanwhile.
+
+use std::{
+    path::{Component, Path, PathBuf, Prefix},
+    sync::{Arc, Mutex, MutexGuard, PoisonError},
+};
+
+use super::{Operations, Task};
+
+/// Letters of drives, one for each task that uses them.
+#[derive(Clone, Default)]
+pub struct Used(Arc<Mutex<Vec<u8>>>);
+
+/// Drives in use until this is dropped.
+pub struct Using {
+    used: Used,
+    letters: Vec<u8>,
+}
+
+impl Used {
+    fn lock(&self) -> MutexGuard<'_, Vec<u8>> {
+        self.0.lock().unwrap_or_else(PoisonError::into_inner)
+    }
+}
+
+impl Operations {
+    /// Whether a task that was started reads or writes on the drive at `root`.
+    pub fn uses(&self, root: &Path) -> bool {
+        letter(root).is_some_and(|letter| self.used.lock().contains(&letter))
+    }
+
+    pub(crate) fn use_drives(&self, task: &Task) -> Using {
+        let mut letters: Vec<u8> = paths(task).into_iter().filter_map(|path| letter(path)).collect();
+        letters.sort_unstable();
+        letters.dedup();
+        self.used.lock().extend(&letters);
+        Using { used: self.used.clone(), letters }
+    }
+}
+
+impl Drop for Using {
+    fn drop(&mut self) {
+        let mut used = self.used.lock();
+        for letter in &self.letters {
+            if let Some(at) = used.iter().position(|used| used == letter) {
+                used.swap_remove(at);
+            }
+        }
+    }
+}
+
+/// What the task says itself. Undo and the Recycle Bin name no places, and while they work, Windows keeps the drive.
+fn paths(task: &Task) -> Vec<&PathBuf> {
+    match task {
+        Task::Copy { items, to } | Task::Move { items, to } => items.iter().chain([to]).collect(),
+        Task::Again { items, .. } => items.iter().flat_map(|(from, to)| [from, to]).collect(),
+        Task::Rename { item, .. } => vec![item],
+        Task::New { inside, .. } => vec![inside],
+        Task::Delete { items, .. } | Task::Restore(items) => items.iter().collect(),
+        Task::EmptyRecycleBin(drive) => drive.iter().collect(),
+        Task::Undo(_) | Task::Redo(_) => Vec::new(),
+    }
+}
+
+fn letter(path: &Path) -> Option<u8> {
+    match path.components().next()? {
+        Component::Prefix(prefix) => match prefix.kind() {
+            Prefix::Disk(letter) | Prefix::VerbatimDisk(letter) => Some(letter.to_ascii_uppercase()),
+            _ => None,
+        },
+        _ => None,
+    }
+}

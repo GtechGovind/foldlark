@@ -4,7 +4,7 @@
 //! every item its full target name and a `replace` flag. Danger checks, the queue and undo are in
 //! `backend/core/src/operations`.
 
-mod com;
+pub(crate) mod com;
 mod error;
 mod items;
 mod listener;
