@@ -37,7 +37,10 @@ use windows::{
             Registry::{HKEY_LOCAL_MACHINE, RRF_RT_REG_SZ, RegGetValueW},
             Threading::{GetCurrentProcess, OpenProcessToken},
         },
-        UI::WindowsAndMessaging::AllowSetForegroundWindow,
+        UI::WindowsAndMessaging::{
+            AllowSetForegroundWindow, SPI_GETCLIENTAREAANIMATION, SYSTEM_PARAMETERS_INFO_UPDATE_FLAGS,
+            SystemParametersInfoW,
+        },
     },
     core::{BOOL, Error, HSTRING, w},
 };
@@ -76,6 +79,21 @@ pub fn start_or_hand_over(app: &str, folder: Option<&Path>) -> Start {
         }
     });
     if asked.is_ok() && wait.recv_timeout(ANSWER_LIMIT).is_ok() { Start::HandedOver } else { Start::NoAnswer }
+}
+
+/// Whether Windows shows animations. People who do not like them, or get dizzy, turn them off there.
+pub fn has_animations() -> bool {
+    let mut on = BOOL(1);
+    // SAFETY: Windows writes one `BOOL` to `on`, which outlives the call.
+    let read = unsafe {
+        SystemParametersInfoW(
+            SPI_GETCLIENTAREAANIMATION,
+            0,
+            Some((&raw mut on).cast()),
+            SYSTEM_PARAMETERS_INFO_UPDATE_FLAGS::default(),
+        )
+    };
+    read.is_err() || on.as_bool()
 }
 
 /// Whether Windows can draw Mica behind a window. When the user turned it off, Windows itself draws a plain colour.

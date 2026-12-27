@@ -8,6 +8,8 @@ mod scroll_bar;
 mod tests;
 mod text;
 
+pub use pixels::{draw, to_image};
+
 use std::{sync::Arc, time::Duration};
 
 use backend_core::{

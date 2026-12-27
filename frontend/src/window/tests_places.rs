@@ -12,6 +12,7 @@ use backend_core::{
     actions::{ActionId, Focus},
     logs::{Job, events},
     navigation::{Place, Side},
+    settings::Backspace,
 };
 use backend_engine::Running;
 use gpui::{Entity, Modifiers, MouseButton, NavigationDirection, TestAppContext, VisualTestContext, point, px};
@@ -273,4 +274,30 @@ fn copying_and_moving_go_to_the_transfers_only_when_allowed(cx: &mut TestAppCont
     run(&view, Command::Action(ActionId::OpenRecycleBin), cx);
     let bin = now(cx);
     assert!(bin.in_recycle_bin && bin.can_go_back && !bin.in_folder);
+}
+
+#[gpui::test]
+fn backspace_goes_back_or_up_as_the_user_likes(cx: &mut TestAppContext) {
+    let (folder, view, cx) = start(cx, |folder| Place::Folder(folder.make("one")));
+    let (one, inner) = (folder.make("one"), folder.make("one/inner"));
+    go(&view, &inner, cx);
+    go(&view, &folder.make("two"), cx);
+    cx.simulate_keystrokes("backspace");
+    assert_eq!(place(&view, cx), Place::Folder(inner.clone()));
+    cx.update(|_, cx| Backend::engine(cx).settings.change(|settings| settings.backspace = Backspace::Up)).unwrap();
+    cx.simulate_keystrokes("backspace");
+    assert_eq!(place(&view, cx), Place::Folder(one));
+}
+
+#[gpui::test]
+fn settings_and_help_open_and_close_by_key(cx: &mut TestAppContext) {
+    let (_folder, _view, cx) = start(cx, |folder| Place::Folder(folder.make("one")));
+    let is_open = |cx: &mut VisualTestContext| cx.update(|window, cx| window.has_active_dialog(cx));
+    for key in ["ctrl-,", "f1"] {
+        cx.simulate_keystrokes(key);
+        assert!(is_open(cx), "{key}");
+        cx.simulate_keystrokes("escape");
+        cx.run_until_parked();
+        assert!(!is_open(cx), "{key} closed");
+    }
 }

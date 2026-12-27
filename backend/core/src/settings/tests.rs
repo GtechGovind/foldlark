@@ -16,7 +16,11 @@ fn a_missing_file_gives_defaults_and_a_change_makes_it_readable() {
     let (mut file, problem) = SettingsFile::open(&path);
     assert_eq!((file.settings(), problem), (&Settings::default(), None));
     file.change(|settings| settings.theme = Theme::Dark).unwrap();
-    assert_eq!(fs::read_to_string(&path).unwrap(), "{\n  \"theme\": \"dark\",\n  \"show_hidden\": false\n}\n");
+    let text = fs::read_to_string(&path).unwrap();
+    assert!(
+        text.starts_with("{\n  \"theme\": \"dark\",\n  \"show_hidden\": false,\n") && text.ends_with("\n}\n"),
+        "{text}"
+    );
     assert_eq!(SettingsFile::open(&path).0.settings().theme, Theme::Dark);
 }
 

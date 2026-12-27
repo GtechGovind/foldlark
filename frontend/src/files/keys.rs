@@ -26,6 +26,7 @@ impl FolderView {
             ActionId::SortByDate => self.sort_by(SortBy::Date, cx),
             ActionId::SortByType => self.sort_by(SortBy::Type, cx),
             ActionId::SortBySize => self.sort_by(SortBy::Size, cx),
+            ActionId::GroupByDate => self.toggle_groups(window, cx),
             ActionId::FilterFolder => self.open_filter(window, cx),
             ActionId::ShowHidden | ActionId::ShowSystem | ActionId::ShowEndings => self.toggle(action, window, cx),
             ActionId::Refresh => self.refresh(window, cx),
@@ -99,29 +100,25 @@ impl FolderView {
     /// Where a movement key leads.
     fn row_for(&self, key: &str) -> Option<usize> {
         let last = self.rows.visible.len().checked_sub(1)?;
-        let across = self.in_a_row();
         let height = f32::from(self.scroll.0.borrow().base_handle.bounds().size.height);
-        let page = ((height / self.row_height()) as usize).max(1) * across;
-        let now = self.selection.focused_row(&self.rows.visible);
-        let (step, is_down) = match key {
-            "home" => return Some(0),
-            "end" => return Some(last),
-            "up" => (across, false),
-            "down" => (across, true),
-            "pageup" => (page, false),
-            "pagedown" => (page, true),
-            "left" if self.icons.is_some() => (1, false),
-            "right" if self.icons.is_some() => (1, true),
-            _ => return None,
-        };
+        let page = ((height / self.row_height()) as isize).max(1);
         // The first key press only shows where the keyboard is.
-        let Some(now) = now else { return Some(0) };
-        Some(if is_down {
-            // The last line of icons may be shorter. From the line above it, Down goes to its end.
-            if now + step > last && now / across == last / across { now } else { (now + step).min(last) }
-        } else {
-            now.checked_sub(step).unwrap_or(if step == across { now } else { 0 })
-        })
+        let now = self.selection.focused_row(&self.rows.visible);
+        let go = |step: &dyn Fn(usize) -> usize| Some(now.map_or(0, step));
+        match key {
+            "home" => Some(0),
+            "end" => Some(last),
+            "up" => go(&|now| self.row_beside(now, -1)),
+            "down" => go(&|now| self.row_beside(now, 1)),
+            "pageup" => go(&|now| if self.line_of(now) as isize <= page { 0 } else { self.row_beside(now, -page) }),
+            "pagedown" => go(&|now| {
+                let left = self.line_count() - self.line_of(now);
+                if left as isize <= page { last } else { self.row_beside(now, page) }
+            }),
+            "left" if self.icons.is_some() => go(&|now| now.saturating_sub(1)),
+            "right" if self.icons.is_some() => go(&|now| (now + 1).min(last)),
+            _ => None,
+        }
     }
 
     fn type_to_jump(&mut self, letters: &str) {
@@ -137,9 +134,10 @@ impl FolderView {
     fn menu_at_focus(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         let bounds = self.scroll.0.borrow().base_handle.bounds();
         let row = self.selection.focused_row(&self.rows.visible).unwrap_or(0);
-        let down = (row / self.in_a_row()) as f32 * self.row_height() + PAD - self.scrolled() + self.row_height() / 2.;
+        let down = self.line_of(row) as f32 * self.row_height() + PAD - self.scrolled() + self.row_height() / 2.;
         let down = px(down).max(px(0.)).min(bounds.size.height);
-        let across = if self.icons.is_some() { (row % self.in_a_row()) as f32 * self.tile_width() } else { 0. };
+        let column = row - self.rows_from(self.line_of(row)).start;
+        let across = if self.icons.is_some() { self.gutter() + column as f32 * self.tile_width() } else { 0. };
         self.ask(Command::ShowMenu(bounds.origin + point(px(across + 40.), down)), window, cx);
     }
 }

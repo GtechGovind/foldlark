@@ -17,8 +17,10 @@ use backend_system::{folders::long_path, operations::OperationError};
 
 /// Reading such a file would download it: offline, recall on open, recall on data access.
 const CLOUD_ONLY: u32 = 0x1000 | 0x4_0000 | 0x40_0000;
-/// Counting for a question ends after this, so the user never waits long for it.
+/// Counting for a question ends after this, so the user never waits long for it. Up to [`MANY`] it goes on.
 const COUNT_LIMIT: Duration = Duration::from_secs(3);
+/// The danger check wants to know whether there are more items than this.
+pub const MANY: u64 = 1_000;
 
 type Looked = Result<Option<Stamp>, OperationError>;
 
@@ -176,7 +178,7 @@ pub struct Count {
     pub all: bool,
 }
 
-/// Counts `items` and everything inside, up to `most` or for a few seconds.
+/// Counts `items` and everything inside, up to `most`. Above [`MANY`] only for a few seconds.
 pub fn count(items: &[ItemPath], most: u64, stopped: &dyn Fn() -> bool) -> Count {
     let started = Instant::now();
     let mut count = Count { items: items.len() as u64, bytes: 0, all: true };
@@ -190,7 +192,7 @@ pub fn count(items: &[ItemPath], most: u64, stopped: &dyn Fn() -> bool) -> Count
         add(&mut count, item.clone(), exact(item).map_or(Err(ErrorKind::InvalidInput.into()), fs::symlink_metadata));
     }
     while let Some(folder) = folders.pop() {
-        if count.items > most || started.elapsed() > COUNT_LIMIT || stopped() {
+        if count.items > most || count.items > MANY && started.elapsed() > COUNT_LIMIT || stopped() {
             count.all = false;
             break;
         }

@@ -79,23 +79,35 @@ impl FolderView {
 
     /// Takes new rows and keeps the selection, the scroll and a rename on the same items.
     pub(super) fn show(&mut self, rows: Rows, window: &mut Window, cx: &mut Context<Self>) {
-        let top_row = (self.scrolled() / self.row_height()) as usize * self.in_a_row();
+        let top_row = self.rows_from((self.scrolled() / self.row_height()) as usize).start;
+        let top_line = self.line_of(top_row);
         let top = self.rows.visible.get(top_row).copied();
+        let keyboard = self.selection.focused_row(&self.rows.visible);
         self.state = if rows.is_loading { State::Loading { is_slow: false } } else { State::Ready };
         self.replace_rows(rows, cx);
 
-        if let Some(places) = self.rows.places.take() {
+        let places = self.rows.places.take();
+        let was_moved = places.is_some();
+        if let Some(places) = places {
             let place = |item: usize| places.get(item).copied().flatten();
             self.selection.items_moved(&places);
             self.rename_moved(place, window, cx);
             let new_row = top.and_then(place).and_then(|item| self.row_of(item));
             // At the very top, new items should come into view instead of pushing the list down.
             if let Some(new_row) = new_row.filter(|_| self.scrolled() > 0.) {
-                let line = |row: usize| (row / self.in_a_row()) as f32;
-                self.scroll_to(self.scrolled() + (line(new_row) - line(top_row)) * self.row_height());
+                let moved = self.line_of(new_row) as f32 - top_line as f32;
+                self.scroll_to(self.scrolled() + moved * self.row_height());
             }
         }
         self.selection.keep_visible(&self.rows.visible);
+        // What had the keyboard was deleted. Its neighbour gets it, but is not selected, so a second
+        // press of Delete does nothing.
+        if let Some(row) = keyboard.filter(|_| was_moved)
+            && self.selection.focused_row(&self.rows.visible).is_none()
+            && let Some(last) = self.rows.visible.len().checked_sub(1)
+        {
+            self.selection.focus(&self.rows.visible, row.min(last));
+        }
         if let Some((scroll, saved)) = self.restore.take() {
             self.selection = Selection::restore(&saved, &self.rows.items, &self.rows.visible);
             self.scroll_to(scroll);

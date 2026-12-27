@@ -1,6 +1,6 @@
 //! The questions: conflicts, and the ones before something is lost.
 
-use std::fs;
+use std::{fs, os::windows::fs::OpenOptionsExt};
 
 use backend_engine::media::Picture;
 use gpui::{TestAppContext, px};
@@ -163,12 +163,47 @@ fn emptying_the_recycle_bin_asks_first() {
     assert_eq!((steps.len(), steps[0].title.as_str()), (1, "Empty the Recycle Bin?"));
 }
 
-#[gpui::test]
-fn pictures_keep_their_colours(cx: &mut TestAppContext) {
+#[test]
+fn pictures_keep_their_colours() {
     let pixels = vec![1, 2, 3, 255, 10, 20, 30, 255, 40, 50, 60, 128, 70, 80, 90, 0];
-    let picture = Picture { width: 2, height: 2, pixels: pixels.clone() };
-    let svg = cx.update(|cx| cx.svg_renderer());
-    let image = to_image(&picture).unwrap().to_image_data(svg).unwrap();
+    let image = to_image(Picture { width: 2, height: 2, pixels: pixels.clone() }).unwrap();
     assert_eq!(image.as_bytes(0).unwrap(), pixels);
-    assert!(to_image(&Picture { width: 3, height: 2, pixels }).is_none());
+    assert!(to_image(Picture { width: 3, height: 2, pixels }).is_none());
+}
+
+#[gpui::test]
+fn a_small_window_shows_every_answer_and_keeps_room_for_the_files(cx: &mut TestAppContext) {
+    let place = Folder::new();
+    let mut test = conflicts(&place, 1, cx);
+    test.view.update_in(test.cx, |view, window, cx| view.show_history(window, cx));
+    for (width, height) in [(1200., 800.), (640., 480.)] {
+        test.cx.simulate_resize(gpui::size(px(width), px(height)));
+        test.draw();
+        assert!(test.cx.debug_bounds("transfers-panel").unwrap().size.height <= px(height * 0.4 + 1.));
+        let card = test.cx.debug_bounds("transfers-conflict").unwrap();
+        for name in ["transfers-replace", "transfers-skip", "transfers-same"] {
+            let button = test.cx.debug_bounds(name).unwrap();
+            assert!(button.left() >= card.left() && button.right() <= card.right(), "{name} at {width}");
+            assert!(button.bottom() <= card.bottom(), "{name} at {width}");
+        }
+    }
+}
+
+#[gpui::test]
+fn retry_of_an_undo_never_takes_back_newer_work(cx: &mut TestAppContext) {
+    let place = Folder::new();
+    let (one, two) = (place.file("a/one.txt", "one"), place.file("a/two.txt", "two"));
+    let mut test = Test::new(&place, cx);
+    test.start(FileWork::Move { items: vec![one], to: place.folder("b") });
+    test.until("undo is possible", |view| view.can_undo());
+    let busy = fs::File::options().read(true).share_mode(1).open(place.0.join("b/one.txt")).unwrap();
+    test.start(FileWork::Undo);
+    test.ended();
+    assert!(test.shows("transfers-retry"));
+    drop(busy);
+    test.start(FileWork::Rename { item: two, name: "new.txt".into() });
+    test.ended();
+    test.click("transfers-retry");
+    test.ended();
+    assert_eq!((place.read("a/one.txt"), place.read("a/new.txt")), ("one".into(), "two".into()));
 }

@@ -31,12 +31,6 @@
   "menus.verb.play": "Play",
   "menus.verb.wallpaper": "Set as desktop background",
   "menus.verb.pin_to_home": "Pin in File Explorer",
-  "menus.key.ctrl": "Ctrl",
-  "menus.key.alt": "Alt",
-  "menus.key.shift": "Shift",
-  "menus.key.enter": "Enter",
-  "menus.key.space": "Space",
-  "menus.key.delete": "Del",
   "menus.why.nothing_selected": "Nothing selected",
   "menus.why.not_one_selected": "Select just one",
   "menus.why.not_in_folder": "Only in a folder",
@@ -49,5 +43,8 @@
   "menus.problem.no_app": "No app on this PC can open this.",
   "menus.problem.clipboard_busy": "Another app is using the clipboard. Please try again.",
   "menus.problem.nothing_selected": "Select something first.",
-  "menus.problem.failed": "Windows could not do this. Please try again."
+  "menus.problem.failed": "Windows could not do this. Please try again.",
+  "menus.open_terminal": "Open terminal here",
+  "menus.open_terminal_as_admin": "Open terminal as administrator",
+  "menus.group_by_date": "Group by last edited"
 }

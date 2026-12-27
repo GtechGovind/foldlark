@@ -1,6 +1,6 @@
 //! The sidebar: Home, Recycle Bin, and sections with pins, drives and network places.
 
-use backend_core::navigation::Place;
+use backend_core::{actions::ActionId, items::ItemPath, navigation::Place};
 use backend_engine::{
     drives::{Drive, DriveKind},
     home::Pin,
@@ -14,6 +14,7 @@ use gpui_component::menu::{ContextMenuExt, PopupMenu, PopupMenuItem};
 use super::{
     MainWindow, opening,
     sections::{Section, Sections, Shown},
+    sidebar_rows::action_row,
     tab_bar::DragLabel,
     words::settings_problem,
 };
@@ -27,6 +28,7 @@ pub struct Sidebar {
     pub pins: Vec<Pin>,
     /// Kept up to date by the engine, sorted by letter.
     pub drives: Vec<Drive>,
+    downloads: Option<ItemPath>,
     _drives: Task<()>,
     _pins: Task<()>,
 }
@@ -70,6 +72,7 @@ impl Sidebar {
             sections: engine.settings.read(Sections::read),
             pins: engine.home.pins(),
             drives: Vec::new(),
+            downloads: engine.shell.downloads(),
             _drives: drives,
             _pins: pins,
         }
@@ -88,38 +91,53 @@ impl MainWindow {
             .flat_map(|shown| self.section(*shown, cx))
             .collect();
         let (this, state) = (cx.weak_entity(), self.sidebar.sections.clone());
-        div()
+        let places = div()
             .id("places")
             .role(Role::Navigation)
             .aria_label(t("window.places"))
-            .w(px(226.))
-            .flex_none()
+            .flex_1()
+            .min_h_0()
             .px(px(8.))
             .py(px(10.))
             .flex()
             .flex_col()
             .gap(px(1.))
             .overflow_y_scroll()
-            .bg(colors.panel)
-            .border_r_1()
-            .border_color(colors.line)
             .child(self.place_row("home", "window.home", Place::Home, cx))
+            .children(
+                self.sidebar
+                    .downloads
+                    .clone()
+                    .map(|folder| self.place_row("download", "window.downloads", Place::Folder(folder), cx)),
+            )
             .child(self.place_row("trash", "window.recycle_bin", Place::RecycleBin, cx))
             .children(sections)
-            .context_menu(move |menu, _, _| hidden_menu(menu, &state, &this))
+            .context_menu(move |menu, _, _| hidden_menu(menu, &state, &this));
+        div()
+            .w(px(226.))
+            .flex_none()
+            .flex()
+            .flex_col()
+            .bg(colors.sidebar)
+            .border_r_1()
+            .border_color(colors.line)
+            .child(places)
+            .child(
+                div()
+                    .flex_none()
+                    .flex()
+                    .items_center()
+                    .gap(px(4.))
+                    .p(px(8.))
+                    .child(action_row("gear", "window.open_settings", ActionId::OpenSettings, cx).flex_1())
+                    .child(self.action_button("help", "action.show_help", ActionId::ShowHelp, cx)),
+            )
     }
 
     fn section(&self, shown: Shown, cx: &mut Context<Self>) -> Vec<AnyElement> {
         let rows: Vec<AnyElement> = match shown.section {
-            Section::Pinned if self.sidebar.pins.is_empty() => vec![
-                div()
-                    .px(px(10.))
-                    .py(px(4.))
-                    .text_size(px(12.5))
-                    .text_color(colors(cx).muted)
-                    .child(t("window.no_pins"))
-                    .into_any_element(),
-            ],
+            // A title without rows says nothing.
+            Section::Pinned if self.sidebar.pins.is_empty() => return Vec::new(),
             Section::Pinned if !shown.is_folded => {
                 (0..self.sidebar.pins.len()).filter_map(|at| self.pin_row(at, cx)).collect()
             }

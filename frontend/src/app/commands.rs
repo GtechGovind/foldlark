@@ -20,6 +20,11 @@ pub enum Command {
     /// Open files with their default app. Folders open here.
     Open(Vec<ItemPath>),
     OpenWith(ItemPath),
+    /// A terminal in this folder.
+    OpenTerminal {
+        folder: ItemPath,
+        as_admin: bool,
+    },
     /// Start an installed app by its id.
     StartApp(String),
     /// Open a Windows Settings page by its `ms-settings:` address.

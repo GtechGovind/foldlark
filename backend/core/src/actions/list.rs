@@ -29,6 +29,15 @@ const fn ctrl_shift(key: &'static str) -> Option<Shortcut<'static>> {
     Some(Shortcut { ctrl: true, alt: false, shift: true, key })
 }
 
+/// Second shortcuts, for people who come from other programs. Off while typing text.
+pub(super) const ALSO: &[(Option<Shortcut<'static>>, ActionId)] = &[
+    (key("backspace"), ActionId::GoBack),
+    (ctrl("l"), ActionId::EditAddress),
+    (key("f4"), ActionId::EditAddress),
+    (ctrl("e"), ActionId::ShowCommands),
+    (key("f3"), ActionId::ShowCommands),
+];
+
 /// Makes the ids and the table from the same lines, so neither can miss one.
 macro_rules! actions {
     ($($id:ident $name:literal $area:ident $shortcut:expr, $needs:expr;)*) => {
@@ -49,6 +58,7 @@ macro_rules! actions {
 
 actions! {
     // Window and tabs.
+    ShowHelp          "action.show_help"           Window key("f1"), [];
     ShowCommands      "action.show_commands"       Window ctrl("k"), [];
     OpenSettings      "action.open_settings"       Window ctrl(","), [];
     NewWindow         "action.new_window"          Window ctrl("n"), [];
@@ -87,6 +97,8 @@ actions! {
     SortByType        "action.sort_by_type"        Window None, [];
     SortBySize        "action.sort_by_size"        Window None, [];
     FilterFolder      "action.filter_folder"       Window ctrl("f"), [];
+    GroupByDate       "action.group_by_date"       Window ctrl("g"), [Folder];
+    ShowDetails       "action.show_details"        Window alt("p"), [];
     ShowHidden        "action.show_hidden"         Window ctrl("h"), [];
     ShowSystem        "action.show_system"         Window ctrl_shift("h"), [];
     ShowEndings       "action.show_endings"        Window ctrl_shift("e"), [];
@@ -100,6 +112,8 @@ actions! {
     Open              "action.open"                Files key("enter"), [Selection];
     OpenInNewTab      "action.open_in_new_tab"     Files ctrl("enter"), [Selection];
     OpenWith          "action.open_with"           Files None, [Selection, Folder];
+    OpenTerminal      "action.open_terminal"       Files shift("f4"), [Folder];
+    OpenTerminalAsAdmin "action.open_terminal_as_admin" Files None, [Folder];
     ShowInExplorer    "action.show_in_explorer"    Files None, [Folder];
     Preview           "action.preview"             Files key("space"), [Selection];
     Pin               "action.pin"                 Files None, [Selection];

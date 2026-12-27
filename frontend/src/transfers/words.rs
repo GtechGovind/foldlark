@@ -129,6 +129,9 @@ pub fn task_title(task: &Task) -> String {
 pub(super) fn detail(work: &Work) -> String {
     let now = &work.progress;
     if work.job.is_some() {
+        if work.stopping {
+            return t("transfers.stopping").into();
+        }
         if work.waiting {
             return t("transfers.waiting").into();
         }

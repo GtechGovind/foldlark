@@ -13,12 +13,13 @@ use gpui_component::scroll::Scrollbar;
 use super::{
     FolderView,
     header::{GAP, SIDE},
+    lines::Line,
     pictures::{ROW_ICON, picture_name},
-    words::{Kind, date, size_of, type_of},
+    words::{Kind, age, date, size_of, type_of},
 };
 use crate::ui::{
     icons,
-    text::t,
+    text::{number, t},
     theme::{MONO, colors},
 };
 
@@ -29,17 +30,16 @@ pub const PAD: f32 = 6.;
 impl FolderView {
     pub(super) fn list(&self, cx: &mut Context<Self>) -> impl IntoElement + use<> {
         let colors = colors(cx);
-        let lines = self.rows.visible.len().div_ceil(self.in_a_row());
         let rows = uniform_list(
             "rows",
-            lines,
+            self.line_count(),
             cx.processor(|this, lines: Range<usize>, window, cx| {
-                let first = lines.start * this.in_a_row();
-                let last = (lines.end * this.in_a_row()).min(this.rows.visible.len());
-                this.drawn(first..last, window, cx);
+                let first = this.rows_from(lines.start).start;
+                let last = lines.end.checked_sub(1).map_or(0, |last| this.rows_from(last).end);
+                this.drawn(first..last.max(first), window, cx);
                 let focused =
                     this.focus.is_focused(window).then(|| this.selection.focused_row(&this.rows.visible)).flatten();
-                lines.map(|line| this.line(line, focused, window, cx)).collect()
+                lines.map(|line| this.draw_line(line, focused, window, cx)).collect()
             }),
         )
         .track_scroll(&self.scroll)
@@ -110,21 +110,53 @@ impl FolderView {
             // Always there, so the rows do not move when the keyboard comes in.
             .border_1()
             .border_color(gpui::transparent_black())
-            .focus_visible(|list| list.border_color(colors.accent_text))
+            // The row with the keyboard has its own frame, so one around the list would only be loud.
+            .when(self.selection.focused_row(&self.rows.visible).is_none(), |list| {
+                list.focus_visible(|list| list.border_color(colors.accent_text))
+            })
     }
 
-    fn line(&self, line: usize, focused: Option<usize>, window: &Window, cx: &mut Context<Self>) -> AnyElement {
-        if self.icons.is_none() {
-            return self.row(line, focused, window, cx).into_any_element();
-        }
-        let first = line * self.in_a_row();
-        let tiles = first..(first + self.in_a_row()).min(self.rows.visible.len());
+    fn draw_line(&self, at: usize, focused: Option<usize>, window: &Window, cx: &mut Context<Self>) -> AnyElement {
+        let tiles = match self.line(at) {
+            Some(Line::Items(rows)) if self.icons.is_none() => {
+                return self.row(rows.start, focused, window, cx).into_any_element();
+            }
+            Some(Line::Items(rows)) => rows,
+            Some(Line::Title(group)) => {
+                return self.group_title(group, cx).h(px(ROW)).items_end().pb(px(6.)).into_any_element();
+            }
+            None => return div().into_any_element(),
+        };
+        let title = self.group_beside(at).map(|group| self.group_title(group, cx).pt(px(14.)));
         div()
             .w_full()
             .h(px(self.row_height()))
             .flex()
+            .when(self.gutter() > 0., |line| line.child(div().w(px(self.gutter())).flex_none().children(title)))
             .children(tiles.map(|row| self.tile(row, focused, window, cx)).collect::<Vec<_>>())
             .into_any_element()
+    }
+
+    /// Such as "Yesterday 12".
+    fn group_title(&self, group: usize, cx: &Context<Self>) -> Div {
+        let colors = colors(cx);
+        let Some(group) = self.rows.groups.get(group) else { return div() };
+        let name = SharedString::from(age(group.age));
+        div()
+            .flex()
+            .gap(px(8.))
+            .px(px(SIDE))
+            .text_size(px(12.5))
+            .child(
+                div()
+                    .id("group")
+                    .role(Role::Heading)
+                    .aria_label(name.clone())
+                    .truncate()
+                    .font_weight(gpui::FontWeight(600.))
+                    .child(name),
+            )
+            .child(div().text_color(colors.muted).child(number(group.items)))
     }
 
     fn row(&self, row: usize, focused: Option<usize>, window: &Window, cx: &mut Context<Self>) -> Stateful<Div> {

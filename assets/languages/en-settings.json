@@ -1,0 +1,20 @@
+{
+  "settings.title": "Settings",
+  "settings.theme": "Theme",
+  "settings.glass": "Glass",
+  "settings.motion": "Animations",
+  "settings.details": "Details panel",
+  "settings.backspace": "Backspace",
+  "settings.automatic": "Automatic",
+  "settings.light": "Light",
+  "settings.dark": "Dark",
+  "settings.on": "On",
+  "settings.off": "Off",
+  "settings.subtle": "Subtle",
+  "settings.strong": "Strong",
+  "settings.goes_back": "Goes back",
+  "settings.goes_up": "Goes up",
+  "settings.open_file": "Open settings file",
+  "settings.help.files": "Files",
+  "settings.help.window": "Window"
+}

@@ -80,7 +80,7 @@ const SHAPES: [(&str, &str); 4] = [
 ];
 
 /// Line icons. The last five have the names the component library asks for.
-const LINES: [(&str, &str); 46] = [
+const LINES: [(&str, &str); 51] = [
     ("back", "M15 5l-7 7 7 7"),
     ("check", "M5 12l5 5 9-10"),
     ("clock", "M12 4a8 8 0 1 0 0 16 8 8 0 0 0 0-16zM12 8v4.5l3 2"),
@@ -92,12 +92,14 @@ const LINES: [(&str, &str); 46] = [
     ("drive", "M4 14h16v5H4zM4 14l3-9h10l3 9M16.5 16.5h.01"),
     ("edit", "M4 20l1-5L16 4l4 4L9 19z"),
     ("eye", "M3 12s3.500-6 9-6 9 6 9 6-3.500 6-9 6-9-6-9-6zM12 9.500a2.500 2.500 0 1 0 0 5 2.500 2.500 0 0 0 0-5z"),
+    ("file", "M6 3h8l5 5v13H6zM14 3v5h5"),
     ("folder", "M3 6h7l2 2h9v11H3z"),
     ("forward", "M9 5l7 7-7 7"),
     (
         "gear",
         "M12 9a3 3 0 1 0 0 6 3 3 0 0 0 0-6zM12 3v3M12 18v3M3 12h3M18 12h3M5.600 5.600l2.100 2.100M16.300 16.300l2.100 2.100M18.400 5.600l-2.100 2.100M7.700 16.300l-2.100 2.100",
     ),
+    ("help", "M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM9.5 9.5a2.5 2.500 0 1 1 3.500 2.300c-.7.300-1 .8-1 1.700M12 17h.01"),
     ("git", "M7 4v16M7 14c6 0 10-2 10-7M17 4.500v.01"),
     ("grid", "M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z"),
     ("home", "M4 11l8-7 8 7v9h-5v-6H9v6H4z"),
@@ -109,14 +111,17 @@ const LINES: [(&str, &str); 46] = [
     ("more", "M6 12h.01M12 12h.01M18 12h.01"),
     ("move", "M4 12h15M13 6l6 6-6 6"),
     ("network", "M12 4v6M5 20v-5h14v5M12 10v5M9 4h6v5H9zM3 20h4M17 20h4"),
+    ("paste", "M8 5H5v16h14V5h-3M8 3h8v5H8zM9 13h6M9 17h4"),
     ("pause", "M8 5v14M16 5v14"),
     ("pin", "M9 4h6l-1 6 3 3H7l3-3zM12 13v7"),
     ("play", "M8 5l11 7-11 7z"),
     ("plus", "M12 5v14M5 12h14"),
+    ("refresh", "M19 12a7 7 0 1 1-2-5l2 2M19 4v5h-5"),
     ("search", "M11 4a7 7 0 1 0 0 14 7 7 0 0 0 0-14zM16 16l4.5 4.5"),
     ("share", "M12 15V4M8 8l4-4 4 4M5 12v8h14v-8"),
     ("shelf", "M4 13h4l2 3h4l2-3h4v7H4zM12 3v8M9 8l3 3 3-3"),
     ("shield", "M12 3l8 3v6c0 5-4 8-8 9-4-1-8-4-8-9V6z"),
+    ("sort", "M7 5v14M4 16l3 3 3-3M13 6h8M13 12h6M13 18h4"),
     ("split", "M4 5h16v14H4zM12 5v14"),
     ("storage", "M12 4a8 8 0 1 0 8 8h-8zM15 3.500A8 8 0 0 1 20.500 9H15z"),
     ("tag", "M4 4h8l8 8-8 8-8-8zM8 8h.01"),

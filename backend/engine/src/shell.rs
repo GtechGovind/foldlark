@@ -7,6 +7,7 @@ use std::{io, path::PathBuf, sync::mpsc, thread, time::Duration};
 
 use backend_core::logs::{Job, events};
 use backend_system::{
+    apps::downloads_folder,
     input,
     shell::{self, ShellError},
 };
@@ -97,6 +98,16 @@ impl Shell {
     /// `place` can also be a Windows name such as `shell:ControlPanelFolder`.
     pub fn show_in_explorer(&self, place: PathBuf) -> io::Result<Running<&'static str>> {
         once("explorer", move || shell::open_in_file_explorer(place.as_os_str()))
+    }
+
+    /// Opens a terminal in `folder`. As administrator, Windows asks the user first.
+    pub fn open_terminal(&self, folder: PathBuf, as_admin: bool) -> io::Result<Running<&'static str>> {
+        once("terminal", move || shell::open_terminal(&folder, as_admin))
+    }
+
+    /// The user's Downloads folder, also when they moved it to another drive.
+    pub fn downloads(&self) -> Option<PathBuf> {
+        downloads_folder()
     }
 
     /// Puts files on the Windows clipboard, so other apps can paste them too.

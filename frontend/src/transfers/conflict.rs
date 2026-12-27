@@ -14,14 +14,12 @@ use backend_engine::{
     media::{Picture, Wanted},
     operations::Reply,
 };
-use gpui::{
-    App, ClickEvent, Context, Image, ImageFormat, IntoElement, ObjectFit, RenderImage, Role, Window, div, img,
-    prelude::*, px,
-};
+use gpui::{App, ClickEvent, Context, IntoElement, ObjectFit, RenderImage, Role, Window, div, img, prelude::*, px};
 use gpui_component::{
     button::{Button, ButtonVariants},
     checkbox::Checkbox,
 };
+use image::{Frame, RgbaImage};
 
 use super::{Transfers, words};
 use crate::{
@@ -76,44 +74,30 @@ async fn read_pictures(
     cx: &mut gpui::AsyncApp,
 ) {
     while let Some((side, picture)) = reading.next().await {
-        let svg = cx.update(|cx| cx.svg_renderer());
-        let work = cx.background_executor().spawn(async move { to_image(&picture)?.to_image_data(svg).ok() });
-        let Some(image) = work.await else { continue };
+        let Some(image) = to_image(picture) else { continue };
         // The window may be closed by now.
         let _ = this.update(cx, |this, cx| {
             let asked = this.work(id).and_then(|work| work.conflict.as_mut());
             if let Some(place) = asked.and_then(|asked| asked.pictures.get_mut(side)) {
-                *place = Some(image);
+                *place = Some(Arc::new(image));
                 cx.notify();
             }
         });
     }
 }
 
-/// Puts the header of a bitmap file before the pixels, which GPUI can read.
-pub(super) fn to_image(picture: &Picture) -> Option<Image> {
-    let (width, height) = (i32::try_from(picture.width).ok()?, i32::try_from(picture.height).ok()?);
-    let size = u32::try_from(picture.pixels.len()).ok()?;
-    if u64::from(size) != u64::from(picture.width) * u64::from(picture.height) * 4 {
-        return None;
+/// `None` only when there are fewer pixels than the size says.
+pub(super) fn to_image(picture: Picture) -> Option<RenderImage> {
+    let pixels = RgbaImage::from_raw(picture.width, picture.height, picture.pixels)?;
+    Some(RenderImage::new(vec![Frame::new(pixels)]))
+}
+
+/// The same rule as the answer "keep only the newer one": USB drives round dates to 2 seconds.
+fn is_newer(one: &Stamp, other: &Stamp) -> bool {
+    match (one.modified, other.modified) {
+        (Some(one), Some(other)) => one.duration_since(other).is_ok_and(|by| by.as_secs() >= 2),
+        _ => false,
     }
-    const HEADERS: u32 = 14 + 108;
-    let mut bytes = Vec::with_capacity(HEADERS as usize + picture.pixels.len());
-    bytes.extend(b"BM");
-    for number in [HEADERS + size, 0, HEADERS, 108] {
-        bytes.extend(number.to_le_bytes());
-    }
-    bytes.extend(width.to_le_bytes());
-    // Below zero means that the top row comes first.
-    bytes.extend((-height).to_le_bytes());
-    bytes.extend([1, 0, 32, 0]);
-    // Bit fields: where red, green, blue and alpha are. The rest is not used.
-    for number in [3, size, 0, 0, 0, 0, 0xFF_0000, 0xFF00, 0xFF, 0xFF00_0000] {
-        bytes.extend(number.to_le_bytes());
-    }
-    bytes.resize(HEADERS as usize, 0);
-    bytes.extend(&picture.pixels);
-    Some(Image::from_bytes(ImageFormat::Bmp, bytes))
 }
 
 impl Transfers {
@@ -145,8 +129,8 @@ impl Transfers {
             }
         });
         let answers = div()
-            .flex_none()
-            .w(px(250.))
+            .flex_1()
+            .min_w(px(250.))
             .flex()
             .flex_col()
             .justify_center()
@@ -164,7 +148,6 @@ impl Transfers {
                     .on_change(same),
             );
         let (incoming, existing) = (&asked.conflict.incoming, &asked.conflict.existing);
-        let newer = |one: &Stamp, other: &Stamp| one.modified > other.modified;
         div()
             .id(("transfers-conflict", id))
             .debug_selector(|| "transfers-conflict".into())
@@ -182,9 +165,11 @@ impl Transfers {
             .child(
                 div()
                     .flex()
+                    // In a narrow window the answers go below.
+                    .flex_wrap()
                     .gap(px(12.))
-                    .child(side("transfers.conflict.incoming", incoming, newer(incoming, existing), asked, 0, cx))
-                    .child(side("transfers.conflict.existing", existing, newer(existing, incoming), asked, 1, cx))
+                    .child(side("transfers.conflict.incoming", incoming, is_newer(incoming, existing), asked, 0, cx))
+                    .child(side("transfers.conflict.existing", existing, is_newer(existing, incoming), asked, 1, cx))
                     .child(answers),
             )
             .child(div().text_size(px(13.)).text_color(colors.muted).child(t("transfers.conflict.goes_on")))
@@ -217,7 +202,7 @@ fn side(
             false => format!("{}: {size}. {date}. {folder}", t(title)),
         })
         .flex_1()
-        .min_w_0()
+        .min_w(px(150.))
         .p(px(12.))
         .flex()
         .flex_col()

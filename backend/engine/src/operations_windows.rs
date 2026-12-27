@@ -17,18 +17,7 @@ impl Worker<'_> {
     pub fn perform(&self, steps: &[Step], finish: bool, heard: &mut dyn FnMut()) -> Vec<Outcome> {
         let mut outcomes = Vec::with_capacity(steps.len());
         for group in steps.chunk_by(|one, next| std::mem::discriminant(one) == std::mem::discriminant(next)) {
-            let mut group_outcomes = self.perform_group(group, finish, heard);
-            // Windows ends a whole delete when the bin refuses one item. The others deserve their try.
-            while let Some(rest) = cut_short(&group_outcomes).filter(|_| finish || !self.talk.stopped()) {
-                let again: Vec<Step> = rest.iter().map(|at| group[*at].clone()).collect();
-                let new = self.perform_group(&again, finish, heard);
-                let helped = new.iter().any(|outcome| outcome.failed != Some(OperationError::Cancelled));
-                rest.into_iter().zip(new).for_each(|(at, outcome)| group_outcomes[at] = outcome);
-                if !helped {
-                    break;
-                }
-            }
-            outcomes.extend(group_outcomes);
+            outcomes.extend(self.perform_group(group, finish, heard));
         }
         outcomes
     }
@@ -38,7 +27,9 @@ impl Worker<'_> {
             Ok(path) => Outcome { now_at: Some(path), failed: None },
             Err(reason) => Outcome { now_at: None, failed: Some(reason) },
         };
-        let stopped = || if finish { self.talk.halted().is_some() } else { self.talk.stopped() };
+        // On a full disk these steps still work.
+        let is_gone = || self.talk.halted() == Some(OperationError::DriveGone.code());
+        let stopped = || if finish { is_gone() } else { self.talk.stopped() };
         // A name can only change by its capital letters this way, and it is the user's own rename.
         if let [Step::Rename { from, to }] = steps {
             return vec![one_by_one(system::rename(from, to.file_name().unwrap_or_default()))];
@@ -90,13 +81,6 @@ impl Worker<'_> {
     }
 }
 
-/// The items Windows never tried although nobody stopped it, when it did try others.
-fn cut_short(outcomes: &[Outcome]) -> Option<Vec<usize>> {
-    let untried = |outcome: &Outcome| outcome.failed == Some(OperationError::Cancelled) && outcome.now_at.is_none();
-    let rest: Vec<usize> = (0..outcomes.len()).filter(|at| untried(&outcomes[*at])).collect();
-    (!rest.is_empty() && rest.len() < outcomes.len()).then_some(rest)
-}
-
 /// Some failures still changed the disk, such as a folder with one busy file. Then undo must know about it.
 pub fn happened_anyway(step: &Step, outcome: &Outcome, reason: OperationError) -> bool {
     if outcome.now_at.is_some() {
@@ -123,8 +107,11 @@ pub fn landed_elsewhere(step: &Step, now_at: Option<&Path>) -> Option<Step> {
         return None;
     }
     let mut step = step.clone();
-    if let Step::Copy { to, .. } | Step::Move { to, .. } | Step::Rename { to, .. } | Step::Restore { to, .. } =
-        &mut step
+    if let Step::Copy { to, .. }
+    | Step::Move { to, .. }
+    | Step::Rename { to, .. }
+    | Step::Restore { to, .. }
+    | Step::New { path: to, .. } = &mut step
     {
         to.set_file_name(name);
     }

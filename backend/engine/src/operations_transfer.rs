@@ -133,9 +133,12 @@ impl Transfers {
         }
         self.remove_merged(worker);
         if let Some(job) = self.job.take()
-            && !worker.talk.stopped()
+            && !worker.talk.cancelled()
         {
-            job.done(Some(worker.summary.done as u64));
+            match worker.summary.problem.or(worker.talk.halted()) {
+                Some(code) => job.failed(code),
+                None => job.done(Some(worker.summary.done as u64)),
+            }
         }
     }
 
@@ -243,7 +246,11 @@ impl Transfers {
         let mut units = Vec::new();
         for (conflict, decision) in decided {
             match decision {
-                Decision::Skip | Decision::Merge => worker.summary.skipped += 1,
+                Decision::Skip | Decision::Merge => {
+                    worker.summary.skipped += 1;
+                    // An empty folder inside would look like a part of the shell.
+                    self.merged.retain(|shell| !conflict.from.starts_with(shell));
+                }
                 Decision::SkipIdentical => worker.summary.identical += 1,
                 // The answer was about the file on the screen. If that one changed, look again.
                 Decision::Replace if look::look(&conflict.to) != Ok(Some(conflict.existing)) => {
@@ -253,7 +260,10 @@ impl Transfers {
                     let free = self.free_name(&conflict);
                     let has_bin = (self.ask.has_bin)(&conflict.to);
                     let mut steps = self.ask.conflicts.steps(&conflict, decision, &free, has_bin);
-                    if let Some(Step::Move { from, to, replace }) = steps.first().cloned() {
+                    if let Some(Step::Move { from, to, replace }) = steps.first().cloned()
+                        // Taking an item out of the bin never replaces, but moving it can.
+                        && !(replace && self.mode == Mode::Restore)
+                    {
                         steps[0] = self.mode.step(from, to, replace);
                     }
                     units.push(Unit { from: conflict.from, to: Some(conflict.to), steps });

@@ -6,6 +6,7 @@
 //! and filtering never move an item, and the selection stays on the same files.
 
 mod filter;
+mod groups;
 mod jump;
 mod names;
 mod removal;
@@ -16,6 +17,7 @@ mod sort;
 mod speed;
 
 pub use filter::{Filter, FilterError, Filtered, Show};
+pub use groups::{Age, Group, Today, calendar, day_of, group_items, groups};
 pub use jump::Jump;
 pub use removal::{move_rows, remove_items};
 pub use saved::SavedSelection;

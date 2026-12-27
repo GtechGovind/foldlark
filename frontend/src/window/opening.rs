@@ -3,6 +3,7 @@
 use backend_core::{
     logs::Job,
     navigation::{Place, Tabs},
+    settings::{Glass, Settings},
 };
 use gpui::{
     AnyWindowHandle, App, AppContext, Bounds, Context, Global, Pixels, Point, Styled, WeakEntity, Window,
@@ -28,7 +29,7 @@ pub fn open(place: Place, start: Job, cx: &mut App) {
 /// Opens a window around `tabs`, with its corner at `at` on the screen.
 pub(super) fn open_tabs(tabs: Tabs, start: Option<Job>, at: Option<Point<Pixels>>, cx: &mut App) {
     let options = WindowOptions {
-        window_background: WindowBackgroundAppearance::MicaBackdrop,
+        window_background: Backend::engine(cx).settings.read(material),
         window_bounds: at.map(|at| WindowBounds::Windowed(Bounds::new(at, size(px(1100.), px(720.))))),
         window_min_size: Some(size(px(640.), px(400.))),
         ..TitleBar::window_options()
@@ -100,8 +101,24 @@ pub fn tell(key: &'static str, cx: &mut App) {
 
 /// Someone edited the settings file.
 pub fn settings_changed(cx: &mut App) {
-    let sections = Backend::engine(cx).settings.read(Sections::read);
+    let (sections, material) =
+        Backend::engine(cx).settings.read(|settings| (Sections::read(settings), material(settings)));
     show_sections(&sections, cx);
+    for (handle, view) in windows(cx) {
+        // A window that is closing needs no new look.
+        let _ = handle.update(cx, |_, window, cx| {
+            window.set_background_appearance(material);
+            let _ = view.update(cx, |this, cx| this.details_follow(window, cx));
+        });
+    }
+}
+
+/// What Windows draws behind our glass.
+fn material(settings: &Settings) -> WindowBackgroundAppearance {
+    match settings.glass {
+        Glass::Strong => WindowBackgroundAppearance::MicaAltBackdrop,
+        Glass::Off | Glass::Subtle => WindowBackgroundAppearance::MicaBackdrop,
+    }
 }
 
 /// The sidebar is the same in every window.

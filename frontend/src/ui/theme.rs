@@ -17,6 +17,8 @@ pub struct Colors {
     pub background: Rgba,
     /// The title bar. Lets a little of Mica through where Windows draws it.
     pub title_bar: Rgba,
+    /// The sidebar. Mica shines through it too, but less.
+    pub sidebar: Rgba,
     pub panel: Rgba,
     pub raised: Rgba,
     pub line: Rgba,
@@ -56,6 +58,24 @@ pub fn allow_mica(allowed: bool, cx: &mut App) {
     cx.set_global(Mica(allowed));
 }
 
+/// How much of Mica the user wants to see.
+struct Chosen(settings::Glass);
+
+impl Global for Chosen {}
+
+pub fn set_glass(glass: settings::Glass, cx: &mut App) {
+    cx.set_global(Chosen(glass));
+}
+
+/// How solid the title bar and the sidebar are.
+fn solid(glass: settings::Glass) -> (f32, f32) {
+    match glass {
+        settings::Glass::Off => (1., 1.),
+        settings::Glass::Subtle => (0.7, 0.85),
+        settings::Glass::Strong => (0.4, 0.55),
+    }
+}
+
 /// Follows the setting, and Windows when it is automatic. Call it again when either changes.
 pub fn apply(theme: settings::Theme, cx: &mut App) {
     let windows_is_dark = matches!(cx.window_appearance(), WindowAppearance::Dark | WindowAppearance::VibrantDark);
@@ -69,7 +89,8 @@ pub fn apply(theme: settings::Theme, cx: &mut App) {
     let mut colors = if dark { dark_colors() } else { light_colors() };
     // Mica is always in Windows' own theme. Under the other one, texts would be hard to read.
     if dark == windows_is_dark && cx.try_global::<Mica>().is_some_and(|mica| mica.0) {
-        colors.title_bar.a = 0.7;
+        let glass = cx.try_global::<Chosen>().map_or_else(settings::Glass::default, |chosen| chosen.0);
+        (colors.title_bar.a, colors.sidebar.a) = solid(glass);
     }
     cx.set_global(colors);
     Theme::change(if dark { ThemeMode::Dark } else { ThemeMode::Light }, None, cx);
@@ -84,6 +105,7 @@ fn dark_colors() -> Colors {
     Colors {
         background: rgb(0x10_1316),
         title_bar: rgb(0x10_1316),
+        sidebar: rgb(0x17_1B1F),
         panel: rgb(0x17_1B1F),
         raised: rgb(0x20_262B),
         line: rgb(0x2B_3238),
@@ -109,6 +131,7 @@ fn light_colors() -> Colors {
     Colors {
         background: rgb(0xF3_F5F6),
         title_bar: rgb(0xF3_F5F6),
+        sidebar: rgb(0xFF_FFFF),
         panel: rgb(0xFF_FFFF),
         raised: rgb(0xE6_EAED),
         line: rgb(0xD3_DADF),
@@ -186,9 +209,11 @@ mod tests {
     fn texts_can_be_read_in_both_themes() {
         for (name, colors, mica) in [("dark", dark_colors(), rgb(0x20_2020)), ("light", light_colors(), rgb(0xF3_F3F3))]
         {
-            let with_mica = over(Rgba { a: 0.7, ..colors.title_bar }, mica);
+            let (title_bar, sidebar) = solid(settings::Glass::Strong);
+            let with_mica = over(Rgba { a: title_bar, ..colors.title_bar }, mica);
+            let sidebar = over(Rgba { a: sidebar, ..colors.sidebar }, mica);
             let selected = over(colors.selected, colors.panel);
-            for behind in [colors.background, colors.panel, colors.raised, selected, with_mica] {
+            for behind in [colors.background, colors.panel, colors.raised, selected, with_mica, sidebar] {
                 for text in [colors.text, colors.muted, colors.accent_text, colors.danger] {
                     let contrast = contrast(text, behind);
                     assert!(contrast >= 4.5, "{name}: {text:?} on {behind:?} has {contrast}");

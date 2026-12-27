@@ -5,7 +5,7 @@ use std::{collections::HashMap, sync::OnceLock};
 use backend_core::actions::Shortcut;
 
 /// Each part of the screen has its own file, so they are easy to find and translate.
-const ENGLISH: [&str; 8] = [
+const ENGLISH: [&str; 9] = [
     include_str!("../../../assets/languages/en-actions.json"),
     include_str!("../../../assets/languages/en-window.json"),
     include_str!("../../../assets/languages/en-files.json"),
@@ -14,6 +14,7 @@ const ENGLISH: [&str; 8] = [
     include_str!("../../../assets/languages/en-home.json"),
     include_str!("../../../assets/languages/en-preview.json"),
     include_str!("../../../assets/languages/en-menus.json"),
+    include_str!("../../../assets/languages/en-settings.json"),
 ];
 
 /// The text for `key`. A missing one shows its key, and a test fails.
@@ -56,7 +57,7 @@ pub fn size(bytes: u64) -> String {
     t_with(UNITS[unit], format_args!("{value:.digits$}"))
 }
 
-/// A shortcut as people write it, such as "Ctrl+Shift+P".
+/// A shortcut as people write it, such as "Ctrl Shift P".
 pub fn shortcut(shortcut: &Shortcut) -> String {
     let held =
         [(shortcut.ctrl, "window.key.ctrl"), (shortcut.alt, "window.key.alt"), (shortcut.shift, "window.key.shift")];
@@ -65,9 +66,18 @@ pub fn shortcut(shortcut: &Shortcut) -> String {
         "left" => t("window.key.left").into(),
         "right" => t("window.key.right").into(),
         "up" => t("window.key.up").into(),
+        "enter" => t("window.key.enter").into(),
+        "space" => t("window.key.space").into(),
+        "backspace" => t("window.key.backspace").into(),
+        "delete" => t("window.key.delete").into(),
+        "escape" => t("window.key.escape").into(),
+        "home" => t("window.key.home").into(),
+        "tab" => t("window.key.tab").into(),
+        "pageup" => t("window.key.pageup").into(),
+        "pagedown" => t("window.key.pagedown").into(),
         key => key.to_uppercase(),
     });
-    parts.join("+")
+    parts.join(" ")
 }
 
 fn texts() -> &'static HashMap<String, String> {
@@ -92,8 +102,8 @@ mod tests {
     #[test]
     fn shortcuts_read_well() {
         let back = Shortcut { ctrl: false, alt: true, shift: false, key: "left" };
-        assert_eq!(shortcut(&back), "Alt+Left");
-        assert_eq!(shortcut(&Shortcut { ctrl: true, alt: false, shift: true, key: "p" }), "Ctrl+Shift+P");
+        assert_eq!(shortcut(&back), "Alt Left");
+        assert_eq!(shortcut(&Shortcut { ctrl: true, alt: false, shift: true, key: "p" }), "Ctrl Shift P");
     }
 
     #[test]

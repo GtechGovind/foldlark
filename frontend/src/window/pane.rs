@@ -14,7 +14,7 @@ use super::{MainWindow, words::place_name};
 use crate::{
     files::{FolderFacts, FolderView},
     home::HomeView,
-    ui::{controls::icon_button, icons::icon, text::t, theme::colors},
+    ui::{controls::icon_button, icons::icon, motion, text::t, theme::colors},
 };
 
 /// What one side of a tab shows. The views are made when first needed and then kept.
@@ -26,12 +26,22 @@ pub struct Pane {
     is_home: bool,
     /// Looks whether the folder exists. Dropping it cancels the look.
     pub check: Option<Task<()>>,
+    /// Counts the places shown, so that each one fades in once.
+    shown: usize,
     observed: Option<Subscription>,
 }
 
 impl Pane {
     fn new(cx: &mut Context<MainWindow>) -> Self {
-        Self { focus: cx.focus_handle(), folder: None, home: None, is_home: true, check: None, observed: None }
+        Self {
+            focus: cx.focus_handle(),
+            folder: None,
+            home: None,
+            is_home: true,
+            check: None,
+            shown: 0,
+            observed: None,
+        }
     }
 
     /// The folder on screen, `None` on Home.
@@ -79,6 +89,7 @@ impl MainWindow {
         let run = self.run.clone();
         let pane = self.panes.entry(key).or_insert_with(|| Pane::new(cx));
         pane.check = None;
+        pane.shown += 1;
         pane.is_home = visit.place == Place::Home;
         if pane.is_home {
             match &pane.home {
@@ -112,11 +123,13 @@ impl MainWindow {
             window.set_window_title(&place_name(&panes.active().current().place, &self.sidebar.drives));
         }
         self.show_address_end();
+        self.details_follow(window, cx);
         cx.notify();
     }
 
     fn folder_changed(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         self.end_going(cx);
+        self.details_follow(window, cx);
         // The preview follows the selection.
         if self.preview.read(cx).is_open()
             && let Some(folder) = self.active_pane().and_then(Pane::shown_folder)
@@ -186,7 +199,7 @@ impl MainWindow {
         let split = self.active_panes().is_some_and(|panes| panes.is_split());
         let sides = [Side::Left, Side::Right].into_iter().take(1 + usize::from(split));
         let panes: Vec<AnyElement> = sides.filter_map(|side| self.pane(side, split, cx)).collect();
-        div().id("panes").role(Role::Main).flex_1().min_w_0().flex().children(panes)
+        div().id("panes").role(Role::Main).flex_1().min_w_0().min_h_0().flex().children(panes)
     }
 
     fn pane(&self, side: Side, split: bool, cx: &mut Context<Self>) -> Option<AnyElement> {
@@ -215,14 +228,17 @@ impl MainWindow {
             .flex_col()
             .when(side == Side::Right, |pane| pane.border_l_1().border_color(line))
             .when(split, |element| element.child(self.pane_title(side, is_active, cx)))
-            .child(div().flex_1().min_h_0().map(|content| match pane.shown_folder() {
-                Some(folder) => content.child(folder.clone()),
-                None => content.children(pane.home.clone()),
-            }));
+            .child(motion::replace(
+                div().flex_1().min_h_0().map(|content| match pane.shown_folder() {
+                    Some(folder) => content.child(folder.clone()),
+                    None => content.children(pane.home.clone()),
+                }),
+                ("shown", pane.shown),
+            ));
         Some(element.into_any_element())
     }
 
-    /// Which folder a side shows, and in words which one is active.
+    /// Which folder a side shows, and which one is active.
     fn pane_title(&self, side: Side, is_active: bool, cx: &mut Context<Self>) -> impl IntoElement {
         let colors = colors(cx);
         let place = self.tabs.active().and_then(|tab| tab.panes.side(side)).map(|history| &history.current().place);
@@ -244,11 +260,7 @@ impl MainWindow {
             .child(
                 div().min_w_0().truncate().when(is_active, |name| name.font_weight(gpui::FontWeight(600.))).child(name),
             )
-            .when(is_active, |title| {
-                title.child(icon("check", px(13.)).text_color(colors.accent_text)).child(
-                    div().flex_none().text_size(px(12.)).text_color(colors.accent_text).child(t("window.pane.active")),
-                )
-            })
+            .when(is_active, |title| title.child(icon("check", px(13.)).text_color(colors.accent_text)))
             .child(div().flex_1())
             .child(
                 icon_button(("close-pane", side as usize), "close", t("window.pane.close"))

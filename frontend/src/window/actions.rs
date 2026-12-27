@@ -11,8 +11,8 @@ use gpui_component::{WindowExt, notification::Notification};
 
 use super::{MainWindow, going::Step, words::blocked};
 use crate::{
-    app::{Backend, Command, FileWork},
-    menus,
+    app::{self, Backend, Command, FileWork},
+    menus, settings,
     ui::text::t,
 };
 
@@ -34,6 +34,7 @@ impl MainWindow {
             Command::Reveal(item) => self.reveal(&item, window, cx),
             Command::Open(items) => self.open_items(items, false, window, cx),
             Command::OpenWith(item) => self.choose_app(item, window, cx),
+            Command::OpenTerminal { folder, as_admin } => self.open_terminal(folder, as_admin, window, cx),
             Command::StartApp(id) => {
                 Backend::engine(cx).home.started(&id);
                 cx.open_url(&format!(r"shell:AppsFolder\{id}"));
@@ -75,7 +76,16 @@ impl MainWindow {
         use ActionId::*;
         match id {
             ShowCommands => self.show_palette(window, cx),
-            OpenSettings => self.edit_settings(window, cx),
+            OpenSettings => {
+                let this = cx.weak_entity();
+                let edit = move |window: &mut Window, cx: &mut gpui::App| {
+                    // The window may be closing.
+                    let _ = this.update(cx, |this, cx| this.edit_settings(window, cx));
+                };
+                settings::open(edit, window, cx);
+            }
+            ShowHelp => settings::show_help(window, cx),
+            ShowDetails => app::change_settings(|settings| settings.show_details = !settings.show_details, cx),
             NewWindow => super::opening::open_tabs(backend_core::navigation::Tabs::new(Place::Home), None, None, cx),
             NewTab => self.open_tab(Place::Home, window, cx),
             CloseTab => self.with_active_tab(Self::close_tab, window, cx),
@@ -118,6 +128,9 @@ impl MainWindow {
                 if let Some(item) = items(self, cx).into_iter().next() {
                     self.choose_app(item, window, cx);
                 }
+            }
+            (OpenTerminal | OpenTerminalAsAdmin, Some(folder)) => {
+                self.open_terminal(folder, id == OpenTerminalAsAdmin, window, cx);
             }
             (ShowInExplorer, Some(folder)) => {
                 let place = items(self, cx).into_iter().next().unwrap_or(folder);

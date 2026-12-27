@@ -4,13 +4,14 @@ use std::time::SystemTime;
 
 use backend_core::operations::journal::HistoryEntry;
 use backend_engine::operations::{Task, next_redo, next_undo};
-use gpui::{Context, IntoElement, Role, Window, div, prelude::*, px, uniform_list};
+use gpui::{Context, IntoElement, Pixels, Role, Window, div, prelude::*, px, relative, uniform_list};
 use gpui_component::button::Button;
 
-use super::{Transfers, draw::icon_button, words};
+use super::{Transfers, words};
 use crate::{
     app::Backend,
     ui::{
+        controls::icon_button,
         text::{t, t_with},
         theme::colors,
     },
@@ -80,7 +81,7 @@ impl Transfers {
         }));
     }
 
-    pub(super) fn draw_history(&self, cx: &mut Context<Self>) -> impl IntoElement + use<> {
+    pub(super) fn draw_history(&self, height: Pixels, cx: &mut Context<Self>) -> impl IntoElement + use<> {
         let colors = colors(cx);
         let close = cx.listener(|this, _, window, cx| this.show_history(window, cx));
         let count = self.history.entries.len();
@@ -94,7 +95,8 @@ impl Transfers {
             .aria_label(t("transfers.history"))
             .flex_none()
             .w(px(380.))
-            .h(px(360.))
+            .max_w(relative(0.5))
+            .h(height)
             .flex()
             .flex_col()
             .gap(px(10.))
@@ -118,7 +120,6 @@ impl Transfers {
                     aside.child(uniform_list("transfers-history-list", count, lines).flex_1().min_h_0())
                 }
             })
-            .child(div().text_size(px(13.)).text_color(colors.muted).child(t("transfers.history.stays")))
     }
 
     fn draw_entry(&self, at: usize, entry: &HistoryEntry, cx: &Context<Self>) -> impl IntoElement + use<> {

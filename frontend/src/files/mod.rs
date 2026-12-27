@@ -8,6 +8,7 @@ mod filter;
 mod header;
 mod items;
 mod keys;
+mod lines;
 mod mouse;
 mod pictures;
 mod rename;
@@ -20,15 +21,17 @@ mod tests;
 #[cfg(test)]
 mod tests_change;
 #[cfg(test)]
+mod tests_groups;
+#[cfg(test)]
 mod tests_select;
 #[cfg(test)]
 mod tests_show;
 #[cfg(test)]
 mod tests_work;
-mod words;
+pub mod words;
 
 use backend_core::{
-    items::{ItemKind, ItemPath, Jump, SavedSelection, Selection},
+    items::{Item, ItemKind, ItemPath, Jump, SavedSelection, Selection, SortOrder},
     navigation::{Place, Visit},
 };
 use backend_engine::files::{Look, OpenFolder, Rows};
@@ -92,7 +95,8 @@ impl FolderView {
     pub fn new(place: Place, run: Run, window: &mut Window, cx: &mut Context<Self>) -> Self {
         let engine = Backend::engine(cx);
         let mut look = Look::default();
-        look.show.hidden = engine.settings.read(|settings| settings.show_hidden);
+        (look.show.hidden, look.is_grouped) =
+            engine.settings.read(|settings| (settings.show_hidden, settings.group_by_date));
         let mut view = Self {
             place,
             run,
@@ -165,6 +169,18 @@ impl FolderView {
         });
     }
 
+    /// What the buttons above the files show as chosen.
+    pub fn view(&self) -> ShownAs {
+        ShownAs { icons: self.icons.is_some(), order: self.look.order, is_grouped: self.look.is_grouped }
+    }
+
+    /// The one selected item, for the panel beside the files.
+    pub fn only_selected(&self) -> Option<(ItemPath, Item)> {
+        let mut selected = self.selection.selected(&self.rows.visible);
+        let item = selected.next().filter(|_| self.selection.count() == 1)?;
+        Some((self.path(item)?, self.rows.items[item].clone()))
+    }
+
     /// What the status bar and the menus need to know.
     pub fn facts(&self) -> FolderFacts {
         FolderFacts {
@@ -230,7 +246,9 @@ impl FolderView {
     }
 
     fn reveal(&self, row: usize) {
-        self.scroll.scroll_to_item(row / self.in_a_row(), ScrollStrategy::Nearest);
+        // With the first row, the title above it comes into view too.
+        let line = if row == 0 { 0 } else { self.line_of(row) };
+        self.scroll.scroll_to_item(line, ScrollStrategy::Nearest);
     }
 
     fn reveal_focused(&self) {
@@ -262,6 +280,14 @@ impl Render for FolderView {
             .children(self.drop_menu())
             .on_key_down(cx.listener(Self::key_down))
     }
+}
+
+/// How the folder is drawn.
+#[derive(Clone, Copy, Debug)]
+pub struct ShownAs {
+    pub icons: bool,
+    pub order: SortOrder,
+    pub is_grouped: bool,
 }
 
 #[derive(Clone, Copy, Debug, Default)]

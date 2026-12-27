@@ -4,7 +4,7 @@ use std::time::Duration;
 
 use gpui::{Bounds, Context, Pixels, Point, Task, Window, point, px, size};
 
-use super::{FolderView, items::PAD, mouse::Press};
+use super::{FolderView, items::PAD, lines::Line, mouse::Press};
 
 /// How often the list scrolls while a box is held outside it.
 const SCROLL_EVERY: Duration = Duration::from_millis(16);
@@ -39,15 +39,22 @@ impl FolderView {
         let Some(boxed) = &mut self.pointer.boxed else { return };
         (boxed.to, boxed.mouse) = (to, mouse);
         let (from, to) = (boxed.from.min(&to), boxed.from.max(&to));
-        let count = self.rows.visible.len();
         let (across, height) = (self.in_a_row(), self.row_height());
         let lines = |from: Pixels, to: Pixels, size: f32, most: usize| {
             let (from, to) = (f32::from(from), f32::from(to));
             if to < 0. { 0..0 } else { (from.max(0.) / size) as usize..((to / size) as usize + 1).min(most) }
         };
-        let down = lines(from.y, to.y, height, count.div_ceil(across));
-        let sideways = if self.icons.is_some() { lines(from.x, to.x, self.tile_width(), across) } else { 0..1 };
-        let rows = down.flat_map(|line| sideways.clone().map(move |column| line * across + column));
+        let down = lines(from.y, to.y, height, self.line_count());
+        let gutter = px(self.gutter());
+        let sideways =
+            if self.icons.is_some() { lines(from.x - gutter, to.x - gutter, self.tile_width(), across) } else { 0..1 };
+        let rows: Vec<usize> = down
+            .filter_map(|line| match self.line(line) {
+                Some(Line::Items(rows)) => Some(rows),
+                _ => None,
+            })
+            .flat_map(|rows| rows.start + sideways.start..(rows.start + sideways.end).min(rows.end))
+            .collect();
         self.selection.drag_box(&self.rows.visible, rows);
         self.selection_changed(cx);
     }
@@ -57,7 +64,7 @@ impl FolderView {
         let (bounds, mouse) = (self.list_bounds(), boxed.mouse);
         let past = f32::from((mouse.y - bounds.bottom()).max(px(0.)) + (mouse.y - bounds.top()).min(px(0.)));
         if past != 0. {
-            let lines = self.rows.visible.len().div_ceil(self.in_a_row()) as f32;
+            let lines = self.line_count() as f32;
             let most = (lines * self.row_height() + 2. * PAD - f32::from(bounds.size.height)).max(0.);
             // Further outside is faster.
             self.scroll_to((self.scrolled() + past.clamp(-60., 60.) / 2.).min(most));

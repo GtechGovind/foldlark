@@ -102,6 +102,14 @@ pub fn settings_problem(code: &str) -> &'static str {
     }
 }
 
+/// Why no terminal opened.
+pub fn no_terminal(code: &str) -> &'static str {
+    match code {
+        "not_found" => "window.not_opened.missing",
+        _ => "window.no_terminal",
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

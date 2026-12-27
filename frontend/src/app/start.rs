@@ -19,7 +19,7 @@ use backend_engine::{
 use gpui::{App, Global, Task};
 
 use super::Backend;
-use crate::{ui, window};
+use crate::window;
 
 /// The window waits no longer than this for the log file. The app also works without logs.
 const LOG_LIMIT: Duration = Duration::from_millis(50);
@@ -81,7 +81,7 @@ pub fn follow_settings(cx: &mut App) -> Task<()> {
         while let Some(news) = news.next().await {
             cx.update(|cx| match news {
                 SettingsNews::Changed => {
-                    ui::theme::apply(Backend::engine(cx).settings.read(|settings| settings.theme), cx);
+                    super::apply_look(cx);
                     window::settings_changed(cx);
                 }
                 SettingsNews::NotUsed(_) => window::tell("window.settings.edit_not_used", cx),

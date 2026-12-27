@@ -7,7 +7,7 @@ use backend_core::{
 };
 use backend_engine::shell::Verb;
 
-use crate::{app::Command, ui::text::t};
+use crate::app::Command;
 
 /// One row. Texts are keys from the language file.
 #[derive(Clone)]
@@ -46,11 +46,13 @@ pub fn rows(items: &[ItemPath], place: &Place, now: &Situation, kind: Option<&Ki
                 action(ActionId::NewFolder, "folder", "menus.new_folder"),
                 action(ActionId::NewFile, "plus", "menus.new_file"),
             ],
-            vec![action(ActionId::Paste, "download", "menus.paste"), action(ActionId::Undo, "undo", "menus.undo")],
+            vec![action(ActionId::Paste, "paste", "menus.paste"), action(ActionId::Undo, "undo", "menus.undo")],
             vec![
                 action(ActionId::SelectAll, "check", "menus.select_all"),
-                action(ActionId::Refresh, "clock", "menus.refresh"),
+                action(ActionId::GroupByDate, "clock", "menus.group_by_date"),
+                action(ActionId::Refresh, "refresh", "menus.refresh"),
             ],
+            terminal_rows(folder),
             vec![show_in_explorer(folder)],
         ],
         (Place::Folder(_), _) => {
@@ -75,7 +77,7 @@ pub fn rows(items: &[ItemPath], place: &Place, now: &Situation, kind: Option<&Ki
                 Vec::new()
             };
             let delete = Row { danger: true, ..action(ActionId::Delete, "trash", "menus.delete") };
-            vec![open, change, other_pane, windows(items, kind), vec![delete]]
+            vec![open, change, other_pane, terminals(items, kind), windows(items, kind), vec![delete]]
         }
         (Place::RecycleBin, []) => vec![
             vec![
@@ -101,7 +103,7 @@ pub fn rows(items: &[ItemPath], place: &Place, now: &Situation, kind: Option<&Ki
             if items.len() == 1 {
                 open.push(ask("up", "menus.show_in_folder", Command::Reveal(first.clone())));
             }
-            vec![open, windows(items, kind)]
+            vec![open, terminals(items, kind), windows(items, kind)]
         }
     };
     groups.into_iter().filter(|group| !group.is_empty()).collect()
@@ -115,23 +117,10 @@ pub fn pinned_rows(folder: &ItemPath) -> Vec<Vec<Row>> {
             ask("folder", "menus.open", Command::Go(place.clone())),
             ask("plus", "menus.open_in_new_tab", Command::GoInNewTab(place)),
         ],
+        terminal_rows(folder),
         vec![show_in_explorer(folder)],
         vec![ask("pin", "menus.unpin", Command::Unpin(folder.clone()))],
     ]
-}
-
-/// A shortcut as people read it, such as "Ctrl Shift N".
-pub fn shortcut_text(shortcut: Shortcut) -> String {
-    let held =
-        [(shortcut.ctrl, "menus.key.ctrl"), (shortcut.alt, "menus.key.alt"), (shortcut.shift, "menus.key.shift")];
-    let mut text: String = held.iter().filter(|(held, _)| *held).map(|(_, key)| format!("{} ", t(key))).collect();
-    match shortcut.key {
-        "enter" => text.push_str(t("menus.key.enter")),
-        "space" => text.push_str(t("menus.key.space")),
-        "delete" => text.push_str(t("menus.key.delete")),
-        key => text.push_str(&key.to_uppercase()),
-    }
-    text
 }
 
 /// Open, and what else opens one item: a tab for a folder, another app for a file.
@@ -143,6 +132,19 @@ fn opening(items: &[ItemPath], kind: Option<&Kind>, open: Row, new_tab: impl Fn(
         rows.push(row("move", "menus.open_with", Choice::OpenWith(file.clone())));
     }
     rows
+}
+
+/// A terminal in the one folder of a menu.
+fn terminals(items: &[ItemPath], kind: Option<&Kind>) -> Vec<Row> {
+    match items {
+        [folder] if is_folder(items, kind) => terminal_rows(folder),
+        _ => Vec::new(),
+    }
+}
+
+fn terminal_rows(folder: &ItemPath) -> Vec<Row> {
+    let open = |as_admin| Command::OpenTerminal { folder: folder.clone(), as_admin };
+    vec![ask("terminal", "menus.open_terminal", open(false)), ask("shield", "menus.open_terminal_as_admin", open(true))]
 }
 
 /// What Windows itself offers for one item.

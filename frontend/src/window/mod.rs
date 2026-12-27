@@ -3,6 +3,7 @@
 
 mod actions;
 mod address_bar;
+mod details;
 mod going;
 mod opening;
 mod outside;
@@ -22,6 +23,7 @@ mod tests_moves;
 mod tests_places;
 #[cfg(test)]
 mod tests_start;
+mod toolbar;
 mod words;
 
 use std::{collections::HashMap, rc::Rc};
@@ -31,6 +33,7 @@ use backend_core::{
     items::ItemPath,
     logs::Job,
     navigation::{Panes, Place, Side, TabId, Tabs},
+    settings::Backspace,
 };
 use backend_engine::operations::Task;
 use gpui::{
@@ -77,6 +80,7 @@ pub struct MainWindow {
     previewed: Option<ItemPath>,
     palette: Entity<Palette>,
     transfers: Entity<Transfers>,
+    details: details::Details,
     _subscriptions: Vec<Subscription>,
 }
 
@@ -116,15 +120,16 @@ impl MainWindow {
                         opening::came_to_front(window, cx);
                     }
                 }),
-                cx.observe_window_bounds(window, |this, _, _| this.show_address_end()),
-                cx.observe_window_appearance(window, |_, _, cx| {
-                    let theme = app::Backend::engine(cx).settings.read(|settings| settings.theme);
-                    theme::apply(theme, cx);
+                cx.observe_window_bounds(window, |this, window, cx| {
+                    this.show_address_end();
+                    this.details_follow(window, cx);
                 }),
+                cx.observe_window_appearance(window, |_, _, cx| app::apply_look(cx)),
                 // Without a focus no key would arrive.
                 cx.on_focus_lost(window, Self::focus_pane),
             ],
             transfers,
+            details: details::Details::default(),
             preview,
             run,
         };
@@ -225,8 +230,12 @@ impl MainWindow {
         if gpui_component::WindowExt::has_active_dialog(window, cx) {
             return;
         }
-        if let Some(action) = app::action_for_key(event, self.focus_now(window, cx)) {
+        if let Some(mut action) = app::action_for_key(event, self.focus_now(window, cx)) {
             cx.stop_propagation();
+            let backspace = event.keystroke.key == "backspace";
+            if backspace && Backend::engine(cx).settings.read(|settings| settings.backspace) == Backspace::Up {
+                action = ActionId::GoUp;
+            }
             self.run_action(action, window, cx);
         }
     }
@@ -265,9 +274,26 @@ impl Render for MainWindow {
             .font_family(theme::FONT)
             .child(self.title_bar(window, cx))
             .child(self.address_bar(cx))
-            .child(div().flex_1().min_h_0().flex().bg(colors.background).child(self.sidebar(cx)).child(self.panes(cx)))
-            .child(self.status_bar(cx))
+            .child(
+                div()
+                    .flex_1()
+                    .min_h_0()
+                    .flex()
+                    .child(self.sidebar(cx))
+                    .child(
+                        div()
+                            .flex_1()
+                            .min_w_0()
+                            .flex()
+                            .flex_col()
+                            .bg(colors.background)
+                            .children(self.toolbar(cx))
+                            .child(self.panes(cx)),
+                    )
+                    .children(self.details_panel(window, cx)),
+            )
             .child(self.transfers.clone())
+            .child(self.status_bar(cx))
             .child(self.preview.clone())
             .child(self.palette.clone())
             .children(self.address.menu())

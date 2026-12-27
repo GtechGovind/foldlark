@@ -112,7 +112,8 @@ impl<'a> Test<'a> {
             if self.view.read_with(self.cx, |view, _| is_so(view)) {
                 return self.draw();
             }
-            assert!(started.elapsed() < Duration::from_secs(20), "waited in vain: {what}");
+            // Windows sometimes holds a delete or rename back for 30 to 90 seconds.
+            assert!(started.elapsed() < Duration::from_secs(200), "waited in vain: {what}");
             std::thread::sleep(Duration::from_millis(5));
         }
     }

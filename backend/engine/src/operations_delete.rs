@@ -16,9 +16,6 @@ use super::{
     work::{Unit, Worker},
 };
 
-/// The danger check wants to know whether there are more than 1,000 items.
-const ENOUGH: u64 = 1_000;
-
 impl Worker<'_> {
     pub fn delete(&mut self, items: Vec<ItemPath>, forever: bool) {
         let items = look::without_nested(items);
@@ -27,7 +24,7 @@ impl Worker<'_> {
         let has_bin = !to_bin.contains(&false);
         let real = look::all_real(&items);
         // The size is only shown when the files are gone for good, so only then all of it is counted.
-        let most = if forever || !has_bin { u64::MAX } else { ENOUGH };
+        let most = if forever || !has_bin { u64::MAX } else { look::MANY };
         let count = look::count(&items, most, &|| self.talk.stopped());
         let request = DeleteRequest { items: &real, count: count.items, has_bin, skip_bin: forever };
         let check = check_delete(request, &look::protected_places());

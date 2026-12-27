@@ -10,6 +10,7 @@ use super::{
     drag::Over,
     header::{Resize, SIDE},
     items::{PAD, ROW},
+    lines::Line,
     right_drag::DropMenu,
     select_box::SelectionBox,
 };
@@ -44,12 +45,12 @@ pub struct Press {
 
 impl FolderView {
     pub(super) fn in_a_row(&self) -> usize {
-        self.icons.map_or(1, |icon| (((self.width - 2. * PAD) / (icon + 40.)) as usize).max(1))
+        self.icons.map_or(1, |icon| (((self.width - 2. * PAD - self.gutter()) / (icon + 40.)) as usize).max(1))
     }
 
     /// Tiles share the width evenly, so there is no ragged edge.
     pub(super) fn tile_width(&self) -> f32 {
-        ((self.width - 2. * PAD) / self.in_a_row() as f32).max(1.)
+        ((self.width - 2. * PAD - self.gutter()) / self.in_a_row() as f32).max(1.)
     }
 
     pub(super) fn row_height(&self) -> f32 {
@@ -76,9 +77,11 @@ impl FolderView {
     }
 
     fn keep_first_row(&mut self, change: impl FnOnce(&mut Self)) {
-        let first = (self.scrolled() / self.row_height()) as usize * self.in_a_row();
+        let top = (self.scrolled() / self.row_height()) as usize;
+        let first = self.rows_from(top).start;
         change(self);
-        self.scroll_to((first / self.in_a_row()) as f32 * self.row_height());
+        // At the very top, the title stays in view as well.
+        self.scroll_to(if top == 0 { 0. } else { self.line_of(first) as f32 * self.row_height() });
     }
 
     pub(super) fn list_bounds(&self) -> Bounds<Pixels> {
@@ -101,9 +104,14 @@ impl FolderView {
         if x < 0. || y < 0. {
             return None;
         }
+        let Some(Line::Items(rows)) = self.line((y / self.row_height()) as usize) else { return None };
+        let x = x - self.gutter();
+        if x < 0. {
+            return None;
+        }
         let column = if self.icons.is_some() { (x / self.tile_width()) as usize } else { 0 };
-        let row = (y / self.row_height()) as usize * self.in_a_row() + column;
-        if column >= self.in_a_row() || row >= self.rows.visible.len() {
+        let row = rows.start + column;
+        if row >= rows.end {
             return None;
         }
         if self.icons.is_some() {

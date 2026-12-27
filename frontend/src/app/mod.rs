@@ -2,6 +2,7 @@
 
 mod commands;
 mod keys;
+mod look;
 mod start;
 
 use std::{path::PathBuf, time::Duration};
@@ -18,6 +19,7 @@ use gpui::{App, Global};
 
 pub use commands::{Command, FileWork, Run};
 pub use keys::action_for_key;
+pub use look::{apply_look, change_settings};
 pub use start::after_first_frame;
 #[cfg(test)]
 pub use start::follow_settings;
@@ -57,8 +59,8 @@ pub fn run() {
     gpui_platform::application().with_assets(ui::icons::Icons).run(move |cx: &mut App| {
         gpui_component::init(cx);
         ui::theme::allow_mica(instance::can_draw_mica(), cx);
-        ui::theme::apply(engine.settings.read(|settings| settings.theme), cx);
         Backend::install(engine, cx);
+        look::apply_look(cx);
         cx.set_global(start::LaterStarts(listener));
         cx.on_app_quit(|cx| {
             let search = Backend::engine(cx).search;

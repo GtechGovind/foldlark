@@ -56,11 +56,9 @@ impl HomeView {
     }
 
     fn draw_apps(&self, cx: &Context<Self>) -> impl IntoElement + use<> {
-        let note = div().text_size(px(13.)).text_color(colors(cx).muted).child(t("home.apps.note"));
         let cards =
             self.apps.iter().enumerate().map(|(place, app)| draw_app(app, self.icons.get(&app.id).cloned(), place, cx));
-        section("home.apps", Some(note.into_any_element()), cx)
-            .child(div().flex().flex_wrap().gap(px(10.)).px(px(12.)).children(cards))
+        section("home.apps", None, cx).child(div().flex().flex_wrap().gap(px(10.)).px(px(12.)).children(cards))
     }
 
     fn draw_files(&self, cx: &Context<Self>) -> impl IntoElement + use<> {

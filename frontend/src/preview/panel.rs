@@ -179,7 +179,7 @@ fn button(id: &'static str, icon: &'static str, name: &'static str) -> Button {
 
 fn footer(shown: &Shown, color: Rgba, cx: &App) -> impl IntoElement + use<> {
     let (left, right) = match &shown.content {
-        Content::Picture(_) => (t("preview.hint_picture"), None),
+        Content::Picture(_) => ("", None),
         Content::Text(view) => {
             let view = view.read(cx);
             let encoding = match view.encoding() {
@@ -187,10 +187,10 @@ fn footer(shown: &Shown, color: Rgba, cx: &App) -> impl IntoElement + use<> {
                 Encoding::Utf16Le | Encoding::Utf16Be => "preview.utf16",
                 Encoding::Windows1252 => "preview.windows_1252",
             };
-            let hint = if view.has_numbers() { "preview.hint_text" } else { "preview.no_numbers" };
-            (t(hint), Some(t(encoding)))
+            let note = if view.has_numbers() { "" } else { t("preview.no_numbers") };
+            (note, Some(t(encoding)))
         }
-        _ => (t("preview.hint_text"), None),
+        _ => ("", None),
     };
     div()
         .h(FOOTER)

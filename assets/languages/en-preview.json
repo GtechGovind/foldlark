@@ -13,8 +13,6 @@
   "preview.empty": "This file is empty.",
   "preview.picture": "Picture",
   "preview.text": "Text of the file",
-  "preview.hint_picture": "Scroll to zoom, drag to move. The left and right arrows show other files.",
-  "preview.hint_text": "The left and right arrows show other files.",
   "preview.no_numbers": "Line numbers are not shown this far into a large file.",
   "preview.no_detail": "This picture could not be shown in more detail.",
   "preview.utf8": "UTF-8",
@@ -23,11 +21,11 @@
   "preview.not_found": "This file is no longer here.",
   "preview.access_denied": "You do not have permission to read this file.",
   "preview.in_use": "Another program is using this file. Try again when it is done.",
-  "preview.cloud_only": "This file is online only. It is not on this PC, so there is nothing to show yet.",
+  "preview.cloud_only": "This file is online only.",
   "preview.no_codec": "Windows cannot show this kind of picture on this PC.",
-  "preview.no_preview": "There is no preview for this kind of file.",
+  "preview.no_preview": "No preview",
   "preview.damaged": "This picture is damaged and cannot be shown.",
   "preview.too_large": "This picture is too large to preview.",
-  "preview.folder": "This is a folder. Open it to see what is inside.",
+  "preview.folder": "Folder",
   "preview.failed": "This file could not be read. Try again."
 }

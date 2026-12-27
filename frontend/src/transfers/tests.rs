@@ -78,7 +78,8 @@ fn running_work_shows_how_far_it_is_and_can_be_cancelled(cx: &mut TestAppContext
     let cancel = test.cx.debug_bounds("transfers-close").unwrap();
     assert!(cancel.size.width >= px(28.) && cancel.size.height >= px(28.));
 
-    test.click("transfers-close");
+    test.view.update(test.cx, |view, cx| view.close(0, cx));
+    assert_eq!(test.view.read_with(test.cx, |view, _| words::detail(&view.works[0])), "Stopping");
     test.ended();
     assert!(!test.shows("transfers-panel"));
     assert_eq!(place.read("to/a.txt"), "old!");

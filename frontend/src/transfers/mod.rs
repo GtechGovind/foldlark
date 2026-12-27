@@ -73,6 +73,8 @@ struct Work {
     job: Option<Rc<Job>>,
     shown: bool,
     waiting: bool,
+    /// Cancelled, but Windows has not stopped yet.
+    stopping: bool,
     progress: Progress,
     conflict: Option<Asked>,
     /// An open yes or no question.
@@ -127,6 +129,7 @@ impl Transfers {
             job: job.clone(),
             shown: false,
             waiting: false,
+            stopping: false,
             progress: Progress::default(),
             conflict: None,
             dialog: None,
@@ -176,6 +179,7 @@ impl Transfers {
             Event::Waiting => {}
             Event::Progress(progress) => work.progress = progress,
             Event::Failed(failures) => work.failures.extend(failures),
+            Event::Ask(_) if work.stopping => {}
             Event::Ask(Question::Conflict { conflict, waiting, for_good }) => {
                 work.conflict = Some(Asked::new(id, conflict, waiting, for_good, cx));
             }
@@ -200,6 +204,10 @@ impl Transfers {
                 && !summary.cancelled;
             cx.emit(Ended { task: work.task.clone(), made: summary.made.clone(), all_done });
             work.job = None;
+            // Trying again later must not take back something newer.
+            if let (Task::Undo(id) | Task::Redo(id), Some(reversed)) = (&mut work.task, summary.reversed) {
+                *id = Some(reversed);
+            }
             work.summary = summary;
             work.find_ways_out();
             if !work.has_news() {
@@ -234,9 +242,12 @@ impl Transfers {
 
     /// Stops running work, or closes the message of work that has ended.
     fn close(&mut self, id: usize, cx: &mut Context<Self>) {
-        match self.work(id).map(|work| work.job.clone()) {
-            Some(Some(job)) => job.stop(),
-            _ => self.works.retain(|work| work.id != id),
+        let Some(work) = self.work(id) else { return };
+        if let Some(job) = &work.job {
+            job.stop();
+            work.stopping = true;
+        } else {
+            self.works.retain(|work| work.id != id);
         }
         cx.notify();
     }

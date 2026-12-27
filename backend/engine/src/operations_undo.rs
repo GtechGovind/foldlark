@@ -1,8 +1,9 @@
 //! Takes finished operations back, and does them again.
 
-use std::{fs, path::Path};
+use std::{collections::HashSet, fs, path::Path};
 
 use backend_core::{
+    items::ItemPath,
     logs::{Job, events},
     operations::{
         Step,
@@ -73,12 +74,18 @@ impl Worker<'_> {
             Direction::Redo => journal::redo_plan(store, operation),
         })?;
         self.summary.cannot_undo = plan.cannot;
+        self.summary.reversed = Some(operation);
         let mut transfers = Transfers::new(Mode::Move);
-        for group in plan.steps.chunk_by(|a, b| std::mem::discriminant(&a.step) == std::mem::discriminant(&b.step)) {
-            if self.talk.stopped() || self.summary.problem.is_some() {
-                break;
-            }
-            self.reverse_group(direction, operation, group.to_vec(), &mut transfers);
+        let mut left = plan.steps;
+        let mut stuck = HashSet::new();
+        while let Some(first) = left.first().filter(|_| !self.talk.stopped() && self.summary.problem.is_none()) {
+            let kind = std::mem::discriminant(&first.step);
+            let end = left.iter().position(|step| std::mem::discriminant(&step.step) != kind).unwrap_or(left.len());
+            let group: Vec<_> = left.drain(..end).collect();
+            self.reverse_group(direction, operation, group.clone(), &mut transfers);
+            let not_done = group.iter().filter(|step| is_not_done(direction, &step.step));
+            stuck.extend(not_done.flat_map(|step| paths(&step.step)).map(Path::to_owned));
+            leave_out(&mut left, &mut stuck);
         }
         Ok(())
     }
@@ -202,7 +209,36 @@ impl Worker<'_> {
             let ids = journal::plan_reverse(store, operation, direction, &closing)?;
             ids.into_iter().try_for_each(|id| journal::mark_done(store, id, None, None))
         });
-        self.summary.history_problem = self.summary.history_problem.or(marked.err());
+        self.note_history(marked);
+    }
+}
+
+fn paths(step: &Step) -> impl Iterator<Item = &Path> {
+    [step.source(), step.target()].into_iter().flatten()
+}
+
+/// Whether steps on the same paths must not run after `step`.
+fn is_not_done(direction: Direction, step: &Step) -> bool {
+    let is_there = |path| !matches!(look::look(path), Ok(None));
+    // Redo must not remove an old file when the new one is gone. Undo may still bring the old one back.
+    step.source().is_some_and(is_there)
+        || direction == Direction::Redo && step.target().is_some_and(|path| !is_there(path))
+}
+
+/// Takes steps out of `left` that share a path with a stuck one, directly or through another step.
+///
+/// Replacing a file is three steps. Doing only the later ones would leave a file under the wrong name.
+fn leave_out(left: &mut Vec<ReverseStep>, stuck: &mut HashSet<ItemPath>) {
+    let mut before = usize::MAX;
+    while !stuck.is_empty() && left.len() < before {
+        before = left.len();
+        left.retain(|step| {
+            let is_free = !paths(&step.step).any(|path| stuck.contains(path));
+            if !is_free {
+                stuck.extend(paths(&step.step).map(Path::to_owned));
+            }
+            is_free
+        });
     }
 }
 

@@ -7,6 +7,8 @@
 mod again;
 #[path = "operations_ask.rs"]
 mod ask;
+#[path = "operations_bin.rs"]
+mod bin;
 #[path = "operations_delete.rs"]
 mod delete;
 #[path = "operations_journal.rs"]
@@ -21,6 +23,9 @@ mod log_tests;
 mod look;
 #[path = "operations_settle.rs"]
 mod settle;
+#[cfg(test)]
+#[path = "operations_settle_tests.rs"]
+mod settle_tests;
 #[path = "operations_talk.rs"]
 mod talk;
 #[cfg(test)]
@@ -31,6 +36,9 @@ mod test_place;
 mod tests;
 #[path = "operations_transfer.rs"]
 mod transfer;
+#[cfg(test)]
+#[path = "operations_trouble_tests.rs"]
+mod trouble_tests;
 #[path = "operations_turns.rs"]
 mod turns;
 #[path = "operations_undo.rs"]
@@ -55,6 +63,7 @@ use std::{
 
 use backend_core::{
     items::{ItemKind, ItemPath},
+    logs,
     operations::{
         conflicts::{Answer, Conflict},
         danger::Danger,
@@ -277,7 +286,8 @@ impl Operations {
         let running = Running::start("operation", move |events, cancel| {
             let talk = Talk::new(events, cancel, worker_stop, inbox);
             Worker::new(&this, &talk, turn).run(task);
-        })?;
+        })
+        .inspect_err(|_| logs::Job::start(logs::events::OPERATION_RUN).failed("failed"))?;
         Ok(Job { running, replies, stop })
     }
 

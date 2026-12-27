@@ -7,15 +7,11 @@ use gpui::{
     Context, Div, ElementId, FontWeight, IntoElement, Render, Role, SharedString, Stateful, Window, div, prelude::*,
     px, uniform_list,
 };
-use gpui_component::{
-    Icon, Sizable,
-    button::{Button, ButtonVariants},
-    progress::Progress,
-    scroll::ScrollableElement,
-};
+use gpui_component::{button::Button, progress::Progress, scroll::ScrollableElement};
 
 use super::{Transfers, Work, words};
 use crate::ui::{
+    controls::icon_button,
     text::t,
     theme::{MONO, colors},
 };
@@ -24,12 +20,6 @@ use crate::ui::{
 const FAILURES: usize = 4;
 const FAILURE_HEIGHT: f32 = 28.;
 
-pub fn icon_button(id: impl Into<ElementId>, icon: &'static str, name: impl Into<SharedString>) -> Button {
-    let name = name.into();
-    let icon = Icon::empty().path(format!("icons/{icon}.svg"));
-    Button::new(id).ghost().icon(icon).with_size(px(32.)).tooltip(name.clone()).accessibility_label(name)
-}
-
 /// Text that a screen reader can stop at.
 pub fn text(id: impl Into<ElementId>, text: impl Into<SharedString>) -> Stateful<Div> {
     let text = text.into();
@@ -37,7 +27,7 @@ pub fn text(id: impl Into<ElementId>, text: impl Into<SharedString>) -> Stateful
 }
 
 impl Render for Transfers {
-    fn render(&mut self, _window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+    fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let has_rows = self.works.iter().any(|work| work.is_visible() || work.conflict.is_some());
         if !has_rows && self.notices.is_empty() && !self.history_is_open() {
             return div();
@@ -48,6 +38,8 @@ impl Render for Transfers {
         let works: Vec<_> =
             self.works.iter().filter(|work| work.is_visible()).map(|work| self.draw_work(work, cx)).collect();
         let notices: Vec<_> = (0..self.notices.len()).map(|at| self.draw_notice(at, cx)).collect();
+        // The files always keep more than half of a small window.
+        let height = px(420.).min(window.viewport_size().height * 0.4);
         let rows = div()
             .p(px(16.))
             .flex()
@@ -69,8 +61,8 @@ impl Render for Transfers {
                 .bg(colors.background)
                 .text_color(colors.text)
                 .text_size(px(14.))
-                .child(div().flex_1().min_w_0().max_h(px(420.)).child(rows).overflow_y_scrollbar())
-                .when(self.history_is_open(), |panel| panel.child(self.draw_history(cx))),
+                .child(div().flex_1().min_w_0().max_h(height).child(rows).overflow_y_scrollbar())
+                .when(self.history_is_open(), |panel| panel.child(self.draw_history(height, cx))),
         )
     }
 }

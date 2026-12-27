@@ -9,7 +9,7 @@ use gpui::{Context, Window};
 use super::{
     MainWindow,
     going::Step,
-    words::{not_opened, settings_problem},
+    words::{no_terminal, not_opened, settings_problem},
 };
 use crate::app::{Backend, FileWork};
 
@@ -121,6 +121,17 @@ impl MainWindow {
             });
         })
         .detach();
+    }
+
+    pub(super) fn open_terminal(
+        &mut self,
+        folder: ItemPath,
+        as_admin: bool,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        let opened = Backend::engine(cx).shell.open_terminal(folder, as_admin);
+        self.tell_failures(opened, no_terminal, window, cx);
     }
 
     /// Shows a message for the first error code of a job. More would hide each other.

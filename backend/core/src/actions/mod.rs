@@ -5,6 +5,7 @@
 mod list;
 mod needs;
 
+use list::ALSO;
 pub use list::{ACTIONS, ActionId};
 pub use needs::{Needs, Situation};
 
@@ -62,12 +63,22 @@ impl Action {
     }
 }
 
+/// Every shortcut of an action, the one to show first at the start.
+pub fn shortcuts(id: ActionId) -> impl Iterator<Item = Shortcut<'static>> {
+    let also = ALSO.iter().filter(move |(_, action)| *action == id).filter_map(|(shortcut, _)| *shortcut);
+    id.action().shortcut.into_iter().chain(also)
+}
+
 /// The action for a pressed key. `None` leaves the key to whatever has the keyboard.
 pub fn action_for(pressed: Shortcut, focus: Focus) -> Option<&'static Action> {
     ACTIONS
         .iter()
         .filter(|action| action.area == Area::Window || focus == Focus::Files)
         .find(|action| action.shortcut == Some(pressed))
+        .or_else(|| {
+            let also = ALSO.iter().filter(|_| focus != Focus::TextBox).find(|(shortcut, _)| *shortcut == Some(pressed));
+            also.map(|(_, id)| id.action())
+        })
 }
 
 #[cfg(test)]
@@ -94,6 +105,9 @@ mod tests {
                 assert_eq!(found.id, action.id, "{shortcut:?} is used twice");
             }
         }
+        for (shortcut, id) in ALSO {
+            assert_eq!(action_for(shortcut.unwrap(), Focus::Files).unwrap().id, *id, "{shortcut:?} is used twice");
+        }
     }
 
     #[test]
@@ -114,6 +128,9 @@ mod tests {
         let delete = Shortcut { ctrl: false, alt: false, shift: false, key: "delete" };
         assert_eq!(action_for(delete, Focus::Files).unwrap().id, ActionId::Delete);
         assert!(action_for(delete, Focus::Other).is_none());
+        let backspace = Shortcut { key: "backspace", ..delete };
+        assert_eq!(action_for(backspace, Focus::Files).unwrap().id, ActionId::GoBack);
+        assert_eq!(action_for(backspace, Focus::Other).unwrap().id, ActionId::GoBack, "on Home");
         let new_tab = Shortcut { ctrl: true, key: "t", ..delete };
         assert_eq!(action_for(new_tab, Focus::TextBox).unwrap().id, ActionId::NewTab);
     }

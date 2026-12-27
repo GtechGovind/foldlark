@@ -15,12 +15,12 @@ use gpui_component::{
 
 use super::{
     layer::{carry_out, choose_app, open_with},
-    rows::{Choice, Row, shortcut_text, verb_row},
+    rows::{Choice, Row, verb_row},
 };
 use crate::{
     app::Run,
     ui::{
-        text::t,
+        text::{shortcut as shortcut_words, t},
         theme::{self, colors},
     },
 };
@@ -114,7 +114,7 @@ fn item(row: Row, run: &Run, cx: &App) -> PopupMenuItem {
     };
     let hint: SharedString = match (row.blocked, row.shortcut) {
         (Some(reason), _) => t(reason).into(),
-        (None, Some(shortcut)) => shortcut_text(shortcut).into(),
+        (None, Some(shortcut)) => shortcut_words(&shortcut).into(),
         (None, None) => SharedString::default(),
     };
     let spoken = if hint.is_empty() { t(row.label).into() } else { format!("{}, {hint}", t(row.label)) };

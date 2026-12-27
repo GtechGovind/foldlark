@@ -1,6 +1,6 @@
 //! One running operation: saves each step, lets Windows do it, and marks how it ended.
 
-use std::{collections::HashMap, fs, ops::Range, path::Path};
+use std::{fs, ops::Range, path::Path};
 
 use backend_core::{
     items::{ItemKind, ItemPath},
@@ -12,12 +12,13 @@ use backend_core::{
     },
     store::Store,
 };
-use backend_system::operations::{self as system, OperationError, Outcome};
+use backend_system::operations::{OperationError, Outcome};
 
 use super::{
     Event, Failure, Operations, Question, Reply, Summary, Task,
     journal::{Journal, Reverses},
     look,
+    settle::name_beside,
     talk::Talk,
     transfer::{Mode, Transfers},
     turns::Turn,
@@ -83,8 +84,7 @@ impl<'a> Worker<'a> {
             Err(error) => Err(OperationError::from(error).code()),
         };
         if let Err(code) = checked {
-            self.summary.problem = Some(code);
-            return;
+            return self.refuse(code);
         }
         let named = |item: ItemPath| {
             let to = folder.join(item.file_name()?);
@@ -93,7 +93,7 @@ impl<'a> Worker<'a> {
         self.bring(mode, items.into_iter().filter_map(named).collect());
     }
 
-    fn bring(&mut self, mode: Mode, items: Vec<(ItemPath, ItemPath)>) {
+    pub fn bring(&mut self, mode: Mode, items: Vec<(ItemPath, ItemPath)>) {
         if self.begin(mode.kind()) {
             Transfers::new(mode).run(self, items);
         }
@@ -110,7 +110,7 @@ impl<'a> Worker<'a> {
                 }
             }
             Err(CoreError::NameTaken) => self.bring(Mode::Rename, vec![(item.into(), to)]),
-            Err(error) => self.summary.problem = Some(error.code()),
+            Err(error) => self.refuse(error.code()),
         }
     }
 
@@ -127,37 +127,10 @@ impl<'a> Worker<'a> {
         }
     }
 
-    fn restore(&mut self, items: &[ItemPath]) {
-        let mut originals = HashMap::new();
-        let listed = system::list_recycle_bin(&|| self.talk.stopped(), &mut |batch| {
-            originals.extend(batch.into_iter().map(|item| (item.in_bin, item.original)));
-        });
-        if let Err(reason) = listed {
-            self.summary.problem = (reason != OperationError::Cancelled).then_some(reason.code());
-            return;
-        }
-        let mut found = Vec::new();
-        for item in items {
-            match originals.remove(item) {
-                Some(original) => found.push((item.clone(), original)),
-                None => self.fail(item, None, OperationError::NotFound.code()),
-            }
-        }
-        self.bring(Mode::Restore, found);
-    }
-
-    fn empty_bin(&mut self, drive: Option<&Path>) {
-        if self.ask(Question::EmptyRecycleBin) != Some(Reply::Yes) {
-            return;
-        }
-        let job = Job::start(events::OPERATION_RUN);
-        match system::empty_recycle_bin(drive) {
-            Ok(()) => job.done(None),
-            Err(reason) => {
-                job.failed(reason.code());
-                self.summary.problem = Some(reason.code());
-            }
-        }
+    /// Ends the job for a reason that Windows was not asked about, so nobody has logged it yet.
+    pub fn refuse(&mut self, code: &'static str) {
+        Job::start(events::OPERATION_RUN).failed(code);
+        self.summary.problem.get_or_insert(code);
     }
 
     /// Asks the user, and lets other work go on until the answer is here. `None` when the job was stopped.
@@ -183,9 +156,11 @@ impl<'a> Worker<'a> {
     /// Begins an entry in the undo history. False when that failed, and then nothing may be done.
     pub fn begin(&mut self, kind: OperationKind) -> bool {
         let begun = self.store(|store| journal::begin(store, kind));
-        self.summary.problem = begun.err();
-        self.journal = begun.ok().map(|operation| Journal::new(operation, Reverses::Nothing));
-        self.journal.is_some()
+        match begun {
+            Ok(operation) => self.journal = Some(Journal::new(operation, Reverses::Nothing)),
+            Err(code) => self.refuse(code),
+        }
+        begun.is_ok()
     }
 
     pub fn fail(&mut self, path: &Path, to: Option<&Path>, code: &'static str) {
@@ -240,7 +215,9 @@ impl<'a> Worker<'a> {
     pub fn plan(&mut self, steps: &[Step]) -> Option<Vec<StepId>> {
         let journal = self.journal.as_ref()?;
         let planned = self.store(|store| journal.plan(store, steps));
-        self.summary.problem = self.summary.problem.or(planned.as_ref().err().copied());
+        if let Err(code) = planned {
+            self.refuse(code);
+        }
         planned.ok()
     }
 
@@ -254,6 +231,13 @@ impl<'a> Worker<'a> {
         not_done: &mut Vec<StepId>,
     ) -> Result<(), &'static str> {
         if let Some(reason) = outcome.failed {
+            // Moved from another drive, but the old file is busy: the only copy now has a temporary name.
+            if let (Step::Move { from, to, replace: true }, Some(waiting)) = (step, &outcome.now_at)
+                && let Ok(to) = name_beside(waiting, to)
+            {
+                self.mark_instead(id, &Step::Move { from: from.clone(), to, replace: false }, not_done);
+                return Err(KEPT_BOTH);
+            }
             if happened_anyway(step, &outcome, reason) {
                 self.mark(id, step, outcome.now_at.as_deref());
             } else {
@@ -266,11 +250,16 @@ impl<'a> Worker<'a> {
             return Ok(());
         };
         // Something took the name at the last moment, and Windows chose a free one. Undo must know the real one.
-        not_done.push(id);
-        if let Some(ids) = self.plan(std::slice::from_ref(&elsewhere)) {
-            self.mark(ids[0], &elsewhere, None);
-        }
+        self.mark_instead(id, &elsewhere, not_done);
         if last { Ok(()) } else { Err(KEPT_BOTH) }
+    }
+
+    /// Saves what really happened in place of the planned step.
+    fn mark_instead(&mut self, planned: StepId, happened: &Step, not_done: &mut Vec<StepId>) {
+        not_done.push(planned);
+        if let Some(ids) = self.plan(std::slice::from_ref(happened)) {
+            self.mark(ids[0], happened, None);
+        }
     }
 
     pub fn mark(&mut self, id: StepId, step: &Step, now_at: Option<&Path>) {
@@ -283,13 +272,21 @@ impl<'a> Worker<'a> {
         let made = step.target().filter(|_| removes).and_then(|path| look::look_inside(path).ok()?);
         let bin = now_at.filter(|_| matches!(step, Step::Recycle { .. }));
         let marked = self.store(|store| journal::mark_done(store, id, made, bin));
-        self.summary.history_problem = self.summary.history_problem.or(marked.err());
+        self.note_history(marked);
     }
 
     pub fn forget(&mut self, steps: &[StepId]) {
         if !steps.is_empty() {
             let marked = self.store(|store| journal::mark_not_done(store, steps));
-            self.summary.history_problem = self.summary.history_problem.or(marked.err());
+            self.note_history(marked);
+        }
+    }
+
+    /// Remembers and logs the first reason why undo may not know everything.
+    pub fn note_history(&mut self, marked: Result<(), &'static str>) {
+        if let (Err(code), None) = (marked, self.summary.history_problem) {
+            Job::start(events::OPERATION_RUN).failed(code);
+            self.summary.history_problem = Some(code);
         }
     }
 

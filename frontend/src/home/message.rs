@@ -17,14 +17,7 @@ pub(super) fn why(view: &HomeView, cx: &Context<HomeView>) -> impl IntoElement +
     let (rules, page) = (view.hidden.clone(), cx.entity());
     Popover::new("home-why")
         .anchor(gpui::Anchor::TopRight)
-        .trigger(
-            Button::new("home-why-button")
-                .link()
-                .label(t("home.why"))
-                .h(px(28.))
-                .text_size(px(13.))
-                .text_color(colors(cx).accent_text),
-        )
+        .trigger(icon_button("home-why-button", "help", t("home.why").into()))
         .content(move |_, _, cx| {
             let muted = colors(cx).muted;
             let title = |key| div().font_weight(FontWeight::SEMIBOLD).child(t(key));

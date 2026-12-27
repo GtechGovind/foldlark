@@ -45,7 +45,7 @@ pub fn pressable(id: impl Into<ElementId>, label: impl Into<SharedString>, cx: &
         .focus_visible(move |style| style.border_color(focused))
 }
 
-/// A text with the shortcut of its action behind it, such as "Back (Alt+Left)".
+/// A text with the shortcut of its action behind it, such as "Back (Alt Left)".
 pub fn with_shortcut(label: &str, action: ActionId) -> String {
     match &action.action().shortcut {
         Some(shortcut) => format!("{label} ({})", text::shortcut(shortcut)),

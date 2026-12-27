@@ -1,8 +1,8 @@
 //! What an item is called, and its date and size in words.
 
-use std::time::{Duration, SystemTime, UNIX_EPOCH};
+use std::time::SystemTime;
 
-use backend_core::items::{Item, ItemKind};
+use backend_core::items::{Age, Item, ItemKind, calendar, day_of};
 use gpui::Rgba;
 
 use crate::ui::{
@@ -126,7 +126,7 @@ const MONTHS: [&str; 12] = [
 /// Such as "18 min ago", "Yesterday" or "Dec 18". `offset` is what the user's clock adds to world time, in seconds.
 pub fn date(date: Option<SystemTime>, now: SystemTime, offset: i64) -> String {
     let Some(date) = date else { return String::new() };
-    let day = |time| (seconds(time) + offset).div_euclid(24 * 60 * 60);
+    let day = |time| day_of(time, offset);
     let ((year, month, of_month), (this_year, ..)) = (calendar(day(date)), calendar(day(now)));
     let days = day(now) - day(date);
     if let Ok(ago) = now.duration_since(date) {
@@ -144,28 +144,40 @@ pub fn date(date: Option<SystemTime>, now: SystemTime, offset: i64) -> String {
     if year == this_year { day } else { t_with("files.date.year", day).replacen("{}", &year.to_string(), 1) }
 }
 
-fn seconds(time: SystemTime) -> i64 {
-    let whole = |time: Duration| i64::try_from(time.as_secs()).unwrap_or(i64::MAX / 2);
-    time.duration_since(UNIX_EPOCH).map_or_else(|before| -whole(before.duration()), whole)
+/// The title of a group, such as "Last week" or "March".
+pub fn age(age: Age) -> String {
+    let key = match age {
+        Age::Today => "files.group.today",
+        Age::Yesterday => "files.date.yesterday",
+        Age::ThisWeek => "files.group.this_week",
+        Age::LastWeek => "files.group.last_week",
+        Age::ThisMonth => "files.group.this_month",
+        Age::Month(month) => LONG_MONTHS[month - 1],
+        Age::Year(year) => return year.to_string(),
+        Age::Unknown => "files.group.unknown",
+    };
+    t(key).into()
 }
 
-/// Year, month and day of a day counted from 1970.
-///
-/// Counts from March 1st of year 0, so the leap day comes last, in blocks of 400 years.
-fn calendar(day: i64) -> (i64, usize, i64) {
-    let day = day + 719_468;
-    let (block, day) = (day.div_euclid(146_097), day.rem_euclid(146_097));
-    let year = (day - day / 1_460 + day / 36_524 - day / 146_096) / 365;
-    let day = day - (365 * year + year / 4 - year / 100);
-    let month = (5 * day + 2) / 153;
-    let of_month = day - (153 * month + 2) / 5 + 1;
-    let month = if month < 10 { month + 3 } else { month - 9 };
-    (block * 400 + year + i64::from(month <= 2), month as usize, of_month)
-}
+const LONG_MONTHS: [&str; 12] = [
+    "files.long_month.1",
+    "files.long_month.2",
+    "files.long_month.3",
+    "files.long_month.4",
+    "files.long_month.5",
+    "files.long_month.6",
+    "files.long_month.7",
+    "files.long_month.8",
+    "files.long_month.9",
+    "files.long_month.10",
+    "files.long_month.11",
+    "files.long_month.12",
+];
 
 #[cfg(test)]
 mod tests {
     use super::*;
+    use std::time::{Duration, UNIX_EPOCH};
 
     #[test]
     fn sizes_are_short() {
@@ -190,12 +202,5 @@ mod tests {
         assert_eq!(date(Some(now - Duration::from_secs(5 * 3600)), now, 12 * 3600), "Yesterday");
         assert_eq!(date(Some(now + Duration::from_secs(48 * 3600)), now, 0), "Dec 29");
         assert_eq!(date(None, now, 0), "");
-    }
-
-    #[test]
-    fn the_calendar_knows_leap_years() {
-        assert_eq!(calendar(0), (1970, 1, 1));
-        assert_eq!(calendar(11_016), (2000, 2, 29));
-        assert_eq!(calendar(-1), (1969, 12, 31));
     }
 }

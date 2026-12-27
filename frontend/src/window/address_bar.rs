@@ -15,7 +15,7 @@ use gpui_component::{
     input::{Input, InputEvent, InputState},
 };
 
-use super::{MainWindow, going::Step, place_menu::PlaceMenu, words};
+use super::{MainWindow, going::Step, pane::Pane, place_menu::PlaceMenu, words};
 use crate::{
     app::Backend,
     ui::{
@@ -129,26 +129,27 @@ impl MainWindow {
             .child(if self.address.is_typing { self.text_box(cx) } else { self.parts(cx) })
             .child(self.search_button(cx))
             .when(in_folder, |bar| {
-                bar.child(self.action_button("list", "window.view_details", ActionId::ViewDetails, cx))
-                    .child(self.action_button("grid", "window.view_icons", ActionId::ViewIcons, cx))
+                let icons = self.active_pane().and_then(Pane::shown_folder).map(|folder| folder.read(cx).view().icons);
+                let list = self.action_button("list", "window.view_details", ActionId::ViewDetails, cx);
+                let grid = self.action_button("grid", "window.view_icons", ActionId::ViewIcons, cx);
+                bar.child(list.selected(icons == Some(false))).child(grid.selected(icons == Some(true)))
             })
             .child(
                 self.action_button("split", "window.split", ActionId::SplitPanes, cx)
                     .selected(is_split)
                     .toggled(is_split),
             )
-            .child(self.action_button("gear", "window.open_settings", ActionId::OpenSettings, cx))
     }
 
     /// A button for one action. When it cannot run now, it is grey and says why.
-    fn action_button(
+    pub(super) fn action_button(
         &self,
         icon: &'static str,
         label: &'static str,
         action: ActionId,
         cx: &mut Context<Self>,
     ) -> Button {
-        let blocked = action.action().blocked_by(&self.situation(false, cx));
+        let blocked = action.action().blocked_by(&self.situation(action == ActionId::Paste, cx));
         let tooltip = match blocked {
             Some(needs) => t(words::blocked(needs)).to_string(),
             None => with_shortcut(t(label), action),

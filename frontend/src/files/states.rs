@@ -1,6 +1,6 @@
 //! What is shown instead of rows: loading, empty and errors, and short notes.
 
-use backend_core::{actions::ActionId, items::ItemPath, navigation::Place};
+use backend_core::{actions::ActionId, items::ItemPath, navigation::Place, settings::Settings};
 use gpui::{
     AnyElement, App, AppContext, Context, InteractiveElement, IntoElement, ParentElement, Role,
     StatefulInteractiveElement, Styled, div, px,
@@ -108,7 +108,8 @@ impl FolderView {
         match action {
             ActionId::ShowHidden => {
                 self.look.show.hidden = !self.look.show.hidden;
-                self.save_show_hidden(window, cx);
+                let hidden = self.look.show.hidden;
+                self.save(move |settings| settings.show_hidden = hidden, window, cx);
             }
             ActionId::ShowSystem => self.look.show.system = !self.look.show.system,
             _ => {
@@ -120,9 +121,22 @@ impl FolderView {
         self.look_again(cx);
     }
 
-    fn save_show_hidden(&self, window: &mut gpui::Window, cx: &mut Context<Self>) {
-        let (settings, hidden) = (crate::app::Backend::engine(cx).settings, self.look.show.hidden);
-        let saved = cx.background_spawn(async move { settings.change(|settings| settings.show_hidden = hidden) });
+    /// Divides the folder by when things were last changed, or no longer.
+    pub(super) fn toggle_groups(&mut self, window: &mut gpui::Window, cx: &mut Context<Self>) {
+        let is_grouped = !self.look.is_grouped;
+        self.look.is_grouped = is_grouped;
+        self.save(move |settings| settings.group_by_date = is_grouped, window, cx);
+        self.look_again(cx);
+    }
+
+    fn save(
+        &self,
+        change: impl FnOnce(&mut Settings) + Send + 'static,
+        window: &mut gpui::Window,
+        cx: &mut Context<Self>,
+    ) {
+        let settings = crate::app::Backend::engine(cx).settings;
+        let saved = cx.background_spawn(async move { settings.change(change) });
         cx.spawn_in(window, async move |this, cx| {
             if saved.await.is_err() {
                 // The pane may be closed by now.

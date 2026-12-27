@@ -10,7 +10,7 @@ use backend_engine::shell::Verb;
 
 use super::{
     problem,
-    rows::{Kind, Row, pinned_rows, rows, shortcut_text},
+    rows::{Kind, Row, pinned_rows, rows},
     tests::folder_with,
 };
 use crate::ui::text::t;
@@ -39,7 +39,19 @@ fn each_kind_of_item_has_its_own_rows() {
     );
     assert_eq!(
         labels(&rows(&one, &folder, &now, Some(&inner))),
-        ["open", "open_in_new_tab", "preview", "cut", "copy", "rename", "pin", "show_in_explorer", "delete"]
+        [
+            "open",
+            "open_in_new_tab",
+            "preview",
+            "cut",
+            "copy",
+            "rename",
+            "pin",
+            "open_terminal",
+            "open_terminal_as_admin",
+            "show_in_explorer",
+            "delete"
+        ]
     );
     assert_eq!(
         labels(&rows(&two, &folder, &folder_with(2), None)),
@@ -47,11 +59,25 @@ fn each_kind_of_item_has_its_own_rows() {
     );
     assert_eq!(
         labels(&rows(&[], &folder, &folder_with(0), None)),
-        ["new_folder", "new_file", "paste", "undo", "select_all", "refresh", "show_in_explorer"]
+        [
+            "new_folder",
+            "new_file",
+            "paste",
+            "undo",
+            "select_all",
+            "group_by_date",
+            "refresh",
+            "open_terminal",
+            "open_terminal_as_admin",
+            "show_in_explorer"
+        ]
     );
     let split = Situation { is_split: true, ..now };
     assert!(labels(&rows(&one, &folder, &split, Some(&file))).contains(&"move_to_other_pane"));
-    assert_eq!(labels(&pinned_rows(&one[0])), ["open", "open_in_new_tab", "show_in_explorer", "unpin"]);
+    assert_eq!(
+        labels(&pinned_rows(&one[0])),
+        ["open", "open_in_new_tab", "open_terminal", "open_terminal_as_admin", "show_in_explorer", "unpin"]
+    );
 }
 
 #[test]
@@ -82,7 +108,7 @@ fn blocked_rows_say_why() {
 
 #[test]
 fn shortcuts_come_from_the_action_table() {
-    let text = |id: ActionId| shortcut_text(id.action().shortcut.unwrap());
+    let text = |id: ActionId| crate::ui::text::shortcut(&id.action().shortcut.unwrap());
     assert_eq!(text(ActionId::Cut), "Ctrl X");
     assert_eq!(text(ActionId::NewFolder), "Ctrl Shift N");
     assert_eq!(text(ActionId::Delete), "Del");

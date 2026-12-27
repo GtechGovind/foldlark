@@ -1,6 +1,7 @@
 //! The rows of the sidebar: fixed places, pins and drives.
 
 use backend_core::{
+    actions::ActionId,
     items::{ItemKind, ItemPath},
     navigation::Place,
 };
@@ -18,7 +19,7 @@ use super::{MainWindow, going::Step, tab_bar::DragLabel, words};
 use crate::{
     app::Command,
     ui::{
-        controls::pressable,
+        controls::{pressable, with_shortcut},
         icons::{file, folder, icon},
         text::{size, t, t_with},
         theme::colors,
@@ -142,6 +143,19 @@ impl MainWindow {
     fn is_here(&self, place: &Place) -> bool {
         self.active_panes().is_some_and(|panes| panes.active().current().place == *place)
     }
+}
+
+/// A row that runs an action instead of opening a place.
+pub(super) fn action_row(
+    name: &'static str,
+    label: &'static str,
+    action: ActionId,
+    cx: &Context<MainWindow>,
+) -> Stateful<Div> {
+    row(name, t(label).into(), with_shortcut(t(label), action).into(), false, cx)
+        .child(icon(name, px(17.)).text_color(colors(cx).muted))
+        .child(row_name(t(label).into()))
+        .on_click(cx.listener(move |this, _, window, cx| this.run_action(action, window, cx)))
 }
 
 /// Click opens the place here, and a middle click in a new tab.
