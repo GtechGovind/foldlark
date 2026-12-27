@@ -37,6 +37,8 @@ pub enum Command {
     ShowMenu(Point<Pixels>),
     /// Opens the settings file in a text editor.
     EditSettingsFile,
+    /// Ends the app, also the part that stays ready without a window.
+    QuitFully,
     /// A short message at the bottom. The text is a key from `assets/languages`.
     Tell(&'static str),
 }
