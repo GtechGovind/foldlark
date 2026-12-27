@@ -5,6 +5,7 @@ mod actions;
 mod address_bar;
 mod details;
 mod details_panel;
+mod details_sum;
 mod gestures;
 mod going;
 mod head;
@@ -94,6 +95,7 @@ pub struct MainWindow {
     palette: Entity<Palette>,
     transfers: Entity<Transfers>,
     details: details::Details,
+    together: details_sum::Together,
     /// The first press of a shortcut with two.
     begun: Option<keys::Begun>,
     _remembered: [Subscription; 2],
@@ -155,6 +157,7 @@ impl MainWindow {
             ],
             transfers,
             details: details::Details::default(),
+            together: details_sum::Together::default(),
             begun: None,
             preview,
             run,

@@ -2,11 +2,12 @@
 
 use std::{
     sync::Arc,
-    time::{Duration, SystemTime},
+    time::{Duration, Instant, SystemTime},
 };
 
 use backend_core::{
     items::{Item, ItemKind, ItemPath},
+    logs::{Job, events::PREVIEW_OPEN},
     navigation::Place,
 };
 use backend_engine::media::{Media, Picture, PictureFacts, Preview, Row, Wanted};
@@ -29,6 +30,9 @@ const EDGE: u32 = 512;
 /// What takes longer gets a placeholder.
 const SLOW: Duration = Duration::from_millis(100);
 
+/// While the selection moves on faster than this, nothing is read. The last file is read when it rests.
+const REST: Duration = Duration::from_millis(120);
+
 /// What to show of a file.
 #[derive(Default)]
 pub(super) enum Inside {
@@ -48,6 +52,8 @@ pub struct Details {
     pub(super) inside: Inside,
     pub(super) picture: Option<PictureFacts>,
     pub(super) is_slow: bool,
+    /// When this file was selected.
+    since: Option<Instant>,
     /// Dropping them stops the loading.
     jobs: Vec<Task<()>>,
 }
@@ -65,7 +71,9 @@ impl MainWindow {
     /// Looks into the file when another one is selected.
     pub(super) fn details_follow(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         let folder = self.active_pane().filter(|_| self.details_fit(window, cx)).and_then(|pane| pane.shown_folder());
-        let is_loading = folder.is_some_and(|folder| is_empty_yet(folder.read(cx).facts()));
+        let folder = folder.cloned();
+        self.sum_follow(folder.as_ref(), cx);
+        let is_loading = folder.as_ref().is_some_and(|folder| is_empty_yet(folder.read(cx).facts()));
         let selected = folder.and_then(|folder| folder.read(cx).only_selected());
         let of = match (&selected, self.active_panes().map(|panes| &panes.active().current().place)) {
             (Some((path, item)), _) => Some((path.clone(), item.modified)),
@@ -76,7 +84,10 @@ impl MainWindow {
         if of == self.details.of {
             return;
         }
-        if let Inside::Image(old) = std::mem::take(&mut self.details).inside {
+        let (old, now) = (std::mem::take(&mut self.details), cx.background_executor().now());
+        let is_moving = old.since.is_some_and(|since| now.duration_since(since) < REST);
+        self.details.since = Some(now);
+        if let Inside::Image(old) = old.inside {
             cx.drop_image(old, Some(window));
         }
         let has_job = of.is_some();
@@ -84,6 +95,10 @@ impl MainWindow {
         match selected {
             // Reading a file that is only in the cloud would download it.
             Some((_, item)) if item.cloud_only || item.kind == ItemKind::Folder => self.details.inside = Inside::Closed,
+            Some((path, item)) if is_moving => self.details.jobs.push(cx.spawn(async move |this, cx| {
+                cx.background_executor().timer(REST).await;
+                let _ = this.update(cx, |this, cx| this.read_details(path, &item, cx));
+            })),
             Some((path, item)) => self.read_details(path, &item, cx),
             None => {}
         }
@@ -100,6 +115,7 @@ impl MainWindow {
     }
 
     fn read_details(&mut self, path: ItemPath, item: &Item, cx: &mut Context<Self>) {
+        let job = Job::start(PREVIEW_OPEN);
         let (kind, media) = (Kind::of(item), Backend::engine(cx).media);
         if matches!(kind, Kind::Image | Kind::Other)
             // Without a thread the panel leaves these facts out.
@@ -125,6 +141,7 @@ impl MainWindow {
             };
             let _ = this.update(cx, |this, cx| {
                 this.details.inside = inside;
+                job.done(None);
                 cx.notify();
             });
         }));

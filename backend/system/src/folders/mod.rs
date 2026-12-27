@@ -9,6 +9,7 @@ mod listener;
 mod notice;
 mod path;
 mod records;
+mod sum;
 #[cfg(test)]
 #[path = "../../tests/unit/folders/test_folder.rs"]
 pub(crate) mod test_folder;
@@ -18,4 +19,5 @@ pub use error::FolderError;
 pub use list::list_folder;
 pub use notice::{Notice, Woken};
 pub use path::long_path;
+pub use sum::{Sum, sum_up};
 pub use watch::{Change, FolderWatch, Update};

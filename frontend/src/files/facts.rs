@@ -46,6 +46,7 @@ impl FolderView {
             filtered_out: self.rows.filtered_out,
             selected: self.selection.count(),
             selected_size: self.selected_size,
+            selected_sign: self.selected_sign,
             is_filtered: self.rows.filtered_out > 0,
             is_loading: matches!(self.state, State::Loading { .. }),
             waited: match self.state {
@@ -72,6 +73,8 @@ pub struct FolderFacts {
     pub selected: usize,
     /// Bytes of the selected files. Folders are not counted.
     pub selected_size: u64,
+    /// Another number for another selection, also when a selected item has changed.
+    pub selected_sign: u64,
     /// The active filter hides something.
     pub is_filtered: bool,
     pub is_loading: bool,

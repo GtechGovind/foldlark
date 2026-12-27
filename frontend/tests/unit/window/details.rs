@@ -18,6 +18,8 @@ fn select(view: &Entity<MainWindow>, name: &str, cx: &mut VisualTestContext) {
         })
     });
     until(cx, |cx| {
+        // It waits for the selection to rest.
+        cx.executor().advance_clock(REST);
         view.read_with(cx, |view, _| view.details.of.is_some() && !matches!(view.details.inside, Inside::Reading))
     });
 }
@@ -102,7 +104,36 @@ fn the_panel_counts_several_and_only_a_short_first_line_is_a_title(cx: &mut Test
         assert!(view.read_with(cx, |view, _| matches!(view.details.inside, Inside::Text(None, _))), "{name}");
     }
     cx.simulate_keystrokes("ctrl-a");
-    assert!(spoken(cx).iter().any(|node| node["label"] == "2 selected, Size 78 bytes"));
+    cx.executor().advance_clock(Duration::from_secs(1));
+    let says = |cx: &mut VisualTestContext, start| {
+        spoken(cx).iter().any(|node| node["label"].as_str().is_some_and(|label| label.starts_with(start)))
+    };
+    until(cx, |cx| says(cx, "2 selected, Size 78 bytes, On disk"));
+}
+
+#[gpui::test]
+fn moving_fast_reads_only_the_last_one(cx: &mut TestAppContext) {
+    let (folder, view, cx) = start(cx, |folder| Place::Folder(folder.make("one")));
+    cx.simulate_resize(size(px(1440.), px(900.)));
+    for name in ["a.txt", "b.txt", "c.txt", "d.txt"] {
+        fs::write(folder.0.join("one").join(name), format!("{name}\n\nmore")).unwrap();
+    }
+    until(cx, |cx| facts(cx).contains("Items 4"));
+    select(&view, "a.txt", cx);
+    // The first step comes after a rest, so it reads at once. No time passes before the next two.
+    cx.simulate_keystrokes("down");
+    for _ in 0..2 {
+        cx.simulate_keystrokes("down");
+        std::thread::sleep(Duration::from_millis(50));
+        cx.run_until_parked();
+        assert!(view.read_with(cx, |view, _| matches!(view.details.inside, Inside::Reading)));
+    }
+    cx.executor().advance_clock(REST);
+    let reads = |view: &MainWindow| match &view.details.inside {
+        Inside::Text(title, _) => title.as_ref().is_some_and(|title| title == "d.txt"),
+        _ => false,
+    };
+    until(cx, |cx| view.read_with(cx, |view, _| reads(view)));
 }
 
 #[gpui::test]

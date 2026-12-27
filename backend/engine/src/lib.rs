@@ -16,6 +16,7 @@ mod session;
 pub mod settings;
 mod shared;
 pub mod shell;
+pub mod sums;
 
 use std::path::Path;
 

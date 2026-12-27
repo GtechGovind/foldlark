@@ -14,6 +14,7 @@ use gpui::{
 use super::{
     MainWindow,
     details::{Inside, is_empty_yet},
+    details_sum::lines as together,
     words::place_name,
 };
 use crate::{
@@ -25,7 +26,7 @@ use crate::{
     ui::{
         controls::pressable,
         icons, motion,
-        text::{number, size, t, t_with},
+        text::{number, t, t_with},
         theme::{MONO, colors, shadow, sizes},
     },
 };
@@ -67,10 +68,7 @@ impl MainWindow {
         }
         let Some((_, item)) = folder.only_selected() else {
             let (name, lines) = if facts.selected > 1 {
-                let name = t_with("window.selected", number(facts.selected));
-                // Folders have no size here, so nothing is better than "0 bytes".
-                let bytes = if facts.selected_size > 0 { size(facts.selected_size) } else { String::new() };
-                (name, vec![("window.details.size", bytes)])
+                (t_with("window.selected", number(facts.selected)), together(&self.together.added))
             } else {
                 let place = &self.active_panes()?.active().current().place;
                 (place_name(place, &self.sidebar.drives), vec![("window.details.items", number(facts.shown))])
@@ -81,7 +79,7 @@ impl MainWindow {
         let offset = Backend::engine(cx).files.clock_offset();
         let now = SystemTime::now();
         let picture = self.details.picture;
-        let lines = vec![
+        let mut lines = vec![
             ("window.details.type", type_of(&item)),
             ("window.details.size", size_of(&item)),
             ("window.details.pixels", picture.map(|it| format!("{} x {}", it.width, it.height)).unwrap_or_default()),
@@ -92,6 +90,9 @@ impl MainWindow {
                 }
             },
         ];
+        if item.kind == ItemKind::Folder {
+            lines.splice(1..2, together(&self.together.added));
+        }
         Some(
             panel
                 .child(self.look(&item, cx))

@@ -21,7 +21,7 @@ impl FolderView {
         self.replace_rows(Rows::default(), cx);
         self.folder = None;
         self.selection = Selection::default();
-        self.selected_size = 0;
+        (self.selected_size, self.selected_sign) = (0, 0);
         self.jump = Jump::default();
         self.not_watched = false;
         self.look_changed = false;

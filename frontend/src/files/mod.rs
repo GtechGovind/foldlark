@@ -43,6 +43,8 @@ pub use cut::set_cut;
 pub use draw::icons::{file_icon, kind_icon};
 pub use facts::{FolderFacts, ShownAs};
 
+use std::hash::{DefaultHasher, Hash, Hasher};
+
 use backend_core::{
     items::{ItemKind, ItemPath, Jump, SavedSelection, Selection},
     navigation::{Place, Visit},
@@ -91,6 +93,7 @@ pub struct FolderView {
 
     selection: Selection,
     selected_size: u64,
+    selected_sign: u64,
     /// Bytes of everything in the Recycle Bin. Zero in a folder, where nothing shows it.
     bin_size: u64,
     /// Whether an item that is shown has the keyboard.
@@ -150,6 +153,7 @@ impl FolderView {
             look_changed: false,
             selection: Selection::default(),
             selected_size: 0,
+            selected_sign: 0,
             bin_size: 0,
             has_focused_row: false,
             jump: Jump::default(),
@@ -225,8 +229,13 @@ impl FolderView {
 
     /// Call it after every change, so the status bar never has to count.
     fn selection_changed(&mut self, cx: &mut Context<Self>) {
-        let items = self.selection.selected(&self.rows.visible).map(|item| &self.rows.items[item]);
-        self.selected_size = items.map(|item| item.size).sum();
+        let mut sign = DefaultHasher::new();
+        self.selected_size = 0;
+        for item in self.selection.selected(&self.rows.visible).map(|item| &self.rows.items[item]) {
+            self.selected_size += item.size;
+            (&item.name, item.size, item.modified).hash(&mut sign);
+        }
+        self.selected_sign = sign.finish();
         self.has_focused_row = self.selection.focused_row(&self.rows.visible).is_some();
         cx.notify();
     }
