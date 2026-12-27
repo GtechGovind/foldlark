@@ -13,8 +13,9 @@ use std::{
 };
 
 use backend_core::{
+    items::ItemKind,
     logs::{Job, events},
-    search::{Words, rank, small_letter},
+    search::{Filter, Words, rank, small_letter},
 };
 use backend_index::search_folder;
 use backend_system::{
@@ -308,7 +309,11 @@ fn search_inside(
     let result = list_folder(folder, stopped, &mut |items| {
         let matches = items.into_iter().filter_map(|item| {
             let small: String = item.name.chars().map(small_letter).collect();
-            let rank = rank(words.place(small.as_bytes())?, seconds(item.modified), 1, now);
+            let (place, modified) = (words.place(small.as_bytes())?, seconds(item.modified));
+            let is_folder = item.kind == ItemKind::Folder;
+            let fits = |filter: &Filter| filter.fits(small.as_bytes(), is_folder, item.size, modified, now);
+            words.filter().is_none_or(fits).then_some(())?;
+            let rank = rank(place, modified, 1, now);
             Some(Found { path: folder.join(&item.name), item, rank })
         });
         let matches: Vec<Found> = matches.collect();

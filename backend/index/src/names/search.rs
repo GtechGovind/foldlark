@@ -218,7 +218,16 @@ impl Run<'_> {
     }
 
     fn check(&self, part: &mut Part, drive: u32, names: &Names, id: u32) {
-        let Some(place) = self.words.place(names.block.small(id)) else { return };
+        let name = names.block.small(id);
+        let Some(place) = self.words.place(name) else { return };
+        let at = id as usize;
+        if let Some(filter) = self.words.filter() {
+            // The top folder and erased entries have no name. Only a search without words comes across them.
+            let has_name = name.first().is_some_and(|letter| *letter != 0);
+            if !has_name || !filter.fits(name, names.is_folder(id), names.size(id), names.modified[at], self.now) {
+                return;
+            }
+        }
         // Everything on the drive is below its top folder.
         if let Some((_, folder, below)) = self.within.filter(|within| (within.1, within.2) != (ROOT, true)) {
             let parent = names.parents[id as usize];
@@ -233,7 +242,6 @@ impl Run<'_> {
         if self.matches.load(Ordering::Relaxed) <= KEEP {
             part.entries.push((drive, id));
         }
-        let at = id as usize;
         let rank = rank(place, names.modified[at], names.depths[at], self.now);
         part.offer((rank, Reverse((drive, id))), self.limit);
     }

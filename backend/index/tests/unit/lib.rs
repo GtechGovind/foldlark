@@ -288,6 +288,17 @@ fn a_live_search_finds_the_same_and_can_be_stopped() {
     assert_eq!(found[0].path, folder.0.join("deep\\er\\REPORT.txt"));
     assert_eq!(found[1].item.name, "Annual Report.txt");
 
+    let only = |typed| {
+        let mut names = Vec::new();
+        let mut add = |batch: Vec<crate::Found>| names.extend(batch.into_iter().map(|found| found.item.name));
+        search_folder(&folder.0, &Words::parse(typed).unwrap(), &|| false, &mut add).unwrap();
+        names.sort();
+        names
+    };
+    assert_eq!(only("report type:folder"), [""; 0]);
+    assert_eq!(only("type:folder"), ["deep", "er"]);
+    assert_eq!(only("type:txt size:<1kb o"), ["Annual Report.txt", "REPORT.txt", "other.txt"]);
+
     let stopped = search_folder(&folder.0, &words, &|| true, &mut |_| panic!("no results after a stop"));
     assert_eq!(stopped, Ok(None));
     let missing = search_folder(&folder.0.join("nothing"), &words, &|| false, &mut |_| {});

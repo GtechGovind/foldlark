@@ -136,6 +136,9 @@ fn speed_of_search_and_snapshot() {
         ("report final 77", Scope::Everywhere),
         ("e t 1", Scope::Everywhere),
         ("nothing like this", Scope::Everywhere),
+        ("e type:photo", Scope::Everywhere),
+        ("type:photo", Scope::Everywhere),
+        ("changed:week", Scope::Everywhere),
         ("e", Scope::Below("R:\\".into())),
         ("e", Scope::Below(folder)),
     ] {
