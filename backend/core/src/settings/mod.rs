@@ -1,6 +1,7 @@
 //! The settings: one readable file that may be edited by hand.
 
 mod file;
+mod servers;
 #[cfg(test)]
 #[path = "../../tests/unit/settings.rs"]
 mod tests;
@@ -9,6 +10,7 @@ use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value};
 
 pub use file::{SettingsError, SettingsFile};
+pub use servers::{Server, ServerKind};
 
 use crate::items::SortBy;
 
@@ -110,6 +112,8 @@ pub struct Settings {
     pub index: bool,
     /// Drives the list leaves out, such as "E:".
     pub index_skips: Vec<String>,
+    /// Places on other computers, in the order of the sidebar.
+    pub servers: Vec<Server>,
     /// Stay ready without a window after the last one closes.
     pub keep_running: bool,
     pub start_with_windows: bool,
@@ -175,6 +179,7 @@ impl Default for Settings {
             search_ignored: true,
             index: true,
             index_skips: Vec::new(),
+            servers: Vec::new(),
             keep_running: true,
             start_with_windows: false,
             window: None,

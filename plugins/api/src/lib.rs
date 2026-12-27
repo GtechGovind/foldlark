@@ -2,6 +2,7 @@
 
 pub mod git;
 mod host;
+pub mod remote;
 mod serve;
 
 use std::io::{self, Read, Write};
