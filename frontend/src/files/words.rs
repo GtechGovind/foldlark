@@ -88,7 +88,9 @@ impl Kind {
             Self::Sheet => "X",
             Self::Pdf => "PDF",
             Self::App => "EXE",
-            Self::Folder | Self::Image | Self::Video | Self::Sound | Self::Archive | Self::Other => "",
+            Self::Video => "\u{25BA}",
+            Self::Sound => "\u{266A}",
+            Self::Folder | Self::Image | Self::Archive | Self::Other => "",
         }
     }
 
