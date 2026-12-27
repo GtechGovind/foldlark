@@ -2,7 +2,7 @@
 
 Helpers for developers, never shipped.
 
-See [structure.md](../.context/structure.md) and [code-guide.md](../.context/code-guide.md).
+See [architecture.md](../docs/architecture.md) and [code-guide.md](../docs/code-guide.md).
 
 - [bench](bench/README.md) compares the speed with other file managers.
 - [logcheck](logcheck/README.md) compares a log with what a story promised.

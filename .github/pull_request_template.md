@@ -1,9 +1,8 @@
-Story:
 What changed, in two lines:
 
-Checks passed:
-Log proof:
-Speed, before and after, if the story has a limit:
+Issue, if there is one:
+Checks passed (fmt, clippy, tests):
+Speed, before and after, if the part has a limit:
 Size of the release program, before and after:
-Pictures, dark and light, if it can be seen:
-Not done or not sure:
+Pictures, light and dark, if it can be seen:
+Not done or not checked:
