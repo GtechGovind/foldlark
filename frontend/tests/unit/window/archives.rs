@@ -1,4 +1,5 @@
-//! Archives in the whole window, with the real program that reads and writes them.
+//! Archives in the whole window, with the real program that reads and writes them. Changing one is tested in
+//! `plugins/archives`, because it uses the real Recycle Bin and has to clean up there.
 
 use std::{
     fs,
@@ -94,10 +95,6 @@ fn an_archive_is_made_opened_read_and_extracted(cx: &mut TestAppContext) {
     run(&view, Command::Open(vec![archive.join("trip")]), cx);
     until(cx, |cx| place(&view, cx) == Place::Folder(archive.join("trip")));
     until(cx, |cx| view.update(cx, |view, cx| view.active_pane().unwrap().facts(cx).shown) == 2);
-
-    // Changing it keeps the folder open.
-    run(&view, Command::Work(FileWork::NewFolder { inside: archive.join("trip") }), cx);
-    until(cx, |cx| view.update(cx, |view, cx| view.active_pane().unwrap().facts(cx).shown) == 3);
 
     // Files that were taken out for a drag that is over by now.
     let items = vec![archive.join(r"trip\one.txt")];
