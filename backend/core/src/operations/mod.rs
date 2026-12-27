@@ -16,6 +16,8 @@ mod rows;
 mod tests;
 pub mod undo;
 
+pub(crate) use paths::parts;
+
 use crate::{
     items::{ItemKind, ItemPath},
     store::StoreError,

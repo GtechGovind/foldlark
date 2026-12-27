@@ -4,7 +4,7 @@ use std::path::Path;
 
 use backend_core::{
     actions::{ActionId, Focus, Needs, Situation},
-    items::{Item, ItemKind, ItemPath},
+    items::{Item, ItemKind, ItemPath, PathStyle},
     logs::{Job, events},
     navigation::{PaneError, Place, Tabs},
     settings::{NewTab as NewTabShows, OpensIn},
@@ -46,6 +46,7 @@ impl MainWindow {
             Command::OpenWith(item) => self.choose_app(item, window, cx),
             Command::Preview(item) => self.show_preview(item, window, cx),
             Command::CopyPath(item) => menus::copy_paths(&[item], cx),
+            Command::CopyPathsAs(items, style) => self.copy_paths_as(items, style, window, cx),
             Command::OpenTerminal { folder, as_admin } => self.open_terminal(folder, as_admin, window, cx),
             Command::StartApp(id) => {
                 Backend::engine(cx).home.started(&id);
@@ -155,6 +156,11 @@ impl MainWindow {
             }
             (Cut | Copy, _) => self.put_on_clipboard(id == Cut, window, cx),
             (CopyPath, _) => menus::copy_paths(&items(self, cx), cx),
+            (CopyName | CopyPathQuoted | CopyPathRelative | CopyPathNetwork | CopyPathLinux | CopyPathWeb, _) => {
+                if let Some(style) = menus::path_style(id) {
+                    self.copy_paths_as(items(self, cx), style, window, cx);
+                }
+            }
             (ShowProperties, Some(folder)) => {
                 let item = items(self, cx).into_iter().next().unwrap_or(folder);
                 menus::show_properties(item, self.run.clone(), window, cx);
@@ -186,6 +192,12 @@ impl MainWindow {
             Err(PaneError::NotSplit) => self.tell(blocked(Needs::OtherPane), window, cx),
             Err(PaneError::NotAFolder) => self.tell(blocked(Needs::OtherFolder), window, cx),
         }
+    }
+
+    /// With two panes, a relative path starts in the other one.
+    fn copy_paths_as(&self, items: Vec<ItemPath>, style: PathStyle, window: &mut Window, cx: &mut Context<Self>) {
+        let from = self.active_panes().and_then(|panes| panes.copy_target().ok()).cloned();
+        menus::copy_paths_as(items, style, from, self.run.clone(), window, cx);
     }
 
     pub(super) fn work(&mut self, work: FileWork, window: &mut Window, cx: &mut Context<Self>) {

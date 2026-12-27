@@ -153,6 +153,11 @@ impl FolderView {
         }
     }
 
+    /// The folder row that files are held over.
+    pub fn held_folder(&self) -> Option<ItemPath> {
+        self.path(self.pointer.over.as_ref()?.folder?)
+    }
+
     pub(in crate::files) fn is_drop_target(&self, item: usize) -> bool {
         self.pointer.over.as_ref().is_some_and(|over| over.folder == Some(item) && over.how.is_ok())
     }

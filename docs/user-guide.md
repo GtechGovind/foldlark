@@ -143,6 +143,7 @@ Everything here can also be reached from the right-click menu and from the searc
 |---|---|
 | Cut, copy, paste | Ctrl+X, Ctrl+C, Ctrl+V |
 | Copy the path as text | Ctrl+Shift+C |
+| Copy only the name, or the path in quotation marks, as a relative, network or Linux path or as a web address | **Copy as** in the right-click menu |
 | Rename | F2 |
 | New folder | Ctrl+Shift+N |
 | New file | **New** in the head, or the right-click menu |
@@ -159,7 +160,8 @@ box.
 **Cut and copy** use the Windows clipboard, so files can be pasted into other programs and from them. Cut files look
 paler until they are pasted.
 
-**Drag and drop.** Drag files onto a folder in the list, into the other side, or into another program. Within one
+**Drag and drop.** Hold files still over a folder, a tab or a part of the path to open it. If they leave the window
+without being dropped, it goes back. Drag files onto a folder in the list, into the other side, or into another program. Within one
 drive a drag moves, and to another drive it copies. Hold Ctrl to copy or Shift to move. A label at the pointer says
 what will happen. Files dragged in from another program are copied unless you hold Shift. Drag with the right button
 to get a menu when you let go.

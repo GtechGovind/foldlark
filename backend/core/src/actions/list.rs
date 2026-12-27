@@ -120,6 +120,12 @@ actions! {
     Cut               "action.cut"                 Files ctrl("x"), [Selection, Folder];
     Copy              "action.copy"                Files ctrl("c"), [Selection, Folder];
     CopyPath          "action.copy_path"           Files ctrl_shift("c"), [Selection];
+    CopyName          "action.copy_name"           Files None, [Selection];
+    CopyPathQuoted    "action.copy_path_quoted"    Files None, [Selection];
+    CopyPathRelative  "action.copy_path_relative"  Files None, [Selection];
+    CopyPathNetwork   "action.copy_path_network"   Files None, [Selection];
+    CopyPathLinux     "action.copy_path_linux"     Files None, [Selection];
+    CopyPathWeb       "action.copy_path_web"       Files None, [Selection];
     Paste             "action.paste"               Files ctrl("v"), [Clipboard, Folder];
     Rename            "action.rename"              Files key("f2"), [OneItem, Folder];
     Delete            "action.delete"              Files key("delete"), [Selection, Folder];

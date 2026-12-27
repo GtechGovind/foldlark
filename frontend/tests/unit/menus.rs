@@ -13,7 +13,7 @@ use std::{
     time::{Duration, Instant},
 };
 
-use backend_core::actions::ActionId;
+use backend_core::{actions::ActionId, items::PathStyle};
 use backend_engine::{
     Engine, Running,
     shell::{App as OtherApp, Offer, Verb},
@@ -433,6 +433,24 @@ fn copy_path_writes_one_path_in_each_line(cx: &mut TestAppContext) {
     // The clipboard of the test window, not the real one.
     let text = test.cx.read_from_clipboard().and_then(|item| item.text());
     assert_eq!(text.as_deref(), Some("C:\\a\\b\r\nC:\\a\\c"));
+}
+
+#[gpui::test]
+fn a_path_is_copied_in_another_way_or_the_user_hears_why_not(cx: &mut TestAppContext) {
+    let mut test = Test::new(cx);
+    let two = vec![PathBuf::from(r"C:\a\b c"), PathBuf::from(r"C:\a\d")];
+    let copy = |test: &mut Test, style| {
+        let (two, run) = (two.clone(), test.run());
+        test.cx.update(|window, cx| copy_paths_as(two, style, Some(r"C:\x".into()), run, window, cx));
+    };
+    let text = |test: &mut Test| test.cx.read_from_clipboard().and_then(|item| item.text());
+    copy(&mut test, PathStyle::Relative);
+    test.wait("the paths", |test| text(test).as_deref() == Some("..\\a\\b c\r\n..\\a\\d"));
+    // What is on the clipboard stays when there is nothing better.
+    copy(&mut test, PathStyle::Network);
+    test.wait("the reason", |test| !test.asked.borrow().is_empty());
+    assert!(matches!(test.asked.borrow()[..], [Command::Tell("menus.problem.no_network_path")]));
+    assert!(text(&mut test).is_some_and(|text| text.starts_with("..")));
 }
 
 #[gpui::test]

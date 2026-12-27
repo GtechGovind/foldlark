@@ -12,6 +12,8 @@ pub struct Selection {
     /// One mark for each item. Items past the end are not selected.
     marks: Vec<bool>,
     count: usize,
+    /// Selected items that a filter hides. No action touches them, and they come back with their rows.
+    aside: Vec<usize>,
     /// The item that has the keyboard.
     pub(super) focused: Option<usize>,
     /// Where a Shift range starts.
@@ -112,22 +114,32 @@ impl Selection {
         }
     }
 
-    /// Lets go of items that are not visible, so no action touches a file the user cannot see.
+    /// Puts selected items that are not visible aside, so no action touches a file the user cannot see. They are
+    /// selected again once they are visible, unless the user has selected something else since.
     ///
     /// Call it after every filter. Sorting needs no call.
     pub fn keep_visible(&mut self, visible: &[usize]) {
+        // Both can only happen while something is selected, and most of the time nothing is.
+        if self.count == 0 && self.aside.is_empty() && self.before_box.is_empty() {
+            return;
+        }
+        let job = Job::start(events::SELECTION_KEEP);
+        for item in std::mem::take(&mut self.aside) {
+            self.mark(item);
+        }
         let mut shown = vec![false; self.marks.len().max(self.before_box.len())];
         for &item in visible {
             if let Some(shown) = shown.get_mut(item) {
                 *shown = true;
             }
         }
+        let hidden = self.marks.iter().zip(&shown).enumerate().filter(|(_, (mark, shown))| **mark && !**shown);
+        self.aside = hidden.map(|(item, _)| item).collect();
         for marks in [&mut self.marks, &mut self.before_box] {
             marks.iter_mut().zip(&shown).for_each(|(mark, shown)| *mark &= shown);
         }
         self.count = self.marks.iter().filter(|&&mark| mark).count();
-        self.focused = self.focused.filter(|&item| row_of(visible, item).is_some());
-        self.anchor = self.anchor.filter(|&item| row_of(visible, item).is_some());
+        self.finish(job);
     }
 
     /// Follows the items to their new positions after [`super::remove_items`].
@@ -138,6 +150,7 @@ impl Selection {
             marks.retain(|_| old.next().and_then(place).is_some());
         }
         self.count = self.marks.iter().filter(|&&mark| mark).count();
+        self.aside = self.aside.iter().copied().filter_map(place).collect();
         self.focused = self.focused.and_then(place);
         self.anchor = self.anchor.and_then(place);
     }
@@ -174,6 +187,7 @@ impl Selection {
 
     fn clear_marks(&mut self) {
         self.marks.clear();
+        self.aside.clear();
         self.count = 0;
     }
 

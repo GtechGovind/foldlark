@@ -46,6 +46,7 @@ fn changes_after(folder: &Path, change: impl FnOnce()) -> Vec<String> {
         .map(|change| match change {
             Change::Added(item) => format!("added {}", item.name),
             Change::Changed(item) => format!("changed {}", item.name),
+            Change::Replaced(item) => format!("replaced {}", item.name),
             Change::Renamed { from, to } => format!("renamed {from} to {}", to.name),
             Change::Removed(name) => format!("removed {name}"),
         })
@@ -95,7 +96,7 @@ fn steps_on_the_way_are_not_shown() {
     });
     // Names that came and went are only reported as gone, in case a list caught them.
     let shown: Vec<_> = changes.iter().filter(|change| !change.starts_with("removed")).collect();
-    assert_eq!(shown, ["changed document", "renamed a to c"]);
+    assert_eq!(shown, ["renamed a to c", "replaced document"]);
 }
 
 #[test]

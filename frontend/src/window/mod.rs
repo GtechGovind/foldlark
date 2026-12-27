@@ -14,6 +14,7 @@ mod pane;
 mod remember;
 mod sheets;
 mod sidebar;
+mod spring;
 mod stack;
 mod tabs;
 #[cfg(test)]
@@ -93,6 +94,8 @@ pub struct MainWindow {
     palette: Entity<Palette>,
     transfers: Entity<Transfers>,
     details: details::Details,
+    /// Opens what files are held over.
+    spring: spring::Spring,
     _remembered: [Subscription; 2],
     _subscriptions: Vec<Subscription>,
 }
@@ -152,6 +155,7 @@ impl MainWindow {
             ],
             transfers,
             details: details::Details::default(),
+            spring: spring::Spring::default(),
             preview,
             run,
         };
@@ -281,11 +285,12 @@ impl Render for MainWindow {
             let card = self.transfers.read(cx).card(cx);
             side.left(px(12.)).bottom(px(14.)).child(self.sidebar(card, cx))
         };
-        let (this, colors) = (cx.entity(), colors(cx));
+        let (this, files, colors) = (cx.entity(), cx.entity(), colors(cx));
         div()
             .track_focus(&self.focus)
             .capture_key_down(cx.listener(Self::on_key_first))
             .on_key_down(cx.listener(Self::on_key))
+            .on_drag_move(cx.listener(Self::files_move))
             .relative()
             .size_full()
             .bg(colors.frame)
@@ -294,6 +299,7 @@ impl Render for MainWindow {
             .font_family(theme::FONT)
             // The first of all, so that it sees every scroll before the lists do.
             .child(canvas(|_, _, _| {}, move |_, (), window, _| Self::watch_mouse(this, window)).absolute())
+            .child(canvas(|_, _, _| {}, move |_, (), window, _| Self::watch_files(files, window)).absolute())
             .child(self.title_bar(&layout, window, cx))
             // Below the title bar, so that popups of the stack do not lie under it.
             .child(div().absolute().top(px(TOP)).left_0().right_0().bottom_0().child(side).child(stack))

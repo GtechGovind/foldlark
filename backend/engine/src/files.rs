@@ -18,8 +18,8 @@ use std::{
 
 use backend_core::{
     items::{
-        Filter, Filtered, Group, Item, ItemPath, Show, SortBy, SortOrder, Today, group_items, groups, remove_items,
-        sort_items,
+        Filter, Filtered, Group, Item, ItemKind, ItemPath, Show, SortBy, SortOrder, Today, group_items, groups,
+        remove_items, sort_items,
     },
     logs::{Job, events},
     navigation::{Place, nearest_folder},
@@ -298,7 +298,13 @@ impl Folder<'_> {
         let names: HashSet<&str> = items.iter().map(|item| item.name.as_str()).collect();
         let gone = self.rows.items.iter().filter(|item| !names.contains(item.name.as_str()));
         let mut changes: Vec<Change> = gone.map(|item| Change::Removed(item.name.clone())).collect();
-        changes.extend(items.into_iter().map(Change::Changed));
+        let kinds: HashMap<&str, ItemKind> =
+            self.rows.items.iter().map(|item| (item.name.as_str(), item.kind)).collect();
+        // A folder where a file was cannot be the same thing.
+        let is_same = |item: &Item| kinds.get(item.name.as_str()).is_none_or(|kind| *kind == item.kind);
+        changes.extend(
+            items.into_iter().map(|item| if is_same(&item) { Change::Changed(item) } else { Change::Replaced(item) }),
+        );
         self.change(changes);
         Ok(())
     }
@@ -327,7 +333,9 @@ impl Folder<'_> {
         let mut asked = HashSet::new();
         for change in &changes {
             match change {
-                Change::Added(item) | Change::Changed(item) => _ = asked.insert(item.name.as_str()),
+                Change::Added(item) | Change::Changed(item) | Change::Replaced(item) => {
+                    _ = asked.insert(item.name.as_str())
+                }
                 Change::Renamed { from, to } => asked.extend([from.as_str(), to.name.as_str()]),
                 Change::Removed(name) => _ = asked.insert(name),
             }
@@ -355,6 +363,10 @@ impl Folder<'_> {
                 Change::Added(item) | Change::Changed(item) => {
                     let position = found.get(&item.name).copied();
                     (item, position)
+                }
+                Change::Replaced(item) => {
+                    gone.extend(found.remove(&item.name));
+                    (item, None)
                 }
                 // The row stays the same row, so it stays selected.
                 Change::Renamed { from, to } => {

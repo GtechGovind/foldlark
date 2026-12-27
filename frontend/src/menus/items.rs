@@ -11,6 +11,7 @@ use gpui::SharedString;
 use super::{
     Shown,
     parts::{sort_menu, view_menu},
+    paths::{selected_as, these_as},
     rows::{Choice, Menu, Row},
     work::copy_paths,
 };
@@ -64,7 +65,12 @@ fn empty_space(folder: &ItemPath, now: &Situation, shown: Shown) -> Menu {
             Row::action(ActionId::Refresh, "refresh", "menus.refresh", now),
         ],
         terminals(folder, ActionId::OpenTerminal.action().shortcut),
-        vec![copy_folder_path(folder), show_in_explorer(folder), properties(folder)],
+        vec![
+            copy_folder_path(folder),
+            these_as(std::slice::from_ref(folder)),
+            show_in_explorer(folder),
+            properties(folder),
+        ],
     ])
 }
 
@@ -85,7 +91,7 @@ fn in_folder(folder: &ItemPath, items: &[ItemPath], now: &Situation, kind: Optio
         Vec::new()
     };
     let copy_path = Row::action(ActionId::CopyPath, "link", "menus.copy_path", now);
-    let more = [verbs(items, kind), vec![copy_path]].concat();
+    let more = [verbs(items, kind), vec![copy_path, selected_as(now)]].concat();
     // In a selected folder, otherwise in the open one like the shortcut.
     let terminal = match items {
         [inner] if is_folder(items, kind) => terminals(inner, None),
@@ -114,7 +120,7 @@ fn on_home(first: &ItemPath, items: &[ItemPath], kind: Option<&Kind>) -> Menu {
     }
     let paths = items.to_vec();
     let copy_path = Row::run("link", "menus.copy_path", move |_, cx| copy_paths(&paths, cx));
-    let more = [verbs(items, kind), vec![copy_path]].concat();
+    let more = [verbs(items, kind), vec![copy_path, these_as(items)]].concat();
     let terminal = if is_folder(items, kind) { terminals(first, None) } else { Vec::new() };
     Menu::new(vec![open, more, terminal, about(items)])
 }

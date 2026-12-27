@@ -2,8 +2,10 @@
 //!
 //! Each drive is asked on its own thread, so a sleeping or dead one never makes the others wait.
 
+mod network;
 mod watch;
 
+pub use network::on_network;
 pub use watch::watch_drives;
 
 use crate::folders::{FolderError, long_path};

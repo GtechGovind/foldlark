@@ -2,7 +2,11 @@
 
 use std::rc::Rc;
 
-use backend_core::{actions::ActionId, items::ItemPath, navigation::Place};
+use backend_core::{
+    actions::ActionId,
+    items::{ItemPath, PathStyle},
+    navigation::Place,
+};
 use gpui::{App, Pixels, Point, Window};
 
 /// Asks the window to run a command. Every screen gets one when it is made.
@@ -26,6 +30,8 @@ pub enum Command {
     Preview(ItemPath),
     /// Its path as text on the clipboard.
     CopyPath(ItemPath),
+    /// The same, written in another way.
+    CopyPathsAs(Vec<ItemPath>, PathStyle),
     /// A terminal in this folder.
     OpenTerminal {
         folder: ItemPath,

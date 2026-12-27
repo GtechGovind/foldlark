@@ -6,7 +6,7 @@ use super::{
     watch::{Change, Update},
 };
 use std::{
-    collections::HashMap,
+    collections::{HashMap, HashSet},
     ffi::{OsStr, OsString},
     path::Path,
 };
@@ -19,6 +19,8 @@ use windows::Win32::Storage::FileSystem::{
 pub struct Joined {
     /// Names in the order they first changed, with whether that first change made them.
     names: Vec<(OsString, bool)>,
+    /// Names that went away and came back.
+    came_back: HashSet<OsString>,
     /// Where each name is in `names`.
     places: HashMap<OsString, usize>,
     /// New name to the name it had before any of these changes.
@@ -55,6 +57,8 @@ impl Joined {
         if !self.places.contains_key(name) {
             self.places.insert(name.to_owned(), self.names.len());
             self.names.push((name.to_owned(), made_now));
+        } else if made_now {
+            self.came_back.insert(name.to_owned());
         }
     }
 
@@ -99,6 +103,10 @@ impl Joined {
             match item {
                 _ if renamed => {}
                 Some(item) if *made_now => changes.push(Change::Added(item)),
+                // A file that got its own name back is still the same file.
+                Some(item) if self.came_back.contains(name) && self.renames.get(name) != Some(name) => {
+                    changes.push(Change::Replaced(item));
+                }
                 Some(item) => changes.push(Change::Changed(item)),
                 // Also when it was made only just now: the folder may have been listed in between.
                 None => changes.push(Change::Removed(text(name))),

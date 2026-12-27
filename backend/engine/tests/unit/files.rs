@@ -93,6 +93,25 @@ fn changes_elsewhere_appear_and_say_where_items_went() {
 }
 
 #[test]
+fn another_file_under_the_same_name_is_a_new_item() {
+    let folder = TestFolder::new(&["same.txt", "saved.txt", "other.txt"]);
+    let (running, _open) = folder.open(Look::default());
+    let before = rows_when(&running, |rows| !rows.is_loading);
+    let place = |rows: &Rows, name: &str| rows.items.iter().position(|item| item.name == name).unwrap();
+
+    // Written to, it is still the same file.
+    fs::write(folder.0.join("saved.txt"), "longer than before").unwrap();
+    let written = rows_when(&running, |rows| rows.items[place(rows, "saved.txt")].size > 4);
+    assert_eq!(written.places.as_ref().unwrap()[place(&before, "saved.txt")], Some(place(&written, "saved.txt")));
+
+    fs::rename(folder.0.join("same.txt"), folder.0.join("other.txt")).unwrap();
+    folder.file("same.txt");
+    let after = rows_when(&running, |rows| rows.items.len() == 3 && rows.places.is_some());
+    let old = after.places.as_ref().unwrap()[place(&written, "same.txt")];
+    assert_ne!(old, Some(place(&after, "same.txt")));
+}
+
+#[test]
 fn a_half_typed_filter_keeps_the_last_good_rows() {
     let folder = TestFolder::new(&["cat.jpg", "dog.jpg", "cat.txt"]);
     let (running, open) = folder.open(filter("*.jpg"));
