@@ -1,0 +1,204 @@
+//! Speed and memory with millions of made-up names. Run with:
+//! `cargo test --release -p backend-index -- --ignored --nocapture --test-threads 1 speed`
+
+use std::{
+    fs,
+    path::Path,
+    sync::{Arc, Mutex, RwLock, atomic::AtomicBool, mpsc::channel},
+    time::{Duration, Instant},
+};
+
+use backend_core::search::Words;
+
+use crate::{
+    drive::Drive,
+    list::{Entry, FOLDER},
+    names::{Names, ROOT},
+    search::{Previous, Results, Scope, now, search},
+    snapshot,
+    watch::Signal,
+};
+
+const NAMES: usize = 5_000_000;
+const WORDS: [&str; 24] = [
+    "Report",
+    "invoice",
+    "photo",
+    "IMG",
+    "final",
+    "Copy",
+    "node",
+    "index",
+    "module",
+    "Setup",
+    "readme",
+    "data",
+    "test",
+    "Übersicht",
+    "отчёт",
+    "music",
+    "cache",
+    "manifest",
+    "icon",
+    "backup",
+    "summer",
+    "Annual",
+    "lib",
+    "release",
+];
+const ENDINGS: [&str; 8] = ["txt", "js", "png", "JPG", "dll", "docx", "json", "h"];
+
+/// The same made-up numbers every time.
+struct Numbers(u64);
+
+impl Numbers {
+    fn below(&mut self, limit: usize) -> usize {
+        self.0 = self.0.wrapping_mul(6_364_136_223_846_793_005).wrapping_add(1_442_695_040_888_963_407);
+        (self.0 >> 33) as usize % limit
+    }
+}
+
+fn made_up_names() -> Names {
+    let mut numbers = Numbers(7);
+    let mut names = Names::new();
+    let mut folders = vec![ROOT];
+    let now = now();
+    let mut parent = ROOT;
+    for number in 0..NAMES {
+        let mut word = || WORDS[numbers.below(WORDS.len())];
+        let (first, second) = (word(), word());
+        let folder = numbers.below(10) == 0;
+        let name = match folder {
+            true => format!("{first}-{}", numbers.below(100_000)),
+            false => {
+                format!("{first}_{second} {}.{}", numbers.below(1_000_000), ENDINGS[numbers.below(ENDINGS.len())])
+            }
+        };
+        // A scan adds the contents of a folder one after the other.
+        if number % 10 == 0 {
+            parent = folders[numbers.below(folders.len())];
+        }
+        let flags = if folder { FOLDER } else { 0 };
+        let modified = now - numbers.below(100_000_000) as u32;
+        let entry = Entry { name: name.into(), size: numbers.below(1 << 30) as u64, modified, flags };
+        let id = names.add(parent, &entry).unwrap();
+        if folder {
+            folders.push(id);
+        }
+    }
+    names
+}
+
+fn drive(names: Names) -> Arc<Drive> {
+    Arc::new(Drive {
+        root: "R:\\".into(),
+        names: RwLock::new(names),
+        online: AtomicBool::new(true),
+        scanning: AtomicBool::default(),
+        skipped: Default::default(),
+        stop: Signal::new().unwrap(),
+        stopping: AtomicBool::default(),
+        messages: Mutex::new(channel().0),
+    })
+}
+
+fn memory(names: &Names) -> usize {
+    let block = &names.block;
+    let numbers = [&block.starts, &names.parents, &names.next, &names.sizes, &names.modified];
+    block.text.capacity()
+        + block.capitals.capacity() * 8
+        + numbers.iter().map(|list| list.capacity() * 4).sum::<usize>()
+        + names.flags.capacity()
+        + names.depths.capacity()
+}
+
+#[test]
+#[ignore = "needs a release build and a few hundred MB of memory"]
+fn speed_of_search_and_snapshot() {
+    let eight = rayon::ThreadPoolBuilder::new().num_threads(8).build().unwrap();
+    let names = made_up_names();
+    println!("{NAMES} names, {} MB of text, {} MB in all", names.block.text.len() >> 20, memory(&names) >> 20);
+
+    let file = std::env::temp_dir().join(format!("index-speed-{}.names", std::process::id()));
+    let started = Instant::now();
+    snapshot::save(&names, &file).unwrap();
+    println!("save {:?}, {} MB", started.elapsed(), fs::metadata(&file).unwrap().len() >> 20);
+    let mut loads: Vec<Duration> = (0..5)
+        .map(|_| {
+            let started = Instant::now();
+            drop(eight.install(|| snapshot::load(&file)).unwrap());
+            started.elapsed()
+        })
+        .collect();
+    loads.sort();
+    fs::remove_file(&file).unwrap();
+    println!("load, middle of 5: {:?}, slowest {:?}", loads[2], loads[4]);
+
+    let drives = [drive(names)];
+    let run = |previous: &Previous, typed: &str, scope: &Scope| -> (Duration, Results) {
+        let words = Words::parse(typed).unwrap();
+        let started = Instant::now();
+        let results = eight.install(|| search(&drives, previous, &words, scope, 200, &|| false)).unwrap();
+        (started.elapsed(), results)
+    };
+    let mut slowest = Duration::ZERO;
+    let folder = drives[0].names.read().unwrap().path(1, Path::new("R:\\"));
+    for (typed, scope) in [
+        ("e", Scope::Everywhere),
+        ("1", Scope::Everywhere),
+        (".", Scope::Everywhere),
+        ("re", Scope::Everywhere),
+        ("report", Scope::Everywhere),
+        ("ОТЧЁТ", Scope::Everywhere),
+        ("report final 77", Scope::Everywhere),
+        ("e t 1", Scope::Everywhere),
+        ("nothing like this", Scope::Everywhere),
+        ("e", Scope::Below("R:\\".into())),
+        ("e", Scope::Below(folder)),
+    ] {
+        let mut times: Vec<Duration> = (0..15).map(|_| run(&Previous::default(), typed, &scope).0).collect();
+        times.sort();
+        if scope == Scope::Everywhere {
+            slowest = slowest.max(times[7]);
+        }
+        println!("{typed:20} middle {:?}, slowest {:?}", times[7], times[14]);
+    }
+    let previous = Previous::default();
+    for typed in ["r", "re", "rep", "repo", "report 1", "report 12", "report 123", "report 1234"] {
+        let (time, narrowed) = run(&previous, typed, &Scope::Everywhere);
+        let (_, full) = run(&Previous::default(), typed, &Scope::Everywhere);
+        assert_eq!((narrowed.total, narrowed.found), (full.total, full.found));
+        println!("typing {typed:12} {time:?}, {} matches", full.total);
+    }
+    assert!(slowest <= Duration::from_millis(30), "{slowest:?}");
+    assert!(loads[2] <= Duration::from_millis(500), "{loads:?}");
+}
+
+/// Set INDEX_SCAN_ROOTS to drives with `;` between them. Only totals are printed.
+#[test]
+#[ignore = "reads whole drives"]
+fn scan_of_real_drives() {
+    let Ok(roots) = std::env::var("INDEX_SCAN_ROOTS") else { return };
+    let folder = std::env::temp_dir().join(format!("index-scan-{}", std::process::id()));
+    let index = crate::Index::new(&folder).unwrap();
+    let started = Instant::now();
+    for root in roots.split(';') {
+        index.add_drive(Path::new(root)).unwrap();
+    }
+    let finished = |drive: &crate::DriveStatus| drive.names > 0 && !drive.scanning;
+    let words = Words::parse("e").unwrap();
+    let mut first = None;
+    while !index.status().iter().all(finished) {
+        std::thread::sleep(Duration::from_millis(20));
+        // Searching all the time would slow the scan that is measured.
+        if first.is_none() && !index.search(&words, &Scope::Everywhere, 10, &|| false).unwrap().found.is_empty() {
+            first = Some(started.elapsed());
+        }
+    }
+    println!("scan {:?}, first results after {first:?}", started.elapsed());
+    for (number, drive) in index.status().iter().enumerate() {
+        println!("drive {number}: {} names, {} skipped", drive.names, drive.skipped);
+    }
+    drop(index);
+    fs::remove_dir_all(&folder).unwrap();
+}

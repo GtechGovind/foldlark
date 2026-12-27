@@ -1,0 +1,55 @@
+use super::MediaError;
+use std::{
+    fs::{File, OpenOptions},
+    io,
+    os::windows::fs::{FileExt, MetadataExt, OpenOptionsExt},
+    path::Path,
+};
+use windows::Win32::Storage::FileSystem::{
+    FILE_ATTRIBUTE_OFFLINE, FILE_ATTRIBUTE_RECALL_ON_DATA_ACCESS, FILE_ATTRIBUTE_RECALL_ON_OPEN,
+    FILE_FLAG_OPEN_NO_RECALL,
+};
+
+/// A file open for preview. Others can still write, move and delete it.
+#[derive(Debug)]
+pub struct PreviewFile {
+    file: File,
+    size: u64,
+}
+
+impl PreviewFile {
+    /// Opens a file that is on this PC. A cloud-only file gives [`MediaError::CloudOnly`].
+    pub fn open(path: &Path) -> Result<Self, MediaError> {
+        let file = open_shared(path)?;
+        let size = file.metadata()?.len();
+        Ok(Self { file, size })
+    }
+
+    /// Bytes in the file when it was opened.
+    pub fn size(&self) -> u64 {
+        self.size
+    }
+
+    /// Fills `buffer` from `position` and returns how many bytes it got. Fewer means the end.
+    pub fn read_at(&self, position: u64, buffer: &mut [u8]) -> io::Result<usize> {
+        let mut filled = 0;
+        while filled < buffer.len() {
+            match self.file.seek_read(&mut buffer[filled..], position + filled as u64)? {
+                0 => break,
+                got => filled += got,
+            }
+        }
+        Ok(filled)
+    }
+}
+
+/// Opens for reading. Rust already shares reading, writing and deleting with others.
+pub(super) fn open_shared(path: &Path) -> Result<File, MediaError> {
+    // The flag makes sure that opening alone does not download either.
+    let file = OpenOptions::new().read(true).custom_flags(FILE_FLAG_OPEN_NO_RECALL.0).open(path)?;
+    let in_cloud = FILE_ATTRIBUTE_OFFLINE | FILE_ATTRIBUTE_RECALL_ON_OPEN | FILE_ATTRIBUTE_RECALL_ON_DATA_ACCESS;
+    if file.metadata()?.file_attributes() & in_cloud.0 != 0 {
+        return Err(MediaError::CloudOnly);
+    }
+    Ok(file)
+}

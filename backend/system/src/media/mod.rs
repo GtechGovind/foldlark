@@ -1,1 +1,26 @@
-//! Thumbnails, icons and file contents for preview.
+//! Thumbnails, icons, pictures and file contents for preview.
+//!
+//! Files are opened so that others can still change, move or delete them. A file that is only in
+//! the cloud is never read, because that would download it.
+
+mod cache;
+mod com;
+mod error;
+mod file;
+mod icons;
+mod picture;
+#[cfg(test)]
+mod samples;
+#[cfg(test)]
+mod tests;
+mod thumbnails;
+
+pub use cache::ThumbnailCache;
+pub(crate) use com::use_com;
+pub use error::MediaError;
+pub use file::PreviewFile;
+pub(crate) use icons::prepare_icons;
+pub use icons::{IconOf, load_icon};
+pub(crate) use picture::from_shell_bitmap;
+pub use picture::{Pixels, load_picture};
+pub use thumbnails::{Thumbnail, Wanted, load_thumbnails};

@@ -1,0 +1,232 @@
+//! Checks of story M1-10 that need real folders.
+
+use super::*;
+use crate::folders::test_folder::TestFolder;
+use std::{cell::RefCell, fs, thread};
+
+const LIMIT: Duration = Duration::from_secs(10);
+
+/// Makes the changes, then collects updates until `enough`.
+fn updates_after(folder: &Path, change: impl FnOnce(), enough: impl Fn(&[Update]) -> bool) -> Vec<Update> {
+    let watch = FolderWatch::open(folder).unwrap();
+    change();
+    let updates = RefCell::new(Vec::new());
+    let started = Instant::now();
+    let stopped = || enough(&updates.borrow()) || started.elapsed() > LIMIT;
+    watch.run(&stopped, &mut |update| updates.borrow_mut().push(update)).unwrap();
+    assert!(started.elapsed() < LIMIT, "no such update came: {:?}", updates.borrow());
+    updates.into_inner()
+}
+
+/// The one update that joins everything `change` did, in a fixed order.
+fn changes_after(folder: &Path, change: impl FnOnce()) -> Vec<String> {
+    let updates = updates_after(folder, change, |updates| !updates.is_empty());
+    let [Update::Changes(changes)] = &updates[..] else { panic!("{updates:?}") };
+    let mut short: Vec<String> = changes
+        .iter()
+        .map(|change| match change {
+            Change::Added(item) => format!("added {}", item.name),
+            Change::Changed(item) => format!("changed {}", item.name),
+            Change::Renamed { from, to } => format!("renamed {from} to {}", to.name),
+            Change::Removed(name) => format!("removed {name}"),
+        })
+        .collect();
+    short.sort();
+    short
+}
+
+#[test]
+fn added_changed_renamed_and_removed_are_told_apart() {
+    let test = TestFolder::new();
+    let [change, rename, remove, capitals] = ["change", "rename", "remove", "capitals"].map(|name| test.file(name));
+    let changes = changes_after(&test.0, || {
+        test.file("add. ");
+        fs::create_dir(test.0.join("folder")).unwrap();
+        fs::write(change, "longer than before").unwrap();
+        fs::rename(rename, test.0.join("renamed")).unwrap();
+        fs::remove_file(remove).unwrap();
+        fs::rename(capitals, test.0.join("CAPITALS")).unwrap();
+    });
+    assert_eq!(
+        changes,
+        [
+            "added add. ",
+            "added folder",
+            "changed change",
+            "removed remove",
+            "renamed capitals to CAPITALS",
+            "renamed rename to renamed"
+        ]
+    );
+}
+
+#[test]
+fn steps_on_the_way_are_not_shown() {
+    let test = TestFolder::new();
+    let (document, a) = (test.file("document"), test.file("a"));
+    let changes = changes_after(&test.0, || {
+        // How many programs save: write a new file, then swap it in.
+        test.file("new");
+        fs::rename(&document, test.0.join("old")).unwrap();
+        fs::rename(test.0.join("new"), &document).unwrap();
+        fs::remove_file(test.0.join("old")).unwrap();
+        fs::rename(&a, test.0.join("b")).unwrap();
+        fs::rename(test.0.join("b"), test.0.join("c")).unwrap();
+        fs::remove_file(test.file("temporary")).unwrap();
+    });
+    // Names that came and went are only reported as gone, in case a list caught them.
+    let shown: Vec<_> = changes.iter().filter(|change| !change.starts_with("removed")).collect();
+    assert_eq!(shown, ["changed document", "renamed a to c"]);
+}
+
+#[test]
+fn a_row_seen_while_listing_goes_away_again() {
+    let test = TestFolder::new();
+    let changes = changes_after(&test.0, || {
+        // The list may be read right here, between making the files and losing them.
+        let (short, moved) = (test.file("short"), test.file("moved"));
+        fs::remove_file(short).unwrap();
+        fs::rename(moved, test.0.join("target")).unwrap();
+    });
+    assert_eq!(changes, ["added target", "removed moved", "removed short"]);
+}
+
+#[test]
+fn a_name_taken_over_by_another_file_keeps_both_rows() {
+    // Several rounds, because a map gives its entries in a different order each time.
+    for _ in 0..10 {
+        let test = TestFolder::new();
+        let (a, b) = (test.file("a"), test.file("b"));
+        let changes = changes_after(&test.0, || {
+            fs::rename(&b, test.0.join("c")).unwrap();
+            fs::rename(&a, &b).unwrap();
+        });
+        assert_eq!(changes, ["added c", "renamed a to b"]);
+    }
+}
+
+#[test]
+fn a_change_carries_the_new_size() {
+    let test = TestFolder::new();
+    let file = test.file("grows");
+    let updates = updates_after(&test.0, || fs::write(file, "123456789").unwrap(), |updates| !updates.is_empty());
+    assert!(
+        matches!(&updates[0], Update::Changes(all) if matches!(&all[..], [Change::Changed(item)] if item.size == 9))
+    );
+}
+
+#[test]
+fn one_change_arrives_within_200_ms() {
+    let test = TestFolder::new();
+    let started = RefCell::new(None);
+    let mut took = Duration::MAX;
+    let watch = FolderWatch::open(&test.0).unwrap();
+    let begin = Instant::now();
+    let done = RefCell::new(false);
+    let stopped = || {
+        if begin.elapsed() > Duration::from_millis(60) && started.borrow().is_none() {
+            test.file("late");
+            *started.borrow_mut() = Some(Instant::now());
+        }
+        *done.borrow() || begin.elapsed() > LIMIT
+    };
+    watch
+        .run(&stopped, &mut |_| {
+            took = started.borrow().unwrap().elapsed();
+            *done.borrow_mut() = true;
+        })
+        .unwrap();
+    assert!(took < Duration::from_millis(200), "took {took:?}");
+}
+
+#[test]
+fn many_changes_become_a_few_updates() {
+    let test = TestFolder::new();
+    let folder = test.0.clone();
+    let watch = FolderWatch::open(&test.0).unwrap();
+    let began = Instant::now();
+    let writer = thread::spawn(move || {
+        for number in 0..5000 {
+            fs::write(folder.join(number.to_string()), "").unwrap();
+        }
+        for number in 0..5000 {
+            fs::remove_file(folder.join(number.to_string())).unwrap();
+        }
+        fs::write(folder.join("last"), "").unwrap();
+    });
+    let count = RefCell::new(0);
+    let quiet_since = RefCell::new(Instant::now());
+    let stopped = || writer.is_finished() && quiet_since.borrow().elapsed() > Duration::from_millis(500);
+    watch
+        .run(&stopped, &mut |_| {
+            *count.borrow_mut() += 1;
+            *quiet_since.borrow_mut() = Instant::now();
+        })
+        .unwrap();
+    writer.join().unwrap();
+    let most = began.elapsed().as_millis() / JOIN.as_millis() + 1;
+    let count = *count.borrow();
+    println!("10,000 changes in {:?} became {count} updates", began.elapsed());
+    assert!((1..=most).contains(&count), "{count} updates");
+}
+
+#[test]
+fn too_many_changes_ask_for_a_new_list() {
+    let test = TestFolder::new();
+    let long = "n".repeat(200);
+    let many = || (0..600).for_each(|number| _ = test.file(&format!("{long}{number}")));
+    let updates = updates_after(&test.0, many, |updates| updates.contains(&Update::ListAgain));
+    assert_eq!(updates, [Update::ListAgain]);
+    // The watch still works afterwards.
+    assert_eq!(changes_after(&test.0, || _ = test.file("after")), ["added after"]);
+}
+
+#[test]
+fn a_folder_that_goes_away_is_reported() {
+    for remove in [true, false] {
+        let test = TestFolder::new();
+        let folder = test.0.join("folder");
+        fs::create_dir(&folder).unwrap();
+        fs::write(folder.join("file"), "").unwrap();
+        let watch = FolderWatch::open(&folder).unwrap();
+        if remove {
+            fs::remove_dir_all(&folder).unwrap();
+        } else {
+            // What moving it to the Recycle Bin does.
+            fs::rename(&folder, test.0.join("elsewhere")).unwrap();
+        }
+        let started = Instant::now();
+        assert_eq!(watch.run(&|| started.elapsed() > LIMIT, &mut |_| {}), Err(FolderError::NotFound), "{remove}");
+        assert!(started.elapsed() < Duration::from_millis(500));
+    }
+}
+
+#[test]
+fn a_folder_made_again_with_the_same_name_is_not_the_watched_one() {
+    let test = TestFolder::new();
+    let folder = test.0.join("folder");
+    fs::create_dir(&folder).unwrap();
+    let watch = FolderWatch::open(&folder).unwrap();
+    fs::remove_dir(&folder).unwrap();
+    fs::create_dir(&folder).unwrap();
+    let started = Instant::now();
+    assert_eq!(watch.run(&|| started.elapsed() > LIMIT, &mut |_| {}), Err(FolderError::NotFound));
+}
+
+#[test]
+fn it_stops_when_asked_and_lets_go_of_the_folder() {
+    let test = TestFolder::new();
+    let watch = FolderWatch::open(&test.0).unwrap();
+    let started = Instant::now();
+    watch.run(&|| started.elapsed() > Duration::from_millis(80), &mut |_| {}).unwrap();
+    assert!(started.elapsed() < Duration::from_millis(180), "{:?}", started.elapsed());
+    // Dropping a watch that never ran must not wait for a change.
+    drop(FolderWatch::open(&test.0).unwrap());
+    fs::remove_dir(&test.0).unwrap();
+}
+
+#[test]
+fn a_missing_folder_cannot_be_watched() {
+    let test = TestFolder::new();
+    assert_eq!(FolderWatch::open(&test.0.join("missing")).err(), Some(FolderError::NotFound));
+}

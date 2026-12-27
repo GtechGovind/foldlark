@@ -1,0 +1,62 @@
+//! Numbered changes to the tables. Never edit one that has shipped: add the next.
+
+use super::StoreError;
+use crate::logs::{Job, events};
+use rusqlite::Connection;
+
+/// Number 1 is the first line. The database remembers the last number it has.
+pub const ALL: &[&str] = &[
+    // 1: the undo journal. `backend/core/src/operations/journal.rs` explains the columns.
+    "CREATE TABLE operations (
+        id INTEGER PRIMARY KEY,
+        kind TEXT NOT NULL,
+        started INTEGER NOT NULL
+    ) STRICT;
+    CREATE TABLE steps (
+        id INTEGER PRIMARY KEY,
+        operation INTEGER NOT NULL REFERENCES operations (id),
+        origin INTEGER NOT NULL,
+        backward INTEGER NOT NULL,
+        state INTEGER NOT NULL,
+        kind TEXT NOT NULL,
+        source BLOB,
+        target BLOB,
+        bin BLOB,
+        made_folder INTEGER,
+        made_size INTEGER,
+        made_modified INTEGER
+    ) STRICT;
+    CREATE INDEX steps_by_operation ON steps (operation, origin);
+    CREATE INDEX steps_planned ON steps (id) WHERE state = 0;",
+];
+
+/// Brings the database to the newest version. All missing upgrades are saved together, or none.
+pub fn run(connection: &mut Connection, upgrades: &[&str]) -> Result<(), StoreError> {
+    let version: u32 = connection.pragma_query_value(None, "user_version", |row| row.get(0))?;
+    let version = version as usize;
+    if version == upgrades.len() {
+        return Ok(());
+    }
+    let job = Job::start(events::STORE_UPGRADE);
+    match apply(connection, version, upgrades) {
+        Ok(count) => {
+            job.done(Some(count));
+            Ok(())
+        }
+        Err(error) => {
+            job.failed(error.code());
+            Err(error)
+        }
+    }
+}
+
+fn apply(connection: &mut Connection, version: usize, upgrades: &[&str]) -> Result<u64, StoreError> {
+    let missing = upgrades.get(version..).ok_or(StoreError::TooNew)?;
+    let transaction = connection.transaction()?;
+    for upgrade in missing {
+        transaction.execute_batch(upgrade)?;
+    }
+    transaction.pragma_update(None, "user_version", upgrades.len() as u32)?;
+    transaction.commit()?;
+    Ok(missing.len() as u64)
+}
