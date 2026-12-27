@@ -21,7 +21,8 @@ use crate::{
 /// Reads folders and brings their entries up to date. Only one runs per drive at a time.
 pub struct Refresh<'a> {
     pub names: &'a RwLock<Names>,
-    pub pool: &'a ThreadPool,
+    /// Without one, the calling thread does everything itself.
+    pub pool: Option<&'a ThreadPool>,
     /// Counts folders that Windows did not let us read.
     pub skipped: &'a AtomicUsize,
     pub stopped: &'a (dyn Fn() -> bool + Sync),
@@ -32,12 +33,31 @@ impl Refresh<'_> {
     /// With `everything`, folders that are already known are read again too.
     pub fn folder(&self, id: u32, path: PathBuf, everything: bool) -> Result<(), ListError> {
         let below = self.one(id, &path, everything)?;
-        if !below.is_empty() {
-            self.pool.scope(|scope| self.go_into(scope, &path, below, everything));
+        match self.pool {
+            _ if below.is_empty() => {}
+            Some(pool) => pool.scope(|scope| self.go_into(scope, &path, below, everything)),
+            None => self.go_through(path, below, everything),
         }
         Ok(())
     }
 
+    /// Reads the folders one after the other.
+    fn go_through(&self, path: PathBuf, folders: Vec<(u32, OsString)>, everything: bool) {
+        let mut waiting = vec![(path, folders)];
+        while let Some((path, mut folders)) = waiting.pop() {
+            let Some((id, name)) = folders.pop() else { continue };
+            let inside = path.join(name);
+            waiting.push((path, folders));
+            if (self.stopped)() {
+                return;
+            }
+            if let Ok(below) = self.one(id, &inside, everything) {
+                waiting.push((inside, below));
+            }
+        }
+    }
+
+    /// Reads the folders on all threads at once.
     fn go_into<'s>(&'s self, scope: &Scope<'s>, path: &Path, folders: Vec<(u32, OsString)>, everything: bool) {
         for (id, name) in folders {
             let path = path.join(name);

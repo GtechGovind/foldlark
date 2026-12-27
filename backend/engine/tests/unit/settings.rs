@@ -28,7 +28,7 @@ fn an_edit_by_hand_is_followed_and_a_broken_one_is_told() {
     let store = data.store();
     let watch = store.watch().unwrap();
     // Lets the watch see that there is no file yet.
-    thread::sleep(CHECK / 2);
+    std::thread::sleep(REST / 2);
     fs::write(data.0.join("settings.json"), r#"{"theme":"dark"}"#).unwrap();
     assert_eq!(watch.next_blocking(), Some(SettingsNews::Changed));
     assert_eq!(store.read(|settings| settings.theme), Theme::Dark);
@@ -45,6 +45,35 @@ fn our_own_change_is_saved_and_is_no_news() {
     assert_eq!(saved.next_blocking(), None);
     assert_eq!(data.store().read(|settings| settings.theme), Theme::Light);
     assert_eq!(store.reload(), Ok(false));
+}
+
+#[test]
+fn trying_out_writes_nothing_and_the_next_change_saves_it() {
+    let data = Data::new("try");
+    let store = data.store();
+    store.try_out(|settings| settings.theme = Theme::Dark);
+    assert_eq!(store.read(|settings| settings.theme), Theme::Dark);
+    assert!(!data.0.join("settings.json").exists());
+    // An edit by hand in the middle of it changes the other fields only.
+    fs::write(data.0.join("settings.json"), r#"{"theme":"light","show_hidden":true,"mine":1}"#).unwrap();
+    assert_eq!(store.reload(), Ok(true));
+    assert_eq!(store.read(|settings| (settings.theme, settings.show_hidden)), (Theme::Dark, true));
+    store.change(|settings| settings.group_by_date = true).unwrap();
+    let saved = data.store().read(Settings::clone);
+    assert_eq!((saved.theme, saved.show_hidden, saved.group_by_date), (Theme::Dark, true, true));
+    assert_eq!(saved.other["mine"], 1);
+}
+
+#[test]
+fn the_newest_of_many_quick_changes_is_the_one_on_the_disk() {
+    let data = Data::new("quick");
+    let store = data.store();
+    let jobs: Vec<_> = (0..50)
+        .map(|number| store.change_later(move |settings| settings.index_skips = vec![format!("{number}")]).unwrap())
+        .collect();
+    assert_eq!(store.read(|settings| settings.index_skips[0].clone()), "49", "it counts at once");
+    assert!(jobs.iter().all(|job| job.next_blocking().is_none()));
+    assert_eq!(data.store().read(|settings| settings.index_skips.clone()), ["49"]);
 }
 
 #[test]

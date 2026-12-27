@@ -2,7 +2,7 @@
 
 use std::{
     cell::{Cell, RefCell},
-    sync::mpsc::{Receiver, RecvTimeoutError},
+    sync::mpsc::Receiver,
     time::{Duration, Instant},
 };
 
@@ -11,8 +11,6 @@ use backend_system::operations::{self as system, OperationError};
 use super::{Event, Failure, Progress, Reply};
 use crate::{Cancel, Events};
 
-/// How often a waiting question checks whether the job was cancelled.
-const CHECK: Duration = Duration::from_millis(50);
 /// The speed shown is an average over about this many seconds.
 const SMOOTH: f64 = 3.0;
 
@@ -76,16 +74,13 @@ impl<'a> Talk<'a> {
         self.replies.try_recv().ok()
     }
 
-    /// Waits for an answer. `None` when the job was stopped.
+    /// Sleeps until an answer comes, however long the user takes. `None` when the job was stopped.
     pub fn wait_reply(&self) -> Option<Reply> {
-        while !self.stopped() {
-            match self.replies.recv_timeout(CHECK) {
-                Ok(reply) => return Some(reply),
-                Err(RecvTimeoutError::Timeout) => {}
-                Err(RecvTimeoutError::Disconnected) => return None,
-            }
+        if self.stopped() {
+            return None;
         }
-        None
+        // `Job::stop` sends an answer too, and a dropped job closes the channel.
+        self.replies.recv().ok().filter(|_| !self.stopped())
     }
 
     /// Passes on how far Windows is, with speed and time left.

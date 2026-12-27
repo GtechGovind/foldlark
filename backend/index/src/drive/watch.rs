@@ -5,33 +5,30 @@ use std::{
     ffi::OsString,
     fs::{File, OpenOptions},
     io,
-    os::windows::{
-        ffi::OsStringExt,
-        fs::OpenOptionsExt,
-        io::{AsRawHandle, FromRawHandle, OwnedHandle},
-    },
+    os::windows::{ffi::OsStringExt, fs::OpenOptionsExt, io::AsRawHandle},
     path::{Path, PathBuf},
+    time::Duration,
 };
 
-use windows::{
-    Win32::{
-        Foundation::{ERROR_NOTIFY_ENUM_DIR, HANDLE, WAIT_OBJECT_0},
-        Storage::FileSystem::{
-            FILE_ACTION_ADDED, FILE_ACTION_MODIFIED, FILE_ACTION_RENAMED_NEW_NAME, FILE_ACTION_RENAMED_OLD_NAME,
-            FILE_FLAG_BACKUP_SEMANTICS, FILE_FLAG_OVERLAPPED, FILE_LIST_DIRECTORY, FILE_NOTIFY_CHANGE_ATTRIBUTES,
-            FILE_NOTIFY_CHANGE_DIR_NAME, FILE_NOTIFY_CHANGE_FILE_NAME, FILE_NOTIFY_CHANGE_LAST_WRITE,
-            FILE_NOTIFY_CHANGE_SIZE, ReadDirectoryChangesW,
-        },
-        System::{
-            IO::{CancelIoEx, GetOverlappedResult, OVERLAPPED},
-            Threading::{CreateEventW, INFINITE, SetEvent, WaitForMultipleObjects},
-        },
+use backend_system::signal::{Signal, wait_any};
+
+use windows::Win32::{
+    Foundation::{ERROR_NOTIFY_ENUM_DIR, HANDLE},
+    Storage::FileSystem::{
+        FILE_ACTION_ADDED, FILE_ACTION_MODIFIED, FILE_ACTION_RENAMED_NEW_NAME, FILE_ACTION_RENAMED_OLD_NAME,
+        FILE_FLAG_BACKUP_SEMANTICS, FILE_FLAG_OVERLAPPED, FILE_LIST_DIRECTORY, FILE_NOTIFY_CHANGE_ATTRIBUTES,
+        FILE_NOTIFY_CHANGE_DIR_NAME, FILE_NOTIFY_CHANGE_FILE_NAME, FILE_NOTIFY_CHANGE_LAST_WRITE,
+        FILE_NOTIFY_CHANGE_SIZE, ReadDirectoryChangesW,
     },
-    core::PCWSTR,
+    System::IO::{CancelIoEx, GetOverlappedResult, OVERLAPPED},
 };
 
-/// 64 KB in units of four bytes, as Windows wants it aligned. Network folders allow no more.
-const BUFFER: usize = 16 * 1024;
+/// 512 KB in units of four bytes, as Windows wants it aligned. Room for a few thousand changes.
+const BUFFER: usize = 128 * 1024;
+/// Windows keeps collecting while we pause, so other programs that write all the time wake us only this often.
+const PAUSE: Duration = Duration::from_millis(500);
+/// The shortest pause, for when so much changes that Windows' own buffer might run over.
+const SHORT_PAUSE: Duration = Duration::from_millis(20);
 
 /// What happened to one path below the watched folder.
 #[derive(Clone, Debug, PartialEq, Eq, Hash)]
@@ -39,7 +36,9 @@ pub enum Change {
     Added(PathBuf),
     RenamedFrom(PathBuf),
     RenamedTo(PathBuf),
-    /// Removed, or its content, size, date or attributes changed.
+    /// Its content, size, date or attributes changed.
+    Written(PathBuf),
+    /// Removed, or something else happened there.
     Touched(PathBuf),
 }
 
@@ -52,25 +51,6 @@ pub enum Heard {
     Overflow,
 }
 
-/// A signal that ends a watch from another thread.
-pub struct Signal(OwnedHandle);
-
-impl Signal {
-    pub fn new() -> io::Result<Self> {
-        // SAFETY: no pointers are passed, and the new handle has no other owner.
-        unsafe { Ok(Self(OwnedHandle::from_raw_handle(CreateEventW(None, true, false, PCWSTR::null())?.0))) }
-    }
-
-    pub fn set(&self) {
-        // SAFETY: the handle is an open event. Setting it cannot fail then.
-        let _ = unsafe { SetEvent(self.handle()) };
-    }
-
-    fn handle(&self) -> HANDLE {
-        HANDLE(self.0.as_raw_handle())
-    }
-}
-
 /// Reports changes below `root` until `stop` is set or `heard` returns false.
 /// An error means that the drive is gone or cannot be watched.
 pub fn watch(root: &Path, stop: &Signal, heard: impl Fn(Heard) -> bool) -> io::Result<()> {
@@ -81,6 +61,7 @@ pub fn watch(root: &Path, stop: &Signal, heard: impl Fn(Heard) -> bool) -> io::R
     let done = Signal::new()?;
     let mut buffer = vec![0_u32; BUFFER];
     let mut first = true;
+    let mut pause = PAUSE;
     loop {
         let Some(length) = read_changes(&folder, &mut buffer, &done, stop, || !first || heard(Heard::Ready))? else {
             return Ok(());
@@ -88,6 +69,12 @@ pub fn watch(root: &Path, stop: &Signal, heard: impl Fn(Heard) -> bool) -> io::R
         first = false;
         let news = if length == 0 { Heard::Overflow } else { Heard::Changes(changes(&buffer)) };
         if !heard(news) {
+            return Ok(());
+        }
+        // Fitted to how full it was, so that it never runs over while a lot is written for long.
+        let is_filling = length == 0 || length as usize > size_of_val(buffer.as_slice()) / 4;
+        pause = if is_filling { pause / 4 } else { pause * 2 }.clamp(SHORT_PAUSE, PAUSE);
+        if stop.wait(pause) {
             return Ok(());
         }
     }
@@ -125,8 +112,7 @@ fn read_changes(
             return if error.code() == ERROR_NOTIFY_ENUM_DIR.to_hresult() { Ok(Some(0)) } else { Err(error.into()) };
         }
         let go_on = started();
-        let stopped =
-            !go_on || WaitForMultipleObjects(&[stop.handle(), done.handle()], false, INFINITE) == WAIT_OBJECT_0;
+        let stopped = !go_on || wait_any(&[stop.handle(), done.handle()], None) == Some(0);
         if stopped {
             // Fails only when the request has just finished by itself.
             let _ = CancelIoEx(handle, Some(&raw const request));
@@ -155,6 +141,7 @@ fn changes(buffer: &[u32]) -> Vec<Change> {
             FILE_ACTION_ADDED => Change::Added(path),
             FILE_ACTION_RENAMED_OLD_NAME => Change::RenamedFrom(path),
             FILE_ACTION_RENAMED_NEW_NAME => Change::RenamedTo(path),
+            FILE_ACTION_MODIFIED => Change::Written(path),
             _ => Change::Touched(path),
         };
         if matches!(change, Change::RenamedTo(_)) {

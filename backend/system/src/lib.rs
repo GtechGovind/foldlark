@@ -7,3 +7,4 @@ pub mod input;
 pub mod media;
 pub mod operations;
 pub mod shell;
+pub mod signal;
