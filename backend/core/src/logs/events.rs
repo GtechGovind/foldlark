@@ -35,6 +35,7 @@ pub const OPERATION_RENAME: &str = "operation.rename";
 pub const OPERATION_RUN: &str = "operation.run";
 pub const PALETTE_OPEN: &str = "palette.open";
 pub const PANE_SPLIT: &str = "pane.split";
+pub const PLUGIN_CALL: &str = "plugin.call";
 pub const PREVIEW_OPEN: &str = "preview.open";
 pub const RECYCLE_RESTORE: &str = "recycle.restore";
 pub const SEARCH_RUN: &str = "search.run";
