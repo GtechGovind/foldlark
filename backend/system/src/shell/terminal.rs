@@ -13,20 +13,14 @@ use std::{
 
 use backend_core::logs::{Job, events};
 use windows::{
-    Win32::{
-        System::{
-            Registry::{HKEY_CURRENT_USER, RRF_RT_REG_SZ, RegGetValueW},
-            Threading::CREATE_NEW_CONSOLE,
-        },
-        UI::{
-            Shell::{SEE_MASK_NOASYNC, SHELLEXECUTEINFOW, ShellExecuteExW},
-            WindowsAndMessaging::SW_SHOWNORMAL,
-        },
+    Win32::System::{
+        Registry::{HKEY_CURRENT_USER, RRF_RT_REG_SZ, RegGetValueW},
+        Threading::CREATE_NEW_CONSOLE,
     },
-    core::{HSTRING, PCWSTR, w},
+    core::{HSTRING, w},
 };
 
-use super::ShellError;
+use super::{ShellError, elevate::run_as_admin};
 use crate::operations::{on_com_thread, shell_path};
 
 /// Opens a terminal in `folder`. As administrator, Windows first asks the user.
@@ -50,7 +44,8 @@ fn open(folder: &Path, as_admin: bool) -> Result<(), ShellError> {
     let terminal = windows_terminal();
     if as_admin {
         let (program, arguments) = for_admin(&with_share(folder), terminal)?;
-        return on_com_thread(|| run_as_admin(&program, &arguments))?;
+        on_com_thread(|| run_as_admin(&program, &arguments))??;
+        return Ok(());
     }
     // Both start in the folder itself, so its name is not in the command at all.
     if let Some(terminal) = terminal
@@ -86,22 +81,6 @@ fn for_admin(folder: &Path, terminal: Option<PathBuf>) -> Result<(PathBuf, OsStr
             Ok((powershell()?, command.into()))
         }
     }
-}
-
-fn run_as_admin(program: &Path, arguments: &OsString) -> Result<(), ShellError> {
-    let (program, arguments) = (HSTRING::from(program), HSTRING::from(arguments.as_os_str()));
-    let mut info = SHELLEXECUTEINFOW {
-        cbSize: size_of::<SHELLEXECUTEINFOW>() as u32,
-        // This thread ends right after the call, so Windows must finish its work before returning.
-        fMask: SEE_MASK_NOASYNC,
-        lpVerb: w!("runas"),
-        lpFile: PCWSTR(program.as_ptr()),
-        lpParameters: PCWSTR(arguments.as_ptr()),
-        nShow: SW_SHOWNORMAL.0,
-        ..Default::default()
-    };
-    // SAFETY: `info` has its size set, and the texts it points to live through the call.
-    Ok(unsafe { ShellExecuteExW(&mut info) }?)
 }
 
 /// Where Windows Terminal is, if it is installed.

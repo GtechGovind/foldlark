@@ -10,7 +10,7 @@ use std::{
     os::windows::{
         ffi::{OsStrExt, OsStringExt},
         fs::{MetadataExt, OpenOptionsExt},
-        io::{AsRawHandle, FromRawHandle},
+        io::AsRawHandle,
     },
     path::PathBuf,
     sync::mpsc::{SyncSender, sync_channel},
@@ -20,17 +20,12 @@ use std::{
 
 use windows::{
     Win32::{
-        Foundation::{ERROR_PIPE_BUSY, ERROR_PIPE_CONNECTED, GENERIC_ALL, HANDLE},
-        Security::{
-            ACCESS_ALLOWED_ACE, ACL, ACL_REVISION, AddAccessAllowedAce, InitializeAcl, InitializeSecurityDescriptor,
-            PSECURITY_DESCRIPTOR, SECURITY_ATTRIBUTES, SECURITY_DESCRIPTOR, SetSecurityDescriptorDacl,
-            SetSecurityDescriptorOwner,
-        },
-        Storage::FileSystem::{FILE_FLAG_FIRST_PIPE_INSTANCE, PIPE_ACCESS_DUPLEX, SECURITY_IDENTIFICATION},
+        Foundation::{ERROR_PIPE_BUSY, ERROR_PIPE_CONNECTED, HANDLE},
+        Storage::FileSystem::SECURITY_IDENTIFICATION,
         System::{
             Pipes::{
-                ConnectNamedPipe, CreateNamedPipeW, DisconnectNamedPipe, GetNamedPipeServerProcessId,
-                PIPE_READMODE_MESSAGE, PIPE_REJECT_REMOTE_CLIENTS, PIPE_TYPE_MESSAGE,
+                ConnectNamedPipe, DisconnectNamedPipe, GetNamedPipeServerProcessId, PIPE_READMODE_MESSAGE,
+                PIPE_REJECT_REMOTE_CLIENTS, PIPE_TYPE_MESSAGE,
             },
             Registry::{HKEY_LOCAL_MACHINE, RRF_RT_REG_SZ, RegGetValueW},
         },
@@ -39,10 +34,10 @@ use windows::{
             SystemParametersInfoW,
         },
     },
-    core::{BOOL, Error, HSTRING, w},
+    core::{BOOL, Error, w},
 };
 
-use super::user::User;
+use super::{pipe, user::User};
 
 /// After this the new copy opens its own window.
 const ANSWER_LIMIT: Duration = Duration::from_secs(1);
@@ -268,42 +263,9 @@ fn from_message(message: &[u8]) -> Option<(Ask, u64)> {
     Some((ask, u64::from_le_bytes(*date)))
 }
 
-/// Fails when a pipe with this name exists. Windows decides, so of two copies started together only one wins.
 fn create_pipe(name: &str, user: &User) -> io::Result<File> {
-    let mut acl = vec![0_u64; (size_of::<ACL>() + size_of::<ACCESS_ALLOWED_ACE>() + user.sid.len() * 8).div_ceil(8)];
-    let acl_size = u32::try_from(acl.len() * 8).map_err(io::Error::other)?;
-    let acl: *mut ACL = acl.as_mut_ptr().cast();
-    let mut descriptor = SECURITY_DESCRIPTOR::default();
-    let access = PSECURITY_DESCRIPTOR((&raw mut descriptor).cast());
-    // SAFETY: the list, the descriptor and the user's id outlive every call here, the list has room for one
-    // entry, and the handle is new and owned by nobody else.
-    unsafe {
-        InitializeAcl(acl, acl_size, ACL_REVISION)?;
-        AddAccessAllowedAce(acl, ACL_REVISION, GENERIC_ALL.0, user.id())?;
-        // 1 is the only version of this structure.
-        InitializeSecurityDescriptor(access, 1)?;
-        SetSecurityDescriptorDacl(access, true, Some(acl), false)?;
-        SetSecurityDescriptorOwner(access, Some(user.id()), false)?;
-        let attributes = SECURITY_ATTRIBUTES {
-            nLength: size_of::<SECURITY_ATTRIBUTES>() as u32,
-            lpSecurityDescriptor: access.0,
-            bInheritHandle: BOOL(0),
-        };
-        let pipe = CreateNamedPipeW(
-            &HSTRING::from(name),
-            PIPE_ACCESS_DUPLEX | FILE_FLAG_FIRST_PIPE_INSTANCE,
-            PIPE_TYPE_MESSAGE | PIPE_READMODE_MESSAGE | PIPE_REJECT_REMOTE_CLIENTS,
-            1,
-            16,
-            MAX_MESSAGE as u32,
-            0,
-            Some(&attributes),
-        );
-        if pipe.is_invalid() {
-            return Err(io::Error::last_os_error());
-        }
-        Ok(File::from_raw_handle(pipe.0))
-    }
+    let mode = PIPE_TYPE_MESSAGE | PIPE_READMODE_MESSAGE | PIPE_REJECT_REMOTE_CLIENTS;
+    pipe::create(name, user, &user.sid, mode, MAX_MESSAGE as u32)
 }
 
 /// Sends the message and waits for the answer.

@@ -27,13 +27,18 @@ pub enum Verb {
     SetAsWallpaper,
     /// Pins a folder to File Explorer's Home.
     PinToHome,
+    /// Starts a program with admin rights, after Windows asked.
+    RunAsAdmin,
+    /// Starts a program as somebody else. Windows asks for the name and password, and we never see them.
+    RunAsUser,
     /// Windows' own page about a file, folder or drive. There for all of them, so nobody has to ask.
     Properties,
 }
 
 impl Verb {
     /// What only some kinds of files have.
-    const ALL: [Self; 5] = [Self::Edit, Self::Print, Self::Play, Self::SetAsWallpaper, Self::PinToHome];
+    const ALL: [Self; 7] =
+        [Self::Edit, Self::Print, Self::Play, Self::SetAsWallpaper, Self::PinToHome, Self::RunAsAdmin, Self::RunAsUser];
 
     /// Windows' own name for it, which is the same in every language.
     fn name(self) -> PCWSTR {
@@ -43,6 +48,8 @@ impl Verb {
             Self::Play => w!("play"),
             Self::SetAsWallpaper => w!("setdesktopwallpaper"),
             Self::PinToHome => w!("pintohome"),
+            Self::RunAsAdmin => w!("runas"),
+            Self::RunAsUser => w!("runasuser"),
             Self::Properties => w!("properties"),
         }
     }

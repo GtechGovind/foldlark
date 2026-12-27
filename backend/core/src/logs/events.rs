@@ -12,6 +12,8 @@ pub const APP_STOP: &str = "app.stop";
 // Jobs.
 pub const APP: &str = "app";
 pub const A11Y_CHECK: &str = "a11y.check";
+/// One job with admin rights.
+pub const ADMIN_RUN: &str = "admin.run";
 pub const ACTION_RUN: &str = "action.run";
 pub const DRAG_DROP: &str = "drag.drop";
 pub const DRIVES_LIST: &str = "drives.list";
