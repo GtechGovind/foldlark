@@ -283,13 +283,6 @@ pub fn day(time: SystemTime, now: SystemTime, offset: i64) -> String {
     }
 }
 
-/// The time on the user's clock, such as "18:31".
-pub fn clock(time: SystemTime, offset: i64) -> String {
-    let seconds = time.duration_since(SystemTime::UNIX_EPOCH).unwrap_or_default().as_secs() as i64 + offset;
-    let minutes = seconds.rem_euclid(DAY as i64) / 60;
-    format!("{:02}:{:02}", minutes / 60, minutes % 60)
-}
-
 #[cfg(test)]
 #[path = "../../tests/unit/transfers/words.rs"]
 mod tests;

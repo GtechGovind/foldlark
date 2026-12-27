@@ -1,6 +1,6 @@
 use super::super::samples::*;
 use super::*;
-use std::{fs::OpenOptions, io::Write, os::windows::fs::OpenOptionsExt};
+use std::{fs::OpenOptions, io::Write, os::windows::fs::OpenOptionsExt, path::PathBuf};
 
 fn all(folder: &TestFolder, path: &Path) -> Vec<Preview> {
     let job = folder.engine().media.preview(path.into(), 1000, 80).unwrap();
@@ -27,6 +27,41 @@ fn a_big_picture_ends_sharp_and_a_small_file_has_no_small_copy() {
     }
     let small = folder.file("small.bmp", &bmp(30, 20, [1, 2, 3]));
     assert!(matches!(all(&folder, &small).as_slice(), [Preview::Sharp(picture)] if picture.width == 30));
+}
+
+#[test]
+fn a_far_picture_tells_how_much_is_here_and_can_be_stopped() {
+    let folder = TestFolder::new();
+    let big = folder.file("big.bmp", &bmp(3000, 1500, [1, 2, 3]));
+    let far = |path: PathBuf, before: fn(&Parts, &fs::Metadata, &Path)| {
+        let parts = folder.engine().media.0.clone();
+        let job = crate::Running::start("test", move |events, cancel| {
+            let details = fs::metadata(&path).unwrap();
+            before(&parts, &details, &path);
+            let sharp = far_picture(&parts, &path, &details, 1000, events, cancel);
+            events.send(sharp.map_or_else(Preview::Problem, Preview::Sharp));
+        });
+        job.unwrap()
+    };
+    let job = far(big.clone(), |_, _, _| {});
+    let shown: Vec<_> = std::iter::from_fn(|| job.next_blocking()).collect();
+    let (last, before) = shown.split_last().unwrap();
+    assert!(matches!(last, Preview::Sharp(picture) if (picture.width, picture.height) == (1000, 500)));
+    let size = fs::metadata(&big).unwrap().len();
+    assert!(
+        before
+            .iter()
+            .all(|event| matches!(event, Preview::Progress { done, total } if done <= total && *total == size))
+    );
+
+    // A small copy that was made before is shown at once.
+    let job = far(big, |parts, details, path| {
+        let wanted = [Wanted { path: path.into(), size: details.len(), modified: details.modified().ok() }];
+        load_thumbnails(&wanted, THUMBNAIL_EDGE, parts.saved().unwrap(), &|| false, &mut |_| {});
+    });
+    assert!(matches!(job.next_blocking(), Some(Preview::Small(picture)) if picture.width == 256));
+    let broken = far(folder.file("a.jpg", b"no picture"), |_, _, _| {});
+    assert!(matches!(broken.next_blocking(), Some(Preview::Problem("damaged"))));
 }
 
 #[test]

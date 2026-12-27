@@ -61,6 +61,11 @@ pub fn load_thumbnails(
     job.done(Some(loaded));
 }
 
+/// Only when it was made before, without touching the file.
+pub fn saved_thumbnail(file: &Wanted, longest: u32, cache: &ThumbnailCache) -> Option<Pixels> {
+    cache.load(cache::key(&file.path, file.size, file.modified, longest), longest)
+}
+
 fn load(file: &Wanted, longest: u32, cache: &ThumbnailCache, stopped: &dyn Fn() -> bool) -> Result<Pixels, MediaError> {
     let key = cache::key(&file.path, file.size, file.modified, longest);
     if let Some(saved) = cache.load(key, longest) {

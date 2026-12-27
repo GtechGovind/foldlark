@@ -26,5 +26,5 @@ pub use file::PreviewFile;
 pub(crate) use icons::prepare_icons;
 pub use icons::{IconOf, load_icon};
 pub(crate) use picture::from_shell_bitmap;
-pub use picture::{Pixels, load_picture};
-pub use thumbnails::{Thumbnail, Wanted, load_thumbnails};
+pub use picture::{Pixels, load_far_picture, load_picture};
+pub use thumbnails::{Thumbnail, Wanted, load_thumbnails, saved_thumbnail};

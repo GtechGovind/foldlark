@@ -14,6 +14,7 @@ use super::{
 };
 use crate::{
     app::Backend,
+    home::words::clock,
     ui::{
         controls::icon_button,
         icons::icon,
@@ -204,7 +205,7 @@ impl Transfers {
         let Some((at, entry)) = entry else { return row.into_any_element() };
         let title = words::entry_title(entry);
         let place = words::folder(&entry.example);
-        let time = words::clock(entry.started, offset);
+        let time = clock(entry.started, offset);
         let (id, undo) = (entry.id, entry.can_undo);
         let action = div().w(px(84.)).flex_none().flex().justify_end().map(|action| {
             if entry.can_undo || entry.can_redo {

@@ -1,0 +1,170 @@
+//! What can be opened on the page: a card, an app, a line of the list and a drive.
+
+use std::{rc::Rc, sync::Arc};
+
+use backend_core::items::ItemKind;
+use gpui::{
+    AnyElement, Context, Div, ElementId, Entity, FontWeight, Image, IntoElement, MouseButton, ParentElement,
+    SharedString, Stateful, Styled, div, img, prelude::*, px, relative,
+};
+use gpui_component::menu::{ContextMenu, ContextMenuExt};
+
+use super::{AppCard, CARD_CORNERS, DriveRow, HomeView, Item, menu::Target, words};
+use crate::{
+    app::Command,
+    preview::Cover,
+    ui::{
+        controls::{pressable, quiet},
+        icons::{self, icon},
+        theme::{colors, shadow, sizes},
+    },
+};
+
+/// The part of the page that opens something, with its menu on a right-click or Shift+F10.
+fn press(
+    id: impl Into<ElementId>,
+    label: String,
+    target: Target,
+    cx: &Context<HomeView>,
+    fill: impl FnOnce(Stateful<Div>) -> Stateful<Div>,
+) -> ContextMenu<Stateful<Div>> {
+    let (id, view) = (id.into(), cx.entity());
+    fill(pressable(id.clone(), label, cx).debug_selector(|| id.to_string()).min_w_0().cursor_pointer())
+        // Only the menu of the thing itself, not that of the page as well.
+        .on_mouse_down(MouseButton::Right, |_, _, cx| cx.stop_propagation())
+        .context_menu(move |menu, window, cx| target.fill(&view, menu, window, cx))
+}
+
+pub(super) fn draw_card(
+    item: &Rc<Item>,
+    cover: &Entity<Cover>,
+    place: usize,
+    cx: &Context<HomeView>,
+) -> impl IntoElement + use<> {
+    let (colors, below) = (colors(cx), shadow(false, cx));
+    let (path, kind) = (item.path.clone(), item.kind);
+    let small = sizes(cx).text - 1.;
+    let sheet = move |inset: f32, top: f32, corners: f32| {
+        div().absolute().left(px(inset)).right(px(inset)).top(px(top)).rounded(px(corners))
+    };
+    let pile = div()
+        .relative()
+        .h(px(170.))
+        .child(sheet(20., 0., 12.).h(px(60.)).bg(colors.behind[0]))
+        .child(sheet(10., 9., 13.).h(px(60.)).bg(quiet(cx)).shadow(below.clone()))
+        .child(sheet(0., 19., CARD_CORNERS).bottom_0().bg(colors.panel).shadow(below).child(cover.clone()));
+    let label = format!("{}, {}, {}", item.name, item.reason, item.place);
+    press(("home-card", place), label, Target::Item(item.clone()), cx, |card| {
+        card.flex_col()
+            .items_stretch()
+            .w_full()
+            .rounded(px(CARD_CORNERS))
+            .child(pile)
+            .child(
+                div()
+                    .pt(px(12.))
+                    .truncate()
+                    .text_size(px(sizes(cx).text + 1.))
+                    .font_weight(FontWeight(640.))
+                    .child(item.name.clone()),
+            )
+            .child(div().truncate().text_size(px(small)).text_color(colors.muted).child(item.line.clone()))
+            .on_click(cx.listener(move |view, event, window, cx| view.click(&path, kind, event, window, cx)))
+    })
+}
+
+pub(super) fn draw_app(
+    app: &Rc<AppCard>,
+    icon: Option<Arc<Image>>,
+    place: usize,
+    cx: &Context<HomeView>,
+) -> impl IntoElement + use<> {
+    let colors = colors(cx);
+    let picture: AnyElement = match icon {
+        Some(icon) => img(icon).size(px(40.)).flex_none().into_any_element(),
+        None => div()
+            .size(px(40.))
+            .flex_none()
+            .flex()
+            .items_center()
+            .justify_center()
+            .rounded(px(10.))
+            .bg(quiet(cx))
+            .text_size(px(17.))
+            .font_weight(FontWeight(660.))
+            .child(app.letter.clone())
+            .into_any_element(),
+    };
+    let id = app.id.clone();
+    press(("home-app", place), format!("{}, {}", app.name, app.reason), Target::App(app.clone()), cx, |line| {
+        line.w_full()
+            .gap(px(12.))
+            .rounded(px(10.))
+            .child(picture)
+            .child(div().min_w_0().child(div().truncate().font_weight(FontWeight(600.)).child(app.name.clone())).child(
+                div().truncate().text_size(px(sizes(cx).text - 1.5)).text_color(colors.muted).child(app.reason.clone()),
+            ))
+            .on_click(cx.listener(move |view, _, window, cx| view.send(Command::StartApp(id.clone()), window, cx)))
+    })
+}
+
+pub(super) fn draw_row(item: &Rc<Item>, place: usize, cx: &Context<HomeView>) -> impl IntoElement + use<> {
+    let colors = colors(cx);
+    let (path, kind) = (item.path.clone(), item.kind);
+    let sign = match kind {
+        ItemKind::Folder => icons::folder(px(30.), cx).into_any_element(),
+        ItemKind::File => icons::file(words::color(&item.path, &colors), px(30.), cx).into_any_element(),
+    };
+    let label = format!("{}, {}, {}, {}", item.name, item.reason, item.place, item.when);
+    let muted = |text: &SharedString| div().text_color(colors.muted).child(text.clone());
+    press(("home-recent", place), label, Target::Item(item.clone()), cx, |row| {
+        row.h(px(44.))
+            .w_full()
+            .gap(px(14.))
+            .rounded(px(10.))
+            .hover(move |row| row.bg(colors.raised))
+            .child(sign)
+            .child(
+                div()
+                    .flex_basis(px(290.))
+                    .min_w(px(80.))
+                    .truncate()
+                    .font_weight(FontWeight(540.))
+                    .child(item.name.clone()),
+            )
+            .child(muted(&item.about).flex_1().min_w_0().truncate())
+            .child(muted(&item.when).flex_none())
+            .on_click(cx.listener(move |view, event, window, cx| view.click(&path, kind, event, window, cx)))
+    })
+}
+
+pub(super) fn draw_drive(row: &DriveRow, place: usize, cx: &Context<HomeView>) -> impl IntoElement + use<> {
+    let colors = colors(cx);
+    let root = row.drive.root.clone();
+    let sign = if row.is_usb { "usb" } else { "drive" };
+    pressable(("home-drive", place), format!("{}, {}", row.name, row.space), cx)
+        .debug_selector(|| format!("home-drive-{place}"))
+        .w_full()
+        .gap(px(16.))
+        .p(px(18.))
+        .rounded(px(14.))
+        .cursor_pointer()
+        .bg(quiet(cx))
+        .child(icon(sign, px(28.)).text_color(colors.text))
+        .child(
+            div()
+                .flex_1()
+                .min_w_0()
+                .child(div().truncate().font_weight(FontWeight(620.)).child(row.name.clone()))
+                .child(div().text_size(px(sizes(cx).text - 1.)).text_color(colors.muted).child(row.space.clone()))
+                // The empty bar keeps its place, so the page does not move when the drive answers.
+                .child(
+                    div().mt(px(9.)).h(px(5.)).rounded(px(3.)).bg(colors.line).overflow_hidden().children(
+                        row.used.map(|used| div().h_full().w(relative(used)).rounded(px(3.)).bg(colors.accent)),
+                    ),
+                ),
+        )
+        .on_click(cx.listener(move |view, event, window, cx| {
+            view.click(&root, ItemKind::Folder, event, window, cx);
+        }))
+}

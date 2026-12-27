@@ -1,5 +1,6 @@
 //! The large preview over the window, opened with Space.
 
+mod cover;
 mod panel;
 mod picture;
 mod pixels;
@@ -9,6 +10,7 @@ mod scroll_bar;
 mod tests;
 mod text;
 
+pub use cover::Cover;
 pub use pixels::{draw, to_image};
 
 use std::{sync::Arc, time::Duration};
@@ -51,6 +53,8 @@ struct Shown {
     path: ItemPath,
     name: SharedString,
     content: Content,
+    /// Bytes that are here, and all of them, while a far away file comes in.
+    progress: Option<(u64, u64)>,
     /// Ends when there is something to see. Dropping it logs that it was cancelled.
     job: Option<Job>,
     window: AnyWindowHandle,
@@ -135,6 +139,7 @@ impl Preview {
             name: path.file_name().unwrap_or(path.as_os_str()).to_string_lossy().into_owned().into(),
             path,
             content: Content::Opening { slow: false },
+            progress: None,
             job: Some(job),
             window: window.window_handle(),
             focus_before,
@@ -168,6 +173,12 @@ impl Preview {
             }
             media::Preview::Sharp(picture) => {
                 self.picture(edge, window, cx).update(cx, |view, cx| view.set_sharp(picture, cx));
+            }
+            media::Preview::Progress { done, total } => {
+                if let Some(shown) = &mut self.shown {
+                    shown.progress = Some((done, total));
+                    cx.notify();
+                }
             }
             media::Preview::Text(text, rows) => {
                 let view = cx.new(|cx| TextView::new(text, rows, window, cx));

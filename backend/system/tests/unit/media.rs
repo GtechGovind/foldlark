@@ -163,6 +163,25 @@ fn reasons_are_clear_when_a_file_cannot_be_opened() {
     assert_eq!(load_picture(&path, 64, &|| true), Err(MediaError::Stopped));
 }
 
+#[test]
+fn a_far_picture_is_the_same_and_tells_how_much_is_here() {
+    let folder = TestFolder::new();
+    let path = folder.path("a.tif");
+    encode(&path, GUID_ContainerFormatTiff, &quarters(1024, 512), 6, 0).unwrap();
+    let mut told = Vec::new();
+    let far = load_far_picture(&path, 64, GO_ON, &mut |done| told.push(done)).unwrap();
+    assert_eq!(far, load(&path, 64).unwrap());
+    assert!(told.is_sorted() && told.last() == Some(&fs::metadata(&path).unwrap().len()));
+
+    // Stopped in the middle, before all of it is read.
+    let parts = Cell::new(0);
+    let stop = || parts.replace(parts.get() + 1) == 1;
+    assert_eq!(load_far_picture(&path, 64, &stop, &mut |_| {}), Err(MediaError::Stopped));
+    let broken = folder.path("a.jpg");
+    fs::write(&broken, "no picture").unwrap();
+    assert_eq!(load_far_picture(&broken, 64, GO_ON, &mut |_| {}), Err(MediaError::Damaged));
+}
+
 fn wanted(path: &Path) -> Wanted {
     let details = fs::metadata(path).unwrap();
     Wanted { path: path.to_owned(), size: details.len(), modified: details.modified().ok() }

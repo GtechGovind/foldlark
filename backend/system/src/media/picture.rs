@@ -1,5 +1,5 @@
 use super::{MediaError, file::open_shared, use_com};
-use std::{fs::File, os::windows::io::AsRawHandle, path::Path};
+use std::{fs::File, io::Read, os::windows::io::AsRawHandle, path::Path};
 use windows::{
     Win32::{
         Foundation::{E_ACCESSDENIED, E_OUTOFMEMORY, WINCODEC_ERR_COMPONENTNOTFOUND},
@@ -20,6 +20,10 @@ const MAX_SIDE: u32 = 8192;
 /// Windows knows HEIC and AVIF, but the video codec inside them is a separate install.
 /// This is MF_E_TOPO_CODEC_NOT_FOUND.
 const VIDEO_CODEC_NOT_FOUND: HRESULT = HRESULT(0xC00D_5212_u32 as i32);
+/// Bigger files are not taken into memory whole.
+const MAX_FAR_FILE: u64 = 512 << 20;
+/// Bytes read between two looks at `stopped`, small enough for a slow network.
+const FAR_PART: u64 = 256 << 10;
 /// Rows read between two looks at `stopped`.
 const ROWS: u32 = 64;
 
@@ -36,11 +40,50 @@ pub struct Pixels {
 /// Small pictures keep their size. Of an animation it gives the first frame.
 pub fn load_picture(path: &Path, longest: u32, stopped: &dyn Fn() -> bool) -> Result<Pixels, MediaError> {
     let file = open_shared(path)?;
-    decode(&file, longest, stopped).map_err(|error| match error {
-        // Windows can always open these, so an unknown content means a broken file.
-        MediaError::NoCodec if has_built_in_codec(path) => MediaError::Damaged,
-        error => error,
-    })
+    decode(&file, longest, stopped).map_err(|error| builtin_is_damaged(path, error))
+}
+
+/// Windows can always open some kinds, so an unknown content there means a broken file.
+fn builtin_is_damaged(path: &Path, error: MediaError) -> MediaError {
+    if error == MediaError::NoCodec && has_built_in_codec(path) { MediaError::Damaged } else { error }
+}
+
+/// Like [`load_picture`], for a file that is far away: reads all of it first and tells `progress` how many
+/// bytes are here. Windows would read it without a word and could not be stopped.
+pub fn load_far_picture(
+    path: &Path,
+    longest: u32,
+    stopped: &dyn Fn() -> bool,
+    progress: &mut dyn FnMut(u64),
+) -> Result<Pixels, MediaError> {
+    let mut file = open_shared(path)?;
+    let size = file.metadata()?.len();
+    if size > MAX_FAR_FILE {
+        return load_picture(path, longest, stopped);
+    }
+    let mut bytes = Vec::with_capacity(size as usize);
+    loop {
+        if stopped() {
+            return Err(MediaError::Stopped);
+        }
+        let got = (&mut file).take(FAR_PART).read_to_end(&mut bytes)?;
+        progress(bytes.len() as u64);
+        if (got as u64) < FAR_PART {
+            break;
+        }
+    }
+    drop(file);
+    let imaging = imaging()?;
+    // SAFETY: `bytes` outlives the stream and everything that reads from it.
+    let frame = unsafe {
+        let stream = imaging.CreateStream()?;
+        stream.InitializeFromMemory(&bytes)?;
+        imaging
+            .CreateDecoderFromStream(&stream, std::ptr::null(), WICDecodeMetadataCacheOnDemand)
+            .and_then(|decoder| decoder.GetFrame(0))
+    };
+    let frame = frame.map_err(|error| builtin_is_damaged(path, picture_error(error)))?;
+    read(&imaging, &frame.cast()?, longest, orientation(&frame), stopped)
 }
 
 /// The pixels of a bitmap made by the Windows shell, at most `longest` on its longest side.

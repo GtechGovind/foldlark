@@ -30,11 +30,8 @@ fn every_code_of_the_engine_has_words() {
 }
 
 #[test]
-fn days_and_clocks_follow_the_users_time() {
+fn days_follow_the_users_time() {
     let noon = SystemTime::UNIX_EPOCH + Duration::from_secs(1_000 * DAY + 12 * HOUR);
-    let two_hours_ahead = 2 * 3_600;
-    assert_eq!(clock(noon + Duration::from_secs(5 * MINUTE), two_hours_ahead), "14:05");
-    assert_eq!(clock(noon, -13 * 3_600), "23:00");
     let days = [0, 1, 5].map(|days| day(noon - Duration::from_secs(days * DAY), noon, 0));
     assert_eq!(days[..2], ["Today", "Yesterday"]);
     assert!(!days[2].is_empty() && days[2] != "Today");
