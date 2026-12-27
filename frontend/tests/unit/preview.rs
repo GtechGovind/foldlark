@@ -145,6 +145,12 @@ fn a_picture_zooms_moves_and_rotates(cx: &mut TestAppContext) {
     }
     wait(&preview, cx, |preview, cx| state(preview, cx).is_some_and(|state| state.pixels == (3000, 1500)));
 
+    let zoom = |cx: &mut VisualTestContext| preview.read_with(cx, |preview, cx| state(preview, cx).unwrap().zoom);
+    let before = zoom(cx);
+    let modifiers = Modifiers::none();
+    cx.simulate_event(gpui::PinchEvent { position: middle, delta: 0.1, modifiers, phase: gpui::TouchPhase::Moved });
+    assert!((zoom(cx) - before * 1.1).abs() < 0.01);
+
     cx.simulate_mouse_down(middle, MouseButton::Left, Modifiers::default());
     cx.simulate_mouse_move(middle + point(px(40.), px(0.)), MouseButton::Left, Modifiers::default());
     cx.simulate_mouse_up(middle, MouseButton::Left, Modifiers::default());

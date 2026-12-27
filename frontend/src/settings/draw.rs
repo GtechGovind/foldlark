@@ -248,6 +248,7 @@ impl SettingsView {
             Part::Explore => self.explore(cx),
             Part::Never => Some(self.never_list(label, cx)),
             Part::Shortcuts => Some(self.shortcut_list(label, cx)),
+            Part::Connections => Some(self.connection_list(label, cx)),
             Part::Takeover => Some(self.main_app(label, cx)),
             Part::Quit => Some(self.quit(label, cx)),
             Part::Version => Some(self.version(label)),

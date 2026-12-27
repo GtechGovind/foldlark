@@ -10,6 +10,9 @@ The statements here name the code they come from, so that they can be checked.
 
 - The app's own code opens no network connection. It contains no HTTP client and no socket. The window library
   (GPUI) defines an interface for an HTTP client, and the app does not supply one.
+- If a part of the app ever connects, it must add a line to the list on the page "Network" of Settings: when, with
+  which computer, what for, and how much went each way. A test fails when code connects without that
+  (`tests/structure.rs`). The list stays on this PC, and **Clear list** there removes it from the disk.
 - The app does not look for new versions. You get a new version from the releases page.
 - Logs stay on the PC and cannot hold file names. See [Logs](#logs).
 
@@ -38,6 +41,7 @@ cannot read it unless they are administrators. Nothing in it is encrypted by the
 |---|---|---|
 | `settings.json` | Your settings, the size and place of the last window, and the order of the sidebar sections. Readable text. | One small file |
 | `session.json` | The open windows and tabs, with the folders of their way back and the names of selected files, and the last closed tabs. Readable text. | One small file |
+| `connections.jsonl`, `connections.1.jsonl` | The list of connections, with the names or addresses of the other computers. Not there while nothing has connected. | 4 MB, oldest removed first |
 | `app.db` | The undo history, what Home remembers, your pins and your "never suggest" rules. See below. | Grows with the undo history |
 | `index\*.names` | One file per drive with the name, size, date and folder of every file on it. No file contents. | Grows with the number of files |
 | `thumbnails\*.thumb` | Small copies of your pictures, about 256 pixels on the longest side. The file names are numbers, not the names of your pictures. | 256 MB, oldest removed first |

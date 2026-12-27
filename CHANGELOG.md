@@ -20,6 +20,9 @@ The first version.
   and opens a terminal when you type its name. Ctrl+G finds a visited folder by pieces of its name.
 - **Quick ways around.** Right-click Back for a list of places, Ctrl+U swaps the two sides, the icon of the open
   folder can be dragged, and a new folder named `a\b\c` makes all three.
+- **A list of connections.** Settings shows every connection the app or a plugin makes. It stays on your PC and can be
+  cleared.
+- **Touchpad.** The list follows two fingers exactly, and pinching makes icons and pictures larger or smaller.
 - **List and icons,** sorted by name, date, type or size, in groups by the date of the last change, with a filter
   that takes words, wildcards and regular expressions.
 - **Search by name on every drive while you type,** with Ctrl+K. The same box finds apps, pages of Windows Settings

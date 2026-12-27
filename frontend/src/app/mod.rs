@@ -69,6 +69,7 @@ pub fn run() {
         Start::HandedOver => return,
     };
     let start = start::start_logs(data.join("logs"));
+    logs::ledger::keep(&data, "app");
     let engine = Engine::new(&data);
     engine.last_session.prepare();
     let mut app = gpui_platform::application().with_assets(ui::icons::Icons).with_quit_mode(QuitMode::Explicit);

@@ -8,8 +8,8 @@ use backend_core::{
 };
 use backend_engine::media::Picture;
 use gpui::{
-    Context, IntoElement, MouseButton, MouseMoveEvent, Pixels, Point, Render, RenderImage, Role, ScrollEvent, Size,
-    Subscription, Task, Window, div, img, point, prelude::*, px, size,
+    Context, IntoElement, MouseButton, MouseMoveEvent, PinchEvent, Pixels, Point, Render, RenderImage, Role,
+    ScrollEvent, Size, Subscription, Task, Window, div, img, point, prelude::*, px, size,
 };
 
 use super::{
@@ -257,6 +257,13 @@ impl PictureView {
         cx.stop_propagation();
     }
 
+    /// The picture grows as much as the fingers on the touchpad move apart.
+    fn pinch(&mut self, event: &PinchEvent, window: &mut Window, cx: &mut Context<Self>) {
+        let at = event.position - panel::body(Kind::Picture, window).center();
+        self.zoom_by((1. + event.delta).max(0.1), at, window, cx);
+        cx.stop_propagation();
+    }
+
     fn drag(&mut self, event: &MouseMoveEvent, window: &mut Window, cx: &mut Context<Self>) {
         let Some(from) = self.dragged_from else { return };
         // The button may have been let go outside the window.
@@ -289,6 +296,7 @@ impl Render for PictureView {
             .size_full()
             .overflow_hidden()
             .on_scroll(cx.listener(Self::wheel))
+            .on_pinch(cx.listener(Self::pinch))
             .on_mouse_down(
                 MouseButton::Left,
                 cx.listener(|this, event: &gpui::MouseDownEvent, _, _| this.dragged_from = Some(event.position)),

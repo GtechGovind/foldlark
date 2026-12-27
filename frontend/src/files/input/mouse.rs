@@ -1,8 +1,8 @@
 //! The mouse in the list: clicks, the selection box, and when a drag starts.
 
 use gpui::{
-    Bounds, Context, Entity, Modifiers, MouseButton, MouseDownEvent, MouseMoveEvent, MouseUpEvent, Pixels, Point,
-    ScrollEvent, Window, point, px,
+    Bounds, Context, Entity, Modifiers, MouseButton, MouseDownEvent, MouseMoveEvent, MouseUpEvent, PinchEvent, Pixels,
+    Point, ScrollEvent, Window, point, px,
 };
 
 use crate::app::Command;
@@ -156,7 +156,7 @@ impl FolderView {
 
     /// Hears the mouse in the whole window, but only does something for this pane.
     pub(in crate::files) fn follow_mouse(view: &Entity<Self>, window: &mut Window) {
-        let (moved, let_go, zoomed) = (view.clone(), view.clone(), view.clone());
+        let (moved, let_go, zoomed, pinched) = (view.clone(), view.clone(), view.clone(), view.clone());
         window.on_mouse_event(move |event: &MouseMoveEvent, phase, window, cx| {
             if phase.bubble() {
                 moved.update(cx, |this, cx| this.mouse_moved(event, window, cx));
@@ -165,6 +165,14 @@ impl FolderView {
         window.on_mouse_event(move |event: &MouseUpEvent, phase, window, cx| {
             if phase.bubble() {
                 let_go.update(cx, |this, cx| this.mouse_up(event, window, cx));
+            }
+        });
+        window.on_mouse_event(move |event: &PinchEvent, phase, _, cx| {
+            let this = pinched.read(cx);
+            if phase.capture() && this.icons.is_some() && this.is_over_list(event.position) && event.delta != 0. {
+                // The icons grow as much as the fingers move apart.
+                pinched.update(cx, |this, cx| this.zoom((1. + event.delta).max(0.1), cx));
+                cx.stop_propagation();
             }
         });
         // Before the rows see it, or they would scroll as well.

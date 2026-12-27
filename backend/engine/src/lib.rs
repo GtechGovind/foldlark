@@ -3,6 +3,7 @@
 //! Each area is one field of [`Engine`] and one file or folder here. Methods return at once,
 //! and results arrive through the events of a [`Running`] job.
 
+pub mod connections;
 pub mod drives;
 pub mod explorer;
 pub mod files;
@@ -28,6 +29,7 @@ pub(crate) use shared::Shared;
 /// Everything the window may ask for. Cheap to clone.
 #[derive(Clone)]
 pub struct Engine {
+    pub connections: connections::Connections,
     pub drives: drives::Drives,
     pub files: files::Files,
     pub home: home::Home,
@@ -45,6 +47,7 @@ impl Engine {
     pub fn new(data: &Path) -> Self {
         let shared = Shared::new(data);
         Self {
+            connections: connections::Connections::new(&shared),
             drives: drives::Drives,
             files: files::Files,
             home: home::Home::new(&shared),

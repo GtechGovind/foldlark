@@ -60,6 +60,53 @@ fn no_test_sits_between_the_code() {
     assert!(read > 100, "too few files found, so the check would prove nothing");
 }
 
+/// What opens a connection, or lets others open one to us.
+const CONNECTS: [&str; 12] = [
+    "TcpStream::connect(",
+    "TcpStream::connect_timeout(",
+    "TcpListener::bind(",
+    "UdpSocket::bind(",
+    "WinHttpConnect(",
+    "InternetConnectW(",
+    "InternetOpenUrlW(",
+    "URLDownloadToFileW(",
+    "WSASocketW(",
+    "HttpClient::new(",
+    "StreamSocket::new(",
+    "DatagramSocket::new(",
+];
+
+/// Connections in this code beyond those that the user can see in the list of connections.
+fn unlisted_connections(code: &str) -> usize {
+    let count = |what: &str| code.matches(what).count();
+    CONNECTS.iter().map(|call| count(call)).sum::<usize>().saturating_sub(count("ledger::connect("))
+}
+
+#[test]
+fn nothing_connects_without_a_line_in_the_list_of_connections() {
+    assert_eq!(unlisted_connections("let stream = TcpStream::connect(to)?;"), 1);
+    assert_eq!(unlisted_connections("let line = ledger::connect(host, Purpose::Update); WinHttpConnect(a, b)"), 0);
+    let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("..");
+    let mut folders: Vec<_> = ["frontend", "backend", "plugins"].map(|folder| root.join(folder)).into();
+    let mut read = 0;
+    while let Some(folder) = folders.pop() {
+        for path in fs::read_dir(folder).unwrap().map(|entry| entry.unwrap().path()) {
+            if path.is_dir() {
+                folders.extend((!path.ends_with("tests") && !path.ends_with("target")).then_some(path));
+            } else if path.extension().is_some_and(|ending| ending == "rs") {
+                let unlisted = unlisted_connections(&fs::read_to_string(&path).unwrap());
+                assert!(
+                    unlisted == 0,
+                    "{} connects without a line in the list: call backend_core::logs::ledger::connect first",
+                    path.display()
+                );
+                read += 1;
+            }
+        }
+    }
+    assert!(read > 100, "too few files found, so the check would prove nothing");
+}
+
 /// Collects the name and dependencies of every `Cargo.toml` at or one level below `folder`.
 fn read_packages(folder: &Path, packages: &mut BTreeMap<String, Vec<String>>) {
     let below = fs::read_dir(folder).unwrap().map(|entry| entry.unwrap().path());

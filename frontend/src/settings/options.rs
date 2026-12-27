@@ -72,6 +72,7 @@ pub enum Part {
     Explore,
     Never,
     Shortcuts,
+    Connections,
     Takeover,
     Quit,
     Version,

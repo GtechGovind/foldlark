@@ -116,7 +116,7 @@ gone, the nearest folder above it that still exists is offered.
 - **List** (Ctrl+1) has the columns Name, Changed, Type and Size. Click a column name to sort by it, and click again
   to turn the order around. Drag the edge of a column name to change its width. With the keyboard, move to a column
   name and press Shift+Left or Shift+Right.
-- **Icons** (Ctrl+2) shows tiles. Pictures show a small copy of themselves. Ctrl with the mouse wheel changes the
+- **Icons** (Ctrl+2) shows tiles. Pictures show a small copy of themselves. Ctrl with the mouse wheel, or pinching on a touchpad, changes the
   size.
 - **Sort and group** in the head sorts by name, date, type or size, and can divide the folder by the date of the last
   change: Today, Yesterday, Earlier this week, Last week, Earlier this month, then by month. Ctrl+Shift+G turns the
@@ -505,6 +505,11 @@ The page also lists the most important shortcuts.
 | Use the Recycle Bin | On, Off | On |
 
 With "Use the Recycle Bin" off, Delete removes items for good, and the app asks each time.
+
+### Network
+
+**Connections** lists every connection that the app or one of its plugins made: with which computer, what for, when, and
+how much was sent and received. The list stays on this PC. **Clear list** removes it.
 
 ### Windows
 

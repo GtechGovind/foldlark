@@ -30,6 +30,8 @@ pub const HOME_WINDOWS: &str = "home.windows";
 pub const INDEX_LOAD: &str = "index.load";
 pub const INDEX_RESCAN: &str = "index.rescan";
 pub const INDEX_SCAN: &str = "index.scan";
+/// Adding to the list of connections.
+pub const LEDGER_WRITE: &str = "ledger.write";
 pub const NAV_GO: &str = "nav.go";
 pub const NAV_SUGGEST: &str = "nav.suggest";
 pub const OPERATION_RENAME: &str = "operation.rename";

@@ -2,6 +2,8 @@
 //!
 //! Nothing here starts with Windows, takes the place of File Explorer or empties an index.
 
+#[path = "settings/network.rs"]
+mod network;
 #[path = "settings/pages.rs"]
 mod pages;
 

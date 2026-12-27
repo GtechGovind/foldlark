@@ -9,6 +9,7 @@ mod home;
 mod index;
 mod keys;
 mod look;
+mod network;
 mod never;
 mod options;
 mod preview;
@@ -29,6 +30,7 @@ use gpui_component::{
 
 use self::{
     index::IndexPage,
+    network::ConnectionList,
     never::NeverList,
     options::{Control, Page, Range},
     takeover::MainApp,
@@ -41,8 +43,17 @@ use crate::{
 pub use help::show_help;
 
 /// In the order of the list at the left.
-static PAGES: [&Page; 8] =
-    [&look::PAGE, &files::PAGE, &home::PAGE, &search::PAGE, &work::PAGE, &keys::PAGE, &preview::PAGE, &windows::PAGE];
+static PAGES: [&Page; 9] = [
+    &look::PAGE,
+    &files::PAGE,
+    &home::PAGE,
+    &search::PAGE,
+    &work::PAGE,
+    &keys::PAGE,
+    &preview::PAGE,
+    &network::PAGE,
+    &windows::PAGE,
+];
 
 pub struct SettingsView {
     run: Run,
@@ -60,6 +71,7 @@ pub struct SettingsView {
     index: IndexPage,
     never: NeverList,
     main_app: MainApp,
+    connections: ConnectionList,
     /// The user pressed "Reset" and is asked once more.
     asks_reset: bool,
     room: draw::Room,
@@ -98,6 +110,7 @@ impl SettingsView {
             index: IndexPage::default(),
             never: NeverList::default(),
             main_app: MainApp::default(),
+            connections: ConnectionList::default(),
             asks_reset: false,
             room: draw::Room::of(window.viewport_size().width),
             _subscriptions: subscriptions,
@@ -120,6 +133,7 @@ impl SettingsView {
         match PAGES[self.page].title {
             "settings.home" => self.read_never(cx),
             "settings.search" => self.open_index(cx),
+            "settings.network" => self.read_connections(cx),
             "settings.windows" => self.read_main_app(cx),
             _ => {}
         }
