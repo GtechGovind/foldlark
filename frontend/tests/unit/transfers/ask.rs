@@ -42,7 +42,7 @@ fn a_conflict_shows_both_sides_and_every_answer(cx: &mut TestAppContext) {
         "Replace",
         "Keep both",
         "Skip",
-        "Keep the newer one",
+        "Keep newer",
         "Do the same for all others",
         "Cancel all",
     ] {

@@ -153,7 +153,11 @@ fn delete_steps(delete: &DeleteQuestion) -> Vec<Step> {
     let mut lines = Vec::new();
     if delete.permanent {
         let key = if delete.counted_all { "transfers.ask.delete.count" } else { "transfers.ask.delete.count_more" };
-        lines.push(fill(key, &[&count, &size(delete.bytes)]));
+        // One file has nothing inside.
+        lines.push(match delete.count {
+            1 => t_with("transfers.ask.delete.size", size(delete.bytes)),
+            _ => fill(key, &[&count, &size(delete.bytes)]),
+        });
         if delete.no_bin {
             lines.push(t("transfers.ask.delete.no_bin").into());
         }
