@@ -303,6 +303,12 @@ fn a_link_is_found_but_never_entered_also_after_a_rename() {
     fs::remove_dir(disk.join("otherzq")).unwrap();
 }
 
+/// Everything in the log so far.
+fn logged(folder: &Path) -> String {
+    logs::flush(Duration::from_secs(5));
+    fs::read_dir(folder).unwrap().map(|file| fs::read_to_string(file.unwrap().path()).unwrap()).collect()
+}
+
 #[test]
 fn the_log_shows_scan_load_and_search_and_no_names() {
     let folder = TestFolder::new("log");
@@ -315,6 +321,8 @@ fn the_log_shows_scan_load_and_search_and_no_names() {
     drop(index);
     let index = folder.index();
     ready(&index);
+    // Ready means loaded. Closing now would cancel the scan that follows.
+    wait_until(Duration::from_secs(30), || logged(&logs_folder).contains("index.rescan.done"));
     drop(index);
     // A damaged copy is thrown away and built again.
     for saved in fs::read_dir(folder.0.join("saved")).unwrap() {
@@ -326,11 +334,7 @@ fn the_log_shows_scan_load_and_search_and_no_names() {
     let index = folder.index();
     wait_until_equal(&index, &folder.disk());
     drop(index);
-    logs::flush(Duration::from_secs(5));
-    let mut text = String::new();
-    for file in fs::read_dir(&logs_folder).unwrap() {
-        text += &fs::read_to_string(file.unwrap().path()).unwrap();
-    }
+    let text = logged(&logs_folder);
     let mut rest = text.as_str();
     for event in [
         "index.scan.start",
