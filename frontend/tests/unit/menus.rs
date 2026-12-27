@@ -109,9 +109,19 @@ impl<'a> Test<'a> {
     }
 
     fn show(&mut self, items: Vec<PathBuf>, now: Situation, at: Point<Pixels>) {
+        let request = self.request(items, now, at);
+        self.cx.update(|window, cx| show(request, window, cx));
+        self.cx.run_until_parked();
+    }
+
+    fn request(&self, items: Vec<PathBuf>, now: Situation, position: Point<Pixels>) -> Request {
         let place = Place::Folder(self.folder.0.clone());
+        Request { items, place, now, shown: Shown::default(), position, run: self.run() }
+    }
+
+    fn open(&mut self, menu: Menu, at: Point<Pixels>) {
         let run = self.run();
-        self.cx.update(|window, cx| show(items, &place, now, at, run, window, cx));
+        self.cx.update(|window, cx| open(menu, at, run, window, cx));
         self.cx.run_until_parked();
     }
 
@@ -171,10 +181,10 @@ fn a_folder_opens_in_a_tab_and_not_with_an_app(cx: &mut TestAppContext) {
 fn the_keyboard_skips_blocked_rows_and_escape_gives_focus_back(cx: &mut TestAppContext) {
     let mut test = Test::new(cx);
     test.show(Vec::new(), folder_with(0), point(px(40.), px(40.)));
-    // New folder, New file, then past Paste and Undo to Select all.
-    test.cx.simulate_keystrokes("down down down enter");
+    // New folder, New file, then past Paste and Undo to Sort, View and Show hidden files.
+    test.cx.simulate_keystrokes("down down down down down enter");
     test.cx.run_until_parked();
-    assert!(matches!(test.asked.borrow()[..], [Command::Action(ActionId::SelectAll)]));
+    assert!(matches!(test.asked.borrow()[..], [Command::Action(ActionId::ShowHidden)]));
 
     test.show(Vec::new(), folder_with(0), point(px(40.), px(40.)));
     assert!(test.sees("menus.paste").is_some());
@@ -217,13 +227,7 @@ fn the_menu_stays_inside_the_window(cx: &mut TestAppContext) {
 fn a_slow_answer_does_not_hold_the_menu_or_move_its_rows(cx: &mut TestAppContext) {
     let mut test = Test::new(cx);
     let item = PathBuf::from(r"C:\no-such-7f3a\notes.txt");
-    let request = layer::Request {
-        items: vec![item.clone()],
-        place: Place::Folder(test.folder.0.clone()),
-        now: folder_with(1),
-        position: point(px(40.), px(40.)),
-        run: test.run(),
-    };
+    let request = test.request(vec![item.clone()], folder_with(1), point(px(40.), px(40.)));
     // Windows answers only when the test says so.
     let (answer, answers) = mpsc::channel();
     let offers = Running::start("test", move |events, _| {
@@ -276,11 +280,11 @@ fn a_problem_is_told_in_plain_words(cx: &mut TestAppContext) {
 fn a_newer_menu_takes_the_place_of_one_that_still_looks(cx: &mut TestAppContext) {
     let mut test = Test::new(cx);
     let file = test.folder.file("notes.txt");
-    let place = Place::Folder(test.folder.0.clone());
-    let run = test.run();
+    let request = test.request(vec![file], folder_with(1), point(px(40.), px(40.)));
+    let (pins, run) = (pin_menu(&r"C:\a".into(), 0, 1, Rc::new(|_, _, _| {})), test.run());
     test.cx.update(|window, cx| {
-        show(vec![file], &place, folder_with(1), point(px(40.), px(40.)), run.clone(), window, cx);
-        show_pinned(&r"C:\a".into(), point(px(60.), px(60.)), run, window, cx);
+        show(request, window, cx);
+        open(pins, point(px(60.), px(60.)), run, window, cx);
     });
     thread::sleep(Duration::from_millis(200));
     test.cx.run_until_parked();
@@ -308,7 +312,9 @@ fn a_right_click_beside_an_open_menu_opens_the_next_one(cx: &mut TestAppContext)
     let file = test.folder.file("notes.txt");
     let (place, run) = (Place::Folder(test.folder.0.clone()), test.run());
     let pressed: Pressed = Rc::new(move |at, window, cx| {
-        show(vec![file.clone()], &place, folder_with(1), at, run.clone(), window, cx);
+        let (items, place, run) = (vec![file.clone()], place.clone(), run.clone());
+        let now = folder_with(1);
+        show(Request { items, place, now, shown: Shown::default(), position: at, run }, window, cx);
     });
     test.host.update(test.cx, |host, cx| {
         host.pressed = Some(pressed);
@@ -330,12 +336,8 @@ fn open_with_works_when_windows_could_not_be_asked(cx: &mut TestAppContext) {
     let mut test = Test::new(cx);
     // The file is missing, so Windows' chooser does not open.
     let item = [PathBuf::from(r"C:\no-such-7f3a\notes.txt")];
-    let rows = rows::rows(&item, &Place::Folder(r"C:\no-such-7f3a".into()), &folder_with(1), None);
-    let run = test.run();
-    test.cx.update(|window, cx| {
-        layer::with(window, cx, |layer, window, cx| layer.open(rows, Point::default(), None, &run, window, cx));
-    });
-    test.cx.run_until_parked();
+    let place = Place::Folder(r"C:\no-such-7f3a".into());
+    test.open(items::menu(&item, &place, &folder_with(1), Shown::default(), None), Point::default());
     let row = test.sees("menus.open_with").unwrap();
     test.cx.simulate_click(row.center(), Modifiers::default());
     test.wait("the user is told", |test| !test.asked.borrow().is_empty());
@@ -346,13 +348,7 @@ fn open_with_works_when_windows_could_not_be_asked(cx: &mut TestAppContext) {
 fn every_app_can_be_reached_in_a_low_window(cx: &mut TestAppContext) {
     let mut test = Test::new(cx);
     test.cx.simulate_resize(size(px(700.), px(200.)));
-    let request = layer::Request {
-        items: vec![r"C:\no-such-7f3a\notes.txt".into()],
-        place: Place::Folder(test.folder.0.clone()),
-        now: folder_with(1),
-        position: point(px(4.), px(4.)),
-        run: test.run(),
-    };
+    let request = test.request(vec![r"C:\no-such-7f3a\notes.txt".into()], folder_with(1), point(px(4.), px(4.)));
     let item = request.items[0].clone();
     let offers = Running::start("test", |events, _| {
         events.send(Offer::Kind { folder: false, verbs: Vec::new() });
@@ -369,4 +365,92 @@ fn every_app_can_be_reached_in_a_low_window(cx: &mut TestAppContext) {
     test.cx.run_until_parked();
     let last = test.sees("menus.choose_app").unwrap();
     assert!(last.top() >= px(0.) && last.bottom() <= px(200.), "{last:?}");
+}
+
+#[gpui::test]
+fn the_sort_menu_opens_beside_and_the_keyboard_goes_there_and_back(cx: &mut TestAppContext) {
+    let mut test = Test::new(cx);
+    test.show(Vec::new(), folder_with(0), point(px(40.), px(40.)));
+    let sort = test.sees("menus.sort").unwrap();
+    // Sort and group, its menu, and there from Name to Changed.
+    test.cx.simulate_keystrokes("down down down right down");
+    let size = test.sees("menus.sort.size").expect("the menu beside is open");
+    assert!(size.left() > sort.right());
+    test.cx.simulate_keystrokes("left");
+    assert!(test.sees("menus.sort.size").is_none());
+    assert!(test.sees("menus.sort").is_some());
+    test.cx.simulate_keystrokes("enter down enter");
+    assert!(matches!(test.asked.borrow()[..], [Command::Action(ActionId::SortByDate)]));
+    assert!(test.sees("menus.sort").is_none());
+}
+
+#[gpui::test]
+fn the_pointer_opens_a_menu_beside_and_may_cross_other_rows_to_it(cx: &mut TestAppContext) {
+    let mut test = Test::new(cx);
+    test.show(Vec::new(), folder_with(0), point(px(40.), px(40.)));
+    let over = |test: &mut Test, label| {
+        let at = test.sees(label).unwrap().center();
+        test.cx.simulate_mouse_move(at, None, Modifiers::default());
+        test.cx.run_until_parked();
+    };
+    over(&mut test, "menus.sort");
+    assert!(test.sees("menus.sort.date").is_some());
+    // Across the next row, quickly.
+    over(&mut test, "menus.view");
+    over(&mut test, "menus.sort.date");
+    test.cx.executor().advance_clock(Duration::from_secs(1));
+    test.cx.run_until_parked();
+    assert!(test.sees("menus.sort.date").is_some());
+    // And now to stay.
+    over(&mut test, "menus.view");
+    test.cx.executor().advance_clock(Duration::from_secs(1));
+    test.cx.run_until_parked();
+    assert!(test.sees("menus.sort.date").is_none());
+    let icons = test.sees("menus.view.icons").unwrap();
+    test.cx.simulate_click(icons.center(), Modifiers::default());
+    test.cx.run_until_parked();
+    assert!(matches!(test.asked.borrow()[..], [Command::Action(ActionId::ViewIcons)]));
+}
+
+#[gpui::test]
+fn the_tiles_are_above_the_rows_and_go_sideways(cx: &mut TestAppContext) {
+    let mut test = Test::new(cx);
+    let two = vec![PathBuf::from(r"C:\no-such-7f3a\a"), PathBuf::from(r"C:\no-such-7f3a\b")];
+    test.show(two, folder_with(2), point(px(40.), px(40.)));
+    let (cut, delete) = (test.sees("menus.cut").unwrap(), test.sees("menus.delete").unwrap());
+    assert_eq!((cut.top(), cut.size), (delete.top(), delete.size));
+    assert!(cut.bottom() < test.sees("menus.open").unwrap().top());
+    // Up from Open is Cut, then Copy, then past Rename, which needs one item.
+    test.cx.simulate_keystrokes("down up right right enter");
+    assert!(matches!(test.asked.borrow()[..], [Command::Action(ActionId::Delete)]));
+}
+
+#[gpui::test]
+fn copy_path_writes_one_path_in_each_line(cx: &mut TestAppContext) {
+    let test = Test::new(cx);
+    let two = [PathBuf::from(r"C:\a\b"), PathBuf::from(r"C:\a\c")];
+    test.cx.update(|_, cx| copy_paths(&two, cx));
+    // The clipboard of the test window, not the real one.
+    let text = test.cx.read_from_clipboard().and_then(|item| item.text());
+    assert_eq!(text.as_deref(), Some("C:\\a\\b\r\nC:\\a\\c"));
+}
+
+#[gpui::test]
+fn a_tab_a_pin_and_a_drop_run_their_own_work(cx: &mut TestAppContext) {
+    let mut test = Test::new(cx);
+    let heard = Rc::new(RefCell::new(Vec::<String>::new()));
+    let say = |heard: &Rc<RefCell<Vec<String>>>, text: String| heard.borrow_mut().push(text);
+    let (one, two, three) = (heard.clone(), heard.clone(), heard.clone());
+    let menus = [
+        (tab_menu(false, Rc::new(move |id, _, _| say(&one, format!("{id:?}")))), "menus.tab.to_window"),
+        (pin_menu(&r"C:\a".into(), 1, 3, Rc::new(move |to, _, _| say(&two, to.to_string()))), "menus.move_down"),
+        (drop_menu(Rc::new(move |how, _, _| say(&three, format!("{how:?}")))), "menus.drop.move"),
+    ];
+    for (menu, row) in menus {
+        test.open(menu, point(px(40.), px(40.)));
+        let row = test.sees(row).unwrap();
+        test.cx.simulate_click(row.center(), Modifiers::default());
+        test.cx.run_until_parked();
+    }
+    assert_eq!(*heard.borrow(), ["MoveTabToWindow", "2", "Move"]);
 }

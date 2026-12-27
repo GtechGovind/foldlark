@@ -1,193 +1,136 @@
-//! Which rows a menu has, and which of them are greyed out. Nothing is drawn here.
+//! What a menu is made of, and which of its rows are greyed out. Nothing is drawn here.
+
+use std::rc::Rc;
 
 use backend_core::{
     actions::{ActionId, Needs, Shortcut, Situation},
     items::ItemPath,
-    navigation::Place,
 };
-use backend_engine::shell::Verb;
+use backend_engine::shell::{App as OtherApp, Verb};
+use gpui::{App, SharedString, Window};
 
 use crate::app::Command;
+
+/// Buttons side by side at the top, and below them the rows, in groups with a line between them.
+#[derive(Clone, Default)]
+pub struct Menu {
+    pub tiles: Vec<Row>,
+    pub groups: Vec<Vec<Row>>,
+}
 
 /// One row. Texts are keys from the language file.
 #[derive(Clone)]
 pub struct Row {
     pub icon: Option<&'static str>,
     pub label: &'static str,
+    /// Shown instead of the label, for what has a name of its own, such as an app.
+    pub name: Option<SharedString>,
     pub shortcut: Option<Shortcut<'static>>,
     /// Why it cannot be chosen now.
     pub blocked: Option<&'static str>,
     pub danger: bool,
+    /// `None` when it is not something that is on or off.
+    pub checked: Option<bool>,
+    /// Opens beside the row.
+    pub sub: Option<Menu>,
     pub choice: Choice,
 }
+
+/// Work of the screen that opened the menu.
+pub type Work = Rc<dyn Fn(&mut Window, &mut App)>;
 
 /// What choosing a row does.
 #[derive(Clone)]
 pub enum Choice {
     Ask(Command),
+    Do(Work),
     Verb(ItemPath, Verb),
     ShowInExplorer(ItemPath),
     /// Opens the list of apps beside the row, or Windows' chooser when there is no list.
-    OpenWith(ItemPath),
+    ChooseApp(ItemPath),
+    OpenWith(ItemPath, OtherApp),
+    /// Only a note, or a row that is as the user wants it already.
+    Nothing,
 }
 
-/// What Windows says about the one item of a menu.
-pub struct Kind {
-    pub folder: bool,
-    pub verbs: Vec<Verb>,
-}
+impl Menu {
+    /// Leaves out empty groups.
+    pub fn new(groups: Vec<Vec<Row>>) -> Self {
+        Self { tiles: Vec::new(), groups: groups.into_iter().filter(|group| !group.is_empty()).collect() }
+    }
 
-/// The rows, in groups with a line between them. Without a `kind`, one item can be a file or a folder.
-pub fn rows(items: &[ItemPath], place: &Place, now: &Situation, kind: Option<&Kind>) -> Vec<Vec<Row>> {
-    let action = |id, icon, label| action(id, icon, label, now);
-    let groups = match (place, items) {
-        (Place::Folder(folder), []) => vec![
-            vec![
-                action(ActionId::NewFolder, "folder", "menus.new_folder"),
-                action(ActionId::NewFile, "plus", "menus.new_file"),
-            ],
-            vec![action(ActionId::Paste, "paste", "menus.paste"), action(ActionId::Undo, "undo", "menus.undo")],
-            vec![
-                action(ActionId::SelectAll, "check", "menus.select_all"),
-                action(ActionId::GroupByDate, "clock", "menus.group_by_date"),
-                action(ActionId::Refresh, "refresh", "menus.refresh"),
-            ],
-            terminal_rows(folder),
-            vec![show_in_explorer(folder)],
-        ],
-        (Place::Folder(_), _) => {
-            let mut open = opening(items, kind, action(ActionId::Open, "folder", "menus.open"), || {
-                action(ActionId::OpenInNewTab, "plus", "menus.open_in_new_tab")
-            });
-            open.push(action(ActionId::Preview, "eye", "menus.preview"));
-            let mut change = vec![
-                action(ActionId::Cut, "cut", "menus.cut"),
-                action(ActionId::Copy, "copy", "menus.copy"),
-                action(ActionId::Rename, "edit", "menus.rename"),
-            ];
-            if is_folder(items, kind) {
-                change.push(action(ActionId::Pin, "pin", "menus.pin"));
-            }
-            let other_pane = if now.is_split {
-                vec![
-                    action(ActionId::CopyToOtherPane, "split", "menus.copy_to_other_pane"),
-                    action(ActionId::MoveToOtherPane, "move", "menus.move_to_other_pane"),
-                ]
-            } else {
-                Vec::new()
-            };
-            let delete = Row { danger: true, ..action(ActionId::Delete, "trash", "menus.delete") };
-            vec![open, change, other_pane, terminals(items, kind), windows(items, kind), vec![delete]]
+    /// The tiles and then the rows, in the order they are counted in.
+    pub fn all(&self) -> impl Iterator<Item = &Row> {
+        self.tiles.iter().chain(self.groups.iter().flatten())
+    }
+
+    pub fn row(&self, at: usize) -> Option<&Row> {
+        self.all().nth(at)
+    }
+
+    pub fn is_empty(&self) -> bool {
+        self.all().next().is_none()
+    }
+
+    /// Shows the apps for a file beside "Open with".
+    pub fn set_apps(&mut self, apps: Menu) {
+        let mut rows = self.groups.iter_mut().flatten();
+        if let Some(row) = rows.find(|row| matches!(row.choice, Choice::ChooseApp(_))) {
+            row.sub = Some(apps);
         }
-        (Place::RecycleBin, []) => vec![
-            vec![
-                action(ActionId::SelectAll, "check", "menus.select_all"),
-                action(ActionId::Refresh, "clock", "menus.refresh"),
-            ],
-            vec![Row { danger: true, ..action(ActionId::EmptyRecycleBin, "trash", "menus.empty_recycle_bin") }],
-        ],
-        (Place::RecycleBin, _) => vec![
-            vec![action(ActionId::RestoreFromBin, "undo", "menus.restore")],
-            vec![Row { danger: true, ..action(ActionId::DeleteForever, "trash", "menus.delete_forever") }],
-        ],
-        (Place::Settings, _) | (Place::Home, []) => Vec::new(),
-        (Place::Home, [first, ..]) => {
-            // These items are not the selection of a folder, so each command names them.
-            let open = Row {
-                shortcut: ActionId::Open.action().shortcut,
-                ..ask("folder", "menus.open", Command::Open(items.to_vec()))
-            };
-            let mut open = opening(items, kind, open, || {
-                ask("plus", "menus.open_in_new_tab", Command::GoInNewTab(Place::Folder(first.clone())))
-            });
-            if items.len() == 1 {
-                open.push(ask("up", "menus.show_in_folder", Command::Reveal(first.clone())));
-            }
-            vec![open, terminals(items, kind), windows(items, kind)]
+    }
+}
+
+impl Row {
+    pub fn new(icon: &'static str, label: &'static str, choice: Choice) -> Self {
+        Self {
+            icon: Some(icon),
+            label,
+            name: None,
+            shortcut: None,
+            blocked: None,
+            danger: false,
+            checked: None,
+            sub: None,
+            choice,
         }
-    };
-    groups.into_iter().filter(|group| !group.is_empty()).collect()
-}
-
-/// The rows for a pinned folder in the sidebar.
-pub fn pinned_rows(folder: &ItemPath) -> Vec<Vec<Row>> {
-    let place = Place::Folder(folder.clone());
-    vec![
-        vec![
-            ask("folder", "menus.open", Command::Go(place.clone())),
-            ask("plus", "menus.open_in_new_tab", Command::GoInNewTab(place)),
-        ],
-        terminal_rows(folder),
-        vec![show_in_explorer(folder)],
-        vec![ask("pin", "menus.unpin", Command::Unpin(folder.clone()))],
-    ]
-}
-
-/// Open, and what else opens one item: a tab for a folder, another app for a file.
-fn opening(items: &[ItemPath], kind: Option<&Kind>, open: Row, new_tab: impl Fn() -> Row) -> Vec<Row> {
-    let mut rows = vec![open];
-    if is_folder(items, kind) {
-        rows.push(new_tab());
-    } else if let [file] = items {
-        rows.push(row("move", "menus.open_with", Choice::OpenWith(file.clone())));
     }
-    rows
-}
 
-/// A terminal in the one folder of a menu.
-fn terminals(items: &[ItemPath], kind: Option<&Kind>) -> Vec<Row> {
-    match items {
-        [folder] if is_folder(items, kind) => terminal_rows(folder),
-        _ => Vec::new(),
+    pub fn ask(icon: &'static str, label: &'static str, command: Command) -> Self {
+        Self::new(icon, label, Choice::Ask(command))
     }
-}
 
-fn terminal_rows(folder: &ItemPath) -> Vec<Row> {
-    let open = |as_admin| Command::OpenTerminal { folder: folder.clone(), as_admin };
-    vec![ask("terminal", "menus.open_terminal", open(false)), ask("shield", "menus.open_terminal_as_admin", open(true))]
-}
-
-/// What Windows itself offers for one item.
-fn windows(items: &[ItemPath], kind: Option<&Kind>) -> Vec<Row> {
-    let [item] = items else { return Vec::new() };
-    let verbs = kind.map_or(&[][..], |kind| &kind.verbs);
-    verbs.iter().map(|verb| verb_row(item, *verb)).chain([show_in_explorer(item)]).collect()
-}
-
-pub fn verb_row(item: &ItemPath, verb: Verb) -> Row {
-    let (icon, label) = match verb {
-        Verb::Edit => (Some("edit"), "menus.verb.edit"),
-        Verb::Print => (None, "menus.verb.print"),
-        Verb::Play => (Some("play"), "menus.verb.play"),
-        Verb::SetAsWallpaper => (Some("image"), "menus.verb.wallpaper"),
-        Verb::PinToHome => (Some("pin"), "menus.verb.pin_to_home"),
-    };
-    Row { icon, ..row("", label, Choice::Verb(item.clone(), verb)) }
-}
-
-fn is_folder(items: &[ItemPath], kind: Option<&Kind>) -> bool {
-    items.len() == 1 && kind.is_some_and(|kind| kind.folder)
-}
-
-fn show_in_explorer(place: &ItemPath) -> Row {
-    row("share", "menus.show_in_explorer", Choice::ShowInExplorer(place.clone()))
-}
-
-fn ask(icon: &'static str, label: &'static str, command: Command) -> Row {
-    row(icon, label, Choice::Ask(command))
-}
-
-fn action(id: ActionId, icon: &'static str, label: &'static str, now: &Situation) -> Row {
-    let action = id.action();
-    Row {
-        shortcut: action.shortcut,
-        blocked: action.blocked_by(now).map(reason),
-        ..ask(icon, label, Command::Action(id))
+    /// The same as pressing the shortcut of `id`, greyed out when that would do nothing.
+    pub fn action(id: ActionId, icon: &'static str, label: &'static str, now: &Situation) -> Self {
+        let action = id.action();
+        Self {
+            shortcut: action.shortcut,
+            blocked: action.blocked_by(now).map(reason),
+            ..Self::ask(icon, label, Command::Action(id))
+        }
     }
-}
 
-fn row(icon: &'static str, label: &'static str, choice: Choice) -> Row {
-    Row { icon: Some(icon), label, shortcut: None, blocked: None, danger: false, choice }
+    pub fn run(icon: &'static str, label: &'static str, work: impl Fn(&mut Window, &mut App) + 'static) -> Self {
+        Self::new(icon, label, Choice::Do(Rc::new(work)))
+    }
+
+    /// Opens another menu beside it.
+    pub fn sub(icon: &'static str, label: &'static str, menu: Menu) -> Self {
+        Self { sub: Some(menu), ..Self::new(icon, label, Choice::Nothing) }
+    }
+
+    /// A line to read, not to choose.
+    pub fn note(label: &'static str) -> Self {
+        Self { icon: None, blocked: Some(""), ..Self::new("", label, Choice::Nothing) }
+    }
+
+    pub fn checked(self, is_on: bool) -> Self {
+        Self { checked: Some(is_on), ..self }
+    }
+
+    pub fn danger(self) -> Self {
+        Self { danger: true, ..self }
+    }
 }
 
 fn reason(need: Needs) -> &'static str {

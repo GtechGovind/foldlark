@@ -1,0 +1,41 @@
+//! The page "Windows": in place of File Explorer, in the background, and the settings themselves.
+
+use super::options::{Control::*, Group, Page, Part, Setting};
+
+pub const KEEP_RUNNING: Setting = Setting {
+    label: "settings.keep_running",
+    control: Switch(|now| now.keep_running, |new, is_on| new.keep_running = is_on),
+};
+pub const START_WITH_WINDOWS: Setting = Setting {
+    label: "settings.start_with_windows",
+    control: Switch(|now| now.start_with_windows, |new, is_on| new.start_with_windows = is_on),
+};
+
+pub const PAGE: Page = Page {
+    title: "settings.windows",
+    icon: "monitor",
+    columns: [
+        &[
+            Group {
+                title: "settings.main_app",
+                rows: &[Setting { label: "settings.takeover", control: Part(Part::Takeover) }],
+            },
+            Group {
+                title: "settings.background",
+                rows: &[
+                    KEEP_RUNNING,
+                    START_WITH_WINDOWS,
+                    Setting { label: "settings.quit", control: Part(Part::Quit) },
+                ],
+            },
+        ],
+        &[Group {
+            title: "settings.app",
+            rows: &[
+                Setting { label: "settings.version", control: Part(Part::Version) },
+                Setting { label: "settings.file", control: Part(Part::SettingsFile) },
+                Setting { label: "settings.all", control: Part(Part::Reset) },
+            ],
+        }],
+    ],
+};
