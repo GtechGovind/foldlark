@@ -70,6 +70,7 @@ impl<'a> Worker<'a> {
             Task::Rename { item, name } => self.rename(&item, &name),
             Task::New { inside, name, kind } => self.make(&inside, &name, kind),
             Task::Delete { items, forever, ask } => self.delete(items, forever, ask),
+            Task::Edit { items, changes, inside } => self.edit(items, &changes, inside),
             Task::Restore(items) => self.restore(&items),
             Task::EmptyRecycleBin(drive) => self.empty_bin(drive.as_deref()),
             Task::Undo(id) => self.reverse(Direction::Undo, id),

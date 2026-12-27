@@ -1,0 +1,133 @@
+//! The first page: what it is, where it is, how large, and its marks.
+
+use std::time::SystemTime;
+
+use backend_core::operations::edits::{Field, ON};
+use backend_engine::properties::{About, LinkKind, Value};
+use gpui::{Context, IntoElement, div, prelude::*, px};
+
+use super::{
+    Properties,
+    draw::{fact, is_on, line},
+};
+use crate::{
+    app::Backend,
+    files::words::type_name,
+    ui::{
+        controls::switch,
+        text::{number, size, t, t_with},
+        theme::colors,
+    },
+    window::when,
+};
+
+const MARKS: [(Field, &str); 4] = [
+    (Field::ReadOnly, "properties.read_only"),
+    (Field::Hidden, "properties.hidden"),
+    (Field::Compressed, "properties.compressed"),
+    (Field::Encrypted, "properties.encrypted"),
+];
+
+impl Properties {
+    pub(super) fn general(&self, cx: &mut Context<Self>) -> impl IntoElement + use<> {
+        let about = self.facts.as_ref().and_then(|facts| facts.about.clone());
+        let mut lines = Vec::new();
+        if let (Some(about), [path]) = (&about, self.items.as_slice()) {
+            let ending = path.extension().unwrap_or_default().to_string_lossy();
+            lines.push(("properties.kind", type_name(about.is_folder, &ending)));
+        }
+        if let Some(folder) = self.same_folder() {
+            lines.push(("properties.place", folder));
+        }
+        if let Some((kind, to)) = about.as_ref().and_then(|about| about.link.as_ref()) {
+            let label = match kind {
+                LinkKind::Symbolic => "properties.link",
+                LinkKind::Junction => "properties.junction",
+            };
+            lines.push((label, to.to_string_lossy().trim_start_matches(r"\\?\").to_owned()));
+        }
+        lines.push(("properties.size", self.size()));
+        if self.facts.as_ref().is_some_and(|facts| facts.folders > 0) {
+            lines.push(("properties.contents", self.count()));
+        }
+        if let Some(about) = &about {
+            lines.extend(facts_of(about, Backend::engine(cx).files.clock_offset()));
+        }
+        let lines: Vec<_> = lines.into_iter().map(|(label, value)| fact(label, value, cx)).collect();
+        let marks: Vec<_> = MARKS.iter().filter_map(|(field, label)| self.mark(field, label, cx)).collect();
+        div().children(lines).child(div().h(px(10.))).children(marks).children(self.inside_switch(cx))
+    }
+
+    /// The folder that holds all of them.
+    fn same_folder(&self) -> Option<String> {
+        let folder = self.items.first()?.parent()?;
+        self.items.iter().all(|item| item.parent() == Some(folder)).then(|| folder.display().to_string())
+    }
+
+    fn size(&self) -> String {
+        let all = &self.contents;
+        let exact = t_with("properties.size.exact", size(all.bytes)).replacen(
+            "{}",
+            &number(usize::try_from(all.bytes).unwrap_or(usize::MAX)),
+            1,
+        );
+        match (all.is_done, all.is_part) {
+            (false, _) => t_with("properties.size.counting", size(all.bytes)),
+            (true, true) => t_with("properties.size.at_least", exact),
+            (true, false) => exact,
+        }
+    }
+
+    fn count(&self) -> String {
+        let shown = |count: u64| number(usize::try_from(count).unwrap_or(usize::MAX));
+        t_with("properties.contents.count", shown(self.contents.files)).replacen("{}", &shown(self.contents.folders), 1)
+    }
+
+    fn mark(&self, field: &Field, label: &'static str, cx: &mut Context<Self>) -> Option<impl IntoElement + use<>> {
+        let now = self.now(field)?;
+        let (this, field) = (cx.weak_entity(), field.clone());
+        let change = move |is_on: bool, _: &mut gpui::Window, cx: &mut gpui::App| {
+            let wanted = is_on.then(|| ON.to_owned());
+            // The window may be closing.
+            let _ = this.update(cx, |this, cx| this.change(field.clone(), wanted, cx));
+        };
+        let different =
+            (now == Value::Different).then(|| div().text_color(colors(cx).muted).child(t("properties.different")));
+        let switch = div().debug_selector(move || label.into()).child(switch(label, is_on(&now), change, cx));
+        Some(line(label, cx).child(switch).children(different))
+    }
+
+    /// Only when there is something to change inside.
+    fn inside_switch(&self, cx: &mut Context<Self>) -> Option<impl IntoElement + use<>> {
+        let has_folder = self.facts.as_ref().is_some_and(|facts| facts.folders > 0);
+        let is_mark = MARKS.iter().any(|(field, _)| self.changes.contains_key(field));
+        let this = cx.weak_entity();
+        let change = move |is_on: bool, _: &mut gpui::Window, cx: &mut gpui::App| {
+            let _ = this.update(cx, |this, cx| {
+                this.inside = is_on;
+                cx.notify();
+            });
+        };
+        (has_folder && is_mark).then(|| {
+            let label = "properties.inside";
+            line(label, cx).child(div().debug_selector(move || label.into()).child(switch(
+                label,
+                self.inside,
+                change,
+                cx,
+            )))
+        })
+    }
+}
+
+fn facts_of(about: &About, offset: i64) -> Vec<(&'static str, String)> {
+    let now = SystemTime::now();
+    let dates =
+        [("properties.made", about.made), ("properties.changed", about.changed), ("properties.opened", about.opened)];
+    let mut lines = Vec::new();
+    if !about.is_folder && about.link.is_none() {
+        lines.push(("properties.on_disk", size(about.on_disk)));
+    }
+    lines.extend(dates.into_iter().filter_map(|(label, date)| Some((label, when(date?, now, offset)))));
+    lines
+}

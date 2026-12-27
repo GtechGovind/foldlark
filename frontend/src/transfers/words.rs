@@ -102,6 +102,7 @@ pub fn task_title(task: &Task) -> String {
         Task::New { name, .. } => t_with("transfers.task.new", name),
         Task::Delete { items, forever: true, .. } => t_with("transfers.task.delete", some(items)),
         Task::Delete { items, forever: false, .. } => t_with("transfers.task.recycle", some(items)),
+        Task::Edit { items, .. } => t_with("transfers.task.edit", some(items)),
         // Files in the bin have names that mean nothing to people.
         Task::Restore(items) if items.len() == 1 => t("transfers.task.restore_one").into(),
         Task::Restore(items) => t_with("transfers.task.restore", items.len()),
@@ -116,7 +117,7 @@ pub fn task_icon(task: &Task) -> &'static str {
     match task {
         Task::Copy { .. } | Task::Again { moving: false, .. } => "copy",
         Task::Move { .. } | Task::Again { moving: true, .. } => "move",
-        Task::Rename { .. } => "edit",
+        Task::Rename { .. } | Task::Edit { .. } => "edit",
         Task::New { .. } => "plus",
         Task::Delete { .. } | Task::EmptyRecycleBin(_) => "trash",
         Task::Restore(_) | Task::Undo(_) => "undo",
@@ -207,7 +208,7 @@ pub fn failure(failure: &Failure) -> String {
     fill("transfers.failure", &[&name(path), &error(failure.code)])
 }
 
-const ERRORS: [&str; 29] = [
+const ERRORS: [&str; 33] = [
     "transfers.error.access_denied",
     "transfers.error.already_exists",
     "transfers.error.bad_name",
@@ -233,9 +234,13 @@ const ERRORS: [&str; 29] = [
     "transfers.error.no_recycle_bin",
     "transfers.error.not_found",
     "transfers.error.not_settled",
+    "transfers.error.not_kept",
+    "transfers.error.not_supported",
     "transfers.error.path_too_long",
+    "transfers.error.read_only",
     "transfers.error.read_only_drive",
     "transfers.error.reserved_name",
+    "transfers.error.several_names",
     "transfers.error.too_new",
 ];
 
@@ -258,6 +263,7 @@ pub fn entry_title(entry: &HistoryEntry) -> String {
         OperationKind::Rename => t_with("transfers.done.rename", what),
         OperationKind::New => t_with("transfers.done.new", what),
         OperationKind::Delete => t_with("transfers.done.delete", what),
+        OperationKind::Edit => t_with("transfers.done.edit", what),
         OperationKind::Restore => t_with("transfers.done.restore", what),
     }
 }
@@ -267,7 +273,7 @@ pub fn entry_icon(kind: OperationKind) -> &'static str {
     match kind {
         OperationKind::Copy => "copy",
         OperationKind::Move => "move",
-        OperationKind::Rename => "edit",
+        OperationKind::Rename | OperationKind::Edit => "edit",
         OperationKind::New => "plus",
         OperationKind::Delete => "trash",
         OperationKind::Restore => "undo",

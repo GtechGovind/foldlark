@@ -107,8 +107,12 @@ impl Kind {
 
 /// Such as "Picture" or "JSON file".
 pub fn type_of(item: &Item) -> String {
-    let ending = item.ending();
-    t(match Kind::of(item) {
+    type_name(item.kind == ItemKind::Folder, item.ending())
+}
+
+/// The same for a file that is not in a list.
+pub fn type_name(is_folder: bool, ending: &str) -> String {
+    t(match if is_folder { Kind::Folder } else { Kind::of_ending(ending) } {
         Kind::Folder => "files.type.folder",
         Kind::Document if ending.to_ascii_lowercase().starts_with("doc") => "files.type.word",
         Kind::Text => "files.type.text",

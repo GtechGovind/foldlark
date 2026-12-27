@@ -175,6 +175,21 @@ never runs as administrator.
 
 **Open in File Explorer** in the right-click menu shows the folder or item there.
 
+### Properties
+
+Alt+Enter, or **Properties** in the right-click menu, opens a window with everything about the selected items: kind,
+folder, size, what is inside, dates, and where a link leads. With many items it shows what they share, and "Different
+values" for the rest.
+
+- **Read-only**, **Hidden**, **Keep it smaller** (Windows' compression) and **Only for this account** (Windows'
+  encryption, not part of Windows Home) are switches. For a folder they can also go for everything inside.
+- **Details** has the title, artist, stars, tags and more of photos, music, videos and documents.
+- Nothing changes until you press **Save**. A saved change is one line in the undo history. **Cancel** or Esc leaves
+  everything as it was.
+- **Windows properties** opens the window of Windows, with the pages that other programs add to it.
+
+New details are written into a copy of the file, which takes the place of the file only when it is complete.
+
 ### Same name
 
 When a copied or moved item finds its name taken, a question shows both items side by side, with size and date, and
@@ -216,7 +231,8 @@ started them.
 
 ## Undo and the history
 
-Ctrl+Z takes back the last change to files: a copy, move, rename, new item, restore, or delete to the Recycle Bin.
+Ctrl+Z takes back the last change to files: a copy, move, rename, new item, restore, change in the properties window,
+or delete to the Recycle Bin.
 Ctrl+Y does it again. Undo still works after the app or the PC was restarted.
 
 "Undo history" (in Ctrl+K) lists the last 200 changes by day. Each line can be undone on its own.

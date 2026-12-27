@@ -19,6 +19,9 @@ pub fn retry(task: &Task, failures: &[Failure]) -> Option<Task> {
         Task::Move { .. } => pairs(true),
         Task::Again { moving, .. } => pairs(*moving),
         Task::Delete { forever, .. } => Some(Task::Delete { items: paths()?, forever: *forever, ask: false }),
+        Task::Edit { changes, inside, .. } => {
+            Some(Task::Edit { items: paths()?, changes: changes.clone(), inside: *inside })
+        }
         Task::Restore(_) => Some(Task::Restore(paths()?)),
         other => Some(other.clone()),
     }

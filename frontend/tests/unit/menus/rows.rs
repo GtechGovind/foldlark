@@ -65,7 +65,7 @@ fn each_kind_of_item_has_its_own_rows() {
     );
     assert_eq!(
         labels(&rows(&two, &folder, &folder_with(2), None)),
-        words("cut copy rename delete open preview copy_path open_terminal open_terminal_as_admin")
+        words("cut copy rename delete open preview copy_path open_terminal open_terminal_as_admin properties")
     );
     assert_eq!(
         labels(&rows(&[], &folder, &folder_with(0), None)),

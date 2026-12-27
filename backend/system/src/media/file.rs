@@ -1,6 +1,6 @@
 use super::MediaError;
 use std::{
-    fs::{File, OpenOptions},
+    fs::{File, Metadata, OpenOptions},
     io,
     os::windows::fs::{FileExt, MetadataExt, OpenOptionsExt},
     path::Path,
@@ -47,9 +47,14 @@ impl PreviewFile {
 pub(super) fn open_shared(path: &Path) -> Result<File, MediaError> {
     // The flag makes sure that opening alone does not download either.
     let file = OpenOptions::new().read(true).custom_flags(FILE_FLAG_OPEN_NO_RECALL.0).open(path)?;
-    let in_cloud = FILE_ATTRIBUTE_OFFLINE | FILE_ATTRIBUTE_RECALL_ON_OPEN | FILE_ATTRIBUTE_RECALL_ON_DATA_ACCESS;
-    if file.metadata()?.file_attributes() & in_cloud.0 != 0 {
+    if is_only_in_cloud(&file.metadata()?) {
         return Err(MediaError::CloudOnly);
     }
     Ok(file)
+}
+
+/// Reading its content would start a download.
+pub(crate) fn is_only_in_cloud(data: &Metadata) -> bool {
+    let in_cloud = FILE_ATTRIBUTE_OFFLINE | FILE_ATTRIBUTE_RECALL_ON_OPEN | FILE_ATTRIBUTE_RECALL_ON_DATA_ACCESS;
+    data.file_attributes() & in_cloud.0 != 0
 }

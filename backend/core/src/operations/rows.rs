@@ -23,6 +23,18 @@ pub fn step_name(step: &Step) -> &'static str {
         Step::Recycle { .. } => "recycle",
         Step::Restore { .. } => "restore",
         Step::Delete { .. } => "delete",
+        Step::Edit { .. } => "edit",
+    }
+}
+
+/// What the column target holds. An edit has no second path, so its changes are there, as JSON.
+pub fn target_bytes(step: &Step) -> rusqlite::Result<Option<Vec<u8>>> {
+    match step {
+        Step::Edit { edits, .. } => {
+            let bytes = serde_json::to_vec(edits);
+            bytes.map(Some).map_err(|error| rusqlite::Error::ToSqlConversionFailure(error.into()))
+        }
+        step => Ok(step.target().map(to_bytes)),
     }
 }
 
@@ -40,6 +52,11 @@ pub fn read_step(row: &Row, first: usize) -> rusqlite::Result<Step> {
         "recycle" => Step::Recycle { path: source()? },
         "restore" => Step::Restore { bin: source()?, to: target()? },
         "delete" => Step::Delete { path: source()? },
+        "edit" => {
+            let bytes: Vec<u8> = row.get(first + 2)?;
+            let edits = serde_json::from_slice(&bytes).map_err(|_| rusqlite::Error::InvalidQuery)?;
+            Step::Edit { path: source()?, edits }
+        }
         _ => return Err(rusqlite::Error::InvalidQuery),
     })
 }

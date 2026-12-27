@@ -5,6 +5,7 @@
 
 mod cache;
 mod com;
+mod details;
 mod error;
 mod facts;
 mod file;
@@ -20,9 +21,12 @@ mod thumbnails;
 
 pub use cache::ThumbnailCache;
 pub(crate) use com::use_com;
+pub(crate) use details::write_details;
+pub use details::{Detail, read_details};
 pub use error::MediaError;
 pub use facts::{PictureFacts, picture_facts};
 pub use file::PreviewFile;
+pub(crate) use file::is_only_in_cloud;
 pub(crate) use icons::prepare_icons;
 pub use icons::{IconOf, load_icon};
 pub(crate) use picture::from_shell_bitmap;

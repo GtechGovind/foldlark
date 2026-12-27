@@ -18,7 +18,9 @@ use crate::{
     app::{self, Backend, Command, FileWork},
     menus,
     preview::{self, is_shown_as_picture},
-    settings, transfers,
+    settings,
+    tools::properties,
+    transfers,
     ui::text::t,
 };
 
@@ -45,6 +47,7 @@ impl MainWindow {
             Command::Open(items) => self.open_items(items, false, window, cx),
             Command::OpenWith(item) => self.choose_app(item, window, cx),
             Command::Preview(item) => self.show_preview(item, window, cx),
+            Command::ShowProperties(items) => self.show_properties(items, window, cx),
             Command::CopyPath(item) => menus::copy_paths(&[item], cx),
             Command::OpenTerminal { folder, as_admin } => self.open_terminal(folder, as_admin, window, cx),
             Command::StartApp(id) => {
@@ -156,8 +159,11 @@ impl MainWindow {
             (Cut | Copy, _) => self.put_on_clipboard(id == Cut, window, cx),
             (CopyPath, _) => menus::copy_paths(&items(self, cx), cx),
             (ShowProperties, Some(folder)) => {
-                let item = items(self, cx).into_iter().next().unwrap_or(folder);
-                menus::show_properties(item, self.run.clone(), window, cx);
+                let mut chosen = items(self, cx);
+                if chosen.is_empty() {
+                    chosen.push(folder);
+                }
+                self.show_properties(chosen, window, cx);
             }
             (Paste, Some(to)) => self.paste(to, window, cx),
             (Delete | DeleteForever, _) => {
@@ -174,6 +180,10 @@ impl MainWindow {
             _ => return false,
         }
         true
+    }
+
+    fn show_properties(&mut self, items: Vec<ItemPath>, window: &mut Window, cx: &mut Context<Self>) {
+        properties::show(items, self.run.clone(), window, cx);
     }
 
     pub(super) fn send_across(&mut self, moving: bool, window: &mut Window, cx: &mut Context<Self>) {

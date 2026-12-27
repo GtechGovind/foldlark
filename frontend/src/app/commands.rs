@@ -2,7 +2,7 @@
 
 use std::rc::Rc;
 
-use backend_core::{actions::ActionId, items::ItemPath, navigation::Place};
+use backend_core::{actions::ActionId, items::ItemPath, navigation::Place, operations::edits::Field};
 use gpui::{App, Pixels, Point, Window};
 
 /// Asks the window to run a command. Every screen gets one when it is made.
@@ -24,6 +24,8 @@ pub enum Command {
     OpenWith(ItemPath),
     /// The large preview of this item, which need not be in the open folder.
     Preview(ItemPath),
+    /// Everything about these items, with what can be changed.
+    ShowProperties(Vec<ItemPath>),
     /// Its path as text on the clipboard.
     CopyPath(ItemPath),
     /// A terminal in this folder.
@@ -77,6 +79,12 @@ pub enum FileWork {
     Delete {
         items: Vec<ItemPath>,
         forever: bool,
+    },
+    /// Gives all items the same new values, on everything in folders too when `inside`.
+    Edit {
+        items: Vec<ItemPath>,
+        changes: Vec<(Field, Option<String>)>,
+        inside: bool,
     },
     /// Items of the Recycle Bin, by their file inside the bin.
     Restore(Vec<ItemPath>),

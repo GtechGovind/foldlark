@@ -22,6 +22,7 @@ The first version.
   be taken back on its own. Nothing is replaced without asking, and a replaced file goes to the Recycle Bin.
 - **Recycle Bin** with restore, delete for good and empty.
 - **Preview with Space** for pictures and for text of any size, and a details panel beside the files.
+- **Properties** of one or many files, with title, artist, stars and other details to change and undo.
 - **Home** shows the files, folders and apps you may need next, and says why. Anything can be hidden from it for
   good.
 - **Pins and drives in the sidebar,** with free space.

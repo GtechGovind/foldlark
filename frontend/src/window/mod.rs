@@ -45,6 +45,7 @@ use gpui::{
     Subscription, Window, canvas, div, prelude::*, px,
 };
 
+pub use details_panel::when;
 pub use opening::{open, open_from_outside, select_from_outside, settings_changed, start_place, tell};
 pub use words::settings_problem;
 

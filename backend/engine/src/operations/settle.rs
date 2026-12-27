@@ -60,13 +60,19 @@ impl Operations {
             if !paths(&cut.step).all(look::drive_is_there) {
                 continue;
             }
+            let edited = if let Step::Edit { path, edits } = &cut.step {
+                system::clean_up_edits(path);
+                system::has_edits(path, edits)
+            } else {
+                false
+            };
             let Ok(facts) = look::facts(&cut.step) else {
                 unfinished += 1;
                 continue;
             };
             // Without this, a file with the old name would look as if this step had made it.
             let had_nothing = cut.step.source().is_some_and(|source| never_made.contains(source));
-            if !had_nothing && was_done(&cut.step, &facts) {
+            if edited || !had_nothing && was_done(&cut.step, &facts) {
                 self.settle_done(cut)?;
             } else {
                 self.store(|store| journal::mark_not_done(store, &[cut.id]))?;

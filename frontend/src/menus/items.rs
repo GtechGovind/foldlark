@@ -64,7 +64,7 @@ fn empty_space(folder: &ItemPath, now: &Situation, shown: Shown) -> Menu {
             Row::action(ActionId::Refresh, "refresh", "menus.refresh", now),
         ],
         terminals(folder, ActionId::OpenTerminal.action().shortcut),
-        vec![copy_folder_path(folder), show_in_explorer(folder), properties(folder)],
+        vec![copy_folder_path(folder), show_in_explorer(folder), properties(std::slice::from_ref(folder))],
     ])
 }
 
@@ -192,8 +192,12 @@ fn is_folder(items: &[ItemPath], kind: Option<&Kind>) -> bool {
 }
 
 fn about(items: &[ItemPath]) -> Vec<Row> {
-    let [item] = items else { return Vec::new() };
-    vec![show_in_explorer(item), properties(item)]
+    let mut rows = Vec::new();
+    if let [item] = items {
+        rows.push(show_in_explorer(item));
+    }
+    rows.push(properties(items));
+    rows
 }
 
 fn show_in_explorer(place: &ItemPath) -> Row {
@@ -205,9 +209,9 @@ fn copy_folder_path(folder: &ItemPath) -> Row {
     Row::run("link", "menus.copy_path", move |_, cx| copy_paths(std::slice::from_ref(&folder), cx))
 }
 
-pub fn properties(item: &ItemPath) -> Row {
+pub fn properties(items: &[ItemPath]) -> Row {
     Row {
         shortcut: ActionId::ShowProperties.action().shortcut,
-        ..Row::new("info", "menus.properties", Choice::Verb(item.clone(), Verb::Properties))
+        ..Row::ask("info", "menus.properties", Command::ShowProperties(items.to_vec()))
     }
 }

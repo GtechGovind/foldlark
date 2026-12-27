@@ -1,6 +1,7 @@
 //! Runs real steps in a temp folder, with a plain folder as the "bin".
 
 use super::{
+    edits::{Edit, Field},
     journal::*,
     undo::{Facts, UndoProblem, check, was_done},
     *,
@@ -50,6 +51,10 @@ impl Desk {
                 return Some(place);
             }
             Step::Delete { path } => fs::remove_file(path).unwrap(),
+            Step::Edit { path, edits } => {
+                let changed = |edit: &Edit| assert_ne!(edit.before, edit.after, "{}", path.display());
+                edits.iter().for_each(changed);
+            }
         }
         None
     }
@@ -293,4 +298,37 @@ fn helper_stops_between_the_writes() {
     desk.carry_out(&steps[3], 3);
     fs::write(folder.join("ready"), "").unwrap();
     std::thread::sleep(Duration::from_secs(60));
+}
+
+#[test]
+fn changed_values_go_back_and_forth() {
+    let desk = Desk::new();
+    let path = desk.path("song.mp3");
+    fs::write(&path, "x").unwrap();
+    let edit = |field, before: Option<&str>, after: Option<&str>| Edit {
+        field,
+        before: before.map(str::to_owned),
+        after: after.map(str::to_owned),
+    };
+    let title = Field::Detail("System.Title".into());
+    let edits = vec![edit(title.clone(), Some("Old \"ü\""), Some("new")), edit(Field::Hidden, None, Some("1"))];
+    let operation = desk.run(OperationKind::Edit, &[Step::Edit { path: path.clone(), edits: edits.clone() }]);
+    let back = vec![edit(Field::Hidden, Some("1"), None), edit(title, Some("new"), Some("Old \"ü\""))];
+    let undo = undo_plan(&desk.store, operation).unwrap();
+    assert_eq!(undo.steps[0].step, Step::Edit { path: path.clone(), edits: back });
+    assert_eq!(desk.reverse(operation, Direction::Undo), 1);
+    let redo = redo_plan(&desk.store, operation).unwrap();
+    assert_eq!(redo.steps[0].step, Step::Edit { path, edits });
+    assert_eq!(history(&desk.store, 1).unwrap()[0].kind, OperationKind::Edit);
+}
+
+#[test]
+fn values_are_the_same_when_they_mean_the_same() {
+    let tags = Field::Detail("System.Keywords".into());
+    assert!(tags.is_same(Some("a; b"), Some(" a;b ;")));
+    assert!(tags.is_same(None, Some(" ")));
+    assert!(!tags.is_same(Some("a"), Some("A")));
+    assert!(Field::ShortcutTarget.is_same(Some("C:\\A.exe"), Some("c:\\a.exe")));
+    assert!(!Field::ShortcutArguments.is_same(Some("a"), Some("A")));
+    assert!(Field::Hidden.is_same(Some("1"), Some("yes")) && !Field::Hidden.is_same(None, Some("")));
 }

@@ -1,3 +1,5 @@
 # backend/system/src/security
 
-Permissions, signatures, download mark, passwords store.
+Who may use a file, where it came from, and whether it can be trusted.
+
+- `origin.rs`: the mark of a download. It shows the address and can be taken away.
