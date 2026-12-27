@@ -1,0 +1,299 @@
+# Architecture
+
+Foldlark is a file manager for Windows, written in Rust. The window is drawn with [GPUI](https://www.gpui.rs).
+This page explains the parts of the program, which part may use which, and how the main jobs work. It describes the
+code as it is. Where something is planned but not built, it says so.
+
+## The parts
+
+| Folder | Package | What it does |
+|---|---|---|
+| `frontend` | `frontend` | Draws the window and listens to the user. It never touches a disk, the network or Windows. |
+| `backend/engine` | `backend-engine` | The one door to everything behind the window. It takes a request, uses the parts below, and sends events back. |
+| `backend/core` | `backend-core` | Rules only: sorting, selection, search words, undo rules, settings, the database, logs. No Windows calls, no drawing. |
+| `backend/system` | `backend-system` | Everything that calls Windows: folders, file operations, the shell, drives, pictures, the clipboard. |
+| `backend/index` | `backend-index` | The list of all file names in memory, for search on every drive. |
+| `plugins/api` | `plugin-api` | The messages between the app and a plugin, and starting and ending plugin programs. |
+| `plugins/<name>` | `plugin-<name>` | One extra service each, as a separate program. |
+| `tests` | `app-tests` | Tests of the whole workspace, such as the dependency rules below. |
+| `tools` | | Helpers for developers. They are never shipped. |
+| `installer` | | The installer, the uninstaller and the release package. |
+| `assets` | | Icons and all text the user reads. |
+
+The split has one purpose. Code that decides (`core`) can be tested in seconds without Windows. Code that waits for a
+disk or for Windows (`system`, `index`) is out of reach of the frontend, so slow work cannot be called from the thread
+that draws by mistake.
+
+## Who may use whom
+
+```mermaid
+flowchart TD
+    frontend --> engine[backend/engine]
+    frontend -. plain types .-> core[backend/core]
+    engine --> core
+    engine --> system[backend/system]
+    engine --> index[backend/index]
+    engine --> api[plugins/api]
+    system --> core
+    index --> core
+    index --> system
+    api --> core
+    api --> system
+    plugin[each plugin] --> api
+    plugin --> core
+    plugin --> system
+    plugin --> index
+```
+
+| Part | May use | Must never use |
+|---|---|---|
+| `frontend` | `backend-engine`, `backend-core` | `backend-system`, `backend-index`, any plugin, direct disk, network or Windows calls |
+| `backend-engine` | `backend-core`, `backend-system`, `backend-index`, `plugin-api` | `frontend`, any plugin program |
+| `backend-core` | none of our packages | the `windows` crates, GPUI |
+| `backend-system` | `backend-core` | everything else of ours |
+| `backend-index` | `backend-core`, `backend-system` | everything else of ours |
+| `plugin-api` | `backend-core`, `backend-system` | everything else of ours |
+| each plugin | `plugin-api`, `backend-core`, `backend-system`, `backend-index` | `frontend`, `backend-engine`, another plugin |
+| `tests`, `tools` | anything | |
+
+`tests/structure.rs` reads every `Cargo.toml` under `frontend`, `backend` and `plugins` and fails when a package
+depends on one it may not use. It also fails when `backend-core` depends on a crate whose name starts with `windows`
+or `gpui`. Dependencies that are only for tests (`dev-dependencies`) are free. When the table and the test disagree,
+the test is right, and this page must be corrected.
+
+The test checks package dependencies. It cannot see that the frontend avoids `std::fs`. That rule is kept by review.
+
+The frontend uses `backend-core` only for plain types and pure rules, such as `ItemPath`, `Place`, `ActionId` and
+`Settings`. All work goes through `backend-engine`.
+
+## From a click to an event
+
+The window's thread does not wait for a disk, the network or a plugin. A method of the engine that needs one of them
+returns at once, and the result arrives later. The few direct answers are short calls that Windows only allows on the
+calling thread or answers from memory: the clipboard (copy, cut, "is there something to paste") and the start of a
+drag out of the window.
+
+```mermaid
+sequenceDiagram
+    participant U as User
+    participant V as View (frontend)
+    participant W as MainWindow (frontend)
+    participant E as Engine
+    participant T as Worker thread
+    participant S as backend/system
+    U->>V: double-click a folder
+    V->>W: Command::Go(place)
+    W->>V: show the new place
+    V->>E: files.open(place, look)
+    E-->>V: Running<FolderEvent>, at once
+    E->>T: start a thread
+    T->>S: list_folder, watch
+    S-->>T: items in batches
+    T-->>V: FolderEvent::Rows
+    V->>V: keep the rows, cx.notify()
+    Note over V: the next frame draws them
+    S-->>T: the folder changed
+    T-->>V: FolderEvent::Rows
+```
+
+The same steps in words:
+
+1. **A key or a click becomes an action.** `backend/core/src/actions/list.rs` is the one list of everything the app
+   can do: its name, its shortcut and what it needs, such as a selection. Menus, buttons, keys and the Ctrl+K box all
+   read this list. `frontend/src/app/keys.rs` turns a key press into an `ActionId`.
+2. **A screen asks the window.** Screens never call each other. Each one gets a `Run` function and sends a `Command`
+   (`frontend/src/app/commands.rs`), for example `Command::Action(id)` or `Command::Go(place)`.
+   `frontend/src/window/actions.rs` carries it out. An action that cannot run now is not started, and the window says
+   why.
+3. **The window asks the engine.** `Engine` (`backend/engine/src/lib.rs`) has one field for each area: `files`,
+   `operations`, `search`, `media`, `home`, `drives`, `shell` and `settings`. A method starts a worker thread and
+   returns a `Running<T>` (`backend/engine/src/running.rs`).
+4. **The worker sends events.** A `Running<T>` is the receiving end of a channel with room for 64 events. When the
+   window is slower than the worker, the worker pauses. It never fills memory.
+5. **The view takes the events.** It awaits `running.next()` in a GPUI task, stores what arrived and calls
+   `cx.notify()`. Drawing only puts stored data on the screen.
+6. **Dropping cancels.** When the view drops its `Running`, the worker is told to stop. Leaving a folder therefore
+   ends the reading of that folder with no extra code.
+
+Results arrive in batches. A folder with 100,000 items shows its first rows while the rest is still being read. Items,
+order and filter always arrive together in one event, so a row can never point into an older list.
+
+## Plugins
+
+A plugin is a separate program, named `foldlark-<name>.exe`, beside the app's own program file. The app holds one
+`Plugin` value for each and talks to it through `plugins/api`.
+
+Why separate programs:
+
+- **A crash stays outside.** A plugin that crashes, hangs or sends nonsense is ended. The app goes on and reports
+  that the service is not available.
+- **Risky input stays outside.** Parsers for archives, documents and network data handle untrusted bytes. In their
+  own process they can be given fewer rights than the app.
+- **Nobody pays for what they do not use.** A plugin starts with the first question and closes itself after one
+  minute without one.
+- **Other licences and other needs stay separate.** A service that needs administrator rights or a driver does not
+  force them on the app.
+
+How they talk:
+
+- The plugin's standard input and output carry the messages. Only the app holds these two handles, so no other
+  program can ask a plugin anything, and no code is needed to check who is asking.
+- A message is four bytes of length and then JSON, at most 16 MB. The first message from the plugin carries a
+  protocol version. A plugin with another version is refused.
+- Each question has a time limit for silence. A plugin that is silent for too long, crashes or sends an invalid
+  message is ended and started again with the next question. After three new starts in a row that also failed, it
+  stays off until the app starts again.
+- The plugin runs in a Windows job object that is closed with the app. When the app ends or crashes, Windows ends
+  its plugins.
+
+`plugins/api` is complete and tested. In this version the other plugin folders hold only a description of their job,
+and `backend-engine` does not call a plugin yet. [plugins.md](plugins.md) explains how to write one.
+
+## The index
+
+Search by name works on every drive at once because the app keeps a list of all file names in memory
+(`backend/index`).
+
+- **What it holds.** For each file and folder: its name, size, date of the last change and its parent folder. It does
+  not hold or read file contents.
+- **How it is stored.** All names lie in one block of bytes, in lower case, with one bit per byte that remembers the
+  capitals. Size, date and parent are plain lists side by side. A search is one fast pass over the block.
+- **How it is built.** Each drive has its own thread. It loads the saved copy from the last run, then reads the drive
+  folder by folder. Reading uses normal folder listing, so it needs no administrator rights. These threads run in
+  the background mode of Windows, so other work goes first.
+- **How it stays current.** Windows reports changes below the drive's root. A report only says where to look. The
+  app then reads that file or folder again, so mixed or lost reports cannot leave the index wrong. When too much
+  changed at once, the drive is read again.
+- **What is saved.** One file per drive in `%LOCALAPPDATA%\Foldlark\index`, with a version and a checksum. A file that
+  does not fit is ignored, and the drive is read again. It is written after the first scan, every six hours while
+  there are changes, and when the app ends.
+- **Which drives.** Fixed and removable drives that are ready. Network drives are not indexed. The user can leave out
+  single drives.
+- **Nothing polls.** Every thread sleeps until Windows or the engine wakes it.
+
+The engine starts the index a few seconds after the first frame, or at once when the user searches. Results of a
+search during the first scan grow as names arrive.
+
+The index is a setting. Turned off, it leaves no thread, no names in memory and no watch on a drive. Search then reads
+the open folder and the folders below it from the disk. The rules of a search are in `backend/core/src/search`: a name
+matches when it contains every typed word, in any order, and capitals do not matter.
+
+Limits: the first scan of a large drive takes time, and names that it has not reached are not found yet. A search
+returns the best 200 results.
+
+## Safety of file operations
+
+Only `backend/engine/src/operations` changes files. It joins three parts:
+
+- `backend/core/src/operations` decides. It describes work as a list of `Step`s (copy, move, rename, new, recycle,
+  restore, delete) and touches no file.
+- `backend/system/src/operations` carries out steps with the copy engine of Windows (`IFileOperation`). Windows never
+  shows a question of its own. Every conflict is decided before a step is handed over.
+- The undo journal in the database (`%LOCALAPPDATA%\Foldlark\app.db`) records every step.
+
+The order is always the same:
+
+1. Save the planned steps in the journal. If that fails, nothing is done.
+2. Do one step, then mark it as done, or forget it when it failed.
+3. To undo, build the opposite steps, check each one against the disk, and go on as in 1 and 2.
+4. At the next start, look at every step that was saved but never marked, and decide from the disk whether it
+   happened. When in doubt the answer is no, so undo never removes a file that may not be ours.
+
+Rules that follow from this:
+
+- **Nothing is replaced without an answer.** Two items with the same name become a question, while the other items
+  go on. The setting "Same name" can give a fixed answer instead.
+- **A replaced file can come back.** Where the target has a Recycle Bin, replacing is three steps: bring the new file
+  in under a free name, move the old file to the Recycle Bin, rename the new one. Cut off in between, both files are
+  there. Where there is no Recycle Bin, such as on most USB and network drives, the question says that the old file
+  is lost.
+- **Deletes that cannot come back ask first.** This covers Shift+Delete and places without a Recycle Bin. Deleting a
+  whole drive, a folder Windows needs, a program folder, a main folder of the user, or more than 1,000 items asks a
+  second time and names the reason.
+- **Undo does not destroy newer work.** The journal stores how each new item looked (kind, size, date). If the item
+  was changed since, or its old folder is gone, or the name is taken, undo asks first.
+- **A folder never goes into itself.**
+- **Cloud files are not downloaded by accident.** Comparing and looking at items skips files that are only online.
+- **One operation runs at a time,** in the order the user started them. An operation goes on when its window closes,
+  and another window takes over its questions.
+
+What survives: the database uses SQLite's write-ahead log, so a killed app loses nothing that was saved. Journal steps
+are written with a full sync before the file change, so they also survive a power cut.
+
+What cannot be undone: deleting for good, replacing where there is no Recycle Bin, and emptying the Recycle Bin. The
+app asks before each of them. The undo history has no size limit and is not trimmed in this version.
+
+## Settings and data
+
+- Settings are one JSON file, `%LOCALAPPDATA%\Foldlark\settings.json`. A missing field means its default. Fields the
+  app does not know are kept, so an older version does not lose what a newer one saved. Saving writes a new file and
+  renames it over the old one. The app follows edits made by hand while a window is open. A file with a mistake is
+  not used, and a broken one is kept as `settings.json.broken-1`.
+- The database is one SQLite file, `app.db`. Table changes are numbered in `backend/core/src/store/upgrades.rs` and
+  applied in one transaction. A damaged file is renamed to `app.db.damaged-1` and a new one is made.
+- Logs are one line of JSON per event. A line can hold only numbers and text that is written in the source code, so a
+  file name or a search word cannot be logged by mistake. The list of events is `backend/core/src/logs/events.rs`.
+
+[privacy.md](privacy.md) lists everything that is stored.
+
+## Running without a window
+
+By default the app stays in memory after its last window closes, so the next window opens at once. This is a normal
+program of the signed-in user. It is not a Windows service and has no extra rights.
+
+- **One copy.** The first copy owns a named pipe that only the same user can open. A later start sends what it was
+  asked to do (open a folder, select a file, or only be ready) through the pipe and ends. The running copy opens the
+  window.
+- **Going to rest.** Five seconds after the last window closes, the app releases the graphics resources and the frame
+  clock of GPUI stops. It stops watching the settings file and gives its memory back to Windows three times: after
+  1 second, 1 minute and 5 minutes. After that no timer runs.
+- **What still runs.** A copy, move or delete that is not finished goes on. The index keeps following changes on
+  the drives, because Windows wakes its threads only when something changes.
+- **Updates.** When a newer program file is started and the old copy has no window and no work, the old copy saves
+  its data and ends, and the new one takes its place.
+- **Start with Windows** is off by default. Turned on, it adds one value under the user's `Run` key that starts the
+  app with `--background`.
+- **Ending it.** Settings, page "Windows", "Quit completely". With "Keep ready in the background" turned off, the app
+  ends with its last window.
+
+Command line of `Foldlark.exe`:
+
+| Argument | Effect |
+|---|---|
+| none | Opens a window |
+| a path | Opens that folder |
+| `/select,<path>` | Opens the folder of the item and selects it |
+| `/e`, `/n`, `/root`, `/separate` | Accepted and ignored, for programs that call it like `explorer.exe` |
+| `--background` | Starts without a window |
+| `--give-back` | Lets folders open in File Explorer again, then ends |
+
+## In place of File Explorer
+
+This is off until the user turns it on. Then the app copies its program to `%LOCALAPPDATA%\Programs\Foldlark` and
+registers that copy for the signed-in user, under `HKCU\Software\Classes`, for the verbs `open` and `explore` of
+`Directory` and `Drive`, and for Win+E. No administrator rights are needed.
+
+- The values that were there before are copied to `HKCU\Software\Foldlark\Before` and put back exactly when the user
+  switches back.
+- The Control Panel, phones, libraries, zip files and network places are not `Directory` or `Drive` in the registry,
+  so they still open in File Explorer. A place that Foldlark cannot show is passed on to File Explorer.
+- File Explorer itself is never changed or removed. The desktop and the taskbar stay with Windows.
+- There are three ways back: the switch in Settings, `Foldlark.exe --give-back`, and the script
+  `Give folders back to File Explorer.cmd` beside the program, which works without the app. See
+  [installer/README.md](../installer/README.md).
+
+## Where things go
+
+1. Is it drawn or clicked? `frontend`, in the folder for that part of the screen.
+2. Is it a decision that needs no Windows call, such as sorting, ranking or an undo rule? `backend/core`.
+3. Does it call Windows? `backend/system`.
+4. Is it about finding names fast? `backend/index`.
+5. Does it join two of these? `backend/engine`.
+6. Is it an extra service that is risky, slow, optional or needs more rights? A plugin.
+
+Text for the user is in `assets/languages`. The backend returns short fixed codes, such as `access_denied`, and the
+frontend turns them into sentences.
+
+Tests are not placed between the code. Each package has a `tests` folder. `tests/unit` has the same folders as `src`,
+and each source file names its test file in its last lines, so tests can still reach private items.
+`tests/structure.rs` fails when a test is placed in `src`.
