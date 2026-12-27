@@ -2,7 +2,9 @@ use super::{MediaError, file::open_shared, use_com};
 use std::{fs::File, os::windows::io::AsRawHandle, path::Path};
 use windows::{
     Win32::{
-        Foundation::{E_ACCESSDENIED, E_OUTOFMEMORY, WINCODEC_ERR_COMPONENTNOTFOUND},
+        Foundation::{
+            E_ACCESSDENIED, E_OUTOFMEMORY, WINCODEC_ERR_COMPONENTINITIALIZEFAILURE, WINCODEC_ERR_COMPONENTNOTFOUND,
+        },
         Graphics::{
             Gdi::{HBITMAP, HPALETTE},
             Imaging::*,
@@ -88,7 +90,10 @@ fn decode(file: &File, longest: u32, stopped: &dyn Fn() -> bool) -> Result<Pixel
 /// What Windows says about a file while reading it. Anything unexpected means the file is broken.
 fn picture_error(error: windows::core::Error) -> MediaError {
     match error.code() {
-        WINCODEC_ERR_COMPONENTNOTFOUND | VIDEO_CODEC_NOT_FOUND => MediaError::NoCodec,
+        // Windows Server names codecs that it does not have, and they fail to start.
+        WINCODEC_ERR_COMPONENTNOTFOUND | WINCODEC_ERR_COMPONENTINITIALIZEFAILURE | VIDEO_CODEC_NOT_FOUND => {
+            MediaError::NoCodec
+        }
         E_ACCESSDENIED => MediaError::AccessDenied,
         E_OUTOFMEMORY => MediaError::TooLarge,
         _ => MediaError::Damaged,
