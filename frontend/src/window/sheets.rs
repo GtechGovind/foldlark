@@ -178,12 +178,12 @@ impl MainWindow {
             if (1..=hidden).contains(&at) {
                 if at == 1 {
                     parts.push(icon("chevron-right", px(16.)).text_color(colors.muted).into_any_element());
-                    parts.push(self.hidden_button(line[1..=hidden].to_vec(), cx).into_any_element());
+                    parts.push(self.hidden_button(line[1..=hidden].to_vec(), cx));
                 }
                 continue;
             }
             if at > 0 {
-                parts.push(self.beside_button(at, &name, folder.clone(), cx).into_any_element());
+                parts.push(self.beside_button(at, &name, folder.clone(), cx));
             }
             let place = Place::Folder(folder.clone());
             let held = place.clone();

@@ -153,6 +153,8 @@ pub struct MainWindow {
     tab_strip: ScrollHandle,
     /// How wide the active tab was drawn. It changes with its name.
     tab_width: Rc<Cell<Pixels>>,
+    /// How wide the strip was, and how much of it was out of sight.
+    tab_room: Rc<Cell<(Pixels, Pixels)>>,
     address: AddressBar,
     sidebar: Sidebar,
     /// The sheets behind the open one, slid apart.
@@ -216,6 +218,7 @@ impl MainWindow {
             going: None,
             tab_strip: ScrollHandle::new(),
             tab_width: Rc::default(),
+            tab_room: Rc::default(),
             address: AddressBar::new(window, cx),
             sidebar: Sidebar::new(window, cx),
             fan: Fan::default(),
@@ -397,7 +400,6 @@ impl Render for MainWindow {
             .child(self.sharing.clone())
             .child(self.preview.clone())
             .child(self.palette.clone())
-            .children(self.address.places.as_ref().and_then(|places| places.element()))
             .children(self.begun_keys(cx))
             .child(menus::layer(window, cx))
             .children(has_times.then(|| self.frame_times.draw(started, cx)))

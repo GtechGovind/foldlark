@@ -138,6 +138,16 @@ pub fn open_below(mut menu: Menu, button: Bounds<Pixels>, run: Run, window: &mut
     open(menu, position, run, window, cx);
 }
 
+/// Opens the menu with its corner here, below what opened it. What has no room below is scrolled to.
+pub fn open_under(menu: Menu, position: Point<Pixels>, run: Run, window: &mut Window, cx: &mut App) {
+    layer::with(window, cx, |layer, window, cx| {
+        layer.open(menu, position, run, window, cx);
+        if let Some(open) = &mut layer.open {
+            open.corner.y = position.y;
+        }
+    });
+}
+
 /// Opens any other menu with its corner at `position`.
 pub fn open(menu: Menu, position: Point<Pixels>, run: Run, window: &mut Window, cx: &mut App) {
     layer::with(window, cx, |layer, window, cx| layer.open(menu, position, run, window, cx));

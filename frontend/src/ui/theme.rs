@@ -197,7 +197,8 @@ pub fn apply(settings: &Settings, cx: &mut App) {
         row: touch::target(f32::from(settings.row_height.clamp(28, 60)).max(text * ROW)),
         letters,
         corners: f32::from(settings.corners.min(28)),
-        sidebar: f32::from(settings.sidebar_width.clamp(180, 360)),
+        // Its words need as much more room.
+        sidebar: (f32::from(settings.sidebar_width.clamp(180, 360)) * letters).min(360.),
         shadow: f32::from(settings.shadow.min(100)) / 100.,
         has_edges: contrast.is_some(),
     });

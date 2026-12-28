@@ -4,12 +4,7 @@ use std::time::Duration;
 
 use gpui::{Bounds, Context, Pixels, Point, Task, Window, point, px, size};
 
-use crate::files::{
-    FolderView,
-    input::mouse::Press,
-    lines::Line,
-    sizes::{NAMES_GAP, NAMES_WIDTH},
-};
+use crate::files::{FolderView, input::mouse::Press, lines::Line, sizes::NAMES_GAP};
 
 /// How often the list scrolls while a box is held outside it.
 const SCROLL_EVERY: Duration = Duration::from_millis(16);
@@ -75,7 +70,7 @@ impl FolderView {
 
     /// The names that the box touches, in every column under it.
     fn box_names(&mut self, from: Point<Pixels>, to: Point<Pixels>, cx: &mut Context<Self>) {
-        let (step, height, down) = (NAMES_WIDTH + NAMES_GAP, self.line_height(), self.lines_down());
+        let (step, height, down) = (self.names_width() + NAMES_GAP, self.line_height(), self.lines_down());
         let at = |place: Pixels, size: f32| (f32::from(place).max(0.) / size) as usize;
         let columns = at(from.x + px(NAMES_GAP), step)..=at(to.x, step).min(self.line_count() / down);
         let lines = at(from.y, height)..=at(to.y, height).min(down - 1);

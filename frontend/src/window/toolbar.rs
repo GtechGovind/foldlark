@@ -15,7 +15,7 @@ use crate::{
     ui::{
         controls::{component_icon, icon_button, text_button},
         text::t,
-        theme::colors,
+        theme::{colors, letters},
         touch,
     },
 };
@@ -35,7 +35,9 @@ impl MainWindow {
         if touch::is_on() {
             all.retain(|tool| !matches!(tool, Tool::Action(id) if touch_bar::EDIT.contains(id)));
         }
-        let (shown, rest) = divide(all, width);
+        // Larger letters need more room for the name and for New.
+        let words = NAME + NEW;
+        let (shown, rest) = divide(all, width + words - f32::from(letters(words, cx)));
         let more = (!rest.is_empty()).then(|| self.more_button(rest, cx));
         // In front of New, or at the end when there is no New.
         let at = shown.iter().position(|tool| *tool == Tool::New).unwrap_or(shown.len());

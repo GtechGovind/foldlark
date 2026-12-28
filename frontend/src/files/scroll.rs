@@ -5,12 +5,7 @@
 
 use gpui::{Pixels, Point, ScrollStrategy, point, px};
 
-use super::{
-    FolderView,
-    sizes::{NAMES_GAP, NAMES_WIDTH},
-};
-
-const COLUMN: f32 = NAMES_WIDTH + NAMES_GAP;
+use super::{FolderView, sizes::NAMES_GAP};
 
 impl FolderView {
     pub(super) fn scrolled(&self) -> f32 {
@@ -27,7 +22,7 @@ impl FolderView {
     /// The top left corner of a line, from the start of the content.
     pub(super) fn corner(&self, line: usize) -> Point<Pixels> {
         let (column, down) = (line / self.lines_down(), line % self.lines_down());
-        point(px(column as f32 * COLUMN), px(down as f32 * self.line_height()))
+        point(px(column as f32 * (self.names_width() + NAMES_GAP)), px(down as f32 * self.line_height()))
     }
 
     /// How far to scroll until this line comes first.
@@ -39,7 +34,7 @@ impl FolderView {
     /// The first line on screen when the list is scrolled this far.
     pub(super) fn first_line(&self, scrolled: f32) -> usize {
         if self.is_sideways() {
-            (scrolled / COLUMN) as usize * self.lines_down()
+            (scrolled / (self.names_width() + NAMES_GAP)) as usize * self.lines_down()
         } else {
             (scrolled / self.line_height()) as usize
         }
@@ -51,16 +46,17 @@ impl FolderView {
         if !self.is_sideways() {
             return Some(down);
         }
-        let x = f32::from(at.x);
+        let (x, width) = (f32::from(at.x), self.names_width());
+        let step = width + NAMES_GAP;
         // The room between two columns belongs to neither, and below the last line is nothing.
-        (x % COLUMN < NAMES_WIDTH && down < self.lines_down()).then(|| (x / COLUMN) as usize * self.lines_down() + down)
+        (x % step < width && down < self.lines_down()).then(|| (x / step) as usize * self.lines_down() + down)
     }
 
     pub(super) fn reveal(&self, row: usize) {
         let first = self.line_of(row);
         if self.is_sideways() {
             let (start, now) = (self.start_of(first), self.scrolled());
-            let last = start + NAMES_WIDTH + 2. * self.left() - self.width;
+            let last = start + self.names_width() + 2. * self.left() - self.width;
             // In a narrow pane the start of a name counts more than its end.
             return self.scroll_to(now.max(last).min(start));
         }

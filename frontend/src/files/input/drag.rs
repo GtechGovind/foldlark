@@ -14,10 +14,11 @@ use backend_engine::{
 };
 use gpui::{
     AnyElement, App, AsyncWindowContext, Context, DragMoveEvent, ExternalPaths, FontWeight, Global, InteractiveElement,
-    IntoElement, Modifiers, ObjectFit, ParentElement, Pixels, Point, RenderImage, Role, StatefulInteractiveElement,
-    Styled, StyledImage, Window, anchored, deferred, div, img, point, prelude::FluentBuilder, px,
+    IntoElement, Modifiers, ParentElement, Pixels, Point, RenderImage, Role, StatefulInteractiveElement, Styled,
+    Window, anchored, deferred, div, point, prelude::FluentBuilder, px,
 };
 
+use crate::files::draw::icons::cut;
 use crate::files::{
     FolderView, draw::icons::kind_icon, draw::pictures::key_in, draw::states::State, input::inner_drag::InnerDrag,
     words::Kind,
@@ -265,9 +266,7 @@ impl FolderView {
         let colors = colors(cx);
         let what = if over.count == 1 { over.first.clone() } else { t_with("files.drop.items", number(over.count)) };
         let picture = match &over.picture {
-            Some(image) => {
-                img(image.clone()).w(px(40.)).h(px(30.)).rounded(px(5.)).object_fit(ObjectFit::Cover).into_any_element()
-            }
+            Some(image) => cut(image.clone(), 40., 30.).rounded(px(5.)).into_any_element(),
             None => {
                 let ending = Path::new(&over.first).extension().and_then(|ending| ending.to_str());
                 kind_icon(ending.map_or(Kind::Folder, Kind::of_ending), 30., cx)
