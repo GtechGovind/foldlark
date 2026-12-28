@@ -97,6 +97,16 @@ fn joined(before: Option<Keys>, after: Duration, press: Press) -> Keys {
     }
 }
 
+/// Says which other actions lose `keys` when `action` gets them. The start of two presses may take several.
+fn taken_from(map: &KeyMap, keys: &Keys, action: ActionId) -> Option<String> {
+    let mut owners: Vec<_> = map.owners(keys).filter(|owner| *owner != action).collect();
+    // One action may have several of them.
+    owners.sort_unstable_by_key(|owner| *owner as usize);
+    owners.dedup();
+    let names: Vec<_> = owners.iter().map(|owner| t(owner.action().name)).collect();
+    (!names.is_empty()).then(|| t_with("settings.keys.taken", names.join(", ")))
+}
+
 /// The actions whose name has `wanted` in it.
 pub fn actions_about(area: Area, wanted: &str) -> impl Iterator<Item = &'static Action> {
     ACTIONS.iter().filter(move |action| {
@@ -137,14 +147,13 @@ impl SettingsView {
 
     /// Waits for the new keys, shows them, and says whose they are now.
     fn new_keys_row(&self, action: &'static Action, new: &NewKeys, map: &KeyMap, cx: &mut Context<Self>) -> AnyElement {
-        let owner = new.pressed.as_ref().and_then(|keys| map.owner(keys)).filter(|owner| *owner != action.id);
-        let words = match (&new.pressed, owner) {
+        let taken = new.pressed.as_ref().and_then(|keys| taken_from(map, keys, action.id));
+        let words = match (&new.pressed, &taken) {
             (None, _) => t("settings.keys.press").to_string(),
             (Some(keys), None) => shortcut(keys),
-            (Some(keys), Some(owner)) => {
-                format!("{}, {}", shortcut(keys), t_with("settings.keys.taken", t(owner.action().name)))
-            }
+            (Some(keys), Some(taken)) => format!("{}, {taken}", shortcut(keys)),
         };
+        let is_taken = taken.is_some();
         let pressed = div()
             .id("new-keys")
             .debug_selector(|| "new-keys".into())
@@ -162,13 +171,12 @@ impl SettingsView {
                 Some(keys) => field.child(caps(keys, cx)),
                 None => field.text_color(colors(cx).muted).child(t("settings.keys.press")),
             });
-        let taken = owner.map(|owner| {
-            let words = t_with("settings.keys.taken", t(owner.action().name));
+        let taken = taken.map(|taken| {
             div()
                 .debug_selector(|| "keys-taken".into())
                 .text_size(letters(13., cx))
                 .text_color(colors(cx).danger)
-                .child(words)
+                .child(taken)
         });
         let mut choices = div().pb(px(6.)).flex().flex_wrap().items_center().justify_end().gap(px(8.)).children(taken);
         let mut choice = |label: &'static str, work: fn(&mut Self, ActionId, &mut Context<Self>)| {
@@ -181,7 +189,7 @@ impl SettingsView {
             choices = std::mem::replace(&mut choices, div()).child(press);
         };
         if new.pressed.is_some() {
-            choice(if owner.is_some() { "settings.keys.take" } else { "settings.keys.save" }, |view, _, cx| {
+            choice(if is_taken { "settings.keys.take" } else { "settings.keys.save" }, |view, _, cx| {
                 view.save_keys(cx);
             });
         }
