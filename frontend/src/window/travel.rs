@@ -2,8 +2,8 @@
 
 use backend_core::{actions::ActionId, items::ItemPath, navigation::Place};
 use gpui::{
-    AppContext, Context, InteractiveElement, IntoElement, KeyDownEvent, MouseButton, MouseDownEvent, ParentElement,
-    Pixels, Point, Role, StatefulInteractiveElement, Styled, Window, div, point, prelude::FluentBuilder, px,
+    AppContext, Context, Div, InteractiveElement, IntoElement, KeyDownEvent, MouseButton, MouseDownEvent,
+    ParentElement, Pixels, Point, Role, Stateful, StatefulInteractiveElement, Styled, Window, div, point, px,
 };
 use gpui_component::Disableable;
 
@@ -76,26 +76,35 @@ impl MainWindow {
         Menu::new(vec![panes.active().places(forward, MOST).into_iter().enumerate().map(row).collect()])
     }
 
-    /// Stands for the open folder itself: dragged, it takes the folder to another place or app.
+    /// The icon of the open folder.
     pub(super) fn folder_sign(&self, path: &ItemPath, cx: &mut Context<Self>) -> impl IntoElement + use<> {
-        // Windows would only make a link of a whole drive. In an archive and on a server it has no folder to take.
-        let can_move = path.parent().is_some() && self.folder_on_disk(cx).is_some();
-        let (path, run) = (path.clone(), self.run.clone());
-        let name = place_name(&Place::Folder(path.clone()), &self.sidebar.drives);
-        div()
+        let sign = div()
             .id("folder-sign")
             .debug_selector(|| "folder-sign".into())
             .role(Role::Image)
             .aria_label(t("window.folder"))
             .flex_none()
-            .child(folder(px(24.), cx))
-            .when(can_move, |sign| {
-                sign.cursor_grab().on_drag(DraggedFolder, move |_, _, window, cx| {
-                    files::drag_files(vec![path.clone()], run.clone(), window, cx);
-                    window.defer(cx, |window, cx| _ = cx.stop_active_drag(window));
-                    cx.new(|_| DragLabel(name.clone().into()))
-                })
-            })
+            .child(folder(px(24.), cx));
+        self.drags_folder(Some(path), sign, cx)
+    }
+
+    /// Stands for the open folder itself: dragged, it takes the folder to another place or app.
+    pub(super) fn drags_folder(
+        &self,
+        path: Option<&ItemPath>,
+        element: Stateful<Div>,
+        cx: &Context<Self>,
+    ) -> Stateful<Div> {
+        // Windows would only make a link of a whole drive. In an archive and on a server it has no folder to take.
+        let movable = path.filter(|path| path.parent().is_some() && self.folder_on_disk(cx).is_some()).cloned();
+        let Some(path) = movable else { return element };
+        let run = self.run.clone();
+        let name = place_name(&Place::Folder(path.clone()), &self.sidebar.drives);
+        element.on_drag(DraggedFolder, move |_, _, window, cx| {
+            files::drag_files(vec![path.clone()], run.clone(), window, cx);
+            window.defer(cx, |window, cx| _ = cx.stop_active_drag(window));
+            cx.new(|_| DragLabel(name.clone().into()))
+        })
     }
 }
 

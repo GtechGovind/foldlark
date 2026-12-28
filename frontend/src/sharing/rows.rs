@@ -102,13 +102,7 @@ impl Sharing {
     /// Every place to send to. Without files, pressing one asks for them first.
     pub(super) fn draw_devices(&self, cx: &Context<Self>) -> impl IntoElement + use<> {
         let device = |device: &Device| {
-            let detail = if self.is_sending_to(&device.id) {
-                t("sharing.busy")
-            } else if device.kind == Kind::Windows {
-                t("sharing.windows.why")
-            } else {
-                ""
-            };
+            let detail = if self.is_sending_to(&device.id) { t("sharing.busy") } else { "" };
             let (icon, name, to) = (words::device_icon(device.kind), words::device_name(device), device.clone());
             self.place(format!("sharing-device-{}", device.id), icon, name, detail, cx)
                 .debug_selector(|| "sharing-device".into())
@@ -119,11 +113,11 @@ impl Sharing {
         let found: Vec<_> = self.devices.iter().filter(|device| device.kind == Kind::Windows).map(device).collect();
         let windows = words::windows_device();
         let windows = self
-            .place("sharing-windows".into(), "monitor", windows.name, t("sharing.windows.why"), cx)
+            .place("sharing-windows".into(), "monitor", windows.name, "", cx)
             .debug_selector(|| "sharing-windows".into())
             .on_click(self.press(cx, |this, cx| this.send_with_windows(cx)));
         let code = self
-            .place("sharing-code".into(), "qr", t("sharing.qr").into(), t("sharing.qr.why"), cx)
+            .place("sharing-code".into(), "qr", t("sharing.qr").into(), "", cx)
             .debug_selector(|| "sharing-code".into())
             .on_click(self.press(cx, |this, cx| this.open_page(cx)));
         div()
@@ -172,22 +166,12 @@ impl Sharing {
     /// What is sent, or how to choose it.
     pub(super) fn draw_items(&self, cx: &Context<Self>) -> impl IntoElement + use<> {
         let key = if self.items.is_empty() { "sharing.choose" } else { "sharing.choose_others" };
-        div()
-            .flex()
-            .flex_none()
-            .items_center()
-            .gap(px(12.))
-            .px(px(12.))
-            .pb(px(8.))
-            .child(div().flex_1().min_w_0().text_color(colors(cx).muted).child(if self.items.is_empty() {
-                t("sharing.choose.why")
-            } else {
-                ""
-            }))
-            .child(
-                text_button("sharing-choose", t(key), self.items.is_empty(), cx)
-                    .debug_selector(|| "sharing-choose".into())
-                    .on_click(self.press(cx, |this, cx| this.choose(To::Later, cx))),
-            )
+        div().flex().flex_none().justify_end().px(px(12.)).pb(px(8.)).child(
+            text_button("sharing-choose", t(key), self.items.is_empty(), cx)
+                .debug_selector(|| "sharing-choose".into())
+                // The first step gets the whole line.
+                .when(self.items.is_empty(), |button| button.flex_1())
+                .on_click(self.press(cx, |this, cx| this.choose(To::Later, cx))),
+        )
     }
 }

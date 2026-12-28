@@ -132,7 +132,7 @@ anything else takes the offer away. Paths on other PCs are not offered.
 | Home | Alt+Home |
 | Refresh | F5 |
 
-Drag the icon beside the name of the folder to take the folder itself to the other side or to another app.
+Drag the name of the folder to take the folder itself to the other side or to another app.
 
 Backspace goes back. A setting changes it to go up. Another setting goes up when you double-click the empty part of a
 folder. A folder remembers its scroll position and selection when you
@@ -330,10 +330,11 @@ Everything here can also be reached from the right-click menu and from the searc
 
 **The right-click menu** shows what most people use daily. **More** has the rest: copy and move to, checksums, older
 versions, the other ways to copy a path, tags and collections, your commands, add-ons and scripts. **Other apps** has
-what your other programs add. A letter goes to the next row that starts with it. **Change this menu** shows, hides,
-renames and moves rows, and keeps one at the top. "Put on the first level" brings a row up from More or Other apps,
-and "Put into More" or "Put into Other apps" takes it back. **Bring everything back** undoes all of it. Folders, the
-empty space and each type of file have a menu of their own.
+what Windows and your other programs add, such as Edit and Print. A row with an arrow in one of the two opens its list
+below it. A letter goes to the next row that starts with it. **Change this menu** shows, hides, renames and moves
+rows, and keeps one at the top. "Put on the first level" brings a row up from More or Other apps, and "Put into More"
+or "Put into Other apps" takes it back. **Bring everything back** undoes all of it. Folders, the empty space and each
+type of file have a menu of their own.
 
 **Copy to and Move to.** A box opens with the folders you use most. Type a few letters of a folder's name, or a whole
 path, choose with the arrow keys and press Enter.
@@ -368,7 +369,7 @@ freely. Nothing starts until there is one line for each item. One undo brings al
 `/^IMG_\d+/`, choose a type and a date, and press Enter. What was selected before stays selected.
 
 **The shelf** keeps files from many folders for a while. Put the selected files on it with `Ctrl+Shift+B`, or drop files
-on the button that appears at the lower right while you drag. `Ctrl+B` opens it. **Copy here** and **Move here** put
+on its row, which appears below the Recycle Bin while you drag. `Ctrl+B` opens it. **Copy here** and **Move here** put
 everything into the open folder, and you can also drag files out of it. A file that was moved or deleted meanwhile is
 marked and skipped. The shelf is empty again after Foldlark has ended.
 
@@ -591,8 +592,8 @@ second chip says where files are looked for: **Everywhere**, **This drive**, **T
 it) or **Only this folder, not below**. The part beside the list shows a look inside the selected file and what can
 be done with it.
 
-Before you type, the box shows your last three searches and a few apps and folders you use often. The searches are
-kept only until the window closes.
+Before you type, the box shows your last two searches, two apps or folders you use often, and the commands for the
+settings and the terminal. The searches are kept only until the window closes.
 
 A command that cannot run now is grey and says why, for example "Select something first".
 
@@ -832,7 +833,7 @@ compared.
 
 Select two folders, or open them on two sides, and choose "Sync folders".
 
-- **Left to right** makes the right folder like the left one. **Both ways** brings what is new or changed on one side to the other.
+- **Design to Archive**, with the names of your two folders, makes the right folder like the left one. **Both ways** brings what is new or changed on one side to the other.
 - The page first shows the plan: what will be copied, replaced and deleted. Every row can be changed. Nothing
   happens until you press **Sync now**, and nothing ever runs by itself.
 - Files are compared by size and date. After a sync the app remembers how both sides were. That is how it tells a
@@ -841,6 +842,8 @@ Select two folders, or open them on two sides, and choose "Sync folders".
 - When a side is suddenly empty, nothing is changed, and the page asks whether the drive is the right one.
 - Replaced and deleted files go to the Recycle Bin. On a drive without one, they go to a folder `Foldlark kept
   files` inside the synced folder.
+- When something would be deleted, **Sync now** asks first and says how many items. If files change while it asks,
+  nothing is synced and the page shows the new list.
 - One undo takes a whole sync back.
 
 ## Sharing with devices nearby
@@ -1170,9 +1173,8 @@ opens in it.
 | Setting | Choices | Default |
 |---|---|---|
 | Open with | Last tabs, Home, Downloads | Last tabs |
-| Start with Windows | On, Off | Off |
-| Offer import when a camera is plugged in | Adds Foldlark to the choices of AutoPlay. See [Photos](#photos). Off by default. |
-| Keep ready in the background | On, Off | On |
+| Start with Windows | On, Off. Starts the app without a window when you sign in. | Off |
+| Keep ready in the background | On, Off. After the last window closes, the app stays in memory so that the next window opens at once. | On |
 | Show Home | On, Off. When off, Downloads takes its place. | On |
 | Continue, New on USB drives, Apps, Open together again, New downloads, Recent files, Drives | On, Off for each part of Home. The arrows change their order. | On |
 | Files shown | 4 to 20 | 8 |
@@ -1292,8 +1294,6 @@ unblocked in its properties.
 |---|---|
 | Open folders with this app | See [In place of File Explorer](#in-place-of-file-explorer). Off by default. |
 | Pins and options of File Explorer | **Bring over** adds the pins of File Explorer and takes over how it shows folders. What you have changed in Foldlark stays, and nothing comes twice. File Explorer itself is not changed. |
-| Keep ready in the background | After the last window closes, the app stays in memory so that the next window opens at once. On by default. |
-| Start with Windows | Starts the app without a window when you sign in. Off by default. |
 | Offer import when a camera is plugged in | Adds Foldlark to the choices of AutoPlay. See [Photos](#photos). Off by default. |
 | Receive from nearby devices while a window is open | See [Sharing](#sharing-with-devices-nearby). Off by default. |
 | Recent folders in Open and Save windows | Puts a button below such windows of other apps, while Foldlark runs. It opens a list of the folders you used last, and Ctrl+G does the same. Off by default. |
@@ -1305,7 +1305,7 @@ unblocked in its properties.
 | Same settings on all PCs | Choose a folder that a cloud drive or another program keeps in step. Every PC that uses the same folder has the same settings. When two PCs change them at the same time, the newest win and the others are kept there as a copy. |
 | Logs and crash reports | **Look** shows every line that a report has: crashes and the newest logs, all without names of files. **Save** writes exactly that to a file. Nothing is sent. |
 | Show frame times | Shows in a corner how long the window took to draw the last time, and the slowest of the last 120 times. |
-| All settings: Reset | Sets everything back to the defaults, after a question. |
+| All settings: Reset | Sets everything back to the defaults, after a question. What you made yourself stays: servers, rules for folders, saved rename steps, your own commands and add-ons. |
 
 The settings file can be edited by hand. The app takes over a saved edit at once. If the file has a mistake, the last
 good settings stay in use and a message says so.

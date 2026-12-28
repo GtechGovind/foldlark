@@ -2,9 +2,9 @@
 
 use backend_core::{
     actions::ActionId,
-    navigation::{Place, Tool},
+    navigation::{Place, Side, Tool},
 };
-use gpui::TestAppContext;
+use gpui::{TestAppContext, VisualTestContext, point, px};
 
 use super::{
     tests::{go, messages, place, run, start, until},
@@ -62,4 +62,71 @@ fn two_texts_are_side_by_side_and_n_goes_to_the_next_difference(cx: &mut TestApp
     // Up leads to the folder of the files.
     run(&view, Command::Action(ActionId::GoUp), cx);
     assert_eq!(place(&view, cx), Place::Folder(inside));
+}
+
+#[gpui::test]
+fn the_page_of_a_tool_gives_its_pane_back_and_backspace_leaves_it_alone(cx: &mut TestAppContext) {
+    let (folder, view, cx) = start(cx, |_| Place::Home);
+    let (left, right) = (folder.make("l"), folder.make("r"));
+    run(&view, Command::Action(ActionId::SplitPanes), cx);
+    go(&view, &left, cx);
+    let tool = Place::Tool(Tool::Compare(left.clone(), right));
+    run(&view, Command::Go(tool.clone()), cx);
+    cx.simulate_keystrokes("backspace");
+    assert_eq!(place(&view, cx), tool, "what was typed there would be lost");
+    let front = cx.debug_bounds("front").unwrap();
+    let pane = cx.debug_bounds("pane-Left").unwrap();
+    assert_eq!(pane.origin - front.origin, point(px(12.), px(12.)), "a tool has no head, and the corners are round");
+    let side = view.read_with(cx, |view, _| view.active_panes().unwrap().active_side());
+    let close = if side == Side::Left { "close-Left" } else { "close-Right" };
+    click(close, cx);
+    assert_eq!(place(&view, cx), Place::Folder(left));
+    let front = cx.debug_bounds("front").unwrap();
+    let pane = cx.debug_bounds(if side == Side::Left { "pane-Left" } else { "pane-Right" }).unwrap();
+    assert!(pane.top() > front.top() + px(60.), "the head of the folder is above it");
+    let is_split = |cx: &mut VisualTestContext| view.read_with(cx, |view, _| view.active_panes().unwrap().is_split());
+    assert!(is_split(cx));
+    // A folder still goes with its pane.
+    click(close, cx);
+    assert!(!is_split(cx));
+}
+
+#[gpui::test]
+fn in_a_split_view_only_the_bar_has_the_name_and_a_menu_the_choices(cx: &mut TestAppContext) {
+    let (folder, view, cx) = start(cx, |_| Place::Home);
+    let (left, right) = (folder.make(r"both\l"), folder.make(r"both\r"));
+    std::fs::write(left.join("same.txt"), "1").unwrap();
+    std::fs::write(left.join("new.txt"), "1").unwrap();
+    std::fs::copy(left.join("same.txt"), right.join("same.txt")).unwrap();
+    run(&view, Command::Go(Place::Tool(Tool::Compare(left, right))), cx);
+    until(cx, |cx| hears("new.txt, Only left", cx));
+    assert!(cx.debug_bounds("tool-title").is_some());
+    assert!(cx.debug_bounds("tools.show-tools.show.all").is_some());
+
+    run(&view, Command::Action(ActionId::SplitPanes), cx);
+    cx.run_until_parked();
+    assert!(cx.debug_bounds("tool-title").is_none());
+    assert!(cx.debug_bounds("tools.show-tools.show.all").is_none());
+    click("tools.show", cx);
+    cx.simulate_keystrokes("end enter");
+    until(cx, |cx| hears("same.txt, Same", cx));
+}
+
+#[gpui::test]
+fn a_low_pane_keeps_two_lines_and_the_buttons(cx: &mut TestAppContext) {
+    let (folder, view, cx) = start(cx, |_| Place::Home);
+    let (left, right) = (folder.make("l"), folder.make("r"));
+    for name in ["a", "b", "c", "d"] {
+        std::fs::write(left.join(name), name).unwrap();
+    }
+    run(&view, Command::Go(Place::Tool(Tool::Compare(left, right))), cx);
+    run(&view, Command::Action(ActionId::SplitPanes), cx);
+    run(&view, Command::Action(ActionId::SplitDown), cx);
+    until(cx, |cx| cx.debug_bounds("tool-rows").is_some());
+    cx.simulate_resize(gpui::size(gpui::px(900.), gpui::px(600.)));
+    cx.run_until_parked();
+    let (rows, line) = (cx.debug_bounds("tool-rows").unwrap(), cx.debug_bounds("tool-line-0").unwrap());
+    assert!(rows.size.height >= line.size.height * 2., "{rows:?}");
+    let [to_left, to_right] = ["tool-to-left", "tool-to-right"].map(|name| cx.debug_bounds(name).unwrap());
+    assert!(to_left.top() == to_right.top() && to_right.bottom() < gpui::px(600.), "{to_left:?} {to_right:?}");
 }

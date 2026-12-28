@@ -54,6 +54,8 @@ impl MenuLayer {
         cx.stop_propagation();
         let Some(open) = &mut self.open else { return };
         open.crossing = None;
+        // Rows are scrolled to while they are drawn. The signs at the edges know it one frame later.
+        cx.on_next_frame(window, |_, _, cx| cx.notify());
         let key = match event.keystroke.key.as_str() {
             "tab" if event.keystroke.modifiers.shift => "up",
             "tab" => "down",
@@ -75,6 +77,8 @@ impl MenuLayer {
             letter if letter.chars().count() == 1 && !has_command => by_letter(menu, at, &letter.to_lowercase()),
             _ => None,
         };
+        let is_folded = |at: &usize| menu.row(*at).is_some_and(|row| row.sub.is_some()) && !menu.is_unfolded(*at);
+        let folded = at.filter(|at| is_beside && is_folded(at));
         if let Some(next) = next {
             return self.go(is_beside, next, cx);
         }
@@ -82,6 +86,7 @@ impl MenuLayer {
             "left" | "escape" if is_beside => open.beside = None,
             "escape" => self.close(window, cx),
             "right" | "enter" | "space" if !is_beside && open.go_beside() => {}
+            "right" if let Some(at) = folded => open.toggle(at),
             "enter" | "space" => {
                 if let Some(at) = at {
                     self.choose(is_beside, at, window, cx);

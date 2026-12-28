@@ -2,19 +2,22 @@
 
 use backend_core::operations::rename_rules::{Capitals, DateStyle, PhotoDetail, Put, RenameStep, WhichDate};
 use gpui::{
-    AnyElement, App, Context, Div, FontWeight, InteractiveElement, IntoElement, ParentElement, Role,
+    AnyElement, App, Context, Div, Entity, FontWeight, InteractiveElement, IntoElement, ParentElement, Role,
     StatefulInteractiveElement, Styled, Window, div, prelude::FluentBuilder, px,
 };
-use gpui_component::{Disableable, input::Input};
+use gpui_component::{
+    Disableable,
+    input::{Input, InputState},
+};
 
 use super::{
     BatchRename,
-    page::{labelled, part_title, text_box},
+    page::{labelled, part_title},
     rename::State,
     rename_step::StepBox,
 };
 use crate::ui::{
-    controls::{choice, icon_button, switch},
+    controls::{choice, field, icon_button, switch},
     text::t,
     theme::{colors, letters},
 };
@@ -136,9 +139,9 @@ impl BatchRename {
 }
 
 fn boxes(step: &StepBox, cx: &App) -> Option<Div> {
-    let input = |(label, input): &(&'static str, _)| {
+    let input = |(label, input): &(&'static str, Entity<InputState>)| {
         let name = part_title(t(label), cx);
-        let input = text_box(Input::new(input).aria_label(format!("{}: {}", step.title(), t(label))), cx);
+        let input = field(input, Input::new(input).aria_label(format!("{}: {}", step.title(), t(label))), cx);
         div().flex_1().min_w_0().flex().flex_col().gap(px(4.)).child(name).child(input)
     };
     (!step.inputs.is_empty()).then(|| div().flex().gap(px(10.)).children(step.inputs.iter().map(input)))

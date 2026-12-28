@@ -117,8 +117,9 @@ impl Render for Transfers {
 impl Transfers {
     /// The small card for the sidebar. `None` when nothing runs and nothing has to be told.
     pub fn card(&self, cx: &App) -> Option<AnyElement> {
-        let running: Vec<_> = self.works.iter().filter(|work| work.job.is_some() && work.shown).collect();
-        let has_news = !self.notices.is_empty() || self.works.iter().any(|work| work.job.is_none());
+        let runs = |work: &&Work| work.job.is_some() && work.shown && !work.waits_for_yes();
+        let running: Vec<_> = self.works.iter().filter(runs).collect();
+        let has_news = !self.notices.is_empty() || self.works.iter().any(|work| work.job.is_none() && !work.is_minor());
         let asks = self.works.iter().any(Work::has_hidden_question);
         let title = match running.as_slice() {
             _ if asks => t("transfers.card.asks").into(),
@@ -287,7 +288,7 @@ impl Transfers {
         let undo = text_button("transfers-done-undo", t("transfers.undo"), false, cx)
             .icon(component_icon("undo"))
             .accessibility_label(format!("{}: {title}", t("transfers.undo")))
-            .on_click(cx.listener(move |this, _, _, cx| this.begin(Task::Undo(Some(id)), cx)));
+            .on_click(cx.listener(move |this, _, _, cx| _ = this.begin(Task::Undo(Some(id)), cx)));
         row(icon("check-circle", px(22.)).text_color(colors.success), None)
             .id(("transfers-done", at))
             .role(Role::Group)

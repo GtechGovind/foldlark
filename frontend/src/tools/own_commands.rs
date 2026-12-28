@@ -11,14 +11,11 @@ use gpui_component::{
     input::{Input, InputEvent, InputState},
 };
 
-use super::{
-    cover::on_escape,
-    page::{head, text_box},
-};
+use super::{cover::on_escape, page::head};
 use crate::{
     app::{self, Backend, Command, Run},
     ui::{
-        controls::{component_icon, icon_button, text_button},
+        controls::{component_icon, field, icon_button, text_button},
         text::{t, t_with},
         theme::{colors, letters},
     },
@@ -158,7 +155,8 @@ impl OwnCommands {
     fn card(&self, card: &Card, cx: &mut Context<Self>) -> AnyElement {
         let (id, command) = (card.id, card.command(cx));
         let problem = command.problem().filter(|_| command != OwnCommand::default());
-        let input = |input: &Entity<InputState>, label, cx: &App| text_box(Input::new(input).aria_label(t(label)), cx);
+        let input =
+            |input: &Entity<InputState>, label, cx: &App| field(input, Input::new(input).aria_label(t(label)), cx);
         let row = || div().flex().flex_none().items_center().gap(px(10.));
         let named = if command.name.is_empty() { t("tools.own.new").to_owned() } else { command.name };
         let choose = icon_button(("own-choose", id), "folder-open", t("tools.own.choose"))
@@ -221,7 +219,7 @@ impl Render for OwnCommands {
             .flex()
             .flex_col()
             .text_color(colors(cx).text)
-            .child(head(t("tools.own"), None, vec![save.into_any_element(), close.into_any_element()], cx))
+            .child(head(t("tools.own"), vec![save.into_any_element(), close.into_any_element()], cx))
             .child(
                 div()
                     .id("own-list")

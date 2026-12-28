@@ -2,12 +2,15 @@
 
 use std::sync::Arc;
 
-use backend_core::operations::rename_rules::{RenameRules, RenameStep};
+use backend_core::{
+    items::ItemPath,
+    operations::rename_rules::{RenameRules, RenameStep},
+};
 use backend_engine::operations::{NAMES_CLASH, NewNames, NewNamesEvent, RenameList, ToRename};
 use gpui::{
     App, Context, Entity, FocusHandle, Focusable, ScrollStrategy, Subscription, Task, UniformListScrollHandle, Window,
 };
-use gpui_component::input::InputState;
+use gpui_component::{WindowExt, input::InputState};
 
 use super::{
     cover::on_escape,
@@ -71,6 +74,19 @@ impl BatchRename {
         page
     }
 
+    /// Goes on where it was left, when it is for the same items. Else it is of no use.
+    pub fn open_again(&mut self, items: &[ToRename], cx: &mut Context<Self>) -> bool {
+        if !self.list.items().iter().map(|item| &item.path).eq(items.iter().map(|item| &item.path)) {
+            return false;
+        }
+        if self.state != State::Renaming {
+            // They may have changed since.
+            self.list = Backend::engine(cx).operations.rename_list(items.to_vec());
+            self.look_again(cx);
+        }
+        true
+    }
+
     /// Puts the keyboard into the first text box.
     pub fn focus(&self, window: &mut Window, cx: &mut App) {
         if let Some(text) = &self.text {
@@ -83,11 +99,9 @@ impl BatchRename {
     }
 
     fn escape(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        if self.saving.take().is_some() {
+        if self.saving.take().is_some() || window.has_focused_input(cx) {
             self.focus.focus(window, cx);
             cx.notify();
-        } else if self.text.is_some() {
-            self.leave_text(window, cx);
         } else {
             self.close(window, cx);
         }
@@ -196,11 +210,15 @@ impl BatchRename {
         cx.notify();
     }
 
-    /// Renaming many items is over. False when the page stays: the work was not its own, or the folder has changed
-    /// and the names clash now.
+    /// Whether this page gives these new names now.
+    pub fn is_renaming(&self, items: &[(ItemPath, String)]) -> bool {
+        self.state == State::Renaming && self.list.changes(&self.names) == items
+    }
+
+    /// Its work is over. False when the page stays: the folder has changed, and the names clash now.
     pub fn ended(&mut self, problem: Option<&'static str>, cx: &mut Context<Self>) -> bool {
-        if self.state != State::Renaming || problem != Some(NAMES_CLASH) {
-            return self.state == State::Renaming;
+        if problem != Some(NAMES_CLASH) {
+            return true;
         }
         self.state = State::Checking;
         self.look_again(cx);

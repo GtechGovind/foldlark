@@ -2,10 +2,7 @@
 
 use backend_core::settings::{NewTab, OpensIn, StartIn};
 
-use super::{
-    options::{Control::*, Group, Page, Part, Pick, Range, Setting, Words},
-    windows::{KEEP_RUNNING, START_WITH_WINDOWS},
-};
+use super::options::{Control::*, Group, Page, Part, Pick, Range, Setting, Words};
 
 pub const PAGE: Page = Page {
     title: "settings.home",
@@ -35,8 +32,14 @@ pub const PAGE: Page = Page {
                             },
                         ]),
                     },
-                    START_WITH_WINDOWS,
-                    KEEP_RUNNING,
+                    Setting {
+                        label: "settings.start_with_windows",
+                        control: Switch(|now| now.start_with_windows, |new, is_on| new.start_with_windows = is_on),
+                    },
+                    Setting {
+                        label: "settings.keep_running",
+                        control: Switch(|now| now.keep_running, |new, is_on| new.keep_running = is_on),
+                    },
                 ],
             },
             Group {

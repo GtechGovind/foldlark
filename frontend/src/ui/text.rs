@@ -14,6 +14,13 @@ pub fn t_with(key: &'static str, value: impl std::fmt::Display) -> String {
     t(key).replacen("{}", &value.to_string(), 1)
 }
 
+/// A text with two values, each in its own gap. The first may hold "{}" itself, as names of files can.
+pub fn t_with_both(key: &'static str, first: impl std::fmt::Display, second: impl std::fmt::Display) -> String {
+    let text = t(key);
+    let (before, after) = text.split_once("{}").unwrap_or((text, ""));
+    format!("{before}{first}{}", after.replacen("{}", &second.to_string(), 1))
+}
+
 /// A number with its thousands apart, such as "100,000".
 pub fn number(number: usize) -> String {
     let between = t("window.number.thousands");
@@ -31,8 +38,10 @@ pub fn number(number: usize) -> String {
 /// A size as Windows counts it, such as "1.4 MB".
 pub fn size(bytes: u64) -> String {
     const UNITS: [&str; 5] = ["window.size.kb", "window.size.mb", "window.size.gb", "window.size.tb", "window.size.pb"];
-    if bytes < 1024 {
-        return t_with("window.size.bytes", bytes);
+    match bytes {
+        1 => return t("window.size.byte").into(),
+        ..1024 => return t_with("window.size.bytes", bytes),
+        _ => {}
     }
     let mut value = bytes as f64 / 1024.;
     let mut unit = 0;

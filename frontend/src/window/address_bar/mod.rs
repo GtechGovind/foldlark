@@ -12,7 +12,7 @@ use gpui::{
 };
 use gpui_component::input::{Input, InputEvent, InputState};
 
-use crate::window::{MainWindow, address_bar::menu::PlaceMenu, going::Step, words};
+use crate::window::{MainWindow, going::Step, words};
 use crate::{
     app::Backend,
     ui::{
@@ -31,7 +31,7 @@ pub struct AddressBar {
     looking: Option<Task<()>>,
     offers: Offers,
     /// The folders beside a part, or those that a long line leaves out.
-    pub places: Option<PlaceMenu>,
+    pub beside: Option<Task<()>>,
     _events: [Subscription; 2],
 }
 
@@ -74,7 +74,7 @@ impl AddressBar {
             }
         });
         let offers = Offers::default();
-        Self { input, typing: None, looking: None, offers, places: None, _events: [typed, tab] }
+        Self { input, typing: None, looking: None, offers, beside: None, _events: [typed, tab] }
     }
 
     /// In the language of now.
@@ -92,7 +92,7 @@ impl AddressBar {
 
     /// Shows the name again.
     pub fn stop(&mut self) {
-        (self.typing, self.looking, self.places) = (None, None, None);
+        (self.typing, self.looking, self.beside) = (None, None, None);
         self.offers = Offers::default();
     }
 }

@@ -58,8 +58,8 @@ impl Palette {
         let (enter, ctrl, shift) = (t("window.key.enter"), t("window.key.ctrl"), t("window.key.shift"));
         Some(
             div()
-                .w(px(300.))
-                .h(px(DETAILS_HEIGHT - 22.))
+                .w(letters(300., cx))
+                .max_h(px(DETAILS_HEIGHT - 22.))
                 .flex_none()
                 .overflow_hidden()
                 .flex()
@@ -67,13 +67,15 @@ impl Palette {
                 .gap(px(14.))
                 .mt(px(8.))
                 .mr(px(14.))
+                .mb(px(14.))
                 .p(px(16.))
                 .rounded(px(14.))
                 .bg(colors.background)
                 .child(
                     div()
+                        // In a low window the picture gives way, not what can be done.
                         .h(px(148.))
-                        .flex_none()
+                        .min_h(px(60.))
                         .flex()
                         .items_center()
                         .justify_center()
@@ -230,7 +232,8 @@ pub fn sign_of(action: ActionId) -> &'static str {
         ActionId::ClearSelection => "close",
         ActionId::Open | ActionId::ShowInExplorer => "folder-open",
         ActionId::GoToTarget | ActionId::CopyPath => "link",
-        ActionId::CheckForViruses | ActionId::OpenTerminalAsAdmin => "shield",
+        ActionId::CheckForViruses => "shield",
+        ActionId::OpenTerminalAsAdmin => "shield-user",
         ActionId::OlderVersions => "history",
         ActionId::ShowProperties => "info",
         ActionId::ExtractHere | ActionId::ExtractToFolder | ActionId::ExtractSmart | ActionId::ExtractTo => "zip",
@@ -272,7 +275,7 @@ pub fn sign_of(action: ActionId) -> &'static str {
         | ActionId::CopyPathNetwork
         | ActionId::CopyPathLinux
         | ActionId::CopyPathWeb => "link",
-        ActionId::Checksums => "shield",
+        ActionId::Checksums => "binary",
         ActionId::ChangePictures => "image",
         ActionId::SplitInto10Mb | ActionId::SplitInto100Mb | ActionId::SplitInto1Gb | ActionId::SplitInto4Gb => "cut",
         ActionId::JoinParts => "file-plus",

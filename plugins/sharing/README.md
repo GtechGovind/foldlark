@@ -1,6 +1,6 @@
 # plugins/sharing
 
-Sends files to phones and PCs near by, and receives them. Nothing has to be installed on the other device. The program
+Sends files to phones and PCs nearby, and receives them. Nothing has to be installed on the other device. The program
 is `foldlark-sharing.exe`.
 
 It starts when the user opens the Share panel, or with the first window when "Always receive" is on. It ends by itself

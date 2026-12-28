@@ -1,5 +1,7 @@
 //! Renaming in place: a text box where the name was.
 
+use std::{cell::Cell, rc::Rc};
+
 use backend_core::{
     items::ItemKind,
     navigation::{Place, is_remote},
@@ -9,26 +11,34 @@ use backend_core::{
     },
 };
 use gpui::{
-    AnyElement, AppContext, Context, Entity, Focusable, InteractiveElement, IntoElement, ParentElement, Role,
-    StatefulInteractiveElement, Styled, Subscription, Window, anchored, deferred, div, point, prelude::FluentBuilder,
-    px,
+    Anchor, AnyElement, AppContext, Bounds, Context, Entity, Focusable, InteractiveElement, IntoElement, ParentElement,
+    Pixels, Role, StatefulInteractiveElement, Styled, Subscription, Window, anchored, deferred, div, point,
+    prelude::FluentBuilder, px,
 };
-use gpui_component::input::{Input, InputEvent, InputState};
+use gpui_component::{
+    ElementExt,
+    input::{Input, InputEvent, InputState},
+};
 
 use crate::files::FolderView;
 use crate::{
     app::{Command, FileWork},
     ui::{
         text::{t, t_with},
-        theme::{colors, letters, shadow},
+        theme::{colors, letters, small_shadow},
     },
 };
+
+/// How high the text box is.
+const BOX: f32 = 28.;
 
 pub struct Renaming {
     /// The item's position in the item list, so sorting cannot move the box to another file.
     pub item: usize,
     input: Entity<InputState>,
     problem: Option<Problem>,
+    /// Where the box was drawn, for the problem below it.
+    area: Rc<Cell<Bounds<Pixels>>>,
     /// A folder that was just made. Its name can be several folders, such as `a\b`.
     is_new: bool,
     /// The name an item was just made with. The list may still show one with this name that is gone by now.
@@ -84,8 +94,15 @@ impl FolderView {
             // The pane may be closing.
             let _ = this.update(cx, |this, cx| this.leave_rename(step, window, cx));
         });
-        self.renaming =
-            Some(Renaming { item, input, problem: None, is_new: false, made: None, _events: [events, keys] });
+        self.renaming = Some(Renaming {
+            item,
+            input,
+            problem: None,
+            area: Rc::default(),
+            is_new: false,
+            made: None,
+            _events: [events, keys],
+        });
         self.reveal(row);
         cx.notify();
     }
@@ -212,6 +229,7 @@ impl FolderView {
         let problem = renaming.problem.as_ref().map(|problem| {
             let text = div()
                 .id("name-problem")
+                .debug_selector(|| "name-problem".into())
                 .role(Role::Alert)
                 .aria_label(problem.text.clone())
                 .max_w(px(360.))
@@ -219,17 +237,29 @@ impl FolderView {
                 .py(px(6.))
                 .rounded(px(10.))
                 .bg(colors.panel)
-                .shadow(shadow(true, cx))
+                .shadow(small_shadow(cx))
                 .text_size(letters(12.5, cx))
                 .when(problem.is_final, |text| text.text_color(colors.danger))
                 .child(problem.text.clone());
-            // Drawn above the rows below it.
-            deferred(anchored().offset(point(px(0.), px(4.))).snap_to_window().child(text))
+            // Below the whole row, or above it at the end of the window. The name can always be read.
+            let row = if self.is_grid() { 0. } else { (self.row_step() - BOX).max(0.) / 2. };
+            let place = anchored().attach(renaming.area.get(), Anchor::BottomLeft).offset(point(px(0.), px(row + 4.)));
+            deferred(place.child(text))
         });
+        let area = renaming.area.clone();
         let boxed = div()
             .id("rename")
+            .debug_selector(|| "rename".into())
+            .on_prepaint(move |bounds, _, _| area.set(bounds))
             .flex_1()
             .min_w_0()
+            // The letters stay where they were.
+            .mx(px(-7.))
+            .px(px(6.))
+            .rounded(px(7.))
+            .border_1()
+            .border_color(colors.accent)
+            .bg(colors.panel)
             .flex()
             .flex_col()
             // Clicks in the box choose letters, not rows.
@@ -238,7 +268,7 @@ impl FolderView {
                 Input::new(&renaming.input)
                     .aria_label(t("files.rename"))
                     .appearance(false)
-                    .h(px(28.))
+                    .h(px(BOX))
                     .px_0()
                     .text_size(px(if self.is_grid() { self.tile_text() } else { self.text + 0.5 })),
             )

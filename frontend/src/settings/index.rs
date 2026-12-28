@@ -128,8 +128,9 @@ impl SettingsView {
     pub(super) fn index_state(&self, cx: &mut Context<Self>) -> AnyElement {
         let Some(info) = &self.index.info else { return div().into_any_element() };
         let names = number(info.names as usize);
+        // The switch above says that it is off.
         let words = match info.state {
-            IndexState::Off => t("settings.index.off").to_string(),
+            IndexState::Off => String::new(),
             IndexState::Starting => t("settings.index.starting").to_string(),
             IndexState::Reading => t_with("settings.index.reading", names),
             IndexState::Ready => t_with("settings.index.names", names),
@@ -154,11 +155,7 @@ impl SettingsView {
             let control = div().flex().items_center().gap(px(16.)).child(size(info.disk)).children(delete);
             row(t("settings.index.disk"), control)
         });
-        div()
-            .child(row(words, div().children((!is_off).then_some(build))))
-            .children(memory)
-            .children(disk)
-            .into_any_element()
+        div().children((!is_off).then(|| row(words, build))).children(memory).children(disk).into_any_element()
     }
 
     fn after_index_work(&mut self, done: std::io::Result<()>, cx: &mut Context<Self>) {

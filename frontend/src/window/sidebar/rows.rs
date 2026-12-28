@@ -15,19 +15,20 @@ use backend_engine::{
 };
 use gpui::{
     AnyElement, App, AppContext, Context, Div, FontWeight, InteractiveElement, IntoElement, MouseButton,
-    MouseDownEvent, ParentElement, SharedString, Stateful, StatefulInteractiveElement, Styled, Svg, Window, div,
-    prelude::FluentBuilder, px,
+    MouseDownEvent, ParentElement, SharedString, Stateful, StatefulInteractiveElement, Styled, Window, div,
+    prelude::FluentBuilder, px, relative,
 };
 
 use super::groups;
 use crate::window::{MainWindow, going::Step, tabs::bar::DragLabel, words};
 use crate::{
     app::{Backend, Command},
+    files::file_icon,
     menus::{self, Leaves, Tools},
     tools,
     ui::{
         controls::{pressable, with_shortcut},
-        icons::{file, folder, icon},
+        icons::{Icon, folder, icon},
         text::{number, size, t, t_with},
         theme::{colors, shadow, sizes},
         touch,
@@ -84,11 +85,7 @@ impl MainWindow {
         let is_here = is_folder && self.is_here(&Place::Folder(path.clone()));
         let row = self
             .row(("pin", at), label.into(), tooltip.into(), is_here, cx)
-            .child(if is_folder {
-                folder(px(20.), cx).into_any_element()
-            } else {
-                file(colors.document, px(20.), cx).into_any_element()
-            })
+            .child(if is_folder { folder(px(20.), cx).into_any_element() } else { file_icon(&path, 20., cx) })
             .child(row_name(name.into()))
             .children(problem.map(|problem| note(problem.into(), cx)))
             .when(problem.is_some(), |row| row.text_color(colors.muted));
@@ -183,8 +180,10 @@ impl MainWindow {
         let id = SharedString::from(format!("drive-{}", drive.root.display()));
         self.row(id, format!("{name}, {facts}").into(), facts.into(), is_here, cx)
             .child(sign(icon_name, is_here, cx))
-            .child(row_name(name.into()))
-            .children(end.map(|end| note(end, cx)))
+            .map(|row| match end {
+                Some(end) if state.is_ok() => row.child(name_and_end(name.into(), note(end, cx), cx)),
+                end => row.child(row_name(name.into())).children(end.map(|end| note(end, cx))),
+            })
             .map(|row| opens(row, place, cx))
             .map(|row| {
                 let drive = drive.clone();
@@ -224,7 +223,7 @@ impl MainWindow {
         self.active_panes().is_some_and(|panes| panes.active().current().place == *place)
     }
 
-    pub(super) fn row(
+    pub(in crate::window) fn row(
         &self,
         id: impl Into<gpui::ElementId>,
         label: SharedString,
@@ -298,17 +297,34 @@ pub(super) fn opens(row: Stateful<Div>, place: Place, cx: &mut Context<MainWindo
 }
 
 /// The icon in front of a row.
-pub(super) fn sign(name: &'static str, is_here: bool, cx: &Context<MainWindow>) -> Svg {
+pub(in crate::window) fn sign(name: &'static str, is_here: bool, cx: &Context<MainWindow>) -> Icon {
     let colors = colors(cx);
     icon(name, px(20.)).text_color(if is_here { colors.accent_text } else { colors.text })
 }
 
-pub(super) fn row_name(name: SharedString) -> Div {
+pub(in crate::window) fn row_name(name: SharedString) -> Div {
     div().flex_1().min_w_0().truncate().child(name)
 }
 
+/// A name and what stands at the end of its row. When there is no room for both, the end goes before the name is cut.
+pub(in crate::window) fn name_and_end(name: SharedString, end: Div, cx: &App) -> Div {
+    div()
+        .flex_1()
+        .min_w_0()
+        // It moves into a second line, which is out of sight.
+        .h(px((sizes(cx).text * 1.35).ceil()))
+        .line_height(relative(1.35))
+        .overflow_hidden()
+        .flex()
+        .flex_wrap()
+        .items_center()
+        .justify_between()
+        .child(div().max_w_full().truncate().child(name))
+        .child(end.pl(px(8.)))
+}
+
 /// A few letters at the end of a row, such as the free space.
-pub(super) fn note(text: SharedString, cx: &Context<MainWindow>) -> Div {
+pub(in crate::window) fn note(text: SharedString, cx: &Context<MainWindow>) -> Div {
     div()
         .flex_none()
         .text_size(px(sizes(cx).text - 2.))

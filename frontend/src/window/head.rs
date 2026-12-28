@@ -1,11 +1,13 @@
 //! The head of the open sheet: its name, what is in it, and what is done most, one click away.
 
+use std::{cell::Cell, rc::Rc};
+
 use backend_core::{actions::ActionId, navigation::Place, settings::Tool};
 use gpui::{
-    AnyElement, ClickEvent, Context, InteractiveElement, IntoElement, ParentElement, Role, StatefulInteractiveElement,
+    AnyElement, Bounds, Context, InteractiveElement, IntoElement, ParentElement, Role, StatefulInteractiveElement,
     Styled, div, px,
 };
-use gpui_component::{Disableable, button::Button, tooltip::Tooltip};
+use gpui_component::{Disableable, ElementExt, button::Button, tooltip::Tooltip};
 
 use super::{MainWindow, words};
 use crate::{
@@ -41,7 +43,11 @@ impl MainWindow {
             return Some(bar.px(px(14.)).child(self.address_box(cx)).into_any_element());
         }
         let shown = shown?;
-        let bar = bar.pl(px(20.)).pr(px(14.)).child(self.title(place, cx));
+        let facts = self.active_pane()?.facts(cx);
+        let bar = bar.pl(px(20.)).pr(px(14.)).child(self.title(place, facts, cx));
+        if facts.is_failed {
+            return Some(bar.into_any_element());
+        }
         let bar = if *place == Place::RecycleBin {
             bar.child(self.tool_button(Tool::Arrange, shown.view_as, cx))
                 .child(self.tool_button(Tool::Gap, shown.view_as, cx))
@@ -59,11 +65,11 @@ impl MainWindow {
     }
 
     /// The name, which turns into the path when it is clicked, and the counts.
-    fn title(&self, place: &Place, cx: &mut Context<Self>) -> impl IntoElement + use<> {
+    fn title(&self, place: &Place, facts: FolderFacts, cx: &mut Context<Self>) -> impl IntoElement + use<> {
         let colors = colors(cx);
         let name = self.place_name(place, cx);
         let folder = if let Place::Folder(folder) = place { Some(folder) } else { None };
-        let texts = folder_texts(self.active_pane().map(|pane| pane.facts(cx)).unwrap_or_default()).join(", ");
+        let status = status(facts);
         let branch = self.active_pane().and_then(|pane| pane.shown_folder()?.read(cx).branch());
         div()
             .flex_1()
@@ -71,31 +77,34 @@ impl MainWindow {
             .flex()
             .items_center()
             .gap(px(8.))
-            .children(folder.map(|folder| self.folder_sign(folder, cx)))
             .child(
-                pressable("name", with_shortcut(t("window.address.type"), ActionId::EditAddress, cx), cx)
-                    .debug_selector(|| "name".into())
-                    .min_w(px(touch::target(0.)))
-                    .px(px(4.))
-                    .rounded(px(8.))
-                    .cursor_text()
-                    .text_size(px(sizes(cx).text + 10.))
-                    .font_weight(gpui::FontWeight(680.))
-                    .child(div().truncate().child(name))
-                    .on_click(cx.listener(|this, _, window, cx| this.edit_address(window, cx))),
+                self.drags_folder(
+                    folder,
+                    pressable("name", with_shortcut(t("window.address.type"), ActionId::EditAddress, cx), cx)
+                        .debug_selector(|| "name".into())
+                        .min_w(px(touch::target(0.)))
+                        .px(px(4.))
+                        .rounded(px(8.))
+                        .cursor_text()
+                        .text_size(px(sizes(cx).text + 10.))
+                        .font_weight(gpui::FontWeight(680.))
+                        .child(div().truncate().child(name))
+                        .on_click(cx.listener(|this, _, window, cx| this.edit_address(window, cx))),
+                    cx,
+                ),
             )
             .child(
                 div()
                     .id("status")
                     .role(Role::Status)
                     // A screen reader hears only names, not the texts inside.
-                    .aria_label(texts.clone())
+                    .aria_label(status.clone())
                     .flex_none()
                     // On the line of the bigger letters beside it.
                     .pt(px(5.))
                     .whitespace_nowrap()
                     .text_color(colors.muted)
-                    .child(texts),
+                    .child(status),
             )
             .children(branch.map(|branch| branch_sign(branch, &colors)))
     }
@@ -159,38 +168,42 @@ fn branch_sign(branch: Branch, colors: &Colors) -> impl IntoElement + use<> {
         .tooltip(move |window, cx| Tooltip::new(words.clone()).build(window, cx))
 }
 
-/// Makes this a button that opens a menu.
+/// Makes this a button that opens a menu below it.
 pub(super) fn opens(
     button: Button,
     cx: &mut Context<MainWindow>,
     menu: impl Fn(&MainWindow, &mut Context<MainWindow>) -> Menu + 'static,
-) -> Button {
-    button.on_click(cx.listener(move |this, event: &ClickEvent, window, cx| {
-        menus::open(menu(this, cx), event.position(), this.run.clone(), window, cx);
-    }))
+) -> AnyElement {
+    let area = Rc::new(Cell::new(Bounds::default()));
+    let drawn = area.clone();
+    let button = button.on_click(cx.listener(move |this, _, window, cx| {
+        menus::open_below(menu(this, cx), area.get(), this.run.clone(), window, cx);
+    }));
+    div().flex_none().on_prepaint(move |bounds, _, _| drawn.set(bounds)).child(button).into_any_element()
 }
 
-/// Such as "14 items" and "2 hidden by the filter", or "3 of 14 selected, 13.5 MB".
-fn folder_texts(facts: FolderFacts) -> Vec<String> {
-    if facts.is_loading {
-        return vec![match (facts.shown, facts.waited) {
+/// Such as "14 items", "4 of 14 shown" or "3 of 14 selected, 13.5 MB".
+fn status(facts: FolderFacts) -> String {
+    let of = |key, part, all| t_with(key, number(part)).replacen("{all}", &number(all), 1);
+    if facts.is_failed {
+        String::new()
+    } else if facts.is_loading {
+        match (facts.shown, facts.waited) {
             (0, None) => t("window.loading").into(),
             (0, Some(seconds)) => t_with("window.waiting", seconds),
             (shown, _) => t_with("window.items.so_far", number(shown)),
-        }];
-    }
-    let shown = if facts.selected > 0 {
-        let selected = t_with("window.selected_of", number(facts.selected));
-        let selected = selected.replacen("{all}", &number(facts.shown), 1);
+        }
+    } else if facts.selected > 0 {
+        let selected = of("window.selected_of", facts.selected, facts.shown);
         // Folders may have no size, so nothing is better than "0 bytes".
         if facts.selected_size > 0 { format!("{selected}, {}", size(facts.selected_size)) } else { selected }
+    } else if facts.filtered_out > 0 {
+        of("window.shown_of", facts.shown, facts.shown + facts.filtered_out)
     } else if facts.bin_size > 0 {
         format!("{}, {}", count(facts.shown), size(facts.bin_size))
     } else {
         count(facts.shown)
-    };
-    let filtered = facts.is_filtered.then(|| t_with("window.filtered", number(facts.filtered_out)));
-    [Some(shown), filtered].into_iter().flatten().collect()
+    }
 }
 
 fn count(items: usize) -> String {

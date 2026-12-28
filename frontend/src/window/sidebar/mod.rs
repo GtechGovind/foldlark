@@ -178,6 +178,7 @@ impl MainWindow {
             )
             .child(self.place_row("image", "window.photos", Place::Photos, cx))
             .child(self.place_row("trash", "window.recycle_bin", Place::RecycleBin, cx))
+            .children(self.shelf_place(false, cx))
             .children(sections)
             .context_menu(move |menu, _, _| hidden_menu(menu, &state, &this));
         div()
@@ -195,17 +196,17 @@ impl MainWindow {
                 div()
                     .flex_none()
                     .flex()
-                    .gap(px(4.))
+                    .gap(px(2.))
                     .child(self.settings_row(cx).flex_1().min_w_0())
                     .child(
                         icon_button("share", "share", t("action.share"))
-                            .size(px(36.))
+                            .size(px(34.))
                             .tooltip(with_shortcut(t("action.share"), ActionId::Share, cx))
                             .on_click(cx.listener(|this, _, window, cx| this.run_action(ActionId::Share, window, cx))),
                     )
                     .child(
                         icon_button("help", "help", t("action.show_help"))
-                            .size(px(36.))
+                            .size(px(34.))
                             .tooltip(with_shortcut(t("action.show_help"), ActionId::ShowHelp, cx))
                             .on_click(
                                 cx.listener(|this, _, window, cx| this.run_action(ActionId::ShowHelp, window, cx)),

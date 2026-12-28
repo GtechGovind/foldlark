@@ -137,6 +137,8 @@ pub struct FolderView {
     selection: Selection,
     selected_size: u64,
     selected_sign: u64,
+    /// How often the user has selected something here. New rows and what the app selects do not count.
+    choices: usize,
     /// Every selected item is an archive.
     only_archives: bool,
     /// Exactly two folders are selected.
@@ -221,6 +223,7 @@ impl FolderView {
             selection: Selection::default(),
             selected_size: 0,
             selected_sign: 0,
+            choices: 0,
             only_archives: false,
             two_folders: false,
             bin_size: 0,
@@ -337,8 +340,14 @@ impl FolderView {
         self.focus.focus(window, cx);
     }
 
-    /// Call it after every change, so the status bar never has to count.
+    /// Call it whenever the user has selected something else.
     fn selection_changed(&mut self, cx: &mut Context<Self>) {
+        self.choices += 1;
+        self.count_selected(cx);
+    }
+
+    /// Call it after every other change of the rows, so the status bar never has to count.
+    fn count_selected(&mut self, cx: &mut Context<Self>) {
         let mut sign = DefaultHasher::new();
         self.selected_size = 0;
         for item in self.selection.selected(&self.rows.visible) {
@@ -431,7 +440,7 @@ impl Render for FolderView {
             .flex_col()
             .text_size(px(self.text))
             .line_height(relative(TEXT_LINE))
-            .children(self.filter.as_ref().map(|bar| self.filter_bar(bar, cx)))
+            .children(self.filter.as_ref().map(|bar| self.filter_bar(bar, window, cx)))
             .children(self.pick.as_ref().map(|bar| self.pick_bar(bar, cx)))
             .children(self.has_header().then(|| self.header(cx)))
             .child(list)

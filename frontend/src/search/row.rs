@@ -4,8 +4,8 @@ use std::{ops::Range, path::Path, time::SystemTime};
 
 use backend_core::search::{MatchLine, Words};
 use gpui::{
-    AnyElement, App, ClickEvent, Context, FontWeight, HighlightStyle, IntoElement, ParentElement, Pixels, Role,
-    SharedString, Styled, StyledText, Window, div, prelude::*, px, relative,
+    AnyElement, App, ClickEvent, Context, FontWeight, HighlightStyle, IntoElement, MouseButton, ParentElement, Pixels,
+    Role, SharedString, Styled, StyledText, Window, div, prelude::*, px, relative,
 };
 
 use super::{
@@ -21,7 +21,7 @@ use crate::{
         keys,
         motion::waiting,
         text::{number, t, t_with},
-        theme::{colors, sizes},
+        theme::{colors, letters, sizes},
     },
 };
 
@@ -129,7 +129,7 @@ impl Palette {
             None => whole,
         };
         let is_command = matches!(choice, Choice::Command(..));
-        let (clicked, is_blocked) = (choice.clone(), choice.is_blocked());
+        let (clicked, pointed, is_blocked) = (choice.clone(), choice.clone(), choice.is_blocked());
         let quiet = if is_selected { colors.text } else { colors.muted };
         div()
             // Not its place in the list: results may move while the mouse button is down.
@@ -148,9 +148,16 @@ impl Palette {
             .rounded(px(12.))
             .when(is_selected, |row| row.bg(colors.selected))
             .when(!is_selected, |row| row.hover(move |row| row.bg(colors.raised)))
+            // As in a folder, a file has to be selected before a click opens it.
             .on_click(cx.listener(move |this, event: &ClickEvent, window, cx| {
-                this.choose(clicked.clone(), event.modifiers().control, window, cx);
+                let reveal = event.modifiers().control;
+                let is_open = is_selected || reveal || !matches!(clicked, Choice::File(_));
+                match is_open {
+                    true => this.choose(clicked.clone(), reveal, window, cx),
+                    false => this.select(&clicked, cx),
+                }
             }))
+            .on_mouse_down(MouseButton::Right, cx.listener(move |this, _, _, cx| this.select(&pointed, cx)))
             .child(self.picture_of(choice, px(28.), cx))
             .child(
                 div()
@@ -171,7 +178,7 @@ impl Palette {
                     })),
             )
             .when(is_roomy && !about.is_empty(), |row| {
-                row.child(div().w(px(136.)).flex_none().truncate().text_color(quiet).child(about))
+                row.child(div().w(letters(136., cx)).flex_none().truncate().text_color(quiet).child(about))
             })
             .when(!end.is_empty() || !is_command, |row| {
                 row.child(div().min_w(px(78.)).flex_none().text_right().text_color(quiet).child(end))

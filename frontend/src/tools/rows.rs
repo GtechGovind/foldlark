@@ -24,6 +24,9 @@ fn thin_height(cx: &App) -> Pixels {
     letters(24., cx)
 }
 
+/// A line needs as much for more than its name.
+const WIDE: Pixels = px(480.);
+
 pub struct Rows {
     /// The line with the keyboard.
     pub at: usize,
@@ -55,6 +58,11 @@ impl Rows {
         true
     }
 
+    /// Whether a line has room for more than its name. Known while the lines are drawn.
+    pub fn are_wide(&self) -> bool {
+        self.scroll.0.borrow().base_handle.bounds().size.width >= WIDE
+    }
+
     /// Goes to a line, with some lines around it in sight.
     pub fn go(&mut self, to: usize) {
         self.at = to;
@@ -84,7 +92,7 @@ impl Rows {
             .track_focus(&self.focus)
             .tab_index(0)
             .flex_1()
-            .min_h_0()
+            .min_h(line_height(cx) * 2.)
             .relative()
             .child(uniform_list("tool-lines", count, cx.processor(draw)).track_scroll(&self.scroll).size_full())
             .child(Scrollbar::vertical(&self.scroll))

@@ -28,6 +28,7 @@ use super::{
 use crate::{
     app::{Backend, Run},
     tools,
+    ui::theme::colors,
 };
 
 /// How long the menu waits to know whether an item is a folder. Normally that takes a few
@@ -71,6 +72,12 @@ pub fn layer(window: &mut Window, cx: &mut App) -> Entity<MenuLayer> {
         layers.insert(window.window_handle().window_id(), this);
         MenuLayer::default()
     })
+}
+
+/// Whether a menu is open in this window.
+pub fn is_open(window: &Window, cx: &App) -> bool {
+    let layers = cx.try_global::<Layers>().and_then(|layers| layers.0.get(&window.window_handle().window_id()));
+    layers.and_then(WeakEntity::upgrade).is_some_and(|layer| layer.read(cx).open.is_some())
 }
 
 /// Runs `work` with the layer of this window, if the window has drawn one.
@@ -144,7 +151,7 @@ impl MenuLayer {
                     Offer::Apps(apps) => Apps::Found(apps, std::mem::take(&mut late)),
                 };
                 let filled = layer.update(cx, |layer, cx| {
-                    layer.plain.levels.first.set_apps(apps_menu(found, &item));
+                    layer.plain.levels.first.set_apps(apps_menu(found, &item, colors(cx).text));
                     layer.refresh(cx);
                 });
                 if filled.is_err() {
@@ -165,7 +172,7 @@ impl MenuLayer {
     ) {
         let mut levels = own::whole(request, kind, cx);
         if let [item] = &request.items[..] {
-            levels.first.set_apps(apps_menu(Apps::Looking, item));
+            levels.first.set_apps(apps_menu(Apps::Looking, item, colors(cx).text));
         }
         tools::add_to_menu(&mut levels, &request.items, &request.place, &request.now, cx);
         let target = others::target(request);
@@ -210,12 +217,14 @@ impl MenuLayer {
         let left = cx.on_focus_out(&focus, window, |layer, _, _, cx| {
             layer.forget(cx);
         });
+        menu.unfold(&[]);
         self.open = Some(Open {
             corner: place::main(&menu, position, window.viewport_size()).origin,
-            menu: menu.one_deep(),
+            menu,
             at: None,
             scroll: ScrollHandle::new(),
             beside: None,
+            unfolded: Vec::new(),
             crossing: None,
             focus,
             before,
@@ -285,10 +294,15 @@ impl MenuLayer {
 
     /// A row was clicked, or Enter pressed on it.
     pub(super) fn choose(&mut self, is_beside: bool, at: usize, window: &mut Window, cx: &mut Context<Self>) {
-        let Some(open) = &self.open else { return };
+        let Some(open) = &mut self.open else { return };
         let menu = if is_beside { open.menu_beside() } else { Some(&open.menu) };
         let Some(row) = menu.and_then(|menu| menu.row(at)).filter(|row| row.blocked.is_none()) else { return };
         if row.sub.is_some() {
+            if is_beside {
+                open.toggle(at);
+                cx.on_next_frame(window, |_, _, cx| cx.notify());
+                return cx.notify();
+            }
             return self.light(at, cx);
         }
         let (choice, run) = (row.choice.clone(), open.run.clone());

@@ -162,10 +162,38 @@ fn a_click_shows_at_once_and_is_saved(cx: &mut TestAppContext) {
 }
 
 #[gpui::test]
+fn a_switch_stays_beside_its_name_at_every_width(cx: &mut TestAppContext) {
+    let mut test = Test::new(cx);
+    for page in ["settings.home", "settings.windows"] {
+        test.open(page);
+        for width in (372..1500).step_by(60) {
+            test.resize((width as f32, 730.));
+            let page = test.sees("settings-content").unwrap();
+            let rows: Vec<_> = PAGES[test.view.read_with(test.cx, |view, _| view.page)]
+                .columns
+                .iter()
+                .flat_map(|groups| groups.iter().flat_map(|group| group.rows))
+                .filter(|row| matches!(row.control, options::Control::Switch(..)))
+                .collect();
+            assert!(!rows.is_empty());
+            for row in rows {
+                let switch = test.sees(&format!("switch-{}", t(row.label))).unwrap();
+                let name = test.sees(&format!("name-{}", t(row.label))).unwrap();
+                assert!(name.right() <= switch.left() && switch.right() <= page.right(), "{} at {width}", row.label);
+                assert!(name.top() < switch.bottom() && switch.top() < name.bottom(), "{} at {width}", row.label);
+            }
+        }
+    }
+}
+
+#[gpui::test]
 fn a_list_opens_a_menu_with_the_values(cx: &mut TestAppContext) {
     let mut test = Test::new(cx);
     test.open("settings.home");
     test.click("settings.new_tab");
+    // The menu ends where the button ends, so it does not hang over the edge of the page.
+    let (button, row) = (test.sees("settings.new_tab").unwrap(), test.sees("settings.same_folder").unwrap());
+    assert!(row.right() <= button.right(), "{row:?} {button:?}");
     assert!(test.sees("settings.same_folder").is_some());
     test.cx.simulate_keystrokes("down down enter");
     test.until("the choice is saved", |saved| saved.new_tab == NewTab::SameFolder);
@@ -308,11 +336,25 @@ fn the_search_shows_settings_of_all_pages(cx: &mut TestAppContext) {
     assert!(test.sees("settings.theme-settings.dark").is_some());
 }
 
+/// Two parts with the same id end a test, once something like a screen reader listens.
+#[gpui::test]
+fn each_part_of_a_search_has_a_place_of_its_own(cx: &mut TestAppContext) {
+    let mut test = Test::new(cx);
+    test.cx.simulate_accessibility_activation();
+    for letter in 'a'..='z' {
+        test.click("settings-find");
+        test.cx.simulate_keystrokes("ctrl-a");
+        test.cx.simulate_input(&letter.to_string());
+        test.draw();
+    }
+}
+
 #[gpui::test]
 fn reset_asks_first_and_keeps_what_it_does_not_know(cx: &mut TestAppContext) {
     let mut test = Test::new(cx);
     let change = |settings: &mut Settings| {
         settings.corners = 4;
+        settings.shared_folder = "X:\\shared".into();
         settings.other.insert("of_a_newer_version".into(), true.into());
     };
     test.cx.update(|_, cx| app::change_settings(change, cx));
@@ -324,6 +366,7 @@ fn reset_asks_first_and_keeps_what_it_does_not_know(cx: &mut TestAppContext) {
     test.click("settings.reset");
     test.click("settings.reset");
     test.until("reset", |saved| saved.corners == 20 && saved.other.contains_key("of_a_newer_version"));
+    assert_eq!(test.saved().shared_folder, "X:\\shared");
 }
 
 #[gpui::test]
@@ -429,6 +472,11 @@ fn long_german_words_and_larger_text_fit_too(cx: &mut TestAppContext) {
     });
     test.until("the language", |saved| saved.language == Language::German);
     assert_eq!(t("settings.title"), "Einstellungen");
+    let hint = |test: &mut Test| {
+        test.cx.run_until_parked();
+        test.view.read_with(test.cx, |view, cx| view.find.read(cx).presentation().placeholder().clone())
+    };
+    assert_eq!(hint(&mut test), t("settings.find"));
     all_pages_fit(&mut test);
 }
 
@@ -607,10 +655,10 @@ fn an_app_that_runs_from_a_folder_offers_nothing_that_changes_windows(cx: &mut T
     let mut test = Test::new(cx);
     let ready = format!("switch-{}", t("settings.keep_running"));
     let start = format!("switch-{}", t("settings.start_with_windows"));
-    test.open("settings.windows");
+    test.open("settings.home");
     assert!(test.sees(&ready).is_some() && test.sees(&start).is_some());
     test.cx.cx.update(|cx| app::portable::install(false, cx));
-    test.open("settings.windows");
+    test.open("settings.home");
     assert!(test.sees(&ready).is_none() && test.sees(&start).is_none());
     assert!(test.sees("settings-content").is_some());
 }

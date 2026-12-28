@@ -86,6 +86,7 @@ pub(crate) mod words;
 mod workspaces;
 
 use std::{
+    cell::Cell,
     collections::{HashMap, HashSet},
     rc::Rc,
     time::Instant,
@@ -99,7 +100,7 @@ use backend_core::{
 };
 use backend_engine::archives::may_be_inside;
 use gpui::{
-    AppContext, Context, Entity, FocusHandle, IntoElement, ParentElement, Point, Render, ScrollHandle, Styled,
+    AppContext, Context, Entity, FocusHandle, IntoElement, ParentElement, Pixels, Point, Render, ScrollHandle, Styled,
     Subscription, Window, canvas, div, prelude::*, px,
 };
 
@@ -129,7 +130,8 @@ use gestures::Gesture;
 use going::{Going, Missing};
 use pane::Pane;
 use sidebar::Sidebar;
-use stack::{Fan, Layout, TOP};
+pub use stack::TOP;
+use stack::{Fan, Layout};
 
 pub struct MainWindow {
     /// The job of opening it, until the first frame.
@@ -149,6 +151,10 @@ pub struct MainWindow {
     dragged: Option<TabId>,
     going: Option<Going>,
     tab_strip: ScrollHandle,
+    /// How wide the active tab was drawn. It changes with its name.
+    tab_width: Rc<Cell<Pixels>>,
+    /// How wide the strip was, and how much of it was out of sight.
+    tab_room: Rc<Cell<(Pixels, Pixels)>>,
     address: AddressBar,
     sidebar: Sidebar,
     /// The sheets behind the open one, slid apart.
@@ -173,9 +179,12 @@ pub struct MainWindow {
     touch: touch::Touching,
     _touch: gpui::Task<()>,
     pasted: Option<pasted::Pasted>,
+    began: Vec<pasted::Began>,
     /// Opens what files are held over.
     spring: spring::Spring,
     cover: Option<cover::OpenCover>,
+    /// The last page of each tab that renames many items, until they have their new names. So no step is lost.
+    renames: Vec<(TabId, Entity<tools::BatchRename>)>,
     shelf: shelf::Shelf,
     terminal: terminal::TerminalPanel,
     _remembered: [Subscription; 3],
@@ -208,6 +217,8 @@ impl MainWindow {
             dragged: None,
             going: None,
             tab_strip: ScrollHandle::new(),
+            tab_width: Rc::default(),
+            tab_room: Rc::default(),
             address: AddressBar::new(window, cx),
             sidebar: Sidebar::new(window, cx),
             fan: Fan::default(),
@@ -259,8 +270,10 @@ impl MainWindow {
             touch: touch::Touching::default(),
             _touch: touch::follow(window, cx),
             pasted: None,
+            began: Vec::new(),
             spring: spring::Spring::default(),
             cover: None,
+            renames: Vec::new(),
             shelf: shelf::Shelf::new(cx),
             terminal: terminal::TerminalPanel::default(),
             preview,
@@ -362,7 +375,7 @@ impl Render for MainWindow {
             side.left(px(12.)).bottom(px(14.)).child(self.sidebar(cards, cx))
         };
         let has_times = Backend::engine(cx).settings.read(|settings| settings.show_frame_times);
-        let shelf = self.shelf(window, cx);
+        let shelf = self.shelf_card(layout.sheets.left(), window, cx);
         let (this, files, colors) = (cx.entity(), cx.entity(), colors(cx));
         div()
             .track_focus(&self.focus)
@@ -387,7 +400,6 @@ impl Render for MainWindow {
             .child(self.sharing.clone())
             .child(self.preview.clone())
             .child(self.palette.clone())
-            .children(self.address.places.as_ref().and_then(|places| places.element()))
             .children(self.begun_keys(cx))
             .child(menus::layer(window, cx))
             .children(has_times.then(|| self.frame_times.draw(started, cx)))

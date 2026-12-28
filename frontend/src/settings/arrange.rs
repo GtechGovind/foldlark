@@ -66,7 +66,7 @@ impl SettingsView {
                         }
                     }
                 };
-                let move_it = self.movers(at, name, before.map(swap), after.map(swap), cx);
+                let move_it = self.movers(["tool-up", "tool-down"], at, name, before.map(swap), after.map(swap), cx);
                 line(sign, name).debug_selector(|| format!("tool-{}", tool.name())).child(move_it).child(remove)
             })
             .collect();
@@ -121,7 +121,7 @@ impl SettingsView {
                 .gap(px(12.))
                 .font_weight(FontWeight(500.))
                 .child(div().flex_1().min_w_0().child(t(name)))
-                .child(self.movers(at, name, before, after, cx))
+                .child(self.movers(["home-up", "home-down"], at, name, before, after, cx))
                 .child(switch(t(name), *field(&mut self.now.clone(), part), change, cx))
         });
         div().children(rows.collect::<Vec<_>>()).into_any_element()
@@ -130,6 +130,8 @@ impl SettingsView {
     /// Two buttons that move a line. At an end one of them does nothing and is grey.
     fn movers<F: Fn(&mut Settings) + Copy + Send + 'static>(
         &self,
+        // The search shows several lists at once, so each has names of its own for its buttons.
+        [id_up, id_down]: [&'static str; 2],
         at: usize,
         name: &'static str,
         up: Option<F>,
@@ -146,7 +148,8 @@ impl SettingsView {
                 },
             ))
         };
-        let (up, down) = (mover("up", "up", "settings.move_up", up), mover("down", "down", "settings.move_down", down));
+        let (up, down) =
+            (mover(id_up, "up", "settings.move_up", up), mover(id_down, "down", "settings.move_down", down));
         div().flex().flex_none().child(up).child(down)
     }
 }

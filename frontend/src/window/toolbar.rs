@@ -6,7 +6,6 @@ use backend_core::{
     settings::{Tool, ViewAs, tools},
 };
 use gpui::{AnyElement, Context, IntoElement, Styled, div, prelude::FluentBuilder, px};
-use gpui_component::button::Button;
 
 use super::{MainWindow, head::opens, touch_bar};
 use crate::{
@@ -16,7 +15,7 @@ use crate::{
     ui::{
         controls::{component_icon, icon_button, text_button},
         text::t,
-        theme::colors,
+        theme::{colors, letters},
         touch,
     },
 };
@@ -36,8 +35,10 @@ impl MainWindow {
         if touch::is_on() {
             all.retain(|tool| !matches!(tool, Tool::Action(id) if touch_bar::EDIT.contains(id)));
         }
-        let (shown, rest) = divide(all, width);
-        let more = (!rest.is_empty()).then(|| self.more_button(rest, cx).into_any_element());
+        // Larger letters need more room for the name and for New.
+        let words = NAME + NEW;
+        let (shown, rest) = divide(all, width + words - f32::from(letters(words, cx)));
+        let more = (!rest.is_empty()).then(|| self.more_button(rest, cx));
         // In front of New, or at the end when there is no New.
         let at = shown.iter().position(|tool| *tool == Tool::New).unwrap_or(shown.len());
         let mut buttons: Vec<_> = shown.into_iter().map(|tool| self.tool_button(tool, view_as, cx)).collect();
@@ -52,11 +53,11 @@ impl MainWindow {
             Tool::Gap => div().w(px(GAP)).flex_none().into_any_element(),
             Tool::Arrange => {
                 let button = icon_button("arrange", "sort", t("window.tool.arrange"));
-                opens(button, cx, |this, cx| menus::arrange_menu(&this.shown(cx))).into_any_element()
+                opens(button, cx, |this, cx| menus::arrange_menu(&this.shown(cx)))
             }
             Tool::New => {
                 let button = text_button("new", t("window.tool.new"), true, cx).icon(component_icon("plus"));
-                opens(button, cx, |_, _| menus::new_menu()).into_any_element()
+                opens(button, cx, |_, _| menus::new_menu())
             }
             Tool::Action(id) => {
                 let is_on = self.is_on(id, view_as, cx);
@@ -73,8 +74,12 @@ impl MainWindow {
     fn is_on(&self, id: ActionId, view_as: ViewAs, cx: &Context<Self>) -> Option<bool> {
         let settings = &Backend::engine(cx).settings;
         match id {
-            ActionId::ViewDetails => Some(view_as == ViewAs::Rows),
-            ActionId::ViewIcons => Some(view_as == ViewAs::Icons),
+            // These two stand for their relatives, which usually have no button.
+            ActionId::ViewDetails => Some(matches!(view_as, ViewAs::Rows | ViewAs::Names | ViewAs::Columns)),
+            ActionId::ViewIcons => Some(matches!(view_as, ViewAs::Icons | ViewAs::Tiles)),
+            ActionId::ViewNames => Some(view_as == ViewAs::Names),
+            ActionId::ViewTiles => Some(view_as == ViewAs::Tiles),
+            ActionId::ViewColumns => Some(view_as == ViewAs::Columns),
             ActionId::SplitPanes => Some(self.active_panes()?.has_two_columns()),
             ActionId::SplitDown => Some(self.active_panes()?.is_split_down()),
             ActionId::ShowDetails => Some(settings.read(|settings| settings.show_details)),
@@ -86,7 +91,7 @@ impl MainWindow {
     }
 
     /// Every tool that the window has no room for.
-    fn more_button(&self, rest: Vec<Tool>, cx: &mut Context<Self>) -> Button {
+    fn more_button(&self, rest: Vec<Tool>, cx: &mut Context<Self>) -> AnyElement {
         opens(icon_button("more", "more", t("window.tool.more")), cx, move |this, cx| {
             let now = this.situation(true, cx);
             let groups = rest.split(|tool| *tool == Tool::Gap);

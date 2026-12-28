@@ -26,6 +26,8 @@ use crate::{
 
 pub struct ImportView {
     run: Run,
+    /// Without a split view. The pane says it when it draws the page.
+    pub(super) is_alone: bool,
     focus: FocusHandle,
     /// `None` until Windows has answered once.
     cameras: Option<Vec<Source>>,
@@ -33,7 +35,8 @@ pub struct ImportView {
     /// What is on the chosen one, as far as it was counted. An error is a fixed short reason.
     found: Result<OnCamera, &'static str>,
     /// Our import from here runs. A second one would only wait and then find nothing.
-    is_importing: bool,
+    /// The import that runs.
+    importing: Option<Import>,
     /// The files of a phone, when the user wants to see them.
     browse: Option<Browse>,
     // Dropping a task cancels its work.
@@ -55,12 +58,13 @@ impl ImportView {
         });
         Self {
             run,
+            is_alone: true,
             focus,
             // Without a thread there is nothing to wait for.
             cameras: watching.is_none().then(Vec::new),
             chosen: None,
             found: Ok(OnCamera::default()),
-            is_importing: false,
+            importing: None,
             browse: None,
             looking: Task::ready(()),
             _watching: watching.unwrap_or(Task::ready(())),
@@ -87,9 +91,16 @@ impl ImportView {
         self.look_again(cx);
     }
 
+    /// Copies from the browser of a phone are imports too. When one of them ends, ours still runs.
+    pub fn work_ended(&mut self, ended: &Import, cx: &mut Context<Self>) {
+        if self.importing.as_ref().is_none_or(|ours| ours == ended) {
+            self.look_again(cx);
+        }
+    }
+
     /// Counts what is new, such as after an import or in another folder.
     pub fn look_again(&mut self, cx: &mut Context<Self>) {
-        self.is_importing = false;
+        self.importing = None;
         self.found = Ok(OnCamera::default());
         self.looking = Task::ready(());
         cx.notify();
@@ -123,12 +134,12 @@ impl ImportView {
 
     /// Whether pressing Import would do something.
     fn can_import(&self) -> bool {
-        !self.is_importing && self.found.is_ok_and(|found| found.new + found.unsure > 0)
+        self.importing.is_none() && self.found.is_ok_and(|found| found.new + found.unsure > 0)
     }
 
     fn start(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         let Some(import) = self.import(cx).filter(|_| self.can_import()) else { return };
-        self.is_importing = true;
+        self.importing = Some(import.clone());
         self.work(import, window, cx);
         cx.notify();
     }

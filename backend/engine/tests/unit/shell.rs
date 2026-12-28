@@ -45,7 +45,7 @@ fn every_file_that_fails_is_told() {
     assert_eq!(all(Shell.open(vec![missing("a.txt"), missing("b.txt")])), ["not_found", "not_found"]);
     assert_eq!(all(Shell.show_in_explorer(missing("a.txt"))), ["not_found"]);
     assert_eq!(all(Shell.choose_app(missing("a.txt"))), ["not_found"]);
-    let app = App { name: "none".into(), id: "none".into() };
+    let app = App { name: "none".into(), id: "none".into(), icon: None };
     assert_eq!(all(Shell.open_with(missing("a.txt"), app)), ["not_found"]);
 }
 

@@ -8,11 +8,11 @@ use gpui::{
     StatefulInteractiveElement, Styled, Task, div, px, relative,
 };
 
-use super::{SettingsView, controls::segments};
+use super::SettingsView;
 use crate::{
     app::{Backend, Command},
     ui::{
-        controls::{pressable, quiet},
+        controls::{choice, pressable, quiet},
         motion,
         text::{number, size, t, t_with},
         theme::{colors, letters},
@@ -97,7 +97,7 @@ impl SettingsView {
             // The page may be closed by now.
             let _ = view.update(cx, |view, cx| view.look_into(what, cx));
         };
-        let views = segments("settings.explore", self.index.explored.view, VIEWS, choose, cx);
+        let views = choice("settings.explore", self.index.explored.view, VIEWS, choose, cx);
         let list = match &self.index.explored.list {
             List::Nothing => div(),
             List::Waiting => waiting(cx),
@@ -156,7 +156,7 @@ fn shares(kinds: &[KindShare], cx: &App) -> Div {
             .gap(px(12.))
             .child(div().w(px(90.)).flex_none().truncate().child(name))
             .child(div().flex_1().h(px(8.)).rounded(px(4.)).bg(quiet(cx)).child(share))
-            .child(small(t_with("settings.explore.share", number(kind.files as usize)), cx))
+            .child(small(files(kind.files as usize), cx))
             .child(small(size(kind.bytes), cx))
     }))
 }
@@ -170,6 +170,11 @@ fn waiting(cx: &App) -> Div {
 
 fn note(key: &'static str, cx: &App) -> Div {
     div().py(px(10.)).text_color(colors(cx).muted).child(t(key))
+}
+
+/// "1 file", or how many.
+pub(super) fn files(count: usize) -> String {
+    if count == 1 { t("settings.files.one").into() } else { t_with("settings.files.many", number(count)) }
 }
 
 fn small(text: String, cx: &App) -> Div {

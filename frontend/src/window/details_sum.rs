@@ -60,7 +60,8 @@ impl MainWindow {
 }
 
 /// The lines about a sum, each with its label. Nothing before there is a first number.
-pub fn lines(added: &Added) -> Vec<(&'static str, String)> {
+/// `is_inside` is for one folder, which does not hold itself.
+pub fn lines(added: &Added, is_inside: bool) -> Vec<(&'static str, String)> {
     let Sum { files, folders, size: bytes, on_disk, unread } = added.sum;
     if *added == Added::default() {
         return Vec::new();
@@ -73,7 +74,7 @@ pub fn lines(added: &Added) -> Vec<(&'static str, String)> {
     };
     let holds = [
         count(files, "window.details.file", "window.details.files"),
-        count(folders, "window.details.folder", "window.details.folders"),
+        count(folders.saturating_sub(is_inside.into()), "window.details.folder", "window.details.folders"),
     ];
     let holds: Vec<_> = holds.into_iter().flatten().collect();
     let mut lines = vec![

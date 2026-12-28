@@ -6,11 +6,11 @@ use gpui::{
     Window, div,
 };
 
-use super::{SettingsView, controls::drop_button, draw::row};
+use super::{SettingsView, draw::row};
 use crate::{
     app::Backend,
     menus::{self, Choice, Menu, Row},
-    ui::{text::t, theme::colors},
+    ui::{controls::drop_button, text::t, theme::colors},
 };
 
 /// The editors on this PC. `None` while we look.

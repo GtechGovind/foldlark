@@ -1,5 +1,5 @@
 //! What Windows does in the network: PCs and their shared folders, the folders of cloud services, and sharing with
-//! devices near by.
+//! devices nearby.
 
 mod cloud_files;
 mod cloud_roots;

@@ -34,7 +34,7 @@ static NEXT: AtomicU64 = AtomicU64::new(0);
 pub enum Purpose {
     /// Files on a server that the user added.
     RemoteFiles,
-    /// Files to or from a device near by.
+    /// Files to or from a device nearby.
     Sharing,
     /// Looking which devices are near.
     Nearby,

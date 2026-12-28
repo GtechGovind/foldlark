@@ -23,18 +23,19 @@ impl MainWindow {
         if let Task::Copy { to, .. } | Task::Move { to, .. } | Task::Link { to, .. } = &ended.task {
             self.select_pasted(to, &ended.placed, cx);
         }
+        let is_free = self.may_select(ended.id, window, cx);
         match &ended.task {
             // From a page that covers the files, so nobody could see it.
             Task::Save { .. } if ended.all_done && self.cover().is_some() => self.tell("tools.saved", window, cx),
             // Ready to type a better name.
             Task::New { .. } | Task::NewFrom { .. } | Task::Save { .. } | Task::Gather { .. } | Task::Admin(_) => {
-                if let Some(made) = &ended.made {
+                if let Some(made) = ended.made.as_ref().filter(|_| is_free) {
                     // Another name would need admin rights again.
                     self.select_here(made, !matches!(ended.task, Task::Admin(_)), cx);
                 }
             }
             Task::Extract { .. } | Task::Pack { .. } => {
-                if let Some(made) = &ended.made {
+                if let Some(made) = ended.made.as_ref().filter(|_| is_free) {
                     self.select_here(made, false, cx);
                 }
             }
@@ -42,8 +43,11 @@ impl MainWindow {
                 self.taken_out(items, *reason, ended.fetched.clone(), window, cx);
             }
             Task::Burn(items) if ended.all_done => self.burn(items.clone(), false, window, cx),
-            Task::Rename { item, name } if ended.all_done => self.select_here(&item.with_file_name(name), false, cx),
-            Task::Nest { folder, names } if ended.all_done => {
+            Task::Rename { item, name } if ended.all_done && is_free => {
+                let typed = || item.with_file_name(name);
+                self.select_here(&ended.made.clone().unwrap_or_else(typed), false, cx);
+            }
+            Task::Nest { folder, names } if ended.all_done && is_free => {
                 if let Some(first) = names.first() {
                     self.select_here(&folder.with_file_name(first), false, cx);
                 }
@@ -52,7 +56,7 @@ impl MainWindow {
                 if ended.unchecked {
                     self.tell("tools.split.unchecked", window, cx);
                 }
-                if let Some(made) = &ended.made {
+                if let Some(made) = ended.made.as_ref().filter(|_| is_free) {
                     self.select_here(made, false, cx);
                 }
             }

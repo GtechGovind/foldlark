@@ -9,6 +9,9 @@ fn a_time_of_today_is_a_clock_and_an_older_one_a_day() {
     assert_eq!(when(Some(at(24 * 20_000 - 5)), now, 0), "Yesterday");
     // On a clock two hours ahead, 23:00 is already the next day.
     assert_eq!(when(Some(at(24 * 20_000 - 1)), now, 7200), "01:00");
+    // As in the lists of files. Day 20,000 was a Friday.
+    assert_eq!(when(Some(at(24 * 19_998 + 9)), now, 0), "Wed 09:00");
+    assert_eq!(when(Some(at(24 * 19_980)), now, 0), "14 Sep");
     assert_eq!(when(None, now, 0), "");
 }
 

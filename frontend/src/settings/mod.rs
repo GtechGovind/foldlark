@@ -82,6 +82,8 @@ static PAGES: [&Page; 11] = [
 
 pub struct SettingsView {
     run: Run,
+    /// Without a split view. The pane says it when it draws the page.
+    pub is_alone: bool,
     /// The number of the page in [`PAGES`].
     page: usize,
     /// What the user looks for, in small letters. Empty shows the page.
@@ -120,7 +122,12 @@ impl SettingsView {
         let mut subscriptions = vec![
             cx.subscribe_in(&find, window, |view, input, event: &InputEvent, _, cx| {
                 if matches!(event, InputEvent::Change) {
+                    let was_empty = view.wanted.is_empty();
                     view.wanted = input.read(cx).value().trim().to_lowercase();
+                    // The search shows rows of every page.
+                    if was_empty && !view.wanted.is_empty() {
+                        PAGES.iter().for_each(|page| view.load_parts(page.title, cx));
+                    }
                     cx.notify();
                 }
             }),
@@ -136,6 +143,7 @@ impl SettingsView {
         }
         let mut view = Self {
             run,
+            is_alone: true,
             page: 0,
             wanted: String::new(),
             find,
@@ -157,7 +165,7 @@ impl SettingsView {
             room: draw::Room::of(window.viewport_size().width),
             _subscriptions: subscriptions,
         };
-        view.load_parts(cx);
+        view.load_parts(PAGES[view.page].title, cx);
         view
     }
 
@@ -170,12 +178,13 @@ impl SettingsView {
             self.wanted.clear();
             self.find.update(cx, |find, cx| find.set_value("", window, cx));
         }
-        self.load_parts(cx);
+        self.load_parts(PAGES[page].title, cx);
         cx.notify();
     }
 
-    fn load_parts(&mut self, cx: &mut Context<Self>) {
-        match PAGES[self.page].title {
+    /// Asks for what only the page with this title shows.
+    fn load_parts(&mut self, page: &str, cx: &mut Context<Self>) {
+        match page {
             "settings.look" => self.read_themes(cx),
             "settings.files" => {
                 self.find_editors(cx);
@@ -228,6 +237,8 @@ impl SettingsView {
 
     /// Takes over what was saved, here, in another window or by hand.
     fn follow_saved(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        // The language comes a moment after the change of the settings.
+        self.find.update(cx, |find, cx| find.set_placeholder(t("settings.find"), window, cx));
         let settings = Backend::engine(cx).settings;
         if settings.read(|settings| *settings == self.saved) {
             return;
@@ -238,7 +249,6 @@ impl SettingsView {
         if indexes(&new) != indexes(&self.saved) {
             self.read_index(cx);
         }
-        self.find.update(cx, |find, cx| find.set_placeholder(t("settings.find"), window, cx));
         self.saved = new.clone();
         self.now = new;
         for (slider, range) in self.sliders.values() {
@@ -254,11 +264,20 @@ impl SettingsView {
         self.asks_reset = false;
         self.change(
             |settings| {
-                // Fields that this version does not know belong to another one, and servers and add-ons are no setting.
-                let (other, servers) = (std::mem::take(&mut settings.other), std::mem::take(&mut settings.servers));
-                let extensions = std::mem::take(&mut settings.extensions);
-                let welcomed = settings.welcomed;
-                *settings = Settings { other, servers, extensions, welcomed, ..Settings::default() };
+                let old = std::mem::take(settings);
+                *settings = Settings {
+                    // Fields that this version does not know belong to another one.
+                    other: old.other,
+                    welcomed: old.welcomed,
+                    // What the user has made or added is no setting, and nothing could bring it back.
+                    servers: old.servers,
+                    extensions: old.extensions,
+                    rename_presets: old.rename_presets,
+                    own_commands: old.own_commands,
+                    folder_rules: old.folder_rules,
+                    shared_folder: old.shared_folder,
+                    ..Settings::default()
+                };
             },
             cx,
         );

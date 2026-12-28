@@ -4,10 +4,11 @@ use backend_core::items::{ItemKind, SortOrder, sort_items};
 use backend_engine::archives::{Amount, Contents, contents::inside};
 use gpui::{
     App, Context, FontWeight, IntoElement, Pixels, Render, Role, SharedString, UniformListScrollHandle, Window, div,
-    point, prelude::*, px, text, uniform_list,
+    point, prelude::*, px, uniform_list,
 };
 use gpui_component::scroll::ScrollableElement;
 
+use super::panel::sign_and_words;
 use crate::{
     files::{kind_icon, words::Kind},
     transfers,
@@ -21,7 +22,7 @@ use crate::{
 const MOST: usize = 5_000;
 /// Names that will be left out come first, but not so many that they hide the rest.
 const MOST_LEFT_OUT: usize = 20;
-const LINE: Pixels = px(32.);
+const LINE: Pixels = px(40.);
 /// How far each folder moves its content to the right.
 const STEP: f32 = 22.;
 
@@ -131,7 +132,8 @@ impl ArchiveView {
 
     fn draw_line(&self, at: usize, cx: &App) -> impl IntoElement + use<> {
         let colors = colors(cx);
-        let row = div().id(("preview-entry", at)).role(Role::ListItem).h(LINE).px(px(18.)).flex().items_center();
+        let row =
+            div().id(("preview-entry", at)).role(Role::ListItem).w_full().h(LINE).px(px(18.)).flex().items_center();
         let Some(line) = self.listing.lines.get(at) else {
             let more = t_with("preview.archive.more", number(self.listing.more));
             return row.aria_label(more.clone()).text_color(colors.muted).child(more);
@@ -142,9 +144,9 @@ impl ArchiveView {
             None => size(line.size),
         };
         row.aria_label(format!("{}, {end}", line.name))
-            .gap(px(10.))
+            .gap(px(12.))
             .pl(px(18. + STEP * line.depth.min(12) as f32))
-            .child(div().flex_none().child(kind_icon(line.kind, 20., cx)))
+            .child(div().flex_none().child(kind_icon(line.kind, 28., cx)))
             .child(
                 div()
                     .flex_1()
@@ -167,7 +169,7 @@ impl ArchiveView {
 impl Render for ArchiveView {
     fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         if self.count() == 0 {
-            return div().text_color(colors(cx).muted).child(text!(t("files.empty.archive"))).into_any_element();
+            return sign_and_words("archive", t("files.empty.archive"), cx).id("preview-empty").into_any_element();
         }
         let lines = cx.processor(|this, range: std::ops::Range<usize>, _, cx| {
             range.map(|at| this.draw_line(at, cx)).collect::<Vec<_>>()

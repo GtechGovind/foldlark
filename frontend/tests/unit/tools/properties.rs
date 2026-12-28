@@ -140,7 +140,7 @@ fn one_file_is_told_and_nothing_changes_with_cancel(cx: &mut TestAppContext) {
     let before = file.metadata().unwrap().file_attributes();
     let mut test = Test::new(vec![file.clone()], cx);
     let heard = test.heard();
-    for fact in ["notes.txt", "Kind: Text", "Size: 5 bytes (5 bytes)", "Created: Today"] {
+    for fact in ["notes.txt", "Kind: Text", "Size: 5 bytes", "Created: Today"] {
         assert!(heard.contains(fact), "{fact} is missing in {heard}");
     }
     assert!(!test.shows("properties.page.details"), "a text file has no details");

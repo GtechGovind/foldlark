@@ -15,7 +15,7 @@ use crate::ui::{
     icons::icon,
     motion,
     text::{size, t},
-    theme::{colors, shadow},
+    theme::{colors, low_shadow, small_shadow},
     touch,
 };
 
@@ -43,7 +43,7 @@ fn tool(id: &'static str, label: &'static str, always: bool, cx: &App) -> Statef
         .justify_center()
         .cursor_pointer()
         .bg(colors.panel)
-        .shadow(shadow(false, cx))
+        .shadow(low_shadow(cx))
         .border_1()
         .border_color(gpui::transparent_black())
         .when(!always && !touch::is_on(), |tool| tool.opacity(0.).group_hover(GROUP, |tool| tool.opacity(1.)))
@@ -162,7 +162,7 @@ pub fn progress(shown: &Shown, cx: &Context<Preview>) -> Option<impl IntoElement
         .justify_between()
         .rounded(px(14.))
         .bg(colors.panel)
-        .shadow(shadow(true, cx))
+        .shadow(small_shadow(cx))
         .child(motion::spinner(18., cx))
         .child(div().font_weight(FontWeight(600.)).child(words))
         .child(cancel);

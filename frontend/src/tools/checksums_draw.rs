@@ -12,12 +12,12 @@ use gpui_component::{Disableable, input::Input, live_region::LiveRegion, scroll:
 use super::{
     Checksums,
     checksums::{Match, State, Work, why},
-    page::{head, list_box, part_title, row_for, text_box},
+    page::{head, list_box, part_title, row_for},
 };
 use crate::{
     app::Command,
     ui::{
-        controls::{choice, component_icon, icon_button, text_button},
+        controls::{choice, component_icon, field, icon_button, text_button},
         icons::icon,
         text::{t, t_with},
         theme::{MONO, colors, letters, sizes},
@@ -40,7 +40,7 @@ impl Render for Checksums {
             .flex()
             .flex_col()
             .text_color(colors(cx).text)
-            .child(head(title, None, self.buttons(cx), cx))
+            .child(head(title, self.buttons(cx), cx))
             .child(
                 div()
                     .flex_1()
@@ -113,7 +113,7 @@ impl Checksums {
             .items_center()
             .gap(px(14.))
             .child(choice("tools.sums.kind", self.kind, kinds, change, cx))
-            .child(text_box(compare, cx).min_w(px(260.)))
+            .child(div().flex().flex_1().min_w(px(260.)).child(field(&self.compare, compare, cx)))
     }
 
     fn list(&self, window: &Window, cx: &mut Context<Self>) -> impl IntoElement + use<> {
@@ -174,7 +174,7 @@ impl Checksums {
             .pr(px(10.))
             .rounded(px(11.))
             .when(at == self.row, |row| row.bg(colors.raised))
-            .child(div().flex_1().min_w_0().truncate().child(name))
+            .child(div().flex_1().min_w(px(140.)).truncate().child(name))
             .children(sign.map(|(sign, color, verdict)| {
                 div()
                     .flex()
@@ -187,8 +187,8 @@ impl Checksums {
                     .child(verdict)
             }))
             .child(
+                // As wide as it is long, because half a checksum is of no use.
                 div()
-                    .flex_1()
                     .min_w_0()
                     .truncate()
                     .when(is_hash, |text| text.font_family(MONO).text_size(letters(12.5, cx)))

@@ -42,7 +42,8 @@ impl Sharing {
         // The old one ends first.
         self.around = None;
         self.devices.clear();
-        self.limits.clear();
+        // What Windows said is about its own window and not about this search. It goes when the panel closes.
+        self.limits.retain(|code| search && code == "no_windows_sharing");
         cx.notify();
         let Some(search) = wanted else { return };
         let Some(into) = self.downloads.clone() else {

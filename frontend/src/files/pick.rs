@@ -16,7 +16,7 @@ use super::{FolderView, words::Kind};
 use crate::{
     menus::{self, Menu, Row},
     ui::{
-        controls::{component_icon, icon_button, text_button},
+        controls::{icon_button, text_button},
         icons::icon,
         text::{number, t, t_with},
         theme::colors,
@@ -164,6 +164,7 @@ impl FolderView {
     pub(super) fn pick(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         let Some(Ok(found)) = self.pick.as_ref().map(|bar| &bar.found) else { return };
         let Some(&first) = found.first() else { return };
+        self.restore = None;
         self.selection.add(found.iter().copied());
         if let Some(row) = self.row_of(first) {
             self.reveal(row);
@@ -180,6 +181,8 @@ impl FolderView {
             Ok(_) if count == 1 => t("files.pick.one").to_owned(),
             Ok(_) => t_with("files.pick.found", number(count)),
         };
+        // What is selected already stays so.
+        let select = if self.selection.count() == 0 { "files.pick.select" } else { "files.pick.add" };
         let kind = KINDS.iter().find(|(kind, _)| *kind == bar.kind).map_or("", |(_, label)| label);
         let days = DATES.iter().find(|(days, _)| *days == bar.days).map_or("", |(_, label)| label);
         div()
@@ -224,7 +227,7 @@ impl FolderView {
                     .child(hint),
             )
             .child(
-                text_button("pick-select", t("files.pick.select"), true, cx)
+                text_button("pick-select", t(select), true, cx)
                     .small()
                     .disabled(count == 0)
                     .on_click(cx.listener(|this, _, window, cx| this.pick(window, cx))),
@@ -246,25 +249,23 @@ impl FolderView {
         cx: &mut Context<Self>,
     ) -> Div {
         let (this, run) = (cx.weak_entity(), self.run.clone());
-        let button = text_button(id, t(now), false, cx).small().icon(component_icon("chevron-down")).on_click(
-            move |_, window, cx| {
-                let row = |(value, label): (T, &'static str)| {
-                    let this = this.clone();
-                    let choose = move |_: &mut Window, cx: &mut App| {
-                        // The pane may be closed by now.
-                        let _ = this.update(cx, |this, cx| {
-                            if let Some(bar) = &mut this.pick {
-                                set(bar, value);
-                            }
-                            this.pick_again(cx);
-                        });
-                    };
-                    Row { icon: None, ..Row::run("", label, choose) }.checked(label == now)
+        let button = text_button(id, t(now), false, cx).small().dropdown_caret(true).on_click(move |_, window, cx| {
+            let row = |(value, label): (T, &'static str)| {
+                let this = this.clone();
+                let choose = move |_: &mut Window, cx: &mut App| {
+                    // The pane may be closed by now.
+                    let _ = this.update(cx, |this, cx| {
+                        if let Some(bar) = &mut this.pick {
+                            set(bar, value);
+                        }
+                        this.pick_again(cx);
+                    });
                 };
-                let menu = Menu::new(vec![values.map(row).into()]);
-                menus::open(menu, window.mouse_position(), run.clone(), window, cx);
-            },
-        );
+                Row { icon: None, ..Row::run("", label, choose) }.checked(label == now)
+            };
+            let menu = Menu::new(vec![values.map(row).into()]);
+            menus::open(menu, window.mouse_position(), run.clone(), window, cx);
+        });
         div().flex_none().child(button)
     }
 }

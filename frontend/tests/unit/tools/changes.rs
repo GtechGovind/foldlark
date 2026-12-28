@@ -58,7 +58,7 @@ fn a_click_shows_what_is_there_and_nothing_for_what_is_gone(cx: &mut TestAppCont
         assert!(started.elapsed() < Duration::from_secs(10));
         cx.run_until_parked();
     }
-    assert_eq!(view.read_with(cx, |view, _| view.state()), (t("tools.changes.off").to_owned(), false));
+    assert_eq!(view.read_with(cx, |view, _| view.state()), (Some(t("tools.changes.off").to_owned()), None));
 
     view.update(cx, |view, cx| {
         view.reading = Task::ready(());
@@ -73,7 +73,9 @@ fn a_click_shows_what_is_there_and_nothing_for_what_is_gone(cx: &mut TestAppCont
         cx.notify();
     });
     cx.run_until_parked();
-    assert!(view.read_with(cx, |view, _| view.state()).0.ends_with("Only the newest 2 are shown"));
+    assert!(
+        view.read_with(cx, |view, _| view.state()).0.is_some_and(|says| says.ends_with("Only the newest 2 are shown"))
+    );
     for row in ["changed-0", "changed-1"] {
         let at = cx.debug_bounds(row).unwrap().origin + point(pixels(60.), pixels(20.));
         cx.simulate_mouse_down(at, MouseButton::Left, Modifiers::default());

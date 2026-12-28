@@ -19,7 +19,7 @@ use crate::{
     ui::{
         controls::{choice, icon_button, switch, text_button},
         text::{number, t, t_with},
-        theme::colors,
+        theme::{colors, letters},
     },
 };
 
@@ -117,23 +117,24 @@ impl Render for Pictures {
             .flex()
             .flex_col()
             .text_color(colors(cx).text)
-            .child(head(title, None, vec![start.into_any_element(), close.into_any_element()], cx))
+            .child(head(title, vec![start.into_any_element(), close.into_any_element()], cx))
             .child(
-                div()
-                    .id("pictures-choices")
-                    .flex_1()
-                    .min_h_0()
-                    .overflow_y_scroll()
-                    .flex()
-                    .flex_col()
-                    .gap(px(18.))
-                    .px(px(24.))
-                    .pb(px(18.))
-                    .child(part("tools.pictures.size", size.into_any_element(), cx))
-                    .child(part("tools.pictures.format", format.into_any_element(), cx))
-                    .child(part("tools.pictures.turn", turn.into_any_element(), cx))
-                    .child(labelled("tools.pictures.without_details", clean).max_w(px(460.)))
-                    .child(labelled("tools.pictures.replace", replace).max_w(px(460.))),
+                div().id("pictures-choices").flex_1().min_h_0().overflow_y_scroll().child(
+                    div()
+                        .w_full()
+                        .max_w(letters(620., cx))
+                        .mx_auto()
+                        .flex()
+                        .flex_col()
+                        .gap(px(18.))
+                        .px(px(24.))
+                        .py(px(18.))
+                        .child(part("tools.pictures.size", size.into_any_element(), cx))
+                        .child(part("tools.pictures.format", format.into_any_element(), cx))
+                        .child(part("tools.pictures.turn", turn.into_any_element(), cx))
+                        .child(labelled("tools.pictures.without_details", clean))
+                        .child(labelled("tools.pictures.replace", replace)),
+                ),
             )
     }
 }

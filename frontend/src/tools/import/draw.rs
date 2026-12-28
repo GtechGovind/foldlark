@@ -10,7 +10,10 @@ use gpui::{
 };
 use gpui_component::Disableable;
 
-use super::ImportView;
+use super::{
+    super::page::{heading, side},
+    ImportView,
+};
 use crate::{
     app::{Backend, Command},
     ui::{
@@ -58,8 +61,8 @@ impl Render for ImportView {
             .flex()
             .flex_col()
             .gap(px(20.))
-            .px(px(24.))
-            .py(px(18.))
+            .px(side(self.is_alone))
+            .py(px(if self.is_alone { 18. } else { 8. }))
             .text_color(colors(cx).text)
             .text_size(letters(15., cx))
             .on_key_down(cx.listener(|this, event: &KeyDownEvent, window, cx| {
@@ -69,15 +72,7 @@ impl Render for ImportView {
                     cx.stop_propagation();
                 }
             }))
-            .child(
-                div()
-                    .id("import-title")
-                    .role(Role::Heading)
-                    .aria_label(title)
-                    .text_size(letters(24., cx))
-                    .font_weight(FontWeight(680.))
-                    .child(title),
-            )
+            .when(self.is_alone, |page| page.child(heading(title.into(), cx)))
             .children(self.browse.is_none().then(|| self.cameras(cx)))
             .child(content)
     }
@@ -130,7 +125,7 @@ impl ImportView {
                 .icon(component_icon("refresh"))
                 .on_click(cx.listener(|this, _, _, cx| this.look_again(cx))),
             Ok(_) => {
-                let words = if self.is_importing { "tools.import.running" } else { "tools.import.start" };
+                let words = if self.importing.is_some() { "tools.import.running" } else { "tools.import.start" };
                 text_button("import-start", t(words), true, cx)
                     .icon(component_icon("download"))
                     .disabled(!self.can_import())
@@ -223,7 +218,7 @@ fn middle(sign: &'static str, text: &'static str, is_busy: bool, cx: &App) -> An
             icon(sign, px(40.)).text_color(colors(cx).muted).into_any_element()
         })
         .child(
-            div().max_w(px(320.)).text_center().text_size(letters(16., cx)).font_weight(FontWeight(640.)).child(text),
+            div().max_w(px(380.)).text_center().text_size(letters(16., cx)).font_weight(FontWeight(640.)).child(text),
         )
         .into_any_element()
 }

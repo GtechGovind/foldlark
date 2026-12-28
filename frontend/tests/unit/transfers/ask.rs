@@ -43,19 +43,13 @@ fn a_conflict_shows_both_sides_and_every_answer(cx: &mut TestAppContext) {
         "Keep both",
         "Skip",
         "Keep newer",
-        "Do the same for all others",
-        "Cancel all",
+        "Cancel",
     ] {
         assert!(heard.contains(text), "{text} is missing in {heard}");
     }
-    for name in [
-        "transfers-replace",
-        "transfers-keep-both",
-        "transfers-skip",
-        "transfers-newer",
-        "transfers-same",
-        "transfers-stop",
-    ] {
+    // There are no others.
+    assert!(!test.shows("transfers-same"));
+    for name in ["transfers-replace", "transfers-keep-both", "transfers-skip", "transfers-newer", "transfers-stop"] {
         assert!(test.cx.debug_bounds(name).unwrap().size.height >= px(28.), "{name} is too small");
     }
     test.click("transfers-keep-both");
@@ -148,6 +142,21 @@ fn deleting_for_good_asks_and_the_safe_button_has_the_focus(cx: &mut TestAppCont
 }
 
 #[gpui::test]
+fn nothing_is_told_as_running_before_the_answer(cx: &mut TestAppContext) {
+    let place = Folder::new();
+    let items = vec![place.file("a.txt", "a"), place.file("b.txt", "b")];
+    let mut test = Test::new(&place, cx);
+    test.start(FileWork::Delete { items, forever: true });
+    dialog(&mut test);
+    test.cx.executor().advance_clock(SHOW_AFTER);
+    test.until("it would be shown", |view| view.works[0].shown);
+    assert!(!test.shows("transfers-card"));
+    assert!(test.heard().contains("They cannot come back."));
+    test.click("transfers-no");
+    test.ended();
+}
+
+#[gpui::test]
 fn a_dangerous_delete_asks_twice(cx: &mut TestAppContext) {
     let place = Folder::new();
     let folder = place.folder("many");
@@ -166,6 +175,15 @@ fn a_dangerous_delete_asks_twice(cx: &mut TestAppContext) {
         test.ended();
         assert_eq!(folder.exists(), last == "transfers-no");
     }
+}
+
+#[test]
+fn a_sync_says_where_deleted_files_go() {
+    let step = |count, kept| confirm::sync_step("C:\\b.txt".into(), count, kept);
+    let (one, many, kept) = (step(1, None), step(2, None), step(2, Some("Kept")));
+    assert_eq!((&*one.title, &*one.meaning), ("Delete b.txt?", "It goes to the Recycle Bin."));
+    assert_eq!((&*many.title, &*many.meaning), ("Delete 2 items?", "They go to the Recycle Bin."));
+    assert_eq!(kept.meaning, "Where there is no Recycle Bin, deleted files go to the folder \"Kept\".");
 }
 
 #[gpui::test]
@@ -196,7 +214,7 @@ fn emptying_the_recycle_bin_asks_first() {
 #[gpui::test]
 fn a_small_window_shows_every_answer(cx: &mut TestAppContext) {
     let place = Folder::new();
-    let mut test = conflicts(&place, 1, cx);
+    let mut test = conflicts(&place, 2, cx);
     for (width, height) in [(1200., 800.), (640., 560.)] {
         test.cx.simulate_resize(gpui::size(px(width), px(height)));
         test.draw();

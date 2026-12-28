@@ -8,21 +8,22 @@ use backend_core::{
 };
 use gpui::{
     AccessibleAction, AnyElement, App, AppContext, Context, Div, ElementId, InteractiveElement, IntoElement,
-    MouseButton, ParentElement, Render, Role, SharedString, Stateful, StatefulInteractiveElement, Styled, Window,
-    WindowControlArea, div, prelude::FluentBuilder, px,
+    MouseButton, ParentElement, Render, Rgba, Role, SharedString, Stateful, StatefulInteractiveElement, Styled, Window,
+    WindowControlArea, div, linear_color_stop, linear_gradient, prelude::FluentBuilder, px,
 };
-use gpui_component::{Disableable, Sizable};
+use gpui_component::{Disableable, ElementExt, Sizable};
 
 use crate::ui::{
     controls::{icon_button, pressable, quiet, with_shortcut},
     icons::{folder, icon},
     keys,
     text::{t, t_with},
-    theme::{colors, letters, shadow, sizes},
+    theme::{colors, letters, sizes, small_shadow},
     touch,
 };
 use crate::window::{
     MainWindow,
+    sidebar::rows::name_and_end,
     spring::{Spot, springs},
     stack::{Layout, TOP},
     words::place_icon,
@@ -45,7 +46,7 @@ impl Render for DragLabel {
             .truncate()
             .rounded(px(13.))
             .bg(colors.panel)
-            .shadow(shadow(true, cx))
+            .shadow(small_shadow(cx))
             .text_color(colors.text)
             .font_weight(gpui::FontWeight(640.))
             .child(self.0.clone())
@@ -61,9 +62,11 @@ impl MainWindow {
     ) -> impl IntoElement + use<> {
         let is_small = layout.is_small;
         let all = self.tabs.all();
-        // A small window shows only the active tab. Ctrl+Tab reaches the others.
-        let shown = |at: &usize| !is_small || self.tabs.active().is_some_and(|tab| tab.id() == all[*at].id());
-        let tabs: Vec<AnyElement> = (0..all.len()).filter(shown).filter_map(|at| self.tab(at, cx)).collect();
+        let tabs: Vec<AnyElement> = (0..all.len()).filter_map(|at| self.tab(at, cx)).collect();
+        let active = self.tabs.active().and_then(|active| all.iter().position(|tab| tab.id() == active.id()));
+        let (strip, room) = (self.tab_strip.clone(), self.tab_room.clone());
+        // What is not in sight at the left and at the right.
+        let hidden = [-strip.offset().x, strip.max_offset().x + strip.offset().x].map(|hidden| hidden > px(1.));
         // Grey when there is nothing to go to.
         let button = |name, label, action: ActionId, cx: &mut Context<Self>| {
             let is_off = action.action().blocked_by(&self.situation(false, cx)).is_some();
@@ -94,30 +97,52 @@ impl MainWindow {
             )
             .child(
                 div()
-                    .id("tabs")
-                    .role(Role::TabList)
-                    .aria_label(t("window.tabs"))
+                    .relative()
                     .min_w_0()
                     .flex()
-                    .gap(px(4.))
-                    .overflow_x_scroll()
-                    .track_scroll(&self.tab_strip)
-                    .on_mouse_up_out(
-                        MouseButton::Left,
-                        cx.listener(|this, event: &gpui::MouseUpEvent, window, cx| {
-                            this.tab_dropped_outside(event.position, window, cx);
-                        }),
+                    .on_prepaint(move |bounds, window, _| {
+                        let (new, old) = ((bounds.size.width, strip.max_offset().x), room.get());
+                        if new == old {
+                            return;
+                        }
+                        room.set(new);
+                        if new.0 != old.0
+                            && let Some(active) = active
+                        {
+                            strip.scroll_to_item(active);
+                        }
+                        window.on_next_frame(|window, _| window.refresh());
+                    })
+                    .child(
+                        div()
+                            .id("tabs")
+                            .debug_selector(|| "tabs".into())
+                            .role(Role::TabList)
+                            .aria_label(t("window.tabs"))
+                            .min_w_0()
+                            .flex()
+                            .gap(px(4.))
+                            .overflow_x_scroll()
+                            .track_scroll(&self.tab_strip)
+                            .on_mouse_up_out(
+                                MouseButton::Left,
+                                cx.listener(|this, event: &gpui::MouseUpEvent, window, cx| {
+                                    this.tab_dropped_outside(event.position, window, cx);
+                                }),
+                            )
+                            .children(tabs),
                     )
-                    .children(tabs),
+                    .when(hidden[0], |strip| strip.child(more_tabs(true, cx)))
+                    .when(hidden[1], |strip| strip.child(more_tabs(false, cx))),
             )
             .child(div().ml(px(4.)).flex_none().child(new_tab))
             .children(self.workspace_name(cx).filter(|_| !is_small))
             .children(Backend::engine(cx).is_private.then(|| private_mark(is_small, cx)))
             .child(drag_area().min_w(px(24.)))
             .child(if is_small {
-                button("search", "window.find", ActionId::ShowCommands, cx).into_any_element()
+                stay_in_pane(button("search", "window.find", ActionId::ShowCommands, cx)).into_any_element()
             } else {
-                search_box(cx).into_any_element()
+                stay_in_pane(search_box(cx)).into_any_element()
             })
             .child(div().w(px(6.)).flex_none())
             .child(
@@ -145,6 +170,7 @@ impl MainWindow {
         let place = &tab.panes.active().current().place;
         let name: SharedString = self.place_name(place, cx).into();
         let label = if pinned { t_with("window.tab.pinned", &name) } else { name.to_string() };
+        let (strip, width) = (self.tab_strip.clone(), self.tab_width.clone());
         let (this, drag_name) = (cx.weak_entity(), name.clone());
         let element = pressable(("tab", at), label, cx)
             .debug_selector(move || format!("tab-{at}"))
@@ -154,12 +180,20 @@ impl MainWindow {
             .tab_stop(is_active)
             .h(px(34.))
             .flex_none()
-            .max_w(px(220.))
+            .max_w(letters(220., cx))
             .gap(px(8.))
             .px(px(12.))
             .rounded(px(10.))
             .text_color(if is_active { colors.text } else { colors.muted })
-            .when(is_active, |tab| tab.bg(colors.panel))
+            .when(is_active, |tab| {
+                tab.bg(colors.panel).on_prepaint(move |bounds, window, _| {
+                    // With a longer name it would be cut at the edge of the strip.
+                    if width.replace(bounds.size.width) != bounds.size.width {
+                        strip.scroll_to_item(at);
+                        window.on_next_frame(|window, _| window.refresh());
+                    }
+                })
+            })
             .font_weight(gpui::FontWeight(if is_active { 620. } else { 480. }))
             .when(!is_active, |tab| tab.hover(|tab| tab.bg(colors.raised)))
             .child(match place_icon(place) {
@@ -241,12 +275,34 @@ fn drag_area() -> Div {
     div().flex_1().h_full().window_control_area(WindowControlArea::Drag)
 }
 
+/// At an end of the strip, where it goes on.
+fn more_tabs(is_left: bool, cx: &App) -> impl IntoElement + use<> {
+    let frame = Rgba { a: 1., ..colors(cx).frame };
+    let turn = if is_left { 270. } else { 90. };
+    let fade = linear_gradient(turn, linear_color_stop(frame.opacity(0.), 0.), linear_color_stop(frame, 1.));
+    div()
+        .debug_selector(move || if is_left { "tabs-left" } else { "tabs-right" }.into())
+        .absolute()
+        .top_0()
+        .h_full()
+        .w(px(32.))
+        .bg(fade)
+        .map(|fade| if is_left { fade.left_0() } else { fade.right_0() })
+}
+
+/// A click leaves the keyboard where it is, so that a command from the search reaches the files.
+fn stay_in_pane<E: InteractiveElement>(element: E) -> E {
+    element.on_mouse_down(MouseButton::Left, |_, window, _| window.prevent_default())
+}
+
 /// Looks like a box to type in, and opens the search.
-fn search_box(cx: &mut Context<MainWindow>) -> impl IntoElement + use<> {
+fn search_box(cx: &mut Context<MainWindow>) -> Stateful<Div> {
     let muted = colors(cx).muted;
     pressable("search", with_shortcut(t("window.find"), ActionId::ShowCommands, cx), cx)
+        .debug_selector(|| "search".into())
         .w(px(300.))
-        .flex_shrink(1.)
+        // It gives its room away before a tab is out of sight.
+        .flex_shrink(1000.)
         .min_w(px(140.))
         .h(px(36.))
         .gap(px(10.))
@@ -256,8 +312,11 @@ fn search_box(cx: &mut Context<MainWindow>) -> impl IntoElement + use<> {
         .text_color(muted)
         .cursor_text()
         .child(icon("search", px(18.)).text_color(muted))
-        .child(div().flex_1().child(t("window.find")))
-        .children(keys::text_of(ActionId::ShowCommands, cx).map(|keys| div().text_size(letters(12., cx)).child(keys)))
+        .child(name_and_end(
+            t("window.find").into(),
+            div().text_size(letters(12., cx)).children(keys::text_of(ActionId::ShowCommands, cx)),
+            cx,
+        ))
         .on_click(cx.listener(|this, _, window, cx| this.run_action(ActionId::ShowCommands, window, cx)))
 }
 

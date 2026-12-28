@@ -125,5 +125,9 @@ fn a_contrast_theme_and_the_text_size_of_windows_come_first(cx: &mut gpui::TestA
         cx.set_global(WindowsEase(Ease { contrast: None, text: 100, has_animations: true }));
         apply(&settings, cx);
         assert_eq!((sizes(cx).text, colors(cx).dark, letters(13., cx)), (text, false, before));
+        // The size of the user is for every text, and the words of the sidebar need the room.
+        let narrow = sizes(cx).sidebar;
+        apply(&Settings { text_size: 18, ..settings }, cx);
+        assert!(letters(14., cx) == px(18.) && sizes(cx).sidebar > narrow);
     });
 }

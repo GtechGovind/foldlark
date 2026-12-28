@@ -128,6 +128,55 @@ pub const PAGE: Page = Page {
                     },
                 ],
             },
+            Group {
+                title: "settings.menus",
+                rows: &[
+                    Setting {
+                        label: "settings.other_menus",
+                        control: Switch(|now| now.other_menus, |new, is_on| new.other_menus = is_on),
+                    },
+                    Setting { label: "settings.add_ons", control: Part(super::options::Part::AddOns) },
+                ],
+            },
+            Group {
+                title: "settings.terminals",
+                rows: &[Setting {
+                    label: "settings.terminal",
+                    control: List(&[
+                        Pick {
+                            label: "settings.terminal.automatic",
+                            is_chosen: |now| now.terminal == Terminal::Automatic,
+                            choose: |new| new.terminal = Terminal::Automatic,
+                        },
+                        Pick {
+                            label: "settings.terminal.powershell",
+                            is_chosen: |now| now.terminal == Terminal::PowerShell,
+                            choose: |new| new.terminal = Terminal::PowerShell,
+                        },
+                        Pick {
+                            label: "settings.terminal.prompt",
+                            is_chosen: |now| now.terminal == Terminal::CommandPrompt,
+                            choose: |new| new.terminal = Terminal::CommandPrompt,
+                        },
+                        Pick {
+                            label: "settings.terminal.linux",
+                            is_chosen: |now| now.terminal == Terminal::Linux,
+                            choose: |new| new.terminal = Terminal::Linux,
+                        },
+                    ]),
+                }],
+            },
+            Group {
+                title: "settings.photos",
+                rows: &[
+                    Setting { label: "settings.photo_folders", control: Part(Part::PhotoFolders) },
+                    Setting { label: "settings.import_folder", control: Part(Part::ImportFolder) },
+                ],
+            },
+            Group {
+                title: "settings.other_apps",
+                rows: &[Setting { label: "settings.editor", control: Part(Part::Editor) }],
+            },
         ],
         &[
             Group {
@@ -206,57 +255,8 @@ pub const PAGE: Page = Page {
                 ],
             },
             Group {
-                title: "settings.menus",
-                rows: &[
-                    Setting {
-                        label: "settings.other_menus",
-                        control: Switch(|now| now.other_menus, |new, is_on| new.other_menus = is_on),
-                    },
-                    Setting { label: "settings.add_ons", control: Part(super::options::Part::AddOns) },
-                ],
-            },
-            Group {
-                title: "settings.terminals",
-                rows: &[Setting {
-                    label: "settings.terminal",
-                    control: List(&[
-                        Pick {
-                            label: "settings.terminal.automatic",
-                            is_chosen: |now| now.terminal == Terminal::Automatic,
-                            choose: |new| new.terminal = Terminal::Automatic,
-                        },
-                        Pick {
-                            label: "settings.terminal.powershell",
-                            is_chosen: |now| now.terminal == Terminal::PowerShell,
-                            choose: |new| new.terminal = Terminal::PowerShell,
-                        },
-                        Pick {
-                            label: "settings.terminal.prompt",
-                            is_chosen: |now| now.terminal == Terminal::CommandPrompt,
-                            choose: |new| new.terminal = Terminal::CommandPrompt,
-                        },
-                        Pick {
-                            label: "settings.terminal.linux",
-                            is_chosen: |now| now.terminal == Terminal::Linux,
-                            choose: |new| new.terminal = Terminal::Linux,
-                        },
-                    ]),
-                }],
-            },
-            Group {
                 title: "settings.toolbar",
                 rows: &[Setting { label: "settings.toolbar.buttons", control: Part(Part::Toolbar) }],
-            },
-            Group {
-                title: "settings.photos",
-                rows: &[
-                    Setting { label: "settings.photo_folders", control: Part(Part::PhotoFolders) },
-                    Setting { label: "settings.import_folder", control: Part(Part::ImportFolder) },
-                ],
-            },
-            Group {
-                title: "settings.other_apps",
-                rows: &[Setting { label: "settings.editor", control: Part(Part::Editor) }],
             },
         ],
     ],

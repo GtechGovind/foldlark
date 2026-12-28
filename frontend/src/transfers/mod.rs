@@ -61,7 +61,7 @@ use crate::{
     app::{Backend, FileWork, Run},
     ui::text::{t, t_with},
 };
-pub use confirm::{WIDTH, body};
+pub use confirm::{WIDTH, ask_sync_delete, body};
 use conflict::Asked;
 pub use errors::{error, is_about_archives};
 use history::HistoryList;
@@ -73,6 +73,8 @@ use work::Work;
 
 /// Work that ends sooner is not shown, because it would only flash.
 const SHOW_AFTER: Duration = Duration::from_millis(400);
+/// How long a line stays that asks for nothing.
+const MINOR: Duration = Duration::from_secs(6);
 
 /// Whether the panel is in sight.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -100,6 +102,8 @@ pub struct Transfers {
 
 /// Work has ended, and the window may have to follow it.
 pub struct Ended {
+    /// What [`Transfers::start`] gave for this work.
+    pub id: usize,
     /// Parts were joined, and nothing was there to compare them with.
     pub unchecked: bool,
     pub task: Task,
@@ -134,8 +138,8 @@ impl Transfers {
         this
     }
 
-    /// Asks what must be asked, then does the work and shows its progress.
-    pub fn start(&mut self, work: FileWork, _: &mut Window, cx: &mut Context<Self>) {
+    /// Asks what must be asked, then does the work and shows its progress. Gives the number of this work.
+    pub fn start(&mut self, work: FileWork, _: &mut Window, cx: &mut Context<Self>) -> usize {
         let task = match work {
             FileWork::Import(import) => Task::Import(import),
             FileWork::Open(items) => Task::Open(items),
@@ -192,10 +196,10 @@ impl Transfers {
             FileWork::Undo => Task::Undo(None),
             FileWork::Redo => Task::Redo(None),
         };
-        self.begin(task, cx);
+        self.begin(task, cx)
     }
 
-    fn begin(&mut self, task: Task, cx: &mut Context<Self>) {
+    fn begin(&mut self, task: Task, cx: &mut Context<Self>) -> usize {
         let id = self.next_id;
         self.next_id += 1;
         let engine = Backend::engine(cx);
@@ -227,6 +231,7 @@ impl Transfers {
         }
         self.works.push(work);
         cx.notify();
+        id
     }
 
     fn work(&mut self, id: usize) -> Option<&mut Work> {
@@ -292,6 +297,7 @@ impl Transfers {
             && summary.problem.is_none()
             && !summary.cancelled;
         let ended = Ended {
+            id,
             task: work.task.clone(),
             made: summary.made.clone(),
             placed: summary.placed.clone(),
@@ -315,6 +321,17 @@ impl Transfers {
             if let Some(work) = self.work(id).filter(|work| stopped::needs_dialog(work)) {
                 stopped::open(cx.weak_entity(), work, window, cx);
             }
+        }
+        if let Some(work) = self.work(id).filter(|work| work.is_minor()) {
+            let timer = cx.background_executor().timer(MINOR);
+            work._readers = [
+                gpui::Task::ready(()),
+                cx.spawn(async move |this, cx| {
+                    timer.await;
+                    // The window may be closed by now.
+                    let _ = this.update(cx, |this, cx| this.forget(id, cx));
+                }),
+            ];
         }
         if has_news {
             self.panel = self.panel.told();
@@ -359,9 +376,14 @@ impl Transfers {
             self.close_question(id, window, cx);
         } else {
             work.give_up();
-            self.works.retain(|work| work.id != id);
-            self.close_empty_panel();
+            self.forget(id, cx);
         }
+        cx.notify();
+    }
+
+    fn forget(&mut self, id: usize, cx: &mut Context<Self>) {
+        self.works.retain(|work| work.id != id);
+        self.close_empty_panel();
         cx.notify();
     }
 

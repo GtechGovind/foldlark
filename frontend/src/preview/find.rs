@@ -16,7 +16,7 @@ use crate::{
         controls::icon_button,
         icons::icon,
         text::{number, t},
-        theme::{colors, letters, shadow},
+        theme::{colors, letters, small_shadow},
     },
 };
 
@@ -196,7 +196,7 @@ impl Find {
             .gap(px(4.))
             .rounded(px(12.))
             .bg(colors.panel)
-            .shadow(shadow(true, cx))
+            .shadow(small_shadow(cx))
             .child(icon("search", px(18.)).text_color(colors.muted))
             .child(Input::new(&self.input).aria_label(t("preview.find")).appearance(false).flex_1())
             .child(

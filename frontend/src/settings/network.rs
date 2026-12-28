@@ -17,6 +17,7 @@ use super::{
 use crate::{
     app::Backend,
     home::words::when,
+    tools::message,
     ui::{
         text::{number, size, t, t_with},
         theme::{colors, letters},
@@ -89,7 +90,9 @@ impl SettingsView {
             None => return div().into_any_element(),
             Some(Err(_)) => return note(t("settings.connections.failed").into(), cx).into_any_element(),
             Some(Ok(entries)) if entries.is_empty() => {
-                return note(t("settings.connections.none").into(), cx).into_any_element();
+                return message("network", t("settings.connections.none"), Vec::new(), cx)
+                    .pt(px(36.))
+                    .into_any_element();
             }
             Some(Ok(entries)) => entries,
         };

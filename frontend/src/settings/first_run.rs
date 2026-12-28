@@ -10,14 +10,15 @@ use gpui::{
 };
 use gpui_component::WindowExt;
 
-use super::{
-    controls::{segments, switch},
-    draw::row,
-};
+use super::{controls::switch, draw::row};
 use crate::{
     app::{self, Backend},
     transfers::sheet,
-    ui::{controls::text_button, text::t, theme::letters},
+    ui::{
+        controls::{choice, text_button},
+        text::t,
+        theme::letters,
+    },
     window,
 };
 
@@ -111,10 +112,15 @@ impl Render for FirstRun {
                     .font_weight(FontWeight(680.))
                     .child(t("first_run.title")),
             )
-            .child(row(t("settings.theme"), segments("settings.theme", Some(self.theme), THEMES, choose, cx)))
+            .child(row(t("settings.theme"), choice("settings.theme", self.theme, THEMES, choose, cx)))
             .child(row(
-                t("settings.import"),
-                switch(t("settings.import"), self.from_explorer, set(|page, is_on| page.from_explorer = is_on), cx),
+                t("settings.import.at_start"),
+                switch(
+                    t("settings.import.at_start"),
+                    self.from_explorer,
+                    set(|page, is_on| page.from_explorer = is_on),
+                    cx,
+                ),
             ))
             .children(of_windows)
             .children(updates)

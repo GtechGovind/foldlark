@@ -15,7 +15,7 @@ use std::{
 use backend_core::{
     items::{ItemKind, ItemPath},
     locks::lock,
-    search::Words,
+    search::{Words, is_aside},
     settings::SearchWith,
 };
 use backend_index::{Results, search_folder};
@@ -356,7 +356,7 @@ impl Search {
         &self.0.index
     }
 
-    /// Finds folders everywhere, best first. Each answer replaces the one before. Drop the job when the words change.
+    /// Finds folders everywhere, best first, and hidden ones and those of Windows at the end. Each answer replaces the one before. Drop the job when the words change.
     pub fn folders(&self, words: Words) -> io::Result<Running<Vec<ItemPath>>> {
         let inner = self.0.clone();
         Running::start("find folders", move |events, cancel| {
@@ -367,6 +367,7 @@ impl Search {
                 // Files with the same words come between them, so it looks at many names.
                 if let Some(mut results) = session.index.search(&words, &Scope::Everywhere, AMONG, &stopped) {
                     results.found.retain(is_folder);
+                    results.found.sort_by_key(|found| is_aside(found.rank));
                     events.send(paths(&results.found));
                 }
                 return;
@@ -378,11 +379,16 @@ impl Search {
                 // A drive that cannot be read must not hide the others. It is logged there.
                 let _ = search_folder(&drive, &words, &stopped, &mut |batch: Vec<Found>| {
                     best.extend(batch.into_iter().filter(is_folder));
-                    best.sort_unstable_by_key(|found| Reverse(found.rank));
+                    best.sort_unstable_by_key(|found| (is_aside(found.rank), Reverse(found.rank)));
                     best.truncate(FOLDERS);
-                    events.send(paths(&best));
+                    // Those at the end wait, or they would fill the list until better ones are found.
+                    let first = best.partition_point(|found| !is_aside(found.rank));
+                    if first > 0 {
+                        events.send(paths(&best[..first]));
+                    }
                 });
             }
+            events.send(paths(&best));
         })
     }
 

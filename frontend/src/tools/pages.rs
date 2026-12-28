@@ -2,7 +2,7 @@
 
 use backend_core::navigation::Tool;
 use backend_engine::operations::Task;
-use gpui::{AnyView, App, AppContext, Entity, Focusable, Window};
+use gpui::{AnyView, App, AppContext, Entity, Focusable, Render, Window};
 
 use super::{
     changes::ChangesView, compare::CompareView, drives::DrivesView, duplicates::DuplicatesView, import::ImportView,
@@ -60,17 +60,18 @@ impl PanePage {
         self.tool.folder().is_some()
     }
 
-    pub fn draw(&self) -> AnyView {
+    /// The page, which is `is_alone` in the window or lies in a split view under the bar with its name.
+    pub fn draw(&self, is_alone: bool, cx: &mut App) -> AnyView {
         match &self.page {
-            Page::Drives(page) => page.clone().into(),
-            Page::Places(page) => page.clone().into(),
-            Page::Import(page) => page.clone().into(),
-            Page::Changes(page) => page.clone().into(),
-            Page::Space(page) => page.clone().into(),
-            Page::Duplicates(page) => page.clone().into(),
-            Page::Compare(page) => page.clone().into(),
-            Page::Side(page) => page.clone().into(),
-            Page::Sync(page) => page.clone().into(),
+            Page::Drives(page) => drawn(page, |page| page.is_alone = is_alone, cx),
+            Page::Places(page) => drawn(page, |page| page.is_alone = is_alone, cx),
+            Page::Import(page) => drawn(page, |page| page.is_alone = is_alone, cx),
+            Page::Changes(page) => drawn(page, |page| page.is_alone = is_alone, cx),
+            Page::Space(page) => drawn(page, |page| page.is_alone = is_alone, cx),
+            Page::Duplicates(page) => drawn(page, |page| page.is_alone = is_alone, cx),
+            Page::Compare(page) => drawn(page, |page| page.is_alone = is_alone, cx),
+            Page::Side(page) => drawn(page, |page| page.is_alone = is_alone, cx),
+            Page::Sync(page) => drawn(page, |page| page.is_alone = is_alone, cx),
         }
     }
 
@@ -95,8 +96,10 @@ impl PanePage {
             Page::Compare(page) => page.update(cx, CompareView::look),
             Page::Side(page) => page.update(cx, SideView::look),
             Page::Sync(page) => page.update(cx, SyncView::refresh),
-            // These follow what they show, or have a button to look again.
-            Page::Drives(_) | Page::Places(_) | Page::Changes(_) | Page::Space(_) => {}
+            Page::Drives(page) => page.update(cx, DrivesView::look),
+            Page::Places(page) => page.update(cx, PlacesView::read),
+            Page::Changes(page) => page.update(cx, ChangesView::read),
+            Page::Space(page) => page.update(cx, SpaceView::look),
         }
     }
 
@@ -104,8 +107,8 @@ impl PanePage {
     pub fn work_ended(&self, task: &Task, cx: &mut App) {
         match &self.page {
             Page::Import(page) => {
-                if matches!(task, Task::Import(_)) {
-                    page.update(cx, ImportView::look_again);
+                if let Task::Import(ended) = task {
+                    page.update(cx, |page, cx| page.work_ended(ended, cx));
                 }
             }
             Page::Duplicates(page) => page.update(cx, |page, cx| page.work_ended(task, cx)),
@@ -116,6 +119,11 @@ impl PanePage {
             Page::Side(_) | Page::Drives(_) | Page::Places(_) | Page::Changes(_) => {}
         }
     }
+}
+
+fn drawn<T: Render>(page: &Entity<T>, place: impl FnOnce(&mut T), cx: &mut App) -> AnyView {
+    page.update(cx, |page, _| place(page));
+    page.clone().into()
 }
 
 /// The key of its name.

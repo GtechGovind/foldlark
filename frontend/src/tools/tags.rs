@@ -6,14 +6,14 @@ use backend_core::{
     items::ItemPath,
     organise::{COLORS, List, ListKind, Listed, Marks, Organised, SHAPES, TagLook},
 };
-use gpui::{AnyElement, App, Div, FontWeight, Rgba, SharedString, Svg, div, prelude::*, px, relative};
+use gpui::{AnyElement, App, Div, FontWeight, Rgba, SharedString, div, prelude::*, px, relative};
 
 use super::now;
 use crate::{
     app::{Command, Organising, Run},
     ui::{
         controls::{pressable, quiet},
-        icons::icon,
+        icons::{Icon, icon},
         text::{t, t_with},
         theme::colors,
     },
@@ -52,7 +52,7 @@ pub fn icon_of(list: &List) -> &'static str {
 }
 
 /// The shape of a tag, or the icon of another list.
-pub fn sign(list: &List, size: f32, cx: &App) -> Svg {
+pub fn sign(list: &List, size: f32, cx: &App) -> Icon {
     let is_tag = list.kind == ListKind::Tag;
     icon(icon_of(list), px(size)).text_color(if is_tag { color_of(list.look, cx) } else { colors(cx).text })
 }
@@ -61,7 +61,7 @@ pub fn sign(list: &List, size: f32, cx: &App) -> Svg {
 /// Collections say nothing about the item itself.
 pub fn signs(now: &Organised, marks: &Marks, cx: &App) -> Option<(Div, f32)> {
     let tags = tags_of(now, marks).take(MOST_SIGNS).map(|tag| sign(tag, SIGN, cx));
-    let tags: Vec<Svg> =
+    let tags: Vec<Icon> =
         tags.chain(has_note(marks).then(|| icon("note", px(SIGN)).text_color(colors(cx).muted))).collect();
     let width = tags.len() as f32 * (SIGN + SIGN_GAP) - SIGN_GAP;
     (!tags.is_empty()).then(|| (div().flex_none().flex().items_center().gap(px(SIGN_GAP)).children(tags), width))

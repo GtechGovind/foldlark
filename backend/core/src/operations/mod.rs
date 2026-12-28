@@ -31,8 +31,8 @@ pub mod sync;
 mod tests;
 pub mod undo;
 
-pub use paths::is_same;
 pub(crate) use paths::parts;
+pub use paths::{is_inside, is_same};
 
 use crate::{
     items::{ItemKind, ItemPath},

@@ -74,6 +74,7 @@ pub use checksums::Checksums;
 pub use cover::CoverPage;
 pub use menu::{add_to_menu, list_menu};
 pub use own_commands::OwnCommands;
+pub use page::message;
 pub use pages::PanePage;
 pub use pictures::Pictures;
 pub use rename::BatchRename;

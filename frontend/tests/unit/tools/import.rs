@@ -111,7 +111,7 @@ fn a_card_is_counted_imported_and_then_has_nothing_new(cx: &mut TestAppContext) 
     until(&view, cx, is_counted);
     view.read_with(cx, |view, _| {
         assert_eq!((view.found.unwrap().new, view.found.unwrap().here), (0, 2));
-        assert!(!view.can_import() && !view.is_importing);
+        assert!(!view.can_import() && view.importing.is_none());
     });
 }
 
