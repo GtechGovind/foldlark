@@ -8,7 +8,8 @@ Contents: [Install](#install) · [The window](#the-window) · [Folders](#folders
 [Tabs and two sides](#tabs-and-two-sides) · [Workspaces](#workspaces) · [Terminal](#terminal) ·
 [Servers and Linux](#servers-and-linux) · [Recycle Bin](#recycle-bin) ·
 [In place of File Explorer](#in-place-of-file-explorer) ·
-[Settings](#settings) · [Shortcuts](#shortcuts) · [Known limits](#known-limits)
+[Settings](#settings) · [Shortcuts](#shortcuts) · [Coming soon](#coming-soon) ·
+[Known limits](#known-limits)
 
 ## Install
 
@@ -977,6 +978,22 @@ These actions are in menus and in the search box: Bring back the tabs of last ti
 Move tab to a new window, Recycle Bin, This PC, Network, Libraries, Control Panel, What changed, Where the space went,
 Larger icons, Smaller icons, Sort by name, date, type or size, Open with, Open terminal here as administrator, Open in
 File Explorer, Pin, New file, Restore, Empty Recycle Bin, Undo history, Connect to a server.
+
+## Coming soon
+
+None of this exists yet. Each line is an open issue, where you can follow it or help. There are no dates.
+
+- [Send to iPhone, iPad and Mac with nothing to install there](https://github.com/GtechGovind/foldlark/issues/29). This is still research.
+- [Browse phones and cameras inside the app](https://github.com/GtechGovind/foldlark/issues/30)
+- [More languages, also from right to left](https://github.com/GtechGovind/foldlark/issues/31)
+- [A build for Windows on ARM](https://github.com/GtechGovind/foldlark/issues/32)
+- [Install with winget and Scoop](https://github.com/GtechGovind/foldlark/issues/33)
+- [The zip version updates itself](https://github.com/GtechGovind/foldlark/issues/34)
+- [Search with the index of "Everything"](https://github.com/GtechGovind/foldlark/issues/35)
+- [Add-ons can do more: places in the sidebar, columns in every view](https://github.com/GtechGovind/foldlark/issues/36)
+- [Several terminals at once, and the mouse in the terminal](https://github.com/GtechGovind/foldlark/issues/37)
+- [More than 5,000 search results as a folder](https://github.com/GtechGovind/foldlark/issues/38)
+- [More with your fingers: move tabs, pins and columns, and select text](https://github.com/GtechGovind/foldlark/issues/39)
 
 ## Known limits
 
