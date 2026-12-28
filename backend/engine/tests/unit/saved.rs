@@ -98,7 +98,7 @@ fn with_the_index_it_stays_current_by_itself() {
     let test = Test::new();
     let disk = test.disk();
     let find: crate::session::FindDrives = Arc::new(move |_, found| found(disk.clone()));
-    let session = Session::new(&test.root.join("index"), Vec::new(), find).unwrap();
+    let session = Session::new(&test.root.join("index"), Vec::new(), find, Arc::default()).unwrap();
     let session = test.engine.search.index().use_for_test(session);
     session.ask_drives();
     let (running, _folder) = test.open("report");

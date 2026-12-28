@@ -6,7 +6,7 @@ There are two kinds of pages. Both ask the window for the work with a `Command`.
 
 - A `CoverPage` (`cover.rs`) lies over the open folder and works on what is selected there, such as renaming many files.
   The window shows one at a time and closes it when the user goes elsewhere.
-- A `PanePage` (`view.rs`) is a place of its own in a pane, such as two folders beside each other. Back and Forward know
+- A `PanePage` (`pages.rs`) is a place of its own in a pane, such as two folders beside each other. Back and Forward know
   it, a split view can show it, and it comes back after a restart.
 
 - `mod.rs`: keeps tags, notes and collections ready for every screen, and carries out what a screen asks for.
@@ -19,6 +19,9 @@ There are two kinds of pages. Both ask the window for the work with a `Command`.
 - `compare.rs`: two folders and what differs. `side.rs`: two texts or pictures beside each other.
 - `sync.rs`: keeps two folders the same, and shows every change before it happens.
 - `duplicates_draw.rs`, `compare_draw.rs`, `sync_draw.rs`: how these three pages look.
+- `drives.rs`, `places.rs`: This PC, and what Windows lists as Network, Libraries and Control Panel.
+- `changes.rs`: files that came, went or got a new name.
+- `space.rs`: where the space of a drive went. `space_map.rs` and `space_lists.rs` draw it.
 - `archive.rs`: the dialog that makes an archive.
 - `versions.rs`: older copies that Windows kept, to look at and to restore.
 - `scan.rs`: lets the antivirus look at files, and shows what it says.

@@ -31,7 +31,7 @@ mod kill_tests;
 #[cfg(test)]
 #[path = "../../tests/unit/operations/log.rs"]
 mod log_tests;
-mod look;
+pub(crate) mod look;
 mod make;
 mod new_names;
 mod packed;
@@ -70,6 +70,7 @@ mod undo;
 #[cfg(test)]
 #[path = "../../tests/unit/operations/undo.rs"]
 mod undo_tests;
+mod used;
 mod windows;
 mod work;
 
@@ -83,6 +84,7 @@ use std::{
     time::Duration,
 };
 
+use backend_core::operations::download::Download;
 use backend_core::{
     items::{ItemKind, ItemPath},
     logs,
@@ -121,7 +123,11 @@ use settle::Settled;
 use talk::Talk;
 use turns::{InLine, Turns};
 pub use undo::{next_redo, next_undo};
+use used::Used;
 use work::Worker;
+
+/// What reading the items would download. With a folder, they move there.
+type Weigh = fn(&[ItemPath], Option<&Path>, &dyn Fn() -> bool) -> Download;
 
 /// Everything that changes files. Nothing else in the app may.
 #[derive(Clone)]
@@ -129,11 +135,14 @@ pub struct Operations {
     pub(crate) shared: Shared,
     archives: Archives,
     turns: Turns,
+    used: Used,
     settled: Arc<Mutex<Settled>>,
     /// Held while cut off steps are looked at. No job begins before that is done.
     settling: Arc<Mutex<()>>,
     /// Tests turn this off to work as on a USB drive.
     has_bin: fn(&Path) -> bool,
+    /// Tests have no cloud, so they make up what it would send.
+    pub(crate) downloads: Weigh,
     helper: Arc<AdminHelper>,
     /// Tests keep the notes about rights in their own folder.
     rights_notes: Option<PathBuf>,
@@ -329,6 +338,8 @@ pub enum Question {
         for_good: bool,
     },
     Delete(DeleteQuestion),
+    /// The files are only online, and reading them brings all of this here.
+    Download(Download),
     /// Some of it will not work. Yes does the rest.
     Trouble(Trouble),
     /// Of one drive, or of all.
@@ -479,9 +490,11 @@ impl Operations {
             shared: shared.clone(),
             archives: archives.clone(),
             turns: Turns::default(),
+            used: Used::default(),
             settled: Arc::default(),
             settling: Arc::default(),
             has_bin,
+            downloads: crate::cloud::weigh,
             helper: Arc::default(),
             rights_notes: None,
             burn_folder: None,
@@ -498,8 +511,10 @@ impl Operations {
         let (replies, inbox) = channel();
         let stop = Cancel::default();
         let (this, worker_stop, turn) = (self.clone(), stop.clone(), self.turns.join());
+        let using = self.use_drives(&task);
         let place = turn.place();
         let running = Running::start("operation", move |events, cancel| {
+            let _using = using;
             let talk = Talk::new(events, cancel, worker_stop, inbox);
             Worker::new(&this, &talk, turn, care).run(task);
         })

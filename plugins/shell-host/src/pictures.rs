@@ -1,6 +1,9 @@
 //! Icons of entries as plain pixels, and texts that are kept in program files.
 
-use backend_system::media::{Pixels, load_icon_in};
+use backend_system::{
+    folders::expand,
+    media::{Pixels, load_icon_in},
+};
 use plugin_api::shell::Image;
 use windows::{
     Win32::{
@@ -9,7 +12,6 @@ use windows::{
             BI_RGB, BITMAP, BITMAPINFO, BITMAPINFOHEADER, CreateCompatibleDC, DIB_RGB_COLORS, DeleteDC, DeleteObject,
             GetDIBits, GetObjectW, HBITMAP,
         },
-        System::Environment::ExpandEnvironmentStringsW,
         UI::Shell::{IShellItem, IShellItemImageFactory, PathParseIconLocationW, SHLoadIndirectString, SIIGBF},
     },
     core::{HSTRING, Interface, PWSTR},
@@ -98,7 +100,7 @@ pub fn picture_of(item: &IShellItem, edge: u32, what: SIIGBF) -> Option<Image> {
 
 /// The icon at a place as the registry writes it: a file, and often a comma and a number.
 pub fn icon_at(place: &str) -> Option<Image> {
-    let mut path: Vec<u16> = expanded(place.trim().trim_start_matches('@')).encode_utf16().collect();
+    let mut path: Vec<u16> = expand(place.trim().trim_start_matches('@')).encode_utf16().collect();
     path.retain(|unit| *unit != u16::from(b'"'));
     // The call cuts the text, and expects room for a full path.
     path.resize(path.len().max(260) + 1, 0);
@@ -125,18 +127,6 @@ pub fn full_text(text: &str) -> String {
     }
     let end = full.iter().position(|unit| *unit == 0).unwrap_or(full.len());
     String::from_utf16_lossy(&full[..end])
-}
-
-/// Puts the real folder in the place of names such as `%SystemRoot%`.
-fn expanded(text: &str) -> String {
-    let from = HSTRING::from(text);
-    let mut full = vec![0; 1024];
-    // SAFETY: both texts live through the call, and Windows gets the length of `full`.
-    let length = unsafe { ExpandEnvironmentStringsW(&from, Some(&mut full)) } as usize;
-    match full.get(..length.saturating_sub(1)) {
-        Some(full) if length > 0 => String::from_utf16_lossy(full),
-        _ => text.into(),
-    }
 }
 
 #[cfg(test)]

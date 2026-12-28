@@ -203,11 +203,9 @@ fn a_list_opens_like_a_folder_and_stays_current() {
     let (a, b) = (test.file("a.txt"), test.file(r"in\a.txt"));
     let red = test.tag("red", &[&a]);
     let shared = Shared::new(&test.root.join("data"));
-    let files = Files::new(&Archives::new(&shared.data));
-    let (rows, _folder) = test
-        .organise
-        .open(Listed::Saved(red), Look::default(), None, &files, &Search::new(&shared, Git::new(&shared.data)))
-        .unwrap();
+    let search = Search::new(&shared, Git::new(&shared.data));
+    let files = Files::new(&search, &Archives::new(&shared.data));
+    let (rows, _folder) = test.organise.open(Listed::Saved(red), Look::default(), None, &files, &search).unwrap();
     let next = |wanted: usize| loop {
         match rows.next_blocking().unwrap() {
             FolderEvent::Rows(rows) if !rows.is_loading && rows.items.len() == wanted => return rows,

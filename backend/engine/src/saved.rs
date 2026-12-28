@@ -180,7 +180,7 @@ fn look_again(this: &Weak<Saved>, words: &Words, scope: &Scope, seen: &mut Optio
     let Some(this) = this.upgrade() else { return false };
     // Turned off, still reading, or its drive is away.
     let Some(session) = this.search.index_for(scope) else { return true };
-    let now = Some(session.index.changes());
+    let now = Some(session.index.version());
     if *seen == now && !session.index.is_behind() {
         return true;
     }

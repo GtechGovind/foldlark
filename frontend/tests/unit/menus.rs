@@ -245,7 +245,8 @@ fn the_menu_stays_inside_the_window(cx: &mut TestAppContext) {
 /// A file with everything that Windows may offer for one, so that the menu is as long as it gets.
 fn show_long(test: &mut Test, at: Point<Pixels>) {
     let item = PathBuf::from(r"C:\no-such-7f3a\photo.jpg");
-    let request = test.request(vec![item.clone()], folder_with(1), at);
+    let now = Situation { in_cloud: true, ..folder_with(1) };
+    let request = test.request(vec![item.clone()], now, at);
     let offers = Running::start("test", |events, _| {
         let verbs = vec![Verb::Edit, Verb::Print, Verb::SetAsWallpaper];
         events.send(Offer::Kind { folder: false, verbs });

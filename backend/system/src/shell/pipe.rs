@@ -31,8 +31,8 @@ use windows::{
                 SetNamedPipeHandleState,
             },
             Threading::{
-                GetProcessId, OpenProcess, PROCESS_NAME_WIN32, PROCESS_QUERY_LIMITED_INFORMATION,
-                QueryFullProcessImageNameW, WaitForSingleObject,
+                GetExitCodeProcess, GetProcessId, INFINITE, OpenProcess, PROCESS_NAME_WIN32,
+                PROCESS_QUERY_LIMITED_INFORMATION, QueryFullProcessImageNameW, WaitForSingleObject,
             },
         },
     },
@@ -73,6 +73,17 @@ impl Started {
     pub fn has_ended(&self) -> bool {
         // SAFETY: as above.
         unsafe { WaitForSingleObject(HANDLE(self.0.as_raw_handle()), 0) == WAIT_OBJECT_0 }
+    }
+
+    /// Waits for its end and gives the number it ended with.
+    pub fn ended_with(&self) -> io::Result<u32> {
+        let (process, mut number) = (HANDLE(self.0.as_raw_handle()), 0);
+        // SAFETY: as above, and the number outlives the call.
+        unsafe {
+            WaitForSingleObject(process, INFINITE);
+            GetExitCodeProcess(process, &mut number)?;
+        }
+        Ok(number)
     }
 }
 

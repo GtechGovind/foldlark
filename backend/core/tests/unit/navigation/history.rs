@@ -51,6 +51,10 @@ fn up_selects_the_folder_we_came_from_and_ends_at_home() {
 
     let mut share = History::new(folder(r"\\server\share\a"));
     assert!(share.up() && share.up());
+    assert_eq!(share.current().place, folder(r"\\server"));
+    assert!(share.up());
+    assert_eq!(share.current().place, Place::Tool(Tool::Network));
+    assert!(share.up());
     assert_eq!(share.current().place, Place::Home);
 }
 

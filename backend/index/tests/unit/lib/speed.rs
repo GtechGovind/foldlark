@@ -17,6 +17,7 @@ use crate::{
     drive::list::{Entry, FOLDER, list_folder},
     names::search::{Previous, Results, Scope, now, search},
     names::snapshot,
+    names::totals::total,
     names::{Names, ROOT},
 };
 
@@ -81,7 +82,7 @@ fn made_up_names() -> Names {
         }
         let flags = if folder { FOLDER } else { 0 };
         let modified = now - numbers.below(100_000_000) as u32;
-        let entry = Entry { name: name.into(), size: numbers.below(1 << 30) as u64, modified, flags };
+        let entry = Entry { name: name.into(), size: numbers.below(1 << 30) as u64, modified, flags, file: 0 };
         let id = names.add(parent, &entry).unwrap();
         if folder {
             folders.push(id);
@@ -178,6 +179,29 @@ fn speed_of_search_and_snapshot() {
     assert!(slowest <= Duration::from_millis(30), "{slowest:?}");
     assert!(slowest_look <= Duration::from_millis(200), "{slowest_look:?}");
     assert!(loads[2] <= Duration::from_millis(500), "{loads:?}");
+}
+
+/// Adding up a whole drive, and one file in a hundred with two names.
+#[test]
+#[ignore = "needs a release build and a few hundred MB of memory"]
+fn speed_of_folder_sizes() {
+    let mut names = made_up_names();
+    let ids: Vec<u32> = (1..NAMES as u32).filter(|id| !names.is_folder(*id)).step_by(100).collect();
+    names.set_links(ids.iter().enumerate().map(|(at, id)| (at as u64 / 2, *id)).collect());
+    // A table keeps an eighth free, and one more byte for each place.
+    let places = (names.links.capacity() * 8 / 7).next_power_of_two();
+    let more = places * (size_of::<(u32, u64)>() + 1);
+    println!("{} names of shared files take {} KB, or {} bytes each", ids.len(), more >> 10, more / ids.len());
+    let mut times: Vec<Duration> = (0..9)
+        .map(|_| {
+            let started = Instant::now();
+            assert!(total(&names, ROOT, false, &|| false).unwrap().bytes > 0);
+            started.elapsed()
+        })
+        .collect();
+    times.sort();
+    println!("whole drive, middle {:?}, slowest {:?}", times[4], times[8]);
+    assert!(times[4] <= Duration::from_secs(1), "{times:?}");
 }
 
 /// Set INDEX_SCAN_ROOTS to drives with `;` between them. Only totals are printed.

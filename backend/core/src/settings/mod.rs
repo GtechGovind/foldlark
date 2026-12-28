@@ -119,6 +119,8 @@ pub struct Settings {
     pub home_together: bool,
     /// The newest files of a drive that is plugged in.
     pub home_devices: bool,
+    pub home_downloads: bool,
+    pub home_drives: bool,
     /// How many recent files Home lists.
     pub recent_files: u16,
 
@@ -267,6 +269,8 @@ impl Default for Settings {
             home_recent: true,
             home_together: true,
             home_devices: true,
+            home_downloads: true,
+            home_drives: true,
             recent_files: 8,
             new_tab: NewTab::default(),
             from_outside: OpensIn::default(),

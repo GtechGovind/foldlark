@@ -33,7 +33,8 @@ impl Test {
     }
 
     fn with_index(self) -> Self {
-        let session = Session::new(&self.root.join("data/index"), Vec::new(), Arc::new(find_drives)).unwrap();
+        let session =
+            Session::new(&self.root.join("data/index"), Vec::new(), Arc::new(find_drives), Arc::default()).unwrap();
         let session = self.engine.search.index().use_for_test(session);
         session.index.add_drive(&self.disk()).unwrap();
         let is_read = || session.index.status().iter().all(|drive| drive.online && !drive.scanning);

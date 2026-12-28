@@ -3,11 +3,14 @@ use std::{
     time::{Duration, SystemTime},
 };
 
-use backend_core::operations::sync::{Action, choose};
+use backend_core::operations::{
+    download::Download,
+    sync::{Action, choose},
+};
 
 use super::*;
 use crate::operations::{
-    Reply, Task,
+    Question, Reply, Task,
     test_place::{Place, Ran},
 };
 
@@ -208,4 +211,16 @@ fn a_folder_inside_the_other_one_and_links_are_not_synced() {
     let plan = two.plan(Way::Both);
     assert_eq!((plan.changes, plan.left_out), (vec![], 1));
     fs::remove_dir(two.place.path("l/in")).unwrap();
+}
+
+#[test]
+fn a_large_download_is_asked_about_before_a_sync() {
+    let mut two = Two::new();
+    two.write("l/film", "film", 0);
+    two.place.operations.downloads =
+        |items, _, _| Download { files: items.len() as u64, bytes: 3 << 30, is_partial: false };
+    let ran = two.sync(Way::Both);
+    assert!(matches!(ran.questions[..], [Question::Download(Download { files: 1, .. })]));
+    assert_eq!(ran.summary.done, 0);
+    assert_eq!(two.trees(), [vec!["film=film".to_owned()], Vec::new()]);
 }

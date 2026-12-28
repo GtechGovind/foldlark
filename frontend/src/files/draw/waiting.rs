@@ -43,6 +43,7 @@ impl FolderView {
     pub(in crate::files) fn waiting_rows(&self) -> usize {
         match (self.waited(), self.is_grid()) {
             (None, _) => 0,
+            _ if self.rows.is_last_known => 0,
             (Some(_), false) => NAMES.len(),
             (Some(_), true) => ICON_ROWS,
         }
@@ -155,7 +156,7 @@ impl FolderView {
 
     /// Below the rows when a place sent some and takes long for the rest.
     pub(in crate::files) fn slow_note(&self, cx: &mut Context<Self>) -> Option<AnyElement> {
-        if !self.is_slow() || self.rows.items.is_empty() {
+        if !self.is_slow() || self.rows.items.is_empty() || self.rows.is_last_known {
             return None;
         }
         let note = div()
@@ -173,7 +174,7 @@ impl FolderView {
         Some(note.into_any_element())
     }
 
-    fn slow_buttons(&self, cx: &mut Context<Self>) -> impl IntoElement + use<> {
+    pub(in crate::files) fn slow_buttons(&self, cx: &mut Context<Self>) -> impl IntoElement + use<> {
         let stop = text_button("stop", t("files.slow.stop"), true, cx);
         let wait = text_button("wait", t("files.slow.wait"), false, cx);
         div().flex().gap(px(10.)).child(stop.on_click(cx.listener(|this, _, window, cx| this.stop(window, cx)))).child(

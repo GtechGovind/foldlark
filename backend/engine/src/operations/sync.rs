@@ -44,6 +44,18 @@ impl Worker<'_> {
             self.summary.problem = Some("drive_gone");
             return;
         }
+        let sources: Vec<_> = changes
+            .iter()
+            .filter_map(|change| match change.action {
+                Action::Copy(to) | Action::Replace(to) if !is(change.on(to.other()), ItemKind::Folder) => {
+                    Some(top(places, to.other()).join(&change.path))
+                }
+                _ => None,
+            })
+            .collect();
+        if !self.may_download(&sources, None) {
+            return;
+        }
         if changes.iter().any(|change| change.follows().is_some()) && self.begin(OperationKind::Sync) {
             self.make_synced_folders(places, changes);
             self.bring_files(places, changes);

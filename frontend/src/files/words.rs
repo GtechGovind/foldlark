@@ -4,6 +4,7 @@ use std::time::{SystemTime, UNIX_EPOCH};
 
 pub use backend_core::items::Kind;
 use backend_core::items::{Age, Common, Disguise, Item, ItemKind, SizeStep, calendar, day_of, disguise};
+use backend_engine::sizes::Total;
 use gpui::{Rgba, SharedString};
 
 use crate::ui::{
@@ -81,9 +82,14 @@ pub fn type_name(is_folder: bool, ending: &str) -> String {
     .into()
 }
 
-/// Such as "1.9 GB". Folders have none, because nobody added theirs up.
-pub fn size_of(item: &Item) -> String {
-    if item.kind == ItemKind::Folder { String::new() } else { size(item.size) }
+/// Such as "1.9 GB". `total` is what a folder holds, when the index knows it.
+pub fn size_of(item: &Item, total: Option<&Total>) -> String {
+    match total {
+        _ if item.kind != ItemKind::Folder => size(item.size),
+        Some(total) if total.is_partial => t_with("files.size.partial", size(total.bytes)),
+        Some(total) => size(total.bytes),
+        None => String::new(),
+    }
 }
 
 fn size(bytes: u64) -> String {

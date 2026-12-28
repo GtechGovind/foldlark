@@ -1,5 +1,8 @@
 use super::*;
-use backend_core::home::{Never, Use, UseAction};
+use backend_core::{
+    home::{Never, Use, UseAction},
+    navigation::Tool,
+};
 use std::time::Duration;
 
 struct Folder(PathBuf);
@@ -55,9 +58,11 @@ fn a_typed_text_leads_to_a_place() {
     assert_eq!(go("%systemroot%"), Target::Folder(windows.clone()));
     assert_eq!(go(r"%SystemRoot%\System32"), Target::Folder(windows.join("System32")));
     assert_eq!(go("shell:Windows"), Target::Folder(windows));
-    assert_eq!(go("shell:ControlPanelFolder"), Target::Explorer("shell:ControlPanelFolder".into()));
+    assert_eq!(go("shell:ControlPanelFolder"), Target::Page(Place::Tool(Tool::ControlPanel)));
+    assert_eq!(go("shell:AppsFolder"), Target::Explorer("shell:AppsFolder".into()));
+    assert_eq!(go("shell:MyComputerFolder"), Target::Page(Place::Tool(Tool::ThisPc)));
     assert_eq!(go("shell:nothing like this"), Target::Gone);
-    assert_eq!(go("//192.168.1.1/"), Target::Explorer(r"\\192.168.1.1\".into()));
+    assert_eq!(go("//192.168.1.1/"), Target::Folder(r"\\192.168.1.1".into()));
 }
 
 #[test]

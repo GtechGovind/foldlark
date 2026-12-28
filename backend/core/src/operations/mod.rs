@@ -8,6 +8,7 @@ pub mod checksums;
 pub mod compare;
 pub mod conflicts;
 pub mod danger;
+pub mod download;
 pub mod duplicates;
 pub mod edits;
 pub mod journal;

@@ -38,7 +38,7 @@ impl FolderView {
         let second = folder.map_or_else(|| type_of(item), |folder| folder.display().to_string());
         let line = || div().truncate().text_size(px(self.text - 1.)).text_color(frame.colors.muted);
         // Whichever is there: folders have no size.
-        let facts = [size_of(item), frame.dates.text(item, frame.now)];
+        let facts = [size_of(item, self.total(position)), frame.dates.text(item, frame.now)];
         let signs = [SortBy::Size, SortBy::Date];
         let facts = facts.into_iter().zip(signs).filter(|(text, _)| !text.is_empty());
         let facts = facts.map(|(text, by)| self.marked(line(), by, item, text, frame));

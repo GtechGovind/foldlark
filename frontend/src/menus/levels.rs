@@ -10,10 +10,11 @@ use super::{
     edit::{comes_later, edited},
     editor::{Editing, change, reset},
     layer::MenuLayer,
+    others::{CLOUD, is_on},
     rows::{Menu, Row},
     scripts::SCRIPTS,
 };
-use crate::app::{Backend, Run};
+use crate::app::Run;
 
 pub const MORE: &str = "menus.more";
 pub const OTHERS: &str = "menus.others";
@@ -74,6 +75,8 @@ impl Plain {
         let is_awaited = |id: &str| live.awaited.contains(id);
         let Levels { mut first, mut more, others } = edited(&self.levels, &live.edit, false, &is_awaited);
         more.retain(|group| !group.is_empty());
+        // What the cloud service adds comes late, so it is below everything that would move.
+        more.sort_by_key(|group| group[0].id() == CLOUD);
         let mut last = Vec::new();
         if first.is_empty() && more.is_empty() {
             // Everything is hidden. One click brings it back.
@@ -83,7 +86,8 @@ impl Plain {
         if more.is_empty() {
             last.extend(change);
         } else {
-            let late = more.iter().position(|group| self.is_late && group[0].id() == SCRIPTS);
+            let late =
+                more.iter().position(|group| group[0].id() == CLOUD || (self.is_late && group[0].id() == SCRIPTS));
             let end = late.unwrap_or(more.len());
             more.insert(end, change.into_iter().collect());
             last.push(Row::sub("more", MORE, Menu::new(more)));
@@ -113,7 +117,7 @@ impl MenuLayer {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
-        let has_others = target.is_some() && Backend::engine(cx).settings.read(|settings| settings.other_menus);
+        let has_others = target.is_some() && is_on(cx);
         levels.others = has_others.then(Vec::new);
         self.plain = Plain { kind, levels, target, is_waiting: has_others, is_late: false };
         self.open_plain(position, run.clone(), window, cx);

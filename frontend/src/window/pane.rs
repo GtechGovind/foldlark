@@ -119,12 +119,13 @@ impl MainWindow {
         pane.shown += 1;
         pane.is_deeper = !is_above(&visit.place, &pane.place);
         pane.place = visit.place.clone();
+        // Going back finds a page about files as it was. The others show how things are now.
+        pane.tool = pane.tool.take().filter(PanePage::stays);
         if pane.place == Place::Settings {
             pane.settings.get_or_insert_with(|| cx.new(|cx| SettingsView::new(run, window, cx)));
         } else if let Place::Tool(tool) = &pane.place {
-            // Going back finds the page as it was.
             if pane.tool.as_ref().is_none_or(|view| view.tool() != tool) {
-                pane.tool = Some(PanePage::new(tool.clone(), run, window, cx));
+                pane.tool = Some(PanePage::new(tool.clone(), run, cx));
             }
         } else if pane.place == Place::Home {
             match &pane.home {

@@ -68,7 +68,7 @@ impl MainWindow {
         let Some((path, item)) = folder.only_selected() else {
             let (name, lines) = if facts.selected > 1 {
                 let name = t_with("window.selected", number(facts.selected));
-                // Folders have no size here, so nothing is better than "0 bytes".
+                // Folders may have no size, so nothing is better than "0 bytes".
                 let bytes = if facts.selected_size > 0 { size(facts.selected_size) } else { String::new() };
                 (name, vec![("window.details.size", bytes)])
             } else {
@@ -88,7 +88,7 @@ impl MainWindow {
                 "window.details.target",
                 self.details.target.as_ref().map(|it| it.display().to_string()).unwrap_or_default(),
             ),
-            ("window.details.size", size_of(&item)),
+            ("window.details.size", size_of(&item, folder.total_of_selected())),
             ("window.details.pixels", picture.map(|it| format!("{} x {}", it.width, it.height)).unwrap_or_default()),
             match picture.and_then(|picture| picture.taken) {
                 Some(taken) => ("window.details.taken", when(taken, now, offset)),

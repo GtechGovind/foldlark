@@ -1,6 +1,6 @@
 //! What the pages of the tools share: the head, a message in the middle, a line at the bottom, and their controls.
 
-use backend_core::items::ItemPath;
+use backend_core::{items::ItemPath, navigation::Tool};
 use gpui::{AnyElement, App, Div, FontWeight, KeyDownEvent, Role, SharedString, Stateful, Window, div, prelude::*, px};
 use gpui_component::{button::Button, input::Input};
 
@@ -9,23 +9,37 @@ use crate::{
     ui::{
         controls::quiet,
         icons::icon,
+        motion,
         text::{t, t_with},
-        theme::colors,
+        theme::{colors, sizes},
     },
 };
 
 /// The room at both sides.
 pub const SIDE: f32 = 24.;
+/// The least room for the name of a page in a pane.
+const NARROWEST: f32 = 180.;
 
 /// The name of the page and what it is about, with its buttons at the right. A page in a pane says what it is about, and
 /// its buttons go below the name when the pane is narrow. A page over the whole window has room for one line.
 pub fn head(title: impl Into<SharedString>, about: Option<SharedString>, buttons: Vec<AnyElement>, cx: &App) -> Div {
-    let title = title.into();
+    let narrowest = if about.is_some() { NARROWEST } else { 0. };
+    head_with(title.into(), about, buttons, narrowest, cx)
+}
+
+/// With a `narrowest` name, the buttons go below it when both do not fit.
+fn head_with(
+    title: SharedString,
+    about: Option<SharedString>,
+    buttons: Vec<AnyElement>,
+    narrowest: f32,
+    cx: &App,
+) -> Div {
     div()
         .flex_none()
         .min_h(px(68.))
         .flex()
-        .when(about.is_some(), |head| head.flex_wrap())
+        .when(narrowest > 0., |head| head.flex_wrap())
         .items_center()
         .gap(px(8.))
         .px(px(SIDE))
@@ -33,20 +47,61 @@ pub fn head(title: impl Into<SharedString>, about: Option<SharedString>, buttons
         .child(
             div()
                 .flex_1()
-                .min_w(px(if about.is_some() { 180. } else { 0. }))
+                .min_w(px(narrowest))
                 .child(
                     div()
                         .id("tool-title")
                         .role(Role::Heading)
                         .aria_label(title.clone())
                         .truncate()
-                        .text_size(px(24.))
+                        .text_size(px(sizes(cx).text + 10.))
                         .font_weight(FontWeight(680.))
                         .child(title),
                 )
                 .children(about.map(|about| text("tool-about", about).truncate().text_color(colors(cx).muted))),
         )
         .children(buttons)
+}
+
+/// A page in a pane that is about no folder: its name, `buttons` at the right of it, and room for what it shows.
+pub fn page(tool: &Tool, buttons: Vec<AnyElement>, cx: &App) -> Stateful<Div> {
+    let title = t(super::pages::title(tool));
+    div()
+        .id(super::pages::title(tool))
+        .role(Role::Group)
+        .aria_label(title)
+        .size_full()
+        .flex()
+        .flex_col()
+        .pl(px(SIDE))
+        .pr(px(14.))
+        .text_color(colors(cx).text)
+        .text_size(px(sizes(cx).text))
+        .child(head_with(title.into(), None, buttons, NARROWEST, cx).px_0())
+}
+
+/// Lets the arrow keys walk from row to row, like Tab.
+pub fn arrows(page: Stateful<Div>) -> Stateful<Div> {
+    page.on_key_down(|event: &KeyDownEvent, window, cx| {
+        match event.keystroke.key.as_str() {
+            "down" => window.focus_next(cx),
+            "up" => window.focus_prev(cx),
+            _ => return,
+        }
+        cx.stop_propagation();
+    })
+}
+
+/// One line that a screen reader says by itself when it appears.
+pub fn note(says: impl Into<SharedString>, cx: &App) -> Stateful<Div> {
+    text("tool-note", says).role(Role::Status).flex_none().py(px(10.)).text_color(colors(cx).muted)
+}
+
+/// Grey bars where rows will be.
+pub fn waiting(cx: &App) -> AnyElement {
+    let bar =
+        |at: usize| motion::waiting(div().my(px(10.)).h(px(24.)).rounded(px(7.)).bg(quiet(cx)), ("tool-waiting", at));
+    div().id("tool-waiting").children((0..6).map(bar)).into_any_element()
 }
 
 /// The names of the two things a page compares.

@@ -20,27 +20,29 @@ use crate::{
     menus::{Levels, Menu, Row},
 };
 
-/// Adds the rows to the menu for `items`: tags before the last group, which is about the item itself, and the
-/// others to "More". Nobody finds an item of a server or an archive again after a change, so they have none.
+/// Adds the rows to the menu for `items`, at the top of "More": the longest menu has no room for one more.
+/// Nobody finds an item of a server or an archive again after a change, so they have none.
 pub fn add_to_menu(levels: &mut Levels, items: &Arc<[ItemPath]>, place: &Place, now: &Situation, cx: &App) {
     let has_marks = matches!(place, Place::Folder(_) | Place::List(_) | Place::Home) && !now.in_archive;
     if items.is_empty() || !has_marks || items.iter().any(|item| is_remote(item)) {
         return;
     }
-    let mut rows = vec![Row::sub("tag", "tools.menu.tags", lists_menu(ListKind::Tag, items, cx))];
-    let mut more = vec![Row::sub("shelf", "tools.menu.collections", lists_menu(ListKind::Collection, items, cx))];
+    let mut rows = vec![
+        Row::sub("tag", "tools.menu.tags", lists_menu(ListKind::Tag, items, cx)),
+        Row::sub("shelf", "tools.menu.collections", lists_menu(ListKind::Collection, items, cx)),
+    ];
     if let [item] = &items[..] {
-        more.push(ask("note", "tools.menu.note", Organising::Note(item.clone())));
+        rows.push(ask("note", "tools.menu.note", Organising::Note(item.clone())));
     }
     if let Place::List(Listed::Saved(id)) = place
         && tags_now(cx).list(*id).is_some_and(|list| list.kind != ListKind::Search)
     {
         let out = Organising::Mark { items: items.clone(), list: *id, on: false };
-        rows.push(ask("close", "tools.menu.take_out", out));
+        // In a list this is what people look for, and its menu is shorter.
+        let groups = &mut levels.first.groups;
+        groups.insert(groups.len().saturating_sub(1), vec![ask("close", "tools.menu.take_out", out)]);
     }
-    let groups = &mut levels.first.groups;
-    groups.insert(groups.len().saturating_sub(1), rows);
-    levels.more.push(more);
+    levels.more.insert(0, rows);
 }
 
 /// Every tag or collection with a check mark, and one more to make.

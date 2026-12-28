@@ -6,13 +6,17 @@ use backend_core::{
     actions::Needs,
     navigation::{Place, address_parts, is_remote},
 };
-use backend_engine::drives::{Drive, DriveKind, DriveState, linux_path};
+use backend_engine::{
+    bitlocker::Protection,
+    drives::{Drive, DriveKind, DriveState, linux_path},
+};
 
 use gpui::App;
 
 use super::MainWindow;
 use crate::{
-    tools,
+    menus::{Leaves, Tools},
+    tools::{self, pages},
     ui::{servers::server_problem, text::t},
 };
 
@@ -35,7 +39,7 @@ pub fn place_name(place: &Place, drives: &[Drive]) -> String {
         Place::Folder(folder) => folder_name(folder, drives),
         // `MainWindow::place_name` knows the names of lists.
         Place::List(_) => t("tools.list").into(),
-        Place::Tool(tool) => tools::title(tool).into(),
+        Place::Tool(tool) => t(pages::title(tool)).into(),
     }
 }
 
@@ -72,9 +76,34 @@ pub fn place_icon(place: &Place) -> Option<&'static str> {
         Place::Settings => Some("gear"),
         Place::RecycleBin => Some("trash"),
         Place::List(list) => Some(tools::icon_of_listed(list)),
-        Place::Tool(tool) => Some(tools::tool_icon(tool)),
+        Place::Tool(tool) => Some(pages::icon(tool)),
         Place::Folder(folder) if folder.parent().is_none() => Some(root_icon(folder)),
         Place::Folder(_) => None,
+    }
+}
+
+/// Whether the tools of Windows can do something with such a drive.
+pub fn has_tools(kind: DriveKind) -> bool {
+    matches!(kind, DriveKind::Fixed | DriveKind::Removable)
+}
+
+/// How the menu lets the user take a drive away.
+pub fn leaves(kind: DriveKind, can_eject: bool) -> Leaves {
+    match kind {
+        DriveKind::Network => Leaves::Disconnects,
+        _ if can_eject => Leaves::Ejects,
+        _ => Leaves::Never,
+    }
+}
+
+/// What the menu of a drive offers. `protection` is what BitLocker says, when it was asked.
+pub fn tools(drive: &Drive, protection: Option<Protection>) -> Tools {
+    match &drive.state {
+        DriveState::Unavailable(error) if error.code() == "locked" && drive.root.parent().is_none() => Tools::Unlock,
+        // The tools know drives by their letter only.
+        _ if !has_tools(drive.kind) || drive.root.parent().is_some() => Tools::None,
+        _ if protection == Some(Protection::On) => Tools::AllAndLock,
+        _ => Tools::All,
     }
 }
 
@@ -97,6 +126,7 @@ pub fn blocked(needs: Needs) -> &'static str {
         Needs::Folder | Needs::FilesHere => "window.blocked.not_in_folder",
         Needs::OnThisPc => "window.blocked.on_a_server",
         Needs::RecycleBin => "window.blocked.not_in_recycle_bin",
+        Needs::Cloud => "window.blocked.not_in_cloud",
         Needs::Clipboard => "window.blocked.nothing_to_paste",
         Needs::Content => "window.blocked.nothing_copied",
         Needs::Back => "window.blocked.nothing_behind",

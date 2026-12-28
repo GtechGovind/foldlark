@@ -12,7 +12,7 @@ mod tree;
 mod typed;
 mod visited;
 
-pub use address::{AddressPart, address_parts, nearest_folder, typed_path};
+pub use address::{AddressPart, address_parts, nearest_folder, server_name, typed_path};
 pub use history::{History, Place, Tool, Visit};
 pub use panes::{Moves, PaneError, Panes, Side};
 pub use remote::{from_name, is_remote, is_server_name, remote_path, split_remote, to_name};

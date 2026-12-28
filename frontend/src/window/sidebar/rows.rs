@@ -11,6 +11,7 @@ use backend_core::{
 use backend_engine::{
     drives::{Drive, DriveKind, DriveState},
     home::{Pin, PinState},
+    places::CloudRoot,
 };
 use gpui::{
     AnyElement, App, AppContext, Context, Div, FontWeight, InteractiveElement, IntoElement, MouseButton,
@@ -22,12 +23,14 @@ use super::groups;
 use crate::window::{MainWindow, going::Step, tabs::bar::DragLabel, words};
 use crate::{
     app::{Backend, Command},
-    menus, tools,
+    menus::{self, Leaves, Tools},
+    tools,
     ui::{
         controls::{pressable, with_shortcut},
         icons::{file, folder, icon},
         text::{number, size, t, t_with},
         theme::{colors, shadow, sizes},
+        touch,
     },
 };
 
@@ -134,6 +137,18 @@ impl MainWindow {
         Some(row.into_any_element())
     }
 
+    pub(in crate::window) fn cloud_row(&self, root: &CloudRoot, cx: &mut Context<Self>) -> AnyElement {
+        let (name, folder) = (SharedString::from(&root.name), root.folder.clone());
+        let place = Place::Folder(folder.clone());
+        let is_here = self.is_here(&place);
+        self.row(SharedString::from(format!("cloud-{name}")), name.clone(), name.clone(), is_here, cx)
+            .child(sign("cloud", is_here, cx))
+            .child(row_name(name))
+            .map(|row| opens(row, place, cx))
+            .map(|row| right_click(row, cx, move |_, _| menus::drive_menu(&folder, Leaves::Never, Tools::None)))
+            .into_any_element()
+    }
+
     pub(in crate::window) fn drive_row(&self, drive: &Drive, cx: &mut Context<Self>) -> AnyElement {
         let place = Place::Folder(drive.root.clone());
         let is_here = self.is_here(&place);
@@ -143,7 +158,9 @@ impl MainWindow {
             DriveState::Waiting => Err(t("window.drive.waiting")),
             DriveState::NotAnswering => Err(t("window.drive.not_answering")),
             DriveState::Unavailable(error) if error.code() == "drive_gone" => Err(t("window.drive.empty")),
-            DriveState::Unavailable(error) if error.code() == "access_denied" => Err(t("window.drive.locked")),
+            DriveState::Unavailable(error) if matches!(error.code(), "access_denied" | "locked") => {
+                Err(t("window.drive.locked"))
+            }
             DriveState::Unavailable(_) => Err(t("window.drive.unavailable")),
         };
         let facts = match state {
@@ -169,8 +186,8 @@ impl MainWindow {
             .children(end.map(|end| note(end, cx)))
             .map(|row| opens(row, place, cx))
             .map(|row| {
-                let root = drive.root.clone();
-                right_click(row, cx, move |_, _| menus::drive_menu(&root))
+                let drive = drive.clone();
+                right_click(row, cx, move |_, cx| menu_of(&drive, cx))
             })
             .into_any_element()
     }
@@ -218,7 +235,7 @@ impl MainWindow {
         let says_all = tooltip == label;
         let row = pressable(id, label, cx)
             .aria_selected(is_here)
-            .h(px(36.))
+            .h(px(touch::target(36.)))
             .flex_none()
             .gap(px(12.))
             // 12 with the line of the focus.
@@ -237,6 +254,12 @@ impl MainWindow {
             (true, true) => row.bg(colors.selected),
         }
     }
+}
+
+/// The menu of a drive. Whether it can be ejected is asked only now.
+pub(super) fn menu_of(drive: &Drive, cx: &App) -> menus::Menu {
+    let can_eject = drive.kind != DriveKind::Network && Backend::engine(cx).drives.can_eject(&drive.root);
+    menus::drive_menu(&drive.root, words::leaves(drive.kind, can_eject), words::tools(drive, None))
 }
 
 /// Opens this menu with the right button.

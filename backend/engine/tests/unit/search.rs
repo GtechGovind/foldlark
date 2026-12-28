@@ -61,7 +61,8 @@ fn without_the_index_the_folder_is_searched_live() {
 fn the_index_answers_while_drives_are_read_and_forgets_a_deleted_file() {
     let (folder, engine) = TestFolder::new("index");
     // Without its thread, so none of this PC's drives is read.
-    let session = Session::new(&folder.0.join("data/index"), Vec::new(), Arc::new(find_drives)).unwrap();
+    let session =
+        Session::new(&folder.0.join("data/index"), Vec::new(), Arc::new(find_drives), Arc::default()).unwrap();
     let session = engine.search.index().use_for_test(session);
     let first = engine.search.files(Words::parse("report").unwrap(), Scope::Everywhere).unwrap();
     assert_eq!(first.next_blocking().unwrap().unwrap().state, State::ReadingDrives, "no drive is known yet");
@@ -138,7 +139,8 @@ fn what_windows_search_does_not_know_is_found_by_ours() {
 fn folders_are_found_by_a_few_letters_without_the_files() {
     let (folder, engine) = TestFolder::new("folders");
     fs::create_dir(folder.disk().join("Report folder")).unwrap();
-    let session = Session::new(&folder.0.join("data/index"), Vec::new(), Arc::new(find_drives)).unwrap();
+    let session =
+        Session::new(&folder.0.join("data/index"), Vec::new(), Arc::new(find_drives), Arc::default()).unwrap();
     let session = engine.search.index().use_for_test(session);
     session.index.add_drive(&folder.disk()).unwrap();
     let found = || -> Vec<ItemPath> {

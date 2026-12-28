@@ -193,6 +193,10 @@ fn in_folder(
         send_to(),
         copy_path,
     ]);
+    if now.in_cloud {
+        // The other way around is in "More", or the longest menu would not fit into a small window.
+        give.push(Row::action(ActionId::KeepOnThisPc, "pin", "menus.keep_here", now));
+    }
     // In a selected folder, otherwise in the open one like the shortcut.
     let terminal = match items {
         [inner] if is_folder(items, kind) => Some(terminal(inner, None)),
@@ -291,6 +295,7 @@ fn verb_row(item: &ItemPath, verb: Verb) -> Row {
         Verb::Play => (Some("play"), "menus.verb.play"),
         Verb::SetAsWallpaper => (Some("image"), "menus.verb.wallpaper"),
         Verb::PinToHome => (Some("pin"), "menus.verb.pin_to_home"),
+        Verb::Mount => (Some("drive"), "menus.mount"),
         Verb::RunAsAdmin => (Some("shield"), "menus.verb.run_as_admin"),
         Verb::RunAsUser => (None, "menus.verb.run_as_user"),
         Verb::Properties => (Some("info"), "menus.properties"),

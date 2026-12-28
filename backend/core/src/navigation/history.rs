@@ -1,10 +1,9 @@
 //! Back, Forward and Up for one pane.
 
-use std::path::Path;
-
 use serde::{Deserialize, Serialize};
+use std::path::{Component, Path, Prefix};
 
-use super::{SavedPane, saved};
+use super::{SavedPane, saved, server_name};
 use crate::{
     items::{ItemPath, SavedSelection},
     organise::Listed,
@@ -21,7 +20,7 @@ pub enum Place {
     Folder(ItemPath),
     /// Files and folders from many places.
     List(Listed),
-    /// A page that works on many files at once.
+    /// A page of its own.
     Tool(Tool),
 }
 
@@ -29,6 +28,15 @@ pub enum Place {
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum Tool {
+    /// All drives with their space.
+    ThisPc,
+    Network,
+    Libraries,
+    ControlPanel,
+    /// Files and folders that came, went or got a new name.
+    Changes,
+    /// What fills a drive, by its letter. Without one, the drive Windows runs from.
+    Space(Option<char>),
     /// Files with the same content, in this folder and everything below it.
     Duplicates(#[serde(with = "saved::path")] ItemPath),
     /// Two folders beside each other.
@@ -40,11 +48,14 @@ pub enum Tool {
 }
 
 impl Tool {
-    /// The folder it was opened from.
-    pub fn folder(&self) -> &Path {
+    /// The folder it was opened from, if it is about files.
+    pub fn folder(&self) -> Option<&Path> {
         match self {
-            Self::Duplicates(folder) | Self::Compare(folder, _) | Self::Sync(folder, _) => folder,
-            Self::Files(file, _) => file.parent().unwrap_or(file),
+            Self::Duplicates(folder) | Self::Compare(folder, _) | Self::Sync(folder, _) => Some(folder),
+            Self::Files(file, _) => Some(file.parent().unwrap_or(file)),
+            Self::ThisPc | Self::Network | Self::Libraries | Self::ControlPanel | Self::Changes | Self::Space(_) => {
+                None
+            }
         }
     }
 }
@@ -200,12 +211,25 @@ impl History {
     }
 }
 
+fn above_root(root: Prefix) -> Place {
+    match root {
+        Prefix::UNC(server, _) => Place::Folder(format!(r"\\{}", server.to_string_lossy()).into()),
+        _ => Place::Home,
+    }
+}
+
 fn above(place: &Place) -> Option<Place> {
     match place {
         Place::Home => None,
         Place::RecycleBin | Place::Settings | Place::List(_) => Some(Place::Home),
-        Place::Tool(tool) => Some(Place::Folder(tool.folder().to_owned())),
-        Place::Folder(folder) => Some(folder.parent().map_or(Place::Home, |parent| Place::Folder(parent.to_owned()))),
+        Place::Tool(tool) => Some(tool.folder().map_or(Place::Home, |folder| Place::Folder(folder.to_owned()))),
+        // A share is on a PC, and that is in the network. Above a drive there is Home.
+        Place::Folder(folder) if server_name(folder).is_some() => Some(Place::Tool(Tool::Network)),
+        Place::Folder(folder) => Some(match (folder.parent(), folder.components().next()) {
+            (Some(parent), _) => Place::Folder(parent.to_owned()),
+            (None, Some(Component::Prefix(prefix))) => above_root(prefix.kind()),
+            (None, _) => Place::Home,
+        }),
     }
 }
 

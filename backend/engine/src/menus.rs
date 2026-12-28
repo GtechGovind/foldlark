@@ -138,15 +138,25 @@ impl Menus {
     }
 
     fn run(&self, ask: Ask) -> io::Result<Running<&'static str>> {
-        let plugin = self.plugin.clone();
+        let menus = self.clone();
         // Now, because it only works right after the click.
         let_others_in_front();
         Running::start("other program", move |events, _| {
-            let answer: Result<(), _> = plugin.call(&ask, DAY, &|| false, &mut |(): ()| ());
-            if let Some(code) = answer.err().and_then(|error| told(&error)) {
+            if let Some(code) = menus.wait(&ask) {
                 events.send(code);
             }
         })
+    }
+
+    /// Like [`Self::run_verb`], and waits until it is done. Never call it from the window.
+    pub(crate) fn run_now(&self, file: PathBuf, verb: Verb) -> Option<&'static str> {
+        self.wait(&Ask::Verb { file, verb: verb.name().into() })
+    }
+
+    /// The error code, when there is something to tell.
+    fn wait(&self, ask: &Ask) -> Option<&'static str> {
+        let answer: Result<(), _> = self.plugin.call(ask, DAY, &|| false, &mut |(): ()| ());
+        answer.err().and_then(|error| told(&error))
     }
 }
 

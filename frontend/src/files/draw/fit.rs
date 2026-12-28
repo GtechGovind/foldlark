@@ -14,6 +14,7 @@ use gpui::{
 use crate::files::{
     FolderView,
     draw::columns::column_label,
+    facts::total,
     words::{size_of, type_of},
 };
 use crate::ui::theme::FONT;
@@ -138,17 +139,17 @@ impl FolderView {
     }
 
     fn fit(&mut self, columns: Vec<ColumnId>, cx: &mut Context<Self>) {
-        let (items, dates, now) = (self.rows.items.clone(), self.dates(), SystemTime::now());
+        let (rows, dates, now) = (self.rows.clone(), self.dates(), SystemTime::now());
         // What the engine or Windows found out so far. The other columns say something about every item.
         let known: Vec<_> = columns.iter().map(|id| self.known_texts(id)).collect();
         let texts = cx.background_spawn(async move {
-            let text = move |by, item: &Item| match by {
+            let text = |by, at: usize, item: &Item| match by {
                 SortBy::Date => dates.text(item, now),
-                SortBy::Size => size_of(item),
+                SortBy::Size => size_of(item, total(&rows, at)),
                 _ => type_of(item),
             };
             let of = |(id, known): (ColumnId, Vec<String>)| match id.sorts() {
-                Some(by) => (id, longest(items.iter().map(|item| text(by, item)))),
+                Some(by) => (id, longest(rows.items.iter().enumerate().map(|(at, item)| text(by, at, item)))),
                 None => (id, longest(known.into_iter())),
             };
             columns.into_iter().zip(known).map(of).collect::<Vec<_>>()

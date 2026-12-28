@@ -48,9 +48,9 @@ Windows. **Skip** changes nothing. All of it is in Settings, too.
 - **Title bar.** The tabs, a button for a new tab, the search field, and the buttons of the window. Drag an empty
   part to move the window.
 - **Sidebar.** Home, Downloads, Recycle Bin, and four sections: **Pinned** (your pins), **Drives**, **Elsewhere**
-  (network drives, servers, and Linux systems on this PC) and **Folders** (the folder tree). Settings and the list of
-  shortcuts are at the bottom. While files are copied, moved
-  or deleted, a card with the progress appears above them.
+  (network drives, servers, Linux systems on this PC, and cloud folders) and **Folders** (the folder tree). Settings
+  and the list of shortcuts are at the bottom. While files are copied, moved or deleted, a card with the progress
+  appears above them.
 - **Sheets.** The open folder is a sheet. The folders above it lie behind it as narrower sheets, so the way back
   stays in sight. Click a sheet behind to go there.
 - **Head.** At the top of the open sheet: the name of the folder, how many items it has, and the tools used most.
@@ -134,6 +134,51 @@ A slow place, such as a sleeping drive or a network folder, shows placeholders a
 **Stop** and **Keep waiting**. A folder that cannot be opened says why and offers **Try again**. If the folder is
 gone, the nearest folder above it that still exists is offered.
 
+### Places of Windows
+
+"This PC", "Network", "Libraries" and "Control Panel" are in the search box, and their names can be typed into the
+address bar, as can "Desktop", "Recycle Bin" and names that Windows knows, such as `shell:Downloads` or `%TEMP%`.
+This PC shows your own folders and all drives with their type and space. What only Windows can open, such as a part of
+the Control Panel, says "Opens in Windows".
+
+Network shows the PCs that Windows finds. A PC opens like a folder and shows what it shares. When a place needs a name
+and password, "Sign in" opens the window of Windows for that. "Connect a network drive" gives a network folder a drive
+letter, and "Disconnect" in the menu of such a drive takes it away.
+
+When another PC is slow, its last known list is shown and says so, until the PC answers. After 20 seconds without an
+answer you can try again. These lists are kept in memory only, until the app ends.
+
+The menu of a drive, and "More" on This PC, open the tools of Windows: clean up, optimise, check for errors and format.
+Each asks in its own window before it changes anything. For the check, choose the page "Tools" in the window that opens.
+
+A drive that BitLocker has locked says "Locked". "Unlock" in its menu, or on the page that opens, brings up the window of
+Windows that asks for the password. Foldlark never sees it. "Lock" closes the drive again, for which Windows wants an
+administrator. "Manage BitLocker" opens the page of Windows with everything else.
+
+Drives that open as a folder on another drive are in their own list on This PC, with their space.
+
+A disc image (ISO) opens like an archive, and an image of a hard disk (VHD, VHDX) as a drive. "Show as a drive" in
+"More" gives both a drive letter, and Eject closes it again. Windows asks for an administrator for VHD and VHDX.
+
+The folders of OneDrive, Dropbox, iCloud and other cloud services appear in the sidebar under "Elsewhere" as soon as
+they are set up, and go when they are removed. Google Drive has a drive letter and is among the drives.
+
+### Files of cloud services
+
+In a folder of OneDrive, Dropbox, iCloud or another service that uses the cloud files of Windows, a small sign on each
+file says where it is: only online, on this PC, always on this PC, on its way, or that the service has a problem with
+it. The menu has "Keep on this PC", and its "More" has "Free up space", for all selected files and folders. The service does the work, so
+space gets free once everything is online. "From the cloud service" in "More" has what the service itself adds, such
+as its share link and older versions, in its own words. Listing, sorting, searching, thumbnails and the preview never
+download a file.
+
+Before a copy, a move, opening a file or "Keep on this PC" downloads 100 MB or more, Foldlark says how much and asks. When
+a service does not tell the size, it says that too.
+
+### Share a folder in the network
+
+"Share in the network" in the menu of a folder opens the window of Windows in which you choose who may use it.
+
 ### List and icons
 
 - **List** (Ctrl+1) has the columns Name, Changed, Type and Size. Click a column name to sort by it, and click again
@@ -167,6 +212,10 @@ gone, the nearest folder above it that still exists is offered.
   folder stays on the way through the link. A shortcut to a folder opens in this window.
 - Ctrl+H shows or hides hidden files, Ctrl+Shift+H protected Windows files, and Ctrl+Shift+E the endings of file
   names.
+
+The Size column shows folders too, with everything inside them, as soon as the drive is in
+[the list of file names](#the-list-of-file-names). The sizes follow changes by themselves. A file with two names counts
+once, and a link counts nothing. "over 2 GB" means that Windows did not let the app read all of it.
 
 Each folder remembers its order, its groups, its view and the width of its columns, and opens as you left it. In
 **Sort and group**, under **View**, the last line says where the view of the open folder comes from: from all folders,
@@ -477,6 +526,27 @@ kept only until the window closes.
 
 A command that cannot run now is grey and says why, for example "Select something first".
 
+### What changed
+
+"What changed" in the search box lists the files and folders that were added, renamed or deleted: today, in the last 7
+or 30 days, or as far back as the app has watched. A click shows the item in its folder. What happened while Foldlark
+was closed is found at the next start and marked "While Foldlark was closed", because its time is not known. The list
+keeps the newest 10,000 changes of each drive.
+
+### Where the space went
+
+"Where the space went" in the search box, or in the menu of a drive, shows a map of the drive. Each folder and file is
+a box, as large as the room it takes. A click looks into a folder, and beside the map are the largest files.
+
+- Windows can show other numbers. Files that are compressed count with their full size here, files that are only online
+  count as nothing, and a file with several names counts once.
+- **Clean up** lists temporary files that nobody touched for 7 days, the caches of a few well-known programs, and
+  downloads older than 90 days.
+- **Empty folders** lists folders without any file, at any depth. A folder with only a hidden file is not empty. Folders
+  of Windows and of programs are left out.
+
+Nothing is deleted without a tick and a yes. Deleted files go to the Recycle Bin, so the room is free when it is emptied.
+
 ### The list of file names
 
 Search is fast on every drive because Foldlark keeps a list of all file names in memory. It reads your drives in the
@@ -521,10 +591,15 @@ Home shows what you may need next:
 
 - **Continue**: files and folders you worked with lately, as cards with a look inside
 - **Apps**: apps you used lately
+- **New downloads**: what came into your Downloads folder in the last 7 days, with the website it came from. **Move
+  to Pictures** (or Videos, Music, Documents) files it away in one click, and Undo brings it back. A download that is
+  still running is shown as running and is never moved.
 - **Recent**: a list of recent files
+- **Drives**: each drive with its free space. A line below it warns when Windows says that the disk is failing.
+  **Eject** makes a USB drive, a card or a disc safe to take out.
 
-Each item says why it is there, for example "Edited today" or "Opened on 5 of the last 30 days". On the first day,
-before there is anything to suggest, Home shows your drives.
+Each item says why it is there, for example "Edited today" or "Opened on 5 of the last 30 days". The website is the one
+that the browser noted beside the file. Without such a note it says "Unknown website".
 
 Right-click an item, or press Shift+F10, to open it, open it in a new tab, show it in its folder, pin it, or ask
 "Why is this here?". The same menu hides things for good: never suggest this file, this folder and everything in it,
@@ -651,6 +726,12 @@ The Recycle Bin in the sidebar lists your deleted items, with the folder each on
 - **Empty Recycle Bin** removes everything in it, after a question. With deleted items of more than one drive, the
   right-click menu can also empty the bin of only one of them.
 
+## Ejecting a drive
+
+**Eject** is on Home and in the right-click menu of a drive in the sidebar. Foldlark closes what it has open there
+itself. When a copy to or from the drive is running, it waits and says so. When another program has a file open on the
+drive, the message names that program.
+
 ## In place of File Explorer
 
 Foldlark can open folders in place of File Explorer. This is off until you turn it on in Settings, page "Windows",
@@ -660,7 +741,8 @@ When it is on:
 
 - Folders and drives that other programs open, and Win+E, open in Foldlark. "From other apps" in Settings decides
   whether they open in a new tab or a new window.
-- The Control Panel, phones, libraries, zip files and network places still open in File Explorer.
+- When another program opens the Control Panel, a phone, a library, a zip file or a network place, that still opens in
+  File Explorer.
 - The desktop and the taskbar stay with Windows. File Explorer is not changed or removed, and still opens with
   Win+R and `explorer`.
 
@@ -727,7 +809,7 @@ Animations on, the app follows the animation setting of Windows.
 | Open with | Last tabs, Home, Downloads | Last tabs |
 | Start with Windows | On, Off | Off |
 | Keep ready in the background | On, Off | On |
-| Continue, Apps, Recent files | On, Off for each part of Home | On |
+| Continue, Apps, New downloads, Recent files, Drives | On, Off for each part of Home | On |
 | Files shown | 4 to 20 | 8 |
 | New tab opens | Home, The same folder | Home |
 | From other apps | New tab, New window | New tab |
@@ -891,17 +973,18 @@ while you type in a text box.
 
 ### Without a shortcut
 
-These actions are in menus and in the search box: Bring back the tabs of last time, Duplicate tab, Pin or unpin tab, Move tab to a new window, Recycle
-Bin, Larger icons, Smaller icons, Sort by name, date, type or size, Open with, Open terminal here as administrator,
-Open in File Explorer, Pin, New file, Restore, Empty Recycle Bin, Undo history, Connect to a server.
+These actions are in menus and in the search box: Bring back the tabs of last time, Duplicate tab, Pin or unpin tab,
+Move tab to a new window, Recycle Bin, This PC, Network, Libraries, Control Panel, What changed, Where the space went,
+Larger icons, Smaller icons, Sort by name, date, type or size, Open with, Open terminal here as administrator, Open in
+File Explorer, Pin, New file, Restore, Empty Recycle Bin, Undo history, Connect to a server.
 
 ## Known limits
 
 - Windows only, for PCs with an Intel or AMD processor. The app is in English.
-- Zip files and other archives open in File Explorer or in their own app. Foldlark does not look into them.
-- Phones, cameras, the Control Panel and libraries are shown by File Explorer.
+- Phones and cameras are shown by File Explorer, and so are the parts of the Control Panel.
 - A shortcut to a file cannot be made yet. Holding Alt while dragging, and "Make a shortcut here", only show a
   message.
+- A second name (hard link) that was made while the app runs counts twice in folder sizes until the drive is read again.
 - Search finds names, not text inside files, and nothing on servers.
 - The preview shows pictures and text. PDF, video, sound and office documents show their icon.
 - The zip version finds a new version but does not replace itself. It opens the page to download it from.

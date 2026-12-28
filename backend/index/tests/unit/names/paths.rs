@@ -5,7 +5,7 @@ use crate::drive::list::{Entry, FOLDER};
 fn a_path_is_the_same_as_the_one_on_the_disk() {
     let mut names = Names::new();
     let mut add = |parent, name: &str| {
-        names.add(parent, &Entry { name: name.into(), size: 0, modified: 0, flags: FOLDER }).unwrap()
+        names.add(parent, &Entry { name: name.into(), size: 0, modified: 0, flags: FOLDER, file: 0 }).unwrap()
     };
     let work = add(ROOT, "Work");
     let old = add(work, "Größe 2024");

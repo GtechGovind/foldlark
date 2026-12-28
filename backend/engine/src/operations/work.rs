@@ -159,6 +159,12 @@ impl<'a> Worker<'a> {
         }
     }
 
+    /// Asks before much of `items` is brought here from the cloud. With a folder, they move there.
+    pub fn may_download(&mut self, items: &[ItemPath], to: Option<&Path>) -> bool {
+        let download = (self.operations.downloads)(items, to, &|| self.talk.stopped());
+        !self.talk.stopped() && (!download.must_ask() || self.ask(Question::Download(download)) == Some(Reply::Yes))
+    }
+
     pub fn bring_into(&mut self, mode: Mode, items: Vec<ItemPath>, folder: &Path) {
         let items = look::without_nested(items);
         if self.operations.archives.split(folder).is_some() {
@@ -178,6 +184,11 @@ impl<'a> Worker<'a> {
             .and_then(|real| check_target(&look::all_real(&items), &real).map_err(|error| error.code()));
         if let Err(code) = checked {
             return self.refuse(code);
+        }
+        // Moving within one cloud folder downloads nothing.
+        let to = (mode == Mode::Move).then_some(folder);
+        if !self.may_download(&items, to) {
+            return;
         }
         let named = |item: ItemPath| {
             let to = folder.join(item.file_name()?);

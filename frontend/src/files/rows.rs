@@ -9,11 +9,16 @@ use backend_core::{
 use backend_engine::files::{FolderEvent, Rows};
 use gpui::{AppContext, Context, Task, Window};
 
-use super::{FolderView, draw::states::State, views::Origin};
+use super::{FolderView, cloud::Clouds, draw::states::State, views::Origin};
 use crate::app::Backend;
 
 /// A folder that answers sooner than this never shows placeholders.
 const PATIENCE: Duration = Duration::from_millis(100);
+
+/// Another PC gave no answer, or can no longer be reached.
+fn is_silent(code: &str) -> bool {
+    matches!(code, "timeout" | "network")
+}
 
 impl FolderView {
     /// Opens the place from the start. Everything of the old one is dropped first, which stops its work.
@@ -26,6 +31,7 @@ impl FolderView {
         self.not_watched = false;
         self.look_changed = false;
         self.pictures.clear(Some(window), cx);
+        self.clouds = Clouds::default();
         self.sums.clear();
         self.details.clear();
         self.added.clear();
@@ -49,6 +55,7 @@ impl FolderView {
         };
         self.folder = Some(folder);
         self.wait(cx);
+        self.signing_in = Task::ready(());
         self.reader = cx.spawn_in(window, async move |this, cx| {
             while let Some(event) = events.next().await {
                 if this.update_in(cx, |this, window, cx| this.folder_event(event, window, cx)).is_err() {
@@ -105,6 +112,12 @@ impl FolderView {
             FolderEvent::View(found) => self.take_view(found, cx),
             FolderEvent::Rows(rows) => self.show(rows, window, cx),
             FolderEvent::NotWatched => self.not_watched = true,
+            FolderEvent::Failed { code, above } if is_silent(code) && !self.rows.items.is_empty() => {
+                // What the other PC said last is worth more than an empty page.
+                self.rows.is_last_known = true;
+                (self.folder, self.waiter) = (None, Task::ready(()));
+                self.state = State::Failed { code, above };
+            }
             FolderEvent::Failed { code, above } => {
                 self.replace_rows(Rows::default(), cx);
                 self.selection = Selection::default();

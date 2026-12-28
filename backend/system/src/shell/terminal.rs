@@ -17,9 +17,12 @@ use backend_core::{
     settings::Terminal,
 };
 use windows::{
-    Win32::System::{
-        Registry::{HKEY_CURRENT_USER, RRF_RT_REG_SZ, RegGetValueW},
-        Threading::CREATE_NEW_CONSOLE,
+    Win32::{
+        System::{
+            Registry::{HKEY_CURRENT_USER, RRF_RT_REG_SZ, RegGetValueW},
+            Threading::CREATE_NEW_CONSOLE,
+        },
+        UI::WindowsAndMessaging::SW_SHOWNORMAL,
     },
     core::{HSTRING, w},
 };
@@ -62,7 +65,7 @@ fn open(folder: &Path, as_admin: bool, which: Terminal) -> Result<(), ShellError
         linux_path(folder).filter(|_| [Terminal::Automatic, Terminal::Linux].contains(&which))
     {
         if as_admin {
-            on_com_thread(|| run_as_admin(&wsl(), &joined(&for_linux(&system, &inside))))??;
+            on_com_thread(|| run_as_admin(&wsl(), &joined(&for_linux(&system, &inside)), SW_SHOWNORMAL))??;
             return Ok(());
         }
         return open_linux(&for_linux(&system, &inside), terminal);
@@ -73,7 +76,7 @@ fn open(folder: &Path, as_admin: bool, which: Terminal) -> Result<(), ShellError
     }
     if as_admin {
         let (program, arguments) = for_admin(&with_share(folder), terminal, which)?;
-        on_com_thread(|| run_as_admin(&program, &arguments))??;
+        on_com_thread(|| run_as_admin(&program, &arguments, SW_SHOWNORMAL))??;
         return Ok(());
     }
     // Both start in the folder itself, so its name is not in the command at all.

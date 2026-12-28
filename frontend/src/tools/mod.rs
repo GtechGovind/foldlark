@@ -1,8 +1,9 @@
 //! Tags, notes and collections on screen, and the pages that do one larger job with files.
 //!
-//! `cover` has the pages that lie over the open folder, `view` those that are a place of their own.
+//! `cover` has the pages that lie over the open folder, `pages` those that are a place of their own.
 
 mod archive;
+mod changes;
 mod checksums;
 mod checksums_draw;
 #[cfg(test)]
@@ -11,6 +12,7 @@ mod checksums_tests;
 mod compare;
 mod compare_draw;
 mod cover;
+mod drives;
 mod duplicates;
 mod duplicates_draw;
 mod list_dialog;
@@ -21,10 +23,12 @@ mod own_commands;
 #[path = "../../tests/unit/tools/own_commands.rs"]
 mod own_commands_tests;
 mod page;
+pub mod pages;
 mod pictures;
 #[cfg(test)]
 #[path = "../../tests/unit/tools/pictures.rs"]
 mod pictures_tests;
+mod places;
 mod presets;
 pub mod properties;
 mod rename;
@@ -43,6 +47,9 @@ mod rules_draw;
 mod rules_tests;
 pub mod scan;
 mod side;
+mod space;
+mod space_lists;
+mod space_map;
 #[cfg(test)]
 #[path = "../../tests/unit/tools/split.rs"]
 mod split_tests;
@@ -53,7 +60,6 @@ mod tags;
 #[path = "../../tests/unit/tools/tags.rs"]
 mod tests;
 pub mod versions;
-mod view;
 
 use std::{io, sync::Arc};
 
@@ -67,11 +73,11 @@ pub use checksums::Checksums;
 pub use cover::CoverPage;
 pub use menu::{add_to_menu, list_menu};
 pub use own_commands::OwnCommands;
+pub use pages::PanePage;
 pub use pictures::Pictures;
 pub use rename::BatchRename;
 pub use rules::RulesPage;
 pub use tags::{about, sign, signs, spoken};
-pub use view::{PanePage, title, tool_icon};
 
 use crate::{
     app::{Backend, Command, Organising, Run},

@@ -5,15 +5,20 @@
 
 mod answers;
 pub mod archives;
+pub mod bitlocker;
 pub mod burning;
 pub mod checksums;
+pub mod cloud;
 pub mod compare;
 pub mod connections;
 pub mod dialogs;
+pub mod drive_tools;
 pub mod drives;
 pub mod duplicates;
+pub mod eject;
 pub mod explorer;
 pub mod extensions;
+mod far;
 pub mod files;
 pub mod git;
 pub mod home;
@@ -22,10 +27,12 @@ mod index;
 mod inside;
 pub mod inspect;
 pub mod last_session;
+pub mod leftovers;
 mod marked;
 pub mod media;
 pub mod menus;
 mod names;
+pub mod network;
 mod newest;
 pub mod operations;
 pub mod organise;
@@ -46,7 +53,10 @@ mod session;
 pub mod settings;
 mod shared;
 pub mod sharing;
+pub mod shelf;
 pub mod shell;
+pub mod sizes;
+pub mod space;
 pub mod sync;
 pub mod terminal;
 mod text_index;
@@ -57,6 +67,7 @@ mod unignored;
 pub mod updates;
 pub mod versions;
 pub mod views;
+mod windows_places;
 pub mod workspaces;
 
 use std::{io, path::Path};
@@ -71,6 +82,7 @@ pub(crate) use shared::Shared;
 /// Everything the window may ask for. Cheap to clone.
 #[derive(Clone)]
 pub struct Engine {
+    pub cloud: cloud::Cloud,
     pub compare: compare::Compare,
     pub connections: connections::Connections,
     pub dialogs: dialogs::Dialogs,
@@ -83,6 +95,7 @@ pub struct Engine {
     pub inspect: inspect::Inspect,
     pub last_session: last_session::LastSession,
     pub media: media::Media,
+    pub network: network::Network,
     pub menus: menus::Menus,
     pub operations: operations::Operations,
     pub organise: organise::Organise,
@@ -117,22 +130,25 @@ impl Engine {
         let git = git::Git::new(&shared.data);
         let settings = settings::SettingsStore::new(shared);
         let extensions = extensions::Extensions::new(shared, &archives, &settings);
+        let search = search::Search::new(shared, git.clone());
         let home = home::Home::new(shared);
         let operations = operations::Operations::new(shared, &archives);
         Self {
+            cloud: cloud::Cloud,
             compare: compare::Compare,
             connections: connections::Connections::new(shared),
             dialogs: dialogs::Dialogs::new(shared, &home),
             drives: drives::Drives::new(&archives),
             duplicates: duplicates::Duplicates,
             extensions: extensions.clone(),
-            files: files::Files::new(&archives),
-            git: git.clone(),
+            files: files::Files::new(&search, &archives),
+            git,
             home,
             inspect: inspect::Inspect,
             last_session: last_session::LastSession::new(shared),
             media: media::Media::new(shared, &archives, &extensions),
             menus: menus::Menus::new(shared, &settings),
+            network: network::Network,
             rules: rules::Rules::new(&operations),
             operations,
             organise: organise::Organise::new(shared),
@@ -140,7 +156,7 @@ impl Engine {
             properties: properties::Properties,
             remote: remote::Remote::new(shared, &settings),
             scripts: scripts::Scripts::new(shared, &archives),
-            search: search::Search::new(shared, git),
+            search,
             security: security::Security,
             sharing: sharing::Sharing::new(shared),
             sync: sync::Sync::new(shared),

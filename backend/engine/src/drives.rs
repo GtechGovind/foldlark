@@ -10,24 +10,29 @@ use std::{
         atomic::{AtomicUsize, Ordering},
     },
     thread,
+    time::Duration,
 };
 
 use backend_core::{
     items::ItemKind,
     logs::{Job, events},
-    navigation::{is_remote, nearest_folder},
+    navigation::{is_remote, nearest_folder, server_name},
 };
 use backend_system::{
-    drives::{linux_permissions, list_drives, space, watch_drives, watch_linux_systems},
+    drives::{linux_permissions, list_drives, list_mounted, space, watch_drives, watch_linux_systems},
     folders::long_path,
+    network::is_far,
 };
 
 pub use backend_system::drives::{Drive, DriveKind, DriveState, Permissions, Space, Volume, linux_path, linux_root};
 
-use crate::{Cancel, Events, Running, archives::Archives, remote::places};
+use crate::{Cancel, Events, Running, archives::Archives, far::within, remote::places};
 pub use folders::Inside;
 pub(crate) use folders::first_folders_in;
 use folders::folders_in;
+
+/// Another PC that needs longer to say what is at a path is shown as slow.
+const FAR_LIMIT: Duration = Duration::from_secs(1);
 
 /// The drives of this PC.
 #[derive(Clone)]
@@ -74,6 +79,21 @@ impl Drives {
         })
     }
 
+    /// Sends the drives that open as a folder on another drive, and again each time one answers. Sends nothing when there
+    /// are none.
+    pub fn in_folders(&self) -> io::Result<Running<Vec<Drive>>> {
+        Running::start("mounted drives", |events, cancel| {
+            let mut known: Vec<Drive> = Vec::new();
+            list_mounted(&|| cancel.is_stopped(), &mut |drive| {
+                match known.iter_mut().find(|other| other.root == drive.root) {
+                    Some(other) => *other = drive,
+                    None => known.push(drive),
+                }
+                events.send(known.clone());
+            });
+        })
+    }
+
     /// Sends the names of the Linux systems on this PC, and again when one comes or goes. None is started for this.
     pub fn watch_linux(&self) -> io::Result<Running<Vec<String>>> {
         Running::start("linux systems", |events, cancel| {
@@ -106,7 +126,13 @@ impl Drives {
         let archives = self.0.clone();
         Running::start("look", move |events, cancel| {
             for path in paths {
-                let found = find(&path, &archives, cancel);
+                // Opening it tells the user more than waiting for a PC that is silent.
+                let found = if is_far(&path) {
+                    let (asked, archives, cancel) = (path.clone(), archives.clone(), cancel.clone());
+                    within(FAR_LIMIT, move || find(&asked, &archives, &cancel)).unwrap_or(Found::Folder)
+                } else {
+                    find(&path, &archives, cancel)
+                };
                 if cancel.is_stopped() || !events.send((path, found)) {
                     return;
                 }
@@ -201,6 +227,9 @@ pub(crate) fn find(path: &Path, archives: &Archives, cancel: &Cancel) -> Found {
             Ok(None) => Found::Gone { nearest: nearest_folder(path, places::is_folder) },
             _ => Found::Folder,
         };
+    }
+    if server_name(path).is_some() {
+        return Found::Folder;
     }
     let stopped = || cancel.is_stopped();
     if let Some(place) = archives.split(path) {
