@@ -5,7 +5,7 @@ mod conflict;
 mod history;
 mod keep;
 mod panel;
-mod parts;
+pub(crate) mod parts;
 mod stopped;
 #[cfg(test)]
 #[path = "../../tests/unit/transfers/test_place.rs"]

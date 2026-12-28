@@ -25,8 +25,12 @@ fn read(rows: &[Vec<bool>]) -> String {
         (column, up) = (column - 2, !up);
     }
     assert_eq!(bits.len(), 807, "version 4 has 100 bytes and 7 bits");
-    let bytes: Vec<_> =
-        bits.chunks_exact(8).map(|bits| bits.iter().fold(0_u8, |sum, bit| sum << 1 | u8::from(*bit))).collect();
+    let bytes: Vec<_> = bits
+        .as_chunks::<8>()
+        .0
+        .iter()
+        .map(|bits| bits.iter().fold(0_u8, |sum, bit| sum << 1 | u8::from(*bit)))
+        .collect();
     let block = |which| bytes.iter().skip(which).step_by(2).copied().collect::<Vec<_>>();
     let mut data: Vec<u8> = Vec::new();
     for block in [block(0), block(1)] {

@@ -148,8 +148,11 @@ fn connect_from(from: Ipv4Addr, to: SocketAddr) -> TcpStream {
 }
 
 fn read(mut socket: TcpStream) -> Answer {
-    let mut bytes = Vec::new();
-    let _ = socket.read_to_end(&mut bytes);
+    // Reads as much at once as a browser does.
+    let (mut bytes, mut buffer) = (Vec::new(), vec![0; 1 << 20]);
+    while let Ok(got @ 1..) = socket.read(&mut buffer) {
+        bytes.extend_from_slice(&buffer[..got]);
+    }
     let Some(end) = bytes.windows(4).position(|four| four == b"\r\n\r\n") else {
         return Answer { status: 0, head: String::new(), body: bytes };
     };
@@ -162,7 +165,7 @@ fn the_phone_gets_the_files_and_nobody_else_does() {
     let (place, into) = (TestPlace::new("give"), TestPlace::new("into"));
     let photo = noise(5, 700_000);
     let items =
-        vec![place.write("Ünsere 'Reise'.jpg", &photo), place.write("empty.txt", b""), place.write("f/a.txt", b"a")];
+        [place.write("Ünsere 'Reise'.jpg", &photo), place.write("empty.txt", b""), place.write("f/a.txt", b"a")];
     let items = [&items[..2], &[place.join("f")]].concat();
     with_page(items, &into, |pc| {
         // Without the code there is nothing, also not with the right start of it.

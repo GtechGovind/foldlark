@@ -24,6 +24,8 @@ pub enum Command {
     OpenWith(ItemPath),
     /// The large preview of this item, which need not be in the open folder.
     Preview(ItemPath),
+    /// Send these to a phone or PC near by. The user chooses which.
+    Share(Vec<ItemPath>),
     /// Its path as text on the clipboard.
     CopyPath(ItemPath),
     /// A terminal in this folder.

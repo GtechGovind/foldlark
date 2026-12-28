@@ -45,6 +45,7 @@
   "action.pin": "Pin to Home",
   "action.cut": "Cut",
   "action.copy": "Copy",
+  "action.share": "Share with nearby devices",
   "action.copy_path": "Copy path",
   "action.show_properties": "Properties",
   "action.paste": "Paste",

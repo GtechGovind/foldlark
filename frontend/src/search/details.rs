@@ -187,6 +187,7 @@ fn sign_of(action: ActionId) -> &'static str {
         ActionId::ViewDetails => "list",
         ActionId::ViewIcons => "grid",
         ActionId::SortByName | ActionId::SortByDate | ActionId::SortByType | ActionId::SortBySize => "sort",
+        ActionId::Share => "share",
         ActionId::Preview | ActionId::ShowHidden | ActionId::ShowSystem => "eye",
         ActionId::Pin | ActionId::PinTab => "pin",
         ActionId::Cut => "cut",

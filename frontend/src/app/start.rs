@@ -19,7 +19,7 @@ use backend_engine::{
 use gpui::{App, Global, Task};
 
 use super::{Backend, background};
-use crate::{transfers, window};
+use crate::{sharing, transfers, window};
 
 /// The window waits no longer than this for the log file. The app also works without logs.
 const LOG_LIMIT: Duration = Duration::from_millis(50);
@@ -64,6 +64,7 @@ pub fn after_first_frame(cx: &mut App) {
         return;
     }
     background::follow(cx);
+    sharing::follow(cx);
     if let Some(code) = std::mem::take(&mut cx.global_mut::<Working>().problem) {
         window::tell(window::settings_problem(code), cx);
     }

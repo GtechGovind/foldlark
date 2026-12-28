@@ -7,6 +7,7 @@ pub mod menus;
 pub mod preview;
 pub mod search;
 pub mod settings;
+pub mod sharing;
 pub mod transfers;
 pub mod ui;
 pub mod window;

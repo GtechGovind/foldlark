@@ -75,6 +75,8 @@ impl Around<'_> {
         let listener = TcpListener::bind((here, 0)).map_err(|_| "no_network")?;
         let address = listener.local_addr().map_err(|_| "no_network")?;
         let me = Me::new(&pc_name())?;
+        // It also takes back that there was no network.
+        (self.tell)(Nearby::Devices(Vec::new()));
         let next_check = Mutex::new(Instant::now() + CHECK_ADDRESS);
         let is_over = || {
             if (self.stopped)() {

@@ -1,4 +1,5 @@
 //! The app's side and the real program together, inside this PC.
+#![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic, reason = "a test may stop at the first surprise")]
 
 use std::{
     fs,

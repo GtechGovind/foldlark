@@ -139,7 +139,7 @@ fn move_file(from: &Path, to: &Path) -> io::Result<()> {
     let (from, to) = (wide(from), wide(to));
     // SAFETY: both texts end with a zero and live during the call.
     let moved = unsafe { MoveFileExW(PCWSTR(from.as_ptr()), PCWSTR(to.as_ptr()), MOVEFILE_WRITE_THROUGH) };
-    moved.map_err(|error| io::Error::from_raw_os_error((error.code().0 & 0xFFFF) as i32))
+    moved.map_err(|error| io::Error::from_raw_os_error(error.code().0 & 0xFFFF))
 }
 
 fn code(error: io::Error) -> Code {

@@ -66,6 +66,10 @@ impl MainWindow {
             .child(self.list_button(List::Drives, "drive", "window.section.drives", here == Some(Spot::Drives), cx))
             .child(div().flex_1())
             .child(
+                self.rail_button("share", with_shortcut(t("action.share"), ActionId::Share), false, cx)
+                    .on_click(cx.listener(|this, _, window, cx| this.run_action(ActionId::Share, window, cx))),
+            )
+            .child(
                 self.rail_button(
                     "gear",
                     with_shortcut(t("window.open_settings"), ActionId::OpenSettings),

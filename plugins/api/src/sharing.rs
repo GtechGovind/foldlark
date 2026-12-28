@@ -28,7 +28,7 @@ pub enum Question {
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub enum Nearby {
-    /// Everything that can be reached now.
+    /// Everything that can be reached now. After it, an earlier "no_network" no longer counts.
     Devices(Vec<Device>),
     /// This PC cannot be seen or cannot look for others. The reason is a code. The rest goes on.
     Limited(String),
@@ -83,7 +83,7 @@ pub struct Request {
     pub bytes: u64,
 }
 
-/// One moment of a transfer. After an ending nothing follows.
+/// One moment of a transfer. After an ending nothing follows, but a phone may take a file of a page again.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub enum Step {
     /// The other side has to say yes. Its screen shows the same code.

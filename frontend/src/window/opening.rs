@@ -12,7 +12,7 @@ use gpui::{
 use gpui_component::{Root, TitleBar};
 
 use super::{MainWindow, going::Missing, remember, sidebar::sections::Sections};
-use crate::{app::Backend, files::FolderView, transfers};
+use crate::{app::Backend, files::FolderView, sharing, transfers};
 use backend_core::items::ItemPath;
 
 /// All windows, the one used last at the end.
@@ -57,7 +57,7 @@ pub(super) fn open_tabs(tabs: Tabs, start: Option<Job>, at: Option<Point<Pixels>
         // The start-up job was dropped, which logs it. Without a window there is nothing to tell the user in.
         if opened.await.is_err() {
             cx.update(|cx| {
-                if cx.windows().is_empty() && !transfers::is_working(cx) {
+                if cx.windows().is_empty() && !transfers::is_working(cx) && !sharing::is_working(cx) {
                     cx.quit();
                 }
             });
@@ -122,6 +122,7 @@ pub fn tell(key: &'static str, cx: &mut App) {
 pub fn settings_changed(cx: &mut App) {
     let engine = Backend::engine(cx);
     engine.search.follow(&engine.settings);
+    sharing::follow(cx);
     let (sections, material) =
         Backend::engine(cx).settings.read(|settings| (Sections::read(settings), material(settings)));
     show_sections(&sections, cx);

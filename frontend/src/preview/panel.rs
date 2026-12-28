@@ -220,6 +220,14 @@ fn header(shown: &Shown, cx: &mut Context<Preview>) -> impl IntoElement + use<> 
                 ),
         )
         .child(div().flex().children(buttons))
+        .when(can_open && !is_in_bin(&shown.path), |header| {
+            let share = icon_button("preview-share", "share", t("preview.share"));
+            header.child(
+                share
+                    .debug_selector(|| "preview-share".into())
+                    .on_click(cx.listener(|this, _, window, cx| this.share(window, cx))),
+            )
+        })
         .when(can_open, |header| {
             let open =
                 text_button("preview-open", t("preview.open"), true, cx).debug_selector(|| "preview-open".into());

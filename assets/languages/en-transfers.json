@@ -123,7 +123,7 @@
     "transfers.retry": "Retry",
     "transfers.quit": "Stop the work and quit?",
     "transfers.quit.no": "Go on working",
-    "transfers.quit.why": "Files are still being copied, moved or deleted. What is done stays done.",
+    "transfers.quit.why": "Files are still being copied, moved, deleted or shared. What is done stays done.",
     "transfers.quit.yes": "Stop and quit",
     "transfers.short.copy": "Copying to {}",
     "transfers.short.delete": "Deleting",

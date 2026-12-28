@@ -119,6 +119,7 @@ actions! {
     Pin               "action.pin"                 Files None, [Selection];
     Cut               "action.cut"                 Files ctrl("x"), [Selection, Folder];
     Copy              "action.copy"                Files ctrl("c"), [Selection, Folder];
+    Share             "action.share"               Window ctrl_shift("s"), [];
     CopyPath          "action.copy_path"           Files ctrl_shift("c"), [Selection];
     Paste             "action.paste"               Files ctrl("v"), [Clipboard, Folder];
     Rename            "action.rename"              Files key("f2"), [OneItem, Folder];

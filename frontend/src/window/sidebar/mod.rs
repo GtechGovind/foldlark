@@ -89,10 +89,10 @@ impl Sidebar {
 }
 
 impl MainWindow {
-    /// The wide sidebar. `card` lies above Settings, such as the progress of a copy.
+    /// The wide sidebar. `cards` lie above Settings, such as the progress of a copy.
     pub(in crate::window) fn sidebar(
         &self,
-        card: Option<AnyElement>,
+        cards: Vec<AnyElement>,
         cx: &mut Context<Self>,
     ) -> impl IntoElement + use<> {
         let sections: Vec<AnyElement> = self
@@ -139,14 +139,27 @@ impl MainWindow {
             .text_size(px(sizes(cx).text))
             .line_height(relative(1.35))
             .child(places)
-            .children(card.map(|card| div().flex_none().mb(px(6.)).child(card)))
+            .children(cards.into_iter().map(|card| div().flex_none().mb(px(6.)).child(card)))
             .child(
-                div().flex_none().flex().gap(px(4.)).child(self.settings_row(cx).flex_1().min_w_0()).child(
-                    icon_button("help", "help", t("action.show_help"))
-                        .size(px(36.))
-                        .tooltip(with_shortcut(t("action.show_help"), ActionId::ShowHelp))
-                        .on_click(cx.listener(|this, _, window, cx| this.run_action(ActionId::ShowHelp, window, cx))),
-                ),
+                div()
+                    .flex_none()
+                    .flex()
+                    .gap(px(4.))
+                    .child(self.settings_row(cx).flex_1().min_w_0())
+                    .child(
+                        icon_button("share", "share", t("action.share"))
+                            .size(px(36.))
+                            .tooltip(with_shortcut(t("action.share"), ActionId::Share))
+                            .on_click(cx.listener(|this, _, window, cx| this.run_action(ActionId::Share, window, cx))),
+                    )
+                    .child(
+                        icon_button("help", "help", t("action.show_help"))
+                            .size(px(36.))
+                            .tooltip(with_shortcut(t("action.show_help"), ActionId::ShowHelp))
+                            .on_click(
+                                cx.listener(|this, _, window, cx| this.run_action(ActionId::ShowHelp, window, cx)),
+                            ),
+                    ),
             )
     }
 

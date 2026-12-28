@@ -245,6 +245,13 @@ impl Preview {
         });
     }
 
+    /// The panel for sharing takes its place.
+    fn share(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        let Some(path) = self.shown.as_ref().map(|shown| shown.path.clone()) else { return };
+        self.hide(cx);
+        (self.run)(Command::Share(vec![path]), window, cx);
+    }
+
     pub fn is_open(&self) -> bool {
         self.shown.is_some()
     }

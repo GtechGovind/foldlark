@@ -120,7 +120,7 @@ fn files_arrive_after_a_yes_and_both_show_the_same_code() {
     let (from, into) = (TestPlace::new("from"), TestPlace::new("into"));
     let photo = noise(2, 3_000_001);
     into.write("photo.jpg", b"mine");
-    let items = vec![from.write("photo.jpg", &photo), from.write("empty", b""), from.write("f/x.txt", b"x")];
+    let items = [from.write("photo.jpg", &photo), from.write("empty", b""), from.write("f/x.txt", b"x")];
     let items = [&items[..2], &[from.join("f")]].concat();
     receiving(&into, |here| {
         let sending = here.send(items, &NEVER);

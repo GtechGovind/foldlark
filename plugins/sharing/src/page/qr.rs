@@ -75,8 +75,8 @@ fn repair(data: &[u8], count: usize) -> Vec<u8> {
 /// Multiplies in the field of 256 numbers that QR codes use.
 fn times(one: u8, other: u8) -> u8 {
     (0..8).rev().fold(0, |sum: u8, bit| {
-        let doubled = sum << 1 ^ (sum >> 7) * 0x1D;
-        doubled ^ (other >> bit & 1) * one
+        let doubled = (sum << 1) ^ ((sum >> 7) * 0x1D);
+        doubled ^ ((other >> bit & 1) * one)
     })
 }
 
@@ -152,7 +152,7 @@ fn is_turned(mask: u8, row: usize, column: usize) -> bool {
 /// Which mask was used, twice. The two bits before it stand for 15 % repair and are zero.
 fn write_format(rows: &mut Rows, mask: u8) {
     let mask = u32::from(mask);
-    let rest = (0..10).fold(mask, |rest, _| rest << 1 ^ (rest >> 9) * 0x537);
+    let rest = (0..10).fold(mask, |rest, _| (rest << 1) ^ ((rest >> 9) * 0x537));
     let format = (mask << 10 | rest) ^ 0x5412;
     for bit in 0..15 {
         for (row, column) in format_places(bit) {

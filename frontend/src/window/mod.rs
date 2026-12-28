@@ -53,6 +53,7 @@ use crate::{
     menus,
     preview::{Preview, PreviewEvent},
     search::Palette,
+    sharing::Sharing,
     transfers::{Ended, Transfers},
     ui::{
         motion::Slide,
@@ -92,6 +93,7 @@ pub struct MainWindow {
     previewed: Option<ItemPath>,
     palette: Entity<Palette>,
     transfers: Entity<Transfers>,
+    sharing: Entity<Sharing>,
     details: details::Details,
     _remembered: [Subscription; 2],
     _subscriptions: Vec<Subscription>,
@@ -110,6 +112,7 @@ impl MainWindow {
         });
         let transfers = cx.new(|cx| Transfers::new(run.clone(), window, cx));
         let preview = cx.new(|cx| Preview::new(run.clone(), window, cx));
+        let sharing = Sharing::join(run.clone(), window, cx);
         let mut main = Self {
             start,
             focus: cx.focus_handle(),
@@ -129,6 +132,7 @@ impl MainWindow {
             _remembered: remember::follow(window, cx),
             _subscriptions: vec![
                 cx.observe(&transfers, |_, _, cx| cx.notify()),
+                cx.observe(&sharing, |_, _, cx| cx.notify()),
                 cx.subscribe(&preview, Self::preview_beside),
                 cx.subscribe_in(&transfers, window, Self::work_ended),
                 cx.observe_window_activation(window, |_, window, cx| {
@@ -151,6 +155,7 @@ impl MainWindow {
                 cx.on_focus_lost(window, Self::focus_pane),
             ],
             transfers,
+            sharing,
             details: details::Details::default(),
             preview,
             run,
@@ -170,6 +175,15 @@ impl MainWindow {
 
     fn active_pane(&self) -> Option<&Pane> {
         self.panes.get(&self.active_key()?)
+    }
+
+    /// The cards of a small window, where the sidebar is too narrow for them.
+    fn floating_cards(&self, cx: &Context<Self>) -> impl IntoElement + use<> {
+        let cards = [self.sharing.read(cx).card(cx), self.transfers.read(cx).floating_card(cx)];
+        let card =
+            |card| div().occlude().rounded(px(12.)).bg(colors(cx).panel).shadow(theme::shadow(true, cx)).child(card);
+        let place = div().absolute().left(px(64.)).bottom(px(26.)).w(px(210.)).flex().flex_col().gap(px(8.));
+        place.children(cards.into_iter().flatten().map(card).collect::<Vec<_>>())
     }
 
     fn active_key(&self) -> Option<(TabId, Side)> {
@@ -278,8 +292,9 @@ impl Render for MainWindow {
         let side = if layout.is_small {
             side.left(px(10.)).bottom(px(12.)).child(self.rail(cx))
         } else {
-            let card = self.transfers.read(cx).card(cx);
-            side.left(px(12.)).bottom(px(14.)).child(self.sidebar(card, cx))
+            let cards = [self.sharing.read(cx).card(cx), self.transfers.read(cx).card(cx)];
+            let cards = cards.into_iter().flatten().collect();
+            side.left(px(12.)).bottom(px(14.)).child(self.sidebar(cards, cx))
         };
         let (this, colors) = (cx.entity(), colors(cx));
         div()
@@ -297,8 +312,9 @@ impl Render for MainWindow {
             .child(self.title_bar(&layout, window, cx))
             // Below the title bar, so that popups of the stack do not lie under it.
             .child(div().absolute().top(px(TOP)).left_0().right_0().bottom_0().child(side).child(stack))
-            .children(layout.is_small.then(|| self.transfers.read(cx).floating_card(cx)).flatten())
+            .children(layout.is_small.then(|| self.floating_cards(cx)))
             .child(self.transfers.clone())
+            .child(self.sharing.clone())
             .child(self.preview.clone())
             .child(self.palette.clone())
             .children(self.address.places.as_ref().and_then(|places| places.element()))

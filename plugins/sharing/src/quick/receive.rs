@@ -3,7 +3,7 @@
 //! Source for the order of the messages: google/nearby (Apache 2.0), sharing/incoming_share_session.cc.
 
 use std::{
-    collections::HashMap,
+    collections::{HashMap, hash_map::Entry},
     net::{IpAddr, TcpListener, TcpStream},
     path::Path,
     sync::{Mutex, PoisonError},
@@ -211,10 +211,11 @@ fn take(
         let (item, body, is_last) = match channel.next(LOOK)? {
             Some(Event::Chunk(chunk)) => {
                 let item = find(chunk.payload, true).ok_or("damaged")?;
-                if !open.contains_key(&item) {
-                    open.insert(item, begin(request, item)?);
-                }
-                let left = open.get(&item).map_or(0, Unfinished::left);
+                let file = match open.entry(item) {
+                    Entry::Occupied(file) => file.into_mut(),
+                    Entry::Vacant(place) => place.insert(begin(request, item)?),
+                };
+                let left = file.left();
                 if chunk.total != items[item].size || chunk.offset != chunk.total - left {
                     return Err("damaged");
                 }
