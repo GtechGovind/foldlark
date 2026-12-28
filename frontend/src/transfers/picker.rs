@@ -5,6 +5,7 @@ use std::{collections::HashSet, path::Path, rc::Rc};
 use backend_core::{
     items::ItemPath,
     navigation::{List, read_typed},
+    operations::{is_inside, is_same},
     search::Words,
 };
 use backend_engine::{
@@ -48,6 +49,12 @@ const OFTEN: usize = 12;
 /// As many of one folder. More letters lead to the others.
 const NEAR: usize = 20;
 
+fn row_height(cx: &App) -> gpui::Pixels {
+    letters(ROW, cx)
+}
+
+/// Whether the items can go into this folder.
+type Fits = Rc<dyn Fn(&ItemPath) -> bool>;
 /// Hears the chosen folder.
 type Chosen = Rc<dyn Fn(ItemPath, &mut Window, &mut App)>;
 
@@ -56,6 +63,7 @@ pub struct Picker {
     input: Entity<InputState>,
     _typed: Subscription,
     chosen: Chosen,
+    fits: Fits,
     often: Vec<ItemPath>,
     /// The folder of the items and the one above it.
     near: Vec<ItemPath>,
@@ -76,6 +84,10 @@ impl Transfers {
         let key = if moving { "transfers.pick.move" } else { "transfers.pick.copy" };
         let title: SharedString = t_with(key, words::some(&items)).into();
         let near = items[0].ancestors().skip(1).take(2).map(ItemPath::from).collect();
+        let own = items.clone();
+        let fits: Fits = Rc::new(move |to| {
+            !own.iter().any(|item| is_inside(to, item) || moving && item.parent().is_some_and(|from| is_same(to, from)))
+        });
         let this = cx.weak_entity();
         let chosen: Chosen = Rc::new(move |to: ItemPath, window: &mut Window, cx: &mut App| {
             window.close_dialog(cx);
@@ -86,7 +98,7 @@ impl Transfers {
             // The window may be closing.
             let _ = this.update(cx, |this, cx| this.start(work, window, cx));
         });
-        let picker = cx.new(|cx| Picker::new(title.clone(), near, chosen, window, cx));
+        let picker = cx.new(|cx| Picker::new(title.clone(), near, fits, chosen, window, cx));
         let input = picker.read(cx).input.clone();
         window.open_dialog(cx, move |dialog, _, cx| {
             sheet(dialog, WIDTH, 0., title.clone(), picker.clone(), cx).margin_top(px(TOP))
@@ -99,6 +111,7 @@ impl Picker {
     fn new(
         title: SharedString,
         near: Vec<ItemPath>,
+        fits: Fits,
         chosen: Chosen,
         window: &mut Window,
         cx: &mut Context<Self>,
@@ -113,7 +126,7 @@ impl Picker {
             cx.spawn(async move |this, cx| {
                 while let Some(event) = job.next().await {
                     let HomeEvent::Page(page) = event else { continue };
-                    let folders = page.folders.into_iter().take(OFTEN).map(|folder| folder.path).collect();
+                    let folders = page.folders.into_iter().map(|folder| folder.path).collect();
                     // The dialog may be closed by now. The same goes for the search below.
                     if this.update(cx, |this: &mut Self, cx| this.show_often(folders, cx)).is_err() {
                         return;
@@ -126,6 +139,7 @@ impl Picker {
             input,
             _typed: typed,
             chosen,
+            fits,
             often: Vec::new(),
             near,
             found: None,
@@ -135,7 +149,9 @@ impl Picker {
         }
     }
 
-    fn show_often(&mut self, folders: Vec<ItemPath>, cx: &mut Context<Self>) {
+    fn show_often(&mut self, mut folders: Vec<ItemPath>, cx: &mut Context<Self>) {
+        folders.retain(|folder| (self.fits)(folder));
+        folders.truncate(OFTEN);
         self.often = folders;
         cx.notify();
     }
@@ -163,6 +179,7 @@ impl Picker {
         let whole = is_path.then(|| engine.drives.look(vec![text.replace('/', "\\").into()]).ok()).flatten();
         let words = if is_path { None } else { Words::parse(&text) };
         let others = words.and_then(|words| engine.search.folders(words).ok());
+        let can_take = self.fits.clone();
         self.search = Some(cx.spawn(async move |this, cx| {
             let mut near = Vec::new();
             if let Some(whole) = whole
@@ -180,14 +197,14 @@ impl Picker {
                 near.extend(offered.map(|offered| Path::new(&offered.text).components().collect::<ItemPath>()));
             }
             let mut seen = HashSet::new();
-            near.retain(|path| path.is_absolute() && seen.insert(path.clone()));
+            near.retain(|path| path.is_absolute() && can_take(path) && seen.insert(path.clone()));
             // The dialog may be closed by now.
             if this.update(cx, |this, cx| this.show_near(&near, others.is_none(), cx)).is_err() {
                 return;
             }
             let Some(others) = others else { return };
             while let Some(folders) = others.next().await {
-                let folders = folders.into_iter().filter(|folder| !seen.contains(folder));
+                let folders = folders.into_iter().filter(|folder| can_take(folder) && !seen.contains(folder));
                 let all = near.iter().cloned().chain(folders).collect();
                 if this.update(cx, |this, cx| this.show_found(all, cx)).is_err() {
                     return;
@@ -240,7 +257,7 @@ impl Picker {
             .debug_selector(move || format!("transfers-pick-{at}"))
             .role(Role::ListBoxOption)
             .aria_selected(at == self.selected)
-            .h(px(ROW))
+            .h(row_height(cx))
             .w_full()
             .flex_none()
             .gap(px(12.))
@@ -250,11 +267,14 @@ impl Picker {
             .when(at == self.selected, |row| row.bg(colors.selected))
             .child(folder(px(26.), cx))
             .child(
-                div()
-                    .flex_1()
-                    .min_w_0()
-                    .child(div().truncate().font_weight(FontWeight(560.)).child(name))
-                    .child(div().truncate().text_size(px(sizes(cx).text - 2.)).text_color(colors.muted).child(place)),
+                div().flex_1().min_w_0().child(div().truncate().font_weight(FontWeight(560.)).child(name)).child(
+                    div()
+                        .truncate()
+                        .text_ellipsis_start()
+                        .text_size(px(sizes(cx).text - 2.))
+                        .text_color(colors.muted)
+                        .child(place),
+                ),
             )
             .on_click(cx.listener(move |this, _, window, cx| this.choose(at, window, cx)))
     }
@@ -294,12 +314,13 @@ impl Render for Picker {
             )
             .child(div().px(px(20.)).pb(px(10.)).child(Input::new(&self.input).cleanable(true)))
             .child(
-                div().h(px(ROWS * ROW)).px(px(12.)).pb(px(12.)).child(
+                div().px(px(12.)).pb(px(12.)).child(
                     div()
                         .id("transfers-pick-list")
                         .role(Role::ListBox)
                         .aria_label(self.title.clone())
-                        .size_full()
+                        .w_full()
+                        .h(row_height(cx) * ROWS)
                         .flex()
                         .flex_col()
                         .children(rows)
