@@ -269,7 +269,7 @@ pub fn foot(is_alone: bool, says: impl Into<SharedString>, buttons: Vec<Button>)
         .gap(px(12.))
         .px(side(is_alone))
         .py(px(12.))
-        .child(text("tool-sum", says).role(Role::Status).flex_1().min_w(px(110.)))
+        .child(text("tool-sum", says).role(Role::Status).flex_1().min_w(px(180.)))
         .children((!buttons.is_empty()).then(|| together(12.).children(buttons)))
 }
 

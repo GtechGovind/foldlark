@@ -18,7 +18,7 @@ use crate::{
     files::words::type_name,
     ui::{
         controls::switch,
-        text::{number, size, t, t_with, t_with_both},
+        text::{number, path_in_lines, size, t, t_with, t_with_both},
         theme::colors,
     },
     window::when,
@@ -100,7 +100,7 @@ impl Properties {
     /// The folder that holds all of them.
     fn same_folder(&self) -> Option<String> {
         let folder = self.items.first()?.parent()?;
-        self.items.iter().all(|item| item.parent() == Some(folder)).then(|| folder.display().to_string())
+        self.items.iter().all(|item| item.parent() == Some(folder)).then(|| path_in_lines(folder))
     }
 
     fn size(&self) -> String {
