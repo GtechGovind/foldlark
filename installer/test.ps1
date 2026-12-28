@@ -32,7 +32,11 @@ function Set-Default([string] $key, [string] $value) {
 
 function Install-App([string[]] $more) {
     $words = @('/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART', '/LOG=setup.log') + $more | Where-Object { $_ }
-    $done = Start-Process $Setup $words -Wait -PassThru
+    # Not -Wait, which also waits for the app that Setup opens after an update.
+    $done = Start-Process $Setup $words -PassThru
+    # Without this, PowerShell forgets the exit code.
+    $null = $done.Handle
+    if (-not $done.WaitForExit(300000)) { throw 'Setup does not end.' }
     if ($done.ExitCode) { Get-Content setup.log | Write-Host }
     Assert ($done.ExitCode -eq 0) 'Setup ends without an error'
     foreach ($name in $programs) { Assert (Test-Path "$app\$name") "$name is in its place" }

@@ -58,6 +58,7 @@ jobs:
       # inside it too, with "SignTool" in installer/setup.iss.
 
       - name: Try the installer
+        timeout-minutes: 15
         if: matrix.architecture == 'x64'
         run: ./installer/test.ps1 -Setup (Get-Item out/*-setup.exe).FullName
 
