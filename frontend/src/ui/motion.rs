@@ -6,15 +6,18 @@ use std::time::{Duration, Instant};
 
 use backend_core::settings::Settings;
 use gpui::{Animation, AnimationExt, AnyElement, App, ElementId, Global, IntoElement, Styled, Window, px};
+use gpui_component::theme::Theme;
 
 use super::{icons::icon, theme::colors};
 
+/// No movement takes longer at the usual speed.
+pub const LONGEST: Duration = Duration::from_millis(160);
 /// For something that opens above the rest, such as the preview.
-const OPEN: Duration = Duration::from_millis(160);
+const OPEN: Duration = LONGEST;
 /// For what replaces something else, such as another folder. It starts half visible, so nothing flashes.
 const CHANGE: Duration = Duration::from_millis(120);
 /// For sheets that slide apart.
-const SLIDE: Duration = Duration::from_millis(200);
+const SLIDE: Duration = LONGEST;
 /// How far a sheet travels when the movement is at its most.
 const FARTHEST: f32 = 28.;
 
@@ -32,11 +35,14 @@ pub fn set(settings: &Settings, cx: &mut App) {
         speed: f32::from(settings.motion_speed.clamp(50, 200)) / 100.,
         movement: f32::from(settings.movement.min(100)) / 100.,
     });
+    let longest = time(LONGEST, cx);
+    // Dialogs of the component library take this one.
+    Theme::global_mut(cx).motion.duration_normal = longest;
 }
 
 /// How long `usual` takes at the chosen speed.
-pub fn time(usual: Duration, cx: &App) -> Duration {
-    usual.div_f32(cx.try_global::<Chosen>().map_or(1., |chosen| chosen.speed))
+fn time(usual: Duration, cx: &App) -> Duration {
+    usual.min(LONGEST).div_f32(cx.try_global::<Chosen>().map_or(1., |chosen| chosen.speed))
 }
 
 fn distance(cx: &App) -> f32 {
@@ -126,11 +132,12 @@ pub fn waiting<E: IntoElement + Styled + 'static>(element: E, id: impl Into<Elem
         .with_animation(id, breath, |element, done| element.opacity(0.7 + 0.3 * (done * std::f32::consts::TAU).cos()))
 }
 
-fn once(usual: Duration, cx: &App) -> Animation {
+/// A movement of our own kind, for what the ones above do not fit.
+pub fn once(usual: Duration, cx: &App) -> Animation {
     Animation::new(time(usual, cx)).with_easing(slower_at_the_end)
 }
 
 /// Quick at first and slow at the end.
-pub fn slower_at_the_end(done: f32) -> f32 {
+fn slower_at_the_end(done: f32) -> f32 {
     1. - (1. - done).powi(3)
 }
