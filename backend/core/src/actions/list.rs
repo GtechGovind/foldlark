@@ -123,11 +123,14 @@ actions! {
     Copy              "action.copy"                Files ctrl("c"), [Selection, Folder];
     CopyPath          "action.copy_path"           Files ctrl_shift("c"), [Selection];
     Paste             "action.paste"               Files ctrl("v"), [Clipboard, Folder];
+    PasteSpecial      "action.paste_special"       Files ctrl_shift("v"), [Content, Folder];
+    MakeLink          "action.make_link"           Files None, [Selection, Folder];
     Rename            "action.rename"              Files key("f2"), [OneItem, Folder];
     Delete            "action.delete"              Files key("delete"), [Selection, Folder];
     DeleteForever     "action.delete_forever"      Files shift("delete"), [Selection];
     ShowProperties    "action.show_properties"     Files alt("enter"), [Folder];
     NewFolder         "action.new_folder"          Files ctrl_shift("n"), [Folder];
+    FolderFromSelection "action.folder_from_selection" Files None, [Selection, Folder];
     NewFile           "action.new_file"            Files None, [Folder];
     RestoreFromBin    "action.restore_from_bin"    Files None, [Selection, RecycleBin];
     EmptyRecycleBin   "action.empty_recycle_bin"   Window None, [];

@@ -99,7 +99,9 @@ pub fn task_title(task: &Task) -> String {
             fill(key, &[&what, &items.first().map(|(_, to)| folder(to)).unwrap_or_default()])
         }
         Task::Rename { item, .. } => t_with("transfers.task.rename", name(item)),
-        Task::New { name, .. } => t_with("transfers.task.new", name),
+        Task::New { name, .. } | Task::Save { name, .. } => t_with("transfers.task.new", name),
+        Task::Link { items, .. } => t_with("transfers.task.link", some(items)),
+        Task::Gather { items, .. } => t_with("transfers.task.gather", some(items)),
         Task::Delete { items, forever: true, .. } => t_with("transfers.task.delete", some(items)),
         Task::Delete { items, forever: false, .. } => t_with("transfers.task.recycle", some(items)),
         // Files in the bin have names that mean nothing to people.
@@ -108,6 +110,7 @@ pub fn task_title(task: &Task) -> String {
         Task::EmptyRecycleBin(_) => t("transfers.task.empty_bin").into(),
         Task::Undo(_) => t("transfers.task.undo").into(),
         Task::Redo(_) => t("transfers.task.redo").into(),
+        Task::ForgetHistory => t("transfers.task.forget").into(),
     }
 }
 
@@ -122,7 +125,10 @@ pub fn task_icon(task: &Task) -> &'static str {
         Task::Copy { .. } | Task::Again { moving: false, .. } => "copy",
         Task::Move { .. } | Task::Again { moving: true, .. } => "move",
         Task::Rename { .. } => "edit",
-        Task::New { .. } => "plus",
+        Task::New { .. } | Task::Save { .. } => "plus",
+        Task::Link { .. } => "link",
+        Task::Gather { .. } => "folder-plus",
+        Task::ForgetHistory => "clock",
         Task::Delete { .. } | Task::EmptyRecycleBin(_) => "trash",
         Task::Restore(_) | Task::Undo(_) => "undo",
         Task::Redo(_) => "refresh",
@@ -216,7 +222,7 @@ pub fn failure(failure: &Failure) -> String {
     fill("transfers.failure", &[&name(path), &error(failure.code)])
 }
 
-const ERRORS: [&str; 31] = [
+const ERRORS: [&str; 32] = [
     "transfers.error.access_denied",
     "transfers.error.already_exists",
     "transfers.error.bad_name",
@@ -248,6 +254,7 @@ const ERRORS: [&str; 31] = [
     "transfers.error.read_only_drive",
     "transfers.error.reserved_name",
     "transfers.error.too_new",
+    "transfers.error.verify_failed",
 ];
 
 /// What a code of the engine means.
@@ -268,6 +275,8 @@ pub fn entry_title(entry: &HistoryEntry) -> String {
         OperationKind::Move => fill("transfers.done.move", &[&what, &from]),
         OperationKind::Rename => t_with("transfers.done.rename", what),
         OperationKind::New => t_with("transfers.done.new", what),
+        OperationKind::Link => t_with("transfers.done.link", what),
+        OperationKind::Gather => t_with("transfers.done.gather", what),
         OperationKind::Delete => t_with("transfers.done.delete", what),
         OperationKind::Restore => t_with("transfers.done.restore", what),
     }
@@ -280,6 +289,8 @@ pub fn entry_icon(kind: OperationKind) -> &'static str {
         OperationKind::Move => "move",
         OperationKind::Rename => "edit",
         OperationKind::New => "plus",
+        OperationKind::Link => "link",
+        OperationKind::Gather => "folder-plus",
         OperationKind::Delete => "trash",
         OperationKind::Restore => "undo",
     }

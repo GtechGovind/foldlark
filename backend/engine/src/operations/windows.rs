@@ -19,10 +19,24 @@ impl Worker<'_> {
     /// With `finish`, stopping the job does not count: these quick steps complete something that is half done.
     pub fn perform(&self, steps: &[Step], finish: bool, heard: &mut dyn FnMut()) -> Vec<Outcome> {
         let mut outcomes = Vec::with_capacity(steps.len());
-        for group in steps.chunk_by(|one, next| std::mem::discriminant(one) == std::mem::discriminant(next)) {
+        let alike = |one: &Step, next: &Step| {
+            std::mem::discriminant(one) == std::mem::discriminant(next) && self.leaves(one) == self.leaves(next)
+        };
+        for group in steps.chunk_by(alike) {
             outcomes.extend(self.perform_group(group, finish, heard));
         }
         outcomes
+    }
+
+    /// Whether this moves to another drive, when that needs more care than Windows' engine takes.
+    fn leaves(&self, step: &Step) -> bool {
+        match step {
+            Step::Move { from, to, replace } if self.care.verify || self.care.exact => {
+                let (from, to) = (from.clone(), to.clone());
+                system::is_between_drives(&Transfer { from, to, replace: *replace })
+            }
+            _ => false,
+        }
     }
 
     fn perform_group(&self, steps: &[Step], finish: bool, heard: &mut dyn FnMut()) -> Vec<Outcome> {
@@ -55,6 +69,15 @@ impl Worker<'_> {
             return steps.iter().map(make).collect();
         }
 
+        if let Step::Link { .. } = steps[0] {
+            let make = |step: &Step| match step {
+                Step::Link { .. } if stopped() => one_by_one(Err(OperationError::Cancelled)),
+                Step::Link { from, to, kind } => one_by_one(system::link(from, to, *kind)),
+                _ => one_by_one(Err(OperationError::Failed)),
+            };
+            return steps.iter().map(make).collect();
+        }
+
         let mut last = system::Progress::default();
         let mut report = |progress: system::Progress| {
             progress.failures.iter().for_each(|(_, reason)| self.talk.halt_on(*reason));
@@ -74,10 +97,14 @@ impl Worker<'_> {
         };
         let paths = || -> Vec<ItemPath> { steps.iter().filter_map(Step::source).map(Path::to_owned).collect() };
         let result = match &steps[0] {
-            Step::Copy { .. } => system::run_with(Work::Copy(&transfers()), signals, &mut report),
-            Step::Move { .. } | Step::Rename { .. } => system::run_with(Work::Move(&transfers()), signals, &mut report),
-            Step::Recycle { .. } => system::run_with(Work::Recycle(&paths()), signals, &mut report),
-            Step::Delete { .. } | Step::New { .. } => system::run_with(Work::Delete(&paths()), signals, &mut report),
+            Step::Copy { .. } => system::run_with(Work::Copy(&transfers()), self.care, signals, &mut report),
+            Step::Move { .. } | Step::Rename { .. } => {
+                system::run_with(Work::Move(&transfers()), self.care, signals, &mut report)
+            }
+            Step::Recycle { .. } => system::run_with(Work::Recycle(&paths()), self.care, signals, &mut report),
+            Step::Delete { .. } | Step::New { .. } | Step::Link { .. } => {
+                system::run_with(Work::Delete(&paths()), self.care, signals, &mut report)
+            }
             Step::Restore { .. } => {
                 let item = |step: &Step| match step {
                     Step::Restore { bin, to } => Some(Restore { in_bin: bin.clone(), to: to.clone() }),
@@ -134,6 +161,7 @@ pub fn landed_elsewhere(step: &Step, now_at: Option<&Path>) -> Option<Step> {
     if let Step::Copy { to, .. }
     | Step::Move { to, .. }
     | Step::Rename { to, .. }
+    | Step::Link { to, .. }
     | Step::Restore { to, .. }
     | Step::New { path: to, .. } = &mut step
     {

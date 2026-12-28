@@ -65,7 +65,7 @@ impl MainWindow {
     /// Runs an action when it is allowed now. Otherwise it says why not, unless that is plain to see.
     pub fn run_action(&mut self, id: ActionId, window: &mut Window, cx: &mut Context<Self>) {
         let action = id.action();
-        let ask_clipboard = action.needs.contains(&Needs::Clipboard);
+        let ask_clipboard = action.needs.iter().any(|need| matches!(need, Needs::Clipboard | Needs::Content));
         if let Some(needs) = action.blocked_by(&self.situation(ask_clipboard, cx)) {
             use Needs::{Back, Forward, OneItem, Selection, Up};
             if !matches!(needs, Selection | OneItem | Back | Forward | Up) {
@@ -160,6 +160,9 @@ impl MainWindow {
                 menus::show_properties(item, self.run.clone(), window, cx);
             }
             (Paste, Some(to)) => self.paste(to, window, cx),
+            (PasteSpecial, Some(to)) => self.paste_special(to, window, cx),
+            (MakeLink, Some(to)) => self.choose_link(items(self, cx), to, window, cx),
+            (FolderFromSelection, _) => self.work(FileWork::Gather(items(self, cx)), window, cx),
             (Delete | DeleteForever, _) => {
                 let work = FileWork::Delete { items: items(self, cx), forever: id == DeleteForever };
                 self.work(work, window, cx);
@@ -271,11 +274,13 @@ impl MainWindow {
         let history = panes.active();
         let place = &history.current().place;
         let transfers = self.transfers.read(cx);
+        let can_paste = ask_clipboard && Backend::engine(cx).shell.can_paste();
         Situation {
             selected: pane.facts(cx).selected,
             in_folder: matches!(place, Place::Folder(_)),
             in_recycle_bin: *place == Place::RecycleBin,
-            can_paste: ask_clipboard && Backend::engine(cx).shell.can_paste(),
+            can_paste,
+            can_paste_special: can_paste || ask_clipboard && Backend::engine(cx).shell.has_content(),
             can_go_back: history.can_go_back(),
             can_go_forward: history.can_go_forward(),
             can_go_up: history.can_go_up(),

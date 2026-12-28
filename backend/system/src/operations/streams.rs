@@ -18,12 +18,17 @@ const PIECE: usize = 64 << 10;
 
 /// Whether the drive of this file can hold them. FAT cannot, and there Windows leaves them out too.
 pub(super) fn has_streams(file: &File) -> bool {
+    drive_can(file, FILE_NAMED_STREAMS)
+}
+
+/// Whether the drive of this file has a feature, by one of the `FILE_…` numbers of Windows.
+pub(super) fn drive_can(file: &File, feature: u32) -> bool {
     let mut can = 0;
     // SAFETY: the file is open, and the number lives through the call.
     let known = unsafe {
         GetVolumeInformationByHandleW(HANDLE(file.as_raw_handle()), None, None, None, Some(&raw mut can), None)
     };
-    known.is_ok() && can & FILE_NAMED_STREAMS != 0
+    known.is_ok() && can & feature != 0
 }
 
 /// Copies all of them, but not the content itself.

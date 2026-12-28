@@ -112,16 +112,16 @@ fn give(format: u32, memory: Owned<HGLOBAL>) -> Result<(), ClipboardError> {
 }
 
 /// What the clipboard holds in one format. It stays with the clipboard, so use it only while it is open.
-fn data(format: u32) -> Option<HGLOBAL> {
+pub(super) fn data(format: u32) -> Option<HGLOBAL> {
     // SAFETY: the callers have the clipboard open.
     unsafe { GetClipboardData(format) }.ok().map(|handle| HGLOBAL(handle.0))
 }
 
 /// The clipboard, open for this thread. Closed again when dropped.
-struct Open;
+pub(super) struct Open;
 
 impl Open {
-    fn new() -> Option<Self> {
+    pub(super) fn new() -> Option<Self> {
         for number in 0..TRIES {
             if number > 0 {
                 thread::sleep(BETWEEN_TRIES);

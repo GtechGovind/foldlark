@@ -105,6 +105,7 @@
   "window.blocked.not_in_folder": "Open a folder first.",
   "window.blocked.not_in_recycle_bin": "This works only in the Recycle Bin.",
   "window.blocked.nothing_to_paste": "Copy or cut a file first.",
+  "window.blocked.nothing_copied": "Copy files, a picture or a text first.",
   "window.blocked.nothing_behind": "Nothing to go back to",
   "window.blocked.nothing_ahead": "Nothing to go forward to",
   "window.blocked.at_the_top": "Already at the top",

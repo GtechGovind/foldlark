@@ -55,6 +55,7 @@ fn empty_space(folder: &ItemPath, now: &Situation, shown: Shown) -> Menu {
         ],
         vec![
             Row::action(ActionId::Paste, "paste", "menus.paste", now),
+            Row::action(ActionId::PasteSpecial, "link", "menus.paste_special", now),
             Row::action(ActionId::Undo, "undo", "menus.undo", now),
         ],
         vec![
@@ -79,6 +80,8 @@ fn in_folder(folder: &ItemPath, items: &[ItemPath], now: &Situation, kind: Optio
     let mut send = vec![
         Row::action(ActionId::CopyTo, "copy", "menus.copy_to", now),
         Row::action(ActionId::MoveTo, "move", "menus.move_to", now),
+        Row::action(ActionId::FolderFromSelection, "folder-plus", "menus.folder_from_selection", now),
+        Row::action(ActionId::MakeLink, "link", "menus.make_link", now),
     ];
     if now.is_split {
         send.push(Row::action(ActionId::CopyToOtherPane, "split", "menus.copy_to_other_pane", now));

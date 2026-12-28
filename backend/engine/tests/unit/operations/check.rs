@@ -43,7 +43,7 @@ fn a_small_or_fine_copy_asks_nothing() {
 #[test]
 fn room_size_and_length_are_known_from_numbers_alone() {
     let file = |to: String, size| Entry { from: r"C:\a".into(), to: to.into(), size };
-    let small_drive = WorkDrive { root: "X:".into(), speed: Speed::Fast, clones: false, largest_file: u32::MAX.into() };
+    let small_drive = WorkDrive { root: "X:".into(), speed: Speed::Fast, can: 0, largest_file: u32::MAX.into() };
     assert_eq!(will_fail(&file(r"X:\a".into(), 5 << 30), &small_drive), Some("file_too_large"));
     assert_eq!(will_fail(&file(r"X:\a".into(), 4 << 20), &small_drive), None);
     assert_eq!(will_fail(&file(format!(r"X:\{}", r"abc\".repeat(9_000)), 1), &small_drive), Some("path_too_long"));

@@ -35,15 +35,20 @@ pub enum OperationKind {
     New,
     Delete,
     Restore,
+    /// Chosen items went into a new folder.
+    Gather,
+    Link,
 }
 
-const KINDS: [(OperationKind, &str); 6] = [
+const KINDS: [(OperationKind, &str); 8] = [
     (OperationKind::Copy, "copy"),
     (OperationKind::Move, "move"),
     (OperationKind::Rename, "rename"),
     (OperationKind::New, "new"),
     (OperationKind::Delete, "delete"),
     (OperationKind::Restore, "restore"),
+    (OperationKind::Gather, "gather"),
+    (OperationKind::Link, "link"),
 ];
 
 /// Whether steps take an operation back or do it again.
@@ -146,6 +151,24 @@ pub fn cut_off(store: &Store) -> Result<Vec<CutOffStep>, OperationError> {
     let mut read = prepare(store, "SELECT id, kind, source, target FROM steps WHERE state = 0 ORDER BY id")?;
     let rows = read.query_map([], |row| Ok(CutOffStep { id: StepId(row.get(0)?), step: read_step(row, 1)? }));
     Ok(rows.and_then(Iterator::collect).map_err(StoreError::from)?)
+}
+
+/// Forgets all but the newest `keep` entries. What was cut off and not looked at stays. Returns how many went.
+///
+/// Files are not touched. What lies in the Recycle Bin stays there.
+pub fn shorten(store: &Store, keep: usize) -> Result<usize, OperationError> {
+    Ok(store.write(|change| {
+        let old = "SELECT id FROM operations WHERE id <= coalesce((SELECT id FROM operations ORDER BY id DESC
+                       LIMIT 1 OFFSET ?1), 0)
+                   AND NOT EXISTS (SELECT 1 FROM steps WHERE operation = operations.id AND state = 0)";
+        let keep = i64::try_from(keep).unwrap_or(i64::MAX);
+        change.execute("CREATE TEMP TABLE forgotten (id INTEGER PRIMARY KEY)", [])?;
+        change.execute(&format!("INSERT INTO forgotten {old}"), [keep])?;
+        change.execute("DELETE FROM steps WHERE operation IN (SELECT id FROM forgotten)", [])?;
+        let count = change.execute("DELETE FROM operations WHERE id IN (SELECT id FROM forgotten)", [])?;
+        change.execute("DROP TABLE forgotten", [])?;
+        Ok(count)
+    })?)
 }
 
 /// The newest `limit` entries, newest first.

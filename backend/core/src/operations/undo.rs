@@ -63,7 +63,7 @@ pub fn reverse(step: Step, bin: Option<ItemPath>) -> Option<Step> {
         return None;
     }
     Some(match step {
-        Step::Copy { to, .. } | Step::Restore { to, .. } => Step::Recycle { path: to },
+        Step::Copy { to, .. } | Step::Restore { to, .. } | Step::Link { to, .. } => Step::Recycle { path: to },
         Step::New { path, .. } => Step::Recycle { path },
         Step::Move { from, to, .. } => Step::Move { from: to, to: from, replace: false },
         Step::Rename { from, to } => Step::Rename { from: to, to: from },
@@ -100,6 +100,8 @@ pub fn was_done(step: &Step, now: &Facts) -> bool {
         (Step::Copy { .. }, Some(source), Some(target)) => source == target,
         (Step::Move { .. } | Step::Restore { .. }, None, Some(_)) => true,
         (Step::Rename { from, to }, source, Some(_)) => source.is_none() || paths::is_same(from, to),
+        // The name was free before, and nobody else makes one like it.
+        (Step::Link { .. }, _, Some(_)) => true,
         (Step::New { kind, .. }, _, Some(target)) => target.kind == *kind,
         (Step::Recycle { .. } | Step::Delete { .. }, None, _) => true,
         _ => false,

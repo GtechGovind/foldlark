@@ -42,6 +42,18 @@ pub const PAGE: Page = Page {
                     ]),
                 },
                 Setting {
+                    label: "settings.verify_copies",
+                    control: Switch(|now| now.verify_copies, |new, is_on| new.verify_copies = is_on),
+                },
+                Setting {
+                    label: "settings.exact_copies",
+                    control: Switch(|now| now.exact_copies, |new, is_on| new.exact_copies = is_on),
+                },
+                Setting {
+                    label: "settings.quiet_copies",
+                    control: Switch(|now| now.quiet_copies, |new, is_on| new.quiet_copies = is_on),
+                },
+                Setting {
                     label: "settings.tell_when_done",
                     control: Switch(|now| now.tell_when_done, |new, is_on| new.tell_when_done = is_on),
                 },

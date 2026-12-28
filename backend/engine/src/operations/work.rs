@@ -9,7 +9,7 @@ use std::{
 };
 
 use backend_core::{
-    items::{ItemKind, ItemPath},
+    items::ItemPath,
     logs::{Job, events},
     operations::{
         OperationError as CoreError, Step, check_target,
@@ -21,7 +21,7 @@ use backend_core::{
 use backend_system::operations::{OperationError, Outcome, remove_partials};
 
 use super::{
-    Event, Failure, Operations, Question, Reply, Summary, Task,
+    Care, Event, Failure, Operations, Question, Reply, Summary, Task,
     check::trouble,
     claims::claims,
     journal::{Journal, Reverses},
@@ -48,20 +48,22 @@ pub struct Worker<'a> {
     pub operations: &'a Operations,
     pub talk: &'a Talk<'a>,
     pub turn: Turn,
+    pub care: Care,
     pub journal: Option<Journal>,
     pub summary: Summary,
     /// The files inside a copied folder that did not work, by that folder.
     pub inside: RefCell<HashMap<ItemPath, Vec<Failure>>>,
     /// The folder that items are brought into, and what is new in it.
-    placed: Option<(ItemPath, BTreeSet<ItemPath>)>,
+    pub placed: Option<(ItemPath, BTreeSet<ItemPath>)>,
 }
 
 impl<'a> Worker<'a> {
-    pub fn new(operations: &'a Operations, talk: &'a Talk<'a>, turn: Turn) -> Self {
+    pub fn new(operations: &'a Operations, talk: &'a Talk<'a>, turn: Turn, care: Care) -> Self {
         Self {
             operations,
             talk,
             turn,
+            care,
             journal: None,
             summary: Summary::default(),
             inside: RefCell::default(),
@@ -90,11 +92,19 @@ impl<'a> Worker<'a> {
             Task::Again { items, moving } => self.bring_again(if moving { Mode::Move } else { Mode::Copy }, items),
             Task::Rename { item, name } => self.rename(&item, &name),
             Task::New { inside, name, kind } => self.make(&inside, &name, kind),
+            Task::Save { inside, name, content } => self.save(&inside, &name, &content),
+            Task::Link { items, to, kind } => self.link(items, &to, kind),
+            Task::Gather { items, name } => self.gather(items, &name),
             Task::Delete { items, forever, ask } => self.delete(items, forever, ask),
             Task::Restore(items) => self.restore(&items),
             Task::EmptyRecycleBin(drive) => self.empty_bin(drive.as_deref()),
             Task::Undo(id) => self.reverse(Direction::Undo, id),
             Task::Redo(id) => self.reverse(Direction::Redo, id),
+            Task::ForgetHistory => {
+                if let Err(code) = self.store(|store| journal::shorten(store, 0)) {
+                    self.refuse(code);
+                }
+            }
         }
     }
 
@@ -113,9 +123,7 @@ impl<'a> Worker<'a> {
         };
         let items: Vec<_> = items.into_iter().filter_map(named).collect();
         if self.agrees(mode, &items) {
-            self.placed = Some((folder.to_owned(), BTreeSet::new()));
-            self.bring(mode, items);
-            self.summary.placed = self.placed.take().into_iter().flat_map(|(_, placed)| placed).collect();
+            self.note_new_in(folder, |this| this.bring(mode, items));
         }
     }
 
@@ -155,19 +163,6 @@ impl<'a> Worker<'a> {
             }
             Err(CoreError::NameTaken) => self.bring(Mode::Rename, vec![(item.into(), to)]),
             Err(error) => self.refuse(error.code()),
-        }
-    }
-
-    fn make(&mut self, inside: &Path, name: &str, kind: ItemKind) {
-        let taken = |name: &str| !matches!(look::look(&inside.join(name)), Ok(None));
-        let name = if taken(name) { names::keep_both_name(name, kind, &taken) } else { name.to_owned() };
-        let path = inside.join(name);
-        let steps = vec![Step::New { path: path.clone(), kind }];
-        if self.begin(OperationKind::New)
-            && self.run_units(&[Unit { from: path.clone(), to: None, steps }], &mut || {})
-            && self.summary.done == 1
-        {
-            self.summary.made = Some(path);
         }
     }
 
@@ -325,7 +320,7 @@ impl<'a> Worker<'a> {
             return;
         }
         // Undo only removes these when they still look like this.
-        let removes = matches!(step, Step::Copy { .. } | Step::New { .. } | Step::Restore { .. });
+        let removes = matches!(step, Step::Copy { .. } | Step::New { .. } | Step::Restore { .. } | Step::Link { .. });
         let made = step.target().filter(|_| removes).and_then(|path| look::look_inside(path).ok()?);
         let bin = now_at.filter(|_| matches!(step, Step::Recycle { .. }));
         let marked = self.store(|store| journal::mark_done(store, id, made, bin));

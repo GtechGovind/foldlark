@@ -34,6 +34,8 @@ pub enum OperationError {
     CloudUnavailable,
     /// The virus scanner of this PC did not let it through.
     Blocked,
+    /// The copy was not the same as the original, so it was removed.
+    VerifyFailed,
     /// The job stopped before this item was finished.
     Cancelled,
     /// Windows gave a reason that has no code of ours.
@@ -59,6 +61,7 @@ impl OperationError {
             Self::DeletedForGood => "deleted_for_good",
             Self::CloudUnavailable => "cloud_unavailable",
             Self::Blocked => "blocked",
+            Self::VerifyFailed => "verify_failed",
             Self::Cancelled => "cancelled",
             Self::Failed => "failed",
         }

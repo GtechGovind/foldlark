@@ -16,6 +16,9 @@ use backend_system::operations::{self as system, OperationError};
 
 use super::{History, Operations, Task, look};
 
+/// Entries of the history that a start keeps.
+const KEPT: usize = 1_000;
+
 #[derive(Default)]
 pub struct Settled {
     done: bool,
@@ -89,6 +92,8 @@ impl Operations {
         }
         let tasks = [(to_copy, false), (to_move, true)].into_iter().filter(|(items, _)| !items.is_empty());
         let cut_off = tasks.map(|(items, moving)| Task::Again { items, moving }).collect();
+        // An older entry is more than anyone takes back. When this fails, the next start tries again.
+        let _ = self.store(|store| journal::shorten(store, KEPT));
         *self.settled() = Settled { done: true, unfinished, cut_off };
         Ok(())
     }

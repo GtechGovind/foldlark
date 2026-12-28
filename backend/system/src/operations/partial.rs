@@ -36,7 +36,7 @@ const PART: u64 = 256 << 20;
 /// A file that is written all the time is given up after so many tries.
 const TRIES: usize = 3;
 /// Other programs may read, write and even remove the source while we read it.
-const SHARE_ALL: u32 = 7;
+pub(super) const SHARE_ALL: u32 = 7;
 
 /// How a source looks. Another size or date means other content.
 #[derive(Clone, Copy, PartialEq, Eq)]
@@ -247,7 +247,7 @@ fn reserve(target: &File, size: u64) -> Result<(), OperationError> {
 }
 
 /// The date of the last change and the attributes, as Windows copies them. The new file is created today.
-fn set_dates(target: &File, source: &fs::Metadata) -> Result<(), OperationError> {
+pub(super) fn set_dates(target: &File, source: &fs::Metadata) -> Result<(), OperationError> {
     let info = FILE_BASIC_INFO {
         LastWriteTime: source.last_write_time().cast_signed(),
         FileAttributes: source.file_attributes(),

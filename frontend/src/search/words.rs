@@ -30,7 +30,7 @@ pub fn page_name(code: &'static str) -> &'static str {
 #[rustfmt::skip]
 pub fn reason_key(needs: Needs) -> &'static str {
     key_for!(needs.code(), "blocked",
-        "nothing_selected" "not_one_selected" "not_in_folder" "not_in_recycle_bin" "nothing_to_paste" "nothing_behind"
+        "nothing_selected" "not_one_selected" "not_in_folder" "not_in_recycle_bin" "nothing_to_paste" "nothing_copied" "nothing_behind"
         "nothing_ahead" "at_the_top" "not_split" "not_a_folder" "nothing_to_undo" "nothing_to_redo")
 }
 

@@ -21,13 +21,26 @@ pub fn claims(task: &Task) -> Claims {
             let item = look::real(item);
             Claims::new([], [item.as_path(), &item.with_file_name(name)], Vec::new())
         }
-        Task::New { inside, name, .. } => Claims::new([], [look::real(inside).join(name).as_path()], Vec::new()),
+        Task::New { inside, name, .. } | Task::Save { inside, name, .. } => {
+            Claims::new([], [look::real(inside).join(name).as_path()], Vec::new())
+        }
+        Task::Link { items, to, .. } => {
+            let (items, new) = (look::all_real(items), new_paths(items, to));
+            Claims::new(paths(&items), paths(&new), Vec::new())
+        }
+        Task::Gather { items, name } => {
+            let folder = items.first().and_then(|item| item.parent()).map(|folder| look::real(folder).join(name));
+            let items = look::all_real(items);
+            Claims::new([], paths(&items).chain(folder.as_deref()), Vec::new())
+        }
         Task::Delete { items, .. } => {
             let items = look::all_real(items);
             Claims::new([], paths(&items), slow_drives(items.first().map(PathBuf::as_path)))
         }
         // The bin has no path that a user knows, and what an undo touches is known only when it is its turn.
-        Task::Restore(_) | Task::EmptyRecycleBin(_) | Task::Undo(_) | Task::Redo(_) => Claims::everything(),
+        Task::Restore(_) | Task::EmptyRecycleBin(_) | Task::Undo(_) | Task::Redo(_) | Task::ForgetHistory => {
+            Claims::everything()
+        }
     }
 }
 

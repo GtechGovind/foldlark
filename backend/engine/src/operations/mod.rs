@@ -18,6 +18,7 @@ mod kill_tests;
 #[path = "../../tests/unit/operations/log.rs"]
 mod log_tests;
 mod look;
+mod make;
 mod settle;
 #[cfg(test)]
 #[path = "../../tests/unit/operations/settle.rs"]
@@ -55,12 +56,14 @@ use backend_core::{
     items::{ItemKind, ItemPath},
     logs,
     operations::{
+        LinkKind,
         conflicts::{Answer, Conflict},
         danger::Danger,
         journal::{HistoryEntry, OperationId},
         undo::UndoProblem,
     },
 };
+pub use backend_system::operations::Care;
 use backend_system::operations::has_recycle_bin;
 
 use crate::{Cancel, Running, Shared};
@@ -111,6 +114,23 @@ pub enum Task {
         name: String,
         kind: ItemKind,
     },
+    /// Makes a file with this content, such as a copied picture.
+    Save {
+        inside: ItemPath,
+        name: String,
+        content: Arc<[u8]>,
+    },
+    /// Makes a link in the folder `to` for each item.
+    Link {
+        items: Vec<ItemPath>,
+        to: ItemPath,
+        kind: LinkKind,
+    },
+    /// Puts items of one folder into a new folder there.
+    Gather {
+        items: Vec<ItemPath>,
+        name: String,
+    },
     Delete {
         items: Vec<ItemPath>,
         forever: bool,
@@ -124,6 +144,8 @@ pub enum Task {
     /// The given entry of the history, or the newest one.
     Undo(Option<OperationId>),
     Redo(Option<OperationId>),
+    /// Clears the undo history. No file is touched.
+    ForgetHistory,
 }
 
 /// What a job tells the window.
@@ -226,7 +248,7 @@ pub struct Summary {
     pub history_problem: Option<&'static str>,
     /// The new file or folder, to select it.
     pub made: Option<ItemPath>,
-    /// What a copy or move brought into its folder, by where it is now.
+    /// What came new into the folder of a copy, move or link, by where it is now.
     pub placed: Vec<ItemPath>,
     /// The entry that Undo or Redo worked on. Trying again must not take another one.
     pub reversed: Option<OperationId>,
@@ -299,15 +321,20 @@ impl Operations {
         }
     }
 
-    /// Does `task` as soon as no earlier one needs the same files or the same slow drive.
+    /// Like [`Self::start_with`], for work that copies nothing or needs no more care than usual.
     pub fn start(&self, task: Task) -> io::Result<Job> {
+        self.start_with(task, Care::default())
+    }
+
+    /// Does `task` as soon as no earlier one needs the same files or the same slow drive.
+    pub fn start_with(&self, task: Task, care: Care) -> io::Result<Job> {
         let (replies, inbox) = channel();
         let stop = Cancel::default();
         let (this, worker_stop, turn) = (self.clone(), stop.clone(), self.turns.join());
         let place = turn.place();
         let running = Running::start("operation", move |events, cancel| {
             let talk = Talk::new(events, cancel, worker_stop, inbox);
-            Worker::new(&this, &talk, turn).run(task);
+            Worker::new(&this, &talk, turn, care).run(task);
         })
         .inspect_err(|_| logs::Job::start(logs::events::OPERATION_RUN).failed("failed"))?;
         Ok(Job { running, replies, stop, place })

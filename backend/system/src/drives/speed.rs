@@ -30,10 +30,17 @@ pub struct WorkDrive {
     /// The same for every path on it, also through a folder that leads to another drive.
     pub root: PathBuf,
     pub speed: Speed,
-    /// A copy on the same drive takes no room and no time, as on a Dev Drive.
-    pub clones: bool,
+    /// What its file system knows, as the `FILE_SUPPORTS_…` numbers of Windows.
+    pub can: u32,
     /// More does not fit in one file, whatever the room.
     pub largest_file: u64,
+}
+
+impl WorkDrive {
+    /// A copy on the same drive takes no room and no time, as on a Dev Drive.
+    pub fn clones(&self) -> bool {
+        self.can & FILE_SUPPORTS_BLOCK_REFCOUNTING != 0
+    }
 }
 
 /// How a drive likes its work.
@@ -64,12 +71,12 @@ pub fn work_drive(path: &Path) -> Option<WorkDrive> {
     let (mut can, mut system) = (0, [0_u16; 32]);
     // SAFETY: both texts and the number live through the call.
     let known = unsafe { GetVolumeInformationW(&root, None, None, None, Some(&raw mut can), Some(&mut system)) };
-    let clones = known.is_ok() && can & FILE_SUPPORTS_BLOCK_REFCOUNTING != 0;
+    let can = if known.is_ok() { can } else { 0 };
     let system = String::from_utf16_lossy(&system);
     let largest_file = if system.trim_end_matches('\0') == "FAT32" { u64::from(u32::MAX) } else { u64::MAX };
     let root = root.to_string_lossy();
     let name = root.trim_start_matches(r"\\?\UNC\").trim_start_matches(r"\\?\").to_uppercase();
-    Some(WorkDrive { root: name.into(), speed, clones, largest_file })
+    Some(WorkDrive { root: name.into(), speed, can, largest_file })
 }
 
 /// Whether the drive has a head that moves. Yes when it does not say.

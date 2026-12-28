@@ -2,7 +2,8 @@
 
 use backend_engine::operations::Progress;
 use gpui::{
-    App, Div, ElementId, FontWeight, IntoElement, Rgba, Role, SharedString, Stateful, div, prelude::*, px, relative,
+    App, Div, ElementId, FontWeight, IntoElement, KeyDownEvent, Rgba, Role, SharedString, Stateful, Window, div,
+    prelude::*, px, relative,
 };
 use gpui_component::dialog::{Dialog, DialogEntrance};
 
@@ -71,6 +72,13 @@ pub fn sheet(
         .text_color(colors.text)
         .text_size(px(sizes(cx).text))
         .child(div().id("sheet").role(Role::Group).aria_label(name).child(inside))
+}
+
+/// For what is in a dialog: Enter presses the control with the focus. Without this it would also close the dialog.
+pub fn keep_enter(event: &KeyDownEvent, _: &mut Window, cx: &mut App) {
+    if event.keystroke.key == "enter" {
+        cx.stop_propagation();
+    }
 }
 
 /// The top of a question: its icon, the question itself and what it means.

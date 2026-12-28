@@ -27,6 +27,7 @@ fn every_action_can_run_somewhere() {
         in_folder: true,
         in_recycle_bin: false,
         can_paste: true,
+        can_paste_special: true,
         can_go_back: true,
         can_go_forward: true,
         can_go_up: true,

@@ -20,6 +20,7 @@ use backend_core::{
 
 use super::{
     OperationError, Outcome, Progress, Signals, Transfer,
+    care::{Care, Quiet},
     fast_file::Copier,
     partial::Look,
     perform::{Runner, Step},
@@ -32,6 +33,9 @@ pub(super) const TICK: Duration = Duration::from_millis(100);
 /// Files copied at once. More of them were not faster.
 const FAST: usize = 8;
 const FAR: usize = 4;
+/// So that the drive has time for others.
+const QUIET: usize = 2;
+
 /// Something inside a copied folder that did not work.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Inside {
@@ -63,6 +67,9 @@ pub(super) struct Entry {
 /// Everything there is to do, found before anything is written.
 pub(super) struct Found<'a> {
     pub list: &'a [Transfer],
+    pub care: Care,
+    /// Each original is removed when its copy is complete.
+    pub moving: bool,
     /// The long form of both paths of every item.
     pub paths: Vec<(PathBuf, PathBuf)>,
     /// Each after the folder it is in.
@@ -80,14 +87,19 @@ enum Message {
     Failed(usize, OperationError),
 }
 
-/// Copies every item of `list` and says how each one ended. See [`super::run`].
+/// Copies every item of `list` and says how each one ended. With `moving` the originals go, one after the other.
+/// See [`super::run`].
 pub fn copy(
     list: &[Transfer],
+    care: Care,
+    moving: bool,
     signals: Signals<'_>,
     report: &mut dyn FnMut(Progress),
 ) -> Result<Copied, OperationError> {
     let mut found = Found {
         list,
+        care,
+        moving,
         paths: Vec::with_capacity(list.len()),
         folders: Vec::new(),
         files: Vec::new(),
@@ -97,9 +109,11 @@ pub fn copy(
     let gate = Gate::default();
     let mut last = Progress::default();
     found.look(&gate, signals, &mut last, report);
+    let mut folders = Vec::new();
     if !found.files.is_empty() || !found.folders.is_empty() {
         let job = Job::start(events::OPERATION_FAST_COPY);
         found.make_folders(&gate, signals, &mut last);
+        folders = found.folder_dates();
         found.copy_files(&gate, signals, &mut last, report);
         let failed = found.copied.outcomes.iter().find_map(|outcome| outcome.failed);
         match failed {
@@ -109,6 +123,7 @@ pub fn copy(
         }
     }
     found.give_to_windows(signals, &last, report)?;
+    found.finish_folders(&folders, &gate);
     Ok(found.copied)
 }
 
@@ -120,11 +135,14 @@ impl Found<'_> {
         progress: &mut Progress,
         report: &mut dyn FnMut(Progress),
     ) {
-        let copier = Copier { gate, clones: self.is_cloned(), bytes: AtomicU64::new(0) };
+        let copier =
+            Copier { gate, care: self.care, moving: self.moving, clones: self.is_cloned(), bytes: AtomicU64::new(0) };
+        let checking = copier.compares().then(|| Job::start(events::OPERATION_VERIFY));
         let (next, done) = (AtomicUsize::new(0), AtomicU64::new(0));
         let (messages, inbox) = channel();
         let (files, paths, list) = (&self.files, &self.paths, self.list);
         let mut heard = Vec::new();
+        let quiet = self.care.quiet;
         let work = &|messages: Sender<Message>| {
             while gate.pass() {
                 let place = next.fetch_add(1, Ordering::Relaxed);
@@ -160,7 +178,13 @@ impl Found<'_> {
             let count = self.threads().min(files.len());
             let started = (0..count).filter(|_| {
                 let messages = messages.clone();
-                thread::Builder::new().name("copy".into()).spawn_scoped(scope, move || work(messages)).is_ok()
+                thread::Builder::new()
+                    .name("copy".into())
+                    .spawn_scoped(scope, move || {
+                        let _quiet = Quiet::new(quiet);
+                        work(messages);
+                    })
+                    .is_ok()
             });
             if started.count() == 0 && count > 0 {
                 // Windows has no thread left for us. Then it happens here, without progress.
@@ -184,7 +208,7 @@ impl Found<'_> {
                 if ended || Instant::now() >= next_report {
                     gate.follow(signals);
                     progress.items_done = before + done.load(Ordering::Relaxed);
-                    progress.bytes_done = copier.bytes.load(Ordering::Relaxed);
+                    progress.bytes_done = copier.bytes_done();
                     report(Progress { failures: std::mem::take(&mut progress.failures), ..*progress });
                     next_report = Instant::now() + TICK;
                 }
@@ -193,6 +217,14 @@ impl Found<'_> {
                 }
             }
         });
+        if let Some(job) = checking {
+            let is_bad = |message: &Message| matches!(message, Message::Failed(_, OperationError::VerifyFailed));
+            match gate.is_stopped() {
+                _ if heard.iter().any(is_bad) => job.failed(OperationError::VerifyFailed.code()),
+                true => drop(job),
+                false => job.done(Some(done.load(Ordering::Relaxed))),
+            }
+        }
         self.settle(heard, done.into_inner());
     }
 
@@ -241,7 +273,8 @@ impl Found<'_> {
             Transfer { from: at(from, &entry.inside), to: at(to, &entry.inside), replace: *replace && is_given }
         };
         let rest: Vec<Transfer> = self.for_windows.iter().map(transfer).collect();
-        let steps: Vec<(usize, Step<'_>)> = rest.iter().map(Step::Copy).enumerate().collect();
+        let steps: Vec<(usize, Step<'_>)> =
+            rest.iter().map(if self.moving { Step::Move } else { Step::Copy }).enumerate().collect();
         let known = self.for_windows.len() as u64;
         let mut report = |now: Progress| {
             let failures = now.failures.iter().map(|(at, reason)| (self.for_windows[*at].index, *reason)).collect();
@@ -253,7 +286,7 @@ impl Found<'_> {
                 failures,
             });
         };
-        let mut runner = Runner::new(rest.len(), signals, &mut report);
+        let mut runner = Runner::new(rest.len(), self.care, signals, &mut report);
         runner.run(&steps)?;
         let outcomes = runner.finish();
         for (at, outcome) in outcomes.into_iter().enumerate() {
@@ -270,12 +303,18 @@ impl Found<'_> {
         Ok(())
     }
 
+    /// Whether the dates of folders must stay.
+    pub(super) fn is_exact(&self) -> bool {
+        self.care.exact || self.moving
+    }
+
     /// How many files at once suit the drives.
     fn threads(&self) -> usize {
         let drives = self.drives();
         let speeds = || drives.iter().flat_map(|(from, to)| [from, to]).map(|drive| drive.speed);
         match () {
             _ if drives.is_empty() || speeds().any(|speed| speed == Speed::Slow) => 1,
+            _ if self.care.quiet => QUIET,
             _ if speeds().any(|speed| speed == Speed::Far) => FAR,
             _ => FAST,
         }
@@ -283,7 +322,7 @@ impl Found<'_> {
 
     /// Whether the drive makes a copy by only noting it down. Windows does that at once, whatever the size.
     fn is_cloned(&self) -> bool {
-        self.drives().first().is_some_and(|(from, to)| from.root == to.root && from.clones)
+        self.drives().first().is_some_and(|(from, to)| from.root == to.root && from.clones())
     }
 
     /// The drives of the first item. The others are nearly always beside it.

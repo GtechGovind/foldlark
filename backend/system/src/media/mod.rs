@@ -5,6 +5,7 @@
 
 mod cache;
 mod com;
+mod convert;
 mod error;
 mod facts;
 mod file;
@@ -20,6 +21,7 @@ mod thumbnails;
 
 pub use cache::ThumbnailCache;
 pub(crate) use com::use_com;
+pub(crate) use convert::png_of_bitmap;
 pub use error::MediaError;
 pub use facts::{PictureFacts, picture_facts};
 pub use file::PreviewFile;

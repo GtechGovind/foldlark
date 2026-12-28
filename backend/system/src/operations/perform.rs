@@ -24,6 +24,7 @@ use windows::Win32::{
 
 use super::{
     OperationError, Outcome, Progress, Transfer,
+    care::{Care, Quiet},
     com::start_com_thread,
     listener::{ItemListener, JobListener},
     prepare::Prepare,
@@ -90,17 +91,19 @@ pub(super) struct Runner<'a> {
     /// What earlier batches finished, so the numbers never go back.
     before: Progress,
     now: Progress,
+    care: Care,
     signals: Signals<'a>,
     report: &'a mut dyn FnMut(Progress),
 }
 
 impl<'a> Runner<'a> {
-    pub fn new(items: usize, signals: Signals<'a>, report: &'a mut dyn FnMut(Progress)) -> Self {
+    pub fn new(items: usize, care: Care, signals: Signals<'a>, report: &'a mut dyn FnMut(Progress)) -> Self {
         Self {
             outcomes: vec![None; items],
             last: None,
             before: Progress::default(),
             now: Progress::default(),
+            care,
             signals,
             report,
         }
@@ -119,8 +122,11 @@ impl<'a> Runner<'a> {
         let (messages, inbox) = channel();
         thread::scope(|scope| {
             let worker = Worker { gate: gate.clone(), messages, recycle };
-            let to_do = batches.clone();
-            start_com_thread(scope, move || worker.perform(to_do))?;
+            let (to_do, is_quiet) = (batches.clone(), self.care.quiet);
+            start_com_thread(scope, move || {
+                let _quiet = Quiet::new(is_quiet);
+                worker.perform(to_do);
+            })?;
             let mut next_report = Instant::now() + TICK;
             while batches.len() > 0 {
                 gate.follow(self.signals);

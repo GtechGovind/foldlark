@@ -190,6 +190,8 @@ fn sign_of(action: ActionId) -> &'static str {
         ActionId::Preview | ActionId::ShowHidden | ActionId::ShowSystem => "eye",
         ActionId::Pin | ActionId::PinTab => "pin",
         ActionId::Cut => "cut",
+        ActionId::PasteSpecial | ActionId::MakeLink => "link",
+        ActionId::FolderFromSelection => "folder-plus",
         ActionId::Copy | ActionId::CopyTo | ActionId::CopyToOtherPane => "copy",
         ActionId::MoveTo | ActionId::MoveToOtherPane => "move",
         ActionId::Paste => "paste",

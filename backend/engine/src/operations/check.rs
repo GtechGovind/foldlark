@@ -68,7 +68,7 @@ pub fn trouble(items: &[(ItemPath, ItemPath)], moving: bool, talk: &Talk) -> Tro
         return trouble;
     }
     let bytes = files.iter().map(|file| file.size).sum::<u64>();
-    let is_clone = source.root == target.root && target.clones;
+    let is_clone = source.root == target.root && target.clones();
     if let Some(space) = items.first().and_then(|(_, to)| space(to.parent()?).ok())
         && !is_clone
         && bytes.saturating_sub(there) > space.free

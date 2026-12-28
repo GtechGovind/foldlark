@@ -69,6 +69,10 @@ fn odd_tree(temp: &Temp) -> PathBuf {
     tree
 }
 
+fn copy(list: &[Transfer], signals: Signals<'_>, report: &mut dyn FnMut(Progress)) -> Result<Copied, OperationError> {
+    super::copy(list, Care::default(), false, signals, report)
+}
+
 #[test]
 fn the_result_is_the_same_as_from_windows() {
     let temp = Temp::new();
@@ -245,7 +249,8 @@ fn a_stop_leaves_no_part_behind() {
         .collect();
     let far = std::cell::Cell::new(false);
     let signals = Signals { stopped: &|| far.get(), paused: &|| false };
-    let copied = run_with(Work::Copy(&list), signals, &mut |now| far.set(now.bytes_done > 1 << 20)).unwrap();
+    let copied =
+        run_with(Work::Copy(&list), Care::default(), signals, &mut |now| far.set(now.bytes_done > 1 << 20)).unwrap();
     let complete = copied.outcomes.iter().filter(|outcome| outcome.failed.is_none()).count();
     assert_eq!(names(&folder).len(), complete);
     assert!(copied.outcomes.iter().all(|outcome| outcome.failed.is_some() != outcome.now_at.is_some()));
@@ -260,9 +265,10 @@ fn a_folder_that_was_stopped_is_never_called_done() {
     let far = std::cell::Cell::new(false);
     let signals = Signals { stopped: &|| far.get(), paused: &|| false };
     let target = temp.path("copy");
-    let copied = run_with(Work::Copy(&[to(&temp.path("tree"), &target, false)]), signals, &mut |now| {
-        far.set(now.items_done > 20);
-    });
+    let copied =
+        run_with(Work::Copy(&[to(&temp.path("tree"), &target, false)]), Care::default(), signals, &mut |now| {
+            far.set(now.items_done > 20);
+        });
     let there: usize = (0..9).map(|folder| names(&target.join(folder.to_string())).len()).sum();
     assert_eq!(copied.unwrap().outcomes[0].failed.is_none(), there == 2_000, "{there}");
 }

@@ -5,6 +5,7 @@ mod conflict;
 mod history;
 mod holders;
 mod keep;
+mod links;
 mod notice;
 mod panel;
 mod parts;
@@ -42,15 +43,18 @@ use std::{path::Path, rc::Rc, time::Duration};
 
 use backend_core::{
     items::{ItemKind, ItemPath},
-    operations::conflicts::Answer,
+    operations::{LinkKind, conflicts::Answer},
     settings::SameName,
 };
-use backend_engine::operations::{Event, Question, Reply, Summary, Task};
+use backend_engine::{
+    operations::{Care, Event, Question, Reply, Summary, Task},
+    shell::Content,
+};
 use gpui::{AnyWindowHandle, Context, EventEmitter, SharedString, WeakEntity, Window};
 use gpui_component::WindowExt;
 
 use crate::{
-    app::{Backend, Command, FileWork, Run},
+    app::{Backend, FileWork, Run},
     ui::text::{t, t_with},
 };
 use conflict::Asked;
@@ -116,11 +120,11 @@ impl Transfers {
     }
 
     /// Asks what must be asked, then does the work and shows its progress.
-    pub fn start(&mut self, work: FileWork, window: &mut Window, cx: &mut Context<Self>) {
+    pub fn start(&mut self, work: FileWork, _: &mut Window, cx: &mut Context<Self>) {
         let task = match work {
             FileWork::Copy { items, to } => Task::Copy { items, to },
             FileWork::Move { items, to } => Task::Move { items, to },
-            FileWork::Link { .. } => return (self.run)(Command::Tell("transfers.no_links"), window, cx),
+            FileWork::Link { items, to } => Task::Link { items, to, kind: LinkKind::Shortcut },
             FileWork::Rename { item, name } => Task::Rename { item, name },
             FileWork::NewFolder { inside } => {
                 Task::New { inside, name: t("transfers.new_folder").into(), kind: ItemKind::Folder }
@@ -128,6 +132,14 @@ impl Transfers {
             FileWork::NewFile { inside } => {
                 Task::New { inside, name: t("transfers.new_file").into(), kind: ItemKind::File }
             }
+            FileWork::Save { inside, content } => {
+                let (name, content) = match content {
+                    Content::Picture(content) => ("transfers.new_picture", content),
+                    Content::Text(content) => ("transfers.new_text", content),
+                };
+                Task::Save { inside, name: t(name).into(), content: content.into() }
+            }
+            FileWork::Gather(items) => Task::Gather { items, name: t("transfers.new_folder").into() },
             FileWork::Delete { items, forever } => {
                 let (use_bin, ask) = Backend::engine(cx)
                     .settings
@@ -145,7 +157,13 @@ impl Transfers {
     fn begin(&mut self, task: Task, cx: &mut Context<Self>) {
         let id = self.next_id;
         self.next_id += 1;
-        let job = Backend::engine(cx).operations.start(task.clone()).map(Rc::new).ok();
+        let engine = Backend::engine(cx);
+        let care = engine.settings.read(|settings| Care {
+            verify: settings.verify_copies,
+            exact: settings.exact_copies,
+            quiet: settings.quiet_copies,
+        });
+        let job = engine.operations.start_with(task.clone(), care).map(Rc::new).ok();
         let mut work = Work::new(id, task, job.clone());
         if let Some(job) = job {
             let reader = keep::listen(id, job, cx);

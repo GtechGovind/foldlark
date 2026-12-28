@@ -20,7 +20,9 @@ pub fn retry(task: &Task, failures: &[Failure]) -> Option<Task> {
     };
     match task {
         Task::Copy { .. } => pairs(false),
-        Task::Move { .. } => pairs(true),
+        // Its folder is there by now.
+        Task::Move { .. } | Task::Gather { .. } => pairs(true),
+        Task::Link { to, kind, .. } => Some(Task::Link { items: paths()?, to: to.clone(), kind: *kind }),
         Task::Again { moving, .. } => pairs(*moving),
         Task::Delete { forever, .. } => Some(Task::Delete { items: paths()?, forever: *forever, ask: false }),
         Task::Restore(_) => Some(Task::Restore(paths()?)),
@@ -32,7 +34,11 @@ impl Task {
     /// How many items the user chose for it.
     pub fn count(&self) -> usize {
         match self {
-            Self::Copy { items, .. } | Self::Move { items, .. } | Self::Delete { items, .. } => items.len(),
+            Self::Copy { items, .. }
+            | Self::Move { items, .. }
+            | Self::Link { items, .. }
+            | Self::Gather { items, .. }
+            | Self::Delete { items, .. } => items.len(),
             Self::Again { items, .. } => items.len(),
             Self::Restore(items) => items.len(),
             _ => 1,

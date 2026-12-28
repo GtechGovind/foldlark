@@ -19,7 +19,7 @@ pub(super) struct Pasted {
 impl MainWindow {
     /// Remembers this work when it brings something into the open folder.
     pub(super) fn remember_paste(&mut self, work: &FileWork, cx: &Context<Self>) {
-        let (FileWork::Copy { to, .. } | FileWork::Move { to, .. }) = work else { return };
+        let (FileWork::Copy { to, .. } | FileWork::Move { to, .. } | FileWork::Link { to, .. }) = work else { return };
         if let Some((pane, Place::Folder(folder))) = self.current()
             && folder == *to
         {
