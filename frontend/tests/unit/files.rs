@@ -26,9 +26,15 @@ pub struct TestFolder(pub PathBuf);
 impl TestFolder {
     pub fn new(files: &[&str]) -> Self {
         static NEXT: AtomicU32 = AtomicU32::new(0);
-        let name = format!("files-view-{}-{}", std::process::id(), NEXT.fetch_add(1, Ordering::Relaxed));
-        let folder = Self(std::env::temp_dir().join(name));
-        fs::create_dir(&folder.0).unwrap();
+        // Windows gives numbers of ended programs again, so a folder that an earlier one left behind is passed over.
+        let folder = loop {
+            let name = format!("files-view-{}-{}", std::process::id(), NEXT.fetch_add(1, Ordering::Relaxed));
+            let path = std::env::temp_dir().join(name);
+            match fs::create_dir(&path) {
+                Ok(()) => break Self(path),
+                Err(error) => assert_eq!(error.kind(), std::io::ErrorKind::AlreadyExists, "{error}"),
+            }
+        };
         files.iter().for_each(|name| fs::write(folder.0.join(name), "test").unwrap());
         folder
     }
