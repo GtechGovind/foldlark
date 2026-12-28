@@ -131,6 +131,7 @@ impl Transfers {
             FileWork::EmptyRecycleBin => Task::EmptyRecycleBin(None),
             FileWork::Extract { archives, to, layout } => Task::Extract { archives, to, layout },
             FileWork::Pack { items, to, how } => Task::Pack { items, to, how },
+            FileWork::Burn(items) => Task::Burn(items),
             FileWork::Test(archives) => Task::Test(archives),
             FileWork::Fetch { items, reason } => Task::Fetch { items, reason },
             FileWork::Undo => Task::Undo(None),
@@ -239,7 +240,9 @@ impl Transfers {
     fn finished(&mut self, id: usize, summary: Summary, window: Option<&mut Window>, cx: &mut Context<Self>) {
         let Some(work) = self.work(id) else { return };
         work.question = None;
-        let all_done = summary.done > 0
+        // What was collected for the disc before needs no second copy.
+        let collected = if matches!(work.task, Task::Burn(_)) { summary.identical } else { 0 };
+        let all_done = summary.done + collected > 0
             && summary.failed == 0
             && summary.skipped == 0
             && summary.problem.is_none()

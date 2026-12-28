@@ -137,6 +137,8 @@ pub enum FileWork {
         to: ItemPath,
         how: How,
     },
+    /// Collects items for a disc. The window opens Windows' disc burner once they are there.
+    Burn(Vec<ItemPath>),
     /// Looks whether archives are complete.
     Test(Vec<ItemPath>),
     /// Takes items out of an open archive for a while. The window goes on once they are there.

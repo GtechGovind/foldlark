@@ -269,7 +269,17 @@ values" for the rest.
   everything as it was.
 - **Windows properties** opens the window of Windows, with the pages that other programs add to it.
 
+For a drive (right-click it in the sidebar), the window shows its space, how much of its expected life is used, its
+temperature and its **Health** in plain words. Foldlark only repeats what the drive and Windows report. Many USB
+drives report nothing, and then it says "Not reported". A drive that sleeps is not woken to ask.
+
 New details are written into a copy of the file, which takes the place of the file only when it is complete.
+
+### Burning a disc
+
+With a disc in a burner, **Send to** in the right-click menu has **Burn to disc**. Foldlark collects a copy of the
+items in the folder where Windows keeps files for a disc, and then the window of Windows opens and writes them. When
+files from earlier still wait there, Foldlark asks before they go on the disc too. **Show them** opens that folder.
 
 ### Same name
 

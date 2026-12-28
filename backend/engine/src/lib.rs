@@ -4,6 +4,7 @@
 //! and results arrive through the events of a [`Running`] job.
 
 pub mod archives;
+pub mod burning;
 pub mod dialogs;
 pub mod drives;
 pub mod explorer;

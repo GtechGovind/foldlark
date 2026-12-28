@@ -4,6 +4,7 @@
 mod actions;
 mod address_bar;
 mod archives;
+mod burning;
 mod details;
 mod details_panel;
 mod from_outside;
@@ -225,6 +226,7 @@ impl MainWindow {
             Task::Fetch { items, reason } if !ended.fetched.is_empty() => {
                 self.taken_out(items, *reason, ended.fetched.clone(), window, cx);
             }
+            Task::Burn(items) if ended.all_done => self.burn(items.clone(), false, window, cx),
             Task::Rename { item, name } if ended.all_done => self.select_here(&item.with_file_name(name), false, cx),
             // Pasting files again that were cut and have moved would only fail.
             Task::Move { items, .. } if ended.all_done => {

@@ -35,6 +35,8 @@ The first version.
 - **The command `lark`** opens folders, shows files and runs actions from a terminal. Keys of your choice show or
   hide the app.
 - **Properties** of one or many files, with title, artist, stars and other details to change and undo.
+- **Health of drives** in their properties, in plain words, where the drive reports it.
+- **Burn to disc** in Send to, with the disc burner of Windows, when a disc is in the drive.
 - **Folders in colours,** or with an icon of your choice. Shortcuts and libraries are edited in the same window.
 - **Older versions.** Look at copies that Windows kept, and restore them next to the current file.
 - **Private window.** Remembers nothing after it closes.

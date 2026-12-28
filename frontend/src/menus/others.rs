@@ -19,7 +19,10 @@ use super::{
     open::Open,
     rows::{Choice, Menu, Row},
 };
-use crate::{app::Backend, preview::to_image};
+use crate::{
+    app::{Backend, Command, FileWork},
+    preview::to_image,
+};
 
 /// Other programs get a word on the screen only when they take longer.
 const PATIENCE: Duration = Duration::from_millis(300);
@@ -75,22 +78,35 @@ impl MenuLayer {
             && !target.is_drop
             && let Ok(places) = menus.send_places()
         {
-            self.others.push(Self::add_places(places, target.items.clone().into(), cx));
+            // Both at the same time. Without a thread there is no burner in the list.
+            let burner = Backend::engine(cx).drives.can_burn().ok();
+            self.others.push(Self::add_places(places, burner, target.items.clone().into(), cx));
         }
         if let Ok(entries) = menus.entries(target.clone()) {
             self.others.push(Self::add_entries(entries, target.into(), cx));
         }
     }
 
-    fn add_places(places: Running<Vec<SendPlace>>, files: Rc<[ItemPath]>, cx: &mut Context<Self>) -> Task<()> {
+    fn add_places(
+        places: Running<Vec<SendPlace>>,
+        burner: Option<Running<bool>>,
+        files: Rc<[ItemPath]>,
+        cx: &mut Context<Self>,
+    ) -> Task<()> {
         cx.spawn(async move |layer, cx| {
-            let places = places.next().await.unwrap_or_default();
-            // The window may be closed by now.
-            let _ = layer.update(cx, |layer, cx| {
-                let menu = places_menu(places, &files);
-                layer.plain.menu.set_beside(|row| row.label == SEND_TO, menu.clone());
-                layer.fill(cx, |open| open.menu.set_beside(|row| row.label == SEND_TO, menu));
-            });
+            let show = |menu: Menu, cx: &mut gpui::AsyncApp| {
+                // The window may be closed by now.
+                let _ = layer.update(cx, |layer, cx| {
+                    layer.plain.menu.set_beside(|row| row.label == SEND_TO, menu.clone());
+                    layer.fill(cx, |open| open.menu.set_beside(|row| row.label == SEND_TO, menu));
+                });
+            };
+            let menu = places_menu(places.next().await.unwrap_or_default(), &files);
+            show(menu.clone(), cx);
+            let Some(burner) = burner else { return };
+            if burner.next().await == Some(true) {
+                show(with_burner(menu, &files), cx);
+            }
         })
     }
 
@@ -226,6 +242,14 @@ fn places_menu(places: Vec<SendPlace>, files: &Rc<[ItemPath]>) -> Menu {
         ..Row::new("", SEND_TO, Choice::SendTo(files.clone(), place.path))
     };
     Menu::new(vec![places.into_iter().map(row).collect()])
+}
+
+/// Puts the disc burner below the places, so that none of them moves.
+fn with_burner(mut menu: Menu, files: &Rc<[ItemPath]>) -> Menu {
+    // "Nowhere to send to" is not true any more.
+    menu.groups.retain(|group| group.iter().any(|row| !matches!(row.choice, Choice::Nothing)));
+    menu.groups.push(vec![Row::ask("disc", "menus.burn", Command::Work(FileWork::Burn(files.to_vec())))]);
+    menu
 }
 
 fn picture(image: Image) -> Option<Arc<RenderImage>> {

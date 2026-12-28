@@ -1,4 +1,10 @@
 {
+  "window.burn.all": "Burn everything",
+  "window.burn.failed": "Windows could not open its disc burner. Look whether the disc is still in the drive.",
+  "window.burn.others": "Burn other files too?",
+  "window.burn.others.more": "{} and {count} more",
+  "window.burn.others.why": "These are still waiting for a disc from earlier: {}. What is on a disc can often not be removed again.",
+  "window.burn.show": "Show them",
   "window.home": "Home",
   "window.recycle_bin": "Recycle Bin",
   "window.tabs": "Tabs",

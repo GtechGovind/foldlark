@@ -292,7 +292,9 @@ fn ownership(root: &Path) {
     assert!(before.iter().zip(&after).all(|(before, after)| before != after));
     let note: RightsNote = serde_json::from_slice(&fs::read(root.join("notes\\1.json")).unwrap()).unwrap();
     assert_eq!((note.path.as_path(), note.items.len()), (folder.as_path(), 4));
-    assert!(fs::write(root.join("notes\\1.json"), "{}").is_err(), "the note must not be changed by the user");
+    // Only somebody with admin rights can look in there, and may also change the note.
+    let is_admin = fs::read_dir(r"C:\Windows\System32\config").is_ok();
+    assert!(is_admin || fs::write(root.join("notes\\1.json"), "{}").is_err(), "the user must not change the note");
 
     // A file that came later keeps its rights, and one that was replaced too.
     fs::rename(folder.join("one"), root.join("aside")).unwrap();

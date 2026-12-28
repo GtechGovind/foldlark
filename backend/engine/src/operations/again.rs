@@ -15,7 +15,7 @@ pub fn retry(task: &Task, failures: &[Failure]) -> Option<Task> {
         (!items.is_empty()).then_some(items)
     };
     match task {
-        Task::Copy { .. } => pairs(false),
+        Task::Copy { .. } | Task::Burn(_) => pairs(false),
         Task::Move { .. } => pairs(true),
         Task::Again { moving, .. } => pairs(*moving),
         Task::Delete { forever, .. } => Some(Task::Delete { items: paths()?, forever: *forever, ask: false }),

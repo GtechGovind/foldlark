@@ -99,13 +99,14 @@ impl<'a> Worker<'a> {
             Task::Redo(id) => self.reverse(Direction::Redo, id),
             Task::Extract { archives, to, layout } => self.extract(&archives, &to, layout),
             Task::Pack { items, to, how } => self.pack(items, &to, how),
+            Task::Burn(items) => self.collect_for_disc(items),
             Task::Test(archives) => self.test_archives(&archives),
             Task::Fetch { items, reason } => self.fetch(&items, reason == Fetched::Open),
             Task::Admin(task) => self.admin(task),
         }
     }
 
-    fn bring_into(&mut self, mode: Mode, items: Vec<ItemPath>, folder: &Path) {
+    pub fn bring_into(&mut self, mode: Mode, items: Vec<ItemPath>, folder: &Path) {
         let items = look::without_nested(items);
         if self.operations.archives.split(folder).is_some() {
             return self.add_to_archive(mode == Mode::Move, items, folder);
