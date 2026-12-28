@@ -54,21 +54,28 @@ impl MainWindow {
             .flex_none()
             .mr(px(14.))
             .mb(px(14.))
-            .p(px(PADDING))
             .rounded(px(14.))
             .flex()
             .flex_col()
-            .gap(px(PADDING))
-            .overflow_y_scroll()
             .bg(colors.background)
             .text_size(px(sizes(cx).text))
             .line_height(relative(1.35));
+        let inside = div()
+            .id("details-inside")
+            .flex_1()
+            .min_h_0()
+            .p(px(PADDING))
+            .flex()
+            .flex_col()
+            .gap(px(PADDING))
+            .overflow_y_scroll();
         if is_empty_yet(facts) {
-            return Some(panel.when(self.details.is_slow, |panel| panel.child(waiting_page(cx))).into_any_element());
+            let inside = inside.when(self.details.is_slow, |inside| inside.child(waiting_page(cx)));
+            return Some(panel.child(inside).into_any_element());
         }
         let Some((path, item)) = folder.only_selected() else {
             let (name, lines) = if facts.selected > 1 {
-                let mut lines = together(&self.together.added);
+                let mut lines = together(&self.together.added, false);
                 // Folders may have no size, so nothing is better than "0 bytes".
                 if lines.is_empty() && facts.selected_size > 0 {
                     lines.push(("window.details.size", size(facts.selected_size)));
@@ -80,7 +87,7 @@ impl MainWindow {
                 (self.place_name(place, cx), items.into_iter().collect())
             };
             let sign = frame(PICTURE).child(icons::folder(px(76.), cx));
-            return Some(panel.child(sign).child(self.facts(name, lines, cx)).into_any_element());
+            return Some(panel.child(inside.child(sign).child(self.facts(name, lines, cx))).into_any_element());
         };
         let offset = Backend::engine(cx).files.clock_offset();
         let now = SystemTime::now();
@@ -104,25 +111,22 @@ impl MainWindow {
             ("window.details.owner", rights.map(owner_words).unwrap_or_default()),
         ];
         // Until the first number comes, the index may know the size.
-        let sums = together(&self.together.added);
+        let sums = together(&self.together.added, true);
         if item.kind == ItemKind::Folder && !sums.is_empty() {
             let at = lines.iter().position(|(label, _)| *label == "window.details.size").unwrap_or_default();
             lines.splice(at..=at, sums);
         }
-        Some(
-            panel
-                .child(self.look(&item, cx))
-                .child(self.facts(item.name.clone(), lines, cx))
-                .children(tools::about(&path, self.run.clone(), cx))
-                .child(div().flex_1())
-                .when(self.details.target.is_some(), |panel| {
-                    panel.child(wide_button("forward", t("window.link.go"), ActionId::GoToTarget, cx))
-                })
-                .when(item.kind == ItemKind::File, |panel| {
-                    panel.child(wide_button("eye", t("action.preview"), ActionId::Preview, cx))
-                })
-                .into_any_element(),
-        )
+        let inside = inside
+            .child(self.look(&item, cx))
+            .child(self.facts(item.name.clone(), lines, cx))
+            .children(tools::about(&path, self.run.clone(), cx));
+        let to_target = self.details.target.is_some().then_some(("forward", "window.link.go", ActionId::GoToTarget));
+        let preview = (item.kind == ItemKind::File).then_some(("eye", "action.preview", ActionId::Preview));
+        // They stay in sight while the rest scrolls.
+        let buttons = [to_target, preview].into_iter().flatten().map(|(sign, label, action)| {
+            div().flex_none().px(px(PADDING)).pb(px(PADDING)).child(wide_button(sign, t(label), action, cx))
+        });
+        Some(panel.child(inside).children(buttons.collect::<Vec<_>>()).into_any_element())
     }
 
     /// The picture or the page, or a sign of the file.

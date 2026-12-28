@@ -23,11 +23,13 @@ fn says(text: &str, cx: &mut VisualTestContext) -> bool {
 
 #[test]
 fn numbers_that_are_not_final_say_so() {
-    assert!(lines(&Added::default()).is_empty());
+    assert!(lines(&Added::default(), false).is_empty());
     let sum = Sum { files: 1, folders: 2, size: 2048, on_disk: 4096, unread: 3 };
-    let text = |is_done| lines(&Added { sum, is_done }).into_iter().map(|(_, text)| text).collect::<Vec<_>>();
+    let text = |is_done| lines(&Added { sum, is_done }, false).into_iter().map(|(_, text)| text).collect::<Vec<_>>();
     assert_eq!(text(true), ["2.0 KB", "4.0 KB", "1 file, 2 folders", "3"]);
     assert_eq!(text(false)[..2], ["2.0 KB so far", "4.0 KB so far"]);
+    // One folder does not hold itself.
+    assert_eq!(lines(&Added { sum, is_done: true }, true)[2].1, "1 file, 1 folder");
 }
 
 #[gpui::test]
@@ -55,5 +57,5 @@ fn many_items_and_a_folder_are_added_up_but_not_behind_a_closed_panel(cx: &mut T
     let pane = view.read_with(cx, |view, _| view.active_pane().unwrap().shown_folder().unwrap().clone());
     pane.update(cx, |folder, cx| folder.select_name("deep".into(), false, cx));
     until(cx, |cx| selected(cx) == 1);
-    until_added(cx, |cx| says("deep, Type", cx) && says("1 file, 1 folder", cx) || says("1 file, 2 folders", cx));
+    until_added(cx, |cx| says("deep, Type", cx) && says("1 file, 1 folder", cx));
 }
