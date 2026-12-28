@@ -127,8 +127,16 @@ impl CompareView {
         if left_out > 0 {
             says = format!("{says} {}", t_with("tools.compare.left_out", number(left_out as usize)));
         }
-        let button = |to: Side, id: &'static str, label: &'static str, sign: &'static str, cx: &mut Context<Self>| {
-            text_button(id, t(label), false, cx)
+        // In a split view both have to fit into one line.
+        let labels = if self.is_alone {
+            ["tools.compare.to_left", "tools.compare.to_right"]
+        } else {
+            ["tools.compare.left", "tools.compare.right"]
+        };
+        let button = |to: Side, id: &'static str, full: &'static str, sign: &'static str, cx: &mut Context<Self>| {
+            text_button(id, t(labels[to as usize]), false, cx)
+                .accessibility_label(t(full))
+                .tooltip(t(full))
                 .icon(component_icon(sign))
                 .debug_selector(move || id.into())
                 .disabled(!self.can_copy(to))

@@ -390,6 +390,8 @@
   "tools.compare.differences": "Differences: {}.",
   "tools.compare.chosen": "Chosen: {}.",
   "tools.compare.left_out": "Links and closed folders, left out: {}.",
+  "tools.compare.left": "To left",
+  "tools.compare.right": "To right",
   "tools.compare.to_left": "Copy to left",
   "tools.compare.to_right": "Copy to right",
   "tools.compare.nothing": "Nothing",

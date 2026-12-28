@@ -147,7 +147,14 @@ impl ChangesView {
                             .when(is_gone, |name| name.text_color(colors.muted))
                             .child(name),
                     )
-                    .child(div().truncate().text_size(letters(12.5, cx)).text_color(colors.muted).child(folder)),
+                    .child(
+                        div()
+                            .truncate()
+                            .text_ellipsis_start()
+                            .text_size(letters(12.5, cx))
+                            .text_color(colors.muted)
+                            .child(folder),
+                    ),
             )
             .child(
                 div()

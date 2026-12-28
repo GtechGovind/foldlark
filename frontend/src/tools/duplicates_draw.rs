@@ -73,12 +73,12 @@ impl DuplicatesView {
         let (file, goes) = self.copies.get(group)?.files().nth(file)?;
         let colors = colors(cx);
         let fate = t(if goes { "tools.duplicates.goes" } else { "tools.duplicates.stays" });
-        // From the folder on that the page is about.
+        // From the folder on that the page is about. Its end tells equal names apart.
         let folder = place(&file.path.strip_prefix(&self.folder).unwrap_or(&file.path).to_path_buf());
         let title = name(&file.path);
         let changed = when(file.modified, now, Backend::engine(cx).files.clock_offset());
         let is_wide = self.rows.are_wide();
-        let folder_text = div().truncate().text_color(colors.muted).child(folder.clone());
+        let folder_text = div().truncate().text_ellipsis_start().text_color(colors.muted).child(folder.clone());
         let names = div().flex_1().min_w_0();
         let names = if is_wide {
             let title = div().flex_none().max_w(relative(0.6)).truncate().child(title.clone());

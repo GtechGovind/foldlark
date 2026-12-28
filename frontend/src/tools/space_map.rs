@@ -129,11 +129,14 @@ impl SpaceView {
                 .cursor_pointer()
                 .hover(move |row| row.bg(colors.raised))
                 .child(
-                    div()
-                        .flex_1()
-                        .min_w_0()
-                        .child(div().truncate().font_weight(FontWeight(500.)).child(name))
-                        .child(div().truncate().text_size(letters(12.5, cx)).text_color(colors.muted).child(folder)),
+                    div().flex_1().min_w_0().child(div().truncate().font_weight(FontWeight(500.)).child(name)).child(
+                        div()
+                            .truncate()
+                            .text_ellipsis_start()
+                            .text_size(letters(12.5, cx))
+                            .text_color(colors.muted)
+                            .child(folder),
+                    ),
                 )
                 .child(div().flex_none().text_color(colors.muted).child(bytes))
                 .on_click(cx.listener(move |view, _, window, cx| view.send(Command::Reveal(path.clone()), window, cx)))
@@ -183,8 +186,8 @@ impl SpaceView {
         let room = self.map_size.get();
         let (width, height) = (room.width * area.width as f32, room.height * area.height as f32);
         // A word that is cut in half looks broken.
-        let has_name = width > letters(56., cx) && height > letters(40., cx);
-        let has_size = has_name && height > letters(62., cx);
+        let has_name = width > letters(56., cx) && height > letters(38., cx);
+        let has_size = has_name && height > letters(56., cx);
         let content = div()
             .size_full()
             .px(px(10.))
@@ -193,6 +196,7 @@ impl SpaceView {
             .bg(colour.unwrap_or(quiet(cx)))
             .when(colour.is_some(), |content| content.text_color(rgb(ON_STRONG_ACCENT)))
             .overflow_hidden()
+            .line_height(relative(1.3))
             .children(has_name.then(|| div().truncate().font_weight(FontWeight(640.)).child(name.clone())))
             .children(has_size.then(|| div().truncate().text_size(letters(12.5, cx)).child(size(bytes))));
         let place = div()

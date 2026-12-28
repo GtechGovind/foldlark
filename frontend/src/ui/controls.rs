@@ -5,7 +5,7 @@ use std::{cell::Cell, rc::Rc};
 use backend_core::actions::ActionId;
 use gpui::{
     App, Div, ElementId, Entity, FocusHandle, Focusable, FontWeight, InteractiveElement, Pixels, Point, Rgba, Role,
-    SharedString, Stateful, Styled, Window, div, prelude::*, px,
+    SharedString, Stateful, Styled, TextRun, Window, div, prelude::*, px,
 };
 use gpui_component::{
     ElementExt, Icon, Sizable,
@@ -123,15 +123,18 @@ pub fn switch<F: Fn(bool, &mut Window, &mut App) + 'static>(
 
 /// How bold the chosen one of a few values is.
 const CHOSEN: f32 = 640.;
+/// Beside the word of a value, and around all of them.
+const SEGMENT: f32 = 16.;
+const TRACK: f32 = 3.;
 
-/// One of a few values, all in sight. Long words of a language go to a second line.
+/// One of a few values, all in sight.
 pub fn choice<T: Copy + PartialEq + 'static>(
     name: &'static str,
     now: impl Into<Option<T>>,
     values: impl IntoIterator<Item = (T, &'static str)>,
     change: impl Fn(T, &mut Window, &mut App) + Clone + 'static,
     cx: &App,
-) -> Div {
+) -> Segments {
     choice_of(name, now, values.into_iter().map(|(value, label)| (value, label, t(label).into())), change, cx)
 }
 
@@ -142,36 +145,72 @@ pub fn choice_of<T: Copy + PartialEq + 'static>(
     values: impl IntoIterator<Item = (T, &'static str, SharedString)>,
     change: impl Fn(T, &mut Window, &mut App) + Clone + 'static,
     cx: &App,
-) -> Div {
+) -> Segments {
     let (colors, now) = (colors(cx), now.into());
     let one = |(value, label, text): (T, &'static str, SharedString)| {
         let (is_chosen, change) = (now == Some(value), change.clone());
-        pressable(SharedString::from(format!("{name}-{label}")), format!("{}, {text}", t(name)), cx)
+        let segment = pressable(SharedString::from(format!("{name}-{label}")), format!("{}, {text}", t(name)), cx)
             .debug_selector(|| format!("{name}-{label}"))
             .role(Role::RadioButton)
             .aria_toggled(is_chosen.into())
             .min_h(px(touch::target(32.)))
-            .max_w_full()
-            // When they need a second line, that one is full too.
-            .flex_grow(1.)
             .justify_center()
-            .px(px(16.))
+            .px(px(SEGMENT))
             .rounded(px(9.))
             .cursor_pointer()
             .font_weight(FontWeight(if is_chosen { CHOSEN } else { 480. }))
             .when(is_chosen, |one| one.bg(colors.panel).shadow(low_shadow(cx)))
-            // As wide as in bold, so nothing moves when another one is chosen.
-            .child(
-                div()
-                    .relative()
-                    .child(div().invisible().font_weight(FontWeight(CHOSEN)).child(text.clone()))
-                    .child(div().absolute().inset_0().text_center().child(text)),
-            )
-            .on_click(move |_, window, cx| change(value, window, cx))
+            .child(text.clone())
+            .on_click(move |_, window, cx| change(value, window, cx));
+        (segment, text)
     };
-    let track = Rgba { a: 1., ..colors.frame };
-    let all = div().flex().flex_wrap().min_w_0().max_w_full().p(px(3.)).rounded(px(12.)).bg(track);
-    all.children(values.into_iter().map(one))
+    Segments { name, all: values.into_iter().map(one).collect() }
+}
+
+/// The values of a [`choice`] side by side, or all below each other where they have no room for that.
+#[derive(IntoElement)]
+pub struct Segments {
+    name: &'static str,
+    all: Vec<(Stateful<Div>, SharedString)>,
+}
+
+impl RenderOnce for Segments {
+    fn render(self, window: &mut Window, cx: &mut App) -> impl IntoElement {
+        let is_stacked = window.use_keyed_state(self.name, cx, |_, _| false);
+        let stacked = *is_stacked.read(cx);
+        // All are as wide as in bold, so nothing moves when another one is chosen.
+        let style = window.text_style();
+        let (mut font, size) = (style.font(), style.font_size.to_pixels(window.rem_size()));
+        font.weight = FontWeight(CHOSEN);
+        let width = |text: &SharedString| {
+            let run = TextRun { len: text.len(), font: font.clone(), ..TextRun::default() };
+            let line = window.text_system().shape_line(text.clone(), size, &[run], None);
+            (line.width + px(SEGMENT * 2. + 1.)).ceil()
+        };
+        let widths: Vec<_> = self.all.iter().map(|(_, text)| width(text)).collect();
+        let needed = widths.iter().fold(px(TRACK * 2.), |sum, width| sum + *width);
+        let segments = self.all.into_iter().zip(widths);
+        div()
+            .on_prepaint(move |bounds, window, cx| {
+                let has_no_room = bounds.size.width < needed - px(1.);
+                if *is_stacked.read(cx) != has_no_room {
+                    window.on_next_frame(move |_, cx| {
+                        is_stacked.update(cx, |is_stacked, cx| {
+                            *is_stacked = has_no_room;
+                            cx.notify();
+                        });
+                    });
+                }
+            })
+            .flex()
+            .when(stacked, |all| all.flex_col())
+            .w(needed)
+            .max_w_full()
+            .p(px(TRACK))
+            .rounded(px(12.))
+            .bg(Rgba { a: 1., ..colors(cx).frame })
+            .children(segments.map(|((segment, _), width)| if stacked { segment } else { segment.w(width) }))
+    }
 }
 
 /// A button that shows the chosen value, and where the menu of the others opens, known once it is drawn. The menu ends

@@ -80,7 +80,11 @@ impl MainWindow {
                     None if pane.shown_tool().is_some() => {
                         content.children(pane.shown_tool().map(|tool| tool.draw(!split, cx)))
                     }
-                    None if pane.place == Place::Settings => content.children(pane.settings.clone()),
+                    None if pane.place == Place::Settings => {
+                        content.children(pane.settings.clone().inspect(|settings| {
+                            settings.update(cx, |settings, _| settings.is_alone = !split);
+                        }))
+                    }
                     None => content.children(pane.home.clone()),
                 }),
                 ("shown", pane.shown),

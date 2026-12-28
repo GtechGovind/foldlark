@@ -111,3 +111,22 @@ fn in_a_split_view_only_the_bar_has_the_name_and_a_menu_the_choices(cx: &mut Tes
     cx.simulate_keystrokes("end enter");
     until(cx, |cx| hears("same.txt, Same", cx));
 }
+
+#[gpui::test]
+fn a_low_pane_keeps_two_lines_and_the_buttons(cx: &mut TestAppContext) {
+    let (folder, view, cx) = start(cx, |_| Place::Home);
+    let (left, right) = (folder.make("l"), folder.make("r"));
+    for name in ["a", "b", "c", "d"] {
+        std::fs::write(left.join(name), name).unwrap();
+    }
+    run(&view, Command::Go(Place::Tool(Tool::Compare(left, right))), cx);
+    run(&view, Command::Action(ActionId::SplitPanes), cx);
+    run(&view, Command::Action(ActionId::SplitDown), cx);
+    until(cx, |cx| cx.debug_bounds("tool-rows").is_some());
+    cx.simulate_resize(gpui::size(gpui::px(900.), gpui::px(600.)));
+    cx.run_until_parked();
+    let (rows, line) = (cx.debug_bounds("tool-rows").unwrap(), cx.debug_bounds("tool-line-0").unwrap());
+    assert!(rows.size.height >= line.size.height * 2., "{rows:?}");
+    let [to_left, to_right] = ["tool-to-left", "tool-to-right"].map(|name| cx.debug_bounds(name).unwrap());
+    assert!(to_left.top() == to_right.top() && to_right.bottom() < gpui::px(600.), "{to_left:?} {to_right:?}");
+}

@@ -53,7 +53,8 @@ impl Render for SettingsView {
             .flex_col()
             .text_color(colors(cx).text)
             .on_prepaint(move |bounds, _, cx| {
-                let room = Room::of(bounds.size.width);
+                // Larger letters need more room.
+                let room = Room::of(bounds.size.width / f32::from(letters(1., cx)));
                 // Drawn again only when the window got so much wider or narrower that the layout changes.
                 if view.upgrade().is_some_and(|view| view.read(cx).room != room) {
                     let view = view.clone();
@@ -74,29 +75,32 @@ impl SettingsView {
     fn head(&self, cx: &App) -> Div {
         let colors = colors(cx);
         div()
-            .h(px(68.))
+            .h(px(if self.is_alone { 68. } else { 58. }))
             .flex_none()
             .flex()
             .items_center()
             .gap(px(16.))
-            .pl(px(24.))
+            .pl(px(if self.is_alone { 24. } else { 14. }))
             .pr(px(14.))
-            .child(
-                div()
-                    .id("settings-title")
-                    .role(Role::Heading)
-                    .aria_label(t("settings.title"))
-                    .flex_1()
-                    .min_w_0()
-                    .truncate()
-                    .text_size(letters(24., cx))
-                    .font_weight(FontWeight(680.))
-                    .child(t("settings.title")),
-            )
+            // In a split view the bar over the pane has the name.
+            .when(self.is_alone, |head| {
+                head.child(
+                    div()
+                        .id("settings-title")
+                        .role(Role::Heading)
+                        .aria_label(t("settings.title"))
+                        .flex_1()
+                        .min_w_0()
+                        .truncate()
+                        .text_size(letters(24., cx))
+                        .font_weight(FontWeight(680.))
+                        .child(t("settings.title")),
+                )
+            })
             .child(
                 div()
                     .debug_selector(|| "settings-find".into())
-                    .w(px(250.))
+                    .map(|find| if self.is_alone { find.w(px(250.)) } else { find.flex_1() })
                     .min_w(px(120.))
                     .h(px(touch::target(38.)))
                     .flex()
@@ -252,11 +256,10 @@ impl SettingsView {
             Control::Part(part) => return self.part(*part, label, cx),
         };
         let name = div().debug_selector(|| format!("name-{}", t(label))).child(t(label));
-        // A short name leaves more room for a wide control.
-        let least = (9. * t(label).chars().count() as f32).min(NAME);
-        let line = line(name, least, control);
-        // All sliders of a column are equally long, whatever their names are.
         let is_slider = matches!(&setting.control, Control::Slider(_));
+        // A short name leaves more room for a wide control. Beside sliders all names are equally wide.
+        let least = if is_slider { SLIDER_NAME } else { (9. * t(label).chars().count() as f32).min(NAME) };
+        let line = line(name, letters(least, cx), control);
         Some(line.when(is_slider, |line| line.flex_nowrap()).into_any_element())
     }
 
@@ -300,13 +303,15 @@ impl SettingsView {
 
 /// The least room for a name beside a switch or a button.
 const NAME: f32 = 110.;
+/// So that all sliders of a column are equally long. The longest single word fits.
+const SLIDER_NAME: f32 = 126.;
 
 /// A name with its control at the right. A long name goes to a second line beside it, and a wide control below it.
 pub fn row(name: impl IntoElement, control: impl IntoElement) -> Div {
-    line(name, NAME, control)
+    line(name, px(NAME), control)
 }
 
-fn line(name: impl IntoElement, least: f32, control: impl IntoElement) -> Div {
+fn line(name: impl IntoElement, least: Pixels, control: impl IntoElement) -> Div {
     div()
         .min_h(px(46.))
         .py(px(2.))
@@ -317,7 +322,7 @@ fn line(name: impl IntoElement, least: f32, control: impl IntoElement) -> Div {
         .gap_x(px(16.))
         .gap_y(px(4.))
         .font_weight(FontWeight(500.))
-        .child(div().flex_1().min_w(px(least)).child(name))
+        .child(div().flex_1().min_w(least).child(name))
         .child(control)
 }
 

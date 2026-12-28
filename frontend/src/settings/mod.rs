@@ -82,6 +82,8 @@ static PAGES: [&Page; 11] = [
 
 pub struct SettingsView {
     run: Run,
+    /// Without a split view. The pane says it when it draws the page.
+    pub is_alone: bool,
     /// The number of the page in [`PAGES`].
     page: usize,
     /// What the user looks for, in small letters. Empty shows the page.
@@ -141,6 +143,7 @@ impl SettingsView {
         }
         let mut view = Self {
             run,
+            is_alone: true,
             page: 0,
             wanted: String::new(),
             find,

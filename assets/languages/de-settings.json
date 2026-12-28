@@ -292,7 +292,7 @@
   "settings.share.kept_copy": "Auch ein anderer PC hat Einstellungen geändert. Die neuesten gelten, die anderen liegen als Kopie im geteilten Ordner.",
   "settings.all": "Alle Einstellungen",
   "settings.reset": "Zurücksetzen",
-  "settings.reset.sure": "Alles zurücksetzen?",
+  "settings.reset.sure": "Alle Einstellungen zurücksetzen?",
   "settings.reset.cancel": "Abbrechen",
   "settings.problem.save": "Das konnte nicht gespeichert werden. Bitte noch einmal versuchen.",
   "settings.help.files": "Dateien",

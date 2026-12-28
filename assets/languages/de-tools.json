@@ -390,6 +390,8 @@
   "tools.compare.differences": "Unterschiede: {}.",
   "tools.compare.chosen": "Ausgewählt: {}.",
   "tools.compare.left_out": "Verknüpfungen und gesperrte Ordner, ausgelassen: {}.",
+  "tools.compare.left": "Nach links",
+  "tools.compare.right": "Nach rechts",
   "tools.compare.to_left": "Nach links kopieren",
   "tools.compare.to_right": "Nach rechts kopieren",
   "tools.compare.nothing": "Nichts",

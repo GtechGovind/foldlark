@@ -8,6 +8,7 @@ use gpui::{
 };
 use gpui_component::{button::Button, tooltip::Tooltip};
 
+use super::rows::line_height;
 use crate::{
     app::{Command, Run},
     menus::{self, Choice, Menu, Row},
@@ -110,10 +111,11 @@ pub fn page(tool: &Tool, is_alone: bool, buttons: Vec<AnyElement>, cx: &App) -> 
 
 /// A page in a pane with a long list. In a low pane the list keeps a few lines and the head scrolls away, while the
 /// buttons at the foot stay.
-pub fn sheet(head: impl IntoElement, body: impl IntoElement, foot: Option<AnyElement>, cx: &App) -> Div {
-    let upper = div().id("tool-sheet").flex_1().min_h_0().flex().flex_col().overflow_y_scroll();
-    let upper = upper.child(head).child(body);
-    div().size_full().flex().flex_col().text_color(colors(cx).text).child(upper).children(foot)
+pub fn sheet(head: impl IntoElement, body: impl IntoElement, foot: Option<AnyElement>, cx: &App) -> Stateful<Div> {
+    let least = line_height(cx) * 2.;
+    let upper = div().id("tool-sheet-upper").flex_1().min_h(least).flex().flex_col().overflow_y_scroll();
+    let all = div().id("tool-sheet").size_full().flex().flex_col().overflow_y_scroll().text_color(colors(cx).text);
+    all.child(upper.child(head).child(body)).children(foot)
 }
 
 /// One of a few values for a page in a pane. In a split view, where there is little room, a button shows the chosen one
