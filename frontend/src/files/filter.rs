@@ -41,12 +41,16 @@ impl FolderView {
                 InputEvent::Focus | InputEvent::Blur => {}
             });
             let (this, box_focus) = (cx.weak_entity(), input.read(cx).focus_handle(cx));
-            // The text box would keep Escape for itself.
+            // The text box would keep these for itself. Down goes to the rows, as Enter does.
             let escape = cx.intercept_keystrokes(move |event, window, cx| {
-                if event.keystroke.key == "escape" && box_focus.is_focused(window) {
+                let key = event.keystroke.key.as_str();
+                if matches!(key, "escape" | "down") && box_focus.is_focused(window) {
                     cx.stop_propagation();
                     // The pane may be closing.
-                    let _ = this.update(cx, |this, cx| this.close_filter(window, cx));
+                    let _ = this.update(cx, |this, cx| match key {
+                        "down" => this.focus(window, cx),
+                        _ => this.close_filter(window, cx),
+                    });
                 }
             });
             self.filter = Some(FilterBar { input, _events: [typed, escape] });
@@ -78,7 +82,12 @@ impl FolderView {
         cx.notify();
     }
 
-    pub(super) fn filter_bar(&self, bar: &FilterBar, cx: &mut Context<Self>) -> impl IntoElement + use<> {
+    pub(super) fn filter_bar(
+        &self,
+        bar: &FilterBar,
+        window: &Window,
+        cx: &mut Context<Self>,
+    ) -> impl IntoElement + use<> {
         let colors = colors(cx);
         let hint = if self.rows.is_filter_bad {
             t("files.filter.unfinished").to_owned()
@@ -101,7 +110,7 @@ impl FolderView {
             .pr(px(4.))
             .rounded(px(11.))
             .border_2()
-            .border_color(colors.accent)
+            .border_color(if bar.input.focus_handle(cx).is_focused(window) { colors.accent } else { colors.line })
             .child(icon("filter", px(19.)).text_color(colors.accent_text))
             .child(
                 Input::new(&bar.input)

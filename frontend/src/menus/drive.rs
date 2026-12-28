@@ -41,7 +41,7 @@ pub enum Tools {
 /// The tools of Windows for a drive with files. Each one asks in a window of its own before it changes anything.
 fn drive_tools(root: &ItemPath, tools: Tools) -> Vec<Row> {
     let unlock = || Row::ask("lock", "menus.drive.unlock", Command::UnlockDrive(root.clone()));
-    let manage = || Row::ask("shield", "menus.drive.bitlocker", Command::DriveTool(root.clone(), DriveTool::BitLocker));
+    let manage = || Row::ask("lock", "menus.drive.bitlocker", Command::DriveTool(root.clone(), DriveTool::BitLocker));
     match tools {
         Tools::None => return Vec::new(),
         Tools::Unlock => return vec![unlock(), manage()],

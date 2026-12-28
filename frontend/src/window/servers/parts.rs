@@ -11,7 +11,7 @@ use crate::{
     app::{Arrive, Backend, Command, is_portable},
     transfers::parts::text,
     ui::{
-        controls::{quiet, switch},
+        controls::{self, switch},
         icons::icon,
         text::t,
         theme::{colors, letters},
@@ -35,19 +35,11 @@ pub fn line(name: &'static str, inside: impl IntoElement, cx: &App) -> Div {
 
 /// A box to type in.
 pub fn field(name: &'static str, input: &Entity<InputState>, is_secret: bool, cx: &App) -> Div {
-    div()
-        .debug_selector(|| name.into())
-        .flex_1()
-        .min_w_0()
-        .h(px(38.))
-        .px(px(12.))
-        .flex()
-        .items_center()
-        .rounded(px(11.))
-        .bg(quiet(cx))
-        .child(
-            Input::new(input).aria_label(t(name)).appearance(false).px_0().when(is_secret, |input| input.mask_toggle()),
-        )
+    div().debug_selector(|| name.into()).flex_1().min_w_0().flex().child(controls::field(
+        input,
+        Input::new(input).aria_label(t(name)).when(is_secret, |input| input.mask_toggle()),
+        cx,
+    ))
 }
 
 /// Whether Windows keeps the password longer than until the user signs out. An app that runs from a folder and a

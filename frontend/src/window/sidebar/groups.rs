@@ -8,7 +8,7 @@ use gpui::{
     StatefulInteractiveElement, Styled, WeakEntity, Window, div, px,
 };
 use gpui_component::{
-    WindowExt,
+    Disableable, WindowExt,
     input::{Input, InputState},
 };
 
@@ -155,7 +155,9 @@ pub(in crate::window) fn ask_name(asked: &'static Asked, old: String, window: &m
         let no =
             text_button("group-no", t("transfers.cancel"), false, cx).on_click(|_, window, cx| window.close_dialog(cx));
         let (entered, finish) = (finish.clone(), finish.clone());
-        let yes = text_button("group-yes", t(asked.button), true, cx).on_click(move |_, window, cx| finish(window, cx));
+        let yes = text_button("group-yes", t(asked.button), true, cx)
+            .disabled(shown.read(cx).value().trim().is_empty())
+            .on_click(move |_, window, cx| finish(window, cx));
         sheet(dialog, WIDTH, 24., title, body(head, Some(field), [no, yes]), cx).centered().on_ok(
             move |_, window, cx| {
                 entered(window, cx);

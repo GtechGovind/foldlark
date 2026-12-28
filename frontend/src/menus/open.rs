@@ -1,8 +1,9 @@
 //! What is known about the open menu and the one beside it.
 
-use gpui::{Bounds, FocusHandle, Pixels, Point, ScrollHandle, Size, Subscription, Task, Window};
+use gpui::{Bounds, FocusHandle, Pixels, Point, ScrollHandle, SharedString, Size, Subscription, Task, Window};
 
 use super::{
+    draw::name,
     keys,
     levels::{Live, WAITING},
     place,
@@ -21,6 +22,8 @@ pub struct Open {
     pub at: Option<usize>,
     pub scroll: ScrollHandle,
     pub beside: Option<Beside>,
+    /// The names of the lists that are open inside the menus beside.
+    pub unfolded: Vec<SharedString>,
     /// The pointer is on its way to another row.
     pub crossing: Option<Task<()>>,
     pub focus: FocusHandle,
@@ -78,6 +81,21 @@ impl Open {
             Some(place::fixed(menu, corner, whole))
         });
         (main, beside)
+    }
+
+    /// Opens the list of a row of the menu beside below that row, or closes it.
+    pub fn toggle(&mut self, at: usize) {
+        let Some(name) = self.menu_beside().and_then(|menu| menu.row(at)).map(name) else { return };
+        match self.unfolded.iter().position(|open| *open == name) {
+            Some(open) => drop(self.unfolded.remove(open)),
+            None => self.unfolded.push(name),
+        }
+        self.menu.unfold(&self.unfolded);
+        let Some((menu, beside)) = self.menu_beside().zip(self.beside.as_ref()) else { return };
+        // As much of the list as there is room for.
+        let depth = menu.row(at).map_or(0, |row| row.inside);
+        let list = menu.all().skip(at + 1).take_while(|row| row.inside > depth).count();
+        beside.scroll.scroll_to_item(place::row_top(menu, at + list).1);
     }
 
     /// Moves the keyboard into the menu beside the lit row. `false` when there is none.

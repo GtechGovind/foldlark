@@ -136,6 +136,23 @@ impl Work {
             || self.is_proved()
     }
 
+    /// All that is to say is that the same files were there already. It says so for a moment.
+    pub fn is_minor(&self) -> bool {
+        let end = &self.summary;
+        self.job.is_none()
+            && self.failures.is_empty()
+            && end.identical > 0
+            && end.cannot_undo == 0
+            && end.problem.is_none()
+            && end.history_problem.is_none()
+            && !end.cancelled
+    }
+
+    /// Nothing is done before the answer. A question about two items with one name comes in the middle of the work.
+    pub fn waits_for_yes(&self) -> bool {
+        !matches!(self.question, None | Some(Question::Conflict { .. }))
+    }
+
     /// Archives were read to the end. Nothing changed, so only this message says it.
     pub fn is_proved(&self) -> bool {
         self.job.is_none() && self.summary.tested.is_some() && self.summary.done > 0 && !self.summary.cancelled

@@ -1,13 +1,16 @@
 //! A small picture of the app on the page "Look". It follows every slider at once.
 
+use std::path::Path;
+
 use gpui::{
     AnyElement, App, Bounds, Context, FontWeight, IntoElement, ParentElement, PathBuilder, Pixels, Rgba, Styled,
     Window, canvas, div, point, prelude::FluentBuilder, px,
 };
 
 use super::SettingsView;
+use crate::files::file_icon;
 use crate::ui::{
-    icons::{file, folder, icon},
+    icons::{folder, icon},
     text::t,
     theme::{colors, shadow, sizes},
 };
@@ -21,9 +24,13 @@ impl SettingsView {
         let sheet = |side: f32, top: f32, color: Rgba| {
             div().absolute().left(px(side)).right(px(side)).top(px(top)).rounded(px(sizes.corners * 0.9)).bg(color)
         };
-        let kinds = [colors.document, colors.image, colors.sheet, colors.pdf];
-        let icons = std::iter::once(folder(px(22.), cx).into_any_element())
-            .chain(kinds.map(|kind| file(kind, px(22.), cx).into_any_element()));
+        let names = ["a.docx", "a.jpg", "a.xlsx", "a.pdf"];
+        let mut icons = names.map(|name| file_icon(Path::new(name), 22., cx));
+        // A picture shows itself in a list, here a sun.
+        let sun = div().absolute().left(px(4.)).top(px(4.)).size(px(6.)).rounded_full().bg(colors.panel);
+        icons[1] =
+            div().relative().w(px(22.)).h(px(16.)).rounded(px(4.)).bg(colors.image).child(sun).into_any_element();
+        let icons = std::iter::once(folder(px(22.), cx).into_any_element()).chain(icons);
         let rows = icons.zip([90., 120., 74., 104., 86.]).enumerate().map(|(number, (icon, width))| {
             div()
                 .h(px(sizes.row * 0.85))

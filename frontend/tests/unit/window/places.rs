@@ -112,14 +112,12 @@ fn the_arrow_of_a_part_lists_the_folders_beside_it(cx: &mut TestAppContext) {
     cx.update(|window, cx| {
         view.update(cx, |view, cx| view.show_beside(one, point(px(300.), px(80.)), window, cx));
     });
-    until(cx, |cx| {
-        view.read_with(cx, |view, _| view.address.places.as_ref().is_some_and(|menu| menu.element().is_some()))
-    });
+    until(cx, |cx| crate::window::tests_tags::hears("two", cx));
     // "data", "one" and "two", in this order.
     cx.simulate_keystrokes("down down down enter");
     cx.run_until_parked();
     assert_eq!(place(&view, cx), Place::Folder(two));
-    assert!(view.read_with(cx, |view, _| view.address.places.is_none()));
+    assert!(!crate::window::tests_tags::hears("data", cx), "the menu is gone");
 }
 
 #[gpui::test]

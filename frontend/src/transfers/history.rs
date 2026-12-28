@@ -16,7 +16,7 @@ use super::{
 };
 use crate::{
     app::Backend,
-    home::words::clock,
+    files::words::clock,
     ui::{
         controls::icon_button,
         icons::icon,

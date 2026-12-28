@@ -26,6 +26,8 @@ use crate::{
 
 pub struct ImportView {
     run: Run,
+    /// Without a split view. The pane says it when it draws the page.
+    pub(super) is_alone: bool,
     focus: FocusHandle,
     /// `None` until Windows has answered once.
     cameras: Option<Vec<Source>>,
@@ -55,6 +57,7 @@ impl ImportView {
         });
         Self {
             run,
+            is_alone: true,
             focus,
             // Without a thread there is nothing to wait for.
             cameras: watching.is_none().then(Vec::new),

@@ -1,9 +1,10 @@
 //! What an item looks like: the icon of its kind, its Windows icon, or a picture of what is inside.
 
-use std::path::Path;
+use std::{path::Path, sync::Arc};
 
 use gpui::{
-    AnyElement, App, Context, IntoElement, ObjectFit, ParentElement, Rgba, Styled, StyledImage, Window, div, img, px,
+    AnyElement, App, Context, Img, IntoElement, ObjectFit, ParentElement, RenderImage, Rgba, Styled, StyledImage,
+    Window, div, img, px,
 };
 
 use crate::files::{
@@ -37,7 +38,7 @@ impl FolderView {
         let is_video = kind == Kind::Video && matches!(found, Found::Picture(_) | Found::Inside(_));
         let picture = match found {
             Found::Picture(image) | Found::Inside(image) if kind.is_picture() => {
-                let image = img(image).w(px(size)).h(part(23.)).rounded(px(3.)).object_fit(ObjectFit::Cover);
+                let image = cut(image, size, size * 23. / ROW_ICON).rounded(px(3.));
                 image.into_any_element()
             }
             Found::Picture(image) => img(image).size(px(size)).object_fit(ObjectFit::ScaleDown).into_any_element(),
@@ -83,7 +84,7 @@ impl FolderView {
                 div().relative().child(image).children(badges).into_any_element()
             }
             Found::Picture(image) | Found::Inside(image) if kind.is_picture() => {
-                let image = img(image).w(px(width)).h(px(height)).rounded(px(8.)).object_fit(ObjectFit::Cover);
+                let image = cut(image, width, height).rounded(px(8.));
                 let play = (kind == Kind::Video).then(|| {
                     div()
                         .absolute()
@@ -132,6 +133,11 @@ impl FolderView {
     }
 }
 
+/// The middle of a picture, in exactly this place. Without a shape it would take its own, and lie over what is below.
+pub(in crate::files) fn cut(image: Arc<RenderImage>, width: f32, height: f32) -> Img {
+    img(image).flex_none().w(px(width)).h(px(height)).aspect_ratio(width / height).object_fit(ObjectFit::Cover)
+}
+
 /// Our own icon for the file at `path`, by its ending. Every screen shows the same one.
 pub fn file_icon(path: &Path, size: f32, cx: &App) -> AnyElement {
     let ending = path.extension().unwrap_or_default().to_string_lossy();
@@ -151,3 +157,7 @@ pub fn kind_icon(kind: Kind, size: f32, cx: &App) -> AnyElement {
 fn ink(colors: &Colors) -> Rgba {
     if colors.dark { colors.on_accent } else { colors.text }
 }
+
+#[cfg(test)]
+#[path = "../../../tests/unit/files/draw/icons.rs"]
+mod tests;

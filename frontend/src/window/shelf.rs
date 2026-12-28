@@ -1,4 +1,4 @@
-//! The shelf at the lower edge: files from many folders, kept for a while to do one thing with all of them.
+//! The shelf: files from many folders, kept for a while to do one thing with all of them.
 
 use backend_core::{
     actions::Needs,

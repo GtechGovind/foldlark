@@ -4,14 +4,14 @@ use std::{path::Path, time::SystemTime};
 
 use backend_core::{
     home::{Never, Reason, When},
-    items::{ItemPath, day_of},
+    items::ItemPath,
 };
 use backend_engine::eject::Condition;
 use backend_engine::home::{Drive, DriveKind, DriveState};
 use gpui::SharedString;
 
 use crate::{
-    files::words::date,
+    files::words::{changed, date},
     ui::text::{size, t, t_with},
 };
 
@@ -74,20 +74,9 @@ pub fn line(
     t_with("home.line", folder).replacen("{}", &date(used, now, offset), 1).into()
 }
 
-/// The time of something today, such as "16:24", or else its day. `offset` is what the user's clock adds.
+/// Written as in the lists of files: "16:24", "Yesterday", "Fri 16:20" or "2 Dec".
 pub fn when(used: Option<SystemTime>, now: SystemTime, offset: i64) -> SharedString {
-    match used {
-        Some(used) if day_of(used, offset) == day_of(now, offset) => clock(used, offset),
-        used => date(used, now, offset),
-    }
-    .into()
-}
-
-/// The time on the user's clock, such as "18:31".
-pub fn clock(time: SystemTime, offset: i64) -> String {
-    let seconds = time.duration_since(SystemTime::UNIX_EPOCH).unwrap_or_default().as_secs() as i64 + offset;
-    let minutes = seconds.rem_euclid(24 * 60 * 60) / 60;
-    format!("{:02}:{:02}", minutes / 60, minutes % 60)
+    changed(used, now, offset, false).into()
 }
 
 /// The last part of a path, or all of it for a drive or network folder.

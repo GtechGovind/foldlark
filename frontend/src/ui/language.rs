@@ -70,6 +70,11 @@ pub fn follow_windows() {
     NOW.set(Language::best_of(&languages()));
 }
 
+/// The language in use.
+pub fn now() -> Language {
+    NOW.get()
+}
+
 /// The text for a key in the language in use. English helps out, and a test fails when it has to.
 pub fn text(key: &str) -> Option<&'static str> {
     [NOW.get(), Language::English].into_iter().find_map(|language| texts(language).get(key)).map(String::as_str)

@@ -83,7 +83,7 @@ pub const PAGE: Page = Page {
                         control: Switch(|now| now.text_index, |new, is_on| new.text_index = is_on),
                     },
                     Setting { label: "settings.text_index.folders", control: Part(Part::TextFolders) },
-                    Setting { label: "settings.text_index.stored", control: Part(Part::TextIndex) },
+                    Setting { label: "settings.text_index.disk", control: Part(Part::TextIndex) },
                 ],
             },
             Group {

@@ -4,7 +4,9 @@ use std::{rc::Rc, time::SystemTime};
 
 use backend_core::items::ItemKind;
 use backend_engine::shelf::Download;
-use gpui::{ClickEvent, Context, FontWeight, IntoElement, ParentElement, SharedString, Styled, div, prelude::*, px};
+use gpui::{
+    ClickEvent, Context, FontWeight, IntoElement, ParentElement, SharedString, Styled, div, prelude::*, px, relative,
+};
 
 use super::{HomeView, menu::Target, parts::press, words};
 use crate::{
@@ -61,7 +63,7 @@ impl HomeView {
                 .child(file_icon(std::path::Path::new(&download.name), 30., cx))
                 .child(
                     div()
-                        .flex_basis(px(290.))
+                        .max_w(relative(0.7))
                         .min_w(px(80.))
                         .truncate()
                         .font_weight(FontWeight(540.))
@@ -98,12 +100,14 @@ pub(super) fn filing(download: &Download) -> Option<SharedString> {
     Some(t_with("home.download.move", words::name(download.to.as_deref()?)).into())
 }
 
-/// Such as "example.com, 12 min ago".
+/// Such as "example.com, 12 min ago", or only the time when nobody knows the site.
 fn about(download: &Download, now: SystemTime, cx: &gpui::App) -> SharedString {
     if download.is_running {
         return t_with("home.download.running", size(download.size)).into();
     }
     let when = words::when(Some(download.came), now, Backend::engine(cx).files.clock_offset());
-    let site = download.site.as_deref().unwrap_or(t("home.download.unknown"));
-    t("home.line").replacen("{}", site, 1).replacen("{}", &when, 1).into()
+    match &download.site {
+        Some(site) => t("home.line").replacen("{}", site, 1).replacen("{}", &when, 1).into(),
+        None => when,
+    }
 }

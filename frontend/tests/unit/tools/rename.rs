@@ -130,7 +130,7 @@ fn steps_are_saved_used_again_and_deleted(cx: &mut TestAppContext) {
     };
     assert_eq!(saved(cx).len(), 1);
 
-    cx.simulate_keystrokes("escape");
+    cx.simulate_keystrokes("escape escape");
     cx.run_until_parked();
     assert!(view.read_with(cx, |view, _| view.batch_rename().is_none()));
     cx.simulate_keystrokes("f2");
@@ -140,6 +140,58 @@ fn steps_are_saved_used_again_and_deleted(cx: &mut TestAppContext) {
     assert_eq!(shown(&page, cx), [" 1.txt", " 2.txt", " 3.txt"]);
     menu(&page, cx, "deleteTrip");
     assert!(saved(cx).is_empty());
+}
+
+#[gpui::test]
+fn the_steps_stay_until_the_items_have_their_new_names(cx: &mut TestAppContext) {
+    let (folder, view, page, cx) = open(cx);
+    let is_open = |cx: &mut VisualTestContext| {
+        cx.run_until_parked();
+        view.read_with(cx, |view, _| view.batch_rename().is_some())
+    };
+    cx.simulate_input("img");
+    cx.simulate_keystrokes("tab");
+    cx.simulate_input("trip");
+    // The first Escape leaves the box, the second the page.
+    cx.simulate_keystrokes("escape");
+    assert!(is_open(cx));
+    cx.simulate_keystrokes("escape");
+    assert!(!is_open(cx));
+    cx.simulate_keystrokes("f2");
+    assert!(is_open(cx));
+    assert_eq!(shown(&page, cx), ["trip 1.txt", "trip 2.txt", "trip 3.txt"]);
+    // Another folder in between changes nothing.
+    cx.simulate_keystrokes("escape alt-left");
+    assert!(!is_open(cx));
+    cx.simulate_keystrokes("alt-right");
+    until(cx, |cx| {
+        cx.simulate_keystrokes("ctrl-a f2");
+        view.read_with(cx, |view, _| view.batch_rename().is_some())
+    });
+    assert_eq!(view.read_with(cx, |view, _| view.batch_rename()), Some(page.clone()));
+    shown(&page, cx);
+    cx.update(|window, cx| page.update(cx, |page, cx| page.start(window, cx)));
+    until(cx, |_| names(&folder) == ["trip 1.txt", "trip 2.txt", "trip 3.txt"]);
+    // Renamed is renamed: the same items begin anew.
+    until(cx, |cx| {
+        cx.simulate_keystrokes("ctrl-a f2");
+        view.read_with(cx, |view, _| view.batch_rename().is_some_and(|new| new != page))
+    });
+}
+
+#[gpui::test]
+fn a_clash_is_told_below_both_names(cx: &mut TestAppContext) {
+    let (_folder, _view, page, cx) = open(cx);
+    cx.simulate_resize(size(px(900.), px(600.)));
+    let wide = |cx: &mut VisualTestContext| cx.debug_bounds("rename-names-0").unwrap();
+    shown(&page, cx);
+    let usual = wide(cx);
+    let step = RenameStep::Replace { find: "[0-9]".into(), with: "x".into(), regex: true, match_case: false };
+    cx.update(|window, cx| page.update(cx, |page, cx| page.add(step, window, cx)));
+    shown_or_left_alone(&page, cx);
+    cx.run_until_parked();
+    assert!(page.read_with(cx, |page, _| page.names.problems > 0));
+    assert_eq!(wide(cx).size.width, usual.size.width);
 }
 
 #[gpui::test]
@@ -206,11 +258,10 @@ fn names_are_edited_as_text_and_a_missing_line_blocks_the_button(cx: &mut TestAp
     write("a.txt\nb.txt", cx);
     assert!(!page.read_with(cx, |page, _| page.can_start()));
     assert_eq!(page.read_with(cx, |page, _| page.names.other_count), Some(2));
-    // Escape goes back to the steps first, and the page stays.
+    // Escape leaves only the box, and all that was written stays.
     cx.simulate_keystrokes("escape");
-    assert_eq!(text(cx), None);
+    assert_eq!(text(cx).as_deref(), Some("a.txt\nb.txt"));
     assert!(view.read_with(cx, |view, _| view.batch_rename().is_some()));
-    cx.update(|window, cx| page.update(cx, |page, cx| page.edit_as_text(window, cx)));
     write("a.txt\nimg 2.txt\nimg 1.txt", cx);
     assert!(page.read_with(cx, |page, _| page.can_start()));
     cx.update(|window, cx| page.update(cx, |page, cx| page.start(window, cx)));

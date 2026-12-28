@@ -27,13 +27,15 @@ impl MainWindow {
         if let Some(tool) = self.cover() {
             return tool.draw();
         }
+        let head = self.head(width, cx);
+        let panes = self.panes(head.is_some(), cx);
         div()
             .relative()
             .size_full()
             .flex()
             .flex_col()
-            .children(self.head(width, cx))
-            .child(div().flex_1().min_h_0().flex().child(self.panes(cx)).children(self.details_panel(window, cx)))
+            .children(head)
+            .child(div().flex_1().min_h_0().flex().child(panes).children(self.details_panel(window, cx)))
             .children(self.terminal_panel(window, cx))
             .children(self.touch_bar(cx))
             .children(self.suggestions(cx))
@@ -176,12 +178,12 @@ impl MainWindow {
             if (1..=hidden).contains(&at) {
                 if at == 1 {
                     parts.push(icon("chevron-right", px(16.)).text_color(colors.muted).into_any_element());
-                    parts.push(self.hidden_button(line[1..=hidden].to_vec(), cx).into_any_element());
+                    parts.push(self.hidden_button(line[1..=hidden].to_vec(), cx));
                 }
                 continue;
             }
             if at > 0 {
-                parts.push(self.beside_button(at, &name, folder.clone(), cx).into_any_element());
+                parts.push(self.beside_button(at, &name, folder.clone(), cx));
             }
             let place = Place::Folder(folder.clone());
             let held = place.clone();

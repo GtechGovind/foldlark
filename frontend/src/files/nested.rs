@@ -180,6 +180,7 @@ impl FolderView {
             .text_color(frame.colors.muted)
             .child(folder.display().to_string());
         div()
+            .w(px(width))
             .flex()
             .items_center()
             .gap(px(GAP))

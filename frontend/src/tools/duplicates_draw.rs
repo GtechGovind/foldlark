@@ -2,18 +2,18 @@
 
 use std::{ops::Range, time::SystemTime};
 
-use backend_core::operations::duplicates::{Copies, Keep};
+use backend_core::operations::duplicates::Keep;
 use backend_engine::duplicates::{Finding, LeftOut};
 use gpui::{
     AnyElement, Context, FocusHandle, Focusable, FontWeight, IntoElement, Render, SharedString, Task, Window, div,
-    prelude::*, px,
+    prelude::*, px, relative,
 };
 use gpui_component::Disableable;
 
 use super::{
     count,
-    duplicates::{DuplicatesView, Line, State},
-    page::{self, foot, head, message, progress},
+    duplicates::{DuplicatesView, Line, State, Sum},
+    page::{self, foot, message, pane_head, pick, progress, worded},
     rows::line_height,
 };
 use crate::{
@@ -21,12 +21,19 @@ use crate::{
     files::file_icon,
     home::words::{name, place, when},
     ui::{
-        controls::{choice, component_icon, icon_button, text_button},
+        controls::{component_icon, icon_button, text_button},
         icons::icon,
         text::{number, size, t, t_with},
-        theme::colors,
+        theme::{colors, letters},
     },
 };
+
+const KEEP: [(Keep, &str); 4] = [
+    (Keep::All, "tools.keep.all"),
+    (Keep::Newest, "tools.keep.newest"),
+    (Keep::Oldest, "tools.keep.oldest"),
+    (Keep::ShortestPath, "tools.keep.shortest"),
+];
 
 impl DuplicatesView {
     fn draw_lines(&mut self, lines: Range<usize>, window: &mut Window, cx: &mut Context<Self>) -> Vec<AnyElement> {
@@ -66,8 +73,20 @@ impl DuplicatesView {
         let (file, goes) = self.copies.get(group)?.files().nth(file)?;
         let colors = colors(cx);
         let fate = t(if goes { "tools.duplicates.goes" } else { "tools.duplicates.stays" });
-        let (title, folder) = (name(&file.path), place(&file.path));
+        // From the folder on that the page is about. Its end tells equal names apart.
+        let folder = place(&file.path.strip_prefix(&self.folder).unwrap_or(&file.path).to_path_buf());
+        let title = name(&file.path);
         let changed = when(file.modified, now, Backend::engine(cx).files.clock_offset());
+        let is_wide = self.rows.are_wide();
+        let folder_text = div().truncate().text_ellipsis_start().text_color(colors.muted).child(folder.clone());
+        let names = div().flex_1().min_w_0();
+        let names = if is_wide {
+            let title = div().flex_none().max_w(relative(0.6)).truncate().child(title.clone());
+            names.flex().gap(px(12.)).child(title).child(folder_text.flex_1().min_w_0())
+        } else {
+            let folder_text = folder_text.text_size(letters(12.5, cx));
+            names.line_height(relative(1.3)).child(div().truncate().child(title.clone())).child(folder_text)
+        };
         let line = self
             .rows
             .line(at, format!("{title}, {fate}, {folder}, {changed}"), goes, window, cx)
@@ -87,10 +106,12 @@ impl DuplicatesView {
                     }),
             )
             .child(file_icon(&file.path, 24., cx))
-            .child(div().flex_none().max_w(gpui::relative(0.4)).truncate().child(title))
-            .child(div().flex_1().min_w_0().truncate().text_color(colors.muted).child(folder))
+            .child(names)
             .child(div().flex_none().text_color(colors.muted).child(changed))
-            .child(div().w(px(56.)).flex_none().text_right().font_weight(FontWeight(600.)).child(fate))
+            .when(is_wide && self.sum.going > 0, |line| {
+                let fate = goes.then_some(fate);
+                line.child(div().w(px(56.)).flex_none().text_right().font_weight(FontWeight(600.)).children(fate))
+            })
             .on_click(cx.listener(move |this, _, window, cx| {
                 this.rows.focus.focus(window, cx);
                 this.toggle(at, window, cx);
@@ -134,16 +155,15 @@ impl DuplicatesView {
             }
             State::Ready(_) => {
                 let list = self.rows.list(t("tools.duplicates"), self.lines.len(), Self::draw_lines, cx);
-                list.px(px(page::SIDE - 14.)).into_any_element()
+                list.px(page::beside_lines(self.is_alone)).into_any_element()
             }
         }
     }
 
-    fn sum(&self, left_out: &LeftOut, cx: &mut Context<Self>) -> AnyElement {
-        let going: usize = self.copies.iter().map(|copies| copies.files().filter(|(_, goes)| *goes).count()).sum();
-        let freed: u64 = self.copies.iter().map(Copies::freed).sum();
+    fn foot(&self, left_out: &LeftOut, cx: &mut Context<Self>) -> AnyElement {
+        let Sum { going, freed, wasted } = self.sum;
         let mut says = if going == 0 {
-            t_with("tools.duplicates.wasted", size(self.copies.iter().map(Copies::wasted).sum()))
+            t_with("tools.duplicates.wasted", size(wasted))
         } else {
             t_with("tools.duplicates.sum", count(going)).replacen("{}", &size(freed), 1)
         };
@@ -154,7 +174,7 @@ impl DuplicatesView {
             .debug_selector(|| "tool-run".into())
             .disabled(going == 0)
             .on_click(cx.listener(|this, _, window, cx| this.remove(window, cx)));
-        foot(says, vec![remove]).into_any_element()
+        foot(self.is_alone, says, vec![remove]).into_any_element()
     }
 }
 
@@ -178,15 +198,9 @@ impl Render for DuplicatesView {
         let view = cx.entity();
         let mut buttons = Vec::new();
         if !self.copies.is_empty() {
-            let values = [
-                (Keep::All, "tools.keep.all"),
-                (Keep::Newest, "tools.keep.newest"),
-                (Keep::Oldest, "tools.keep.oldest"),
-                (Keep::ShortestPath, "tools.keep.shortest"),
-            ];
             let change =
                 move |keep, _: &mut Window, cx: &mut gpui::App| view.update(cx, |this, cx| this.choose(keep, cx));
-            buttons.push(choice("tools.keep", self.keep, values, change, cx).into_any_element());
+            buttons.push(pick(self.is_alone, "tools.keep", self.keep, worded(&KEEP), change, &self.run, cx));
         }
         buttons.push(
             icon_button("tool-refresh", "refresh", t("tools.look_again"))
@@ -194,21 +208,15 @@ impl Render for DuplicatesView {
                 .into_any_element(),
         );
         let has_list = matches!(self.state, State::Ready(_)) && !self.copies.is_empty();
-        let about: SharedString = self.folder.to_string_lossy().into_owned().into();
-        let sum = match self.state {
-            State::Ready(left_out) if !self.copies.is_empty() => Some(self.sum(&left_out, cx)),
+        let about: SharedString = page::file_name(&self.folder).into();
+        let foot = match self.state {
+            State::Ready(left_out) if !self.copies.is_empty() => Some(self.foot(&left_out, cx)),
             _ => None,
         };
-        div()
-            .size_full()
-            .flex()
-            .flex_col()
-            .text_color(colors(cx).text)
+        let head = pane_head(self.is_alone, t("tools.duplicates"), Some(about), buttons, cx);
+        page::sheet(head, self.body(cx), foot, cx)
             .on_key_down(cx.listener(Self::key))
             // Without the list the page itself has the keyboard, so that every shortcut still works.
             .when(!has_list, |page| page.track_focus(&self.rows.focus))
-            .child(head(t("tools.duplicates"), Some(about), buttons, cx))
-            .child(self.body(cx))
-            .children(sum)
     }
 }

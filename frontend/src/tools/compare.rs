@@ -24,11 +24,15 @@ pub(super) enum State {
 
 pub struct CompareView {
     pub(super) run: Run,
+    /// Without a split view. The pane says it when it draws the page.
+    pub(super) is_alone: bool,
     pub(super) folders: [ItemPath; 2],
     pub(super) by: By,
     pub(super) shows_same: bool,
     pub(super) state: State,
     pub(super) pairs: Vec<Pair>,
+    /// How many of them are not the same.
+    pub(super) differs: usize,
     /// The pairs in the list, by their number in `pairs`.
     pub(super) shown: Vec<usize>,
     /// Chosen to be copied, by the same number.
@@ -42,11 +46,13 @@ impl CompareView {
     pub fn new(folders: [ItemPath; 2], run: Run, cx: &mut Context<Self>) -> Self {
         let mut this = Self {
             run,
+            is_alone: true,
             folders,
             by: By::default(),
             shows_same: false,
             state: State::Working(None),
             pairs: Vec::new(),
+            differs: 0,
             shown: Vec::new(),
             chosen: HashSet::new(),
             rows: Rows::new(cx),
@@ -95,6 +101,7 @@ impl CompareView {
     }
 
     pub(super) fn set_pairs(&mut self, pairs: Vec<Pair>) {
+        self.differs = pairs.iter().filter(|pair| pair.difference != Difference::Same).count();
         self.pairs = pairs;
         self.chosen.clear();
         self.show();
@@ -160,6 +167,10 @@ impl CompareView {
 
     pub(super) fn path(&self, pair: &Pair, side: Side) -> ItemPath {
         self.folders[side as usize].join(&pair.path)
+    }
+
+    pub(super) fn can_copy(&self, to: Side) -> bool {
+        self.chosen.iter().any(|at| self.pairs[*at].on(to.other()).is_some())
     }
 
     /// What Copy would bring to this side.

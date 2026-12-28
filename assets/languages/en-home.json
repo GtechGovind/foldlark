@@ -6,7 +6,6 @@
   "home.downloads": "New downloads",
   "home.download.move": "Move to {}",
   "home.download.running": "Downloading, {} so far",
-  "home.download.unknown": "Unknown website",
   "home.drive.eject": "Eject {}",
   "home.drive.warning": "Windows reports a problem. Make a copy of your files",
   "home.drive.bad": "This disk is failing. Copy your files now",

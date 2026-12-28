@@ -22,10 +22,17 @@ fn a_script_gets_the_chosen_files_when_it_is_clicked(cx: &mut TestAppContext) {
     fs::write(place.join("scripts").join("Zip it.ps1"), text).unwrap();
     test.show(vec![file.clone()], folder_with(1), point(px(40.), px(40.)));
     open_more(&mut test);
-    test.wait("the scripts arrive", |test| test.sees("menus.scripts.folder").is_some());
+    test.wait("the scripts arrive", |test| test.sees(SCRIPTS).is_some());
+    // They are below the edge when they came after the menu.
+    test.cx.simulate_keystrokes("right end");
+    test.cx.run_until_parked();
+    let row = test.sees(SCRIPTS).unwrap().center();
+    test.cx.simulate_click(row, Modifiers::default());
+    test.cx.run_until_parked();
+    assert!(test.sees("menus.scripts.folder").is_some());
     assert!(!place.join("seen.log").exists());
     // By its first letter.
-    test.cx.simulate_keystrokes("right z enter");
+    test.cx.simulate_keystrokes("z enter");
     let begun = Instant::now();
     while fs::read_to_string(place.join("seen.log")).unwrap_or_default() != file.to_str().unwrap() {
         assert!(begun.elapsed().as_secs() < 60, "the script did not run");

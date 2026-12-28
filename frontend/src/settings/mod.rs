@@ -82,6 +82,8 @@ static PAGES: [&Page; 11] = [
 
 pub struct SettingsView {
     run: Run,
+    /// Without a split view. The pane says it when it draws the page.
+    pub is_alone: bool,
     /// The number of the page in [`PAGES`].
     page: usize,
     /// What the user looks for, in small letters. Empty shows the page.
@@ -141,6 +143,7 @@ impl SettingsView {
         }
         let mut view = Self {
             run,
+            is_alone: true,
             page: 0,
             wanted: String::new(),
             find,
@@ -234,6 +237,8 @@ impl SettingsView {
 
     /// Takes over what was saved, here, in another window or by hand.
     fn follow_saved(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        // The language comes a moment after the change of the settings.
+        self.find.update(cx, |find, cx| find.set_placeholder(t("settings.find"), window, cx));
         let settings = Backend::engine(cx).settings;
         if settings.read(|settings| *settings == self.saved) {
             return;
@@ -244,7 +249,6 @@ impl SettingsView {
         if indexes(&new) != indexes(&self.saved) {
             self.read_index(cx);
         }
-        self.find.update(cx, |find, cx| find.set_placeholder(t("settings.find"), window, cx));
         self.saved = new.clone();
         self.now = new;
         for (slider, range) in self.sliders.values() {

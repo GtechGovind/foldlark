@@ -17,7 +17,7 @@ use crate::{
     ui::{
         icons::{folder, icon},
         text::t,
-        theme::{colors, letters, shadow},
+        theme::{colors, letters, low_shadow},
         touch,
     },
     window::{MainWindow, words},
@@ -217,7 +217,7 @@ impl MainWindow {
                 .p(px(8.))
                 .rounded(px(16.))
                 .bg(colors.panel)
-                .shadow(shadow(true, cx))
+                .shadow(low_shadow(cx))
                 .children(rows)
                 .into_any_element(),
         )

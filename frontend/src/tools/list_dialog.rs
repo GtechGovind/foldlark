@@ -21,7 +21,7 @@ use crate::{
         parts::sheet,
     },
     ui::{
-        controls::{pressable, quiet, text_button},
+        controls::{field, pressable, text_button},
         text::t,
         theme::{colors, letters},
     },
@@ -183,13 +183,7 @@ impl Render for ListDialog {
             .flex_col()
             .gap(px(14.))
             .child(div().text_size(letters(18., cx)).font_weight(FontWeight(680.)).child(t(title(&self.list))))
-            .child(
-                div()
-                    .rounded(px(11.))
-                    .bg(quiet(cx))
-                    .px(px(12.))
-                    .child(Input::new(&self.name).aria_label(t("tools.name")).appearance(false).px_0().h(px(40.))),
-            )
+            .child(field(&self.name, Input::new(&self.name).aria_label(t("tools.name")), cx))
             .children(self.problem.map(|text| problem_line(text, cx)));
         let no = text_button("tools-cancel", t("tools.cancel"), false, cx)
             .debug_selector(|| "tools-cancel".into())

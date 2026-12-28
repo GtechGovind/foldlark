@@ -133,6 +133,10 @@ fn what_windows_search_does_not_know_is_found_by_ours() {
 fn folders_are_found_by_a_few_letters_without_the_files() {
     let (folder, engine) = TestFolder::new("folders");
     fs::create_dir(folder.disk().join("Report folder")).unwrap();
+    // Its name fits better, but it is hidden.
+    fs::create_dir(folder.disk().join("repo")).unwrap();
+    let hide = std::process::Command::new("attrib").arg("+h").arg(folder.disk().join("repo")).status();
+    assert!(hide.unwrap().success());
     let session =
         Session::new(&folder.0.join("data/index"), Vec::new(), Arc::new(find_drives), Arc::default()).unwrap();
     let session = engine.search.index().use_for_test(session);
@@ -141,6 +145,6 @@ fn folders_are_found_by_a_few_letters_without_the_files() {
         let job = engine.search.folders(Words::parse("repo").unwrap()).unwrap();
         std::iter::from_fn(|| job.next_blocking()).last().unwrap_or_default()
     };
-    wait_until(|| found() == [folder.disk().join("Report folder")]);
+    wait_until(|| found() == [folder.disk().join("Report folder"), folder.disk().join("repo")]);
     session.index.close();
 }

@@ -13,7 +13,7 @@ use super::{
 use crate::{
     app::is_portable,
     ui::{
-        controls::{pressable, quiet},
+        controls::{choice, pressable, quiet},
         icons::icon,
         text::t,
         theme::{colors, letters},
@@ -53,7 +53,8 @@ impl Render for SettingsView {
             .flex_col()
             .text_color(colors(cx).text)
             .on_prepaint(move |bounds, _, cx| {
-                let room = Room::of(bounds.size.width);
+                // Larger letters need more room.
+                let room = Room::of(bounds.size.width / f32::from(letters(1., cx)));
                 // Drawn again only when the window got so much wider or narrower that the layout changes.
                 if view.upgrade().is_some_and(|view| view.read(cx).room != room) {
                     let view = view.clone();
@@ -74,29 +75,32 @@ impl SettingsView {
     fn head(&self, cx: &App) -> Div {
         let colors = colors(cx);
         div()
-            .h(px(68.))
+            .h(px(if self.is_alone { 68. } else { 58. }))
             .flex_none()
             .flex()
             .items_center()
             .gap(px(16.))
-            .pl(px(24.))
+            .pl(px(if self.is_alone { 24. } else { 14. }))
             .pr(px(14.))
-            .child(
-                div()
-                    .id("settings-title")
-                    .role(Role::Heading)
-                    .aria_label(t("settings.title"))
-                    .flex_1()
-                    .min_w_0()
-                    .truncate()
-                    .text_size(letters(24., cx))
-                    .font_weight(FontWeight(680.))
-                    .child(t("settings.title")),
-            )
+            // In a split view the bar over the pane has the name.
+            .when(self.is_alone, |head| {
+                head.child(
+                    div()
+                        .id("settings-title")
+                        .role(Role::Heading)
+                        .aria_label(t("settings.title"))
+                        .flex_1()
+                        .min_w_0()
+                        .truncate()
+                        .text_size(letters(24., cx))
+                        .font_weight(FontWeight(680.))
+                        .child(t("settings.title")),
+                )
+            })
             .child(
                 div()
                     .debug_selector(|| "settings-find".into())
-                    .w(px(250.))
+                    .map(|find| if self.is_alone { find.w(px(250.)) } else { find.flex_1() })
                     .min_w(px(120.))
                     .h(px(touch::target(38.)))
                     .flex()
@@ -139,7 +143,7 @@ impl SettingsView {
             .id("settings-pages")
             .role(Role::TabList)
             .aria_label(t("settings.sections"))
-            .w(px(if is_narrow { 66. } else { 226. }))
+            .w(if is_narrow { px(66.) } else { letters(226., cx) })
             .flex_none()
             .pt(px(4.))
             .pl(px(14.))
@@ -154,7 +158,7 @@ impl SettingsView {
         let page = PAGES[self.page];
         let (title, columns) = if self.wanted.is_empty() {
             let columns = page.columns.map(|groups| {
-                let groups: Vec<_> = groups.iter().map(|group| self.group(group, cx)).collect();
+                let groups: Vec<_> = groups.iter().filter_map(|group| self.group(group, cx)).collect();
                 column(groups)
             });
             let two = if self.room == Room::Wide {
@@ -214,7 +218,8 @@ impl SettingsView {
         found
     }
 
-    fn group(&self, group: &'static Group, cx: &mut Context<Self>) -> AnyElement {
+    /// `None` when nothing of it is offered here.
+    fn group(&self, group: &'static Group, cx: &mut Context<Self>) -> Option<AnyElement> {
         let is_portable = is_portable(cx);
         let rows: Vec<_> = group
             .rows
@@ -222,10 +227,7 @@ impl SettingsView {
             .filter(|row| row.is_offered(is_portable))
             .filter_map(|row| self.setting(row, cx))
             .collect();
-        if rows.is_empty() {
-            return div().into_any_element();
-        }
-        titled(t(group.title), rows, cx)
+        (!rows.is_empty()).then(|| titled(t(group.title), rows, cx))
     }
 
     fn setting(&self, setting: &'static Setting, cx: &mut Context<Self>) -> Option<AnyElement> {
@@ -246,14 +248,19 @@ impl SettingsView {
                 let choose = move |number: usize, _: &mut Window, cx: &mut App| {
                     let _ = view.update(cx, |view, cx| view.change(picks[number].choose, cx));
                 };
-                controls::segments(label, now, values, choose, cx).into_any_element()
+                choice(label, now, values, choose, cx).into_any_element()
             }
             Control::List(picks) => controls::list(label, picks, &self.now, cx).into_any_element(),
             Control::Slider(range) => controls::slider(self, label, range, cx).into_any_element(),
             Control::Accent => controls::dots(self.now.accent, cx).into_any_element(),
             Control::Part(part) => return self.part(*part, label, cx),
         };
-        Some(row(t(label), control).into_any_element())
+        let name = div().debug_selector(|| format!("name-{}", t(label))).child(t(label));
+        let is_slider = matches!(&setting.control, Control::Slider(_));
+        // A short name leaves more room for a wide control. Beside sliders all names are equally wide.
+        let least = if is_slider { SLIDER_NAME } else { (9. * t(label).chars().count() as f32).min(NAME) };
+        let line = line(name, letters(least, cx), control);
+        Some(line.when(is_slider, |line| line.flex_nowrap()).into_any_element())
     }
 
     fn part(&self, part: Part, label: &'static str, cx: &mut Context<Self>) -> Option<AnyElement> {
@@ -262,7 +269,7 @@ impl SettingsView {
             Part::Drives => self.index_drives(cx),
             Part::IndexState => Some(self.index_state(cx)),
             Part::TextFolders => Some(self.text_folders(label, cx)),
-            Part::TextIndex => Some(self.text_index_state(label, cx)),
+            Part::TextIndex => Some(self.text_index_state(cx)),
             Part::Explore => self.explore(cx),
             Part::Extensions => Some(self.extensions(label, cx)),
             Part::Scripts => Some(self.scripts(label, cx)),
@@ -294,19 +301,28 @@ impl SettingsView {
     }
 }
 
-/// A name with its control at the right, or below it when there is no room.
+/// The least room for a name beside a switch or a button.
+const NAME: f32 = 110.;
+/// So that all sliders of a column are equally long. The longest single word fits.
+const SLIDER_NAME: f32 = 112.;
+
+/// A name with its control at the right. A long name goes to a second line beside it, and a wide control below it.
 pub fn row(name: impl IntoElement, control: impl IntoElement) -> Div {
+    line(name, px(NAME), control)
+}
+
+fn line(name: impl IntoElement, least: Pixels, control: impl IntoElement) -> Div {
     div()
         .min_h(px(46.))
         .py(px(2.))
         .flex()
         .flex_wrap()
         .items_center()
-        .justify_between()
+        .justify_end()
         .gap_x(px(16.))
         .gap_y(px(4.))
         .font_weight(FontWeight(500.))
-        .child(div().min_w_0().child(name))
+        .child(div().flex_1().min_w(least).child(name))
         .child(control)
 }
 

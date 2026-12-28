@@ -1,6 +1,6 @@
 //! Where the space went: a map of a drive, what can be cleaned up, and folders with nothing in them.
 
-use std::{collections::HashSet, path::Path};
+use std::{cell::Cell, collections::HashSet, path::Path, rc::Rc};
 
 use backend_core::{
     items::ItemPath,
@@ -11,18 +11,18 @@ use backend_engine::{
     space::Space,
 };
 use gpui::{
-    AnyElement, App, Context, InteractiveElement, IntoElement, ParentElement, Render, SharedString,
-    StatefulInteractiveElement, Styled, Task, Window, div, prelude::FluentBuilder, px,
+    AnyElement, App, Context, FontWeight, InteractiveElement, IntoElement, ParentElement, Pixels, Render, SharedString,
+    Size, StatefulInteractiveElement, Styled, Task, Window, div, prelude::FluentBuilder, px,
 };
 
 use super::{
-    page::{arrows, note, page, waiting},
+    page::{INSIDE, arrows, message, note, page, pick, to_settings, waiting, worded},
     space_lists::Line,
 };
 use crate::{
     app::{Backend, Command, Run},
     ui::{
-        controls::{choice, icon_button, pressable},
+        controls::{icon_button, pressable},
         icons::icon,
         text::{number, size, t, t_with},
         theme::colors,
@@ -41,10 +41,17 @@ pub(super) enum Show {
 const SHOWS: [(Show, &str); 3] =
     [(Show::Map, "tools.space.map"), (Show::CleanUp, "tools.space.clean"), (Show::Empty, "tools.space.empty")];
 
+/// The map or the list never gets lower. In a low pane the page scrolls.
+pub(super) const LEAST: f32 = 190.;
+
 pub struct SpaceView {
     pub(super) run: Run,
+    /// Without a split view. The pane says it when it draws the page.
+    pub(super) is_alone: bool,
     pub(super) show: Show,
     drives: Vec<Drive>,
+    /// How large the map was drawn.
+    pub(super) map_size: Rc<Cell<Size<Pixels>>>,
     /// What the map shows. `None` until there is a drive.
     pub(super) at: Option<ItemPath>,
     pub(super) map: Option<Result<Space, &'static str>>,
@@ -79,8 +86,10 @@ impl SpaceView {
         };
         Self {
             run,
+            is_alone: true,
             show: Show::Map,
             drives: Vec::new(),
+            map_size: Rc::default(),
             at: None,
             map: None,
             lines: Vec::new(),
@@ -98,7 +107,11 @@ impl SpaceView {
         if !self.at.as_ref().is_some_and(is_here) {
             let own = letter.map_or_else(|| std::env::var("SystemDrive").unwrap_or_default(), String::from);
             let is_own = |drive: &&Drive| drive.root.to_string_lossy().starts_with(&own);
-            let first = self.drives.iter().find(is_own).or(self.drives.first());
+            let first = self
+                .drives
+                .iter()
+                .find(is_own)
+                .or(self.drives.first().filter(|_| letter.is_none() || self.at.is_some()));
             self.at = first.map(|drive| drive.root.clone());
             self.look(cx);
         }
@@ -185,7 +198,7 @@ impl SpaceView {
                     .into_any_element()
             })
             .collect();
-        div().flex_none().flex().flex_wrap().items_center().gap(px(4.)).children(drives)
+        div().flex_none().flex().flex_wrap().items_center().gap(px(4.)).px(px(INSIDE)).children(drives)
     }
 
     fn way(&self, line: String, cx: &mut Context<Self>) -> Option<impl IntoElement + use<>> {
@@ -200,45 +213,57 @@ impl SpaceView {
         let open = icon_button("space-open", "folder-open", t("tools.space.open")).on_click(
             cx.listener(move |view, _, window, cx| view.send(Command::Go(Place::Folder(open.clone())), window, cx)),
         );
-        let line = SharedString::from(format!("{}, {line}", at.display()));
+        let path = SharedString::from(at.display().to_string());
         Some(
             div()
                 .flex_none()
                 .flex()
                 .items_center()
                 .gap(px(6.))
+                .pr(px(INSIDE))
                 .children(up)
-                .child(div().flex_1().min_w_0().child(note(line, cx).truncate()))
+                .child(
+                    div()
+                        .flex_1()
+                        .min_w_0()
+                        .flex()
+                        .items_center()
+                        .child(div().pl(px(INSIDE)).min_w_0().truncate().font_weight(FontWeight(600.)).child(path))
+                        .child(note(line, cx).flex_initial().min_w_0().truncate()),
+                )
                 .child(open),
         )
     }
 
+    /// Why there is nothing, with the way to the switch that helps.
+    pub(super) fn failed(&self, code: &str, cx: &App) -> AnyElement {
+        let help = (code == "index_is_off").then(|| to_settings(&self.run, cx));
+        message("storage", failure(code), help.into_iter().collect(), cx).into_any_element()
+    }
+
     fn map_page(&self, cx: &mut Context<Self>) -> AnyElement {
         let body = match &self.map {
-            None => return waiting(cx),
-            Some(Err(code)) => return note(failure(code), cx).into_any_element(),
+            None => return waiting("tools.space.adding", cx),
+            Some(Err(code)) => return self.failed(code, cx),
             Some(Ok(space)) => space,
         };
         let total = body.total;
-        let mut line = t("tools.space.total").replacen("{size}", &size(total.bytes), 1);
-        line = line.replacen("{files}", &number(total.files as usize), 1);
-        if total.is_partial {
-            line = [&line, t("tools.space.partial")].join(". ");
-        }
+        let line = t(if total.is_partial { "tools.space.partial" } else { "tools.space.total" });
+        let line = line.replacen("{size}", &size(total.bytes), 1);
+        let line = line.replacen("{files}", &number(total.files as usize), 1);
         div()
             .flex_1()
-            .min_h_0()
+            .min_h(px(LEAST))
             .flex()
             .flex_col()
             .children(self.way(line, cx))
             .child(self.map(body, cx))
-            .child(note(t("tools.space.differs"), cx))
             .into_any_element()
     }
 }
 
 /// Why there is nothing to show.
-pub(super) fn failure(code: &str) -> &'static str {
+fn failure(code: &str) -> &'static str {
     t(match code {
         "index_is_off" => "tools.space.off",
         "not_in_index" => "tools.space.not_read",
@@ -253,8 +278,8 @@ impl Render for SpaceView {
             // The page may be closed by now.
             let _ = view.update(cx, |view, cx| view.choose(show, cx));
         };
-        let shows = choice("tools.space.show", self.show, SHOWS, choose, cx).into_any_element();
-        let page = arrows(page(&Tool::Space(None), vec![shows], cx));
+        let shows = pick(self.is_alone, "tools.space.show", self.show, worded(&SHOWS), choose, &self.run, cx);
+        let page = arrows(page(&Tool::Space(None), self.is_alone, vec![shows], cx));
         match self.show {
             Show::Map => page.child(self.places(cx)).child(self.map_page(cx)),
             Show::Empty => page.child(self.places(cx)).child(self.list_page(cx)),

@@ -15,7 +15,7 @@ use gpui::{
 };
 use gpui_component::scroll::ScrollableElement;
 
-use super::page::{arrows, note, page, waiting};
+use super::page::{INSIDE, arrows, note, page, waiting};
 use crate::{
     app::{Backend, Command, Run},
     home::{opens_menu, words::health_hint},
@@ -32,6 +32,8 @@ use crate::{
 
 pub struct DrivesView {
     run: Run,
+    /// Without a split view. The pane says it when it draws the page.
+    pub(super) is_alone: bool,
     folders: Vec<ItemPath>,
     /// `None` until Windows has named them.
     drives: Option<Vec<Drive>>,
@@ -75,6 +77,7 @@ impl DrivesView {
         };
         Self {
             run,
+            is_alone: true,
             folders: engine.places.my_folders(),
             drives: None,
             mounted: Vec::new(),
@@ -133,7 +136,7 @@ impl DrivesView {
         pressable(("my-folder", at), name.clone(), cx)
             .debug_selector(|| format!("my-folder-{at}"))
             .h(px(touch::target(44.)))
-            .px(px(12.))
+            .px(px(INSIDE - 1.))
             .gap(px(10.))
             .rounded(px(10.))
             .cursor_pointer()
@@ -172,7 +175,7 @@ impl DrivesView {
                 .flex_1()
                 .min_w_0()
                 .py(px(10.))
-                .px(px(12.))
+                .px(px(INSIDE - 1.))
                 .gap(px(16.))
                 .rounded(px(12.))
                 .cursor_pointer()
@@ -183,7 +186,7 @@ impl DrivesView {
                         .flex_1()
                         .min_w_0()
                         .child(div().truncate().font_weight(FontWeight(600.)).child(name.clone()))
-                        .child(div().truncate().text_size(px(small)).text_color(colors.muted).child(facts))
+                        .child(div().text_size(px(small)).text_color(colors.muted).child(facts))
                         .children(hint.map(|hint| div().text_size(px(small)).text_color(colors.danger).child(hint)))
                         // The empty bar keeps its place, so the page does not move when the drive answers.
                         .child(div().mt(px(8.)).h(px(5.)).rounded(px(3.)).bg(quiet(cx)).overflow_hidden().children(
@@ -255,6 +258,7 @@ fn heading(key: &'static str, cx: &Context<DrivesView>) -> impl IntoElement + us
         .id(key)
         .role(Role::Heading)
         .aria_label(t(key))
+        .px(px(INSIDE))
         .pt(px(14.))
         .pb(px(6.))
         .text_size(px(sizes(cx).text + 2.))
@@ -269,16 +273,16 @@ impl Render for DrivesView {
         let mut drives: Vec<_> = self.all().enumerate().map(|(at, drive)| self.drive(at, drive, cx)).collect();
         let mounted = drives.split_off(drives.len() - self.mounted.len());
         let list = div()
-            .pr(px(10.))
             .pb(px(20.))
             .child(heading("tools.drives.folders", cx))
             .child(div().flex().flex_wrap().gap(px(4.)).children(folders))
             .child(heading("tools.drives.drives", cx))
             .children(drives)
-            .when(self.drives.is_none(), |list| list.child(waiting(cx)))
+            .when(self.drives.is_none(), |list| list.child(waiting("tools.drives.looking", cx)))
             .when(!mounted.is_empty(), |list| list.child(heading("tools.drives.mounted", cx)).children(mounted))
             .when(is_empty, |list| list.child(note(t("tools.drives.none"), cx)));
-        arrows(page(&Tool::ThisPc, Vec::new(), cx)).child(div().flex_1().min_h_0().child(list).overflow_y_scrollbar())
+        arrows(page(&Tool::ThisPc, self.is_alone, Vec::new(), cx))
+            .child(div().flex_1().min_h_0().child(list).overflow_y_scrollbar())
     }
 }
 

@@ -17,8 +17,9 @@ pub const ROW_ICON: f32 = 30.;
 pub const SMALL_ICON: f32 = 20.;
 /// How high a line with only a name is, in parts of a row.
 const NAMES_LINE: f32 = 0.75;
-/// One column of names, and the room between two.
+/// One column of names at least and at most, and the room between two.
 pub const NAMES_WIDTH: f32 = 236.;
+const NAMES_MOST: f32 = 440.;
 pub const NAMES_GAP: f32 = 8.;
 /// Inside a tile, left and right of the name.
 pub const TILE_SIDE: f32 = 10.;
@@ -80,6 +81,12 @@ impl FolderView {
     /// Columns of names go on to the right, not down.
     pub(super) fn is_sideways(&self) -> bool {
         self.view_as == ViewAs::Names
+    }
+
+    /// How wide a column of names is. A few share the whole width.
+    pub(super) fn names_width(&self) -> f32 {
+        let columns = self.drawn_lines().div_ceil(self.lines_down()).max(1);
+        ((self.width - 2. * self.left()) / columns as f32 - NAMES_GAP).clamp(NAMES_WIDTH, NAMES_MOST)
     }
 
     /// The lines in one column. All of them, unless there are more columns to the right.

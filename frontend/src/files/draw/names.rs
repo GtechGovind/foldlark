@@ -9,18 +9,18 @@ use crate::files::{
     FolderView,
     draw::items::Frame,
     git::MARK,
-    sizes::{NAMES_GAP, NAMES_WIDTH, SIDE, SMALL_ICON},
+    sizes::{NAMES_GAP, SIDE, SMALL_ICON},
 };
 
 /// Between the icon and the name.
 const ICON_GAP: f32 = 9.;
-/// What is left for the name. The frame around the item is on both sides.
-const NAME_ROOM: f32 = NAMES_WIDTH - SIDE - 4. - SMALL_ICON - ICON_GAP;
+/// Beside the name. The frame around the item is on both sides.
+const BESIDE_NAME: f32 = SIDE + 4. + SMALL_ICON + ICON_GAP;
 
 impl FolderView {
     /// The columns that can be seen, inside a space as wide as all of them.
     pub(in crate::files) fn name_columns(&mut self, window: &mut Window, cx: &mut Context<Self>) -> AnyElement {
-        let (down, step) = (self.lines_down(), NAMES_WIDTH + NAMES_GAP);
+        let (down, step) = (self.lines_down(), self.names_width() + NAMES_GAP);
         let count = self.drawn_lines().div_ceil(down);
         let first = ((self.scrolled() / step) as usize).min(count);
         let last = (((self.scrolled() + self.width) / step) as usize + 1).min(count);
@@ -31,7 +31,7 @@ impl FolderView {
                 .absolute()
                 .top_0()
                 .left(px(column as f32 * step))
-                .w(px(NAMES_WIDTH))
+                .w(px(step - NAMES_GAP))
                 .children(lines.by_ref().take(down).collect::<Vec<_>>())
         });
         let all =
@@ -60,7 +60,7 @@ impl FolderView {
         let mark = self.git_mark(position, &frame.colors);
         let signs = self.signs(position, frame, cx);
         let beside = signs.as_ref().map_or(0., |(_, width)| width + ICON_GAP);
-        let room = NAME_ROOM - beside - if mark.is_some() { MARK + ICON_GAP } else { 0. };
+        let room = self.names_width() - BESIDE_NAME - beside - if mark.is_some() { MARK + ICON_GAP } else { 0. };
         self.option(row, self.spoken_name(position, frame), frame, cx)
             .w_full()
             .h(px(self.line_height()))

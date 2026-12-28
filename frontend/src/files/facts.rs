@@ -132,8 +132,8 @@ impl FolderView {
             selected_sign: self.selected_sign,
             only_archives: self.only_archives,
             two_folders: self.two_folders,
-            is_filtered: self.rows.filtered_out > 0,
             is_loading: matches!(self.state, State::Loading { .. }),
+            is_failed: matches!(self.state, State::Failed { .. }) && !self.rows.is_last_known,
             waited: match self.state {
                 State::Loading { waited } => waited.filter(|&waited| waited > 0),
                 _ => None,
@@ -173,9 +173,9 @@ pub struct FolderFacts {
     /// Every selected item is an archive.
     pub only_archives: bool,
     pub two_folders: bool,
-    /// The active filter hides something.
-    pub is_filtered: bool,
     pub is_loading: bool,
+    /// It could not be opened, and nothing of it is shown.
+    pub is_failed: bool,
     /// Whole seconds of waiting, from the first on. `None` when the folder is here.
     pub waited: Option<u64>,
     /// Bytes of everything in the Recycle Bin. Zero in a folder.

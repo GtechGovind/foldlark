@@ -27,6 +27,11 @@ pub fn is_near(rank: u64) -> bool {
     rank >> 48 == Place::Near as u64
 }
 
+/// Whether it is in a hidden folder or among the files of Windows.
+pub fn is_aside(rank: u64) -> bool {
+    rank >> 44 & 1 == 0
+}
+
 /// Whether the files of Windows or of programs are in this folder of a drive. The name has small letters.
 pub fn is_of_system(name: &[u8]) -> bool {
     matches!(name, b"windows" | b"program files" | b"program files (x86)")

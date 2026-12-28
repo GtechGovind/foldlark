@@ -8,11 +8,11 @@ use gpui::{
     StatefulInteractiveElement, Styled, Task, div, px, relative,
 };
 
-use super::{SettingsView, controls::segments};
+use super::SettingsView;
 use crate::{
     app::{Backend, Command},
     ui::{
-        controls::{pressable, quiet},
+        controls::{choice, pressable, quiet},
         motion,
         text::{number, size, t, t_with},
         theme::{colors, letters},
@@ -97,7 +97,7 @@ impl SettingsView {
             // The page may be closed by now.
             let _ = view.update(cx, |view, cx| view.look_into(what, cx));
         };
-        let views = segments("settings.explore", self.index.explored.view, VIEWS, choose, cx);
+        let views = choice("settings.explore", self.index.explored.view, VIEWS, choose, cx);
         let list = match &self.index.explored.list {
             List::Nothing => div(),
             List::Waiting => waiting(cx),

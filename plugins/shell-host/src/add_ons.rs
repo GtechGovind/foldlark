@@ -15,7 +15,7 @@ use crate::{
 };
 
 /// What Windows adds itself and the app has too, or what only works inside File Explorer.
-const NOT_NEEDED: [GUID; 6] = [
+const NOT_NEEDED: [GUID; 7] = [
     // Open with.
     GUID::from_u128(0x09799afb_ad67_11d1_abcd_00c04fc30936),
     // Send to.
@@ -24,6 +24,8 @@ const NOT_NEEDED: [GUID; 6] = [
     GUID::from_u128(0xf3d06e7c_1e45_4a26_847e_f9fcdee59be0),
     // New.
     GUID::from_u128(0xd969a300_e7ff_11d0_a93b_00a0c90f2719),
+    // Share.
+    GUID::from_u128(0xe2bf9676_5f8f_435c_97eb_11607a5bedf7),
     // Older versions, which is a page of Properties.
     GUID::from_u128(0x596ab062_b4d2_4215_9f74_e9109b0a8153),
     // Where a library keeps its files.

@@ -15,8 +15,8 @@ pub const TILE_GAP: Pixels = px(8.);
 pub const WIDTH: Pixels = px(300.);
 /// Space that stays free between the menu and the edge of the window.
 const EDGE: Pixels = px(8.);
-/// Between a menu and the one beside it.
-const BESIDE: Pixels = px(4.);
+/// Between a menu and the one beside it, or the button above it.
+pub const BESIDE: Pixels = px(4.);
 
 /// Every row, so that a finger or a shaky hand can hit it.
 pub fn row() -> Pixels {

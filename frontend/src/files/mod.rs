@@ -431,7 +431,7 @@ impl Render for FolderView {
             .flex_col()
             .text_size(px(self.text))
             .line_height(relative(TEXT_LINE))
-            .children(self.filter.as_ref().map(|bar| self.filter_bar(bar, cx)))
+            .children(self.filter.as_ref().map(|bar| self.filter_bar(bar, window, cx)))
             .children(self.pick.as_ref().map(|bar| self.pick_bar(bar, cx)))
             .children(self.has_header().then(|| self.header(cx)))
             .child(list)

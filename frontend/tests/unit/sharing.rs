@@ -149,6 +149,24 @@ fn a_request_opens_the_panel_and_nothing_is_taken_without_a_yes(cx: &mut TestApp
 }
 
 #[gpui::test]
+fn what_comes_late_does_not_move_the_answers(cx: &mut TestAppContext) {
+    let mut test = Test::new(cx);
+    test.share(&[]);
+    test.view.update(test.cx, |view, _| view.windows_receiving = None);
+    test.hear(request(1));
+    let accept = test.cx.debug_bounds("sharing-accept").unwrap();
+    test.view.update(test.cx, |view, cx| {
+        view.windows_receiving = Some(Receiving::Off);
+        cx.notify();
+    });
+    test.hear(Nearby::Limited("no_bluetooth".into()));
+    test.hear(Nearby::Devices(vec![phone()]));
+    assert!(test.shows("sharing-limit") && test.shows("sharing-device"));
+    assert!(test.view.read_with(test.cx, |view, _| view.windows_receiving.is_some()));
+    assert_eq!(test.cx.debug_bounds("sharing-accept").unwrap(), accept);
+}
+
+#[gpui::test]
 fn closing_the_panel_says_no_and_a_lost_connection_is_told(cx: &mut TestAppContext) {
     let mut test = Test::new(cx);
     test.share(&[]);

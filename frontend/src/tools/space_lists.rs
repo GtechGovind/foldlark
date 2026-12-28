@@ -11,8 +11,8 @@ use gpui::{
 use gpui_component::Disableable;
 
 use super::{
-    page::{note, waiting},
-    space::{ListState, Show, SpaceView, failure, sum},
+    page::{INSIDE, message, note, waiting},
+    space::{LEAST, ListState, Show, SpaceView, sum},
 };
 use crate::{
     app::{Backend, Command, FileWork},
@@ -126,11 +126,17 @@ impl SpaceView {
         let is_done = matches!(self.list_state, ListState::Done { .. });
         let has_more = self.list_state == ListState::Done { has_more: true };
         if let ListState::Failed(code) = self.list_state {
-            return note(failure(code), cx).into_any_element();
+            return self.failed(code, cx);
         }
         if self.lines.is_empty() {
-            let nothing = if self.show == Show::Empty { "tools.space.none_empty" } else { "tools.space.none_left" };
-            return if is_done { note(t(nothing), cx).into_any_element() } else { waiting(cx) };
+            let (nothing, looking) = match self.show {
+                Show::Empty => ("tools.space.none_empty", "tools.space.looking_empty"),
+                _ => ("tools.space.none_left", "tools.space.looking"),
+            };
+            return match is_done {
+                true => message("check", t(nothing), Vec::new(), cx).into_any_element(),
+                false => waiting(looking, cx),
+            };
         }
         let ticked = self.lines.iter().filter(|line| self.ticked.contains(&line.path));
         let (count, bytes) = ticked.fold((0, 0), |(count, bytes), line| (count + 1, bytes + line.bytes));
@@ -163,14 +169,14 @@ impl SpaceView {
             .flex_wrap()
             .items_center()
             .gap(px(8.))
-            .pr(px(10.))
+            .pr(px(INSIDE))
             .child(note(line, cx).flex_1())
             .child(every)
             .child(delete);
         let rows = cx.processor(|view, rows: Range<usize>, _: &mut Window, cx| view.rows(rows, cx));
         div()
             .flex_1()
-            .min_h_0()
+            .min_h(px(LEAST))
             .flex()
             .flex_col()
             .child(head)
@@ -221,7 +227,7 @@ impl SpaceView {
             .flex_1()
             .min_w_0()
             .h_full()
-            .px(px(8.))
+            .px(px(INSIDE - 1.))
             .gap(px(12.))
             .rounded(px(10.))
             .cursor_pointer()
@@ -242,7 +248,7 @@ impl SpaceView {
         div()
             .w_full()
             .h(px(touch::target(letters(ROW, cx).into())))
-            .pr(px(10.))
+            .pr(px(INSIDE))
             .flex()
             .items_center()
             .gap(px(6.))

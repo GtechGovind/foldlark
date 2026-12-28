@@ -2,7 +2,7 @@
 
 use std::sync::Arc;
 
-use backend_engine::menus::Image;
+use backend_engine::media::Picture;
 use gpui::{RenderImage, Rgba};
 
 use crate::preview::to_image;
@@ -16,19 +16,20 @@ const DARK: u8 = 80;
 const LIGHT: u8 = 190;
 
 /// The icon as it is drawn. One with only dark or only light grey gets the colour of the text beside it.
-pub fn picture(mut image: Image, text: Rgba) -> Option<Arc<RenderImage>> {
-    if has_one_tone(&image.rgba) {
+pub fn picture(image: impl Into<Picture>, text: Rgba) -> Option<Arc<RenderImage>> {
+    let mut image = image.into();
+    if has_one_tone(&image.pixels) {
         let [red, green, blue] = [text.r, text.g, text.b].map(|part| (part * 255.).round() as u8);
-        for pixel in image.rgba.as_chunks_mut::<4>().0 {
-            pixel[..3].copy_from_slice(&[red, green, blue]);
+        for pixel in image.pixels.as_chunks_mut::<4>().0 {
+            pixel[..3].copy_from_slice(&[blue, green, red]);
         }
     }
-    to_image(image.into())
+    to_image(image)
 }
 
 fn has_one_tone(rgba: &[u8]) -> bool {
     let (mut darkest, mut lightest) = (u8::MAX, 0);
-    for [red, green, blue, alpha] in rgba.as_chunks::<4>().0 {
+    for [blue, green, red, alpha] in rgba.as_chunks::<4>().0 {
         if *alpha < SEEN {
             continue;
         }

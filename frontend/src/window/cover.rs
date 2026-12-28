@@ -1,6 +1,7 @@
 //! The page of `tools` that lies over the open folder of one tab.
 
 use backend_core::navigation::{Place, Side, TabId};
+use backend_engine::operations::Task;
 use gpui::{AppContext, Context, Window};
 
 use super::{MainWindow, pane::Pane};
@@ -28,13 +29,20 @@ impl MainWindow {
         if self.cover.as_ref().is_some_and(|cover| self.place_of(cover.pane) != Some(&cover.place)) {
             self.cover = None;
         }
+        self.renames.retain(|(tab, _)| self.tabs.get(*tab).is_some());
     }
 
-    /// Opens the page that renames everything that is selected.
+    /// Opens the page that renames everything that is selected, with the steps it had for the same items.
     pub(super) fn show_batch_rename(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         let Some(folder) = self.active_pane().and_then(Pane::shown_folder) else { return };
-        let items = folder.read(cx).to_rename();
-        let page = cx.new(|cx| BatchRename::new(items, self.run.clone(), window, cx));
+        let (Some((tab, _)), items) = (self.active_key(), folder.read(cx).to_rename()) else { return };
+        let kept = self.renames.iter().find(|(of, _)| *of == tab).map(|(_, page)| page.clone());
+        let page = kept.filter(|page| page.update(cx, |page, cx| page.open_again(&items, cx))).unwrap_or_else(|| {
+            let page = cx.new(|cx| BatchRename::new(items, self.run.clone(), window, cx));
+            self.renames.retain(|(of, _)| *of != tab);
+            self.renames.push((tab, page.clone()));
+            page
+        });
         self.show_cover(CoverPage::Rename(page), window, cx);
     }
 
@@ -54,8 +62,13 @@ impl MainWindow {
 
     /// A batch rename is over. Its page stays when the names clash now.
     pub(super) fn renamed_many(&mut self, ended: &Ended, window: &mut Window, cx: &mut Context<Self>) {
-        let Some(OpenCover { page: CoverPage::Rename(page), .. }) = &self.cover else { return };
-        if !page.update(cx, |page, cx| page.ended(ended.problem, cx)) {
+        let Task::RenameMany(items) = &ended.task else { return };
+        let Some(at) = self.renames.iter().position(|(_, page)| page.read(cx).is_renaming(items)) else { return };
+        if !self.renames[at].1.update(cx, |page, cx| page.ended(ended.problem, cx)) {
+            return;
+        }
+        let (_, page) = self.renames.remove(at);
+        if !self.cover.as_ref().is_some_and(|cover| matches!(&cover.page, CoverPage::Rename(open) if *open == page)) {
             return;
         }
         if self.cover().is_some() {

@@ -108,6 +108,9 @@ fn the_map_goes_into_folders_and_shows_files(cx: &mut TestAppContext) {
         cx.notify();
     };
     view.update(cx, |view, cx| {
+        // The page does not go elsewhere while the asked drive is not here yet.
+        view.show_drives(vec![drive(r"X:\")], Some('Y'), cx);
+        assert_eq!(view.at, None);
         view.show_drives(vec![drive(r"X:\"), drive(r"Y:\")], Some('Y'), cx);
         assert_eq!(view.at, Some(PathBuf::from(r"Y:\")));
         show(view, cx);
