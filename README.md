@@ -1,0 +1,148 @@
+# Foldlark
+
+<!-- picture: the logo, light and dark -->
+
+**A file manager for Windows that lets you take things back.** File work is written down before it is done,
+so undo still works after you close the app or restart the PC.
+
+Free and open source. No account, no telemetry, nothing sent. Written in Rust, drawn with
+[GPUI](https://www.gpui.rs). The first release is being prepared.
+
+[User guide](docs/user-guide.md) · [Privacy](docs/privacy.md) · [How it is built](docs/architecture.md) ·
+[Contributing](CONTRIBUTING.md) · [Changelog](CHANGELOG.md)
+
+<!-- picture: the main window with a folder open, light and dark -->
+
+<!-- numbers: after tools/bench -->
+
+## A short tour
+
+Open a folder. It lies on top as a sheet, and the folders above it stay in sight behind it, so the way back is one
+click. Press **Space** to look into a file. Press **Ctrl+K** and type a few letters to find a file on any drive, an
+app, a setting of Windows or a command. Copy something to the wrong place, and **Ctrl+Z** takes it back, also after a restart.
+
+<!-- picture: a short film of ten seconds: search, preview, copy, undo -->
+
+## What you can do
+
+**Keep your files safe**
+
+- Undo and redo for file work, with a history where each line can be taken back on its own.
+- Nothing is replaced without a question. A replaced file goes to the Recycle Bin.
+- A copy that was cut off, by a crash or a pulled drive, can go on where it stopped.
+- A copy can be checked against its original.
+
+**Find things**
+
+- Search by name on every drive, with a list of names that is made and kept on your PC.
+- Search inside files, also PDF and Office documents, and filter by kind, size, date and tag.
+- Home shows the files, folders and apps you may need next, and says why each one is there.
+- Tags, collections and notes that follow a file when it moves.
+
+**Look before you open**
+
+- Preview pictures, text, Markdown, tables, PDF, fonts, 3D models, sound and video.
+- Archives open like folders: zip, 7z, tar, rar and more.
+
+<!-- picture: the preview of a PDF, and an archive open as a folder -->
+
+**Work with many files and folders**
+
+- Tabs, up to four folders side by side in one tab, and workspaces that remember a set of tabs.
+- Rename many files with steps, and see the new names while you type.
+- Find duplicates, compare two folders, and sync them after you have seen the plan.
+- A shelf that collects files from many folders.
+
+**Reach other places**
+
+- Servers beside your own folders: SFTP, FTP, WebDAV and S3.
+- Cloud folders, network PCs and the Linux systems on your PC.
+- Send files to a phone or a PC nearby, with nothing to install there.
+
+**Make it yours**
+
+- Light and dark, accent colours, and a right-click menu that you can change.
+- A terminal below the files, the command `lark`, your own commands and scripts.
+- Add-ons from other people, which run shut in, without the network and without your other files.
+- In place of File Explorer for folders and Win+E, if you want. One switch gives them back.
+
+<!-- picture: two folders side by side, and the settings in dark -->
+
+The [user guide](docs/user-guide.md) has every screen, shortcut and setting.
+
+## Honest about the first version
+
+Sharing, touch screens, work as administrator, and drives and discs are new. They were tried on few devices so far.
+The issues with the label ["needs testing"](https://github.com/GtechGovind/foldlark/labels/needs%20testing) say
+what is still open, and the user guide lists the [known limits](docs/user-guide.md#known-limits).
+
+## Install
+
+The first release is being prepared. It will have an installer for one user, which needs no administrator rights,
+and a zip file that runs from any folder, also from a USB stick. Both are for Windows 10 (version 1809 or newer) and
+Windows 11, on PCs with an Intel or AMD processor.
+
+The files will not be signed with a certificate at first, so Windows may warn before the first start.
+[SECURITY.md](SECURITY.md) shows how to check a download. The only official place for downloads will be the
+releases page of this repository.
+
+## Build from source
+
+You need Windows 10 or 11, Git, [Rust](https://rustup.rs) and the
+[Build Tools for Visual Studio](https://visualstudio.microsoft.com/visual-cpp-build-tools/) with "Desktop
+development with C++".
+
+```text
+git clone https://github.com/GtechGovind/foldlark
+cd foldlark
+cargo run -p frontend
+```
+
+`cargo build --release -p frontend` makes `target\release\foldlark.exe`. [CONTRIBUTING.md](CONTRIBUTING.md) has the
+rest.
+
+## How it is built
+
+- **The window never waits.** The part that draws cannot touch a disk or the network. It asks, and the answer comes
+  later as events.
+- **File work is written down first.** Each step is saved before it is done, so the app knows after a crash what
+  happened.
+- **Risky work runs outside.** Archives, previews of PDF and video, code of other programs, servers and sharing
+  each run in a program of their own. One that crashes is ended, and the app goes on.
+- **Nothing runs when nothing happens.** No timer and no drawing while the app is idle.
+
+[docs/architecture.md](docs/architecture.md) explains the parts and the rules between them.
+
+## Privacy
+
+Foldlark has no account and no telemetry. It connects only for what you ask: a server you added, a device you
+share with, or a look for a new version. Settings lists every connection that its programs made. Its logs cannot hold a file name.
+[docs/privacy.md](docs/privacy.md) names every file it stores and how to remove it.
+
+## Contributing
+
+Bug reports, ideas and code are welcome, and so is trying the app on your devices. Start with
+[CONTRIBUTING.md](CONTRIBUTING.md). Please report security problems privately, as [SECURITY.md](SECURITY.md) says.
+
+## Coming soon
+
+None of this exists yet. Each line is an open issue, where you can follow it or help. There are no dates.
+
+- [Send to iPhone, iPad and Mac with nothing to install there](https://github.com/GtechGovind/foldlark/issues/29). This is still research.
+- [Browse phones and cameras inside the app](https://github.com/GtechGovind/foldlark/issues/30)
+- [More languages, also from right to left](https://github.com/GtechGovind/foldlark/issues/31)
+- [A build for Windows on ARM](https://github.com/GtechGovind/foldlark/issues/32)
+- [Install with winget and Scoop](https://github.com/GtechGovind/foldlark/issues/33)
+- [The zip version updates itself](https://github.com/GtechGovind/foldlark/issues/34)
+- [Search with the index of "Everything"](https://github.com/GtechGovind/foldlark/issues/35)
+- [Add-ons can do more: places in the sidebar, columns in every view](https://github.com/GtechGovind/foldlark/issues/36)
+- [Several terminals at once, and the mouse in the terminal](https://github.com/GtechGovind/foldlark/issues/37)
+- [More than 5,000 search results as a folder](https://github.com/GtechGovind/foldlark/issues/38)
+- [More with your fingers: move tabs, pins and columns, and select text](https://github.com/GtechGovind/foldlark/issues/39)
+- [Take ownership of a file or folder from the menu](https://github.com/GtechGovind/foldlark/issues/41)
+- [The templates of other programs under New](https://github.com/GtechGovind/foldlark/issues/42)
+
+## Licence
+
+[Apache 2.0](LICENSE). Foldlark is drawn with [GPUI](https://www.gpui.rs), the window library of the Zed editor.
+The licences of all libraries come with each release.

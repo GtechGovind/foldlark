@@ -1,6 +1,6 @@
 # plugins/index-service
 
-There is no program here, on purpose. The story asked for a Windows service with admin rights that keeps the name
+There is no program here, on purpose. The first plan was a Windows service with admin rights that keeps the name
 index complete. The index now does that itself, as the signed-in user, so no service is needed.
 
 ## What the service was for, and what does it now

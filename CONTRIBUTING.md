@@ -77,7 +77,10 @@ cargo clippy --workspace --all-targets -- -D warnings
 cargo test --workspace
 ```
 
-GitHub runs the same three checks, and `cargo deny` checks the licences of all libraries. All must pass.
+Some tests start our plugin programs, so build them once before the tests: `cargo build --workspace --bins`.
+
+GitHub runs the same checks with `--locked`, and `cargo deny` checks the licences and the sources of all libraries.
+All must pass. A pull request that changes only documents runs none of them.
 
 The tests work in temporary folders and under registry keys of their own. They do not touch your files or settings.
 Speed limits are checked only in a release build. If you changed sorting, filtering, drawing of the file list or
@@ -99,11 +102,15 @@ A maintainer reviews and merges. Commit messages say in one plain line what chan
 ## Texts and translations
 
 All text the user reads is in `assets/languages`, one file for each part of the screen, such as
-`en-settings.json`, and the same in German, such as `de-settings.json`. Write short, plain sentences without technical
-words, and say what the user can do next. A test lists every text that one of the two languages is missing.
+`en-settings.json`. Write short, plain sentences without technical words, and say what the user can do next. The
+app is in English and German. A test fails when the code uses a key that has no text, or when a language misses a
+text that English has. [assets/languages/README.md](assets/languages/README.md) says how to add a language.
 
 ## Good first tasks
 
+- Try a part that few people could try so far: sharing with your phone, a touch screen, a USB drive or a disc. The
+  issues with the label ["needs testing"](https://github.com/GtechGovind/foldlark/labels/needs%20testing) say what
+  to try. This needs no code.
 - Try the app with a screen reader, in high contrast, on Windows 10 or on a small screen, and write down what is
   wrong.
 - Run [the speed comparison](tools/bench/README.md) on your PC and share the whole report.
