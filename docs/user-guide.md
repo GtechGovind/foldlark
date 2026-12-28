@@ -1400,32 +1400,32 @@ Version 0.1.0 is the first one. The code has automatic tests, but some parts dep
 itself, and were tried on few PCs so far. Expect rough edges there, and please tell us what you find. Each line is
 an open issue with what still has to be tried:
 
-- [Sharing with real phones and PCs](https://github.com/GtechGovind/foldlark/issues/18)
-- [Work with administrator rights](https://github.com/GtechGovind/foldlark/issues/19)
-- [Touch screen, touchpad and pen](https://github.com/GtechGovind/foldlark/issues/20)
-- [Drives, discs and disc images](https://github.com/GtechGovind/foldlark/issues/21): ejecting, burning, BitLocker,
+- [Sharing with real phones and PCs](https://github.com/GtechGovind/foldlark/issues/8)
+- [Work with administrator rights](https://github.com/GtechGovind/foldlark/issues/9)
+- [Touch screen, touchpad and pen](https://github.com/GtechGovind/foldlark/issues/10)
+- [Drives, discs and disc images](https://github.com/GtechGovind/foldlark/issues/11): ejecting, burning, BitLocker,
   ISO and VHD files, and the tools of Windows for a drive
-- [Cloud folders, network places and servers](https://github.com/GtechGovind/foldlark/issues/22)
-- [Screen readers, contrast themes and German](https://github.com/GtechGovind/foldlark/issues/23)
-- [Two screens, sleep, and work together with other programs](https://github.com/GtechGovind/foldlark/issues/24)
+- [Cloud folders, network places and servers](https://github.com/GtechGovind/foldlark/issues/12)
+- [Screen readers, contrast themes and German](https://github.com/GtechGovind/foldlark/issues/13)
+- [Two screens, sleep, and work together with other programs](https://github.com/GtechGovind/foldlark/issues/14)
 
 ## Coming soon
 
 None of this exists yet. Each line is an open issue, where you can follow it or help. There are no dates.
 
-- [Send to iPhone, iPad and Mac with nothing to install there](https://github.com/GtechGovind/foldlark/issues/29). This is still research.
-- [Browse phones and cameras inside the app](https://github.com/GtechGovind/foldlark/issues/30)
-- [More languages, also from right to left](https://github.com/GtechGovind/foldlark/issues/31)
-- [A build for Windows on ARM](https://github.com/GtechGovind/foldlark/issues/32)
-- [Install with winget and Scoop](https://github.com/GtechGovind/foldlark/issues/33)
-- [The zip version updates itself](https://github.com/GtechGovind/foldlark/issues/34)
-- [Search with the index of "Everything"](https://github.com/GtechGovind/foldlark/issues/35)
-- [Add-ons can do more: places in the sidebar, columns in every view](https://github.com/GtechGovind/foldlark/issues/36)
-- [Several terminals at once, and the mouse in the terminal](https://github.com/GtechGovind/foldlark/issues/37)
-- [More than 5,000 search results as a folder](https://github.com/GtechGovind/foldlark/issues/38)
-- [More with your fingers: move tabs, pins and columns, and select text](https://github.com/GtechGovind/foldlark/issues/39)
-- [Take ownership of a file or folder from the menu](https://github.com/GtechGovind/foldlark/issues/41)
-- [The templates of other programs under New](https://github.com/GtechGovind/foldlark/issues/42)
+- [Send to iPhone, iPad and Mac with nothing to install there](https://github.com/GtechGovind/foldlark/issues/17). This is still research.
+- [Browse phones and cameras inside the app](https://github.com/GtechGovind/foldlark/issues/18)
+- [More languages, also from right to left](https://github.com/GtechGovind/foldlark/issues/19)
+- [A build for Windows on ARM](https://github.com/GtechGovind/foldlark/issues/20)
+- [Install with winget and Scoop](https://github.com/GtechGovind/foldlark/issues/21)
+- [The zip version updates itself](https://github.com/GtechGovind/foldlark/issues/22)
+- [Search with the index of "Everything"](https://github.com/GtechGovind/foldlark/issues/23)
+- [Add-ons can do more: places in the sidebar, columns in every view](https://github.com/GtechGovind/foldlark/issues/24)
+- [Several terminals at once, and the mouse in the terminal](https://github.com/GtechGovind/foldlark/issues/25)
+- [More than 5,000 search results as a folder](https://github.com/GtechGovind/foldlark/issues/26)
+- [More with your fingers: move tabs, pins and columns, and select text](https://github.com/GtechGovind/foldlark/issues/27)
+- [Take ownership of a file or folder from the menu](https://github.com/GtechGovind/foldlark/issues/28)
+- [The templates of other programs under New](https://github.com/GtechGovind/foldlark/issues/29)
 
 ## Known limits
 
@@ -1444,8 +1444,7 @@ None of this exists yet. Each line is an open issue, where you can follow it or 
 
 Known mistakes that are not corrected yet:
 
-- [F5 does nothing on some pages](https://github.com/GtechGovind/foldlark/issues/25), such as This PC and Network.
-- [A tag may be lost when a picture changes its kind](https://github.com/GtechGovind/foldlark/issues/27) with
+- [A tag may be lost when a picture changes its kind](https://github.com/GtechGovind/foldlark/issues/15) with
   "Change pictures".
-- [A second name of a file counts twice in folder sizes](https://github.com/GtechGovind/foldlark/issues/28) when it
+- [A second name of a file counts twice in folder sizes](https://github.com/GtechGovind/foldlark/issues/16) when it
   was made while the app runs, until the drive is read again.
