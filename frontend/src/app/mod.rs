@@ -86,11 +86,12 @@ pub fn run() {
         cx.on_window_closed(|cx, _| background::window_closed(cx)).detach();
         cx.on_app_quit(|cx| {
             crate::window::quit(cx);
-            let Engine { search, settings, last_session, .. } = Backend::engine(cx);
+            let Engine { search, settings, last_session, workspaces, .. } = Backend::engine(cx);
             cx.background_executor().spawn(async move {
                 // Such as where the window was. Without a disk to write to, nothing more can be done.
                 let _ = settings.change(|_| ());
                 last_session.finish();
+                workspaces.finish();
                 search.close();
                 logs::note(events::APP_STOP);
                 logs::flush(Duration::from_millis(500));

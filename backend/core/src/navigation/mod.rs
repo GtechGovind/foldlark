@@ -14,6 +14,7 @@ mod visited;
 pub use address::{AddressPart, address_parts, nearest_folder, typed_path};
 pub use history::{History, Place, Visit};
 pub use panes::{Moves, PaneError, Panes, Side};
+pub(crate) use saved::those_we_know;
 pub use saved::{ClosedTab, SavedPane, SavedSession, SavedTab, SavedWindow};
 pub use tabs::{Tab, TabId, Tabs};
 pub use tree::{Branch, BranchState, Tree};

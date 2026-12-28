@@ -30,6 +30,7 @@ fn from<'a>() -> From<'a> {
         files: &[],
         recent: &[],
         often: &[],
+        workspaces: &[],
         is_waiting: false,
     }
 }

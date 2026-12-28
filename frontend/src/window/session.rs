@@ -147,7 +147,7 @@ fn open_saved(saved: SavedWindow, start: Option<Job>, cx: &mut App) -> Task<bool
     let bounds = saved.place.and_then(|place| remember::place_of(place, cx));
     // The session was read with a check, so there is always a tab.
     let Some(tabs) = Tabs::restore(saved.tabs, saved.active) else { return Task::ready(false) };
-    opening::open_window(opening::New { tabs, start, bounds, is_restored: true }, cx)
+    opening::open_window(opening::New { tabs, start, bounds, is_restored: true, workspace: saved.workspace }, cx)
 }
 
 /// Opens the other windows of the session behind the first one. Called once that is on screen.
@@ -202,7 +202,9 @@ fn save(cx: &mut App) {
 }
 
 fn write(windows: Vec<SavedWindow>, cx: &mut App) {
-    let store = Backend::engine(cx).last_session;
+    let engine = Backend::engine(cx);
+    engine.workspaces.keep(&windows);
+    let store = engine.last_session;
     // A start that opened a folder never asked for the last time. Its tabs must not be lost.
     if let LastTime::Session(session) | LastTime::Crashed(session) = store.take() {
         set_aside(session, cx);
@@ -242,7 +244,8 @@ pub(super) fn window_closed(this: &MainWindow, cx: &mut App) {
         write(windows.clone(), cx);
         cx.default_global::<Kept>().own = windows;
     } else {
-        add_closed(vec![window], kept);
+        add_closed(vec![window.clone()], kept);
+        Backend::engine(cx).workspaces.keep(&[window]);
         changed(cx);
     }
 }
@@ -254,6 +257,11 @@ fn add_closed(windows: Vec<SavedWindow>, kept: &mut SavedSession) {
     for ClosedTab { tab, at } in closed.closed {
         kept.add_closed(tab, at);
     }
+}
+
+/// The tabs of a window that shows something else now.
+pub(super) fn add_closed_tabs(window: SavedWindow, cx: &mut App) {
+    add_closed(vec![window], &mut cx.default_global::<Kept>().session);
 }
 
 /// A window opens for something else than the last time, such as a folder that another program asks for.
@@ -268,11 +276,11 @@ pub(super) fn opens_anew(cx: &mut App) {
 
 impl MainWindow {
     /// Everything in this window that can be brought back.
-    fn saved(&self, cx: &App) -> SavedWindow {
+    pub(super) fn saved(&self, cx: &App) -> SavedWindow {
         let front = self.tabs.active().map(Tab::id);
         let active = self.tabs.all().iter().position(|tab| Some(tab.id()) == front).unwrap_or_default();
         let tabs = self.tabs.all().iter().map(|tab| self.saved_tab(tab, cx)).collect();
-        SavedWindow { place: self.place, tabs, active }
+        SavedWindow { place: self.place, tabs, active, workspace: self.workspace.clone() }
     }
 
     /// With the scroll and selection as they are on screen now.

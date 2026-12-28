@@ -37,6 +37,8 @@ pub enum Command {
     OpenSettingsPage(&'static str),
     /// Change files. The transfers screen asks what must be asked, then does it.
     Work(FileWork),
+    /// Show the workspace with this name.
+    OpenWorkspace(String),
     Pin(ItemPath),
     Unpin(ItemPath),
     /// The right-click menu for what is selected in the active pane.

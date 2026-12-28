@@ -75,6 +75,7 @@ pub fn blocked(needs: Needs) -> &'static str {
         Needs::Pin(_) => "window.blocked.no_such_pin",
         Needs::ClosedTab => "window.blocked.no_closed_tab",
         Needs::LastSession => "window.blocked.nothing_to_bring_back",
+        Needs::Workspace => "window.blocked.no_workspace",
     }
 }
 

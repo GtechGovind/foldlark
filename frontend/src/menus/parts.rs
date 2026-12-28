@@ -103,6 +103,17 @@ pub fn tab_menu(is_pinned: bool, now: &Situation, run: Heard<ActionId>) -> Menu 
     ])
 }
 
+/// For the name of the workspace in the title bar.
+pub fn workspace_menu(now: &Situation) -> Menu {
+    Menu::new(vec![
+        vec![Row::action(ActionId::ShowCommands, "search", "menus.workspace.switch", now)],
+        vec![
+            Row::action(ActionId::RenameWorkspace, "edit", "menus.workspace.rename", now),
+            Row::action(ActionId::RemoveWorkspace, "close", "menus.workspace.remove", now),
+        ],
+    ])
+}
+
 pub fn drive_menu(root: &ItemPath) -> Menu {
     Menu::new(vec![going(root), terminals(root, None), vec![properties(root)]])
 }

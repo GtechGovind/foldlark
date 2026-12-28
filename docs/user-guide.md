@@ -373,6 +373,18 @@ Home or Downloads instead. "Bring back the tabs of last time" in the search box 
 If the app closes unexpectedly while it brings tabs back, the next start opens Home and offers them with a button.
 Ctrl+Shift+T opens up to 25 closed tabs again, the newest first.
 
+## Workspaces
+
+A workspace is a set of tabs with a name, such as "Taxes" or "Photos". Open what belongs together, press Ctrl+K and
+choose "Save these tabs as a workspace". The name then stands beside the tabs.
+
+Ctrl+K lists all workspaces. Choosing one shows its tabs in this window, with both sides of split tabs and the
+folders you were in. The workspace you leave remembers how you left it. If you leave tabs that belong to no
+workspace, Ctrl+Shift+T brings them back.
+
+Click the name beside the tabs to rename or remove the workspace. Removing it keeps the tabs open, and no file is
+touched. A workspace is open in one window at a time.
+
 ## Recycle Bin
 
 The Recycle Bin in the sidebar lists your deleted items, with the folder each one came from.

@@ -1,6 +1,8 @@
 //! What several areas need: the app's data folder and its one database.
 
 use std::{
+    fs::{self, File},
+    io::{self, Write},
     path::{Path, PathBuf},
     sync::{Arc, Mutex, MutexGuard, PoisonError},
 };
@@ -43,4 +45,16 @@ impl Shared {
     fn lock(&self) -> MutexGuard<'_, Opened> {
         self.store.lock().unwrap_or_else(PoisonError::into_inner)
     }
+}
+
+/// Writes a file of the app so that a power cut leaves either the old or the new one.
+pub fn replace_file(folder: &Path, name: &str, text: &[u8]) -> io::Result<()> {
+    fs::create_dir_all(folder)?;
+    let new = folder.join(format!("{name}.new"));
+    let mut made = File::create(&new)?;
+    made.write_all(text)?;
+    // Without this, a power cut could leave the new name with empty content.
+    made.sync_all()?;
+    drop(made);
+    fs::rename(&new, folder.join(name))
 }

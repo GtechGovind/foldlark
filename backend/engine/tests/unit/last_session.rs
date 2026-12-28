@@ -29,7 +29,7 @@ impl Drop for Folder {
 
 fn session(folder: &str) -> SavedSession {
     let tab = Tabs::new(Place::Folder(folder.into())).active().unwrap().save();
-    let window = SavedWindow { place: None, tabs: vec![tab], active: 0 };
+    let window = SavedWindow { place: None, tabs: vec![tab], active: 0, workspace: None };
     SavedSession { windows: vec![window], closed: Vec::new() }
 }
 

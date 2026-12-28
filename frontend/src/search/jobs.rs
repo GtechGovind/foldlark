@@ -79,6 +79,22 @@ impl Palette {
         }));
     }
 
+    /// Reads the names of the workspaces again, because a window may have made one.
+    pub fn load_workspaces(&mut self, cx: &mut Context<Self>) {
+        // Without an answer the group is left out.
+        let Ok(job) = Backend::engine(cx).workspaces.names() else { return };
+        self.workspaces_job = Some(cx.spawn(async move |this, cx| {
+            let Some(names) = job.next().await else { return };
+            let _ = this.update(cx, |this, cx| {
+                match names {
+                    Ok(names) => this.workspaces = names.into_iter().map(Into::into).collect(),
+                    Err(_) => this.message = Some("search.error.workspaces"),
+                }
+                this.list(cx);
+            });
+        }));
+    }
+
     /// Shows what is inside the selected file, a moment after the user stopped at it.
     pub fn look_inside(&mut self, cx: &mut Context<Self>) {
         let file = match self.selected() {

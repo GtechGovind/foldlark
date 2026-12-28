@@ -24,7 +24,7 @@ fn tabs() -> Tabs {
 
 fn window(tabs: &Tabs, active: usize) -> SavedWindow {
     let place = Some(WindowPlace { left: -5, top: 9, width: 800, height: 600, maximized: true });
-    SavedWindow { place, tabs: tabs.all().iter().map(|tab| tab.save()).collect(), active }
+    SavedWindow { place, tabs: tabs.all().iter().map(|tab| tab.save()).collect(), active, workspace: None }
 }
 
 #[test]

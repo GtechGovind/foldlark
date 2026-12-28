@@ -53,6 +53,7 @@ impl MainWindow {
             }
             Command::OpenSettingsPage(address) => cx.open_url(address),
             Command::Work(work) => self.work(work, window, cx),
+            Command::OpenWorkspace(name) => self.open_workspace(name, window, cx),
             Command::Pin(item) => self.pin(&item, window, cx),
             Command::Unpin(item) => self.unpin(&item, window, cx),
             Command::ShowMenu(position) => self.show_menu(position, window, cx),
@@ -75,6 +76,7 @@ impl MainWindow {
         }
         let job = Job::start(events::ACTION_RUN);
         if self.window_action(id, window, cx)
+            || self.workspace_action(id, window, cx)
             || self.file_action(id, window, cx)
             || self.folder_action(id, window, cx)
             || self.active_pane().is_none_or(|pane| pane.shown_folder().is_none())
@@ -292,6 +294,7 @@ impl MainWindow {
             can_reopen,
             can_bring_back,
             pins: self.sidebar.pins.len(),
+            in_workspace: self.workspace.is_some(),
         }
     }
 

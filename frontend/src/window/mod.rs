@@ -34,6 +34,7 @@ mod tests_session;
 mod tests_start;
 mod travel;
 mod words;
+mod workspaces;
 
 use std::{
     collections::{HashMap, HashSet},
@@ -81,6 +82,8 @@ pub struct MainWindow {
     run: Run,
     focus: FocusHandle,
     tabs: Tabs,
+    /// The name of the workspace that these tabs belong to.
+    workspace: Option<String>,
     /// What each visited pane shows. Kept while its tab is open, so switching tabs costs nothing.
     panes: HashMap<(TabId, Side), Pane>,
     /// Tabs that were brought back and not shown yet, so their folders may be gone.
@@ -112,7 +115,7 @@ pub struct MainWindow {
 
 impl MainWindow {
     fn new(opened: opening::New, window: &mut Window, cx: &mut Context<Self>) -> Self {
-        let opening::New { tabs, start, is_restored, .. } = opened;
+        let opening::New { tabs, start, is_restored, workspace, .. } = opened;
         let this = cx.weak_entity();
         let run: Run = Rc::new(move |command, window, cx| {
             let this = this.clone();
@@ -130,6 +133,7 @@ impl MainWindow {
             unchecked: if is_restored { tabs.all().iter().map(Tab::id).collect() } else { HashSet::new() },
             place: remember::now(window),
             tabs,
+            workspace,
             panes: HashMap::new(),
             dragged: None,
             going: None,

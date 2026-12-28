@@ -117,6 +117,7 @@ pub struct Palette {
     /// Words that led to something, the last ones first. Gone when the window closes.
     recent: Vec<SharedString>,
     often: Vec<Choice>,
+    workspaces: Vec<SharedString>,
     /// The file beside the list, and what is inside it once the user stays there.
     inside: Option<Inside>,
     cover: Option<Entity<Cover>>,
@@ -127,6 +128,7 @@ pub struct Palette {
     icons_job: Option<Task<()>>,
     open_job: Option<Task<()>>,
     often_job: Option<Task<()>>,
+    workspaces_job: Option<Task<()>>,
     cover_job: Option<Task<()>>,
 }
 
@@ -171,6 +173,7 @@ impl Palette {
             icons: HashMap::new(),
             recent: Vec::new(),
             often: Vec::new(),
+            workspaces: Vec::new(),
             inside: None,
             cover: None,
             search_job: None,
@@ -178,6 +181,7 @@ impl Palette {
             icons_job: None,
             open_job: None,
             often_job: None,
+            workspaces_job: None,
             cover_job: None,
         }
     }
@@ -200,6 +204,7 @@ impl Palette {
         self.search(window, cx);
         self.load_apps(cx);
         self.load_often(cx);
+        self.load_workspaces(cx);
     }
 
     pub fn is_open(&self) -> bool {
@@ -212,6 +217,7 @@ impl Palette {
         (self.search_job, self.apps_job, self.icons_job, self.open_job) = (None, None, None, None);
         // An icon that was asked for but has not come must be asked for again.
         self.icons.retain(|_, icon| icon.is_some());
+        self.workspaces_job = None;
         (self.often_job, self.cover_job, self.cover, self.inside) = (None, None, None, None);
         (self.rows, self.files, self.message) = (Vec::new(), Vec::new(), None);
         match self.before.take() {
@@ -259,6 +265,7 @@ impl Palette {
             files: &self.files,
             recent: &self.recent,
             often: &self.often,
+            workspaces: &self.workspaces,
             is_waiting: self.is_slow && self.is_searching(),
         });
         let height = |row: &Row| size(px(0.), if matches!(row, Row::Title(..)) { row::TITLE } else { row::ROW });
@@ -356,6 +363,7 @@ impl Palette {
             Choice::App(app) => self.finish(Command::StartApp(app.launch_id), window, cx),
             Choice::Page(page) => self.finish(Command::OpenSettingsPage(page.address), window, cx),
             Choice::File(found) => self.open_file(found.path, reveal, window, cx),
+            Choice::Workspace(name) => self.finish(Command::OpenWorkspace(name.into()), window, cx),
             Choice::Words(words) => {
                 self.input.update(cx, |input, cx| input.set_value(words.clone(), window, cx));
                 self.text = words;

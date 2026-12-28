@@ -24,7 +24,7 @@ impl Global for OpenWindows {}
 /// Opens a window at `place`. `start` is the start-up job, ended by the first frame.
 pub fn open(place: Place, start: Job, cx: &mut App) -> Task<bool> {
     let bounds = remember::place(None, cx);
-    open_window(New { tabs: Tabs::new(place), start: Some(start), bounds, is_restored: false }, cx)
+    open_window(New { tabs: Tabs::new(place), start: Some(start), bounds, is_restored: false, workspace: None }, cx)
 }
 
 /// What a new window without a folder shows.
@@ -44,12 +44,14 @@ pub(super) struct New {
     pub bounds: Option<(WindowBounds, Option<DisplayId>)>,
     /// Its folders were open the last time, so they may be gone.
     pub is_restored: bool,
+    /// The workspace that the tabs belong to.
+    pub workspace: Option<String>,
 }
 
 /// Opens a window around `tabs`, with its corner at `at` on the screen.
 pub(super) fn open_tabs(tabs: Tabs, at: Option<Point<Pixels>>, cx: &mut App) {
     let bounds = remember::place(at, cx);
-    open_window(New { tabs, start: None, bounds, is_restored: false }, cx).detach();
+    open_window(New { tabs, start: None, bounds, is_restored: false, workspace: None }, cx).detach();
 }
 
 /// Opens a window. The task ends when it is there, with false when Windows did not give one.

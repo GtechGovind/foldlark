@@ -1,6 +1,6 @@
 //! The sidebar: Home, Recycle Bin, and sections with pins, drives and network places.
 
-mod groups;
+pub(in crate::window) mod groups;
 pub(in crate::window) mod rail;
 pub(in crate::window) mod rows;
 pub(in crate::window) mod sections;

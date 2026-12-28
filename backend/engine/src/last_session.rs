@@ -5,9 +5,8 @@
 //! it is offered and not brought back by itself.
 
 use std::{
-    fs::{self, File},
-    io::{self, Write},
-    path::{Path, PathBuf},
+    fs, io,
+    path::Path,
     sync::{Arc, Condvar, Mutex, MutexGuard, PoisonError},
     thread,
     time::Duration,
@@ -18,7 +17,7 @@ use backend_core::{
     navigation::SavedSession,
 };
 
-use crate::Shared;
+use crate::{Shared, shared::replace_file};
 
 const FILE: &str = "session.json";
 /// The name of the file while its session is brought back.
@@ -159,14 +158,7 @@ fn read_file(file: &Path) -> io::Result<LastTime> {
 
 fn write(folder: &Path, session: &SavedSession) -> io::Result<()> {
     let text = session.write().ok_or(io::ErrorKind::InvalidData)?;
-    fs::create_dir_all(folder)?;
-    let (file, new): (PathBuf, PathBuf) = (folder.join(FILE), folder.join(format!("{FILE}.new")));
-    let mut made = File::create(&new)?;
-    made.write_all(&text)?;
-    // Without this, a power cut could leave the new name with empty content.
-    made.sync_all()?;
-    drop(made);
-    fs::rename(&new, &file)?;
+    replace_file(folder, FILE, &text)?;
     // It came back well. When this fails, the newer file is read first anyway.
     let _ = fs::remove_file(folder.join(IN_USE));
     Ok(())

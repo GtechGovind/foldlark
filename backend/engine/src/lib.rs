@@ -19,6 +19,7 @@ mod session;
 pub mod settings;
 mod shared;
 pub mod shell;
+pub mod workspaces;
 
 use std::path::Path;
 
@@ -40,6 +41,7 @@ pub struct Engine {
     pub search: search::Search,
     pub settings: settings::SettingsStore,
     pub shell: shell::Shell,
+    pub workspaces: workspaces::Workspaces,
 }
 
 impl Engine {
@@ -58,6 +60,7 @@ impl Engine {
             search: search::Search::new(&shared),
             settings: settings::SettingsStore::new(&shared),
             shell: shell::Shell,
+            workspaces: workspaces::Workspaces::new(&shared),
         }
     }
 }

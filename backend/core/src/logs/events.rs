@@ -53,6 +53,8 @@ pub const THEME_CHANGE: &str = "theme.change";
 pub const THUMBS_LOAD: &str = "thumbs.load";
 pub const TREE_EXPAND: &str = "tree.expand";
 pub const UNDO_RUN: &str = "undo.run";
+pub const WORKSPACE_OPEN: &str = "workspace.open";
+pub const WORKSPACE_SAVE: &str = "workspace.save";
 
 // Single moments.
 pub const OPERATION_CONFLICT_ANSWERED: &str = "operation.conflict.answered";

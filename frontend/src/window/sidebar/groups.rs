@@ -32,7 +32,7 @@ type Finish = Rc<dyn Fn(&mut Window, &mut App)>;
 const MOST_LETTERS: usize = 40;
 
 /// Hears the name that was typed.
-type Named = Rc<dyn Fn(String, &mut Window, &mut App)>;
+pub(in crate::window) type Named = Rc<dyn Fn(String, &mut Window, &mut App)>;
 
 impl MainWindow {
     /// All pins, with a title in front of each group.
@@ -70,7 +70,7 @@ impl MainWindow {
                 match wants {
                     Grouping::Name => {
                         let old = group.clone();
-                        ask_name(old, window, cx, rename(this, group));
+                        ask_name(&GROUP, old, window, cx, rename(this, group));
                     }
                     _ => rename(this, group)(String::new(), window, cx),
                 }
@@ -118,15 +118,24 @@ pub(super) fn regroup(this: WeakEntity<MainWindow>, item: ItemPath) -> menus::He
             let _ = this.update(cx, |this, cx| this.group_pin(&item, Some(name), window, cx));
         });
         match wants {
-            Grouping::Name => ask_name(String::new(), window, cx, put),
+            Grouping::Name => ask_name(&GROUP, String::new(), window, cx, put),
             Grouping::In(group) => put(group, window, cx),
             Grouping::Out => put(String::new(), window, cx),
         }
     })
 }
 
-/// Asks for the name of a group. Nothing happens without one.
-fn ask_name(old: String, window: &mut Window, cx: &mut App, named: Named) {
+/// How the dialog for a name looks. The texts are keys from `assets/languages`.
+pub(in crate::window) struct Asked {
+    pub icon: &'static str,
+    pub title: &'static str,
+    pub button: &'static str,
+}
+
+const GROUP: Asked = Asked { icon: "pin", title: "window.group.name", button: "window.group.save" };
+
+/// Asks for a name. Nothing happens without one.
+pub(in crate::window) fn ask_name(asked: &'static Asked, old: String, window: &mut Window, cx: &mut App, named: Named) {
     let input = cx.new(|cx| InputState::new(window, cx).default_value(old));
     let finish: Finish = {
         let input = input.clone();
@@ -140,14 +149,13 @@ fn ask_name(old: String, window: &mut Window, cx: &mut App, named: Named) {
     };
     let shown = input.clone();
     window.open_dialog(cx, move |dialog, _, cx| {
-        let title = t("window.group.name");
-        let head = question("pin", colors(cx).accent_text, title.into(), String::new(), cx);
+        let title = t(asked.title);
+        let head = question(asked.icon, colors(cx).accent_text, title.into(), String::new(), cx);
         let field = div().child(Input::new(&shown).aria_label(title));
         let no =
             text_button("group-no", t("transfers.cancel"), false, cx).on_click(|_, window, cx| window.close_dialog(cx));
         let (entered, finish) = (finish.clone(), finish.clone());
-        let yes = text_button("group-yes", t("window.group.save"), true, cx)
-            .on_click(move |_, window, cx| finish(window, cx));
+        let yes = text_button("group-yes", t(asked.button), true, cx).on_click(move |_, window, cx| finish(window, cx));
         sheet(dialog, WIDTH, 24., title, body(head, Some(field), [no, yes]), cx).centered().on_ok(
             move |_, window, cx| {
                 entered(window, cx);

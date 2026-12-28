@@ -26,6 +26,8 @@ pub enum Needs {
     ClosedTab,
     /// Windows of the last time that did not come back by themselves.
     LastSession,
+    /// The window shows a workspace.
+    Workspace,
 }
 
 /// What is true in the active pane right now.
@@ -46,6 +48,7 @@ pub struct Situation {
     pub can_reopen: bool,
     pub pins: usize,
     pub can_bring_back: bool,
+    pub in_workspace: bool,
 }
 
 impl Needs {
@@ -67,6 +70,7 @@ impl Needs {
             Self::Pin(number) => now.pins >= number,
             Self::ClosedTab => now.can_reopen,
             Self::LastSession => now.can_bring_back,
+            Self::Workspace => now.in_workspace,
         }
     }
 
@@ -88,6 +92,7 @@ impl Needs {
             Self::Pin(_) => "no_such_pin",
             Self::ClosedTab => "no_closed_tab",
             Self::LastSession => "nothing_to_bring_back",
+            Self::Workspace => "no_workspace",
         }
     }
 }

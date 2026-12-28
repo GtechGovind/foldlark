@@ -47,6 +47,8 @@ pub struct SavedWindow {
     #[serde(deserialize_with = "those_we_know")]
     pub tabs: Vec<SavedTab>,
     pub active: usize,
+    /// The name of the workspace that these tabs belong to.
+    pub workspace: Option<String>,
 }
 
 /// One tab with the history of each of its panes.
@@ -124,7 +126,7 @@ impl SavedSession {
 }
 
 impl SavedTab {
-    fn has_places(&self) -> bool {
+    pub(crate) fn has_places(&self) -> bool {
         self.panes.iter().any(|pane| !pane.visits.is_empty())
     }
 }
@@ -150,7 +152,9 @@ impl SavedPane {
 }
 
 /// Reads a list and leaves out the entries that this version does not know, such as a new kind of place.
-fn those_we_know<'de, D: Deserializer<'de>, T: serde::de::DeserializeOwned>(from: D) -> Result<Vec<T>, D::Error> {
+pub(crate) fn those_we_know<'de, D: Deserializer<'de>, T: serde::de::DeserializeOwned>(
+    from: D,
+) -> Result<Vec<T>, D::Error> {
     let entries = Vec::<Value>::deserialize(from)?;
     Ok(entries.into_iter().filter_map(|entry| serde_json::from_value(entry).ok()).collect())
 }

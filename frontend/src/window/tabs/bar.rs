@@ -108,6 +108,7 @@ impl MainWindow {
                     .children(tabs),
             )
             .child(div().ml(px(4.)).flex_none().child(new_tab))
+            .children(self.workspace_name(cx).filter(|_| !is_small))
             .child(drag_area().min_w(px(24.)))
             .child(if is_small {
                 button("search", "window.find", ActionId::ShowCommands, cx).into_any_element()
