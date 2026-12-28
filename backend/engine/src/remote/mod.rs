@@ -8,7 +8,7 @@ pub(crate) mod places;
 #[path = "../../tests/unit/remote/small_server.rs"]
 pub(crate) mod small_server;
 
-use std::{io, sync::Arc};
+use std::{io, ops::Deref, sync::Arc};
 
 use backend_core::{
     items::ItemPath,
@@ -46,10 +46,20 @@ use crate::{Events, Running, Shared, settings::SettingsStore};
 
 /// Asks the plugin `remote`.
 #[derive(Clone)]
-pub struct Remote {
-    plugin: Arc<Plugin>,
+pub struct Remote(Arc<Parts>);
+
+pub struct Parts {
+    plugin: Plugin,
     settings: SettingsStore,
-    copies: Arc<Copies>,
+    copies: Copies,
+}
+
+impl Deref for Remote {
+    type Target = Parts;
+
+    fn deref(&self) -> &Parts {
+        &self.0
+    }
 }
 
 /// How signing in went. Always one.
@@ -84,8 +94,8 @@ impl Remote {
     }
 
     pub(crate) fn with_plugin(shared: &Shared, settings: &SettingsStore, plugin: Plugin) -> Self {
-        let copies = Arc::new(Copies::new(shared.data.join("opened")));
-        let remote = Self { plugin: Arc::new(plugin), settings: settings.clone(), copies };
+        let copies = Copies::new(shared.data.join("opened"));
+        let remote = Self(Arc::new(Parts { plugin, settings: settings.clone(), copies }));
         places::register(&remote);
         remote
     }

@@ -5,7 +5,7 @@
 
 use std::{
     path::Path,
-    sync::{Mutex, PoisonError},
+    sync::{Arc, Mutex, PoisonError, Weak},
     time::Duration,
 };
 
@@ -24,18 +24,21 @@ use plugin_api::{
     remote::{Answer, Entry, Part, Question, codes},
 };
 
-use super::Remote;
+use super::{Parts, Remote};
 
 /// The plugin says every second that it works. This long means that it hangs.
 const SILENCE: Duration = Duration::from_secs(30);
 /// The settings know no server of this name.
 const UNKNOWN: OperationError = OperationError::Remote("unknown_server");
 
-/// One in the app. Tests have more, each with servers of other names.
-static ALL: Mutex<Vec<Remote>> = Mutex::new(Vec::new());
+/// One in the app. Tests have more, each with servers of other names. It keeps none of them alive, because they hold
+/// the database.
+static ALL: Mutex<Vec<Weak<Parts>>> = Mutex::new(Vec::new());
 
 pub fn register(remote: &Remote) {
-    ALL.lock().unwrap_or_else(PoisonError::into_inner).push(remote.clone());
+    let mut all = ALL.lock().unwrap_or_else(PoisonError::into_inner);
+    all.retain(|other| other.strong_count() > 0);
+    all.push(Arc::downgrade(&remote.0));
 }
 
 /// Who can answer for a path, which server it is on, and where on it.
@@ -48,9 +51,10 @@ pub struct Spot {
 pub fn spot(path: &Path) -> Result<Spot, OperationError> {
     let (name, inside) = split_remote(path).ok_or(OperationError::BadName)?;
     let all = ALL.lock().unwrap_or_else(PoisonError::into_inner);
-    let found = all.iter().find_map(|remote| Some((remote, remote.server(&name)?)));
+    let mut all = all.iter().filter_map(Weak::upgrade).map(Remote);
+    let found = all.find_map(|remote| remote.server(&name).map(|server| (remote, server)));
     let (remote, server) = found.ok_or(UNKNOWN)?;
-    Ok(Spot { remote: remote.clone(), server, inside })
+    Ok(Spot { remote, server, inside })
 }
 
 pub fn ask(
