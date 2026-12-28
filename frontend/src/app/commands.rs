@@ -3,6 +3,7 @@
 use std::rc::Rc;
 
 use backend_core::{actions::ActionId, items::ItemPath, navigation::Place};
+use backend_engine::operations::Import;
 use gpui::{App, Pixels, Point, Window};
 
 /// Asks the window to run a command. Every screen gets one when it is made.
@@ -51,6 +52,8 @@ pub enum Command {
 
 #[derive(Clone, Debug)]
 pub enum FileWork {
+    /// From a camera or a phone.
+    Import(Import),
     Copy {
         items: Vec<ItemPath>,
         to: ItemPath,

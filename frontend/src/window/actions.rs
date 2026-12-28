@@ -116,6 +116,8 @@ impl MainWindow {
             GoUp => self.go_to(Step::Up, window, cx),
             GoHome => self.go_to(Step::To(opening::home(cx)), window, cx),
             OpenRecycleBin => self.go_to(Step::To(Place::RecycleBin), window, cx),
+            OpenPhotos => self.go_to(Step::To(Place::Photos), window, cx),
+            ImportPhotos => self.go_to(Step::To(Place::Import), window, cx),
             EditAddress => self.edit_address(window, cx),
             ShowUndoHistory => self.transfers.update(cx, |transfers, cx| transfers.show_history(window, cx)),
             _ => return false,
@@ -273,6 +275,7 @@ impl MainWindow {
         Situation {
             selected: pane.facts(cx).selected,
             in_folder: matches!(place, Place::Folder(_)),
+            in_list: *place == Place::Photos,
             in_recycle_bin: *place == Place::RecycleBin,
             can_paste: ask_clipboard && Backend::engine(cx).shell.can_paste(),
             can_go_back: history.can_go_back(),

@@ -20,6 +20,7 @@ pub const PAGE: Page = Page {
                 title: "settings.main_app",
                 rows: &[
                     Setting { label: "settings.takeover", control: Part(Part::Takeover) },
+                    Setting { label: "settings.autoplay", control: Part(Part::AutoPlay) },
                     Setting { label: "settings.import", control: Part(Part::FromExplorer) },
                 ],
             },

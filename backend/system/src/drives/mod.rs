@@ -2,9 +2,11 @@
 //!
 //! Each drive is asked on its own thread, so a sleeping or dead one never makes the others wait.
 
+mod phone;
 mod watch;
 
-pub use watch::watch_drives;
+pub use phone::{OpenPhone, Phone, PhoneItem, has_camera_folder, list_phones};
+pub use watch::{watch_devices, watch_drives};
 
 use crate::folders::{FolderError, long_path};
 use backend_core::logs::{Job, events};

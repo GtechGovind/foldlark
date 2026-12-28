@@ -98,6 +98,8 @@ fn every_control_changes_the_field_it_names_and_no_other() {
         "home_continue",
         "home_apps",
         "home_recent",
+        "photo_folders",
+        "import_folder",
     ];
     fields.extend(["index_skips", "window"].into_iter().chain(drawn).map(String::from));
     let mut every: Vec<_> = serde_json::to_value(&start).unwrap().as_object().unwrap().keys().cloned().collect();

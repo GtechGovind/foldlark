@@ -35,15 +35,18 @@ pub enum OperationKind {
     New,
     Delete,
     Restore,
+    /// Photos and files from a camera or a phone.
+    Import,
 }
 
-const KINDS: [(OperationKind, &str); 6] = [
+const KINDS: [(OperationKind, &str); 7] = [
     (OperationKind::Copy, "copy"),
     (OperationKind::Move, "move"),
     (OperationKind::Rename, "rename"),
     (OperationKind::New, "new"),
     (OperationKind::Delete, "delete"),
     (OperationKind::Restore, "restore"),
+    (OperationKind::Import, "import"),
 ];
 
 /// Whether steps take an operation back or do it again.

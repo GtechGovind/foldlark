@@ -66,6 +66,8 @@ when the database was damaged and replaced.
   you turned them off in Windows, they are empty for Foldlark too.
 - **The taskbar.** Windows keeps the list of the app's taskbar icon in its own file: your pinned folders and the last
   ten folders you opened. Turning off "Recent files" on Home leaves the recent folders out.
+- **Dates of photos** (`photo_dates`). The path, size and date of the photos in the folders that Photos shows, so that
+  each one is read only once. Photos that are gone are removed from it.
 - **Pins** (`home_pins`) and **"never suggest" rules** (`home_never`): the paths, file types and apps you chose.
 
 ### The list of file names
@@ -114,6 +116,7 @@ writes to the system-wide registry.
 | Opening folders | Turning on "Open folders with this app" | `Software\Classes\Directory\shell`, `Software\Classes\Drive\shell`, and the Win+E entry under `Software\Classes\CLSID` |
 | The values that were there before | The same | `Software\Foldlark\Before` |
 | Start with Windows | Turning it on | One value, `Foldlark`, under `Software\Microsoft\Windows\CurrentVersion\Run` |
+| The choice in AutoPlay | Turning on "Offer import when a camera is plugged in" | `FoldlarkImport` under `Software\Microsoft\Windows\CurrentVersion\Explorer\AutoplayHandlers` |
 | The name of the app for Windows | Running the app | `Software\Classes\AppUserModelId\Foldlark`. The uninstaller removes it. |
 
 Turning a setting off removes what it wrote and puts back what was there before

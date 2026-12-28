@@ -17,6 +17,7 @@ mod look;
 mod never;
 mod options;
 mod own_theme;
+mod photos;
 mod preview;
 mod sample;
 mod search;
@@ -42,6 +43,7 @@ use self::{
     index::IndexPage,
     never::NeverList,
     options::{Control, Page, Range},
+    photos::AutoPlay,
     shortcuts::NewKeys,
     takeover::MainApp,
 };
@@ -81,6 +83,7 @@ pub struct SettingsView {
     index: IndexPage,
     never: NeverList,
     main_app: MainApp,
+    autoplay: AutoPlay,
     from_explorer: FromExplorer,
     diagnosis: Diagnosis,
     editors: Editors,
@@ -126,6 +129,7 @@ impl SettingsView {
             index: IndexPage::default(),
             never: NeverList::default(),
             main_app: MainApp::default(),
+            autoplay: AutoPlay::default(),
             from_explorer: FromExplorer::default(),
             diagnosis: Diagnosis::default(),
             editors: Editors::default(),
@@ -158,7 +162,10 @@ impl SettingsView {
             "settings.files" => self.find_editors(cx),
             "settings.home" => self.read_never(cx),
             "settings.search" => self.open_index(cx),
-            "settings.windows" => self.read_main_app(cx),
+            "settings.windows" => {
+                self.read_main_app(cx);
+                self.read_autoplay(cx);
+            }
             _ => {}
         }
     }

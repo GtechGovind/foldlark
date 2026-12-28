@@ -7,6 +7,7 @@ mod cut;
 mod draw;
 mod facts;
 mod filter;
+mod gallery;
 mod input;
 mod lines;
 mod rows;
@@ -19,6 +20,9 @@ mod tests;
 #[cfg(test)]
 #[path = "../../tests/unit/files/change.rs"]
 mod tests_change;
+#[cfg(test)]
+#[path = "../../tests/unit/files/gallery.rs"]
+mod tests_gallery;
 #[cfg(test)]
 #[path = "../../tests/unit/files/groups.rs"]
 mod tests_groups;
@@ -122,6 +126,8 @@ pub struct FolderView {
     saver: Option<Task<()>>,
     columns: Columns,
     clock_offset: i64,
+    /// The look is the one of the photos.
+    has_gallery_look: bool,
 
     pictures: Pictures,
     filter: Option<FilterBar>,
@@ -172,12 +178,14 @@ impl FolderView {
             saver: None,
             columns: Columns::default(),
             clock_offset: engine.files.clock_offset(),
+            has_gallery_look: false,
             pictures: Pictures::default(),
             filter: None,
             renaming: None,
             pointer: Pointer::default(),
             _release: cx.on_release(|this, cx| this.pictures.clear(None, cx)),
         };
+        view.look_for_place();
         view.load(window, cx);
         view
     }
@@ -185,6 +193,7 @@ impl FolderView {
     /// Shows `visit.place`, then puts back its scroll and selection.
     pub fn open(&mut self, visit: &Visit, window: &mut Window, cx: &mut Context<Self>) {
         self.place = visit.place.clone();
+        self.look_for_place();
         self.restore = Some((visit.scroll, visit.selection.clone()));
         self.awaited = None;
         self.look.filter.clear();
@@ -267,8 +276,8 @@ impl FolderView {
     fn path(&self, item: usize) -> Option<ItemPath> {
         match &self.place {
             Place::Folder(folder) => self.rows.items.get(item).map(|item| folder.join(&item.name)),
-            Place::RecycleBin => self.rows.bin.get(item).map(|item| item.path.clone()),
-            Place::Home | Place::Settings => None,
+            Place::RecycleBin | Place::Photos => self.rows.bin.get(item).map(|item| item.path.clone()),
+            Place::Home | Place::Settings | Place::Import => None,
         }
     }
 

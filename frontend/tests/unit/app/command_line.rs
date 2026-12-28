@@ -36,6 +36,11 @@ fn the_words_of_file_explorer_are_understood() {
 }
 
 #[test]
+fn autoplay_opens_the_page_for_cameras() {
+    assert_eq!(wish(&["--import"]), Wish::App(Ask::Import));
+}
+
+#[test]
 fn special_places_are_for_file_explorer() {
     let control_panel = "shell:ControlPanelFolder";
     assert_eq!(wish(&[control_panel]), Wish::Special(control_panel.into()));

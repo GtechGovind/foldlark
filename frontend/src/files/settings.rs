@@ -65,7 +65,7 @@ impl FolderView {
         // The file keeps whole pixels, and our own size comes back from it after zooming.
         let is_ours = self.saver.is_some() || self.last_icons.round() == icons_of(&settings);
         let icons = if is_ours { self.last_icons } else { icons_of(&settings) };
-        let as_icons = if settings.open_as_icons == self.seen.open_as_icons {
+        let as_icons = if settings.open_as_icons == self.seen.open_as_icons || self.is_gallery() {
             self.icons.is_some()
         } else {
             settings.open_as_icons
@@ -87,6 +87,9 @@ impl FolderView {
         }
         if look.is_grouped == old.is_grouped {
             look.is_grouped = self.look.is_grouped;
+        }
+        if self.is_gallery() {
+            (look.order, look.is_grouped) = (self.look.order, self.look.is_grouped);
         }
         self.seen = settings;
         if look != self.look {
@@ -129,9 +132,9 @@ impl FolderView {
         }
     }
 
-    /// Other folders open the same way. Of two side by side, each keeps its own.
+    /// Other folders open the same way. Of two side by side, each keeps its own, and so do the photos.
     fn save(&self, change: impl FnOnce(&mut Settings), cx: &mut Context<Self>) {
-        if !self.is_split {
+        if !self.is_split && !self.is_gallery() {
             change_settings(change, cx);
         }
     }

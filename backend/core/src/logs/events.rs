@@ -19,6 +19,8 @@ pub const A11Y_CHECK: &str = "a11y.check";
 pub const ACTION_RUN: &str = "action.run";
 pub const DIAGNOSTICS_EXPORT: &str = "diagnostics.export";
 pub const DRAG_DROP: &str = "drag.drop";
+/// Photos and files from a camera or a phone.
+pub const CAMERA_IMPORT: &str = "camera.import";
 pub const DRIVES_LIST: &str = "drives.list";
 /// Opening folders was switched to our app or back.
 pub const DEFAULT_SWITCH: &str = "default.switch";

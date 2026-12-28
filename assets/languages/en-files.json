@@ -28,6 +28,8 @@
   "files.empty.hidden": "Only hidden files here",
   "files.empty.new": "New folder",
   "files.empty.paste": "Paste",
+  "files.empty.photos": "No photos yet",
+  "files.photos.folders": "Choose folders",
   "files.error.access_denied": "You do not have permission to open this folder",
   "files.error.bad_path": "Windows cannot open this place",
   "files.error.drive_gone": "This drive is not connected",

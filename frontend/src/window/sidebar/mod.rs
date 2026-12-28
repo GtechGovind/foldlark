@@ -131,6 +131,7 @@ impl MainWindow {
                     .clone()
                     .map(|folder| self.place_row("download", "window.downloads", Place::Folder(folder), cx)),
             )
+            .child(self.place_row("image", "window.photos", Place::Photos, cx))
             .child(self.place_row("trash", "window.recycle_bin", Place::RecycleBin, cx))
             .children(sections)
             .context_menu(move |menu, _, _| hidden_menu(menu, &state, &this));

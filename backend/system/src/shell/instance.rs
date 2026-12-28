@@ -76,6 +76,8 @@ pub enum Ask {
     Select(PathBuf),
     /// Only be ready in the background.
     Ready,
+    /// Bring photos from a camera.
+    Import,
 }
 
 /// Looks for a running copy of `app` and gives it `ask`. Takes at most one second, or a few when an
@@ -245,6 +247,7 @@ fn to_message(ask: &Ask, date: u64) -> Vec<u8> {
         Ask::Folder(folder) => (1, Some(folder)),
         Ask::Select(item) => (2, Some(item)),
         Ask::Ready => (3, None),
+        Ask::Import => (4, None),
     };
     let mut message = vec![kind];
     message.extend(date.to_le_bytes());
@@ -263,6 +266,7 @@ fn from_message(message: &[u8]) -> Option<(Ask, u64)> {
         (1, false) if odd.is_empty() => Ask::Folder(path),
         (2, false) if odd.is_empty() => Ask::Select(path),
         (3, true) => Ask::Ready,
+        (4, true) => Ask::Import,
         _ => return None,
     };
     Some((ask, u64::from_le_bytes(*date)))

@@ -53,7 +53,7 @@ fn shown(store: &IPropertyStore, name: &str) -> Option<String> {
 
 /// Whether the part that reads this kind of file belongs to Windows or Office, where only an administrator can
 /// put something.
-fn has_safe_handler(path: &Path) -> bool {
+pub(super) fn has_safe_handler(path: &Path) -> bool {
     let program = || {
         let ending = path.extension()?.to_str()?;
         let handler = Key::of_pc().read(&format!(r"{HANDLERS}\.{ending}"), "").ok()??.as_text()?;

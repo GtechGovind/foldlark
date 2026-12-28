@@ -71,6 +71,7 @@ impl<'a> Worker<'a> {
             Task::New { inside, name, kind } => self.make(&inside, &name, kind),
             Task::Delete { items, forever, ask } => self.delete(items, forever, ask),
             Task::Restore(items) => self.restore(&items),
+            Task::Import(import) => self.import(&import),
             Task::EmptyRecycleBin(drive) => self.empty_bin(drive.as_deref()),
             Task::Undo(id) => self.reverse(Direction::Undo, id),
             Task::Redo(id) => self.reverse(Direction::Redo, id),

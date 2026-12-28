@@ -28,6 +28,8 @@
   "files.empty.hidden": "Hier sind nur versteckte Dateien",
   "files.empty.new": "Neuer Ordner",
   "files.empty.paste": "Einfügen",
+  "files.empty.photos": "Noch keine Fotos",
+  "files.photos.folders": "Ordner wählen",
   "files.error.access_denied": "Für diesen Ordner fehlt die Berechtigung",
   "files.error.bad_path": "Windows kann diesen Ort nicht öffnen",
   "files.error.drive_gone": "Dieses Laufwerk ist nicht verbunden",

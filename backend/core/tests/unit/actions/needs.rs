@@ -10,7 +10,7 @@ fn a_blocked_action_says_the_first_reason() {
         reasons.push(need.code());
         match need {
             Needs::Selection => now.selected = 3,
-            Needs::Folder => now.in_folder = true,
+            Needs::Folder | Needs::FilesHere => now.in_folder = true,
             Needs::OtherFolder => now.other_in_folder = true,
             _ => now.is_split = true,
         }
@@ -21,10 +21,22 @@ fn a_blocked_action_says_the_first_reason() {
 }
 
 #[test]
+fn a_list_of_photos_lets_files_be_used_but_takes_none_in() {
+    let now = Situation { selected: 1, in_list: true, can_paste: true, ..Situation::default() };
+    for free in [ActionId::Copy, ActionId::Cut, ActionId::Rename, ActionId::Delete, ActionId::ShowProperties] {
+        assert_eq!(free.action().blocked_by(&now), None, "{free:?}");
+    }
+    for blocked in [ActionId::Paste, ActionId::NewFolder] {
+        assert_eq!(blocked.action().blocked_by(&now), Some(Needs::Folder), "{blocked:?}");
+    }
+}
+
+#[test]
 fn every_action_can_run_somewhere() {
     let folder = Situation {
         selected: 1,
         in_folder: true,
+        in_list: false,
         in_recycle_bin: false,
         can_paste: true,
         can_go_back: true,

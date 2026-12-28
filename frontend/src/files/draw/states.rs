@@ -76,14 +76,24 @@ impl FolderView {
         if !self.rows.items.is_empty() {
             return card("folder", t("files.empty.hidden"), cx).into_any_element();
         }
-        if self.place == Place::RecycleBin {
-            return card("trash", t("files.empty.bin"), cx).into_any_element();
-        }
         let ask = |action| {
             cx.listener(move |this: &mut Self, _: &gpui::ClickEvent, window: &mut Window, cx| {
                 this.ask(Command::Action(action), window, cx);
             })
         };
+        if self.place == Place::RecycleBin {
+            return card("trash", t("files.empty.bin"), cx).into_any_element();
+        }
+        if self.is_gallery() {
+            let import = text_button("import", t("action.import_photos"), true, cx).icon(component_icon("download"));
+            let import = import.debug_selector(|| "import-photos".into());
+            let folders = text_button("photo-folders", t("files.photos.folders"), false, cx);
+            let folders = folders.icon(component_icon("folder")).on_click(cx.listener(|this, _, window, cx| {
+                this.choose_photo_folders(window, cx);
+            }));
+            let both = [import.on_click(ask(ActionId::ImportPhotos)), folders];
+            return card("image", t("files.empty.photos"), cx).child(buttons(both)).into_any_element();
+        }
         let new = text_button("new-folder", t("files.empty.new"), true, cx).icon(component_icon("plus"));
         let paste = text_button("paste", t("files.empty.paste"), false, cx).icon(component_icon("paste"));
         let both = [new.on_click(ask(ActionId::NewFolder)), paste.on_click(ask(ActionId::Paste))];

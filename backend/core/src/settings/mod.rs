@@ -9,6 +9,8 @@ mod layout;
 mod tests;
 mod themes;
 
+use std::path::PathBuf;
+
 use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value};
 
@@ -139,6 +141,10 @@ pub struct Settings {
     pub from_explorer: Vec<String>,
     /// A folder through which several PCs share these settings. Empty when they do not.
     pub shared_folder: String,
+    /// The folders whose photos and videos are shown by date. Without any it is Windows' Pictures folder.
+    pub photo_folders: Vec<String>,
+    /// Where photos from a camera go. Empty means the first photo folder.
+    pub import_folder: String,
     /// How long the window takes to draw, in a corner of it.
     pub show_frame_times: bool,
     /// Folders the user has taken off the list of the taskbar icon.
@@ -148,6 +154,19 @@ pub struct Settings {
     /// Fields we do not know, such as those of a newer version. Kept as they are.
     #[serde(flatten)]
     pub other: Map<String, Value>,
+}
+
+impl Settings {
+    /// Adds folders whose photos are shown, each once. The first ones come beside `usual`, which count without any.
+    pub fn add_photo_folders(&mut self, usual: &[PathBuf], new: &[PathBuf]) {
+        let first = if self.photo_folders.is_empty() { usual } else { &[] };
+        // A name that is not valid text cannot be saved.
+        for folder in first.iter().chain(new).filter_map(|folder| folder.to_str()) {
+            if !self.photo_folders.iter().any(|known| known.eq_ignore_ascii_case(folder)) {
+                self.photo_folders.push(folder.into());
+            }
+        }
+    }
 }
 
 impl Default for Settings {
@@ -215,6 +234,8 @@ impl Default for Settings {
             start_with_windows: false,
             from_explorer: Vec::new(),
             shared_folder: String::new(),
+            photo_folders: Vec::new(),
+            import_folder: String::new(),
             show_frame_times: false,
             not_on_taskbar: Vec::new(),
             window: None,

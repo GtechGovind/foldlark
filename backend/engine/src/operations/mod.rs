@@ -6,7 +6,12 @@
 mod again;
 mod ask;
 mod bin;
+pub(crate) mod camera;
 mod delete;
+pub(crate) mod import;
+#[cfg(test)]
+#[path = "../../tests/unit/operations/import.rs"]
+mod import_tests;
 mod journal;
 #[cfg(test)]
 #[path = "../../tests/unit/operations/kill.rs"]
@@ -62,6 +67,8 @@ use backend_system::operations::has_recycle_bin;
 
 use crate::{Cancel, Running, Shared};
 pub use again::{delete_for_good, retry};
+pub use camera::{Import, Phone, PhoneItem, Source, What};
+pub(crate) use look::without_nested;
 use settle::Settled;
 use talk::Talk;
 use turns::Turns;
@@ -112,6 +119,8 @@ pub enum Task {
     },
     /// Items of the Recycle Bin, by their file inside the bin.
     Restore(Vec<ItemPath>),
+    /// Copies from a camera or a phone.
+    Import(Import),
     /// Of one drive, such as `C:\`, or of all.
     EmptyRecycleBin(Option<ItemPath>),
     /// The given entry of the history, or the newest one.

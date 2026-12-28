@@ -5,9 +5,11 @@
 mod encoding;
 mod hex;
 mod lines;
+mod taken;
 mod written;
 
 pub use encoding::{Encoding, detect};
 pub use hex::{hex_letters, hex_place, hex_row};
 pub use lines::{Line, Page, TextFile};
+pub use taken::taken_in_photo;
 pub use written::line_of;

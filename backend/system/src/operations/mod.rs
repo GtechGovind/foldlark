@@ -4,6 +4,7 @@
 //! every item its full target name and a `replace` flag. Danger checks, the queue and undo are in
 //! `backend/core/src/operations`.
 
+mod arrive;
 mod com;
 mod error;
 mod items;
@@ -18,6 +19,7 @@ mod tests;
 #[path = "../../tests/unit/operations/safety.rs"]
 mod tests_safety;
 
+pub use arrive::Arriving;
 pub use error::OperationError;
 pub use recycle_bin::{BinItem, empty_recycle_bin, has_recycle_bin, list_recycle_bin};
 

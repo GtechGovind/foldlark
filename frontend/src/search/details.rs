@@ -182,6 +182,8 @@ pub fn sign_of(action: ActionId) -> &'static str {
         ActionId::NewTab => "plus",
         ActionId::CloseTab => "close",
         ActionId::SplitPanes => "split",
+        ActionId::OpenPhotos => "image",
+        ActionId::ImportPhotos => "download",
         ActionId::OpenRecycleBin | ActionId::EmptyRecycleBin | ActionId::Delete => "trash",
         ActionId::DeleteForever => "shredder",
         ActionId::ViewDetails => "list",

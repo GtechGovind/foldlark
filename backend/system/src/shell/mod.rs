@@ -5,6 +5,7 @@
 //! `plugins/shell-host`, never inside the app.
 
 mod apps;
+pub mod autoplay;
 mod choices;
 mod crash;
 mod ease;

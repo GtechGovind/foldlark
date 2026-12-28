@@ -164,14 +164,18 @@ fn started_again(request: Request, cx: &mut App) {
 /// A folder opens in the window used last. Without a folder, as from the Start menu, a new window opens.
 pub fn open_window(ask: Ask, job: Job, cx: &mut App) {
     background::wake(cx);
-    let (folder, item) = match ask {
+    let (place, item) = match ask {
         Ask::Window | Ask::Ready => (None, None),
-        Ask::Folder(folder) => (Some(folder), None),
-        Ask::Select(item) => (Some(item.parent().unwrap_or(&item).to_owned()), Some(item)),
+        Ask::Import => (Some(Place::Import), None),
+        Ask::Folder(folder) => (Some(Place::Folder(folder)), None),
+        Ask::Select(item) => {
+            let folder = item.parent().unwrap_or(&item).to_owned();
+            (Some(Place::Folder(folder)), Some(item))
+        }
     };
-    match folder {
-        Some(folder) if !cx.windows().is_empty() => window::open_from_outside(folder, cx),
-        folder => window::open(folder.map_or_else(|| window::start_place(cx), Place::Folder), job, cx),
+    match place {
+        Some(place) if !cx.windows().is_empty() => window::open_from_outside(place, cx),
+        place => window::open(place.unwrap_or_else(|| window::start_place(cx)), job, cx),
     }
     if let Some(item) = item {
         window::select_from_outside(&item, cx);

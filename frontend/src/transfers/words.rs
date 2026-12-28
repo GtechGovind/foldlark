@@ -105,6 +105,7 @@ pub fn task_title(task: &Task) -> String {
         // Files in the bin have names that mean nothing to people.
         Task::Restore(items) if items.len() == 1 => t("transfers.task.restore_one").into(),
         Task::Restore(items) => t_with("transfers.task.restore", items.len()),
+        Task::Import(import) => t_with("transfers.task.import", name(&import.to)),
         Task::EmptyRecycleBin(_) => t("transfers.task.empty_bin").into(),
         Task::Undo(_) => t("transfers.task.undo").into(),
         Task::Redo(_) => t("transfers.task.redo").into(),
@@ -114,7 +115,7 @@ pub fn task_title(task: &Task) -> String {
 /// The icon of work that runs.
 pub fn task_icon(task: &Task) -> &'static str {
     match task {
-        Task::Copy { .. } | Task::Again { moving: false, .. } => "copy",
+        Task::Copy { .. } | Task::Again { moving: false, .. } | Task::Import(_) => "copy",
         Task::Move { .. } | Task::Again { moving: true, .. } => "move",
         Task::Rename { .. } => "edit",
         Task::New { .. } => "plus",
@@ -259,6 +260,7 @@ pub fn entry_title(entry: &HistoryEntry) -> String {
         OperationKind::New => t_with("transfers.done.new", what),
         OperationKind::Delete => t_with("transfers.done.delete", what),
         OperationKind::Restore => t_with("transfers.done.restore", what),
+        OperationKind::Import => t_with("transfers.done.import", what),
     }
 }
 
@@ -271,6 +273,7 @@ pub fn entry_icon(kind: OperationKind) -> &'static str {
         OperationKind::New => "plus",
         OperationKind::Delete => "trash",
         OperationKind::Restore => "undo",
+        OperationKind::Import => "image",
     }
 }
 

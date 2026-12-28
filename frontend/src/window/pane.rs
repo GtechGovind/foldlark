@@ -16,6 +16,7 @@ use crate::{
     files::{FolderFacts, FolderView},
     home::HomeView,
     settings::SettingsView,
+    tools::ImportView,
     ui::{controls::icon_button, motion, text::t, theme::colors},
 };
 
@@ -26,7 +27,9 @@ pub struct Pane {
     pub folder: Option<Entity<FolderView>>,
     home: Option<Entity<HomeView>>,
     settings: Option<Entity<SettingsView>>,
-    /// Which of the three is on screen.
+    /// Only while it is on screen, because it watches for cameras.
+    pub import: Option<Entity<ImportView>>,
+    /// Which of them is on screen.
     place: Place,
     /// Looks whether the folder exists. Dropping it cancels the look.
     pub check: Option<Task<()>>,
@@ -44,6 +47,7 @@ impl Pane {
             folder: None,
             home: None,
             settings: None,
+            import: None,
             place: Place::Home,
             check: None,
             shown: 0,
@@ -54,7 +58,7 @@ impl Pane {
 
     /// The folder on screen, `None` on Home.
     pub fn shown_folder(&self) -> Option<&Entity<FolderView>> {
-        self.folder.as_ref().filter(|_| !matches!(self.place, Place::Home | Place::Settings))
+        self.folder.as_ref().filter(|_| self.place.has_files())
     }
 
     pub fn facts(&self, cx: &App) -> FolderFacts {
@@ -100,7 +104,10 @@ impl MainWindow {
         pane.shown += 1;
         pane.is_deeper = !is_above(&visit.place, &pane.place);
         pane.place = visit.place.clone();
-        if pane.place == Place::Settings {
+        pane.import = None;
+        if pane.place == Place::Import {
+            pane.import = Some(cx.new(|cx| ImportView::new(run, window, cx)));
+        } else if pane.place == Place::Settings {
             pane.settings.get_or_insert_with(|| cx.new(|cx| SettingsView::new(run, window, cx)));
         } else if pane.place == Place::Home {
             match &pane.home {
@@ -255,6 +262,7 @@ impl MainWindow {
                 div().flex_1().min_h_0().map(|content| match pane.shown_folder() {
                     Some(folder) => content.child(folder.clone()),
                     None if pane.place == Place::Settings => content.children(pane.settings.clone()),
+                    None if pane.place == Place::Import => content.children(pane.import.clone()),
                     None => content.children(pane.home.clone()),
                 }),
                 ("shown", pane.shown),

@@ -20,6 +20,8 @@
   "action.go_up": "Up one folder",
   "action.go_home": "Home",
   "action.open_recycle_bin": "Recycle Bin",
+  "action.open_photos": "Photos",
+  "action.import_photos": "Import photos",
   "action.edit_address": "Type a folder path",
   "action.refresh": "Refresh",
   "action.view_details": "Show as list",

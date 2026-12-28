@@ -364,6 +364,32 @@ The Recycle Bin in the sidebar lists your deleted items, with the folder each on
 - **Delete forever** removes the selected items for good, after a question.
 - **Empty Recycle Bin** removes everything in it, after a question.
 
+## Photos
+
+"Photos" in the sidebar shows the photos and videos of your folders together, the newest first, by month. At first
+these are the photos of your Pictures folder. Choose others in Settings, page "Files and folders", with "Folders with
+photos". The date is the one the camera wrote into the photo. Without one, a date in the file name counts. Photos
+without either are together at the end.
+
+A photo here is the file itself: opening, copying, renaming and deleting work as in its folder.
+
+### Importing from a camera or phone
+
+**Import photos** is in Photos and in the search box (Ctrl+K). Connect a camera, a phone or a memory card, and unlock
+the phone. The page says how many photos are new.
+
+- **Import** copies the new ones into a folder for each day, such as `2024\2024-01-02`. Photos without a date go into
+  the folder "No date". Nothing on the camera is changed or deleted.
+- A photo that is already in the folder you import to, with the same name, size and date, is skipped. When only the
+  name and one of the others are the same, the content is compared.
+- When the phone locks or is unplugged, the import waits. **Try again** goes on where it stopped.
+- **Show files** opens a memory card as a folder, or lists what is on a phone. Choose files and folders there and
+  press **Copy to a folder**.
+- Undo takes the imported photos away again. The folders made for the days stay.
+
+"Offer import when a camera is plugged in" in Settings, page "Windows", adds Foldlark to the choices of Windows'
+AutoPlay. Windows still decides, or asks, what happens.
+
 ## In place of File Explorer
 
 Foldlark can open folders in place of File Explorer. This is off until you turn it on in Settings, page "Windows",
@@ -437,6 +463,8 @@ everything solid and draws lines in place of shadows.
 | Details panel | On, Off | On |
 | Free space in the sidebar | On, Off | On |
 | Buttons | The buttons above the files. Move them up and down, remove them, and **Add** others or a space. **Usual buttons** brings the first set back. | |
+| Folders with photos | The folders shown in Photos | Your Pictures folder |
+| Import to | Where imported photos go | The first of the folders with photos |
 | Open in editor | The code editors found on this PC | The first one found |
 
 An editor is used by "Open in editor" in the right-click menu and by Ctrl+Shift+O. Without a selection the open folder
@@ -448,6 +476,7 @@ opens in it.
 |---|---|---|
 | Open with | Home, Downloads | Home |
 | Start with Windows | On, Off | Off |
+| Offer import when a camera is plugged in | Adds Foldlark to the choices of AutoPlay. See [Photos](#photos). Off by default. |
 | Keep ready in the background | On, Off | On |
 | Show Home | On, Off. When off, Downloads takes its place. | On |
 | Continue, Apps, Recent files | On, Off for each part of Home. The arrows change their order. | On |
@@ -604,7 +633,7 @@ while you type in a text box.
 ### Without a shortcut
 
 These actions are in menus and in the search box: Duplicate tab, Pin or unpin tab, Move tab to a new window, Recycle
-Bin, Larger icons, Smaller icons, Sort by name, date, type or size, Open with, Open terminal here as administrator,
+Bin, Photos, Import photos, Larger icons, Smaller icons, Sort by name, date, type or size, Open with, Open terminal here as administrator,
 Open in File Explorer, Pin, New file, Restore, Empty Recycle Bin, Undo history.
 
 ## Known limits
@@ -612,7 +641,8 @@ Open in File Explorer, Pin, New file, Restore, Empty Recycle Bin, Undo history.
 - Windows only, for PCs with an Intel or AMD processor. The app is in English and German.
 - Languages written from right to left are not there yet. Names in them show and can be typed.
 - Zip files and other archives open in File Explorer or in their own app. Foldlark does not look into them.
-- Phones, cameras, the Control Panel and libraries are shown by File Explorer.
+- On phones and cameras, files can be looked through and copied from, but not changed. The Control Panel and libraries
+  are shown by File Explorer.
 - Items that other programs add to the right-click menu of File Explorer are not shown.
 - A shortcut to a file cannot be made yet. Holding Alt while dragging, and "Make a shortcut here", only show a
   message.

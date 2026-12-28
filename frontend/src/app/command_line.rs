@@ -20,6 +20,7 @@ pub fn read(arguments: impl Iterator<Item = OsString>) -> Wish {
     let arguments: Vec<OsString> = arguments.collect();
     match arguments.first().and_then(|first| first.to_str()) {
         Some("--background") => return Wish::App(Ask::Ready),
+        Some("--import") => return Wish::App(Ask::Import),
         Some("--give-back") => return Wish::GiveBack,
         _ => {}
     }

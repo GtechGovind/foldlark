@@ -26,7 +26,7 @@ fn a_later_start_opens_its_folder_in_a_new_tab_here(cx: &mut TestAppContext) {
     cx.update(|_, cx| {
         cx.defer({
             let one = one.clone();
-            move |cx| open_from_outside(one, cx)
+            move |cx| open_from_outside(Place::Folder(one), cx)
         })
     });
     cx.run_until_parked();
@@ -35,12 +35,12 @@ fn a_later_start_opens_its_folder_in_a_new_tab_here(cx: &mut TestAppContext) {
     assert_eq!(windows(cx).len(), 1);
     // A folder that is not there leads to Home, and the user hears why.
     let gone = folder.0.join("gone");
-    cx.update(|_, cx| cx.defer(move |cx| open_from_outside(gone, cx)));
+    cx.update(|_, cx| cx.defer(move |cx| open_from_outside(Place::Folder(gone), cx)));
     until(cx, |cx| place(&view, cx) == Place::Home);
     assert_eq!(messages(cx), 1);
     // A file is shown in its folder.
     let file = one.join("file.txt");
-    cx.update(|_, cx| cx.defer(move |cx| open_from_outside(file, cx)));
+    cx.update(|_, cx| cx.defer(move |cx| open_from_outside(Place::Folder(file), cx)));
     until(cx, |cx| place(&view, cx) == Place::Folder(one.clone()));
     // What another program wants to point at is selected.
     let file = one.join("file.txt");

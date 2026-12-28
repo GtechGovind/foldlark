@@ -37,6 +37,7 @@ impl FolderView {
         lines.style().restrict_scroll_to_axis = Some(true);
         let place = match &self.place {
             Place::Folder(_) => self.place_name(),
+            Place::Photos => t("window.photos").to_owned(),
             _ => t("files.bin").to_owned(),
         };
         // The row with the keyboard has its own frame, so one around the list would only be loud.

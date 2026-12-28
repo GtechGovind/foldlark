@@ -67,7 +67,7 @@ impl FolderView {
                 changed(item.modified, frame.now, self.clock_offset, !self.rows.groups.is_empty())
             })
         };
-        let kind = |width| match self.rows.bin.get(position) {
+        let kind = |width| match self.rows.bin.get(position).filter(|_| in_bin) {
             Some(place) => self.origin(position, &place.original, cell(width)),
             None => cell(width).child(type_of(item)).into_any_element(),
         };

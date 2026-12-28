@@ -530,3 +530,33 @@ fn the_report_is_seen_before_it_can_be_saved(cx: &mut TestAppContext) {
     test.click("settings.diagnostics.close");
     assert!(test.sees("report").is_none());
 }
+
+#[gpui::test]
+fn folders_with_photos_are_added_beside_the_usual_one_and_removed(cx: &mut TestAppContext) {
+    let mut test = Test::new(cx);
+    // High enough to click everything without scrolling.
+    test.resize((1020., 4000.));
+    test.open("settings.files");
+    let chosen = |test: &mut Test| {
+        test.cx.update(|_, cx| Backend::engine(cx).settings.read(|settings| settings.photo_folders.clone()))
+    };
+    let (usual, new) = (PathBuf::from(r"C:\Pictures"), PathBuf::from(r"D:\Photos"));
+    test.view.update(test.cx, |view, cx| {
+        let new = new.clone();
+        view.change(
+            move |settings| settings.add_photo_folders(std::slice::from_ref(&usual), &[new.clone(), new.clone()]),
+            cx,
+        );
+    });
+    test.draw();
+    assert_eq!(chosen(&mut test), [r"C:\Pictures", r"D:\Photos"]);
+    // Adding one more does not bring back the usual one.
+    test.click("settings.photo_folders.remove");
+    test.draw();
+    let left = chosen(&mut test);
+    assert_eq!(left.len(), 1);
+    test.view.update(test.cx, |view, cx| {
+        view.change(|settings| settings.add_photo_folders(&[r"C:\Pictures".into()], &[r"E:\More".into()]), cx);
+    });
+    assert_eq!(chosen(&mut test), [left[0].as_str(), r"E:\More"]);
+}

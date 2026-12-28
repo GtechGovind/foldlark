@@ -146,6 +146,13 @@ pub const PAGE: Page = Page {
                 rows: &[Setting { label: "settings.toolbar.buttons", control: Part(Part::Toolbar) }],
             },
             Group {
+                title: "settings.photos",
+                rows: &[
+                    Setting { label: "settings.photo_folders", control: Part(Part::PhotoFolders) },
+                    Setting { label: "settings.import_folder", control: Part(Part::ImportFolder) },
+                ],
+            },
+            Group {
                 title: "settings.other_apps",
                 rows: &[Setting { label: "settings.editor", control: Part(Part::Editor) }],
             },

@@ -102,6 +102,7 @@ impl Transfers {
     /// Asks what must be asked, then does the work and shows its progress.
     pub fn start(&mut self, work: FileWork, window: &mut Window, cx: &mut Context<Self>) {
         let task = match work {
+            FileWork::Import(import) => Task::Import(import),
             FileWork::Copy { items, to } => Task::Copy { items, to },
             FileWork::Move { items, to } => Task::Move { items, to },
             FileWork::Link { .. } => return (self.run)(Command::Tell("transfers.no_links"), window, cx),

@@ -212,15 +212,18 @@ impl MainWindow {
                     cx.background_spawn(async move { while clearing.next().await.is_some() {} }).detach();
                 }
             }
+            Task::Import(_) => {
+                for import in self.panes.values().filter_map(|pane| pane.import.clone()) {
+                    import.update(cx, |import, cx| import.look_again(cx));
+                }
+            }
             _ => {}
         }
-        // Windows does not tell when something in the Recycle Bin changes.
+        // Windows does not tell when something in the Recycle Bin changes, and photos follow their folders slowly.
         let bins: Vec<_> = self
             .panes
             .iter()
-            .filter_map(|(key, pane)| {
-                (*self.place_of(*key)? == Place::RecycleBin).then(|| pane.shown_folder().cloned())?
-            })
+            .filter_map(|(key, pane)| self.place_of(*key)?.is_gathered().then(|| pane.shown_folder().cloned())?)
             .collect();
         for bin in bins {
             bin.update(cx, |bin, cx| bin.action(ActionId::Refresh, window, cx));

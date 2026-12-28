@@ -46,6 +46,10 @@ impl MainWindow {
                 .child(self.labelled("undo", "window.tool.restore", ActionId::RestoreFromBin, true, cx))
                 .child(div().w(px(8.)).flex_none())
                 .child(self.labelled("trash", "window.tool.empty", ActionId::EmptyRecycleBin, false, cx))
+        } else if *place == Place::Photos {
+            bar.child(self.tool(Tool::Arrange, shown.icons, cx))
+                .child(self.tool(Tool::Gap, shown.icons, cx))
+                .child(self.labelled("download", "window.tool.import", ActionId::ImportPhotos, true, cx))
         } else {
             bar.children(self.tools(width, shown.icons, cx))
         };

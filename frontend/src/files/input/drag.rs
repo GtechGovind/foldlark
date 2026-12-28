@@ -71,7 +71,7 @@ impl FolderView {
     /// Hands the selected files to Windows until the user lets go.
     pub(in crate::files) fn drag_out(&mut self, window: &Window, cx: &mut Context<Self>) {
         let files = self.selected();
-        if files.is_empty() || !matches!(self.place, Place::Folder(_)) {
+        if files.is_empty() || !matches!(self.place, Place::Folder(_) | Place::Photos) {
             return;
         }
         let shell = Backend::engine(cx).shell;

@@ -21,11 +21,12 @@ macro_rules! files {
             include_str!(concat!("../../../assets/languages/", $language, "-preview.json")),
             include_str!(concat!("../../../assets/languages/", $language, "-menus.json")),
             include_str!(concat!("../../../assets/languages/", $language, "-settings.json")),
+            include_str!(concat!("../../../assets/languages/", $language, "-tools.json")),
         ]
     };
 }
 
-type Files = [&'static str; 9];
+type Files = [&'static str; 10];
 type Texts = HashMap<String, String>;
 
 const ENGLISH: Files = files!("en");

@@ -36,6 +36,7 @@ pub struct Popup {
 pub enum Spot {
     Home,
     Downloads,
+    Photos,
     RecycleBin,
     Pinned,
     Drives,
@@ -61,6 +62,7 @@ impl MainWindow {
             .gap(px(4.))
             .children(super::has_home(cx).then(|| place(Spot::Home, "home", "window.home", Place::Home, cx)))
             .children(downloads.map(|folder| place(Spot::Downloads, "download", "window.downloads", folder, cx)))
+            .child(place(Spot::Photos, "image", "window.photos", Place::Photos, cx))
             .child(place(Spot::RecycleBin, "trash", "window.recycle_bin", Place::RecycleBin, cx))
             .child(self.list_button(List::Pinned, "pin", "window.section.pinned", here == Some(Spot::Pinned), cx))
             .child(self.list_button(List::Drives, "drive", "window.section.drives", here == Some(Spot::Drives), cx))
@@ -82,6 +84,7 @@ impl MainWindow {
             Place::Home => Spot::Home,
             Place::Settings => Spot::Settings,
             Place::RecycleBin => Spot::RecycleBin,
+            Place::Photos | Place::Import => Spot::Photos,
             Place::Folder(folder) if self.sidebar.downloads.as_ref() == Some(folder) => Spot::Downloads,
             Place::Folder(folder) if self.sidebar.pins.iter().any(|pin| pin.path == *folder) => Spot::Pinned,
             Place::Folder(_) => Spot::Drives,

@@ -265,6 +265,7 @@ Command line of `Foldlark.exe`:
 | `/select,<path>` | Opens the folder of the item and selects it |
 | `/e`, `/n`, `/root`, `/separate` | Accepted and ignored, for programs that call it like `explorer.exe` |
 | `--background` | Starts without a window |
+| `--import` | Opens the page that imports photos. AutoPlay starts the app this way |
 | `--give-back` | Lets folders open in File Explorer again, then ends |
 
 ## In place of File Explorer
@@ -281,6 +282,17 @@ registers that copy for the signed-in user, under `HKCU\Software\Classes`, for t
 - There are three ways back: the switch in Settings, `Foldlark.exe --give-back`, and the script
   `Give folders back to File Explorer.cmd` beside the program, which works without the app. See
   [installer/README.md](../installer/README.md).
+
+## Photos and cameras
+
+- The timeline (`backend/engine/src/photos.rs`) goes through the chosen folders and reads the date of each photo once.
+  The dates are kept in the table `photo_dates` and used as long as size and time of the file are the same.
+- Phones and cameras are read through Windows' portable devices, with read-only access
+  (`backend/system/src/drives/phone.rs`). Memory cards are drives with a folder `DCIM`.
+- An import (`backend/engine/src/operations/import.rs`) is file work like a copy. A photo is written beside its place
+  with the ending `.part` and gets its name when it is complete.
+- The choice in AutoPlay is written for the signed-in user only, and which program Windows starts is not changed
+  (`backend/system/src/shell/autoplay.rs`).
 
 ## Where things go
 

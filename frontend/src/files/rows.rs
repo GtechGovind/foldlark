@@ -33,11 +33,11 @@ impl FolderView {
         (self.bin_size, self.has_focused_row) = (0, false);
         self.loads += 1;
         cx.notify();
-        if matches!(self.place, Place::Home | Place::Settings) {
+        if !self.place.has_files() {
             self.reader = Task::ready(());
             return;
         }
-        let (events, folder) = match Backend::engine(cx).files.open(&self.place, self.look.clone()) {
+        let (events, folder) = match Backend::engine(cx).open(&self.place, self.look.clone()) {
             Ok(opened) => opened,
             Err(_) => return self.state = State::Failed { code: "other", above: None },
         };

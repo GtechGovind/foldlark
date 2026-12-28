@@ -20,6 +20,8 @@
   "action.go_up": "Einen Ordner nach oben",
   "action.go_home": "Startseite",
   "action.open_recycle_bin": "Papierkorb",
+  "action.open_photos": "Fotos",
+  "action.import_photos": "Fotos importieren",
   "action.edit_address": "Ordnerpfad eingeben",
   "action.refresh": "Aktualisieren",
   "action.view_details": "Als Liste zeigen",

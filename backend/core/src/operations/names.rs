@@ -27,6 +27,38 @@ pub fn check_name(name: &str) -> Result<(), OperationError> {
     Ok(())
 }
 
+/// The nearest name Windows accepts, for files that come from another system.
+pub fn clean_name(name: &str) -> String {
+    let allowed = |letter: char| if check_name(letter.encode_utf8(&mut [0; 4])).is_ok() { letter } else { '_' };
+    // Spaces and dots are refused only at the end.
+    let name: String =
+        name.chars().map(|letter| if " .".contains(letter) { letter } else { allowed(letter) }).collect();
+    let name = name.trim_end_matches(['.', ' ']);
+    match check_name(name) {
+        Ok(()) => name.to_owned(),
+        Err(OperationError::NameTooLong) => {
+            let (start, ending) = split_ending(name, ItemKind::File);
+            let ending = if length(ending) > MAX_LENGTH / 2 { "" } else { ending };
+            let mut start = start.to_owned();
+            while length(&start) + length(ending) > MAX_LENGTH && start.pop().is_some() {}
+            start + ending
+        }
+        Err(_) => format!("_{name}"),
+    }
+}
+
+/// The name before [`keep_both_name`] gave it a number: "photo (2).jpg" was "photo.jpg".
+pub fn without_number(name: &str) -> String {
+    let (start, ending) = split_ending(name, ItemKind::File);
+    let number = start.strip_suffix(')').and_then(|start| start.rsplit_once(" ("));
+    match number {
+        Some((start, number)) if !number.is_empty() && number.bytes().all(|letter| letter.is_ascii_digit()) => {
+            format!("{start}{ending}")
+        }
+        _ => name.to_owned(),
+    }
+}
+
 /// Splits a name into the part F2 selects and its ending with the dot. Folders have no ending.
 pub fn split_ending(name: &str, kind: ItemKind) -> (&str, &str) {
     match name.rfind('.') {

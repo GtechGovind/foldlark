@@ -14,6 +14,7 @@ mod picture;
 #[path = "../../tests/unit/media/samples.rs"]
 mod samples;
 mod sheet;
+mod taken;
 #[cfg(test)]
 #[path = "../../tests/unit/media.rs"]
 mod tests;
@@ -30,5 +31,6 @@ pub use icons::{IconOf, load_icon};
 pub(crate) use picture::from_shell_bitmap;
 pub use picture::{Pixels, load_far_picture, load_picture};
 pub use sheet::read_sheet;
+pub use taken::{clock_at, photo_taken, time_of};
 pub use thumbnails::{Thumbnail, Wanted, load_thumbnails, saved_thumbnail};
 pub use words::{PictureText, picture_text};

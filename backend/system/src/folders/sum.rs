@@ -18,7 +18,7 @@ use windows::{
 
 use super::{
     FolderError,
-    list::time_from_windows,
+    list::{is_cloud_only, time_from_windows},
     path::{long_path, open_folder},
     records::{Buffer, fill, name_at, records, u32_at, u64_at},
 };
@@ -49,6 +49,8 @@ pub struct Found<'a> {
     pub size: u64,
     /// `None` when the drive does not know.
     pub modified: Option<SystemTime>,
+    /// Reading it would start a download.
+    pub cloud_only: bool,
 }
 
 impl Found<'_> {
@@ -163,7 +165,16 @@ fn add_folder(
                 waiting.push(child(folder, name));
             } else if attributes & (FILE_ATTRIBUTE_HIDDEN | FILE_ATTRIBUTE_SYSTEM | FILE_ATTRIBUTE_DIRECTORY).0 == 0 {
                 let changed = u64_at(record, offset_of!(FILE_FULL_DIR_INFO, LastWriteTime));
-                on_more(sum, Some(Found { folder, name, size, modified: time_from_windows(changed) }));
+                on_more(
+                    sum,
+                    Some(Found {
+                        folder,
+                        name,
+                        size,
+                        modified: time_from_windows(changed),
+                        cloud_only: is_cloud_only(attributes),
+                    }),
+                );
             }
         }
     }

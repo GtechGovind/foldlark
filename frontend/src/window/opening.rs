@@ -90,9 +90,8 @@ pub(super) fn windows(cx: &App) -> Vec<(AnyWindowHandle, WeakEntity<MainWindow>)
     all.iter().rev().filter(|(_, view)| view.upgrade().is_some()).cloned().collect()
 }
 
-/// Opens the folder of a later start in a new tab of the window used last, or in a window of its own.
-pub fn open_from_outside(folder: ItemPath, cx: &mut App) {
-    let place = Place::Folder(folder);
+/// Opens the place of a later start in a new tab of the window used last, or in a window of its own.
+pub fn open_from_outside(place: Place, cx: &mut App) {
     let in_tab = Backend::engine(cx).settings.read(|settings| settings.from_outside == OpensIn::Tab);
     for (handle, view) in windows(cx).into_iter().filter(|_| in_tab) {
         let opened = handle.update(cx, |_, window, cx| {

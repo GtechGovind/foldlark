@@ -9,6 +9,22 @@ pub enum Place {
     Settings,
     RecycleBin,
     Folder(ItemPath),
+    /// All photos and videos of the user's photo folders, by date.
+    Photos,
+    /// Brings photos from a camera, a phone or a memory card.
+    Import,
+}
+
+impl Place {
+    /// Whether each row has a path of its own, because its items come from many folders.
+    pub fn is_gathered(&self) -> bool {
+        matches!(self, Self::RecycleBin | Self::Photos)
+    }
+
+    /// Whether it shows files, not a page of its own.
+    pub fn has_files(&self) -> bool {
+        !matches!(self, Self::Home | Self::Settings | Self::Import)
+    }
 }
 
 /// A visited place and how the user left it.
@@ -132,7 +148,8 @@ impl History {
 fn above(place: &Place) -> Option<Place> {
     match place {
         Place::Home => None,
-        Place::RecycleBin | Place::Settings => Some(Place::Home),
+        Place::RecycleBin | Place::Settings | Place::Photos => Some(Place::Home),
+        Place::Import => Some(Place::Photos),
         Place::Folder(folder) => Some(folder.parent().map_or(Place::Home, |parent| Place::Folder(parent.to_owned()))),
     }
 }

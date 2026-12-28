@@ -69,7 +69,7 @@ impl MenuLayer {
     /// Opens the menu, at the latest after [`PATIENCE`].
     pub fn show(&mut self, request: Request, window: &mut Window, cx: &mut Context<Self>) {
         let one = match (&request.items[..], &request.place) {
-            ([item], Place::Folder(_) | Place::Home) => Some(item.clone()),
+            ([item], Place::Folder(_) | Place::Photos | Place::Home) => Some(item.clone()),
             _ => None,
         };
         // When no thread can start, the menu opens with what is known.

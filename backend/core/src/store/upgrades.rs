@@ -40,6 +40,13 @@ pub const ALL: &[&str] = &[
     CREATE TABLE home_apps (id TEXT PRIMARY KEY, name TEXT NOT NULL, used INTEGER) STRICT;
     CREATE TABLE home_pins (path BLOB NOT NULL, folder INTEGER NOT NULL) STRICT;
     CREATE TABLE home_never (kind TEXT NOT NULL, what BLOB NOT NULL) STRICT;",
+    // 3: when photos were taken, in seconds on the camera's clock. Size and date of change tell whether it still holds.
+    "CREATE TABLE photo_dates (
+        path BLOB PRIMARY KEY,
+        size INTEGER NOT NULL,
+        modified INTEGER,
+        taken INTEGER
+    ) STRICT, WITHOUT ROWID;",
 ];
 
 /// Brings the database to the newest version. All missing upgrades are saved together, or none.

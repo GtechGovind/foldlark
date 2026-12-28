@@ -30,7 +30,17 @@ pub struct Kind {
 pub fn menu(items: &[ItemPath], place: &Place, now: &Situation, shown: Shown, kind: Option<&Kind>) -> Menu {
     match (place, items) {
         (Place::Folder(folder), []) => empty_space(folder, now, shown),
-        (Place::Folder(folder), _) => in_folder(folder, items, now, kind),
+        (Place::Folder(folder), _) => in_folder(Some(folder), items, now, kind),
+        (Place::Photos, []) => Menu::new(vec![
+            vec![Row::action(ActionId::ImportPhotos, "download", "action.import_photos", now)],
+            vec![
+                Row::sub("sort", "menus.sort", sort_menu(shown)),
+                Row::sub("grid", "menus.view", view_menu(shown)),
+                Row::action(ActionId::SelectAll, "check", "menus.select_all", now),
+                Row::action(ActionId::Refresh, "refresh", "menus.refresh", now),
+            ],
+        ]),
+        (Place::Photos, _) => in_folder(None, items, now, kind),
         (Place::RecycleBin, []) => Menu::new(vec![
             vec![
                 Row::action(ActionId::SelectAll, "check", "menus.select_all", now),
@@ -42,7 +52,7 @@ pub fn menu(items: &[ItemPath], place: &Place, now: &Situation, shown: Shown, ki
             vec![Row::action(ActionId::RestoreFromBin, "undo", "menus.restore", now)],
             vec![Row::action(ActionId::DeleteForever, "trash", "menus.delete_forever", now).danger()],
         ]),
-        (Place::Settings, _) | (Place::Home, []) => Menu::default(),
+        (Place::Settings | Place::Import, _) | (Place::Home, []) => Menu::default(),
         (Place::Home, [first, ..]) => on_home(first, items, kind),
     }
 }
@@ -68,11 +78,15 @@ fn empty_space(folder: &ItemPath, now: &Situation, shown: Shown) -> Menu {
     ])
 }
 
-fn in_folder(folder: &ItemPath, items: &[ItemPath], now: &Situation, kind: Option<&Kind>) -> Menu {
+/// `folder` is the open one. Without it, the items come from many.
+fn in_folder(folder: Option<&ItemPath>, items: &[ItemPath], now: &Situation, kind: Option<&Kind>) -> Menu {
     let open = Row::action(ActionId::Open, open_icon(items, kind), "menus.open", now);
     let mut open =
         opening(items, kind, open, || Row::action(ActionId::OpenInNewTab, "tab", "menus.open_in_new_tab", now));
     open.push(Row::action(ActionId::Preview, "eye", "menus.preview", now));
+    if let ([item], None) = (items, folder) {
+        open.push(Row::ask("up", "menus.show_in_folder", Command::Reveal(item.clone())));
+    }
     if is_folder(items, kind) {
         open.push(Row::action(ActionId::Pin, "pin", "menus.pin", now));
     }
@@ -87,9 +101,10 @@ fn in_folder(folder: &ItemPath, items: &[ItemPath], now: &Situation, kind: Optio
     let copy_path = Row::action(ActionId::CopyPath, "link", "menus.copy_path", now);
     let more = [verbs(items, kind), vec![copy_path]].concat();
     // In a selected folder, otherwise in the open one like the shortcut.
-    let terminal = match items {
-        [inner] if is_folder(items, kind) => terminals(inner, None),
-        _ => terminals(folder, Some(ActionId::OpenTerminal)),
+    let terminal = match (items, folder) {
+        ([inner], _) if is_folder(items, kind) => terminals(inner, None),
+        (_, None) => Vec::new(),
+        (_, Some(folder)) => terminals(folder, Some(ActionId::OpenTerminal)),
     };
     // An editor shows only signs for a picture or a program.
     let is_text = |item: &ItemPath| {

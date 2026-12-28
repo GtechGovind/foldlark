@@ -104,10 +104,10 @@ fn a_newer_program_starts_once_the_old_one_has_ended() {
 fn a_message_that_makes_no_sense_is_refused() {
     let with = |kind: u8, path: &[u8]| [&[kind][..], &[0; 8], path].concat();
     let wrong = [vec![], vec![0], vec![1; 8], with(0, &[1]), with(1, &[]), with(1, &[65]), with(2, &[65, 0, 66])];
-    for message in wrong.into_iter().chain([with(3, &[65, 0]), with(4, &[])]) {
+    for message in wrong.into_iter().chain([with(3, &[65, 0]), with(4, &[65, 0]), with(5, &[])]) {
         assert_eq!(from_message(&message), None, "{message:?}");
     }
-    for ask in [Ask::Window, Ask::Ready, Ask::Folder(r"C:\a".into()), Ask::Select(r"C:\a".into())] {
+    for ask in [Ask::Window, Ask::Ready, Ask::Import, Ask::Folder(r"C:\a".into()), Ask::Select(r"C:\a".into())] {
         assert_eq!(from_message(&to_message(&ask, 7)), Some((ask, 7)));
     }
 }
