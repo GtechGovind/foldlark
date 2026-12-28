@@ -381,9 +381,14 @@ impl Search {
                     best.extend(batch.into_iter().filter(is_folder));
                     best.sort_unstable_by_key(|found| (is_aside(found.rank), Reverse(found.rank)));
                     best.truncate(FOLDERS);
-                    events.send(paths(&best));
+                    // Those at the end wait, or they would fill the list until better ones are found.
+                    let first = best.partition_point(|found| !is_aside(found.rank));
+                    if first > 0 {
+                        events.send(paths(&best[..first]));
+                    }
                 });
             }
+            events.send(paths(&best));
         })
     }
 
