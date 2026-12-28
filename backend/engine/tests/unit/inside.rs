@@ -132,9 +132,9 @@ fn the_index_reads_the_chosen_folder_follows_it_and_is_deleted() {
             assert!(started.elapsed() < Duration::from_secs(5), "changes are found before they are in the index");
             thread::sleep(Duration::from_millis(50));
         }
+        assert!(search.text_index_info().disk > 0);
     }
     let folder = test.folder.join("data/text-index");
-    assert!(search.text_index_info().disk > 0);
     search.forget_text();
     assert_eq!(search.text_index_info().state, TextIndexState::Off, "one step turns it off and deletes it");
     change(false, vec![chosen]);

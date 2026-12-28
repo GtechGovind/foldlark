@@ -89,7 +89,13 @@ fn dropping_the_job_ends_powershell() {
     let (terminal, running) = open(&folder.0, (80, 25), History::NotKept).unwrap();
     until(&terminal, waits);
     terminal.type_text("ping -t 127.0.0.1\r");
-    until(&terminal, |terminal| text(terminal).contains("127.0.0.1:"));
+    until(&terminal, |terminal| {
+        // The window takes the news too. The terminal waits when nobody does.
+        while running.is_waiting() {
+            running.next_blocking();
+        }
+        text(terminal).contains("127.0.0.1:")
+    });
     // Its output goes on, so only the end of everything keeps the last state.
     let shared = Arc::downgrade(&terminal.shared);
     drop((terminal, running));

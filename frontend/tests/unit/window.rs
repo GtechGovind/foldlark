@@ -2,7 +2,6 @@
 
 use std::{
     path::{Path, PathBuf},
-    sync::atomic::{AtomicU32, Ordering},
     time::{Duration, Instant},
 };
 
@@ -25,20 +24,11 @@ use crate::{
 };
 
 /// A folder of its own under the system temp folder, removed at the end.
-pub struct Folder(pub PathBuf, TestAppContext);
+pub struct Folder(pub crate::free_folder::FreeFolder, TestAppContext);
 
 impl Folder {
     fn new(cx: &TestAppContext) -> Self {
-        static NEXT: AtomicU32 = AtomicU32::new(0);
-        // Windows gives process ids again, so an earlier test program can have left one with this name.
-        loop {
-            let name = format!("window-test-{}-{}", std::process::id(), NEXT.fetch_add(1, Ordering::Relaxed));
-            let path = std::env::temp_dir().join(name);
-            match std::fs::create_dir(&path) {
-                Err(error) if error.kind() == std::io::ErrorKind::AlreadyExists => {}
-                made => break made.map(|()| Self(path, cx.clone())).unwrap(),
-            }
-        }
+        Self(crate::free_folder::free_folder("window-test"), cx.clone())
     }
 
     pub fn make(&self, name: &str) -> PathBuf {
@@ -70,16 +60,6 @@ impl Drop for Folder {
             drop(cx.remove_global::<Backend>());
         });
         self.1.run_until_parked();
-        // A late worker may still hold the database, or make it again, so the folder must stay away for a while.
-        let mut gone = 0;
-        for _ in 0..400 {
-            let _ = std::fs::remove_dir_all(&self.0);
-            gone = if self.0.exists() { 0 } else { gone + 1 };
-            if gone == 6 {
-                return;
-            }
-            std::thread::sleep(Duration::from_millis(50));
-        }
     }
 }
 
