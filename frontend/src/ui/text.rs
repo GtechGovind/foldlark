@@ -5,7 +5,7 @@ use std::{collections::HashMap, sync::OnceLock};
 use backend_core::actions::Shortcut;
 
 /// Each part of the screen has its own file, so they are easy to find and translate.
-const ENGLISH: [&str; 9] = [
+const ENGLISH: [&str; 10] = [
     include_str!("../../../assets/languages/en-actions.json"),
     include_str!("../../../assets/languages/en-window.json"),
     include_str!("../../../assets/languages/en-files.json"),
@@ -15,6 +15,7 @@ const ENGLISH: [&str; 9] = [
     include_str!("../../../assets/languages/en-preview.json"),
     include_str!("../../../assets/languages/en-menus.json"),
     include_str!("../../../assets/languages/en-settings.json"),
+    include_str!("../../../assets/languages/en-servers.json"),
 ];
 
 /// The text for `key`. A missing one shows its key, and a test fails.

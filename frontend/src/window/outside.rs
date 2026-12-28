@@ -2,7 +2,10 @@
 
 use std::io;
 
-use backend_core::{items::ItemPath, navigation::Place};
+use backend_core::{
+    items::ItemPath,
+    navigation::{Place, is_remote},
+};
 use backend_engine::{Running, drives::Found};
 use gpui::{Context, Window};
 
@@ -61,11 +64,16 @@ impl MainWindow {
     }
 
     fn open_files(&mut self, files: Vec<ItemPath>, window: &mut Window, cx: &mut Context<Self>) {
+        let engine = Backend::engine(cx);
+        files.iter().for_each(|file| engine.home.opened(file, false));
+        // Other apps cannot read a server, so they get a copy.
+        let (on_servers, files): (Vec<_>, Vec<_>) = files.into_iter().partition(|file| is_remote(file));
+        if !on_servers.is_empty() {
+            self.work(FileWork::Open(on_servers), window, cx);
+        }
         if files.is_empty() {
             return;
         }
-        let engine = Backend::engine(cx);
-        files.iter().for_each(|file| engine.home.opened(file, false));
         self.tell_failures(engine.shell.open(files), not_opened, window, cx);
     }
 

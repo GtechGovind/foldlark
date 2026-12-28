@@ -3,7 +3,7 @@
 use backend_core::{
     actions::{ActionId, Shortcut, Situation},
     items::ItemPath,
-    navigation::Place,
+    navigation::{Place, is_remote},
 };
 use backend_engine::shell::{App as OtherApp, Verb};
 use gpui::SharedString;
@@ -64,7 +64,7 @@ fn empty_space(folder: &ItemPath, now: &Situation, shown: Shown) -> Menu {
             Row::action(ActionId::Refresh, "refresh", "menus.refresh", now),
         ],
         terminals(folder, ActionId::OpenTerminal.action().shortcut),
-        vec![copy_folder_path(folder), show_in_explorer(folder), properties(folder)],
+        [vec![copy_folder_path(folder)], about(std::slice::from_ref(folder))].concat(),
     ])
 }
 
@@ -149,13 +149,19 @@ fn opening(items: &[ItemPath], kind: Option<&Kind>, open: Row, new_tab: impl Fn(
     let mut rows = vec![open];
     if is_folder(items, kind) {
         rows.push(new_tab());
-    } else if let [file] = items {
+    } else if let [file] = items
+        && !is_remote(file)
+    {
         rows.push(Row::new("grid", "menus.open_with", Choice::ChooseApp(file.clone())));
     }
     rows
 }
 
+/// Nothing for a folder on a server, which other programs cannot see.
 pub fn terminals(folder: &ItemPath, shortcut: Option<Shortcut<'static>>) -> Vec<Row> {
+    if is_remote(folder) {
+        return Vec::new();
+    }
     let open = |as_admin| Command::OpenTerminal { folder: folder.clone(), as_admin };
     vec![
         Row { shortcut, ..Row::ask("terminal", "menus.open_terminal", open(false)) },
@@ -193,6 +199,9 @@ fn is_folder(items: &[ItemPath], kind: Option<&Kind>) -> bool {
 
 fn about(items: &[ItemPath]) -> Vec<Row> {
     let [item] = items else { return Vec::new() };
+    if is_remote(item) {
+        return Vec::new();
+    }
     vec![show_in_explorer(item), properties(item)]
 }
 

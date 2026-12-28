@@ -6,14 +6,14 @@ use backend_core::{
     actions::{ActionId, Focus, Needs, Situation},
     items::{Item, ItemKind, ItemPath},
     logs::{Job, events},
-    navigation::{PaneError, Place, Tabs},
+    navigation::{PaneError, Place, Tabs, is_remote},
     settings::{NewTab as NewTabShows, OpensIn},
 };
 use backend_engine::media::Wanted;
 use gpui::{Anchor, Context, Pixels, Point, Window};
 use gpui_component::{WindowExt, notification::Notification};
 
-use super::{MainWindow, going::Step, opening, pane::Pane, words::blocked};
+use super::{MainWindow, going::Step, opening, pane::Pane, servers, words::blocked};
 use crate::{
     app::{self, Backend, Command, FileWork},
     menus,
@@ -47,6 +47,9 @@ impl MainWindow {
             Command::Preview(item) => self.show_preview(item, window, cx),
             Command::CopyPath(item) => menus::copy_paths(&[item], cx),
             Command::OpenTerminal { folder, as_admin } => self.open_terminal(folder, as_admin, window, cx),
+            Command::OpenServer { name, then } => self.open_server(name, then, window, cx),
+            Command::EditServer(name) => servers::form::open(cx.weak_entity(), name.as_deref(), window, cx),
+            Command::RemoveServer(name) => servers::ask::remove(cx.weak_entity(), name, window, cx),
             Command::StartApp(id) => {
                 Backend::engine(cx).home.started(&id);
                 cx.open_url(&format!(r"shell:AppsFolder\{id}"));
@@ -117,6 +120,7 @@ impl MainWindow {
             GoHome => self.go_to(Step::To(Place::Home), window, cx),
             OpenRecycleBin => self.go_to(Step::To(Place::RecycleBin), window, cx),
             EditAddress => self.edit_address(window, cx),
+            ConnectToServer => self.run(Command::EditServer(None), window, cx),
             ShowUndoHistory => self.transfers.update(cx, |transfers, cx| transfers.show_history(window, cx)),
             _ => return false,
         }
@@ -226,7 +230,8 @@ impl MainWindow {
 
     pub(super) fn show_palette(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         let folder = match self.active_panes().map(|panes| &panes.active().current().place) {
-            Some(Place::Folder(folder)) => Some(folder.clone()),
+            // Nothing looks through all folders of a server.
+            Some(Place::Folder(folder)) if !is_remote(folder) => Some(folder.clone()),
             _ => None,
         };
         let now = self.situation(true, cx);
@@ -237,7 +242,9 @@ impl MainWindow {
         let Some(place) = self.active_panes().map(|panes| panes.active().current().place.clone()) else { return };
         let (items, now) = (self.selected(cx), self.situation(true, cx));
         let (shown, run) = (self.shown(cx), self.run.clone());
-        menus::show(menus::Request { items, place, now, shown, position, run }, window, cx);
+        let one = self.active_pane().and_then(|pane| pane.shown_folder()?.read(cx).only_selected());
+        let is_folder = one.is_some_and(|(_, item)| item.kind == ItemKind::Folder);
+        menus::show(menus::Request { items, is_folder, place, now, shown, position, run }, window, cx);
     }
 
     /// How the active folder is shown, for the check marks of the menus.
@@ -269,6 +276,7 @@ impl MainWindow {
         Situation {
             selected: pane.facts(cx).selected,
             in_folder: matches!(place, Place::Folder(_)),
+            on_server: matches!(place, Place::Folder(folder) if is_remote(folder)),
             in_recycle_bin: *place == Place::RecycleBin,
             can_paste: ask_clipboard && Backend::engine(cx).shell.can_paste(),
             can_go_back: history.can_go_back(),

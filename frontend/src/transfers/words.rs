@@ -8,6 +8,7 @@ use std::{
 
 use backend_core::{
     items::{ItemPath, day_of},
+    navigation::{address_parts, is_remote},
     operations::journal::{HistoryEntry, OperationKind},
 };
 use backend_engine::operations::{Failure, Task};
@@ -15,6 +16,7 @@ use backend_engine::operations::{Failure, Task};
 use super::Work;
 use crate::{
     files::words::date,
+    ui::servers::server_problem,
     ui::text::{number, size, t, t_with},
 };
 
@@ -31,9 +33,14 @@ pub fn fill(key: &'static str, values: &[&dyn Display]) -> String {
     text
 }
 
-/// The last part of a path. A whole drive has only its letter.
+/// The last part of a path. A whole drive has only its letter, and a server its name.
 pub fn name(path: &Path) -> String {
-    path.file_name().map_or_else(|| path.display().to_string(), |name| name.to_string_lossy().into_owned())
+    match path.file_name() {
+        Some(name) => name.to_string_lossy().into_owned(),
+        // Which server or Linux system it is.
+        None if is_remote(path) => address_parts(path).pop().map(|part| part.name).unwrap_or_default(),
+        None => path.display().to_string(),
+    }
 }
 
 /// The name of the folder that holds `path`.
@@ -106,6 +113,7 @@ pub fn task_title(task: &Task) -> String {
         Task::Restore(items) if items.len() == 1 => t("transfers.task.restore_one").into(),
         Task::Restore(items) => t_with("transfers.task.restore", items.len()),
         Task::EmptyRecycleBin(_) => t("transfers.task.empty_bin").into(),
+        Task::Open(items) => t_with("transfers.task.open", some(items)),
         Task::Undo(_) => t("transfers.task.undo").into(),
         Task::Redo(_) => t("transfers.task.redo").into(),
     }
@@ -121,6 +129,7 @@ pub fn task_icon(task: &Task) -> &'static str {
         Task::Delete { .. } | Task::EmptyRecycleBin(_) => "trash",
         Task::Restore(_) | Task::Undo(_) => "undo",
         Task::Redo(_) => "refresh",
+        Task::Open(_) => "download",
     }
 }
 
@@ -241,6 +250,9 @@ const ERRORS: [&str; 29] = [
 
 /// What a code of the engine means.
 pub fn error(code: &str) -> &'static str {
+    if let Some(problem) = server_problem(code) {
+        return problem;
+    }
     let is_it = |key: &&&str| key.strip_prefix("transfers.error.") == Some(code);
     t(ERRORS.iter().find(is_it).copied().unwrap_or("transfers.error.failed"))
 }

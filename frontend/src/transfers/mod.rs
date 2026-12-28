@@ -1,11 +1,11 @@
 //! Copies, moves, deletes and undo: questions, progress and history.
 
-mod confirm;
+pub(crate) mod confirm;
 mod conflict;
 mod history;
 mod keep;
 mod panel;
-mod parts;
+pub(crate) mod parts;
 mod stopped;
 #[cfg(test)]
 #[path = "../../tests/unit/transfers/test_place.rs"]
@@ -100,6 +100,7 @@ impl Transfers {
     /// Asks what must be asked, then does the work and shows its progress.
     pub fn start(&mut self, work: FileWork, window: &mut Window, cx: &mut Context<Self>) {
         let task = match work {
+            FileWork::Open(items) => Task::Open(items),
             FileWork::Copy { items, to } => Task::Copy { items, to },
             FileWork::Move { items, to } => Task::Move { items, to },
             FileWork::Link { .. } => return (self.run)(Command::Tell("transfers.no_links"), window, cx),

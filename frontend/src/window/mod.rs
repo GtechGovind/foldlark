@@ -12,6 +12,7 @@ mod opening;
 mod outside;
 mod pane;
 mod remember;
+mod servers;
 mod sheets;
 mod sidebar;
 mod stack;
@@ -92,6 +93,7 @@ pub struct MainWindow {
     previewed: Option<ItemPath>,
     palette: Entity<Palette>,
     transfers: Entity<Transfers>,
+    connecting: servers::Connecting,
     details: details::Details,
     _remembered: [Subscription; 2],
     _subscriptions: Vec<Subscription>,
@@ -151,6 +153,7 @@ impl MainWindow {
                 cx.on_focus_lost(window, Self::focus_pane),
             ],
             transfers,
+            connecting: servers::Connecting::default(),
             details: details::Details::default(),
             preview,
             run,
@@ -198,18 +201,24 @@ impl MainWindow {
                     cx.background_spawn(async move { while clearing.next().await.is_some() {} }).detach();
                 }
             }
+            Task::Open(_) if ended.all_done => self.tell("servers.copy_opened", window, cx),
             _ => {}
         }
-        // Windows does not tell when something in the Recycle Bin changes.
-        let bins: Vec<_> = self
+        if matches!(ended.task, Task::Open(_)) {
+            return;
+        }
+        // Nobody tells when something changes in the Recycle Bin, on a server or on some network drives.
+        let silent: Vec<_> = self
             .panes
             .iter()
             .filter_map(|(key, pane)| {
-                (*self.place_of(*key)? == Place::RecycleBin).then(|| pane.shown_folder().cloned())?
+                let folder = pane.shown_folder()?;
+                let is_bin = *self.place_of(*key)? == Place::RecycleBin;
+                (is_bin || folder.read(cx).is_not_watched()).then(|| folder.clone())
             })
             .collect();
-        for bin in bins {
-            bin.update(cx, |bin, cx| bin.action(ActionId::Refresh, window, cx));
+        for folder in silent {
+            folder.update(cx, |folder, cx| folder.action(ActionId::Refresh, window, cx));
         }
     }
 

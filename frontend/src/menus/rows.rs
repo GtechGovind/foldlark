@@ -138,6 +138,7 @@ fn reason(need: Needs) -> &'static str {
         Needs::Selection => "menus.why.nothing_selected",
         Needs::OneItem => "menus.why.not_one_selected",
         Needs::Folder => "menus.why.not_in_folder",
+        Needs::OnThisPc => "menus.why.on_a_server",
         Needs::Clipboard => "menus.why.nothing_to_paste",
         Needs::OtherPane | Needs::OtherFolder => "menus.why.other_pane",
         Needs::Undo => "menus.why.nothing_to_undo",

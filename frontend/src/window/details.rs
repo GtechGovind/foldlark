@@ -7,9 +7,12 @@ use std::{
 
 use backend_core::{
     items::{Item, ItemKind, ItemPath},
-    navigation::Place,
+    navigation::{Place, is_remote},
 };
-use backend_engine::media::{Media, Picture, PictureFacts, Preview, Row, Wanted};
+use backend_engine::{
+    drives::{Permissions, linux_path},
+    media::{Media, Picture, PictureFacts, Preview, Row, Wanted},
+};
 use gpui::{Context, RenderImage, SharedString, Task, Window};
 
 use super::MainWindow;
@@ -29,6 +32,9 @@ const EDGE: u32 = 512;
 /// What takes longer gets a placeholder.
 const SLOW: Duration = Duration::from_millis(100);
 
+/// A larger file on a server is not loaded only because it was selected.
+const FROM_SERVER: u64 = 2 << 20;
+
 /// What to show of a file.
 #[derive(Default)]
 pub(super) enum Inside {
@@ -47,6 +53,8 @@ pub struct Details {
     pub(super) of: Option<(ItemPath, Option<SystemTime>)>,
     pub(super) inside: Inside,
     pub(super) picture: Option<PictureFacts>,
+    /// Who may do what, for what is on a server or in a Linux system.
+    pub(super) rights: Option<Permissions>,
     pub(super) is_slow: bool,
     /// Dropping them stops the loading.
     jobs: Vec<Task<()>>,
@@ -81,9 +89,14 @@ impl MainWindow {
         }
         let has_job = of.is_some();
         self.details.of = of;
+        if let Some((path, _)) = &selected {
+            self.read_rights(path, cx);
+        }
         match selected {
             // Reading a file that is only in the cloud would download it.
             Some((_, item)) if item.cloud_only || item.kind == ItemKind::Folder => self.details.inside = Inside::Closed,
+            // All of it would have to come from the server, only for a first look.
+            Some((path, item)) if is_remote(&path) && item.size > FROM_SERVER => self.details.inside = Inside::Closed,
             Some((path, item)) => self.read_details(path, &item, cx),
             None => {}
         }
@@ -97,6 +110,22 @@ impl MainWindow {
                 });
             }));
         }
+    }
+
+    /// Files of Windows have none of these.
+    fn read_rights(&mut self, path: &ItemPath, cx: &mut Context<Self>) {
+        if !is_remote(path) && linux_path(path).is_none() {
+            return;
+        }
+        // Without a thread the panel leaves them out.
+        let Ok(rights) = Backend::engine(cx).drives.permissions(path.clone()) else { return };
+        self.details.jobs.push(cx.spawn(async move |this, cx| {
+            let rights = rights.next().await;
+            let _ = this.update(cx, |this, cx| {
+                this.details.rights = rights;
+                cx.notify();
+            });
+        }));
     }
 
     fn read_details(&mut self, path: ItemPath, item: &Item, cx: &mut Context<Self>) {

@@ -2,7 +2,7 @@
 
 use std::path::Path;
 
-use backend_core::preview::Encoding;
+use backend_core::{navigation::split_remote, preview::Encoding};
 use gpui::{
     AnyElement, App, Bounds, Context, FontWeight, IntoElement, MouseButton, Pixels, Render, Role, Window, div, point,
     prelude::*, px, size,
@@ -14,6 +14,7 @@ use crate::ui::{
     controls::{icon_button, quiet, text_button},
     icons::icon,
     motion,
+    servers::server_problem,
     text::{number, size as bytes, t, t_with},
     theme::{colors, shadow, sizes},
 };
@@ -264,6 +265,9 @@ fn facts(shown: &Shown, cx: &App) -> String {
 
 /// The computer that has the file, such as "nas.local" of `\\\\nas.local\\photos`.
 fn server(path: &Path) -> Option<String> {
+    if let Some((name, _)) = split_remote(path) {
+        return Some(name);
+    }
     let path = path.to_str()?.strip_prefix(r"\\")?;
     path.split('\\').next().map(str::to_owned).filter(|name| !name.is_empty())
 }
@@ -305,6 +309,6 @@ pub(super) fn problem_text(code: &str) -> &'static str {
         "damaged" => "preview.damaged",
         "too_large" => "preview.too_large",
         "folder" => "preview.folder",
-        _ => "preview.failed",
+        _ => return server_problem(code).unwrap_or_else(|| t("preview.failed")),
     })
 }

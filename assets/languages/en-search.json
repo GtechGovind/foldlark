@@ -81,6 +81,7 @@
   "search.blocked.nothing_selected": "Select something first",
   "search.blocked.not_one_selected": "Select one item first",
   "search.blocked.not_in_folder": "Open a folder first",
+  "search.blocked.on_a_server": "Not for folders on a server",
   "search.blocked.not_in_recycle_bin": "Only in the Recycle Bin",
   "search.blocked.nothing_to_paste": "Copy or cut something first",
   "search.blocked.nothing_behind": "There is nothing to go back to",

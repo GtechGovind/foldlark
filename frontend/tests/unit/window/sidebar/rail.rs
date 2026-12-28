@@ -34,7 +34,7 @@ fn a_small_window_has_icons_and_lists_beside_them(cx: &mut TestAppContext) {
         until(cx, |cx| view.read_with(cx, |view, _| view.sidebar.pins.len() == at + 1));
     }
     assert_eq!(spot(&view, cx), Some(Spot::Home));
-    for label in ["Home", "Recycle Bin", "Pinned", "Drives"] {
+    for label in ["Home", "Recycle Bin", "Pinned", "Drives", "Elsewhere"] {
         assert!(named(label, cx).is_some(), "{label}");
     }
 
@@ -58,6 +58,12 @@ fn a_small_window_has_icons_and_lists_beside_them(cx: &mut TestAppContext) {
     go(&view, &folder.make("three"), cx);
     assert_eq!(spot(&view, cx), Some(Spot::Drives));
     // A click beside the list only closes it.
+    go(&view, &backend_core::navigation::remote_path("Nobody", ""), cx);
+    assert_eq!(spot(&view, cx), Some(Spot::Elsewhere));
+    open(&view, List::Elsewhere, cx);
+    assert!(named("Connect to a server", cx).is_some());
+    cx.simulate_keystrokes("escape");
+    go(&view, &folder.make("three"), cx);
     open(&view, List::Drives, cx);
     cx.simulate_click(point(px(600.), px(500.)), gpui::Modifiers::default());
     assert!(!is_open(&view, cx));

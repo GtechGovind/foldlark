@@ -31,6 +31,15 @@ pub enum Command {
         folder: ItemPath,
         as_admin: bool,
     },
+    /// Sign in at a server, asking what must be asked, and then show it.
+    OpenServer {
+        name: String,
+        then: Arrive,
+    },
+    /// The form to add a server, or to change the one with this name.
+    EditServer(Option<String>),
+    /// Take a server off the list, after a question.
+    RemoveServer(String),
     /// Start an installed app by its id.
     StartApp(String),
     /// Open a Windows Settings page by its `ms-settings:` address.
@@ -49,8 +58,20 @@ pub enum Command {
     Tell(&'static str),
 }
 
+/// What happens once a server has let us in.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum Arrive {
+    /// Its first folder is shown here.
+    Here,
+    InNewTab,
+    /// This folder could not be shown before. It is tried again.
+    At(ItemPath),
+}
+
 #[derive(Clone, Debug)]
 pub enum FileWork {
+    /// Files on a server, as copies that can only be read.
+    Open(Vec<ItemPath>),
     Copy {
         items: Vec<ItemPath>,
         to: ItemPath,

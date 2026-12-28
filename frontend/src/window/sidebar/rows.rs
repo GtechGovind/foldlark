@@ -156,11 +156,11 @@ impl MainWindow {
     }
 
     /// Whether the active pane shows this place.
-    fn is_here(&self, place: &Place) -> bool {
+    pub(super) fn is_here(&self, place: &Place) -> bool {
         self.active_panes().is_some_and(|panes| panes.active().current().place == *place)
     }
 
-    fn row(
+    pub(super) fn row(
         &self,
         id: impl Into<gpui::ElementId>,
         label: SharedString,
@@ -194,7 +194,7 @@ impl MainWindow {
 }
 
 /// Opens this menu with the right button.
-fn right_click(
+pub(super) fn right_click(
     row: Stateful<Div>,
     cx: &mut Context<MainWindow>,
     menu: impl Fn(&MainWindow, &mut Context<MainWindow>) -> menus::Menu + 'static,
@@ -225,17 +225,17 @@ pub(super) fn opens(row: Stateful<Div>, place: Place, cx: &mut Context<MainWindo
 }
 
 /// The icon in front of a row.
-fn sign(name: &'static str, is_here: bool, cx: &Context<MainWindow>) -> Svg {
+pub(super) fn sign(name: &'static str, is_here: bool, cx: &Context<MainWindow>) -> Svg {
     let colors = colors(cx);
     icon(name, px(20.)).text_color(if is_here { colors.accent_text } else { colors.text })
 }
 
-fn row_name(name: SharedString) -> Div {
+pub(super) fn row_name(name: SharedString) -> Div {
     div().flex_1().min_w_0().truncate().child(name)
 }
 
 /// A few letters at the end of a row, such as the free space.
-fn note(text: SharedString, cx: &Context<MainWindow>) -> Div {
+pub(super) fn note(text: SharedString, cx: &Context<MainWindow>) -> Div {
     div()
         .flex_none()
         .text_size(px(sizes(cx).text - 2.))
