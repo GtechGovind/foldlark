@@ -13,7 +13,12 @@ follows the screen rests. GPUI has a hook for this (`PlatformWindow::frame_waker
 Windows.
 
 - `src/beat.rs` is new: it knows whether frames are needed.
-- `src/platform.rs`, `src/window.rs`, `src/events.rs` and `src/direct_manipulation.rs` ask it. Each place says
-  "Foldlark" in a comment.
+- `src/platform.rs`, `src/window.rs`, `src/events.rs` and `src/direct_manipulation.rs` ask it.
+
+The original also reads all fonts of Windows again for each font that it cannot find. The app starts with three such
+questions, which took a third of the time until the first picture. In `src/direct_write.rs` a list that was read a moment
+ago is not read again.
+
+Each changed place says "Foldlark" in a comment.
 
 For a newer version, copy it here and make the same changes, or remove this folder when GPUI rests by itself.
