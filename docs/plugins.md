@@ -11,9 +11,8 @@ needed, asks it questions, and ends it when it misbehaves. This page shows how t
 `README.md` with its job. A folder without a `Cargo.toml` is not built yet. `plugins/git` is a small complete example.
 This page describes the interface as it is in the code.
 
-Plugins are part of this repository and are built with the app. There is no way to load a plugin from another
-place. [plugins/extensions](../plugins/extensions/README.md) has the design for add-ons of other people, and says why they
-are not built yet.
+Plugins are part of this repository and are built with the app. Programs of other people are add-ons. They run shut in,
+and [add-ons.md](add-ons.md) is their interface.
 
 ## What a plugin may use
 
@@ -219,8 +218,9 @@ One good answer sets the count of failures back to zero. Every error has a `code
 5. The program is in a Windows job object that belongs to the app. When the app ends or crashes, Windows ends the
    plugin.
 
-`plugins/api` does not lower the rights of the plugin. It runs as the signed-in user, like the app. A plugin that
-handles risky files must restrict itself.
+A plugin runs as the signed-in user, like the app. One that handles risky files must restrict itself, or is started with
+`Plugin::locked`: then it is in a Windows app container without rights and gets only files that are open already. With
+`draws: false` Windows also refuses it all calls for windows and drawing.
 
 ## The messages
 

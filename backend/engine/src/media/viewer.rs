@@ -13,7 +13,7 @@ use std::{
 use backend_core::logs::{Job, events::VIEWER_OPEN};
 use backend_system::media::{PreviewFile, SharedMemory};
 use plugin_api::{
-    Plugin, PluginError,
+    Lock, Plugin, PluginError,
     viewer::{Answer, Canvas, File, Found, Kind, Line, MAX_FOUND, MAX_PAGES, Question, View, What},
 };
 
@@ -71,7 +71,8 @@ pub struct Playable {
 
 impl Viewer {
     pub fn new(shared: &Shared) -> Self {
-        Self { plugin: Plugin::new("viewer-host", &shared.data).locked(MEMORY), next: AtomicU64::new(1) }
+        let lock = Lock { name: "Foldlark.Locked".into(), memory: MEMORY, draws: true };
+        Self { plugin: Plugin::new("viewer-host", &shared.data).locked(lock), next: AtomicU64::new(1) }
     }
 
     /// Opens a file, unless its name says that the program is not needed for it. An error is a short fixed reason.

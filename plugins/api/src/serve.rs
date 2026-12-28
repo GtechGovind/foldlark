@@ -93,6 +93,19 @@ where
     Q: DeserializeOwned,
     A: Serialize,
 {
+    serve_as(VERSION, program, answer)
+}
+
+/// Like [`serve`], in another version of the messages, such as that of the add-ons.
+pub fn serve_as<Q, A>(
+    version: u32,
+    program: &str,
+    answer: impl Fn(Q, &Reply) -> Result<A, &'static str> + Send + Sync + 'static,
+) -> io::Result<()>
+where
+    Q: DeserializeOwned,
+    A: Serialize,
+{
     if let Some(data) = std::env::args_os().nth(1).filter(|data| !data.is_empty()) {
         let data = PathBuf::from(data);
         logs::ledger::keep(&data, program);
@@ -100,7 +113,7 @@ where
         let _ = logs::start_logging(&data.join("logs"), program);
     }
     let out = Arc::new(Mutex::new(io::stdout()));
-    send(&out, &FromPlugin::Hello { version: VERSION })?;
+    send(&out, &FromPlugin::Hello { version })?;
     let (events, happened) = channel();
     let read_events = events.clone();
     thread::Builder::new().name("questions".into()).spawn(move || read(&read_events))?;

@@ -93,3 +93,7 @@ pub fn rest(cx: &mut App) {
     background.settings = None;
     background.rest = Some(task);
 }
+
+#[cfg(test)]
+#[path = "../../tests/unit/app/background.rs"]
+mod tests;

@@ -27,7 +27,7 @@ use gpui::{App, Global, QuitMode, WindowingRequest};
 pub use background::window_closed;
 pub use commands::{Arrive, Command, FileWork, Organising, Run};
 pub use keys::action_for_key;
-pub use look::{apply_look, change_settings};
+pub use look::{apply_look, change_settings, follow_changes, set_touch_mode};
 pub use portable::is_portable;
 pub use quit::{is_working, quit, quit_if_idle};
 pub use start::after_first_frame;
@@ -129,6 +129,7 @@ fn run_with(engine: Engine, data: &Path, ask: Ask, listener: Option<Listener>, i
         cx.on_app_quit(move |cx| {
             let own = own.take();
             crate::window::quit(cx);
+            let life = start::life(cx);
             let engine = Backend::engine(cx);
             cx.background_executor().spawn(async move {
                 // Such as where the window was. Without a disk to write to, nothing more can be done.
@@ -137,25 +138,25 @@ fn run_with(engine: Engine, data: &Path, ask: Ask, listener: Option<Listener>, i
                 engine.workspaces.finish();
                 engine.search.close();
                 engine.close();
-                logs::note(events::APP_STOP);
+                life.step(".stop", None);
+                life.done(None);
                 logs::flush(Duration::from_millis(500));
                 // Last, so that nothing is written after it.
                 drop(own);
             })
         })
         .detach();
-        let job = start::start_job(&start);
+        start::begin(&start, cx);
         if ask == Ask::Ready {
             start::start_work(cx);
             background::rest(cx);
-            job.done(None);
         } else {
-            start::open_window(ask, job, cx);
+            start::open_first_window(ask, cx);
         }
     });
 }
 
 /// Opens a window, also when the app was only ready in the background.
 pub fn open_window(cx: &mut App) {
-    start::open_window(Ask::Window, logs::Job::start(events::APP), cx);
+    start::open_window(Ask::Window, logs::Job::start(events::APP_WINDOW), cx);
 }

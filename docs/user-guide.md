@@ -79,6 +79,7 @@ the three dots.
 
 - Scroll up over the sheets behind to slide them apart. Each then shows its folders, and a click opens one. Scroll
   down to close them. Alt with the wheel does the same anywhere in the window.
+- Alt+Down opens and closes them too, and Escape closes them. A sheet that cannot be read says why.
 - Each sheet behind shows its path as a line of names. Click a name to go to that folder.
 - Click the arrow in front of a name to see the folders beside it.
 - A long path shows its first folder and its last two. The three dots open a menu with the folders between.
@@ -139,6 +140,9 @@ gone, the nearest folder above it that still exists is offered.
   to turn the order around. Shift+click another column name, or press Shift+Enter on it, to sort equal items by that
   one too. Drag the edge of a column name to change its width, or double-click the edge to fit the longest text. With
   the keyboard, move to a column name and press Shift+Left or Shift+Right.
+  - Right-click a column name, or press the Menu key on it, to show or hide a column. "More columns…" lists every
+    detail that Windows knows, such as artist or date taken.
+  - Drag a column name to another place, or press Ctrl+Left or Ctrl+Right on it. The name of the items stays first.
 - **Icons** (Ctrl+2) shows tiles. Pictures show a small copy of themselves. Ctrl with the mouse wheel, or pinching
   on a touchpad, changes the size. A long name takes up to three lines.
 - **Only names** (Ctrl+3) shows many columns of names, which scroll sideways.
@@ -220,6 +224,24 @@ The Menu key or Shift+F10 opens the right-click menu for the selection.
 Hold the pen still just above a file, and a card shows its picture or its first lines. Touch the file with the button of
 the pen pressed to open its menu.
 
+### With fingers
+
+| To do | On a touch screen |
+| --- | --- |
+| Select | Tap |
+| Open | Tap twice, or once if one click opens |
+| Open the menu | Hold still, then lift |
+| Move or copy items | Hold still, then drag them to a folder. A menu asks what to do |
+| Scroll | Swipe. The list glides on |
+| Back, forward | Swipe sideways |
+| Larger or smaller icons, and zoom in the preview | Two fingers apart or together |
+| Show the sheets behind, and close them | Two fingers down, and up |
+
+A moment after the first touch, buttons and rows become large enough for fingers, and a bar at the bottom of the sheet
+holds what is done most with files. **Select several** in that bar lets each tap add an item or take it away. Moving the
+mouse brings the usual sizes back. In Settings, page "Look", **Large targets for fingers** is always on, always off, or
+automatic.
+
 ## Working with files
 
 Everything here can also be reached from the right-click menu and from the search box (Ctrl+K).
@@ -238,6 +260,12 @@ Everything here can also be reached from the right-click menu and from the searc
 | Properties | Alt+Enter |
 | Terminal in this folder | Shift+F4 |
 | Undo, redo | Ctrl+Z, Ctrl+Y |
+
+**The right-click menu** shows what most people use daily. **More** has the rest: copy and move to, checksums, older
+versions, the other ways to copy a path, your commands, add-ons and scripts. **Other apps** has what your other programs
+add. A letter goes to the next row that starts with it. **Change this menu**, at the end of More, hides, renames, moves
+or pins rows. "Put on the first level" brings a row up from More or Other apps, and the same command takes it back.
+Folders, the empty space and each type of file have a menu of their own.
 
 **Rename.** The name becomes a text box with the name selected, without its ending. Enter saves and Esc gives up. Tab
 saves and renames the next item, Shift+Tab the one before. A name that Windows does not allow is explained below the
@@ -620,7 +648,8 @@ The Recycle Bin in the sidebar lists your deleted items, with the folder each on
 
 - **Restore** puts the selected items back. An item has to be restored before it can be opened.
 - **Delete forever** removes the selected items for good, after a question.
-- **Empty Recycle Bin** removes everything in it, after a question.
+- **Empty Recycle Bin** removes everything in it, after a question. With deleted items of more than one drive, the
+  right-click menu can also empty the bin of only one of them.
 
 ## In place of File Explorer
 
@@ -646,7 +675,7 @@ Ways back:
 4. Removing the app. The uninstaller gives folders back first.
 
 If the page says "Needs a repair", only a part of the change is in place. **Repair** completes it, and **Back to File
-Explorer** takes it back.
+Explorer** takes it back. The app looks for this when it starts, and asks you then.
 
 ## Settings
 
@@ -667,6 +696,7 @@ Ctrl+, opens Settings in a tab. "Find a setting" searches all pages. Every chang
 | Movement | 0 to 100% | 50% |
 | Text size | 12 to 20 px | 14 px |
 | Row height | 28 to 60 px | 40 px |
+| Large targets for fingers | Automatic, On, Off | Automatic |
 | Corners | 0 to 28 px | 20 px |
 | Sidebar width | 180 to 360 px | 220 px |
 
@@ -757,6 +787,23 @@ With "Use the Recycle Bin" off, Delete removes items for good, and the app asks 
 **Connections** lists every connection that the app or one of its plugins made: with which computer, what for, when, and
 how much was sent and received. The list stays on this PC. **Clear list** removes it.
 
+### Add-ons
+
+An add-on is a small program of somebody else that adds rows to the right-click menu, columns to lists, or previews.
+"Choose…" installs one from a zip file, after it says what the add-on may do. Each runs shut in: it reaches no network,
+no other program, and no files but those it is asked about. New files that it makes are saved only after a question.
+
+A switch turns each add-on off, and "Remove" deletes it. One that is too slow or stops working three times in a row is
+switched off, and a message names it. Its columns are in lists with enough room, for the files they are made for, and not
+with two sides. In archives and on servers there are no add-ons and scripts. [add-ons.md](add-ons.md) explains how to
+write one.
+
+**Scripts** are your own PowerShell files. "Open the folder" shows where they go. A file such as `Zip it.ps1` is then
+under Scripts, in More of the right-click menu, for files and folders, and gets their full paths as its arguments
+(`$args`). It runs without a window, and the menu shows "Stop" for it meanwhile. After an hour it is ended. A script may
+do everything you may do, so only put in what you trust. A script from the internet needs a signature, or has to be
+unblocked in its properties.
+
 ### Windows
 
 | Setting | What it does |
@@ -800,6 +847,7 @@ be changed in this version.
 | Alt+Left, Alt+Right | Back, forward |
 | Backspace | Back, or up if set so |
 | Alt+Up | Up one folder |
+| Alt+Down | Show the folders above |
 | Alt+Home | Home |
 | Alt+D, Ctrl+L, F4 | Type a folder path |
 | Ctrl+G | Go to a visited folder |
@@ -852,7 +900,6 @@ Open in File Explorer, Pin, New file, Restore, Empty Recycle Bin, Undo history, 
 - Windows only, for PCs with an Intel or AMD processor. The app is in English.
 - Zip files and other archives open in File Explorer or in their own app. Foldlark does not look into them.
 - Phones, cameras, the Control Panel and libraries are shown by File Explorer.
-- Items that other programs add to the right-click menu of File Explorer are not shown.
 - A shortcut to a file cannot be made yet. Holding Alt while dragging, and "Make a shortcut here", only show a
   message.
 - Search finds names, not text inside files, and nothing on servers.

@@ -5,6 +5,7 @@
 use std::collections::HashMap;
 
 use backend_core::{
+    actions::Focus,
     items::ItemPath,
     navigation::{Place, address_parts},
 };
@@ -14,15 +15,13 @@ use gpui::{App, Bounds, Context, Pixels, ScrollHandle, Task, Window, point, px, 
 use super::MainWindow;
 use crate::{
     app::Backend,
-    ui::{motion::Slide, theme::sizes},
+    ui::{motion::Slide, theme::sizes, touch},
 };
 
 /// The height of the title bar.
 pub const TOP: f32 = 54.;
 /// In a narrower window the sidebar is only icons, and one sheet lies behind.
 const SMALL: f32 = 900.;
-/// What a sheet behind shows of itself.
-pub const STRIP: f32 = 36.;
 /// A sheet behind is this much narrower on each side than the one before it.
 pub const INSET: f32 = 14.;
 /// Without its folders, an opened sheet needs this much.
@@ -30,7 +29,12 @@ const AROUND: f32 = 54.;
 /// The open folder keeps at least this part of the height.
 const FRONT: f32 = 0.42;
 /// A longer line shows its first folder and its last two.
-const LONGEST: usize = 5;
+const LONGEST: usize = 4;
+
+/// What a sheet behind shows of itself.
+pub fn strip() -> f32 {
+    touch::target(36.)
+}
 
 /// Where the parts of the window are, from its size alone.
 pub struct Layout {
@@ -55,7 +59,8 @@ impl Layout {
 pub struct Fan {
     /// From 0, closed, to 1.
     pub open: Slide,
-    pub lists: HashMap<ItemPath, Inside>,
+    /// The folders of each sheet, or the code of why they cannot be read.
+    pub lists: HashMap<ItemPath, Result<Inside, &'static str>>,
     /// Dropping them stops the loading.
     loads: Vec<Task<()>>,
     pub scrolls: [ScrollHandle; 2],
@@ -97,6 +102,25 @@ impl MainWindow {
         }
     }
 
+    /// The same as scrolling over the sheets behind, for the keyboard.
+    pub(super) fn toggle_fan(&mut self, window: &Window, cx: &mut Context<Self>) {
+        let is_small = Layout::of(window, cx).is_small;
+        if self.fan.open.end() > 0. {
+            self.close_fan(cx);
+        } else if !self.lines_behind(is_small).is_empty() {
+            self.open_fan(cx);
+        }
+    }
+
+    /// Whether the key was Escape and closed the sheets. While typing, Escape is for the text.
+    pub(super) fn escapes_fan(&mut self, key: &str, focus: Focus, cx: &mut Context<Self>) -> bool {
+        let closes = key == "escape" && self.fan.open.end() > 0. && focus != Focus::TextBox;
+        if closes {
+            self.close_fan(cx);
+        }
+        closes
+    }
+
     pub(super) fn load_fan(&mut self, cx: &mut Context<Self>) {
         if !self.fan.loads.is_empty() {
             return;
@@ -105,13 +129,13 @@ impl MainWindow {
         let show_hidden = engine.settings.read(|settings| settings.show_hidden);
         let shown: Vec<ItemPath> = self.lines_behind(false).into_iter().filter_map(|mut line| line.pop()).collect();
         self.fan.lists.retain(|folder, _| shown.contains(folder));
-        // Without a thread, or when a folder is closed to us, its sheet shows no folders.
+        // Without a thread its sheet shows no folders.
         self.fan.loads = shown
             .into_iter()
             .filter_map(|folder| Some((engine.drives.folders_in(folder.clone(), show_hidden).ok()?, folder)))
             .map(|(load, folder)| {
                 cx.spawn(async move |this, cx| {
-                    let Some(Ok(inside)) = load.next().await else { return };
+                    let Some(inside) = load.next().await else { return };
                     // The window may be closed by now.
                     let _ = this.update(cx, |this, cx| {
                         this.fan.lists.insert(folder, inside);
@@ -122,16 +146,20 @@ impl MainWindow {
             .collect();
     }
 
+    /// What the last folder of a sheet has in it, once it is read.
+    pub(super) fn folders_on(&self, line: &[ItemPath]) -> Option<&Result<Inside, &'static str>> {
+        self.fan.lists.get(line.last()?)
+    }
+
     /// The tops of all sheets inside the area of the sheets, the front one last.
     pub(super) fn tops(&self, lines: &[Vec<ItemPath>], height: f32, cx: &App) -> Vec<f32> {
         let (open, row) = (self.fan.open.at(cx), sizes(cx).row);
         let room = height * (1. - FRONT) / lines.len().max(1) as f32;
         let mut tops = vec![0.];
         for line in lines {
-            let folders =
-                line.last().and_then(|folder| self.fan.lists.get(folder)).map_or(3, |list| list.folders.len());
-            let full = (AROUND + folders.max(1) as f32 * row).min(room).max(STRIP);
-            tops.push(tops.last().copied().unwrap_or_default() + STRIP + (full - STRIP) * open);
+            let folders = self.folders_on(line).map_or(3, |list| list.as_ref().map_or(1, |list| list.folders.len()));
+            let full = (AROUND + folders.max(1) as f32 * row).min(room).max(strip());
+            tops.push(tops.last().copied().unwrap_or_default() + strip() + (full - strip()) * open);
         }
         tops
     }
@@ -145,7 +173,7 @@ impl MainWindow {
         let Some(sheet) = tops.windows(2).position(|pair| (pair[0]..pair[1]).contains(&y)) else { return false };
         let Some(scroll) = self.fan.scrolls.get(sheet) else { return false };
         // The names at the top are no list.
-        if self.fan.open.end() < 1. || y < tops[sheet] + STRIP {
+        if self.fan.open.end() < 1. || y < tops[sheet] + strip() {
             return true;
         }
         let (now, most) = (-scroll.offset().y, scroll.max_offset().y);

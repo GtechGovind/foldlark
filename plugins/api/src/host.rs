@@ -39,7 +39,7 @@ use windows::{
 
 use crate::{
     FromPlugin, ToPlugin, VERSION, Wish,
-    locked::{self, Job as LockedJob},
+    locked::{self, Job as LockedJob, Lock},
     read_message, write_message,
 };
 
@@ -48,6 +48,10 @@ const MAX_RESTARTS: u32 = 3;
 const START_LIMIT: Duration = Duration::from_secs(5);
 /// How long a stopped question may still take to end by itself.
 const CANCEL_LIMIT: Duration = Duration::from_secs(2);
+/// A shut in program without a question ends after this time. A good one says goodbye by itself a little earlier.
+const IDLE_LIMIT: Duration = Duration::from_secs(65);
+/// Answers in a row that nobody waits for, such as those that come after a limit. More is an attack.
+const MOST_STRAY: u32 = 10_000;
 /// How often a waiting question looks whether it was stopped.
 const LOOK: Duration = Duration::from_millis(50);
 
@@ -98,8 +102,10 @@ pub struct Plugin {
     program: PathBuf,
     arguments: Vec<OsString>,
     frees_programs: bool,
-    /// The most memory of a program that opens risky files. Others have no limit and the user's rights.
-    locked: Option<usize>,
+    /// How a risky program is shut in. Others have no limit and the user's rights.
+    locked: Option<Lock>,
+    /// What it says when it starts.
+    version: u32,
     state: Mutex<State>,
 }
 
@@ -119,7 +125,7 @@ impl Plugin {
 
     /// Any program that calls [`crate::serve`].
     pub fn at(program: PathBuf, arguments: Vec<OsString>) -> Self {
-        Self { program, arguments, frees_programs: false, locked: None, state: Mutex::default() }
+        Self { program, arguments, frees_programs: false, locked: None, version: VERSION, state: Mutex::default() }
     }
 
     /// For a plugin that starts programs for the user. They stay open when the plugin or the app ends.
@@ -127,13 +133,19 @@ impl Plugin {
         Self { frees_programs: true, ..self }
     }
 
-    /// For a plugin that opens risky files. It gets at most `memory` bytes, and reaches no network, no other
+    /// For a plugin that opens risky files, or that somebody else wrote. It reaches no network, no other
     /// program and no file but the ones that [`Self::call_with`] hands over. So it writes no logs either, and
     /// questions to it are not logged: that is up to the caller.
     ///
     /// A bad file can end it, which says nothing about the next one. So it starts again as often as it is needed.
-    pub fn locked(self, memory: usize) -> Self {
-        Self { locked: Some(memory), ..self }
+    /// It ends a minute after its last answer, whether it wants to or not.
+    pub fn locked(self, lock: Lock) -> Self {
+        Self { locked: Some(lock), ..self }
+    }
+
+    /// For programs that are not built with the app and so keep a version of their own.
+    pub fn speaks(self, version: u32) -> Self {
+        Self { version, ..self }
     }
 
     /// Asks one question and waits for the whole answer. `on_part` gets what arrives before the end,
@@ -249,6 +261,10 @@ impl Plugin {
             state.failures += 1;
         }
         let running = Arc::new(started?);
+        if self.locked.is_some() {
+            // Without a thread it ends with the app at the latest.
+            end_when_idle(&running);
+        }
         state.running = Some(running.clone());
         Ok(running)
     }
@@ -277,6 +293,7 @@ struct Connection {
     questions: Sender<ToPlugin>,
     waiting: Waiting,
     next: AtomicU64,
+    answered: Mutex<Instant>,
     /// Windows ends the program when this is closed, also when the app crashes.
     ends_with_us: EndsWithUs,
 }
@@ -302,8 +319,8 @@ enum Broken {
 
 impl Connection {
     fn start(plugin: &Plugin) -> Result<Self, PluginError> {
-        let started = match plugin.locked {
-            Some(memory) => start_locked(&plugin.program, &plugin.arguments, memory),
+        let started = match &plugin.locked {
+            Some(lock) => start_locked(&plugin.program, &plugin.arguments, lock),
             None => start(plugin),
         };
         let Started { process, ends_with_us, mut input, mut output } = started.map_err(|_| PluginError::Missing)?;
@@ -328,10 +345,17 @@ impl Connection {
                     }
                 })
             });
-        let connection = Self { process, questions, waiting, next: AtomicU64::new(0), ends_with_us };
+        let connection = Self {
+            process,
+            questions,
+            waiting,
+            next: AtomicU64::new(0),
+            answered: Mutex::new(Instant::now()),
+            ends_with_us,
+        };
         threads.map_err(|_| PluginError::Missing)?;
         match greeting.recv_timeout(START_LIMIT) {
-            Ok(Ok(FromPlugin::Hello { version: VERSION })) => Ok(connection),
+            Ok(Ok(FromPlugin::Hello { version })) if version == plugin.version => Ok(connection),
             Ok(Ok(FromPlugin::Hello { .. })) => Err(PluginError::OtherVersion),
             Err(RecvTimeoutError::Timeout) => Err(PluginError::TooSlow),
             _ => Err(PluginError::Broken),
@@ -359,9 +383,24 @@ impl Connection {
             Err(Broken::Error(PluginError::Broken))
         };
         if let Some(waiting) = &mut *self.waiting() {
+            *self.answered.lock().unwrap_or_else(PoisonError::into_inner) = Instant::now();
             waiting.remove(&id);
         }
         result
+    }
+
+    /// How long it still may live without a question. `None` when it is gone, or was ended now.
+    fn idle_left(&self) -> Option<Duration> {
+        let mut open = self.waiting();
+        let since = self.answered.lock().unwrap_or_else(PoisonError::into_inner).elapsed();
+        let left = if open.as_ref()?.is_empty() { IDLE_LIMIT.saturating_sub(since) } else { IDLE_LIMIT };
+        if left.is_zero() {
+            // Whoever asks from now on gets a new program.
+            *open = None;
+            self.kill();
+            return None;
+        }
+        Some(left)
     }
 
     fn wait<P: DeserializeOwned, A: DeserializeOwned>(
@@ -457,10 +496,22 @@ impl Connection {
     }
 }
 
+/// Ends the program some time after its last answer. It is not trusted to do that itself.
+fn end_when_idle(running: &Arc<Connection>) {
+    let running = Arc::downgrade(running);
+    let watch = move || {
+        while let Some(left) = running.upgrade().and_then(|running| running.idle_left()) {
+            thread::sleep(left);
+        }
+    };
+    let _ = thread::Builder::new().name("plugin idle".into()).spawn(watch);
+}
+
 /// Hands each answer to the one who asked, until the program ends or sends rubbish.
 fn read_answers(output: &mut impl Read, waiting: &Waiting) {
     let lock = || waiting.lock().unwrap_or_else(PoisonError::into_inner);
-    loop {
+    let mut stray = 0;
+    while stray < MOST_STRAY {
         let message = read_message(output);
         let id = match &message {
             Ok(FromPlugin::Part { id, .. } | FromPlugin::Done { id, .. } | FromPlugin::Failed { id, .. }) => *id,
@@ -475,10 +526,14 @@ fn read_answers(output: &mut impl Read, waiting: &Waiting) {
         if let (Ok(message), Some(open)) = (message, &*lock())
             && let Some(sender) = open.get(&id)
         {
-            // Nobody waits any more after a limit.
+            stray = 0;
             let _ = sender.send(message);
+        } else {
+            // Nobody waits any more after a limit.
+            stray += 1;
         }
     }
+    *lock() = None;
 }
 
 fn start(plugin: &Plugin) -> io::Result<Started> {
@@ -501,8 +556,8 @@ fn start(plugin: &Plugin) -> io::Result<Started> {
     })
 }
 
-fn start_locked(program: &Path, arguments: &[OsString], memory: usize) -> io::Result<Started> {
-    let started = locked::start(program, arguments, memory)?;
+fn start_locked(program: &Path, arguments: &[OsString], lock: &Lock) -> io::Result<Started> {
+    let started = locked::start(program, arguments, lock)?;
     Ok(Started {
         process: started.process,
         ends_with_us: EndsWithUs::Locked(started.job),

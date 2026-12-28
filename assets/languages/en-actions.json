@@ -137,5 +137,6 @@
   "action.print_list": "Print the list of files",
   "action.select_matching": "Select by name, type or date",
   "action.put_on_shelf": "Put on the shelf",
-  "action.show_shelf": "Show the shelf"
+  "action.show_shelf": "Show the shelf",
+  "action.open_stack": "Show the folders above"
 }

@@ -13,6 +13,7 @@ mod facts;
 mod file;
 mod icons;
 mod picture;
+mod properties;
 #[cfg(test)]
 #[path = "../../tests/unit/media/samples.rs"]
 mod samples;
@@ -37,6 +38,7 @@ pub(crate) use icons::prepare_icons;
 pub use icons::{IconOf, load_icon, load_icon_in};
 pub(crate) use picture::from_shell_bitmap;
 pub use picture::{Pixels, from_icon, load_far_picture, load_picture};
+pub use properties::{Property, all_properties, read_properties};
 pub use shared::SharedMemory;
 pub use sound::Speaker;
 pub use thumbnails::{Thumbnail, Wanted, load_thumbnails, save_thumbnail, saved_thumbnail};

@@ -64,12 +64,18 @@ pub fn problem(code: &str) -> &'static str {
         "plugin_missing" | "plugin_other_version" => "menus.problem.no_plugin",
         "plugin_broken" | "plugin_gave_up" | "plugin_too_slow" => "menus.problem.other_program",
         "nothing_selected" => "menus.problem.nothing_selected",
+        "script_failed" => "menus.problem.script",
+        "script_too_long" => "menus.problem.script_too_long",
+        "script_too_many" => "menus.problem.script_too_many",
+        "script_not_started" => "menus.problem.script_not_started",
+        "in_archive" => "transfers.error.in_archive",
+        "not_local" => "transfers.error.not_local",
         _ => "menus.problem.failed",
     }
 }
 
 /// Tells the user what went wrong. The work goes on when the menu is gone.
-fn follow(job: io::Result<Running<&'static str>>, run: Run, window: &mut Window, cx: &mut App) {
+pub(super) fn follow(job: io::Result<Running<&'static str>>, run: Run, window: &mut Window, cx: &mut App) {
     window
         .spawn(cx, async move |cx| {
             let mut tell = |code: &str| {

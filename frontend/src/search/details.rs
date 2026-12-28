@@ -189,6 +189,7 @@ fn sign_of(action: ActionId) -> &'static str {
         ActionId::GoBack => "back",
         ActionId::GoForward => "forward",
         ActionId::GoUp => "up",
+        ActionId::OpenStack => "down",
         ActionId::Refresh => "refresh",
         ActionId::NewWindow => "window",
         ActionId::NewPrivateWindow => "lock",

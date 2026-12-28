@@ -30,7 +30,8 @@ pub enum Takeover {
     Off,
     /// Our app.
     On,
-    /// Only a part is ours, or our program file is gone. Taking over again or giving back repairs it.
+    /// Only a part is ours, our program file is gone, or another program took folders over after us.
+    /// Taking over again or giving back repairs it.
     Broken,
 }
 
@@ -51,7 +52,8 @@ pub fn state(root: &Key, program: &Path) -> Result<Takeover> {
         ours += usize::from(way.is_ours(root)?);
     }
     if ours == 0 {
-        return Ok(Takeover::Off);
+        // What was there before us is kept only until we give back.
+        return Ok(if root.open(BEFORE)?.is_some() { Takeover::Broken } else { Takeover::Off });
     }
     let mut whole = ours == ways.len() && program.is_file();
     for value in ways.iter().flat_map(|way| &way.0) {

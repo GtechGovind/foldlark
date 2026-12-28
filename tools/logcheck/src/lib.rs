@@ -1,10 +1,19 @@
-//! Compares a log with the lines a story promised. See `.context/logging.md`.
+//! Compares a log with the lines a story promised.
+//!
+//! A story is a chapter `## M1-05 Title` of a Markdown file, with its lines in a block that starts with ```` ```log ````:
+//! an event, then limits such as `ms<=30` or `count>=1`. `!` before it means that it must not appear, `?` that it may.
 
 /// Finds the ```log block of `story`, such as "M1-05", in the text of a story file.
 pub fn proof_of<'a>(story: &str, file: &'a str) -> Option<&'a str> {
     let after = file.split(&format!("## {story} ")).nth(1)?;
     let own = after.split("\n## ").next()?;
     own.split("```log\n").nth(1)?.split("```").next()
+}
+
+/// The names of all stories in a file that promise something, in their order.
+pub fn stories_in(file: &str) -> Vec<&str> {
+    let titles = file.lines().filter_map(|line| line.strip_prefix("## ")?.split_whitespace().next());
+    titles.filter(|story| proof_of(story, file).is_some()).collect()
 }
 
 /// Checks the latest run in `log` against `proof`. The error names the first line that does not match.

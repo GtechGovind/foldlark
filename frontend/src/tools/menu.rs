@@ -17,32 +17,20 @@ use super::{
 };
 use crate::{
     app::{Command, Organising},
-    menus::{Choice, Menu, Row},
+    menus::{Levels, Menu, Row},
 };
 
-/// Adds the rows to the menu for `items`, before the last group, which is about the item itself.
-pub fn add_to_menu(menu: &mut Menu, items: &Arc<[ItemPath]>, place: &Place, now: &Situation, cx: &App) {
-    if items.is_empty() || !matches!(place, Place::Folder(_) | Place::List(_) | Place::Home) {
+/// Adds the rows to the menu for `items`: tags before the last group, which is about the item itself, and the
+/// others to "More". Nobody finds an item of a server or an archive again after a change, so they have none.
+pub fn add_to_menu(levels: &mut Levels, items: &Arc<[ItemPath]>, place: &Place, now: &Situation, cx: &App) {
+    let has_marks = matches!(place, Place::Folder(_) | Place::List(_) | Place::Home) && !now.in_archive;
+    if items.is_empty() || !has_marks || items.iter().any(|item| is_remote(item)) {
         return;
     }
-    // Nobody finds an item of a server or an archive again after a change.
-    let blocked = match () {
-        () if now.in_archive => Some("menus.why.in_archive"),
-        // All of one folder are at the same place.
-        () if items.first().is_some_and(|item| is_remote(item)) => Some("menus.why.on_a_server"),
-        () => None,
-    };
-    if blocked.is_some() {
-        let row = |icon, label| Row { blocked, ..Row::new(icon, label, Choice::Nothing) };
-        let rows = vec![row("tag", "tools.menu.tags"), row("shelf", "tools.menu.collections")];
-        return menu.groups.insert(menu.groups.len().saturating_sub(1), rows);
-    }
-    let mut rows = vec![
-        Row::sub("tag", "tools.menu.tags", lists_menu(ListKind::Tag, items, cx)),
-        Row::sub("shelf", "tools.menu.collections", lists_menu(ListKind::Collection, items, cx)),
-    ];
+    let mut rows = vec![Row::sub("tag", "tools.menu.tags", lists_menu(ListKind::Tag, items, cx))];
+    let mut more = vec![Row::sub("shelf", "tools.menu.collections", lists_menu(ListKind::Collection, items, cx))];
     if let [item] = &items[..] {
-        rows.push(ask("note", "tools.menu.note", Organising::Note(item.clone())));
+        more.push(ask("note", "tools.menu.note", Organising::Note(item.clone())));
     }
     if let Place::List(Listed::Saved(id)) = place
         && tags_now(cx).list(*id).is_some_and(|list| list.kind != ListKind::Search)
@@ -50,7 +38,9 @@ pub fn add_to_menu(menu: &mut Menu, items: &Arc<[ItemPath]>, place: &Place, now:
         let out = Organising::Mark { items: items.clone(), list: *id, on: false };
         rows.push(ask("close", "tools.menu.take_out", out));
     }
-    menu.groups.insert(menu.groups.len().saturating_sub(1), rows);
+    let groups = &mut levels.first.groups;
+    groups.insert(groups.len().saturating_sub(1), rows);
+    levels.more.push(more);
 }
 
 /// Every tag or collection with a check mark, and one more to make.

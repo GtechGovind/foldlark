@@ -13,6 +13,7 @@ pub mod dialogs;
 pub mod drives;
 pub mod duplicates;
 pub mod explorer;
+pub mod extensions;
 pub mod files;
 pub mod git;
 pub mod home;
@@ -38,6 +39,7 @@ pub mod remote;
 pub mod rules;
 mod running;
 mod saved;
+pub mod scripts;
 pub mod search;
 pub mod security;
 mod session;
@@ -49,6 +51,7 @@ pub mod sync;
 pub mod terminal;
 mod text_index;
 mod text_session;
+pub mod touch;
 mod trees;
 mod unignored;
 pub mod updates;
@@ -73,6 +76,7 @@ pub struct Engine {
     pub dialogs: dialogs::Dialogs,
     pub drives: drives::Drives,
     pub duplicates: duplicates::Duplicates,
+    pub extensions: extensions::Extensions,
     pub files: files::Files,
     pub git: git::Git,
     pub home: home::Home,
@@ -86,6 +90,7 @@ pub struct Engine {
     pub places: places::Places,
     pub properties: properties::Properties,
     pub remote: remote::Remote,
+    pub scripts: scripts::Scripts,
     pub search: search::Search,
     pub security: security::Security,
     pub settings: settings::SettingsStore,
@@ -111,6 +116,7 @@ impl Engine {
         let archives = archives::Archives::new(&shared.data);
         let git = git::Git::new(&shared.data);
         let settings = settings::SettingsStore::new(shared);
+        let extensions = extensions::Extensions::new(shared, &archives, &settings);
         let home = home::Home::new(shared);
         let operations = operations::Operations::new(shared, &archives);
         Self {
@@ -119,12 +125,13 @@ impl Engine {
             dialogs: dialogs::Dialogs::new(shared, &home),
             drives: drives::Drives::new(&archives),
             duplicates: duplicates::Duplicates,
+            extensions: extensions.clone(),
             files: files::Files::new(&archives),
             git: git.clone(),
             home,
             inspect: inspect::Inspect,
             last_session: last_session::LastSession::new(shared),
-            media: media::Media::new(shared, &archives),
+            media: media::Media::new(shared, &archives, &extensions),
             menus: menus::Menus::new(shared, &settings),
             rules: rules::Rules::new(&operations),
             operations,
@@ -132,6 +139,7 @@ impl Engine {
             places: places::Places::new(shared, &archives),
             properties: properties::Properties,
             remote: remote::Remote::new(shared, &settings),
+            scripts: scripts::Scripts::new(shared, &archives),
             search: search::Search::new(shared, git),
             security: security::Security,
             sharing: sharing::Sharing::new(shared),

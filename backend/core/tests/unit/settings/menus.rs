@@ -58,3 +58,15 @@ fn each_kind_has_its_own_changes_and_empty_ones_are_forgotten() {
     settings.set_menu(menu);
     assert_eq!(settings, Settings::default());
 }
+
+#[test]
+fn an_entry_is_kept_on_a_level_only_when_the_app_has_it_on_the_other() {
+    let mut menu = MenuEdit::default();
+    menu.raise("checksums", true, false);
+    menu.raise("open", false, true);
+    assert_eq!((&menu.first[..], &menu.more[..]), (&["checksums".to_owned()][..], &["open".to_owned()][..]));
+    menu.pin("checksums", true);
+    menu.raise("checksums", false, false);
+    menu.raise("open", true, true);
+    assert_eq!(menu, MenuEdit::default());
+}

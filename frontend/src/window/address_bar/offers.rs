@@ -18,6 +18,7 @@ use crate::{
         icons::{folder, icon},
         text::t,
         theme::{colors, shadow},
+        touch,
     },
     window::{MainWindow, words},
 };
@@ -178,7 +179,7 @@ impl MainWindow {
                 .role(Role::ListBoxOption)
                 .aria_label(if detail.is_empty() { name.clone() } else { format!("{name}, {detail}") })
                 .aria_selected(is_chosen)
-                .h(px(36.))
+                .h(px(touch::target(36.)))
                 .flex()
                 .items_center()
                 .gap(px(13.))

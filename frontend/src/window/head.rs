@@ -16,6 +16,7 @@ use crate::{
         icons::icon,
         text::{number, size, t, t_with},
         theme::{Colors, colors, sizes},
+        touch,
     },
 };
 
@@ -23,9 +24,9 @@ const HEIGHT: f32 = 68.;
 /// Below this width most tools move into the menu with the three dots.
 const ROOM: f32 = 800.;
 
-type Tool = (&'static str, &'static str, ActionId);
+pub(super) type Tool = (&'static str, &'static str, ActionId);
 
-const EDIT: [Tool; 5] = [
+pub(super) const EDIT: [Tool; 5] = [
     ("cut", "action.cut", ActionId::Cut),
     ("copy", "action.copy", ActionId::Copy),
     ("paste", "action.paste", ActionId::Paste),
@@ -46,7 +47,7 @@ impl MainWindow {
         let panes = self.active_panes()?;
         let place = &panes.active().current().place;
         let (is_split, is_split_down) = (panes.has_two_columns(), panes.is_split_down());
-        let shown = self.active_pane()?.shown_folder().map(|folder| folder.read(cx).view());
+        let shown = self.active_pane()?.shown_folder().map(|folder| folder.read(cx).view(cx));
         let bar = div()
             .id("head")
             .role(Role::Toolbar)
@@ -70,8 +71,9 @@ impl MainWindow {
                 .child(gap(8.))
                 .child(self.labelled("trash", "window.tool.empty", ActionId::EmptyRecycleBin, false, cx))
         } else if width < ROOM {
-            bar.child(button(EDIT[1], cx))
-                .child(button(EDIT[4], cx))
+            // For fingers these are in the bar at the bottom.
+            let edit = if touch::is_on() { &[][..] } else { &[EDIT[1], EDIT[4]][..] };
+            bar.children(edit.iter().map(|tool| button(*tool, cx)))
                 .child(self.more_button(cx))
                 .child(gap(4.))
                 .child(self.new_button(cx))
@@ -84,7 +86,8 @@ impl MainWindow {
                 ActionId::SplitDown => is_split_down,
                 _ => false,
             };
-            bar.children(EDIT.map(|tool| button(tool, cx)))
+            let edit = if touch::is_on() { &[][..] } else { &EDIT[..] };
+            bar.children(edit.iter().map(|tool| button(*tool, cx)))
                 .child(gap(10.))
                 .child(self.arrange_button(cx))
                 .children(VIEW.map(|tool| {
@@ -116,7 +119,7 @@ impl MainWindow {
             .child(
                 pressable("name", with_shortcut(t("window.address.type"), ActionId::EditAddress), cx)
                     .debug_selector(|| "name".into())
-                    .min_w_0()
+                    .min_w(px(touch::target(0.)))
                     .px(px(4.))
                     .rounded(px(8.))
                     .cursor_text()

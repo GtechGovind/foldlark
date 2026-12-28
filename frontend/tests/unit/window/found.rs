@@ -64,7 +64,7 @@ fn only_the_chosen_files_are_moved_while_the_results_change(cx: &mut TestAppCont
     assert_eq!(first, [inside.join("bb report.txt")]);
     run(&view, Command::Action(ActionId::GroupByType), cx);
     assert_eq!(
-        view.read_with(cx, |view, cx| view.active_pane().unwrap().shown_folder().unwrap().read(cx).view().group),
+        view.read_with(cx, |view, cx| view.active_pane().unwrap().shown_folder().unwrap().read(cx).view(cx).group),
         Some(SortBy::Type)
     );
     run(&view, Command::Action(ActionId::Preview), cx);

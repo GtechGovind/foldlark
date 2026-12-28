@@ -8,10 +8,10 @@ use backend_core::{
 };
 use backend_engine::hotkey::Screen;
 use gpui::{
-    AnyWindowHandle, App, AppContext, DisplayId, Global, Pixels, Point, Styled, Task, WeakEntity, Window,
+    Anchor, AnyWindowHandle, App, AppContext, DisplayId, Global, Pixels, Point, Styled, Task, WeakEntity, Window,
     WindowBackgroundAppearance, WindowBounds, WindowOptions, px, size,
 };
-use gpui_component::{Root, TitleBar};
+use gpui_component::{Root, TitleBar, WindowExt, notification::Notification};
 
 use super::{MainWindow, remember, session, sidebar::sections::Sections};
 use crate::{
@@ -30,7 +30,7 @@ struct OpenWindows {
 
 impl Global for OpenWindows {}
 
-/// Opens a window at `place`. `start` is the start-up job, ended by the first frame.
+/// Opens a window at `place`. `start` is the job of opening it, ended by the first frame.
 pub fn open(place: Place, start: Job, cx: &mut App) -> Task<bool> {
     open_with(Tabs::new(place), Some(start), None, None, cx)
 }
@@ -46,7 +46,7 @@ pub fn open_on(screen: Screen, cx: &mut App) {
         return;
     }
     let at = remember::corner_on(screen, cx);
-    open_tabs(Tabs::new(start_place(cx)), Some(Job::start(events::APP)), at, cx);
+    open_tabs(Tabs::new(start_place(cx)), Some(Job::start(events::APP_WINDOW)), at, cx);
 }
 
 /// What a new window without a folder shows.
@@ -150,6 +150,12 @@ pub fn tell(key: &'static str, cx: &mut App) {
         // A window that is closing needs no message.
         let _ = handle.update(cx, |_, window, cx| view.update(cx, |this, cx| this.tell(key, window, cx)));
     }
+}
+
+/// Like [`tell`], for words with a name in them.
+pub fn say(words: String, cx: &mut App) {
+    let message = Notification::new().message(words).placement(Anchor::BottomCenter);
+    in_front(|window, cx| window.push_notification(message, cx), cx);
 }
 
 /// Does something in the window used last, if there is one.

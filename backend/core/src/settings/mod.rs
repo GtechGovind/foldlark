@@ -1,5 +1,7 @@
 //! The settings: one readable file that may be edited by hand.
 
+mod columns;
+mod extensions;
 mod file;
 mod menus;
 mod servers;
@@ -11,6 +13,10 @@ mod views;
 use serde::{Deserialize, Deserializer, Serialize, de::IgnoredAny};
 use serde_json::{Map, Value};
 
+pub use columns::{ColumnId, ColumnView, move_column, show_column, usual_columns};
+pub use extensions::{
+    AddedAction, AddedColumn, AddedViewer, Extension, INTERFACE, MANIFEST, MOST_ITEMS, Manifest, Want,
+};
 pub use file::{SettingsError, SettingsFile};
 pub use menus::{MenuEdit, can_shift};
 pub use servers::{Server, ServerKind};
@@ -46,8 +52,9 @@ pub struct Settings {
     /// Files that Windows itself needs.
     pub show_protected: bool,
     pub show_endings: bool,
-    /// A column with the SHA-256 checksum of each file.
-    pub show_checksums: bool,
+    /// The columns beside the names, in their order.
+    #[serde(deserialize_with = "columns::read")]
+    pub columns: Vec<ColumnView>,
     /// The branch of a Git repository, and marks on what differs from its last commit.
     pub show_git: bool,
     pub sort_by: SortBy,
@@ -93,6 +100,7 @@ pub struct Settings {
     pub movement: u16,
     pub text_size: u16,
     pub row_height: u16,
+    pub touch: Touch,
     /// How round the sheets are, in pixels.
     pub corners: u16,
     /// How wide the sidebar is, in pixels.
@@ -180,6 +188,9 @@ pub struct Settings {
     pub other_menus: bool,
     /// Add-ons of other programs that had trouble, or that the user turned off.
     pub add_ons: Vec<AddOn>,
+    /// Add-ons that the user installed. [`Self::add_ons`] are parts of other programs.
+    #[serde(deserialize_with = "extensions::readable")]
+    pub extensions: Vec<Extension>,
     /// What the user changed in right-click menus, for each kind of file.
     pub menus: Vec<MenuEdit>,
 
@@ -218,7 +229,7 @@ impl Default for Settings {
             show_hidden: false,
             show_protected: false,
             show_endings: true,
-            show_checksums: false,
+            columns: usual_columns(),
             show_git: true,
             sort_by: SortBy::default(),
             sort_descending: false,
@@ -245,6 +256,7 @@ impl Default for Settings {
             movement: 50,
             text_size: 14,
             row_height: 40,
+            touch: Touch::default(),
             corners: 20,
             sidebar_width: 220,
             terminal_height: 260,
@@ -286,6 +298,7 @@ impl Default for Settings {
             search_pages: true,
             other_menus: true,
             add_ons: Vec::new(),
+            extensions: Vec::new(),
             menus: Vec::new(),
             search_ignored: true,
             index: true,
@@ -452,6 +465,17 @@ pub enum OpensIn {
     #[default]
     Tab,
     Window,
+}
+
+/// When buttons and rows are large enough for a finger.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum Touch {
+    /// While fingers are used, until the mouse is.
+    #[default]
+    Automatic,
+    On,
+    Off,
 }
 
 /// What letters do in the file list.

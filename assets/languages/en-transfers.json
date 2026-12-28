@@ -309,5 +309,6 @@
   "transfers.task.split": "Splitting {}",
   "transfers.error.in_archive": "This does not work in an archive. Extract it first.",
   "transfers.error.several_archives": "These items are in several archives. Rename them in one archive at a time.",
-  "transfers.error.leaves_folder": "A new folder can only be made inside this folder."
+  "transfers.error.leaves_folder": "A new folder can only be made inside this folder.",
+  "transfers.ask.empty_drive": "Empty the Recycle Bin of {}?"
 }

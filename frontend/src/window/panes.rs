@@ -10,7 +10,7 @@ use gpui_component::{Sizable, tooltip::Tooltip};
 use super::MainWindow;
 use crate::{
     tools::PanePage,
-    ui::{controls::icon_button, icons::icon, motion, text::t, theme::colors},
+    ui::{controls::icon_button, icons::icon, motion, text::t, theme::colors, touch},
 };
 
 impl MainWindow {
@@ -92,7 +92,7 @@ impl MainWindow {
         let panes = self.active_panes().filter(|panes| panes.count() > 2);
         let is_target = panes.is_some_and(|panes| panes.other_side() == side);
         div()
-            .h(px(40.))
+            .h(px(touch::target(40.)))
             .mb(px(4.))
             .flex_none()
             .flex()

@@ -65,6 +65,28 @@ fn a_conflict_shows_both_sides_and_every_answer(cx: &mut TestAppContext) {
 }
 
 #[gpui::test]
+fn both_files_stand_side_by_side_with_their_pictures(cx: &mut TestAppContext) {
+    let place = Folder::new();
+    let draw = |name: &str, side: u32| {
+        let path = place.file(name, "");
+        image::RgbImage::from_pixel(side, side, image::Rgb([200, 80, 40])).save(&path).unwrap();
+        path
+    };
+    let (from, _) = (draw("from/a.png", 64), draw("to/a.png", 200));
+    let mut test = Test::new(&place, cx);
+    test.start(FileWork::Copy { items: vec![from], to: place.folder("to") });
+    question(&mut test);
+    test.until("both pictures", |view| {
+        view.works[0].conflict.as_ref().is_some_and(|asked| asked.pictures.iter().all(Option::is_some))
+    });
+    let sides = ["transfers-side-0", "transfers-side-1"].map(|name| test.cx.debug_bounds(name).unwrap());
+    assert!(sides[0].right() < sides[1].left() && sides[0].top() == sides[1].top(), "{sides:?}");
+    assert_eq!(sides[0].size, sides[1].size);
+    test.click("transfers-skip");
+    test.ended();
+}
+
+#[gpui::test]
 fn one_answer_can_count_for_the_rest(cx: &mut TestAppContext) {
     let place = Folder::new();
     let mut test = conflicts(&place, 5, cx);
@@ -165,8 +187,10 @@ fn undo_asks_before_it_makes_a_folder_again(cx: &mut TestAppContext) {
 /// Only the words are looked at. Doing it for real would touch the user's own Recycle Bin.
 #[test]
 fn emptying_the_recycle_bin_asks_first() {
-    let steps = confirm::steps(&Question::EmptyRecycleBin);
+    let steps = confirm::steps(&Question::EmptyRecycleBin(None));
     assert_eq!((steps.len(), steps[0].title.as_str()), (1, "Empty the Recycle Bin?"));
+    let steps = confirm::steps(&Question::EmptyRecycleBin(Some(r"D:\".into())));
+    assert_eq!(steps[0].title, "Empty the Recycle Bin of D:?");
 }
 
 #[gpui::test]

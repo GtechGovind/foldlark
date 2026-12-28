@@ -19,6 +19,7 @@ use std::{
 use backend_core::{
     items::Item,
     logs::{Job, events},
+    navigation::is_remote,
 };
 use backend_system::{folders::long_path, operations::OperationError};
 use plugin_api::{
@@ -129,6 +130,14 @@ impl Archives {
     /// Whether `path` is something in an archive, and not the archive itself.
     pub fn is_inside(&self, path: &Path) -> bool {
         self.split(path).is_some_and(|place| !place.inside.is_empty())
+    }
+
+    /// Why other programs cannot open `path`: it is on a server or in an archive.
+    pub(crate) fn why_closed(&self, path: &Path) -> Option<&'static str> {
+        if is_remote(path) {
+            return Some("not_local");
+        }
+        self.is_inside(path).then_some("in_archive")
     }
 
     /// Like [`Self::split`], but goes on into archives that are in archives. With `enter`, also when `path` is one.

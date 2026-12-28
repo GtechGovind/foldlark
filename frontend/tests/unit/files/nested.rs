@@ -6,7 +6,7 @@ use std::{
     time::{Duration, Instant, SystemTime},
 };
 
-use backend_core::{actions::ActionId, items::SortBy};
+use backend_core::{actions::ActionId, settings::ColumnId};
 use backend_engine::files::Below;
 use gpui::{TestAppContext, VisualTestContext};
 
@@ -99,7 +99,7 @@ fn everything_below_is_one_list_until_it_is_turned_off(cx: &mut TestAppContext) 
     let mut test = open(&folder, cx);
     test.act(ActionId::ViewFlat);
     test.until("all is here", |view| view.rows.visible.len() == 7 && view.state == State::Ready);
-    assert!(test.view.read_with(test.cx, |view, _| view.view().is_flat));
+    assert!(test.view.read_with(test.cx, |view, cx| view.view(cx).is_flat));
     let folders = |view: &FolderView| view.rows.visible.iter().filter_map(|&item| view.folder_below(item)).count();
     assert_eq!(test.view.read_with(test.cx, |view, _| folders(view)), 4);
     // Nothing opens in place now, and refreshing keeps the view.
@@ -151,7 +151,10 @@ fn signs_and_full_dates_are_there_when_they_are_wanted(cx: &mut TestAppContext) 
     let mut test = Test::with(new, cx);
     let look = |view: &FolderView| {
         let item = &view.rows.items[1];
-        (view.dates().text(item, now), [SortBy::Date, SortBy::Size, SortBy::Type].map(|by| view.sign_width(by) > 0.))
+        (
+            view.dates().text(item, now),
+            [ColumnId::Date, ColumnId::Size, ColumnId::Type].map(|id| view.sign_width(&id) > 0.),
+        )
     };
     let (short, signs) = test.view.read_with(test.cx, |view, _| look(view));
     assert_eq!((short.len(), signs), (5, [false; 3]));

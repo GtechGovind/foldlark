@@ -93,7 +93,9 @@ impl MainWindow {
         };
         let tree = &mut self.sidebar.tree;
         tree.tree.set_roots(&roots);
-        if tree.followed != here {
+        // The drive of this folder may come later than others, or have been away for a moment.
+        let is_missing = here.as_ref().is_some_and(|here| tree.tree.nearest(here).is_none());
+        if tree.followed != here || is_missing {
             tree.followed.clone_from(&here);
             tree.target = here;
         }
@@ -108,12 +110,12 @@ impl MainWindow {
         if let Some(next) = tree.tree.next_to(&target) {
             return self.open_branch(&next, cx);
         }
-        if let Some(at) = tree.tree.nearest(&target) {
-            tree.chosen = tree.tree.branches().get(at).map(|branch| branch.path.clone());
-            tree.scroll.scroll_to_item(at, ScrollStrategy::Center);
-        }
-        // Drives may still be on their way, and a branch that is read now goes on by itself.
-        if !tree.tree.branches().is_empty() && tree.reading.is_empty() {
+        // Its drive may still be on the way.
+        let Some(at) = tree.tree.nearest(&target) else { return };
+        tree.chosen = tree.tree.branches().get(at).map(|branch| branch.path.clone());
+        tree.scroll.scroll_to_item(at, ScrollStrategy::Center);
+        // A branch that is read now goes on by itself.
+        if tree.reading.is_empty() {
             tree.target = None;
         }
     }

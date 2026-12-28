@@ -63,7 +63,8 @@ fn text_boxes_win() {
 
 #[test]
 fn shortcuts_exist_on_us_german_and_indian_keyboards() {
-    let named = ["left", "right", "up", "home", "pageup", "pagedown", "tab", "enter", "escape", "space", "delete"];
+    let named =
+        ["left", "right", "up", "down", "home", "pageup", "pagedown", "tab", "enter", "escape", "space", "delete"];
     for shortcut in ACTIONS.iter().filter_map(|action| action.shortcut) {
         let key = shortcut.key;
         let letter = key.len() == 1 && key.chars().all(|c| c.is_ascii_lowercase());

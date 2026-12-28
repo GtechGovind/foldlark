@@ -25,9 +25,22 @@ fn texts_can_be_read_in_both_themes_with_every_accent() {
         for accent in ACCENTS {
             let colors = colors_of(dark, accent, false);
             // Mica is a tint of the theme. Through a low blur anything can shine, also black and white.
-            let frames = [(Blur::High, mica), (Blur::Low, rgb(0x00_0000)), (Blur::Low, rgb(0xFF_FFFF))]
-                .map(|(blur, desktop)| over(Rgba { a: solid(blur, 100), ..colors.frame }, desktop));
+            let shines = [
+                (Blur::Off, rgb(0x00_0000)),
+                (Blur::Off, rgb(0xFF_FFFF)),
+                (Blur::Low, rgb(0x00_0000)),
+                (Blur::Low, rgb(0xFF_FFFF)),
+                (Blur::Medium, mica),
+                (Blur::High, mica),
+            ];
+            let frames = shines.into_iter().flat_map(|(blur, desktop)| {
+                (0..=100).step_by(5).map(move |level| over(Rgba { a: solid(blur, level), ..colors.frame }, desktop))
+            });
             let sheets = [colors.background, colors.panel, colors.raised, colors.selected];
+            assert!(
+                sheets.iter().chain(&colors.behind).all(|sheet| sheet.a == 1.),
+                "only the frame lets something through"
+            );
             for behind in sheets.into_iter().chain(colors.behind).chain(frames) {
                 for text in [colors.text, colors.muted, colors.danger] {
                     let contrast = contrast(text, behind);

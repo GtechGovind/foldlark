@@ -1,10 +1,17 @@
 //! What is known about the open menu and the one beside it.
 
-use backend_core::settings::MenuEdit;
-use gpui::{Bounds, FocusHandle, Pixels, Point, ScrollHandle, Subscription, Task, Window};
+use gpui::{Bounds, FocusHandle, Pixels, Point, ScrollHandle, Size, Subscription, Task, Window};
 
-use super::{keys, place, rows::Menu};
+use super::{
+    keys,
+    levels::{Live, WAITING},
+    place,
+    rows::Menu,
+};
 use crate::app::Run;
+
+/// Rows that a list may get, as long as nobody knows better.
+pub const USUAL: usize = 8;
 
 pub struct Open {
     pub menu: Menu,
@@ -20,8 +27,8 @@ pub struct Open {
     /// What had the keyboard before. It gets it back.
     pub before: Option<FocusHandle>,
     pub run: Run,
-    /// The user's changes, for what comes later. Empty for menus that cannot be changed.
-    pub edit: MenuEdit,
+    /// Makes the menu again when more is known. `None` for small menus and the editor.
+    pub live: Option<Live>,
     pub _left: Subscription,
 }
 
@@ -33,6 +40,8 @@ pub struct Beside {
     pub at: Option<usize>,
     pub has_keyboard: bool,
     pub scroll: ScrollHandle,
+    /// Its corner, and what the first menu was scrolled by and how large the window was then.
+    pub corner: Option<(Point<Pixels>, Pixels, Size<Pixels>)>,
 }
 
 impl Open {
@@ -40,13 +49,33 @@ impl Open {
         self.menu.row(self.beside.as_ref()?.of)?.sub.as_ref()
     }
 
-    /// Where the menus are in the window now.
-    pub fn areas(&self, window: &Window) -> (Bounds<Pixels>, Option<Bounds<Pixels>>) {
+    /// Whether the menu beside the row with this label is open.
+    pub fn shows_beside(&self, label: &str) -> bool {
+        self.beside.as_ref().and_then(|beside| self.menu.row(beside.of)).is_some_and(|row| row.label == label)
+    }
+
+    /// Where the menus are in the window now. "Other apps" gets as many rows as `usual`, as far as we know.
+    pub fn areas(&mut self, usual: usize, window: &Window) -> (Bounds<Pixels>, Option<Bounds<Pixels>>) {
         let whole = window.viewport_size();
         let main = place::fixed(&self.menu, self.corner, whole);
-        let beside = self.beside.as_ref().zip(self.menu_beside()).map(|(beside, menu)| {
-            let top = main.top() + place::row_top(&self.menu, beside.of).0 + self.scroll.offset().y;
-            place::beside(menu, main, top, whole)
+        let scrolled = self.scroll.offset().y;
+        let beside = self.beside.as_mut().and_then(|beside| {
+            let row = self.menu.row(beside.of)?;
+            let menu = row.sub.as_ref()?;
+            let corner = match beside.corner {
+                Some((corner, by, size)) if (by, size) == (scrolled, whole) => corner,
+                _ => {
+                    let more = match menu.all().last()?.label {
+                        WAITING => usual.saturating_sub(menu.all().count()),
+                        "menus.looking_for_apps" | "menus.send_to.looking" => USUAL,
+                        _ => 0,
+                    };
+                    let top = main.top() + place::row_top(&self.menu, beside.of).0 + scrolled;
+                    place::beside(menu, more, main, top, whole)
+                }
+            };
+            beside.corner = Some((corner, scrolled, whole));
+            Some(place::fixed(menu, corner, whole))
         });
         (main, beside)
     }
@@ -63,6 +92,6 @@ impl Open {
 
 impl Beside {
     pub fn new(of: usize) -> Self {
-        Self { of, at: None, has_keyboard: false, scroll: ScrollHandle::new() }
+        Self { of, at: None, has_keyboard: false, scroll: ScrollHandle::new(), corner: None }
     }
 }

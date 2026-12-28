@@ -17,6 +17,7 @@ use super::{
     MainWindow,
     shelf::{ShelfWork, kept},
     spring::feels_files,
+    touch_bar,
     words::blocked,
 };
 use crate::{
@@ -26,6 +27,7 @@ use crate::{
         icons::icon,
         text::{number, t, t_with},
         theme::{colors, shadow},
+        touch,
     },
 };
 
@@ -58,7 +60,8 @@ impl MainWindow {
             .occlude()
             .absolute()
             .right(px(26.))
-            .bottom(px(28.))
+            // Above the bar for fingers.
+            .bottom(px(if touch::is_on() { 28. + touch_bar::HEIGHT } else { 28. }))
             .rounded(px(14.))
             .border_2()
             .border_color(gpui::transparent_black())

@@ -101,6 +101,14 @@ impl Menu {
         }
     }
 
+    /// Only one menu fits beside another, so a list inside one that opens beside becomes a part with its name on top.
+    pub fn one_deep(mut self) -> Self {
+        for menu in self.all_mut().filter_map(|row| row.sub.as_mut()) {
+            menu.groups = parts(std::mem::take(&mut menu.groups));
+        }
+        self
+    }
+
     /// The icons of other programs, also in the menus beside.
     pub fn take_pictures(&mut self) -> Vec<Arc<RenderImage>> {
         self.all_mut()
@@ -110,6 +118,30 @@ impl Menu {
             })
             .collect()
     }
+}
+
+fn parts(groups: Vec<Vec<Row>>) -> Vec<Vec<Row>> {
+    let mut all = Vec::new();
+    for group in groups {
+        let mut plain = Vec::new();
+        for mut row in group {
+            let Some(menu) = row.sub.take() else {
+                plain.push(row);
+                continue;
+            };
+            all.push(std::mem::take(&mut plain));
+            let mut inside = parts(menu.groups);
+            let title = Row { name: row.name, ..Row::note(row.label) };
+            match inside.first_mut() {
+                Some(first) => first.insert(0, title),
+                None => inside.push(vec![title]),
+            }
+            all.extend(inside);
+        }
+        all.push(plain);
+    }
+    all.retain(|group| !group.is_empty());
+    all
 }
 
 impl Row {

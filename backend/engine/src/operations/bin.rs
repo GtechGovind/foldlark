@@ -29,7 +29,7 @@ impl Worker<'_> {
     }
 
     pub fn empty_bin(&mut self, drive: Option<&Path>) {
-        if self.ask(Question::EmptyRecycleBin) != Some(Reply::Yes) {
+        if self.ask(Question::EmptyRecycleBin(drive.map(Path::to_owned))) != Some(Reply::Yes) {
             return;
         }
         self.summary.problem = system::empty_recycle_bin(drive).err().map(|reason| reason.code());

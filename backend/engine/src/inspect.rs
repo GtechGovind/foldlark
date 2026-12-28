@@ -12,11 +12,11 @@ use backend_core::{
 };
 use backend_system::{
     folders::{names, streams},
-    media::open_shared,
+    media::{all_properties, open_shared, read_properties},
     operations::hash_file,
 };
 
-pub use backend_system::folders::Stream;
+pub use backend_system::{folders::Stream, media::Property};
 
 use crate::Running;
 
@@ -78,6 +78,27 @@ impl Inspect {
                     return;
                 }
             }
+        })
+    }
+
+    /// Every detail that Windows can show in a column. Sends one list, or a reason.
+    pub fn properties(&self) -> io::Result<Running<Result<Vec<Property>, &'static str>>> {
+        Running::start("properties of windows", |events, _| {
+            events.send(all_properties().map_err(|error| error.code()));
+        })
+    }
+
+    /// Reads the details called `names` and sends the texts of each file with its number. Dropping the job stops it.
+    pub fn details(
+        &self,
+        files: Vec<(usize, ItemPath)>,
+        names: Vec<String>,
+    ) -> io::Result<Running<(usize, Vec<String>)>> {
+        Running::start("columns", move |events, cancel| {
+            let names: Vec<&str> = names.iter().map(String::as_str).collect();
+            // When Windows cannot be asked at all, the columns stay empty.
+            let _ =
+                read_properties(&files, &names, |number, texts| !cancel.is_stopped() && events.send((number, texts)));
         })
     }
 }

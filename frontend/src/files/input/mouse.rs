@@ -10,6 +10,7 @@ use crate::files::{
     FolderView, draw::header::Resize, input::drag::Over, input::pen::Pen, input::select_box::SelectionBox, lines::Line,
     sizes::SIDE,
 };
+use crate::ui::touch;
 use backend_core::{actions::ActionId, navigation::Place};
 use backend_engine::shell::is_pen;
 
@@ -94,8 +95,10 @@ impl FolderView {
         self.focus(window, cx);
         self.restore = None;
         self.awaited = None;
-        let keys = event.modifiers;
         let is_left = event.button == MouseButton::Left;
+        let mut keys = event.modifiers;
+        // A finger has no Ctrl key.
+        keys.control |= is_left && touch::selects_several();
         let mut press = Press {
             at: event.position,
             button: event.button,
@@ -194,8 +197,7 @@ impl FolderView {
                 zoomed.update(cx, |this, _| this.restore = None);
             }
             if is_zoom {
-                let notches = f32::from(event.delta.pixel_delta(px(20.)).y) / 60.;
-                zoomed.update(cx, |this, cx| this.zoom(NOTCH.powf(notches), cx));
+                zoomed.update(cx, |this, cx| this.zoom(touch::zoom_of(event, NOTCH), cx));
                 cx.stop_propagation();
             }
         });

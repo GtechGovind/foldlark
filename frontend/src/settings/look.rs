@@ -1,6 +1,6 @@
 //! The page "Look": colours, glass, movement and sizes.
 
-use backend_core::settings::{Blur, Motion, Theme};
+use backend_core::settings::{Blur, Motion, Theme, Touch};
 
 use super::options::{Control::*, Group, Page, Part, Pick, Range, Setting, Words};
 
@@ -158,6 +158,26 @@ pub const PAGE: Page = Page {
                             write: |new, value| new.row_height = value,
                             words: Words::Pixels,
                         }),
+                    },
+                    Setting {
+                        label: "settings.touch",
+                        control: Choice(&[
+                            Pick {
+                                label: "settings.automatic",
+                                is_chosen: |now| now.touch == Touch::Automatic,
+                                choose: |new| new.touch = Touch::Automatic,
+                            },
+                            Pick {
+                                label: "settings.on",
+                                is_chosen: |now| now.touch == Touch::On,
+                                choose: |new| new.touch = Touch::On,
+                            },
+                            Pick {
+                                label: "settings.off",
+                                is_chosen: |now| now.touch == Touch::Off,
+                                choose: |new| new.touch = Touch::Off,
+                            },
+                        ]),
                     },
                     Setting {
                         label: "settings.corners",

@@ -39,14 +39,29 @@ use windows::{
                 CREATE_UNICODE_ENVIRONMENT, CreateProcessAsUserW, DETACHED_PROCESS, DeleteProcThreadAttributeList,
                 EXTENDED_STARTUPINFO_PRESENT, GetCurrentProcess, InitializeProcThreadAttributeList,
                 LPPROC_THREAD_ATTRIBUTE_LIST, OpenProcessToken, PROC_THREAD_ATTRIBUTE_CHILD_PROCESS_POLICY,
-                PROC_THREAD_ATTRIBUTE_HANDLE_LIST, PROC_THREAD_ATTRIBUTE_JOB_LIST, PROCESS_INFORMATION,
-                STARTF_USESTDHANDLES, STARTUPINFOEXW, UpdateProcThreadAttribute,
+                PROC_THREAD_ATTRIBUTE_HANDLE_LIST, PROC_THREAD_ATTRIBUTE_JOB_LIST,
+                PROC_THREAD_ATTRIBUTE_MITIGATION_POLICY, PROCESS_INFORMATION, STARTF_USESTDHANDLES, STARTUPINFOEXW,
+                UpdateProcThreadAttribute,
             },
             WindowsProgramming::PROCESS_CREATION_CHILD_PROCESS_RESTRICTED,
         },
     },
-    core::{PCWSTR, PWSTR, w},
+    core::{HSTRING, PCWSTR, PWSTR},
 };
+
+/// Fails every call for windows and drawing. The largest part of the kernel, and the one attacked most.
+const NO_WINDOWS: u64 = 1 << 28;
+
+/// How a program is shut in.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Lock {
+    /// Two programs with different names cannot reach each other. At most 64 letters, digits, `.` and `-`.
+    pub name: String,
+    /// The most memory, in bytes.
+    pub memory: usize,
+    /// Whether it needs the parts of Windows for windows and drawing. One that only calculates does not.
+    pub draws: bool,
+}
 
 /// A running program and the ways to it.
 pub struct Started {
@@ -121,21 +136,24 @@ fn limit<T>(job: &OwnedHandle, kind: JOBOBJECTINFOCLASS, limit: &T) -> io::Resul
     Ok(())
 }
 
-/// Starts `program` with at most `memory` bytes.
-pub fn start(program: &Path, arguments: &[OsString], memory: usize) -> io::Result<Started> {
-    let job = Job::new(memory)?;
+/// Starts `program` shut in.
+pub fn start(program: &Path, arguments: &[OsString], lock: &Lock) -> io::Result<Started> {
+    let job = Job::new(lock.memory)?;
     let (read_input, input) = pipe()?;
     let (output, write_output) = pipe()?;
     let theirs = [HANDLE(read_input.as_raw_handle()), HANDLE(write_output.as_raw_handle())];
-    let nobody = nobody()?;
+    let nobody = nobody(&lock.name)?;
     let jobs = [HANDLE(job._job.as_raw_handle())];
     let no_programs = PROCESS_CREATION_CHILD_PROCESS_RESTRICTED;
-    let mut attributes = Attributes::new(3)?;
+    let mut attributes = Attributes::new(4)?;
     // SAFETY: each value is of the type that belongs to its number and lives until the program has started.
     unsafe {
         attributes.set(PROC_THREAD_ATTRIBUTE_HANDLE_LIST, &theirs)?;
         attributes.set(PROC_THREAD_ATTRIBUTE_JOB_LIST, &jobs)?;
         attributes.set(PROC_THREAD_ATTRIBUTE_CHILD_PROCESS_POLICY, &no_programs)?;
+        if !lock.draws {
+            attributes.set(PROC_THREAD_ATTRIBUTE_MITIGATION_POLICY, &NO_WINDOWS)?;
+        }
     }
     let mut how = STARTUPINFOEXW { lpAttributeList: attributes.list(), ..Default::default() };
     how.StartupInfo.cb = size_of::<STARTUPINFOEXW>() as u32;
@@ -200,8 +218,8 @@ unsafe extern "system" {
     ) -> NTSTATUS;
 }
 
-/// The user, but in an AppContainer without any rights.
-fn nobody() -> io::Result<OwnedHandle> {
+/// The user, but in the AppContainer `name` without any rights.
+fn nobody(name: &str) -> io::Result<OwnedHandle> {
     let (mut own, mut nobody) = (HANDLE::default(), HANDLE::default());
     // SAFETY: the pointers are to locals, the lists are empty, the name is made and freed once, and the new
     // handles have no other owner.
@@ -209,7 +227,7 @@ fn nobody() -> io::Result<OwnedHandle> {
         OpenProcessToken(GetCurrentProcess(), TOKEN_ALL_ACCESS, &mut own)?;
         let own_closes = OwnedHandle::from_raw_handle(own.0);
         let own = HANDLE(own_closes.as_raw_handle());
-        let name = DeriveAppContainerSidFromAppContainerName(w!("Foldlark.Locked"))?;
+        let name = DeriveAppContainerSidFromAppContainerName(&HSTRING::from(name))?;
         let (nothing, no_rights, no_handles) = (std::ptr::null(), std::ptr::null(), std::ptr::null());
         let made = NtCreateLowBoxToken(&mut nobody, own, TOKEN_ALL_ACCESS, nothing, name, 0, no_rights, 0, no_handles);
         FreeSid(name);

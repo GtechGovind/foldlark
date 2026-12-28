@@ -3,6 +3,7 @@
 mod admin;
 pub mod archives;
 pub mod dialogs;
+pub mod extensions;
 pub mod git;
 mod host;
 mod locked;
@@ -20,7 +21,8 @@ use serde_json::Value;
 
 pub use admin::{AdminHelper, AdminProgress, App, do_one_job};
 pub use host::{Plugin, PluginError};
-pub use serve::{Reply, serve};
+pub use locked::Lock;
+pub use serve::{Reply, serve, serve_as};
 
 /// Changes when an older plugin would not understand the app any more, or the other way round.
 const VERSION: u32 = 2;

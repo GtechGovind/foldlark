@@ -3,9 +3,10 @@
 use std::{ops::Range, sync::Arc, time::SystemTime};
 
 use backend_core::{
-    items::{ItemKind, SortBy},
+    items::ItemKind,
     navigation::Place,
     organise::{Marks, Organised},
+    settings::ColumnId,
 };
 use backend_engine::git::State;
 use gpui::{
@@ -23,7 +24,7 @@ use crate::files::{
     },
     git::MARK,
     sizes::{GAP, ROW_ICON, SIDE, TILE_SIDE},
-    words::{pretends, size_of, type_of},
+    words::pretends,
 };
 use crate::{
     tools,
@@ -86,19 +87,10 @@ impl FolderView {
         cx: &mut Context<Self>,
     ) -> Stateful<Div> {
         let position = self.rows.visible[row];
-        let item = &self.rows.items[position];
-        let is_strong = self.is_strong(position);
-        let color = if is_strong { frame.colors.text } else { frame.colors.muted };
-        let cell = |width: f32| div().w(px(width)).flex_none().truncate().text_size(px(self.text)).text_color(color);
-        let marked = |by, width, text| self.marked(cell(width), by, item, text, frame);
-        let date = |width| marked(SortBy::Date, width, frame.dates.text(item, frame.now));
-        let kind = |width| match self.rows.bin.get(position) {
-            Some(place) => self.origin(position, &place.original, cell(width)),
-            None => marked(SortBy::Type, width, type_of(item)),
-        };
         let name = self.shown_name(position);
         let within = self.indent(position);
-        let mark = self.git_mark(position, &frame.colors);
+        let has_git_column = self.column_width(&ColumnId::Git).is_some();
+        let mark = self.git_mark(position, &frame.colors).filter(|_| !has_git_column);
         let signs = self.signs(position, frame, cx);
         let beside = signs.as_ref().map_or(0., |(_, width)| width + MARK_GAP)
             + if mark.is_some() { MARK + MARK_GAP } else { 0. };
@@ -123,17 +115,12 @@ impl FolderView {
                     .children(signs.map(|(signs, _)| signs))
                     .children(mark),
             )
-            .children(self.sum(position))
-            .children(self.column_width(SortBy::Type).map(kind))
-            .children(self.column_width(SortBy::Date).map(date))
-            .children(
-                self.column_width(SortBy::Size)
-                    .map(|width| self.marked(cell(width).text_right(), SortBy::Size, item, size_of(item), frame)),
-            )
+            .children(self.added_cells(position))
+            .children(self.cells(position, frame))
     }
 
     /// Where a deleted item was: the last two folders, and all of them at the pointer.
-    fn origin(&self, position: usize, original: &std::path::Path, cell: Div) -> AnyElement {
+    pub(super) fn origin(&self, position: usize, original: &std::path::Path, cell: Div) -> AnyElement {
         let Some(folder) = original.parent() else { return cell.into_any_element() };
         let names: Vec<_> = folder.iter().map(|name| name.to_string_lossy()).collect();
         // The first two are the drive and its root.
@@ -186,7 +173,7 @@ impl FolderView {
     }
 
     /// Selected, or being renamed.
-    fn is_strong(&self, position: usize) -> bool {
+    pub(super) fn is_strong(&self, position: usize) -> bool {
         self.selection.is_selected(position) || self.is_renamed(position)
     }
 

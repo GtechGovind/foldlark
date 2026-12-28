@@ -16,6 +16,7 @@ use crate::ui::{
     motion,
     text::{size, t},
     theme::{colors, shadow},
+    touch,
 };
 
 /// The buttons on the preview show while the pointer is anywhere over it.
@@ -45,7 +46,7 @@ fn tool(id: &'static str, label: &'static str, always: bool, cx: &App) -> Statef
         .shadow(shadow(false, cx))
         .border_1()
         .border_color(gpui::transparent_black())
-        .when(!always, |tool| tool.opacity(0.).group_hover(GROUP, |tool| tool.opacity(1.)))
+        .when(!always && !touch::is_on(), |tool| tool.opacity(0.).group_hover(GROUP, |tool| tool.opacity(1.)))
         .focus_visible(move |tool| tool.opacity(1.).border_color(colors.accent_text))
         // The panel closes on a click beside it.
         .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
