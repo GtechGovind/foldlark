@@ -18,7 +18,7 @@ use crate::{
     },
     ui::{
         motion,
-        text::{size, t, t_with},
+        text::{size, t, t_with, t_with_both},
         theme::{colors, letters},
     },
 };
@@ -85,9 +85,7 @@ fn words(step: &UpdateStep) -> (String, bool) {
         UpdateStep::Looking => t("updates.looking").into(),
         UpdateStep::Newest => t("updates.newest").into(),
         UpdateStep::Known(update) => t_with("updates.known", &update.version),
-        UpdateStep::Fetching(update, done) => {
-            t_with("updates.fetching", size(*done)).replacen("{}", &size(update.bytes), 1)
-        }
+        UpdateStep::Fetching(update, done) => t_with_both("updates.fetching", size(*done), size(update.bytes)),
         UpdateStep::Waiting(_) => t("updates.waiting").into(),
         UpdateStep::Failed(code, _) => return (t(trouble(code)).into(), true),
     };

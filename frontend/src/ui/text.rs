@@ -1,5 +1,7 @@
 //! Every text the user reads, from `assets/languages`.
 
+use std::path::Path;
+
 use backend_core::actions::{Keys, Press};
 
 use super::language;
@@ -19,6 +21,11 @@ pub fn t_with_both(key: &'static str, first: impl std::fmt::Display, second: imp
     let text = t(key);
     let (before, after) = text.split_once("{}").unwrap_or((text, ""));
     format!("{before}{first}{}", after.replacen("{}", &second.to_string(), 1))
+}
+
+/// The last part of a path, or all of it for a drive or network folder.
+pub fn file_name(path: &Path) -> String {
+    path.file_name().unwrap_or(path.as_os_str()).to_string_lossy().into_owned()
 }
 
 /// A number with its thousands apart, such as "100,000".

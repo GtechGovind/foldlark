@@ -12,7 +12,7 @@ use super::cover::on_escape;
 use crate::{
     app::{Backend, Command, FileWork, Run, read_to_end},
     transfers,
-    ui::text::{counted, number, size, t, t_with},
+    ui::text::{counted, number, size, t, t_with, t_with_both},
 };
 
 pub struct Checksums {
@@ -191,7 +191,7 @@ impl Checksums {
             State::Looking => return t("tools.sums.looking").into(),
             State::Failed(code) => return why(code).into(),
             State::Reading => {
-                let read = t_with("tools.sums.reading", size(self.read)).replacen("{}", &size(self.bytes), 1);
+                let read = t_with_both("tools.sums.reading", size(self.read), size(self.bytes));
                 return format!("{}, {read}", files());
             }
             State::Ready => vec![files()],

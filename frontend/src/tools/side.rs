@@ -18,7 +18,7 @@ use crate::{
     preview::to_image,
     ui::{
         controls::{component_icon, icon_button, text_button},
-        text::{number, t, t_with},
+        text::{file_name, number, t, t_with, t_with_both},
         theme::{MONO, colors},
     },
 };
@@ -164,8 +164,7 @@ impl SideView {
         let says = if row.is_same {
             text(&texts.left, row.left)
         } else {
-            let both = t_with("tools.side.differs", text(&texts.left, row.left));
-            both.replacen("{}", &text(&texts.right, row.right), 1)
+            t_with_both("tools.side.differs", text(&texts.left, row.left), text(&texts.right, row.right))
         };
         self.rows
             .thin_line(at, says, window, cx)
@@ -193,7 +192,7 @@ impl SideView {
             }
             State::Pictures(pictures) => {
                 let half = |at: usize, picture: &Option<Arc<RenderImage>>| {
-                    let name = page::file_name(&self.files[at]);
+                    let name = file_name(&self.files[at]);
                     div()
                         .id(("tool-picture", at))
                         .role(gpui::Role::Image)

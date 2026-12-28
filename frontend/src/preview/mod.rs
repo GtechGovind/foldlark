@@ -48,7 +48,10 @@ use gpui::{
 };
 use gpui_component::WindowExt;
 
-use crate::app::{Backend, Command, FileWork, Run, run_later};
+use crate::{
+    app::{Backend, Command, FileWork, Run, run_later},
+    ui::text::file_name,
+};
 use closer::Closer;
 use content::Content;
 use panel::Kind;
@@ -174,7 +177,7 @@ impl Preview {
             });
         });
         self.shown = Some(Shown {
-            name: path.file_name().unwrap_or(path.as_os_str()).to_string_lossy().into_owned().into(),
+            name: file_name(&path).into(),
             path,
             content: Content::Opening,
             facts: None,

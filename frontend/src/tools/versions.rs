@@ -17,7 +17,7 @@ use crate::{
     ui::{
         controls::text_button,
         icons::icon,
-        text::{size, t, t_with},
+        text::{size, t, t_with_both},
         theme::{colors, letters},
     },
 };
@@ -121,7 +121,7 @@ impl VersionsWindow {
         let button =
             |name: &'static str, text: &'static str, act: fn(&mut Self, usize, &mut Window, &mut Context<Self>)| {
                 text_button((name, at), t(text), false, cx)
-                    .tooltip(t_with("versions.of", &when).replacen("{}", t(text), 1))
+                    .tooltip(t_with_both("versions.of", &when, t(text)))
                     .on_click(cx.listener(move |this, _, window, cx| act(this, at, window, cx)))
             };
         div()

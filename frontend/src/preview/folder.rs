@@ -12,7 +12,10 @@ use gpui::{
 use super::sheet::{lines, part, scroll_by_key, sheet};
 use crate::{
     app::{Backend, read_each},
-    files::{kind_icon, words::Kind},
+    files::{
+        kind_icon,
+        words::{Kind, clock, day_and_month},
+    },
     ui::{
         controls::pressable,
         text::{number, size, t},
@@ -121,7 +124,5 @@ impl Render for FolderLook {
 /// Such as "2 Dec 2026, 09:15". `offset` is what the user's clock adds to world time, in seconds.
 pub fn exact(date: SystemTime, offset: i64) -> String {
     let (year, month, day) = calendar(day_of(date, offset));
-    let month = t(crate::files::words::MONTHS[month - 1]);
-    let day = t("files.date.short").replacen("{day}", &day.to_string(), 1).replacen("{}", month, 1);
-    format!("{day} {year}, {}", crate::files::words::clock(date, offset))
+    format!("{} {year}, {}", day_and_month(day, month), clock(date, offset))
 }

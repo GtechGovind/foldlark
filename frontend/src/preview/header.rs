@@ -9,7 +9,7 @@ use gpui_component::button::Button;
 use super::{Content, Preview, Shown, panel::HEADER};
 use crate::ui::{
     controls::{icon_button, text_button},
-    text::{size as bytes, t, t_with},
+    text::{size as bytes, t, t_with_both},
     theme::{colors, letters},
 };
 
@@ -95,7 +95,7 @@ fn facts(shown: &Shown, cx: &App) -> String {
         parts = vec![bytes(facts.size), format!("{} x {}", facts.width, facts.height)];
     }
     if let (true, Some((_, total)), Some(server)) = (shown.is_loading, shown.progress, server(&shown.path)) {
-        return t_with("preview.on", bytes(total)).replacen("{}", &server, 1);
+        return t_with_both("preview.on", bytes(total), &server);
     }
     parts.join(", ")
 }

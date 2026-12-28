@@ -19,7 +19,7 @@ use crate::{
     ui::{
         controls::{icon_button, pressable, text_button},
         icons::icon,
-        text::{number, size, t, t_with},
+        text::{file_name, number, size, t, t_with},
         theme::{colors, letters},
         touch,
     },
@@ -187,7 +187,7 @@ impl SpaceView {
     fn row(&self, at: usize, line: &Line, cx: &mut Context<Self>) -> AnyElement {
         let colors = colors(cx);
         let (path, is_ticked) = (line.path.clone(), self.ticked.contains(&line.path));
-        let name = path.file_name().unwrap_or(path.as_os_str()).to_string_lossy().into_owned();
+        let name = file_name(&path);
         let folder = path.parent().map(|folder| folder.to_string_lossy().into_owned()).unwrap_or_default();
         let kind = line.kind.map(|kind| {
             t(match kind {

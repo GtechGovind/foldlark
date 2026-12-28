@@ -26,7 +26,7 @@ use super::{
 };
 use crate::ui::{
     controls::icon_button,
-    text::{counted, number, size, t, t_with},
+    text::{counted, number, size, t, t_with, t_with_both},
 };
 
 pub enum Content {
@@ -278,5 +278,5 @@ impl Content {
 
 /// Such as "Page 3 of 12". `page` counts from 0.
 pub fn page_of(page: usize, count: usize) -> String {
-    t("preview.page_of").replacen("{}", &number(page + 1), 1).replacen("{}", &number(count), 1)
+    t_with_both("preview.page_of", number(page + 1), number(count))
 }

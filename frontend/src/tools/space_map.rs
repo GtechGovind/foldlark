@@ -12,7 +12,7 @@ use crate::{
     app::Command,
     ui::{
         controls::{pressable, quiet},
-        text::{size, t, t_with},
+        text::{file_name, size, t, t_with},
         theme::{ON_STRONG_ACCENT, colors, letters},
     },
 };
@@ -116,7 +116,7 @@ impl SpaceView {
             .children(boxes);
         let files = space.largest.iter().enumerate().map(|(at, file)| {
             let (path, bytes) = (file.path.clone(), size(file.rank));
-            let name = path.file_name().unwrap_or(path.as_os_str()).to_string_lossy().into_owned();
+            let name = file_name(&path);
             let folder = path.parent().map(|folder| folder.to_string_lossy().into_owned()).unwrap_or_default();
             let label = [t_with("tools.space.show_file", &name), bytes.clone()].join(", ");
             let colors = colors(cx);
@@ -178,10 +178,7 @@ impl SpaceView {
         let kinds = [colors.document, colors.image, colors.archive, colors.code, colors.pdf, colors.sheet];
         let colour = kinds.get(at).filter(|_| part.is_some()).copied();
         let bytes = part.map_or(others, |part| part.total.bytes);
-        let name = part.map_or_else(
-            || t("tools.space.others").to_owned(),
-            |part| part.path.file_name().unwrap_or(part.path.as_os_str()).to_string_lossy().into_owned(),
-        );
+        let name = part.map_or_else(|| t("tools.space.others").to_owned(), |part| file_name(&part.path));
         let is_folder = part.is_some_and(|part| part.is_folder);
         let room = self.map_size.get();
         let (width, height) = (room.width * area.width as f32, room.height * area.height as f32);

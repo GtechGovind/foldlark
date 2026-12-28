@@ -17,7 +17,7 @@ use crate::{
         controls::{choice_of, component_icon, drop_button, quiet, text_button},
         icons::icon,
         motion,
-        text::{t, t_with_both},
+        text::{file_name, t, t_with_both},
         theme::{colors, letters, sizes},
     },
 };
@@ -183,15 +183,11 @@ pub fn waiting(says: &'static str, cx: &App) -> AnyElement {
 
 /// The names of the two things a page compares. The same name twice says nothing, so then it is where they are.
 pub fn both(two: &[ItemPath; 2]) -> String {
-    let [mut left, mut right] = two.each_ref().map(file_name);
+    let [mut left, mut right] = two.each_ref().map(|path| file_name(path));
     if left == right {
         [left, right] = two.each_ref().map(|path| path.to_string_lossy().into_owned());
     }
     t_with_both("tools.compare.between", left, right)
-}
-
-pub fn file_name(path: &ItemPath) -> String {
-    path.file_name().unwrap_or(path.as_os_str()).to_string_lossy().into_owned()
 }
 
 /// Why a page has nothing to show, as a key of the language file.

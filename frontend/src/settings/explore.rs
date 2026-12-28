@@ -14,7 +14,7 @@ use crate::{
     ui::{
         controls::{choice, pressable, quiet},
         motion,
-        text::{counted, size, t, t_with},
+        text::{counted, file_name, size, t, t_with},
         theme::{colors, letters},
     },
 };
@@ -114,7 +114,7 @@ impl SettingsView {
     fn found_file(&self, place: usize, found: &Found, cx: &mut Context<Self>) -> impl IntoElement + use<> {
         let colors = colors(cx);
         let path = found.path.clone();
-        let name = path.file_name().unwrap_or(path.as_os_str()).to_string_lossy().into_owned();
+        let name = file_name(&path);
         let folder = path.parent().map(|folder| folder.to_string_lossy().into_owned());
         let folder =
             folder.map(|folder| div().truncate().text_size(letters(12.5, cx)).text_color(colors.muted).child(folder));

@@ -24,7 +24,7 @@ use crate::{
     files::{InnerDrag, drag_files, dropped_on_disk, kind_icon, words::Kind},
     ui::{
         controls::{icon_button, text_button},
-        text::{counted, number, t, t_with},
+        text::{counted, file_name, number, t, t_with},
         theme::{colors, letters, shadow},
     },
 };
@@ -169,7 +169,7 @@ impl MainWindow {
         // The list can be a frame ahead of the shelf.
         let (path, held) = kept(cx)?.all().get(at)?.clone();
         let colors = colors(cx);
-        let name = path.file_name().unwrap_or(path.as_os_str()).to_string_lossy().into_owned();
+        let name = file_name(&path);
         let is_gone = held == Held::Gone;
         let place = match (is_gone, path.parent()) {
             (true, _) => t("window.shelf.gone").to_owned(),

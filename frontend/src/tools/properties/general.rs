@@ -16,7 +16,7 @@ use crate::{
     files::words::type_name,
     ui::{
         controls::switch,
-        text::{number, size, t, t_with},
+        text::{number, size, t, t_with, t_with_both},
         theme::colors,
     },
     window::when,
@@ -107,7 +107,7 @@ impl Properties {
         let exact = match all.bytes {
             // Such a size is in bytes already.
             ..1024 => size(all.bytes),
-            _ => t_with("properties.size.exact", size(all.bytes)).replacen("{}", &bytes, 1),
+            _ => t_with_both("properties.size.exact", size(all.bytes), &bytes),
         };
         match (all.is_done, all.is_part) {
             (false, _) => t_with("properties.size.counting", size(all.bytes)),
@@ -118,7 +118,7 @@ impl Properties {
 
     fn count(&self) -> String {
         let shown = |count: u64| number(usize::try_from(count).unwrap_or(usize::MAX));
-        t_with("properties.contents.count", shown(self.contents.files)).replacen("{}", &shown(self.contents.folders), 1)
+        t_with_both("properties.contents.count", shown(self.contents.files), shown(self.contents.folders))
     }
 
     fn mark(&self, field: &Field, label: &'static str, cx: &mut Context<Self>) -> Option<impl IntoElement + use<>> {

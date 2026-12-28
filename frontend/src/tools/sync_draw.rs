@@ -3,7 +3,7 @@
 use std::ops::Range;
 
 use backend_core::{
-    items::ItemKind,
+    items::{ItemKind, ItemPath},
     operations::{
         compare::Side,
         sync::{Action, Asks, Change, Way},
@@ -18,12 +18,12 @@ use gpui_component::Disableable;
 
 use super::{
     compare_draw::{about, cells},
-    page::{self, file_name, foot, message, pane_head, pick, progress, reason},
+    page::{self, foot, message, pane_head, pick, progress, reason},
     sync::{State, SyncView},
 };
 use crate::ui::{
     controls::{component_icon, icon_button, text_button},
-    text::{number, size, t, t_with, t_with_both},
+    text::{file_name, number, size, t, t_with, t_with_both},
     theme::colors,
 };
 
@@ -33,7 +33,7 @@ const LONGEST: usize = 24;
 impl SyncView {
     /// The ways, such as "Design to Archive".
     fn ways(&self) -> Vec<(Way, &'static str, SharedString)> {
-        let short = |path| {
+        let short = |path: &ItemPath| {
             let name = file_name(path);
             match name.char_indices().nth(LONGEST) {
                 Some((end, _)) => format!("{}…", name[..end].trim_end()),

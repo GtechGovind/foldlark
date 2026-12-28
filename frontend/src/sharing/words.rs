@@ -5,7 +5,7 @@ use std::path::PathBuf;
 use backend_engine::sharing::{Device, Kind, Request, Step};
 
 use super::work::{State, What, Work};
-use crate::ui::text::{counted, number, size, t, t_with, t_with_both};
+use crate::ui::text::{counted, file_name, number, size, t, t_with, t_with_both};
 
 /// The place for Windows' own sharing in the list. It is always there, also when no PC was found.
 pub fn windows_device() -> Device {
@@ -46,7 +46,7 @@ pub fn device_icon(kind: Kind) -> &'static str {
 /// Such as "photo.jpg" or "3 items".
 pub fn items(items: &[PathBuf]) -> String {
     match items {
-        [one] => one.file_name().unwrap_or(one.as_os_str()).to_string_lossy().into_owned(),
+        [one] => file_name(one),
         many => t_with("sharing.items", number(many.len())),
     }
 }
@@ -56,7 +56,7 @@ fn files(count: u64) -> String {
 }
 
 pub fn moved(done: u64, total: u64) -> String {
-    t_with("sharing.moved", size(done)).replacen("{}", &size(total), 1)
+    t_with_both("sharing.moved", size(done), size(total))
 }
 
 /// The names, how big it is, and the code of a request.

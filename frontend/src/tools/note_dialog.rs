@@ -15,7 +15,7 @@ use crate::{
     transfers::{confirm::body, parts::sheet},
     ui::{
         controls::{close_button, quiet, text_button},
-        text::{t, t_with},
+        text::{file_name, t, t_with},
         theme::letters,
     },
 };
@@ -73,7 +73,7 @@ impl NoteDialog {
 
 impl Render for NoteDialog {
     fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
-        let name = self.item.file_name().unwrap_or(self.item.as_os_str()).to_string_lossy().into_owned();
+        let name = file_name(&self.item);
         let head = div()
             .flex()
             .flex_col()

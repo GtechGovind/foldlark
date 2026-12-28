@@ -73,15 +73,13 @@ impl BatchRename {
     fn status(&self) -> String {
         match (self.state, self.names.changed) {
             (State::Renaming, _) => t("tools.rename.running").into(),
-            (State::Reading(done, all), _) => {
-                t_with("tools.rename.reading", number(done)).replacen("{}", &number(all), 1)
-            }
+            (State::Reading(done, all), _) => t_with_both("tools.rename.reading", number(done), number(all)),
             _ if self.names.bad_regex.is_some() => t("tools.rename.bad_regex").into(),
-            _ if self.names.other_count.is_some() => t_with(
+            _ if self.names.other_count.is_some() => t_with_both(
                 "tools.rename.other_count",
                 number(self.names.other_count.unwrap_or_default()),
-            )
-            .replacen("{}", &number(self.list.items().len()), 1),
+                number(self.list.items().len()),
+            ),
             (_, 0) => t("tools.rename.nothing").into(),
             (_, changed) => counted(changed, "tools.rename.one", "tools.rename.many"),
         }

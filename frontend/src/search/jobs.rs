@@ -22,7 +22,7 @@ use super::{
 use crate::{
     app::{Backend, Command, read_each, read_each_in, read_to_end},
     preview::Cover,
-    ui::icons,
+    ui::{icons, text::file_name},
 };
 
 /// Enter waits this long for the files, so it opens the best result and not an old one.
@@ -265,7 +265,7 @@ impl Palette {
 
 /// A folder that is used a lot, as if it was searched.
 fn as_found(path: ItemPath) -> Found {
-    let name = path.file_name().unwrap_or(path.as_os_str()).to_string_lossy().into_owned();
+    let name = file_name(&path);
     let item =
         Item { name, kind: ItemKind::Folder, size: 0, modified: None, hidden: false, system: false, cloud_only: false };
     Found { path, item, rank: 0 }

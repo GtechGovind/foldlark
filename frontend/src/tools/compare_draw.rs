@@ -27,7 +27,7 @@ use crate::{
     ui::{
         controls::{component_icon, icon_button, text_button},
         icons::{self, icon},
-        text::{number, size, t, t_with},
+        text::{number, size, t, t_with, t_with_both},
         theme::{colors, letters},
     },
 };
@@ -94,10 +94,7 @@ impl CompareView {
                 let (says, part) = match news {
                     Some(Comparing::Reading { done, total }) => {
                         let part = *done as f64 / (*total).max(1) as f64;
-                        (
-                            t_with("tools.duplicates.comparing", size(*done)).replacen("{}", &size(*total), 1),
-                            Some(part as f32),
-                        )
+                        (t_with_both("tools.duplicates.comparing", size(*done), size(*total)), Some(part as f32))
                     }
                     Some(Comparing::Looking(items)) => {
                         (t_with("tools.duplicates.looking_at", number(*items as usize)), None)

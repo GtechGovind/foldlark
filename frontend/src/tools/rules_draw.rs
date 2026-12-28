@@ -26,7 +26,7 @@ use crate::{
     ui::{
         controls::{component_icon, field, icon_button, switch, text_button},
         icons::icon,
-        text::{counted, t, t_with, t_with_both},
+        text::{counted, file_name, t, t_with, t_with_both},
         theme::{colors, letters, sizes},
     },
 };
@@ -41,7 +41,7 @@ const MARKS: [(&str, &str); 3] =
 impl Render for RulesPage {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let is_wide = f32::from(window.viewport_size().width) >= ROOM;
-        let folder = self.folder.file_name().unwrap_or(self.folder.as_os_str()).to_string_lossy();
+        let folder = file_name(&self.folder);
         let title = t_with("tools.rules", folder);
         let status = self.status();
         let sort = text_button("rules-sort", t("tools.rules.sort"), true, cx)
