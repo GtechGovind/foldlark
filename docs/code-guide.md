@@ -182,8 +182,11 @@ The app writes one line of JSON per event to a local file:
 Foldlark is under the Apache 2.0 licence. Libraries may be under MIT, Apache 2.0, BSD, ISC, zlib and similar
 licences. `deny.toml` holds the exact list, and `cargo deny` checks it on every pull request.
 
-Do not copy from code under GPL or AGPL, and do not read such code to write a part of this project. That would put
-the licence of the whole app in question. A file taken from elsewhere says where it came from.
+Do not copy from code under GPL, LGPL or AGPL, and do not read such code to write a part of this project. That
+would put the licence of the whole app in question. A file taken from elsewhere says where it came from.
+
+A library that had to be changed lies in `vendor`, with its licence. [Its README](../vendor/README.md) names each
+change and the reason, and each changed place says "Foldlark" in a comment.
 
 ## Before every commit
 

@@ -60,8 +60,8 @@ flowchart TD
 `tests/structure.rs` reads every `Cargo.toml` under `frontend`, `backend` and `plugins` and fails when a package
 depends on one it may not use. It also fails when `backend-core` depends on a crate whose name starts with `windows`
 or `gpui`, when a view names a colour of its own, when a test is placed in `src`, and when code opens a connection
-without adding it to the list of connections. Dependencies that are only for tests (`dev-dependencies`) are free. When the table and the test disagree,
-the test is right, and this page must be corrected.
+without adding it to the list of connections. Dependencies that are only for tests (`dev-dependencies`) are free.
+When the table and the test disagree, the test is right, and this page must be corrected.
 
 The test checks package dependencies. It cannot see that the frontend avoids `std::fs`. That rule is kept by review.
 
@@ -122,8 +122,8 @@ order and filter always arrive together in one event, so a row can never point i
 
 ## Plugins
 
-A plugin is a separate program, named `foldlark-<name>.exe`, beside the app's own program file. The app holds one
-`Plugin` value for each and talks to it through `plugins/api`.
+A plugin is a separate program, named `foldlark-<name>.exe`, beside the app's own program file, `Foldlark.exe`. The
+app holds one `Plugin` value for each and talks to it through `plugins/api`.
 
 Why separate programs:
 
@@ -165,7 +165,7 @@ a `Cargo.toml` holds only a description. [plugins.md](plugins.md) explains how t
 | `foldlark-updater` | Fetches the signed note about the newest release, and its setup | The app checks the signature, not this program |
 | `foldlark-dialog-helper` | Recent folders in the Open and Save windows of other programs | Runs as long as the app, when the setting is on |
 | `foldlark-admin-helper` | Does one job as administrator, then ends | Started through Windows' own question. Talks through a named pipe, not through `plugins/api`'s messages. |
-| `foldlark` (`plugins/command-line`) | Opens and controls the app from a terminal | Started by the user. Asks the running app through its pipe. |
+| `foldlark.com` (`plugins/command-line`) | Opens and controls the app from a terminal, as the command `foldlark` | Started by the user. Asks the running app through its pipe. Built as `foldlark-command.exe`, because a build folder cannot hold two programs with one name. |
 
 `plugins/extensions` is the example add-on and the tests for add-ons. `plugins/airdrop` and
 `plugins/index-service` hold no program.

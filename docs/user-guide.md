@@ -8,14 +8,15 @@ files](#working-with-files) · [Undo](#undo-and-the-history) · [Search](#search
 collections](#tags-and-collections) · [Preview](#preview) · [Archives](#archives) · [Duplicates, compare and
 sync](#duplicates-compare-and-sync) · [Sharing](#sharing-with-devices-nearby) · [Home](#home) · [Tabs and two
 sides](#tabs-and-two-sides) · [Workspaces](#workspaces) · [Terminal](#terminal) · [The command
-foldlark](#the-command-foldlark) · [Servers and Linux](#servers-and-linux) · [Recycle Bin](#recycle-bin) · [Photos](#photos) ·
-[Ejecting a drive](#ejecting-a-drive) · [In place of File Explorer](#in-place-of-file-explorer) ·
-[Settings](#settings) · [Keyboard shortcuts](#keyboard-shortcuts) · [New and little tried](#new-and-little-tried) · [Coming
-soon](#coming-soon) · [Known limits](#known-limits)
+foldlark](#the-command-foldlark) · [Servers and Linux](#servers-and-linux) · [Recycle Bin](#recycle-bin) ·
+[Photos](#photos) · [Ejecting a drive](#ejecting-a-drive) · [In place of File
+Explorer](#in-place-of-file-explorer) · [Settings](#settings) · [Updates](#updates) · [Keyboard
+shortcuts](#keyboard-shortcuts) · [New and little tried](#new-and-little-tried) · [Coming soon](#coming-soon) ·
+[Known limits](#known-limits)
 
 ## Install
 
-The first release is being prepared. Each release will have two files:
+The first release is being prepared, so there is nothing to download yet. Each release will have two files:
 
 - **`Foldlark-<version>-x64-setup.exe`** installs the app for the signed-in user. It needs no administrator rights
   and installs to `%LOCALAPPDATA%\Programs\Foldlark`. Windows 10 version 1809 or newer is required. It asks
@@ -24,10 +25,12 @@ The first release is being prepared. Each release will have two files:
   together. For the command, type `.\foldlark --add-to-path` once in that folder, and `foldlark --remove-from-path`
   before you delete it.
 
-Both normally keep their data in `%LOCALAPPDATA%\Foldlark`. [privacy.md](privacy.md) lists what is stored there.
+Both are for PCs with an Intel or AMD processor, and both normally keep their data in `%LOCALAPPDATA%\Foldlark`.
+[privacy.md](privacy.md) lists what is stored there.
 
-The files are not signed yet, so Windows may warn before the first start. [SECURITY.md](../SECURITY.md) shows how to
-check a download.
+The files have no Windows certificate yet, so Windows may warn before the first start.
+[SECURITY.md](../SECURITY.md) shows how to check a download. Download the app only from the releases page of the
+project on GitHub.
 
 To remove the app, use "Installed apps" in Windows Settings. The uninstaller first lets folders open in File
 Explorer again, then removes the program, and then asks whether your settings, the undo history, the list of file
@@ -40,8 +43,9 @@ make a folder named `Foldlark data` beside `Foldlark.exe`. From the next start e
 workspaces, tabs, pins, the undo history, the list of file names and the logs.
 
 Such a copy writes nothing to Windows' registry. It cannot open folders in place of File Explorer or start with
-Windows, so Settings does not offer that, and it always ends with its last window. When its folder is read-only, it
-says so and runs without saving anything.
+Windows, so Settings does not offer that, and it always ends with its last window. `foldlark --add-to-path` changes
+nothing for it either: start the command by its full path. When its folder is read-only, it says so and runs without
+saving anything.
 
 ### The first start
 
@@ -55,22 +59,22 @@ changes nothing. All of it is in Settings, too. A copy that runs from a folder d
   part to move the window.
 - **Sidebar.** Home, Downloads, Photos, Recycle Bin, and six sections: **Pinned** (your pins), **Drives**,
   **Elsewhere** (network drives, servers, Linux systems on this PC, and cloud folders), **Tags**, **Collections** and
-  **Folders** (the folder tree). Sharing, Settings and the list of shortcuts are at the bottom. While files are copied, moved or deleted, a card with the progress
-  appears above them.
+  **Folders** (the folder tree). Sharing, Settings and the list of shortcuts are at the bottom. While files are
+  copied, moved or deleted, a card with the progress appears above them.
 - **Sheets.** The open folder is a sheet. The folders above it lie behind it as narrower sheets, so the way back
   stays in sight. Click a sheet behind to go there.
 - **Head.** At the top of the open sheet: the name of the folder, how many items it has, and the tools used most.
 - **Details.** A panel beside the files shows a first look at the selected item and facts about it: type, size, date,
   and for pictures the size in pixels and when they were taken. A link shows where it leads, and a file in a Linux
-  system its rights and owner. For a folder or several items it adds up the size of
-  everything inside, the room it takes on the drive, and the number of files and folders. Alt+P shows or hides it.
+  system its rights and owner. For a folder or several items it adds up the size of everything inside, the room it
+  takes on the drive, and the number of files and folders. Alt+P shows or hides it.
 
 A right click on the icon on the taskbar lists your pins and the folders you used last. The icon also shows how far
 copying, moving and deleting is.
 
 In a window narrower than 900 pixels the sidebar shrinks to icons, only one sheet lies behind, and only the active
-tab is shown. Pins, drives, and tags and collections then open as a list beside their icon. In a narrow head, tools move into the menu with
-the three dots.
+tab is shown. Pins, drives, and tags and collections then open as a list beside their icon. In a narrow head, tools
+move into the menu with the three dots.
 
 ### The sidebar
 
@@ -134,9 +138,8 @@ anything else takes the offer away. Paths on other PCs are not offered.
 
 Drag the name of the folder to take the folder itself to the other side or to another app.
 
-Backspace goes back. A setting changes it to go up. Another setting goes up when you double-click the empty part of a
-folder. A folder remembers its scroll position and selection when you
-come back to it.
+Backspace goes back. A setting changes it to go up. Another setting goes up when you double-click the empty part of
+a folder. A folder remembers its scroll position and selection when you come back to it.
 
 A folder updates by itself when its content changes. If Windows cannot watch a place, a note says "Press F5 to see
 new changes".
@@ -162,9 +165,9 @@ answer you can try again. These lists are kept in memory only, until the app end
 The menu of a drive, and "More" on This PC, open the tools of Windows: clean up, optimise, check for errors and format.
 Each asks in its own window before it changes anything. For the check, choose the page "Tools" in the window that opens.
 
-A drive that BitLocker has locked says "Locked". "Unlock" in its menu, or on the page that opens, brings up the window of
-Windows that asks for the password. Foldlark never sees it. "Lock" closes the drive again, for which Windows wants an
-administrator. "Manage BitLocker" opens the page of Windows with everything else.
+A drive that BitLocker has locked says "Locked". "Unlock" in its menu, or on the page that opens, brings up the
+window of Windows that asks for the password. Foldlark never sees it. "Lock" closes the drive again, for which
+Windows wants an administrator. "Manage BitLocker" opens the page of Windows with everything else.
 
 Drives that open as a folder on another drive are in their own list on This PC, with their space.
 
@@ -178,13 +181,13 @@ they are set up, and go when they are removed. Google Drive has a drive letter a
 
 In a folder of OneDrive, Dropbox, iCloud or another service that uses the cloud files of Windows, a small sign on each
 file says where it is: only online, on this PC, always on this PC, on its way, or that the service has a problem with
-it. The menu has "Keep on this PC", and its "More" has "Free up space", for all selected files and folders. The service does the work, so
-space gets free once everything is online. "From the cloud service" in "More" has what the service itself adds, such
-as its share link and older versions, in its own words. Listing, sorting, searching, thumbnails and the preview never
-download a file.
+it. The menu has "Keep on this PC", and its "More" has "Free up space", for all selected files and folders. The
+service does the work, so space gets free once everything is online. "From the cloud service" in "More" has what the
+service itself adds, such as its share link and older versions, in its own words. Listing, sorting, searching,
+thumbnails and the preview never download a file.
 
-Before a copy, a move, opening a file or "Keep on this PC" downloads 100 MB or more, Foldlark says how much and asks. When
-a service does not tell the size, it says that too.
+Before a copy, a move, opening a file or "Keep on this PC" downloads 100 MB or more, Foldlark says how much and
+asks. When a service does not tell the size, it says that too.
 
 ### Share a folder in the network
 
@@ -214,9 +217,10 @@ a service does not tell the size, it says that too.
   reads, and a button stops a long search. Links to other folders are not followed, and the list ends at 500,000
   items. It counts for the open folder until you leave it.
 - **Sort and group** in the head sorts by name, date, type or size, and can divide the folder by any of them: by the
-  last change (Today, Yesterday, Earlier this week, Last week, Earlier this month, then by month and by year), by type, by size, or by first letter. Ctrl+Shift+G
-  turns the groups by date on and off. **Folders first** can be turned off, so that files and folders are sorted together. A
-  click on the title of a group folds it, and **Fold or unfold all** does it for all.
+  last change (Today, Yesterday, Earlier this week, Last week, Earlier this month, then by month and by year), by
+  type, by size, or by first letter. Ctrl+Shift+G turns the groups by date on and off. **Folders first** can be
+  turned off, so that files and folders are sorted together. A click on the title of a group folds it, and **Fold or
+  unfold all** does it for all.
 - A name that is too long loses its middle, never its ending. The pointer shows it whole.
 - In the settings under **Files and folders** you can have dates in full, as Windows writes them. You can also mark
   what changed today, files over 1 GB, and each type of file. Every mark is a sign with a colour.
@@ -391,8 +395,9 @@ an argument with spaces. File names are always handed over whole. Programs such 
 command, get none: write a script file and start that.
 
 **Split and join.** "Split into parts" in the right-click menu writes parts of 10 MB, 100 MB, 1 GB or 4 GB beside a
-large file, such as `film.mp4.001`, and a small file with its checksum. There can be 999 parts at most. Choose "Join the parts" on the first part to get the whole file
-again. The checksum is compared, and a file that is not the same as before is not kept.
+large file, such as `film.mp4.001`, and a small file with its checksum. There can be 999 parts at most. Choose "Join
+the parts" on the first part to get the whole file again. The checksum is compared, and a file that is not the same
+as before is not kept.
 
 **Rules for a folder.** "Rules for this folder" in the right-click menu of the empty space moves files to other folders.
 Say which files a rule is for, such as `*.pdf`, and where they go. The folder can have the year, the month or the
@@ -414,7 +419,8 @@ the right button to get a menu when you let go. Hold Alt, or choose "Make a shor
 shortcut to the items in place of a copy.
 
 **Open with.** The right-click menu of a file lists the apps that can open it, and **Another app** opens the chooser
-of Windows. The menu also has what Windows offers for the file type: Edit, Print, Play, Set as desktop background.
+of Windows. The menu also has what Windows offers for the file type: Edit, Print, Play, Set as desktop background,
+and for a program Run as administrator and Run as another user.
 
 **Terminal here.** Opens Windows Terminal in the folder, or Windows PowerShell when Windows Terminal is not installed.
 Settings, page "Files and folders", can choose PowerShell, the command prompt or Linux instead.
@@ -660,7 +666,8 @@ a box, as large as the room it takes. A click looks into a folder, and beside th
 - **Empty folders** lists folders without any file, at any depth. A folder with only a hidden file is not empty. Folders
   of Windows and of programs are left out.
 
-Nothing is deleted without a tick and a yes. Deleted files go to the Recycle Bin, so the room is free when it is emptied.
+Nothing is deleted without a tick and a yes. Deleted files go to the Recycle Bin, so the room is free when it is
+emptied.
 
 ### The list of file names
 
@@ -833,7 +840,8 @@ compared.
 
 Select two folders, or open them on two sides, and choose "Sync folders".
 
-- **Design to Archive**, with the names of your two folders, makes the right folder like the left one. **Both ways** brings what is new or changed on one side to the other.
+- The direction is a choice. One names your two folders, such as **Design to Archive**, and makes the right folder
+  like the left one. **Both ways** brings what is new or changed on one side to the other.
 - The page first shows the plan: what will be copied, replaced and deleted. Every row can be changed. Nothing
   happens until you press **Sync now**, and nothing ever runs by itself.
 - Files are compared by size and date. After a sync the app remembers how both sides were. That is how it tells a
@@ -871,15 +879,6 @@ the PC whenever a window of Foldlark is open. It is off at first. Before anythin
 sends, what and how much, with **Accept** and **Decline**. Files are saved in Downloads, never over a file that is
 there, and with the mark of a download. A file from a Windows PC is received by Windows itself.
 
-In the preview, three more ways to look at a file:
-
-- **Details** (I): what a photo, a song or a document says about itself, with its size and dates.
-- **Bytes** (B): any file as numbers and letters, at any size.
-- **Copy the text in the picture**: Windows' own reader looks for text on this PC, in the languages you have set in
-  Windows. When it cannot read one of them, the preview names it.
-
-A folder shows how many files and folders are inside, their size, and the newest files.
-
 ## Home
 
 Home shows what you may need next:
@@ -896,8 +895,8 @@ Home shows what you may need next:
   **Eject** makes a USB drive, a card or a disc safe to take out.
 
 Each item says why it is there, for example "Edited today", "Opened on 5 of the last 30 days" or "Often used around
-this time". The website is the one
-that the browser noted beside the file. Without such a note it says "Unknown website".
+this time". The website of a download is the one that the browser noted beside the file. Without such a note, only
+the time is shown.
 
 Right-click an item, or press Shift+F10, to open it, open it in a new tab, show it in its folder, pin it, or ask
 "Why is this here?". The same menu hides things for good: never suggest this file, this folder and everything in it,
@@ -1268,8 +1267,8 @@ removed, and the original stays.
 
 ### Network
 
-**Connections** lists every connection that the app or one of its plugins made: with which computer, what for, when, and
-how much was sent and received. The list stays on this PC. **Clear list** removes it.
+**Connections** lists every connection that the app or one of its plugins made: with which computer, what for, when,
+and how much was sent and received. The list stays on this PC. **Clear list** removes it.
 
 ### Add-ons
 
@@ -1309,6 +1308,21 @@ unblocked in its properties.
 
 The settings file can be edited by hand. The app takes over a saved edit at once. If the file has a mistake, the last
 good settings stay in use and a message says so.
+
+### Updates
+
+Foldlark never looks for a new version by itself, unless you turn on "Look for a newer version once a day". The
+button beside **Version** looks when you press it.
+
+- The app reads a small file from the releases page of the project on GitHub. It does not say which version you
+  have. [privacy.md](privacy.md) has the details.
+- When a newer version is out, **What is new** opens its page. **Download** fetches the setup, and **Install and
+  open again** replaces the app. That waits until no files are being copied, moved or deleted.
+- Each update is signed by the owner of the project. The app checks this after the download and again right before
+  the setup starts, and installs nothing else.
+- If the setup does not work, the old version runs on and says so at the next start.
+- The zip version does not replace itself. **What is new** shows where to download the new one.
+- A private window does not look once a day.
 
 ## Keyboard shortcuts
 
@@ -1413,7 +1427,8 @@ an open issue with what still has to be tried:
 
 None of this exists yet. Each line is an open issue, where you can follow it or help. There are no dates.
 
-- [Send to iPhone, iPad and Mac with nothing to install there](https://github.com/GtechGovind/foldlark/issues/17). This is still research.
+- [Send to iPhone, iPad and Mac with nothing to install there](https://github.com/GtechGovind/foldlark/issues/17).
+  This is still research.
 - [Browse phones and cameras inside the app](https://github.com/GtechGovind/foldlark/issues/18)
 - [More languages, also from right to left](https://github.com/GtechGovind/foldlark/issues/19)
 - [A build for Windows on ARM](https://github.com/GtechGovind/foldlark/issues/20)
@@ -1426,6 +1441,8 @@ None of this exists yet. Each line is an open issue, where you can follow it or 
 - [More with your fingers: move tabs, pins and columns, and select text](https://github.com/GtechGovind/foldlark/issues/27)
 - [Take ownership of a file or folder from the menu](https://github.com/GtechGovind/foldlark/issues/28)
 - [The templates of other programs under New](https://github.com/GtechGovind/foldlark/issues/29)
+- [Smaller things](https://github.com/GtechGovind/foldlark/issues/31), such as names on network drives in the search
+  and a check for viruses with another antivirus
 
 ## Known limits
 
@@ -1433,14 +1450,15 @@ None of this exists yet. Each line is an open issue, where you can follow it or 
 - Languages written from right to left are not there yet. Names in them show and can be typed.
 - On phones and cameras, files can be looked through and copied from, but not changed, and they do not open like a
   folder. The parts of the Control Panel are shown by File Explorer.
-- Search does not look on servers.
+- Search does not look on servers. On a network drive it finds only what is in the open folder and below it.
+- The check for viruses works only with Microsoft Defender.
 - Search results that are opened as a folder show at most 5,000 items.
 - Apple devices get files only through the QR code and their browser.
 - Fingers cannot move tabs, pins and columns or select text yet.
 - There is one terminal for each window, and clicks do not reach programs in it.
 - Add-ons cannot add places to the sidebar, and their columns show only in the list.
 - The zip version finds a new version but does not replace itself. It opens the page to download it from.
-- The release files are not signed with a certificate yet.
+- The release files have no Windows certificate yet, so Windows may warn before the first start.
 
 Known mistakes that are not corrected yet:
 
@@ -1448,3 +1466,4 @@ Known mistakes that are not corrected yet:
   "Change pictures".
 - [A second name of a file counts twice in folder sizes](https://github.com/GtechGovind/foldlark/issues/16) when it
   was made while the app runs, until the drive is read again.
+- [Small mistakes that are left](https://github.com/GtechGovind/foldlark/issues/30). None of them loses files.
