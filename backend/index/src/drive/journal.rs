@@ -5,7 +5,7 @@
 //! the user may not see. No service and no administrator is needed.
 
 use std::{
-    collections::{HashMap, HashSet},
+    collections::HashMap,
     ffi::{OsStr, OsString, c_void},
     fs::{File, OpenOptions},
     os::windows::{
@@ -49,12 +49,6 @@ const BUFFER: usize = 32 * 1024;
 /// After one of these, what we know about the inside of a folder may be wrong.
 const NEW_INSIDE: u32 =
     USN_REASON_FILE_CREATE | USN_REASON_RENAME_NEW_NAME | USN_REASON_REPARSE_POINT_CHANGE | USN_REASON_SECURITY_CHANGE;
-/// These give the folder a new date, which is not in the list but shows in the folder above.
-const NEW_DATE: u32 = USN_REASON_FILE_CREATE
-    | USN_REASON_FILE_DELETE
-    | USN_REASON_RENAME_NEW_NAME
-    | USN_REASON_RENAME_OLD_NAME
-    | USN_REASON_HARD_LINK_CHANGE;
 /// All that can change what the index knows.
 const REASONS: u32 = NEW_INSIDE
     | USN_REASON_FILE_DELETE
@@ -106,16 +100,12 @@ pub fn changed_since(root: &Path, since: Position, stopped: &dyn Fn() -> bool) -
     let mut changed: HashMap<[u8; 16], bool> = HashMap::new();
     // A folder whose rights changed may refuse to tell its path. Its parent still can.
     let mut parents = HashMap::new();
-    let mut dated = HashSet::new();
     let mut next = since.next;
     let mut buffer = vec![0_u64; BUFFER];
     while next < until.next {
         let (records, after) = read(&drive, Position { next, ..since }, &mut buffer)?;
         for record in records {
             changed.entry(record.folder).or_default();
-            if record.reason & NEW_DATE != 0 {
-                dated.insert(record.folder);
-            }
             if record.is_folder && record.reason & NEW_INSIDE != 0 {
                 changed.insert(record.item, true);
                 parents.insert(record.item, record.folder);
@@ -135,9 +125,6 @@ pub fn changed_since(root: &Path, since: Position, stopped: &dyn Fn() -> bool) -
         if let Some((path, everything)) = path
             && let Some(below) = below(&path, &top)
         {
-            if let Some(above) = below.parent().filter(|_| dated.contains(&id)) {
-                folders.entry(above.into()).or_default();
-            }
             *folders.entry(below).or_default() |= everything;
         }
     }
