@@ -1,2 +1,3 @@
 # The public key of the owner. The app installs only updates that were signed with the private one.
 # "installer\sign.ps1 -NewKey" writes it below. Without a key the app cannot look for updates, and shows no switch for it.
+e8d52bbc9f15496060816898b75b515ff0b7bf3d4558bbcb112ae5d804ff4702b9b9aab1d11ef0fc0b035c62c5350598fb796e815baa73facda10ab8b252b01a
