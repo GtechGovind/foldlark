@@ -103,6 +103,10 @@ pub fn keep(path: &Path, keep: Keep) -> Result<(), FolderError> {
     };
     let path = long_path(path)?;
     let flags = attributes(&path).ok_or(FolderError::NotFound)?;
+    // Windows would put the mark on an ordinary file too, where it means nothing.
+    if !is_cloud_folder(&path) {
+        return Err(FolderError::NotFound);
+    }
     let is_folder = flags.contains(FILE_ATTRIBUTE_DIRECTORY);
     let flags = if is_folder { CF_SET_PIN_FLAG_RECURSE } else { CF_SET_PIN_FLAG_NONE };
     let file = open(&path)?;
