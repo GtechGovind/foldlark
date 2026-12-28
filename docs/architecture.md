@@ -19,7 +19,7 @@ code as it is. Where something is planned but not built, it says so.
 | `tools` | | Helpers for developers. They are never shipped. |
 | `installer` | | The installer, the uninstaller and the release package. |
 | `vendor` | | Libraries of others that had to be changed. [Why](../vendor/README.md). |
-| `assets` | | Icons, fonts, themes and all text the user reads. |
+| `assets` | | Icons and all text the user reads. |
 
 The split has one purpose. Code that decides (`core`) can be tested in seconds without Windows. Code that waits for a
 disk or for Windows (`system`, `index`) is out of reach of the frontend, so slow work cannot be called from the thread

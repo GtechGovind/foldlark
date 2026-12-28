@@ -1,4 +1,4 @@
-//! Checks of story M1-05 that need real folders.
+//! Checks that need real folders.
 
 use super::*;
 use crate::folders::test_folder::TestFolder;

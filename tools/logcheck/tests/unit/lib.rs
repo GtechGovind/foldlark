@@ -45,16 +45,17 @@ fn a_forbidden_line_fails() {
 
 #[test]
 fn the_proof_comes_from_the_right_story() {
-    let file = "## M1-01 A\n```log\na.start\n```\n## M1-02 B\nno log\n## M1-03 C\n```log\nc.start\n```\n";
-    assert_eq!(proof_of("M1-01", file), Some("a.start\n"));
-    assert_eq!(proof_of("M1-02", file), None);
-    assert_eq!(proof_of("M1-03", file), Some("c.start\n"));
+    let file = "## copy-01 A\n```log\na.start\n```\n## copy-02 B\nno log\n## copy-03 C\n```log\nc.start\n```\n";
+    assert_eq!(proof_of("copy-01", file), Some("a.start\n"));
+    assert_eq!(proof_of("copy-02", file), None);
+    assert_eq!(proof_of("copy-03", file), Some("c.start\n"));
 }
 
 #[test]
 fn every_story_with_a_proof_is_found() {
-    let file = "# Milestone\n## M1-01 A\n```log\na.start\n```\n## M1-02 B\nno log\n## M1-03 C\n```log\nc.start\n```\n";
-    assert_eq!(stories_in(file), ["M1-01", "M1-03"]);
+    let file =
+        "# Milestone\n## copy-01 A\n```log\na.start\n```\n## copy-02 B\nno log\n## copy-03 C\n```log\nc.start\n```\n";
+    assert_eq!(stories_in(file), ["copy-01", "copy-03"]);
 }
 
 /// The lines of the app itself, with a second window that opens later.

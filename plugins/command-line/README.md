@@ -10,9 +10,10 @@ foldlark --actions                              the names of all actions
 foldlark --help                                 everything else
 ```
 
-The program is `foldlark.com`, beside `Foldlark.exe`. PowerShell and the Command Prompt take `.com` first. In Git Bash,
-type `foldlark.com`. The installer asks whether it should be found from every folder. With the zip, type
-`.\foldlark --add-to-path` once in its folder. `foldlark --remove-from-path` undoes both.
+The program is `foldlark.com`, beside `Foldlark.exe`. It is built as `foldlark-command.exe` and gets its name when
+it is packed. PowerShell and the Command Prompt take `.com` first. In Git Bash, type `foldlark.com`. The installer
+asks whether it should be found from every folder. With the zip, type `.\foldlark --add-to-path` once in its folder.
+`foldlark --remove-from-path` undoes both.
 
 **When it starts:** when somebody types it or a script runs it. It ends at once. It is the only plugin that the app
 does not start, so it does not use `plugins/api`.

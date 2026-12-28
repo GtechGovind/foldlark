@@ -2,7 +2,9 @@
 
 The one door: takes a request, uses the parts below, sends events back.
 
-`text-index` is the first plugin it talks to: `inside.rs` asks it to look inside files, `text_index.rs` is the switch
+Each area is one file or folder in `src`. Plugins are programs of their own that the engine starts and talks to.
+
+For the plugin `text-index`, `inside.rs` asks it to look inside files, `text_index.rs` is the switch
 of its index, and `text_session.rs` follows the chosen folders. Without the plugin only that search is missing.
 
 A search by name goes from `search.rs` through `answers.rs`, which answers again while more becomes known, to

@@ -13,9 +13,9 @@ Must never use: everything else.
   save run at normal speed, because they are short and someone waits for them.
 - `names/block.rs`: all names in one block, in small letters, with one bit per byte for capitals.
 - `names/mod.rs`: size, date and parent of each entry in lists side by side. Add, remove, rename.
-- `drive/watch.rs`, `drive/follow.rs` and `drive/changes.rs`: hear about changes, collect them for half a second (ten or more while nobody
-  searches), then look again: at the file alone when it was only written to, else at its folder. After too many
-  changes the drive is read again, but for at most a tenth of the time.
+- `drive/watch.rs`, `drive/follow.rs` and `drive/changes.rs`: hear about changes, collect them for half a second (ten
+  or more while nobody searches), then look again: at the file alone when it was only written to, else at its folder.
+  After too many changes the drive is read again, but for at most a tenth of the time.
 - `drive/journal.rs`: what changed while the app was closed, from the list of changes that Windows keeps for each fixed
   NTFS or ReFS drive. Every user may read it. When it does not reach back far enough, was begun again, or the last full
   scan is a week old, the whole drive is read.
@@ -24,6 +24,9 @@ Must never use: everything else.
 - `names/search.rs`: the best results from memory. `live.rs`: the same search on the disk, when the index is off.
 - `names/paths.rs`: which folders have in their path what was typed after `path:`.
 - `names/explore.rs`: kinds of files, the largest and the newest.
+- `names/space.rs`, `names/totals.rs` and `folders.rs`: what fills a folder, and what it holds in all.
+- `names/journal.rs`: what was added, renamed and deleted on a drive, for "What changed".
+- `news.rs`: wakes those who wait for something new in the index.
 
 Reports of changes only say where to look. What is on the disk decides, so mixed or missing reports cannot leave
 the index wrong.

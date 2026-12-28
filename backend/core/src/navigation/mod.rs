@@ -1,4 +1,4 @@
-//! History, visited folders, pins, tabs, panes and the saved session.
+//! History, visited folders, tabs, panes and the saved session.
 //!
 //! A window has [`Tabs`]. Each tab has one to four [`Panes`]. Each pane has its own [`History`].
 

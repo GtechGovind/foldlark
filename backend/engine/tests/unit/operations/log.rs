@@ -1,4 +1,4 @@
-//! The log lines that stories M1-14 and M1-15 promise. The log is one for each program, so a second copy of
+//! The log lines of copying, moving, deleting and undo. The log is one for each program, so a second copy of
 //! this test program writes it alone.
 
 use std::{fs, process::Command, time::Duration};

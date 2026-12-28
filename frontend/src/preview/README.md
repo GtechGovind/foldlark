@@ -24,6 +24,7 @@ The large preview over the window, opened with Space.
 - `bytes.rs`: any file as bytes, at any size.
 - `sheet.rs`: the details of a photo, a song or a document.
 - `folder.rs`: what a folder holds, and its newest files.
+- `archive.rs`: what is in an archive, as one list with its folders.
 - `scroll_bar.rs`: lets the scroll bar show a place in something that is not all drawn.
 - `cover.rs`: what an item looks like inside, for cards on Home and in the search box.
 

@@ -1,4 +1,4 @@
-//! Every event the app may log. A story's log proof uses these names.
+//! Every event the app may log.
 //!
 //! A job adds its own ending: `folder.open` writes `folder.open.start`, then
 //! exactly one of `.done`, `.failed` or `.cancelled`.

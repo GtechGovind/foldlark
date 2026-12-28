@@ -1,4 +1,4 @@
-//! Checks of story M0-03 that need a real log file. One test, because a program has one log.
+//! Checks that need a real log file. One test, because a program has one log.
 
 use backend_core::logs::{Job, events, flush, start_logging};
 use std::{

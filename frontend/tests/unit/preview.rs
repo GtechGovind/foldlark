@@ -618,7 +618,7 @@ fn delete_asks_the_window_and_closes(cx: &mut TestAppContext) {
     assert_eq!(*items, [path]);
 }
 
-/// Run it with `--ignored --nocapture` in a release build to see the numbers for the story.
+/// Run it with `--ignored --nocapture` in a release build to see the numbers.
 #[gpui::test]
 #[ignore = "measures time"]
 fn speed(cx: &mut TestAppContext) {

@@ -19,6 +19,11 @@ There are two kinds of pages. Both ask the window for the work with a `Command`.
 - `compare.rs`: two folders and what differs. `side.rs`: two texts or pictures beside each other.
 - `sync.rs`: keeps two folders the same, and shows every change before it happens.
 - `duplicates_draw.rs`, `compare_draw.rs`, `sync_draw.rs`: how these three pages look.
+- `rename.rs` and the other `rename_*.rs`: renames many items in steps. `presets.rs` saves the steps under a name.
+- `rules.rs`, `rules_draw.rs`: the rules of one folder, and where every file would go.
+- `checksums.rs`, `checksums_draw.rs`: makes checksums of files, or checks files with a list of them.
+- `pictures.rs`: makes many pictures smaller, turns them, or gives them another kind.
+- `own_commands.rs`: where people add their own commands for the menu and Ctrl K.
 - `drives.rs`, `places.rs`: This PC, and what Windows lists as Network, Libraries and Control Panel.
 - `changes.rs`: files that came, went or got a new name.
 - `space.rs`: where the space of a drive went. `space_map.rs` and `space_lists.rs` draw it.

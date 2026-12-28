@@ -257,6 +257,7 @@ fn the_history_is_cleared_after_a_yes(cx: &mut TestAppContext) {
     let place = Folder::new();
     let mut test = Test::new(&place, cx);
     test.start(FileWork::Gather(vec![place.file("a.txt", "a"), place.file("b.txt", "b")]));
+    test.ended();
     test.until("undo is possible", |view| view.can_undo());
     assert_eq!(place.read("New folder/a.txt"), "a");
     test.view.update_in(test.cx, |view, window, cx| view.show_history(window, cx));

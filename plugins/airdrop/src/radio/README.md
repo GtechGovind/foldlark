@@ -1,3 +1,3 @@
 # plugins/airdrop/src/radio
 
-Runs the Intel Wi-Fi card.
+Empty for now. It is the place for the code that runs the Intel Wi-Fi card.

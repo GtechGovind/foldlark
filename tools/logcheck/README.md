@@ -1,10 +1,10 @@
 # tools/logcheck
 
-Compares a log with what the stories promised.
+Compares a log with the lines that stories promise. A story is a chapter of a Markdown file with a block of log lines.
 
 ```text
 cargo run -p logcheck -- <folder of stories> <log file>
-cargo run -p logcheck -- <folder of stories> <log file> M1-05 M1-06
+cargo run -p logcheck -- <folder of stories> <log file> <story> <story>
 ```
 
 It checks the latest run of each story in the log, and prints pass or the first line that does not match. How a story

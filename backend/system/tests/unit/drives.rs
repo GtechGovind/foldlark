@@ -1,4 +1,4 @@
-//! Checks of story M1-07 for drives. Real drives are only read. Dead ones are pretend.
+//! Checks for drives. Real drives are only read. Dead ones are pretend.
 
 use super::*;
 use std::sync::mpsc;

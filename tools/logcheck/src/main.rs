@@ -1,4 +1,4 @@
-//! `cargo run -p logcheck -- <folder of stories> <log file> [M1-05 …]`
+//! `cargo run -p logcheck -- <folder of stories> <log file> [copy-01 …]`
 //!
 //! Prints for each story pass, or the first line that does not match. Without names it checks all stories.
 
@@ -19,7 +19,7 @@ fn main() -> ExitCode {
 fn run() -> Result<bool, String> {
     let mut words = env::args().skip(1);
     let (Some(stories), Some(log)) = (words.next(), words.next()) else {
-        return Err("usage: logcheck <folder of stories> <log file> [story, such as M1-05] …".into());
+        return Err("usage: logcheck <folder of stories> <log file> [story, such as copy-01] …".into());
     };
     let asked: Vec<String> = words.collect();
     let log = fs::read_to_string(&log).map_err(|error| format!("cannot read the log: {error}"))?;

@@ -1,4 +1,4 @@
-//! The speed limits of the stories. The numbers count only for a release build:
+//! The speed limits of lists. The numbers count only for a release build:
 //! `cargo test --release -p backend-core speed -- --nocapture --test-threads=1`
 
 use super::{names::tests::file, *};
