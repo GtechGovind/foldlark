@@ -121,7 +121,7 @@ impl FolderView {
             FolderEvent::Failed { code, above } => {
                 self.replace_rows(Rows::default(), cx);
                 self.selection = Selection::default();
-                self.selection_changed(cx);
+                self.count_selected(cx);
                 if self.renaming.take().is_some() {
                     self.focus(window, cx);
                 }
@@ -190,7 +190,7 @@ impl FolderView {
             self.reveal_focused();
         }
         self.find_awaited(window, cx);
-        self.selection_changed(cx);
+        self.count_selected(cx);
         self.pick_again(cx);
     }
 
@@ -235,7 +235,7 @@ impl FolderView {
         let rename = self.awaited.take().is_some_and(|(_, rename)| rename);
         self.selection.these(&self.rows.visible, &rows);
         self.reveal(row);
-        self.selection_changed(cx);
+        self.count_selected(cx);
         if rename {
             self.start_rename(row, window, cx);
             self.name_new();

@@ -130,6 +130,7 @@ impl FolderView {
             selected: self.selection.count(),
             selected_size: self.selected_size,
             selected_sign: self.selected_sign,
+            choices: self.choices,
             only_archives: self.only_archives,
             two_folders: self.two_folders,
             is_loading: matches!(self.state, State::Loading { .. }),
@@ -170,6 +171,8 @@ pub struct FolderFacts {
     pub selected_size: u64,
     /// Another number for another selection, also when a selected item has changed.
     pub selected_sign: u64,
+    /// Grows whenever the user selects something.
+    pub choices: usize,
     /// Every selected item is an archive.
     pub only_archives: bool,
     pub two_folders: bool,

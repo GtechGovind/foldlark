@@ -21,14 +21,14 @@ pub(super) struct Began {
     /// The number of the work.
     id: usize,
     pane: (TabId, Side),
-    /// Another number for another selection.
-    selected: u64,
+    /// How often the user had selected something. The names and dates of what is selected may change by themselves.
+    choices: usize,
 }
 
 impl MainWindow {
     pub(super) fn remember_work(&mut self, id: usize, cx: &Context<Self>) {
         if let (Some((pane, _)), Some(folder)) = (self.current(), self.active_pane().and_then(Pane::shown_folder)) {
-            self.began.push(Began { id, pane, selected: folder.read(cx).facts().selected_sign });
+            self.began.push(Began { id, pane, choices: folder.read(cx).facts().choices });
         }
     }
 
@@ -39,7 +39,7 @@ impl MainWindow {
         let Some(folder) = self.active_pane().and_then(Pane::shown_folder) else { return false };
         let facts = folder.read(cx).facts();
         // What was renamed or taken away is not selected any more.
-        let is_untouched = facts.selected == 0 || began.as_ref().is_some_and(|it| it.selected == facts.selected_sign);
+        let is_untouched = facts.selected == 0 || began.as_ref().is_some_and(|it| it.choices == facts.choices);
         let is_here = began.is_none_or(|began| self.current().is_some_and(|(pane, _)| pane == began.pane));
         // An open menu is about what is selected.
         is_here && is_untouched && !menus::is_open(window, cx)
