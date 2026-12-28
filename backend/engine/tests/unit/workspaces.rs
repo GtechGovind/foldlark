@@ -56,8 +56,11 @@ fn a_damaged_file_is_kept_and_said_once() {
     let all = folder.start();
     assert_eq!(answer(all.names()), Err("damaged"));
     assert_eq!(answer(all.names()), Ok(Vec::new()));
+    fs::write(folder.0.join(FILE), "{ again").unwrap();
+    assert_eq!(answer(all.names()), Err("damaged"));
     answer(all.add(window("Work", r"C:\A"))).unwrap();
-    assert_eq!(fs::read_to_string(folder.0.join(DAMAGED)).unwrap(), "{ not ours");
+    let kept = ["1", "2"].map(|number| folder.0.join(format!("{FILE}.damaged-{number}")));
+    assert_eq!(kept.map(|file| fs::read_to_string(file).unwrap()), ["{ not ours", "{ again"]);
 }
 
 #[test]

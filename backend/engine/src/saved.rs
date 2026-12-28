@@ -13,16 +13,17 @@ use std::{
 
 use backend_core::{
     items::Item,
+    locks::lock,
     logs::{Job, events},
     organise::LookFor,
     search::Words,
 };
 use backend_index::{Found, Results, Scope};
+use backend_system::signal::wait_any;
 
 use crate::{
     Cancel,
     files::{InBin, OnBatch, Refresher, clock_offset},
-    index::lock,
     names,
     search::Search,
     session::Session,
@@ -30,7 +31,7 @@ use crate::{
 
 /// More than anyone looks through. A narrower search shows the rest.
 const MOST: usize = 5_000;
-/// How often the index is asked whether something changed. It needs as long itself to hear of a change.
+/// The rest between two looks at the index. It needs as long itself to hear of a change.
 const EVERY: Duration = Duration::from_secs(2);
 /// After the app has started, the names take a moment to load.
 const WAIT_FOR_NAMES: Duration = Duration::from_secs(5);
@@ -45,6 +46,7 @@ pub(crate) struct Saved {
     /// Found while following, for the list that is asked to read again.
     next: Mutex<Option<Vec<Found>>>,
     is_followed: AtomicBool,
+    closed: Cancel,
 }
 
 impl Saved {
@@ -55,6 +57,7 @@ impl Saved {
             shown: Mutex::default(),
             next: Mutex::default(),
             is_followed: AtomicBool::new(false),
+            closed: Cancel::default(),
         })
     }
 
@@ -158,20 +161,32 @@ impl Saved {
         if self.is_followed.swap(true, Ordering::Relaxed) {
             return;
         }
-        let (this, words, scope) = (Arc::downgrade(self), words.clone(), scope.clone());
-        let started = thread::Builder::new().name("saved-search".into()).spawn(move || {
-            let mut seen = None;
-            loop {
-                thread::sleep(EVERY);
-                if !look_again(&this, &words, &scope, &mut seen) {
-                    return;
+        let (this, search, words, scope) = (Arc::downgrade(self), self.search.clone(), words.clone(), scope.clone());
+        let started = self.closed.signal().and_then(|closed| {
+            thread::Builder::new().name("saved-search".into()).spawn(move || {
+                let mut seen = None;
+                while !closed.wait(EVERY) {
+                    // Before the look, so that nothing falls between the two.
+                    let Ok(news) = search.early_news() else { return };
+                    if !look_again(&this, &words, &scope, &mut seen) {
+                        return;
+                    }
+                    // While the index is behind, looking makes it hurry.
+                    let is_behind = search.index_for(&scope).is_some_and(|session| session.index.is_behind());
+                    wait_any(&[closed.handle(), news.handle()], is_behind.then_some(Duration::ZERO));
                 }
-            }
+            })
         });
         // Without a thread the list is as it was when it was opened, and reading it again asks for one more.
         if started.is_err() {
             self.is_followed.store(false, Ordering::Relaxed);
         }
+    }
+}
+
+impl Drop for Saved {
+    fn drop(&mut self) {
+        self.closed.stop();
     }
 }
 

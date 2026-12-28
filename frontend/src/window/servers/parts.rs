@@ -8,7 +8,7 @@ use gpui::{
 use gpui_component::input::{Input, InputState};
 
 use crate::{
-    app::{Arrive, Command, is_portable},
+    app::{Arrive, Backend, Command, is_portable},
     transfers::parts::text,
     ui::{
         controls::{quiet, switch},
@@ -50,10 +50,10 @@ pub fn field(name: &'static str, input: &Entity<InputState>, is_secret: bool, cx
         )
 }
 
-/// Whether Windows keeps the password longer than until the user signs out. An app that runs from a folder does not
-/// ask, because nothing of it may stay.
+/// Whether Windows keeps the password longer than until the user signs out. An app that runs from a folder and a
+/// private window do not ask, because nothing of them may stay.
 pub fn remember<T: 'static>(is_on: bool, change: fn(&mut T, bool), cx: &Context<T>) -> Option<Div> {
-    if is_portable(cx) {
+    if is_portable(cx) || Backend::engine(cx).is_private {
         return None;
     }
     let this = cx.weak_entity();

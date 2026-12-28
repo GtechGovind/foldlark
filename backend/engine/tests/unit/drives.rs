@@ -11,7 +11,7 @@ impl Folder {
 }
 
 fn drives() -> Drives {
-    Drives::new(&Archives::new(&std::env::temp_dir().join("no data")))
+    Drives::new(&Archives::new(&crate::Shared::new(&std::env::temp_dir().join("no data"))))
 }
 
 #[test]

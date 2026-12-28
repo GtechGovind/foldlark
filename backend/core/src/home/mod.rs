@@ -43,8 +43,8 @@ use crate::{
     items::{ItemKind, ItemPath},
     logs::{Job, events},
 };
-use never::{Blocked, is_below, path_key};
-pub use never::{Never, NeverSuggest};
+use never::{Blocked, is_below};
+pub use never::{Never, NeverSuggest, path_key};
 pub use score::When;
 use score::{Clock, Facts};
 pub use together::Together;

@@ -3,11 +3,12 @@
 use std::{
     fs, io,
     path::{Path, PathBuf},
-    sync::{Arc, Mutex, MutexGuard, PoisonError},
+    sync::{Arc, Mutex},
     time::{Duration, Instant, SystemTime},
 };
 
 use backend_core::{
+    locks::lock,
     logs::{Job, events::SETTINGS_SAVE},
     settings::{Settings, SettingsError, SettingsFile},
 };
@@ -258,11 +259,6 @@ fn with_changes(base: &Settings, old: &Settings, new: &Settings) -> Settings {
 fn stamp(path: &Path) -> Option<(SystemTime, u64)> {
     let data = fs::metadata(path).ok()?;
     Some((data.modified().ok()?, data.len()))
-}
-
-/// A panic in another worker leaves whole settings behind, so carry on.
-fn lock<T>(value: &Mutex<T>) -> MutexGuard<'_, T> {
-    value.lock().unwrap_or_else(PoisonError::into_inner)
 }
 
 #[cfg(test)]

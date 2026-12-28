@@ -53,6 +53,8 @@ pub struct Inner {
     plugin: Plugin,
     settings: SettingsStore,
     copies: Copies,
+    /// The name of this window when it is a private one. Then no password stays.
+    private: Option<String>,
 }
 
 /// How signing in went. Always one.
@@ -95,8 +97,9 @@ impl Remote {
     }
 
     pub(crate) fn with_plugin(shared: &Shared, settings: &SettingsStore, plugin: Plugin) -> Self {
-        let copies = Copies::new(shared.data.join("opened"));
-        let remote = Self(Arc::new(Inner { plugin, settings: settings.clone(), copies }));
+        let copies = Copies::new(shared);
+        let remote =
+            Self(Arc::new(Inner { plugin, settings: settings.clone(), copies, private: shared.private_name() }));
         places::register(&remote);
         remote
     }
@@ -153,9 +156,24 @@ impl Remote {
 
     /// Gives Windows the password of a server. Sends a short reason when that did not work, and then ends.
     pub fn set_password(&self, name: &str, password: String, is_kept: bool) -> io::Result<Running<&'static str>> {
-        let server = self.server(name);
+        let (window, name) = (self.private.clone(), name.to_owned());
+        let is_kept = is_kept && window.is_none();
+        let remote = self.clone();
         Running::start("password", move |events, _| {
-            let saved = server.ok_or("unknown_server").and_then(|server| {
+            if window.is_some() {
+                let only_in = window.clone();
+                let of = name.clone();
+                // From now on the one that the usual copy has is not used any more, and stays as it is.
+                let saving = remote.settings.change_later(move |settings| {
+                    if let Some(server) = settings.servers.iter_mut().find(|server| is_same(&server.name, &of)) {
+                        server.only_in = only_in;
+                    }
+                });
+                if let Some(code) = saving.map_or(Some("password_not_saved"), |saving| saving.next_blocking()) {
+                    events.send(code);
+                }
+            }
+            let saved = remote.server(&name).ok_or("unknown_server").and_then(|server| {
                 secrets::save(&server.secret(), &password, is_kept).map_err(|_| "password_not_saved")
             });
             tell(events, saved);
@@ -190,6 +208,8 @@ impl Remote {
         let is_same_server =
             |old: &Server| (&old.host, old.port(), old.kind) == (&server.host, server.port(), server.kind);
         server.identity = old.as_ref().filter(|old| is_same_server(old)).and_then(|old| old.identity.clone());
+        let (is_kept, is_new) = (is_kept && self.private.is_none(), !password.is_empty());
+        server.only_in = if is_new { self.private.clone() } else { old.as_ref().and_then(|old| old.only_in.clone()) };
         let remote = self.clone();
         let saved = server.clone();
         let old_name = old.as_ref().map(|old| old.name.clone());
@@ -228,9 +248,9 @@ impl Remote {
         })
     }
 
-    /// Unless a server that is still on the list has the same account.
+    /// Unless a server that is still on the list has the same account, or a private window did not make it.
     fn forget_password(&self, old: &Server, events: &Events<&'static str>) {
-        if !self.servers().iter().any(|server| server.secret() == old.secret()) {
+        if old.only_in == self.private && !self.servers().iter().any(|server| server.secret() == old.secret()) {
             tell(events, secrets::forget(&old.secret()).map_err(|_| "password_not_forgotten"));
         }
     }

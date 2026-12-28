@@ -22,7 +22,7 @@ use windows::{
 };
 
 use super::OperationError;
-use crate::{folders::long_path, media::is_only_in_cloud};
+use crate::folders::{is_only_in_cloud, long_path};
 
 /// Lets `change` work on a complete copy. Only when it is finished, the copy and the original change places.
 ///
@@ -100,7 +100,7 @@ fn check_can_replace(path: &Path) -> Result<Metadata, OperationError> {
     if names_of(&file)? > 1 || path.symlink_metadata()?.is_symlink() {
         return Err(OperationError::SeveralNames);
     }
-    if is_only_in_cloud(&data) {
+    if is_only_in_cloud(data.file_attributes()) {
         return Err(OperationError::CloudUnavailable);
     }
     Ok(data)

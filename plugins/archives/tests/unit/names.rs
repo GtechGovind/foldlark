@@ -23,6 +23,8 @@ fn names_that_lead_out_are_refused() {
     }
     assert_eq!(clean(&"a".repeat(300)), Err(TOO_LONG));
     assert_eq!(clean(&"a/".repeat(20_000)), Err(TOO_LONG));
+    assert_eq!(clean(&"a/".repeat(251)), Err(TOO_LONG));
+    assert!(clean(&"a/".repeat(250)).is_ok());
 }
 
 #[test]

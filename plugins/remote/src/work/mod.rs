@@ -56,7 +56,7 @@ pub fn run(servers: &[Server], steps: &[Step], stop: &Stop, send: &(dyn Fn(Part)
 pub fn count(server: &Server, paths: &[String], stop: &Stop) -> Result<Answer, Problem> {
     let (mut items, mut bytes) = (0, 0);
     for path in paths {
-        let all = walk(&Place::There(server, path.clone()), stop)?;
+        let all = walk(&Place::There(server, path.clone()), true, stop)?;
         items += all.len() as u64;
         bytes += all.iter().map(|item| item.entry.size).sum::<u64>();
     }
@@ -78,13 +78,13 @@ impl<'a> Job<'a> {
     /// What a step is about, with folders before what is inside them.
     fn plan(&self, step: &Step) -> Result<Vec<Item>, Problem> {
         match step {
-            Step::Copy { from, .. } => walk(&self.place(from)?, self.stop),
+            Step::Copy { from, moving, .. } => walk(&self.place(from)?, !moving, self.stop),
             Step::New { .. } => Ok(Vec::new()),
             Step::Delete { server, path } => {
                 if path.is_empty() {
                     return Err(crate::session::DENIED);
                 }
-                walk(&Place::There(self.server(*server)?, path.clone()), self.stop)
+                walk(&Place::There(self.server(*server)?, path.clone()), false, self.stop)
             }
         }
     }

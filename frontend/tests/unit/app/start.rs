@@ -20,7 +20,7 @@ fn the_index_and_all_else_start_only_after_the_first_frame(cx: &mut TestAppConte
         gpui_component::init(cx);
         Backend::install(engine, cx);
         crate::app::apply_look(cx);
-        cx.set_global(LaterStarts(None));
+        cx.set_global(Waiting(None));
         window::open(Place::Home, Job::start(events::APP_WINDOW), cx).detach();
         assert!(!cx.has_global::<Working>(), "there is no window yet");
     });
@@ -33,7 +33,7 @@ fn the_index_and_all_else_start_only_after_the_first_frame(cx: &mut TestAppConte
     assert!(!cx.read(|cx| cx.has_global::<Working>()));
     cx.update(|cx| {
         after_first_frame(cx);
-        assert!(cx.has_global::<Working>() && !cx.has_global::<LaterStarts>());
+        assert!(cx.has_global::<Working>() && !cx.has_global::<Waiting>());
         assert!(!cx.global::<Working>().checks_takeover);
         // A second window starts nothing again.
         after_first_frame(cx);

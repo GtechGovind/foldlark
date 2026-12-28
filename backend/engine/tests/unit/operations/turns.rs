@@ -1,6 +1,7 @@
-use std::path::Path;
+use std::{path::Path, time::Duration};
 
 use super::*;
+use crate::Cancel;
 
 fn claims(writes: &[&str], drives: &[&str]) -> Claims {
     Claims::new([], writes.iter().map(Path::new), drives.iter().map(|drive| drive.to_string()).collect())
@@ -91,4 +92,66 @@ fn a_job_that_waits_for_an_answer_blocks_nobody_and_comes_back_last() {
     assert!(!begins(&asks));
     drop(other);
     assert!(begins(&asks));
+}
+
+/// Runs `sleep` on a thread of its own and `wake` once it surely sleeps or is just about to. Says how it ended.
+fn woken<T: Send>(sleep: impl FnOnce() -> T + Send, wake: impl FnOnce()) -> T {
+    let (sender, ended) = std::sync::mpsc::channel();
+    std::thread::scope(|scope| {
+        scope.spawn(move || sender.send(sleep()).unwrap());
+        assert!(ended.recv_timeout(Duration::from_millis(1)).is_err());
+        wake();
+        ended.recv_timeout(Duration::from_secs(20)).expect("nobody woke it")
+    })
+}
+
+#[test]
+fn whoever_waits_in_a_full_line_is_woken_by_its_turn_and_by_a_stop() {
+    let turns = Turns::default();
+    // Again and again, because a missed wake-up shows only when the moments meet.
+    for _ in 0..100 {
+        let first = joined(&turns, &[r"C:\a"], &[]);
+        assert!(begins(&first));
+        let (second, third) = (joined(&turns, &[r"C:\a"], &[]), joined(&turns, &[r"C:\a"], &[]));
+        let cancel = Cancel::default();
+        cancel.on_stop(third.waker());
+        assert!(!woken(|| third.wait(&|| cancel.is_stopped(), &|| {}), || cancel.stop()));
+        assert!(woken(|| second.wait(&|| false, &|| {}), || drop(first)));
+    }
+}
+
+#[test]
+fn a_paused_job_is_woken_by_resume_by_a_free_drive_and_by_a_stop() {
+    let turns = Turns::default();
+    for _ in 0..100 {
+        let job = joined(&turns, &[r"E:\1"], &["E"]);
+        assert!(begins(&job));
+        job.place().pause(true);
+        assert!(job.must_rest());
+        woken(|| job.rest(&|| false), || job.place().pause(false));
+        assert!(!job.must_rest());
+
+        job.place().pause(true);
+        assert!(job.must_rest());
+        let other = joined(&turns, &[r"E:\2"], &["E"]);
+        assert!(begins(&other));
+        job.place().pause(false);
+        woken(|| job.rest(&|| false), || drop(other));
+        assert!(!job.must_rest());
+
+        job.place().pause(true);
+        let cancel = Cancel::default();
+        cancel.on_stop(job.waker());
+        woken(|| job.rest(&|| cancel.is_stopped()), || cancel.stop());
+    }
+}
+
+#[test]
+fn a_job_that_is_told_to_wait_can_be_stopped_right_there() {
+    let turns = Turns::default();
+    let _first = joined(&turns, &[r"C:\a"], &[]);
+    let second = joined(&turns, &[r"C:\a"], &[]);
+    let cancel = Cancel::default();
+    cancel.on_stop(second.waker());
+    assert!(!second.wait(&|| cancel.is_stopped(), &|| cancel.stop()));
 }

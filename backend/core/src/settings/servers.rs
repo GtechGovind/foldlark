@@ -25,6 +25,9 @@ pub struct Server {
     pub region: String,
     /// How the SFTP server proved who it is when the user said yes to it.
     pub identity: Option<String>,
+    /// The private window that alone has the password, under a name of its own.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub only_in: Option<String>,
 }
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash, Serialize, Deserialize)]
@@ -65,7 +68,8 @@ impl Server {
             ServerKind::WebDav => "webdav",
             ServerKind::S3 => "s3",
         };
-        format!("Foldlark:{kind}://{}@{}:{}", self.user, self.host.to_lowercase(), self.port())
+        let window = self.only_in.as_ref().map(|window| format!("{window}:")).unwrap_or_default();
+        format!("{window}Foldlark:{kind}://{}@{}:{}", self.user, self.host.to_lowercase(), self.port())
     }
 
     /// Whether this can be asked at all. What comes from here ends up in requests, so nothing may hide in it.

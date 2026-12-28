@@ -12,7 +12,7 @@ impl Root {
 #[test]
 fn is_removed_when_done_or_after_a_crash() {
     let root = Root::new("crash");
-    let archives = Archives::new(&root.0.join("data"));
+    let archives = Archives::new(&crate::Shared::new(&root.0.join("data")));
     let staging = archives.staging(&root.0).unwrap();
     let folder = staging.folder.clone();
     fs::write(folder.join("half.txt"), "half").unwrap();
@@ -26,7 +26,7 @@ fn is_removed_when_done_or_after_a_crash() {
     let folder = staging.folder.clone();
     fs::write(folder.join("half.txt"), "half").unwrap();
     std::mem::forget(staging);
-    Archives::new(&root.0.join("data")).remove_unfinished();
+    Archives::new(&crate::Shared::new(&root.0.join("data"))).remove_unfinished();
     assert!(!folder.exists());
     assert_eq!(fs::read_dir(archives.notes()).unwrap().count(), 0);
 }
@@ -34,7 +34,7 @@ fn is_removed_when_done_or_after_a_crash() {
 #[test]
 fn a_changed_note_removes_nothing_else() {
     let root = Root::new("note");
-    let archives = Archives::new(&root.0.join("data"));
+    let archives = Archives::new(&crate::Shared::new(&root.0.join("data")));
     let mine = root.0.join("mine");
     fs::create_dir(&mine).unwrap();
     fs::create_dir_all(archives.notes()).unwrap();

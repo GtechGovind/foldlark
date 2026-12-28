@@ -14,6 +14,8 @@ use std::{
     time::{SystemTime, UNIX_EPOCH},
 };
 
+use backend_system::security::secrets;
+
 use crate::{Engine, Running, Shared, last_session::LastSession};
 
 /// The argument that starts such a copy.
@@ -46,9 +48,16 @@ impl PrivateFolder {
 
 impl Drop for PrivateFolder {
     fn drop(&mut self) {
-        // What is still in use now goes at the next start of the app.
-        let _ = fs::remove_dir_all(&self.path);
+        remove(&self.path);
     }
+}
+
+/// Deletes the folder and the passwords of its window. What is still in use goes at the next start of the app.
+fn remove(folder: &Path) {
+    if let Some(name) = folder.file_name() {
+        let _ = secrets::forget_all(&format!("{}:", name.to_string_lossy()));
+    }
+    let _ = fs::remove_dir_all(folder);
 }
 
 fn lock_of(folder: &Path) -> PathBuf {
@@ -107,8 +116,7 @@ pub fn clean_up(inside: &Path) {
         let is_folder = entry.file_type().is_ok_and(|kind| kind.is_dir());
         // The lock goes away with its process.
         if is_ours && is_folder && matches!(lock_of(&entry.path()).try_exists(), Ok(false)) {
-            // A file that cannot be deleted now is tried again at the next start.
-            let _ = fs::remove_dir_all(entry.path());
+            remove(&entry.path());
         }
     }
 }

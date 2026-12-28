@@ -15,15 +15,15 @@ use std::{
     time::{Duration, Instant},
 };
 
-use backend_core::search::{Build, BuildDone, BuildPart, TextAsk, Touched, WaitsFor, is_within};
+use backend_core::{
+    locks::lock,
+    search::{Build, BuildDone, BuildPart, TextAsk, Touched, WaitsFor, is_within},
+};
 use backend_index::{Change, Heard, watch};
 use backend_system::{power::is_on_battery, signal::Signal};
 use plugin_api::{Plugin, PluginError};
 
-use crate::{
-    index::{join, lock},
-    text_index::TextIndexState,
-};
+use crate::{index::join, text_index::TextIndexState};
 
 /// The window was just drawn, and other things are more urgent.
 const QUIET: Duration = Duration::from_secs(10);

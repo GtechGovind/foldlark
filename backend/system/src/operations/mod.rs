@@ -60,6 +60,7 @@ use backend_core::{
     items::{ItemKind, ItemPath},
     logs::{Job, events},
 };
+use between::would_lose_links;
 use perform::{Runner, Step};
 use recycle_bin::remove_note;
 
@@ -122,7 +123,7 @@ pub fn run(
     stopped: &dyn Fn() -> bool,
     report: &mut dyn FnMut(Progress),
 ) -> Result<Vec<Outcome>, OperationError> {
-    Ok(run_with(work, Care::default(), Signals { stopped, paused: &|| false }, report)?.outcomes)
+    Ok(run_with(work, Care::default(), Signals { stopped, ..Signals::NONE }, report)?.outcomes)
 }
 
 /// Like [`run`], for work that can also stand still or takes more care. It says which files inside a copied folder
@@ -141,6 +142,7 @@ pub fn run_with(
         Work::Move(list) if (care.verify || care.exact) && list.iter().all(is_between_drives) => {
             fast::copy(list, care, true, signals, report)
         }
+        Work::Move(list) if would_lose_links(list, signals.stopped) => fast::copy(list, care, true, signals, report),
         Work::Move(list) => run_all(list, Step::Move, care, signals, report).map(whole),
         Work::Recycle(list) => run_all(list, |item| Step::Recycle { item }, care, signals, report).map(whole),
         Work::Delete(list) => run_all(list, |item| Step::Delete { item }, care, signals, report).map(whole),
@@ -195,8 +197,7 @@ fn run_all<'a, T>(
 
 /// Runs a single short step that is not worth stopping halfway.
 fn run_one(job: Job, step: Step<'_>) -> Result<ItemPath, OperationError> {
-    let signals = Signals { stopped: &|| false, paused: &|| false };
-    let result = run_all(&[step], |step| *step, Care::default(), signals, &mut |_| {});
+    let result = run_all(&[step], |step| *step, Care::default(), Signals::NONE, &mut |_| {});
     end_job(job, result.as_deref().map_err(|reason| *reason));
     match result?.pop() {
         Some(Outcome { now_at: Some(path), failed: None }) => Ok(path),

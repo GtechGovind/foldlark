@@ -3,11 +3,14 @@
 use std::{
     collections::HashSet,
     path::PathBuf,
-    sync::{Mutex, MutexGuard, PoisonError},
+    sync::{Mutex, MutexGuard},
     time::{Duration, SystemTime},
 };
 
-use backend_core::logs::{Job, events::SHELL_ICONS};
+use backend_core::{
+    locks::lock,
+    logs::{Job, events::SHELL_ICONS},
+};
 use backend_system::media::{self, Pixels, save_thumbnail, saved_thumbnail};
 use plugin_api::{
     Plugin, PluginError,
@@ -66,7 +69,7 @@ impl Others {
     }
 
     fn bad(&self) -> MutexGuard<'_, HashSet<(PathBuf, Option<SystemTime>)>> {
-        self.bad.lock().unwrap_or_else(PoisonError::into_inner)
+        lock(&self.bad)
     }
 }
 

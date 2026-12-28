@@ -1,7 +1,7 @@
 //! Work that must not be felt.
 
 use std::{
-    sync::{Arc, Mutex, PoisonError, Weak},
+    sync::{Arc, Mutex, Weak},
     thread,
 };
 
@@ -9,6 +9,8 @@ use rayon::{ThreadPool, ThreadPoolBuilder};
 use windows::Win32::System::Threading::{
     GetCurrentThread, SetThreadPriority, THREAD_MODE_BACKGROUND_BEGIN, THREAD_MODE_BACKGROUND_END,
 };
+
+use backend_core::locks::lock;
 
 /// Lets everything else go first from now on: this thread gets the processor, the disk and memory
 /// only as far as nobody else wants them. Windows does this for its own search too.
@@ -30,7 +32,7 @@ pub struct Workers(Mutex<Weak<ThreadPool>>);
 impl Workers {
     /// The running threads, or new ones. They end when the last user lets go. `None` when Windows gives none.
     pub fn get(&self) -> Option<Arc<ThreadPool>> {
-        let mut last = self.0.lock().unwrap_or_else(PoisonError::into_inner);
+        let mut last = lock(&self.0);
         if let Some(running) = last.upgrade() {
             return Some(running);
         }
@@ -49,7 +51,7 @@ impl Workers {
     /// No drive is being read.
     #[cfg(test)]
     pub fn is_idle(&self) -> bool {
-        self.0.lock().unwrap_or_else(PoisonError::into_inner).strong_count() == 0
+        lock(&self.0).strong_count() == 0
     }
 }
 

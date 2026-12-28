@@ -47,8 +47,8 @@ impl Worker<'_> {
             Err(reason) => Outcome { now_at: None, failed: Some(reason) },
         };
         let hold = self.hold(finish);
-        let (stopped, paused) = (|| hold.stopped(), || hold.paused());
-        let signals = Signals { stopped: &stopped, paused: &paused };
+        let (stopped, paused, rest) = (|| hold.stopped(), || hold.paused(), || hold.rest());
+        let signals = Signals { stopped: &stopped, paused: &paused, rest: &rest };
         // A name can only change by its capital letters this way, and it is the user's own rename.
         if let [Step::Rename { from, to }] = steps {
             return vec![one_by_one(system::rename(from, to.file_name().unwrap_or_default()))];

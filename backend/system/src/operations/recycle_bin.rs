@@ -6,7 +6,7 @@ use std::{
     path::{Path, PathBuf},
     sync::mpsc::sync_channel,
     thread,
-    time::{Duration, SystemTime},
+    time::SystemTime,
 };
 
 use backend_core::{
@@ -15,7 +15,7 @@ use backend_core::{
 };
 use windows::{
     Win32::{
-        Foundation::{FILETIME, PROPERTYKEY},
+        Foundation::PROPERTYKEY,
         Storage::{
             EnhancedStorage::{PKEY_DateModified, PKEY_FileAttributes, PKEY_FileName, PKEY_Size},
             FileSystem::{
@@ -23,17 +23,14 @@ use windows::{
                 GetDriveTypeW, GetVolumeNameForVolumeMountPointW, GetVolumePathNameW,
             },
         },
-        System::{
-            Registry::{HKEY_CURRENT_USER, RRF_RT_REG_DWORD, RegGetValueW},
-            WindowsProgramming::DRIVE_FIXED,
-        },
+        System::WindowsProgramming::DRIVE_FIXED,
         UI::Shell::{
             BHID_EnumItems, FOLDERID_RecycleBinFolder, IEnumShellItems, IShellItem, IShellItem2, KF_FLAG_DEFAULT,
             SHERB_NOCONFIRMATION, SHERB_NOPROGRESSUI, SHERB_NOSOUND, SHEmptyRecycleBinW, SHGetKnownFolderItem,
             SHQUERYRBINFO, SHQueryRecycleBinW,
         },
     },
-    core::{GUID, HSTRING, Interface, PCWSTR, w},
+    core::{GUID, HSTRING, Interface, PCWSTR},
 };
 
 use super::{
@@ -41,6 +38,7 @@ use super::{
     com::{on_com_thread, start_com_thread},
     items::{path_of, take_text},
 };
+use crate::{dates::system_time, shell::registry::Key};
 
 /// Items sent to the caller at a time.
 const BATCH: usize = 256;
@@ -124,22 +122,14 @@ pub(super) fn bin_capacity(path: &Path) -> Option<u64> {
     }
     let volume = String::from_utf16_lossy(&volume);
     let volume = volume.get(volume.find('{')?..=volume.find('}')?)?;
-    let key = HSTRING::from(format!(r"Software\Microsoft\Windows\CurrentVersion\Explorer\BitBucket\Volume\{volume}"));
-    if setting(&key, w!("NukeOnDelete")) == Some(1) {
+    // What the user set in the bin's properties.
+    let key = format!(r"Software\Microsoft\Windows\CurrentVersion\Explorer\BitBucket\Volume\{volume}");
+    let setting = |name: &str| Key::of_user().number(&key, name);
+    if setting("NukeOnDelete") == Some(1) {
         return None;
     }
     // Before the first use there is no setting. Windows then takes a little more than 5% of the drive.
-    Some(setting(&key, w!("MaxCapacity")).map_or(drive_size / 20, |megabytes| u64::from(megabytes) << 20))
-}
-
-/// Reads one number the user set in the bin's properties.
-fn setting(key: &HSTRING, name: PCWSTR) -> Option<u32> {
-    let (mut value, mut size) = (0_u32, size_of::<u32>() as u32);
-    let place = std::ptr::from_mut(&mut value).cast();
-    // SAFETY: `value` has room for the one number that is asked for, and `size` says so.
-    let result =
-        unsafe { RegGetValueW(HKEY_CURRENT_USER, key, name, RRF_RT_REG_DWORD, None, Some(place), Some(&mut size)) };
-    result.is_ok().then_some(value)
+    Some(setting("MaxCapacity").map_or(drive_size / 20, |megabytes| u64::from(megabytes) << 20))
 }
 
 /// Deletes everything in the Recycle Bin of `drive`, such as `C:\`, or of all drives, for good.
@@ -202,14 +192,6 @@ fn read_item(item: &IShellItem) -> Option<BinItem> {
             cloud_only: false,
         },
     })
-}
-
-/// Windows counts 100 ns steps since 1601.
-fn system_time(time: FILETIME) -> Option<SystemTime> {
-    const UNIX_START: u64 = 116_444_736_000_000_000;
-    let steps = u64::from(time.dwHighDateTime) << 32 | u64::from(time.dwLowDateTime);
-    let steps = steps.checked_sub(UNIX_START)?;
-    SystemTime::UNIX_EPOCH.checked_add(Duration::new(steps / 10_000_000, (steps % 10_000_000) as u32 * 100))
 }
 
 #[cfg(test)]

@@ -2,9 +2,10 @@
 
 use super::letters;
 use crate::signal::{Signal, wait_any};
+use backend_core::locks::lock;
 use std::{
     io,
-    sync::{Mutex, MutexGuard, PoisonError},
+    sync::{Mutex, MutexGuard},
     time::Duration,
 };
 use windows::{
@@ -32,7 +33,7 @@ struct HiddenWindow {
 static AGAIN: Mutex<(u32, Vec<isize>)> = Mutex::new((0, Vec::new()));
 
 fn again() -> MutexGuard<'static, (u32, Vec<isize>)> {
-    AGAIN.lock().unwrap_or_else(PoisonError::into_inner)
+    lock(&AGAIN)
 }
 
 /// Makes everybody who watches the drives list them again, because one changed in a way Windows does not tell.

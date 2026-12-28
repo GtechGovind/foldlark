@@ -5,7 +5,7 @@ use std::{
     time::{Duration, Instant},
 };
 
-use plugin_api::archives::{Part, Progress};
+use plugin_api::{Progress, archives::Part};
 
 use crate::error::{CANCELLED, Code};
 

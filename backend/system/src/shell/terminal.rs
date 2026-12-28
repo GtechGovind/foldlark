@@ -16,16 +16,7 @@ use backend_core::{
     logs::{Job, events},
     settings::Terminal,
 };
-use windows::{
-    Win32::{
-        System::{
-            Registry::{HKEY_CURRENT_USER, RRF_RT_REG_SZ, RegGetValueW},
-            Threading::CREATE_NEW_CONSOLE,
-        },
-        UI::WindowsAndMessaging::SW_SHOWNORMAL,
-    },
-    core::{HSTRING, w},
-};
+use windows::Win32::{System::Threading::CREATE_NEW_CONSOLE, UI::WindowsAndMessaging::SW_SHOWNORMAL};
 
 use super::{ShellError, elevate::run_as_admin, registry::Key};
 use crate::{
@@ -221,23 +212,8 @@ fn with_share(folder: PathBuf) -> PathBuf {
 
 /// What Windows remembers for a network drive.
 fn share_of(letter: char) -> Option<PathBuf> {
-    let mut text = [0_u16; 1024];
-    let mut size = u32::try_from(size_of_val(&text)).ok()?;
-    let key = HSTRING::from(format!(r"Network\{letter}"));
-    // SAFETY: Windows writes at most `size` bytes to `text`, and both outlive the call.
-    let read = unsafe {
-        RegGetValueW(
-            HKEY_CURRENT_USER,
-            &key,
-            w!("RemotePath"),
-            RRF_RT_REG_SZ,
-            None,
-            Some(text.as_mut_ptr().cast()),
-            Some(&mut size),
-        )
-    };
-    let share = String::from_utf16(text.split(|unit| *unit == 0).next()?).ok()?;
-    (read.is_ok() && !share.is_empty()).then(|| share.into())
+    let share = Key::of_user().text(&format!(r"Network\{letter}"), "RemotePath")?;
+    (!share.is_empty()).then(|| share.into())
 }
 
 #[cfg(test)]

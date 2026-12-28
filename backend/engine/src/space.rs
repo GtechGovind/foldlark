@@ -3,14 +3,12 @@
 use std::{
     env, io,
     path::{Path, PathBuf},
-    time::{Duration, Instant},
 };
 
 use backend_core::{
     logs::{Job, events},
     operations::danger::{DeleteRequest, check_delete},
 };
-use backend_system::signal::wait_any;
 
 pub use backend_index::{Part, Space};
 
@@ -23,10 +21,6 @@ use crate::{
 /// Smaller parts could not be seen on a map, and nobody reads longer lists.
 const MOST_PARTS: usize = 60;
 const MOST_EMPTY: usize = 500;
-/// The map is made again at most this often...
-const REST: Duration = Duration::from_secs(2);
-/// ...and for a large drive less often, so that it never takes more than one part in this many of the time.
-const SHARE: u32 = 100;
 
 /// Folders that hold no file at any depth, not even a hidden one.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
@@ -41,18 +35,14 @@ impl Search {
     pub fn space(&self, folder: PathBuf) -> io::Result<Running<Result<Space, &'static str>>> {
         let search = self.clone();
         Running::start("space", move |events, cancel| {
-            let Ok(stop) = cancel.signal() else { return };
             let mut job = Some(Job::start(events::SPACE_MAP));
             let mut last = None;
-            loop {
-                // Before the look, so that nothing falls between the two.
-                let Ok(next) = search.news() else { return };
-                let started = Instant::now();
+            search.follow_news(cancel, &mut || {
                 let space = match search.session() {
                     Some(session) => match session.index.space(&folder, MOST_PARTS, &|| cancel.is_stopped()) {
                         Some(space) => space.map_err(|_| "not_in_index"),
                         // Dropping the job logs that it was cancelled.
-                        None => return,
+                        None => return false,
                     },
                     None => Err("index_is_off"),
                 };
@@ -61,17 +51,10 @@ impl Search {
                     (Err(code), Some(job)) => job.failed(code),
                     (_, None) => {}
                 }
-                if last.as_ref() != Some(&space) {
-                    last = Some(space.clone());
-                    if !events.send(space) {
-                        return;
-                    }
-                }
-                let rest = (started.elapsed() * SHARE).max(REST);
-                if wait_any(&[stop.handle(), next.handle()], None) == Some(0) || stop.wait(rest) {
-                    return;
-                }
-            }
+                let is_new = last.as_ref() != Some(&space);
+                last = Some(space.clone());
+                !is_new || events.send(space)
+            });
         })
     }
 

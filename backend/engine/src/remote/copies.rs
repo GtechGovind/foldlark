@@ -16,15 +16,17 @@ use std::{
 use backend_core::items::ItemKind;
 use backend_system::{folders::long_path, operations::OperationError};
 use plugin_api::{
-    Wish,
-    remote::{End, Part, Progress, Question, Step},
+    Progress, Wish,
+    remote::{End, Part, Question, Step},
 };
 
 use super::places::{Spot, ask_resting, look, reason, spot};
+use crate::Shared;
 
 /// The copies that were made since the start. A file that changed since has another key.
 pub struct Copies {
     folder: PathBuf,
+    shared: Shared,
     is_clean: Once,
     next: AtomicU32,
     made: Mutex<HashMap<Key, PathBuf>>,
@@ -33,8 +35,9 @@ pub struct Copies {
 type Key = (PathBuf, u64, SystemTime);
 
 impl Copies {
-    pub fn new(folder: PathBuf) -> Self {
-        Self { folder, is_clean: Once::new(), next: AtomicU32::new(0), made: Mutex::default() }
+    pub fn new(shared: &Shared) -> Self {
+        let (folder, shared) = (shared.data.join("opened"), shared.clone());
+        Self { folder, shared, is_clean: Once::new(), next: AtomicU32::new(0), made: Mutex::default() }
     }
 
     fn made(&self) -> MutexGuard<'_, HashMap<Key, PathBuf>> {
@@ -66,7 +69,7 @@ pub fn copy_of(
         return Ok(copy);
     }
     // Those of the last time. Nothing of this time is there yet.
-    copies.is_clean.call_once(|| remove(&copies.folder));
+    copies.is_clean.call_once(|| _ = copies.shared.when_alone(|| remove(&copies.folder)));
     // One that is still open since then keeps its folder.
     let folder = loop {
         let folder = copies.folder.join(copies.next.fetch_add(1, Ordering::Relaxed).to_string());

@@ -6,6 +6,7 @@ use super::{
     path::open_folder,
     records::{Buffer, fill, name_at, records, u32_at, u64_at},
 };
+use crate::dates::SECONDS_TO_1970;
 use crate::network::is_far;
 use crate::shell::rules::Drives;
 use backend_core::{
@@ -27,9 +28,6 @@ use windows::{Win32::Storage::FileSystem::*, core::HSTRING};
 const READ_SIZE: usize = 32 * 1024;
 /// After the first read, items are sent in groups of this many, so the window redraws less often.
 const BATCH: usize = 2000;
-
-/// Seconds from 1601, where Windows starts counting, to 1970.
-const WINDOWS_TO_UNIX: Duration = Duration::from_secs(11_644_473_600);
 
 /// Sends every item of `folder` in batches, a small one first, and returns how many there were.
 ///
@@ -165,12 +163,12 @@ fn new_item(name: OsString, attributes: u32, size: u64, modified: u64) -> Item {
         modified: time_from_windows(modified),
         hidden: has(FILE_ATTRIBUTE_HIDDEN),
         system: has(FILE_ATTRIBUTE_SYSTEM),
-        cloud_only: is_cloud_only(attributes),
+        cloud_only: is_only_in_cloud(attributes),
     }
 }
 
-/// Whether only the cloud has the content.
-pub(super) fn is_cloud_only(attributes: u32) -> bool {
+/// Whether only the cloud has the content, so that reading it would download it.
+pub fn is_only_in_cloud(attributes: u32) -> bool {
     let away = FILE_ATTRIBUTE_OFFLINE | FILE_ATTRIBUTE_RECALL_ON_OPEN | FILE_ATTRIBUTE_RECALL_ON_DATA_ACCESS;
     attributes & away.0 != 0
 }
@@ -181,7 +179,7 @@ pub(super) fn time_from_windows(ticks: u64) -> Option<SystemTime> {
         return None;
     }
     let since_1601 = Duration::from_micros(ticks / 10) + Duration::from_nanos(ticks % 10 * 100);
-    SystemTime::UNIX_EPOCH.checked_sub(WINDOWS_TO_UNIX)?.checked_add(since_1601)
+    SystemTime::UNIX_EPOCH.checked_sub(Duration::from_secs(SECONDS_TO_1970))?.checked_add(since_1601)
 }
 
 #[cfg(test)]

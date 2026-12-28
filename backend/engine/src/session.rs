@@ -11,14 +11,17 @@ use std::{
     time::Duration,
 };
 
-use backend_core::logs::{Job, events};
+use backend_core::{
+    locks::lock,
+    logs::{Job, events},
+};
 use backend_index::{DriveStatus, Index, News};
 use backend_system::{
     drives::{DriveKind, DriveState, list_drives, watch_drives},
     signal::{Signal, wait_any},
 };
 
-use crate::index::{join, lock};
+use crate::index::join;
 
 /// The window has just been drawn, so its first folder and pictures go first. A search ends the wait.
 const QUIET: Duration = Duration::from_secs(3);

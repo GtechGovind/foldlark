@@ -4,12 +4,12 @@ use std::{
     fmt, fs,
     fs::{File, OpenOptions},
     io::{self, Read, Seek, SeekFrom, Write},
-    path::{Path, PathBuf},
+    path::Path,
     time::SystemTime,
 };
 
 use backend_core::items::ItemKind;
-use backend_system::operations::OperationError;
+use backend_system::{operations::OperationError, security::mark_as_foreign};
 use plugin_api::remote::Entry;
 use windows::{
     Win32::Storage::FileSystem::{MOVE_FILE_FLAGS, MoveFileExW},
@@ -106,20 +106,13 @@ pub fn finish(part: &Path, to: &Path, modified: Option<SystemTime>, replace: boo
         // The file is good without its date.
         let _ = OpenOptions::new().write(true).open(part).and_then(|file| file.set_modified(modified));
     }
-    mark(part);
+    mark_as_foreign(part);
     if replace {
         return fs::rename(part, to).map_err(|error| problem(&error));
     }
     // SAFETY: both texts live through the call. Without a flag, Windows never replaces.
     let moved = unsafe { MoveFileExW(&long(part), &long(to), MOVE_FILE_FLAGS(0)) };
     moved.map_err(|error| OperationError::from(error).code())
-}
-
-/// As browsers do: a file from another computer is not started without a question. Not every drive can keep this.
-fn mark(path: &Path) {
-    let mut name = path.as_os_str().to_owned();
-    name.push(":Zone.Identifier");
-    let _ = fs::write(PathBuf::from(name), "[ZoneTransfer]\r\nZoneId=3\r\n");
 }
 
 /// Old calls end at 260 letters without this.

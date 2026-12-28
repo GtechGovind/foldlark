@@ -21,11 +21,7 @@ impl Test {
         let mut root = crate::free_folder::free_folder("organise");
         root.0 = PathBuf::from(fs::canonicalize(&root).unwrap().to_str().unwrap().trim_start_matches(r"\\?\"));
         let shared = Shared::new(&root.join("data"));
-        Self {
-            root,
-            organise: Organise::new(&shared),
-            operations: Operations::new(&shared, &Archives::new(&shared.data)),
-        }
+        Self { root, organise: Organise::new(&shared), operations: Operations::new(&shared, &Archives::new(&shared)) }
     }
 
     fn file(&self, name: &str) -> PathBuf {
@@ -182,7 +178,7 @@ fn a_list_opens_like_a_folder_and_stays_current() {
     let red = test.tag("red", &[&a]);
     let shared = Shared::new(&test.root.join("data"));
     let search = Search::new(&shared, Git::new(&shared.data));
-    let files = Files::new(&search, &Archives::new(&shared.data));
+    let files = Files::new(&search, &Archives::new(&shared));
     let (rows, _folder) = test.organise.open(Listed::Saved(red), Look::default(), None, &files, &search).unwrap();
     let next = |wanted: usize| loop {
         match rows.next_blocking().unwrap() {

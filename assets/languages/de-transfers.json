@@ -323,5 +323,6 @@
   "transfers.error.in_archive": "Das geht nicht in einem Archiv. Bitte erst entpacken.",
   "transfers.error.several_archives": "Diese Elemente sind in mehreren Archiven. Bitte immer nur in einem Archiv umbenennen.",
   "transfers.error.leaves_folder": "Ein neuer Ordner kann nur in diesem Ordner entstehen.",
+  "transfers.error.link_stays": "Es ist eine Verknüpfung zu einem Ordner und kann nicht auf ein anderes Laufwerk. Sie bleibt, wo sie ist.",
   "transfers.ask.empty_drive": "Den Papierkorb von {} leeren?"
 }

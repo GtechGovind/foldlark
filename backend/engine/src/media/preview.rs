@@ -3,19 +3,19 @@
 use std::{
     fs,
     path::{Path, PathBuf},
-    sync::{Arc, Mutex, PoisonError},
+    sync::{Arc, Mutex},
     thread,
     time::{Duration, Instant},
 };
 
-use backend_core::items::ItemKind;
 use backend_core::navigation::is_remote;
+use backend_core::{items::ItemKind, locks::lock};
 use backend_system::{
     apps::is_on_network,
     media::{MediaError, PreviewFile, Wanted, load_far_picture, load_picture, load_thumbnails, saved_thumbnail},
     operations::OperationError,
 };
-use plugin_api::{Wish, archives::Part, remote::Progress};
+use plugin_api::{Progress, Wish, archives::Part};
 
 use super::{
     JsonLine, Model, OpenMedia, OpenText, Pages, Parts, Picture, Rows, THUMBNAIL_EDGE, Table, is_picture, open,
@@ -231,26 +231,28 @@ fn picture(
 ) -> Result<Picture, &'static str> {
     let sharp = || load_picture(path, edge, &|| cancel.is_stopped());
     let sharp_done = Mutex::new(false);
-    let is_done = || *sharp_done.lock().unwrap_or_else(PoisonError::into_inner);
+    let is_done = || *lock(&sharp_done);
     let small = || {
         let Ok(saved) = parts.saved() else { return };
         let wanted = [Wanted { path: path.into(), size: details.len(), modified: details.modified().ok() }];
         let stopped = || cancel.is_stopped() || is_done();
         load_thumbnails(&wanted, THUMBNAIL_EDGE, saved, &stopped, &mut |batch| {
             // The lock is kept while sending, so the small copy never arrives after the sharp one.
-            let done = sharp_done.lock().unwrap_or_else(PoisonError::into_inner);
+            let done = lock(&sharp_done);
             for pixels in batch.into_iter().filter_map(|thumbnail| thumbnail.result.ok()).filter(|_| !*done) {
                 events.send(Preview::Small(pixels.into()));
             }
         });
     };
     let result = thread::scope(|scope| {
-        if details.len() >= SMALL_COPY_FROM {
+        // The archive may have a password, so what was taken out of it must not stay behind as a small copy.
+        let is_taken_out = path.starts_with(parts.shared.data.join("archives"));
+        if details.len() >= SMALL_COPY_FROM && !is_taken_out {
             // Without a second thread there is only the sharp picture.
             let _ = thread::Builder::new().name("preview small".into()).spawn_scoped(scope, small);
         }
         let result = sharp();
-        *sharp_done.lock().unwrap_or_else(PoisonError::into_inner) = true;
+        *lock(&sharp_done) = true;
         result
     });
     result.map(Picture::from).map_err(|error| error.code())

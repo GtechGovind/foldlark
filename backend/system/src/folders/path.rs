@@ -5,14 +5,17 @@ use crate::drives;
 use std::{
     ffi::OsString,
     fs::{File, OpenOptions},
-    os::windows::{ffi::OsStrExt, fs::OpenOptionsExt},
+    os::windows::{
+        ffi::{OsStrExt, OsStringExt},
+        fs::OpenOptionsExt,
+    },
     path::{Component, Path, PathBuf, Prefix},
 };
 use windows::{
     Win32::{
         Storage::FileSystem::{
             FILE_ATTRIBUTE_HIDDEN, FILE_FLAG_BACKUP_SEMANTICS, FILE_FLAGS_AND_ATTRIBUTES, FILE_LIST_DIRECTORY,
-            SetFileAttributesW,
+            GetLongPathNameW, SetFileAttributesW,
         },
         System::Environment::ExpandEnvironmentStringsW,
     },
@@ -25,6 +28,15 @@ pub fn expand(text: &str) -> String {
     // SAFETY: the text ends with a zero, and the buffer is passed with its length.
     let length = unsafe { ExpandEnvironmentStringsW(&text, Some(&mut room)) } as usize;
     if length == 0 || length > room.len() { text.to_string() } else { String::from_utf16_lossy(&room[..length - 1]) }
+}
+
+/// The path with long names in place of old short ones such as `PROGRA~1`. `None` when nothing is there.
+pub fn long_names(path: &Path) -> Option<PathBuf> {
+    let mut long = vec![0; 32_768];
+    // SAFETY: the text lives through the call, and Windows gets the size of `long`.
+    let length = unsafe { GetLongPathNameW(&HSTRING::from(path), Some(&mut long)) } as usize;
+    // Zero means that it failed. More than the size cannot happen: no path is longer.
+    long.get(..length).filter(|name| !name.is_empty()).map(|name| OsString::from_wide(name).into())
 }
 
 /// The `\\?\` form of a full path, which Windows uses exactly as written.
