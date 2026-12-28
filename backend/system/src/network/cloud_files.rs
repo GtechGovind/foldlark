@@ -19,8 +19,7 @@ use windows::{
             },
             EnhancedStorage::PKEY_StorageProviderState,
             FileSystem::{
-                FILE_ATTRIBUTE_DIRECTORY, FILE_ATTRIBUTE_OFFLINE, FILE_ATTRIBUTE_PINNED,
-                FILE_ATTRIBUTE_RECALL_ON_DATA_ACCESS, FILE_ATTRIBUTE_RECALL_ON_OPEN, FILE_FLAG_BACKUP_SEMANTICS,
+                FILE_ATTRIBUTE_DIRECTORY, FILE_ATTRIBUTE_PINNED, FILE_FLAG_BACKUP_SEMANTICS,
                 FILE_FLAG_OPEN_REPARSE_POINT, FILE_FLAGS_AND_ATTRIBUTES, FILE_WRITE_ATTRIBUTES, GetFileAttributesW,
                 INVALID_FILE_ATTRIBUTES,
             },
@@ -34,7 +33,7 @@ use windows::{
 };
 
 use crate::{
-    folders::{FolderError, long_path},
+    folders::{FolderError, is_only_in_cloud, long_path},
     operations::on_com_thread,
 };
 
@@ -137,8 +136,7 @@ fn attributes(path: &Path) -> Option<FILE_FLAGS_AND_ATTRIBUTES> {
 
 fn told_by_attributes(flags: FILE_FLAGS_AND_ATTRIBUTES) -> CloudState {
     let has = |wanted: FILE_FLAGS_AND_ATTRIBUTES| flags.0 & wanted.0 != 0;
-    let is_online = has(FILE_ATTRIBUTE_OFFLINE | FILE_ATTRIBUTE_RECALL_ON_OPEN | FILE_ATTRIBUTE_RECALL_ON_DATA_ACCESS);
-    match (is_online, has(FILE_ATTRIBUTE_PINNED)) {
+    match (is_only_in_cloud(flags.0), has(FILE_ATTRIBUTE_PINNED)) {
         // It should be here and is not yet.
         (true, true) => CloudState::Syncing,
         (true, false) => CloudState::OnlineOnly,

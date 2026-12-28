@@ -5,7 +5,7 @@ use std::{
     fs, io,
     path::{Path, PathBuf},
     sync::{
-        Arc, Mutex, PoisonError,
+        Arc, Mutex,
         atomic::{AtomicBool, Ordering},
     },
     thread,
@@ -14,6 +14,7 @@ use std::{
 
 use backend_core::{
     items::{ItemKind, ItemPath},
+    locks::lock,
     search::Words,
     settings::SearchWith,
 };
@@ -387,7 +388,7 @@ impl Search {
 
     /// The apps known so far.
     pub fn apps(&self) -> Apps {
-        self.0.apps.lock().unwrap_or_else(PoisonError::into_inner).clone()
+        lock(&self.0.apps).clone()
     }
 
     /// Lists the apps again, so that new ones come and removed ones go.
@@ -467,7 +468,7 @@ impl Inner {
         }
         apps.sort_by_cached_key(|app| app.name.to_lowercase());
         let apps: Apps = apps.into();
-        *self.apps.lock().unwrap_or_else(PoisonError::into_inner) = apps.clone();
+        *lock(&self.apps) = apps.clone();
         Ok(Some(apps))
     }
 }

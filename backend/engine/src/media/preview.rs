@@ -3,13 +3,13 @@
 use std::{
     fs,
     path::{Path, PathBuf},
-    sync::{Arc, Mutex, PoisonError},
+    sync::{Arc, Mutex},
     thread,
     time::{Duration, Instant},
 };
 
-use backend_core::items::ItemKind;
 use backend_core::navigation::is_remote;
+use backend_core::{items::ItemKind, locks::lock};
 use backend_system::{
     apps::is_on_network,
     media::{MediaError, PreviewFile, Wanted, load_far_picture, load_picture, load_thumbnails, saved_thumbnail},
@@ -231,14 +231,14 @@ fn picture(
 ) -> Result<Picture, &'static str> {
     let sharp = || load_picture(path, edge, &|| cancel.is_stopped());
     let sharp_done = Mutex::new(false);
-    let is_done = || *sharp_done.lock().unwrap_or_else(PoisonError::into_inner);
+    let is_done = || *lock(&sharp_done);
     let small = || {
         let Ok(saved) = parts.saved() else { return };
         let wanted = [Wanted { path: path.into(), size: details.len(), modified: details.modified().ok() }];
         let stopped = || cancel.is_stopped() || is_done();
         load_thumbnails(&wanted, THUMBNAIL_EDGE, saved, &stopped, &mut |batch| {
             // The lock is kept while sending, so the small copy never arrives after the sharp one.
-            let done = sharp_done.lock().unwrap_or_else(PoisonError::into_inner);
+            let done = lock(&sharp_done);
             for pixels in batch.into_iter().filter_map(|thumbnail| thumbnail.result.ok()).filter(|_| !*done) {
                 events.send(Preview::Small(pixels.into()));
             }
@@ -250,7 +250,7 @@ fn picture(
             let _ = thread::Builder::new().name("preview small".into()).spawn_scoped(scope, small);
         }
         let result = sharp();
-        *sharp_done.lock().unwrap_or_else(PoisonError::into_inner) = true;
+        *lock(&sharp_done) = true;
         result
     });
     result.map(Picture::from).map_err(|error| error.code())

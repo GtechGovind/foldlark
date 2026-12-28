@@ -13,6 +13,7 @@ use std::{
 
 use backend_core::{
     items::Item,
+    locks::lock,
     logs::{Job, events},
     organise::LookFor,
     search::Words,
@@ -23,7 +24,6 @@ use backend_system::signal::wait_any;
 use crate::{
     Cancel,
     files::{InBin, OnBatch, Refresher, clock_offset},
-    index::lock,
     names,
     search::Search,
     session::Session,

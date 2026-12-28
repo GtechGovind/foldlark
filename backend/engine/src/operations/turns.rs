@@ -4,7 +4,7 @@
 
 use std::sync::{Arc, Condvar, Mutex, MutexGuard, PoisonError};
 
-use backend_core::operations::queue::Claims;
+use backend_core::{locks::lock, operations::queue::Claims};
 
 #[derive(Clone, Default)]
 pub struct Turns(Arc<Line>);
@@ -216,7 +216,7 @@ impl Tickets {
 
 impl Line {
     fn lock(&self) -> MutexGuard<'_, Tickets> {
-        self.tickets.lock().unwrap_or_else(PoisonError::into_inner)
+        lock(&self.tickets)
     }
 
     fn sleep<'a>(&self, tickets: MutexGuard<'a, Tickets>) -> MutexGuard<'a, Tickets> {

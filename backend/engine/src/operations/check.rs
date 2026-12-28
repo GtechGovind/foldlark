@@ -14,6 +14,7 @@ use std::{
 
 use backend_core::{
     items::{ItemKind, ItemPath},
+    locks::lock,
     navigation::is_remote,
 };
 use backend_system::{
@@ -190,7 +191,7 @@ fn unreadable(files: &[Entry], source: &WorkDrive, talk: &Talk) -> Vec<(usize, &
             let opened = File::options().read(true).share_mode(SHARE_ALL).open(path);
             let reason = opened.err().map(OperationError::from);
             if let Some(reason @ (OperationError::InUse | OperationError::AccessDenied)) = reason {
-                found.lock().unwrap_or_else(PoisonError::into_inner).push((at, reason.code()));
+                lock(&found).push((at, reason.code()));
             }
         }
     };

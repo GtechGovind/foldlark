@@ -5,6 +5,8 @@ use std::sync::{
     atomic::{AtomicBool, Ordering},
 };
 
+use backend_core::locks::lock;
+
 /// Asked about ten times a second, on the caller's thread.
 #[derive(Clone, Copy)]
 pub struct Signals<'a> {
@@ -97,7 +99,7 @@ impl Gate {
     }
 
     fn lock(&self) -> MutexGuard<'_, Threads> {
-        self.threads.lock().unwrap_or_else(PoisonError::into_inner)
+        lock(&self.threads)
     }
 }
 

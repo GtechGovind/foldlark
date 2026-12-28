@@ -3,13 +3,15 @@
 use std::{
     io,
     sync::{
-        Arc, Mutex, MutexGuard, PoisonError,
+        Arc, Mutex, MutexGuard,
         atomic::{AtomicBool, Ordering},
     },
     thread,
 };
 
 use backend_system::signal::Signal;
+
+use backend_core::locks::lock;
 
 /// Batches that may wait for the window before the worker pauses.
 const WAITING_EVENTS: usize = 64;
@@ -32,7 +34,7 @@ impl Cancel {
     pub fn stop(&self) {
         // Before the lock, so `signal` either sees this or leaves its signal for us.
         self.0.stopped.store(true, Ordering::Relaxed);
-        if let Some(signal) = &*self.0.signal.lock().unwrap_or_else(PoisonError::into_inner) {
+        if let Some(signal) = &*lock(&self.0.signal) {
             signal.set();
         }
         self.wakes().iter().for_each(|wake| wake());
@@ -44,7 +46,7 @@ impl Cancel {
 
     /// Is set on [`Self::stop`]. For a worker that sleeps until something happens, instead of looking all the time.
     pub fn signal(&self) -> io::Result<Arc<Signal>> {
-        let mut made = self.0.signal.lock().unwrap_or_else(PoisonError::into_inner);
+        let mut made = lock(&self.0.signal);
         let signal = match &*made {
             Some(signal) => signal.clone(),
             None => made.insert(Arc::new(Signal::new()?)).clone(),
@@ -66,7 +68,7 @@ impl Cancel {
     }
 
     fn wakes(&self) -> MutexGuard<'_, Vec<Wake>> {
-        self.0.wakes.lock().unwrap_or_else(PoisonError::into_inner)
+        lock(&self.0.wakes)
     }
 }
 

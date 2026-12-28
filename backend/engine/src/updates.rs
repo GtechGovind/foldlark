@@ -9,11 +9,14 @@ use std::{
     io,
     os::windows::fs::OpenOptionsExt,
     path::{Path, PathBuf},
-    sync::{Arc, Mutex, PoisonError},
+    sync::{Arc, Mutex},
     time::{Duration, SystemTime},
 };
 
-use backend_core::logs::{Job, events};
+use backend_core::{
+    locks::lock,
+    logs::{Job, events},
+};
 pub use backend_system::security::update::UpdateKey;
 use backend_system::{
     security::update::{SignedUpdate, Version, signed_name},
@@ -179,7 +182,7 @@ impl Updates {
 
 impl Inner {
     fn look(&self, cancel: &Cancel) -> Answer<Option<Update>> {
-        let _one = self.work.lock().unwrap_or_else(PoisonError::into_inner);
+        let _one = lock(&self.work);
         logged(events::UPDATE_CHECK, || {
             let key = self.key.as_ref().ok_or("no_key")?;
             let text = self.ask(&UpdateQuestion::Look { file: signed_name() }, cancel, &mut |_| ())?;
@@ -219,7 +222,7 @@ impl Inner {
     }
 
     fn fetch(&self, events: &Events<UpdateNews>, cancel: &Cancel) -> Answer<()> {
-        let _one = self.work.lock().unwrap_or_else(PoisonError::into_inner);
+        let _one = lock(&self.work);
         logged(events::UPDATE_FETCH, || {
             let (signed, _) = self.known().ok_or("nothing_new")?;
             let (part, setup) = (self.folder.join("part"), self.setup(&signed));

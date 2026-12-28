@@ -5,11 +5,12 @@
 use std::{
     fs, io,
     path::Path,
-    sync::{Arc, Mutex, MutexGuard, PoisonError},
+    sync::{Arc, Mutex},
 };
 
 use backend_core::{
     files::{error_code, replace_file},
+    locks::lock,
     logs::{Job, events},
     navigation::SavedWindow,
     organise::{self, WorkspaceError},
@@ -139,11 +140,6 @@ impl Workspaces {
             Err(error) => Err(error_code(&error)),
         }
     }
-}
-
-/// A panic in another worker does not make the list itself wrong, so carry on.
-fn lock<T>(value: &Mutex<T>) -> MutexGuard<'_, T> {
-    value.lock().unwrap_or_else(PoisonError::into_inner)
 }
 
 #[cfg(test)]

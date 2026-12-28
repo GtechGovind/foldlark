@@ -12,15 +12,17 @@ use windows::Win32::{
     Foundation::{ERROR_HANDLE_EOF, ERROR_NO_MORE_FILES},
     Storage::FileSystem::{
         FILE_ATTRIBUTE_ARCHIVE, FILE_ATTRIBUTE_DIRECTORY, FILE_ATTRIBUTE_HIDDEN, FILE_ATTRIBUTE_NORMAL,
-        FILE_ATTRIBUTE_NOT_CONTENT_INDEXED, FILE_ATTRIBUTE_OFFLINE, FILE_ATTRIBUTE_READONLY,
-        FILE_ATTRIBUTE_RECALL_ON_DATA_ACCESS, FILE_ATTRIBUTE_RECALL_ON_OPEN, FILE_ATTRIBUTE_REPARSE_POINT,
+        FILE_ATTRIBUTE_NOT_CONTENT_INDEXED, FILE_ATTRIBUTE_READONLY, FILE_ATTRIBUTE_REPARSE_POINT,
         FILE_ATTRIBUTE_SYSTEM, FILE_BASIC_INFO, FILE_ID_BOTH_DIR_INFO, FILE_ID_INFO, FILE_INFO_BY_HANDLE_CLASS,
         FILE_STANDARD_INFO, FILE_STREAM_INFO, FileBasicInfo, FileIdBothDirectoryInfo, FileIdBothDirectoryRestartInfo,
         FileIdInfo, FileStandardInfo, FileStreamInfo, GetFileInformationByHandleEx, SetFileInformationByHandle,
     },
 };
 
-use super::held::{For, Held, handle};
+use super::{
+    held::{For, Held, handle},
+    is_only_in_cloud,
+};
 
 /// Windows allows no deeper paths, and a loop on a damaged drive must end.
 const DEEPEST: usize = 1_000;
@@ -48,8 +50,7 @@ impl Listed {
 
     /// Reading it would download it.
     pub fn is_online(&self) -> bool {
-        let online = FILE_ATTRIBUTE_OFFLINE | FILE_ATTRIBUTE_RECALL_ON_DATA_ACCESS | FILE_ATTRIBUTE_RECALL_ON_OPEN;
-        self.attributes & online.0 != 0
+        is_only_in_cloud(self.attributes)
     }
 }
 

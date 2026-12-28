@@ -4,7 +4,7 @@ use std::{
     collections::HashMap,
     io,
     sync::{
-        Arc, Mutex, PoisonError,
+        Arc, Mutex,
         atomic::{AtomicUsize, Ordering},
     },
     thread,
@@ -13,6 +13,7 @@ use std::{
 
 use backend_core::{
     items::{ItemKind, ItemPath},
+    locks::lock,
     navigation::is_remote,
     operations::{
         rename_many::NewName,
@@ -203,7 +204,7 @@ impl RenameList {
     }
 
     fn photos(&self) -> std::sync::MutexGuard<'_, HashMap<usize, Option<Photo>>> {
-        self.photos.lock().unwrap_or_else(PoisonError::into_inner)
+        lock(&self.photos)
     }
 }
 

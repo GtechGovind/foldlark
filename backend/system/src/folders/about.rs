@@ -32,8 +32,8 @@ use windows::{
     core::HSTRING,
 };
 
-use super::{FolderError, long_path};
-use crate::{media::is_only_in_cloud, operations::OperationError};
+use super::{FolderError, is_only_in_cloud, long_path};
+use crate::operations::OperationError;
 
 /// One file or folder.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -98,7 +98,7 @@ pub fn about(path: &Path) -> Result<About, FolderError> {
         is_compressed: has(FILE_ATTRIBUTE_COMPRESSED),
         is_encrypted: has(FILE_ATTRIBUTE_ENCRYPTED),
         is_sparse: has(FILE_ATTRIBUTE_SPARSE_FILE),
-        is_only_in_cloud: is_only_in_cloud(&data),
+        is_only_in_cloud: is_only_in_cloud(data.file_attributes()),
         link: link(path, &file),
         names: facts.nNumberOfLinks,
     })

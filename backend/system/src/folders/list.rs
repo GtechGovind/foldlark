@@ -163,12 +163,12 @@ fn new_item(name: OsString, attributes: u32, size: u64, modified: u64) -> Item {
         modified: time_from_windows(modified),
         hidden: has(FILE_ATTRIBUTE_HIDDEN),
         system: has(FILE_ATTRIBUTE_SYSTEM),
-        cloud_only: is_cloud_only(attributes),
+        cloud_only: is_only_in_cloud(attributes),
     }
 }
 
-/// Whether only the cloud has the content.
-pub(super) fn is_cloud_only(attributes: u32) -> bool {
+/// Whether only the cloud has the content, so that reading it would download it.
+pub fn is_only_in_cloud(attributes: u32) -> bool {
     let away = FILE_ATTRIBUTE_OFFLINE | FILE_ATTRIBUTE_RECALL_ON_OPEN | FILE_ATTRIBUTE_RECALL_ON_DATA_ACCESS;
     attributes & away.0 != 0
 }

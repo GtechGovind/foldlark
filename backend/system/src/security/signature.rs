@@ -5,7 +5,10 @@
 
 use std::{
     fs::File,
-    os::windows::{fs::OpenOptionsExt, io::AsRawHandle},
+    os::windows::{
+        fs::{MetadataExt, OpenOptionsExt},
+        io::AsRawHandle,
+    },
     path::Path,
 };
 
@@ -35,7 +38,7 @@ use windows::{
     core::{HRESULT, HSTRING, PCWSTR, w},
 };
 
-use crate::{folders::long_path, media::is_only_in_cloud};
+use crate::folders::{is_only_in_cloud, long_path};
 
 /// What a signature says.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -56,7 +59,7 @@ pub fn signature(path: &Path) -> Option<Signature> {
     let path = long_path(path).ok()?;
     // Nobody may change it while it is checked.
     let file = File::options().read(true).share_mode(FILE_SHARE_READ.0).open(&path).ok()?;
-    if is_only_in_cloud(&file.metadata().ok()?) {
+    if is_only_in_cloud(file.metadata().ok()?.file_attributes()) {
         return None;
     }
     let (name, handle) = (HSTRING::from(path.as_path()), HANDLE(file.as_raw_handle()));

@@ -5,6 +5,8 @@ use std::{
     sync::{Arc, Condvar, Mutex, MutexGuard, PoisonError},
 };
 
+use backend_core::locks::lock;
+
 use super::{
     AdminTask, Operations, Task,
     camera::{Import, Source},
@@ -23,7 +25,7 @@ pub struct Using {
 
 impl Used {
     fn lock(&self) -> MutexGuard<'_, Vec<u8>> {
-        self.0.0.lock().unwrap_or_else(PoisonError::into_inner)
+        lock(&self.0.0)
     }
 
     fn wake(&self) {

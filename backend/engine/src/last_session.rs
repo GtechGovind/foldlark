@@ -14,6 +14,7 @@ use std::{
 
 use backend_core::{
     files::{error_code, replace_file},
+    locks::lock,
     logs::{Job, events},
     navigation::SavedSession,
 };
@@ -128,7 +129,7 @@ impl LastSession {
 
     /// Writes what is not written yet. Waits for the disk, so only for the end of the app.
     pub fn finish(&self) {
-        let _one = self.writing.lock().unwrap_or_else(PoisonError::into_inner);
+        let _one = lock(&self.writing);
         let Some(session) = self.memory().waiting.take() else { return };
         let job = Job::start(events::SESSION_SAVE);
         match write(&self.folder, &session) {
@@ -142,7 +143,7 @@ impl LastSession {
     }
 
     fn memory(&self) -> MutexGuard<'_, Memory> {
-        self.memory.0.lock().unwrap_or_else(PoisonError::into_inner)
+        lock(&self.memory.0)
     }
 }
 

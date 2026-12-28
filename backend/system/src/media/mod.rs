@@ -34,7 +34,6 @@ pub(crate) use details::write_details;
 pub use details::{Detail, read_details};
 pub use error::MediaError;
 pub use facts::{PictureFacts, photo_facts, picture_facts};
-pub(crate) use file::is_only_in_cloud;
 pub use file::{PreviewFile, open_shared};
 pub(crate) use icons::prepare_icons;
 pub use icons::{IconOf, load_icon, load_icon_in};

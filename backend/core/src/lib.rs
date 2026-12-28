@@ -4,6 +4,7 @@ pub mod actions;
 pub mod files;
 pub mod home;
 pub mod items;
+pub mod locks;
 pub mod logs;
 pub mod navigation;
 pub mod operations;

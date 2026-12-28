@@ -12,13 +12,13 @@ use std::{
 use backend_core::items::{Item, ItemKind};
 use backend_system::{
     dates::{SECONDS_TO_1970, STEPS_PER_SECOND, steps},
-    folders::{FolderError, RawEntry, long_path, read_entries},
+    folders::{FolderError, RawEntry, is_only_in_cloud, long_path, read_entries},
 };
 use windows::{
     Win32::Storage::FileSystem::{
-        FILE_ATTRIBUTE_DIRECTORY, FILE_ATTRIBUTE_HIDDEN, FILE_ATTRIBUTE_OFFLINE, FILE_ATTRIBUTE_RECALL_ON_DATA_ACCESS,
-        FILE_ATTRIBUTE_RECALL_ON_OPEN, FILE_ATTRIBUTE_REPARSE_POINT, FILE_ATTRIBUTE_SYSTEM, FILE_FLAGS_AND_ATTRIBUTES,
-        FIND_FIRST_EX_FLAGS, FindClose, FindExInfoBasic, FindExSearchNameMatch, FindFirstFileExW, WIN32_FIND_DATAW,
+        FILE_ATTRIBUTE_DIRECTORY, FILE_ATTRIBUTE_HIDDEN, FILE_ATTRIBUTE_RECALL_ON_OPEN, FILE_ATTRIBUTE_REPARSE_POINT,
+        FILE_ATTRIBUTE_SYSTEM, FILE_FLAGS_AND_ATTRIBUTES, FIND_FIRST_EX_FLAGS, FindClose, FindExInfoBasic,
+        FindExSearchNameMatch, FindFirstFileExW, WIN32_FIND_DATAW,
     },
     core::HSTRING,
 };
@@ -115,7 +115,6 @@ fn entry(name: OsString, attributes: u32, is_link: bool, size: u64, modified: u6
     let has = |attribute: FILE_FLAGS_AND_ATTRIBUTES| attributes & attribute.0 != 0;
     let folder = has(FILE_ATTRIBUTE_DIRECTORY);
     let on_open = has(FILE_ATTRIBUTE_RECALL_ON_OPEN);
-    let cloud = on_open || has(FILE_ATTRIBUTE_RECALL_ON_DATA_ACCESS | FILE_ATTRIBUTE_OFFLINE);
     let flag = |set: bool, flag: u8| if set { flag } else { 0 };
     Entry {
         name,
@@ -124,7 +123,7 @@ fn entry(name: OsString, attributes: u32, is_link: bool, size: u64, modified: u6
         flags: flag(folder, FOLDER)
             | flag(has(FILE_ATTRIBUTE_HIDDEN), HIDDEN)
             | flag(has(FILE_ATTRIBUTE_SYSTEM), SYSTEM)
-            | flag(cloud, CLOUD_ONLY)
+            | flag(is_only_in_cloud(attributes), CLOUD_ONLY)
             | flag(folder && (is_link || on_open), CLOSED),
         file: 0,
     }

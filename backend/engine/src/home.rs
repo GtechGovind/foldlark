@@ -7,7 +7,7 @@ use std::{
     collections::HashMap,
     io,
     path::{Path, PathBuf},
-    sync::{Arc, Mutex, MutexGuard, PoisonError},
+    sync::{Arc, Mutex, MutexGuard},
     thread,
     time::{Duration, Instant, SystemTime},
 };
@@ -16,6 +16,7 @@ use async_channel::{Receiver, Sender};
 use backend_core::{
     home::{AppUse, Fits, Known, Never, NeverSuggest, Reason, Suggestion, Together, Use, UseAction, path_key, rank},
     items::{ItemKind, ItemPath},
+    locks::lock,
     logs::{Job, events},
     navigation::is_remote,
     store::{SavedPin, Store, StoreError},
@@ -656,7 +657,7 @@ impl Home {
     }
 
     fn memory(&self) -> MutexGuard<'_, Memory> {
-        self.memory.lock().unwrap_or_else(PoisonError::into_inner)
+        lock(&self.memory)
     }
 }
 

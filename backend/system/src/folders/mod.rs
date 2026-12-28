@@ -40,7 +40,7 @@ pub use identity::{Known, Whereabouts, find_by_identity, identify};
 pub(crate) use library::{library_folders, set_library_folders};
 pub use link::link_target;
 pub(crate) use link::shortcut_target;
-pub use list::{list_folder, list_one_of_many, read_item};
+pub use list::{is_only_in_cloud, list_folder, list_one_of_many, read_item};
 pub use notice::{Notice, Woken};
 pub use path::{expand, hide, long_names, long_path};
 pub(crate) use places::known_folder;

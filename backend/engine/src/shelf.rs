@@ -13,7 +13,7 @@ use backend_system::{
     security::origin,
 };
 
-use crate::{Running, home::Home};
+use crate::{Running, home::Home, operations::is_cloud_only};
 
 /// Older ones are no news.
 const NEW: Duration = Duration::from_secs(7 * 24 * 60 * 60);
@@ -23,7 +23,6 @@ const REST: Duration = Duration::from_millis(700);
 /// Browsers add these while a file is not complete.
 const RUNNING: [&str; 6] = ["crdownload", "part", "partial", "download", "opdownload", "tmp"];
 const HIDDEN: u32 = 0x2;
-const CLOUD_ONLY: u32 = 0x0040_0000;
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Download {
@@ -96,7 +95,7 @@ fn read(folder: &Path, now: SystemTime, place: &dyn Fn(MyFolder) -> Option<PathB
             continue;
         }
         let name = entry.file_name().to_string_lossy().into_owned();
-        found.push((name, data.len(), came, data.file_attributes() & CLOUD_ONLY != 0));
+        found.push((name, data.len(), came, is_cloud_only(&data)));
     }
     // Firefox makes the final name at once and fills a second file beside it.
     let unfinished: Vec<String> = found.iter().filter_map(|(name, ..)| Some(whole_name(name)?.to_owned())).collect();

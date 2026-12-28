@@ -15,13 +15,14 @@ use std::{
     path::{Path, PathBuf},
     process,
     sync::{
-        Arc, Mutex, MutexGuard, PoisonError,
+        Arc, Mutex,
         atomic::{AtomicU32, Ordering},
     },
     time::{Duration, SystemTime, UNIX_EPOCH},
 };
 
 use backend_core::{
+    locks::lock,
     operations::received::received_name,
     settings::{Manifest, Settings, Trouble, Want},
 };
@@ -272,9 +273,4 @@ impl Extensions {
 
 pub(crate) fn code(error: io::Error) -> &'static str {
     OperationError::from(error).code()
-}
-
-/// A panic elsewhere does not make what is kept here wrong.
-fn lock<T>(mutex: &Mutex<T>) -> MutexGuard<'_, T> {
-    mutex.lock().unwrap_or_else(PoisonError::into_inner)
 }

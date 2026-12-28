@@ -83,7 +83,7 @@ use std::{
     io,
     path::{Path, PathBuf},
     sync::{
-        Arc, Mutex, PoisonError,
+        Arc, Mutex,
         mpsc::{Sender, channel},
     },
     time::Duration,
@@ -92,6 +92,7 @@ use std::{
 use backend_core::operations::download::Download;
 use backend_core::{
     items::{ItemKind, ItemPath},
+    locks::lock,
     logs,
     navigation::is_remote,
     operations::{
@@ -566,6 +567,6 @@ impl Operations {
     }
 
     fn settled(&self) -> std::sync::MutexGuard<'_, Settled> {
-        self.settled.lock().unwrap_or_else(PoisonError::into_inner)
+        lock(&self.settled)
     }
 }

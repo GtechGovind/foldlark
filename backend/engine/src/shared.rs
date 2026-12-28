@@ -2,10 +2,13 @@
 
 use std::{
     path::{Path, PathBuf},
-    sync::{Arc, Mutex, MutexGuard, PoisonError},
+    sync::{Arc, Mutex},
 };
 
-use backend_core::store::{Store, StoreError};
+use backend_core::{
+    locks::lock,
+    store::{Store, StoreError},
+};
 
 use crate::organise::Memory;
 
@@ -88,9 +91,4 @@ fn with<T>(place: &Mutex<Opened>, data: &Path, work: impl FnOnce(&mut Store) -> 
         *opened = Opened { store: Some(store), damaged_copy };
     }
     opened.store.as_mut().map(work).ok_or(StoreError::Failed)
-}
-
-/// A panic in another worker does not make the database itself wrong, so carry on.
-fn lock(place: &Mutex<Opened>) -> MutexGuard<'_, Opened> {
-    place.lock().unwrap_or_else(PoisonError::into_inner)
 }

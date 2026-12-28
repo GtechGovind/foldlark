@@ -9,12 +9,15 @@ use crate::{
     folders::{known_folder, long_path, shortcut_target},
     media::use_com,
 };
-use backend_core::items::{ItemKind, ItemPath};
+use backend_core::{
+    items::{ItemKind, ItemPath},
+    locks::lock,
+};
 use std::{
     collections::HashMap,
     fs, io,
     path::{Component, Path, PathBuf, Prefix},
-    sync::{LazyLock, Mutex, PoisonError, mpsc},
+    sync::{LazyLock, Mutex, mpsc},
     thread,
     time::{Duration, Instant, SystemTime, UNIX_EPOCH},
 };
@@ -221,7 +224,7 @@ pub fn look(path: &Path) -> Look {
     let Some(root) = network_root(path) else { return look_at_disk(path) };
     /// Network folders that are being asked, and since when. One thread for each, also when it is dead.
     static ASKED: LazyLock<Mutex<HashMap<String, Instant>>> = LazyLock::new(Mutex::default);
-    let asked = || ASKED.lock().unwrap_or_else(PoisonError::into_inner);
+    let asked = || lock(&ASKED);
     loop {
         let mut list = asked();
         match list.get(&root) {

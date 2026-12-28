@@ -10,7 +10,7 @@ pub(crate) mod watch;
 use std::{
     path::PathBuf,
     sync::{
-        Arc, Mutex, PoisonError, RwLock,
+        Arc, Mutex, RwLock,
         atomic::{AtomicBool, AtomicU32, AtomicU64, AtomicUsize, Ordering},
         mpsc::Sender,
     },
@@ -19,6 +19,7 @@ use std::{
 use backend_system::signal::Signal;
 
 use crate::{drive::watch::Heard, names::Names, names::search::now, news::News};
+use backend_core::locks::lock;
 
 /// Changes that may wait while the drive is read. With more, reading it once again is less work.
 pub const MOST_WAITING: usize = 100_000;
@@ -87,7 +88,7 @@ impl Drive {
 
     /// False when the drive's thread has ended.
     pub fn send(&self, message: Message) -> bool {
-        self.messages.lock().unwrap_or_else(PoisonError::into_inner).send(message).is_ok()
+        lock(&self.messages).send(message).is_ok()
     }
 
     /// Passes on what the watcher heard, but never more than fits in a sensible amount of memory.
@@ -136,7 +137,7 @@ impl Drive {
 
     /// How many entries there are, and the bytes they take in memory. Never waits.
     pub fn size(&self) -> (usize, usize) {
-        let mut last = self.size.lock().unwrap_or_else(PoisonError::into_inner);
+        let mut last = lock(&self.size);
         if let Ok(names) = self.names.try_read() {
             *last = (names.count(), names.memory());
         }
