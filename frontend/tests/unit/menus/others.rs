@@ -1,5 +1,6 @@
 use std::sync::mpsc::{Sender, channel};
 
+use backend_core::actions::Situation;
 use backend_engine::menus::Choice as OtherChoice;
 use gpui::{TestAppContext, point, px, size};
 
@@ -83,11 +84,11 @@ fn target_of(request: Request) -> Option<Target> {
 }
 
 /// Lets the test say what other programs answer.
-fn others(test: &mut Test) -> Sender<Vec<Entry>> {
+fn others(test: &mut Test, is_cloud: bool) -> Sender<Vec<Entry>> {
     let (answer, answers) = channel();
     let entries = Running::start("test", move |events, _| {
         while let Ok(entries) = answers.recv() {
-            events.send((AddOn { id: "x".into(), name: "x".into() }, entries));
+            events.send((AddOn { id: "x".into(), name: "x".into(), is_cloud }, entries));
         }
     })
     .unwrap();
@@ -103,7 +104,7 @@ fn nothing_moves_when_other_programs_answer(cx: &mut TestAppContext) {
     test.cx.simulate_resize(size(px(900.), px(800.)));
     // At the bottom of the window, where there is the least room.
     test.show(Vec::new(), folder_with(0), point(px(40.), px(790.)));
-    let answer = others(&mut test);
+    let answer = others(&mut test, false);
     let before = test.sees("menus.properties").unwrap();
     assert!(before.bottom() + px(3. * 36.) < px(800.), "there is room for them: {before:?}");
 
@@ -124,4 +125,51 @@ fn nothing_moves_when_other_programs_answer(cx: &mut TestAppContext) {
     test.cx.simulate_keystrokes("up enter");
     test.cx.run_until_parked();
     test.wait("the user is told", |test| !test.asked.borrow().is_empty());
+}
+
+#[test]
+fn rows_that_nobody_would_fill_are_left_out() {
+    let left = |can_ask, has_others| {
+        let mut menu = Menu::new(vec![vec![Row::note("menus.properties"), send_to()], vec![cloud_service()]]);
+        leave_out(&mut menu, can_ask, has_others);
+        menu.all().map(|row| row.label).collect::<Vec<_>>()
+    };
+    assert_eq!(left(true, true), ["menus.properties", SEND_TO, CLOUD]);
+    assert_eq!(left(true, false), ["menus.properties", SEND_TO]);
+    assert_eq!(left(false, false), ["menus.properties"]);
+}
+
+#[gpui::test]
+fn the_entries_of_the_cloud_service_open_beside_their_own_row(cx: &mut TestAppContext) {
+    let mut test = Test::new(cx);
+    test.cx.simulate_resize(size(px(900.), px(800.)));
+    let file: ItemPath = "C:/a/b.txt".into();
+    let now = Situation { in_cloud: true, ..folder_with(1) };
+    test.show(vec![file.clone()], now, point(px(40.), px(20.)));
+    test.wait("the menu opens", |test| test.sees(CLOUD).is_some());
+    let beside = |test: &mut Test| {
+        let mut names = Vec::new();
+        test.cx.update(|window, cx| {
+            layer::with(window, cx, |layer, _, _| {
+                let row = layer.open.as_ref().and_then(|open| open.menu.all().find(|row| row.label == CLOUD)).unwrap();
+                let name = |row: &Row| row.name.clone().map_or(row.label.to_owned(), |name| name.to_string());
+                names = row.sub.as_ref().unwrap().all().map(name).collect();
+            });
+        });
+        names
+    };
+    let answer = others(&mut test, true);
+    let service = entry("Drive", vec![entry("Copy a share link", Vec::new()), entry("Version history", Vec::new())]);
+    answer.send(vec![service]).unwrap();
+    drop(answer);
+    test.wait("they arrive", |test| beside(test).len() > 1);
+    assert_eq!(beside(&mut test), ["Drive", "Copy a share link", "Version history"]);
+    assert!(test.sees(OTHER).is_none(), "they are not below the rest as well");
+
+    // A service without an add-on.
+    test.cx.simulate_keystrokes("escape");
+    test.show(vec![file], now, point(px(40.), px(20.)));
+    test.wait("the next menu opens", |test| test.sees(CLOUD).is_some());
+    drop(others(&mut test, true));
+    test.wait("nothing comes", |test| beside(test) == ["menus.cloud_service.none"]);
 }

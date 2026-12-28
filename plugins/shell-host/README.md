@@ -6,6 +6,8 @@ What it does now:
 
 - Lists what other programs add to the right-click menu of files and folders, and carries out the chosen
   entry. That includes the commands of modern apps, which stand in the manifests of installed packages.
+- Marks the entries of the cloud service that keeps the files in step, such as its share link and older versions. An
+  add-on is the service's own when its file lies with the program of the service.
 - Lists the places of Windows' "Send to" folder and sends files there, or to a program they were dropped on.
 - Lists what other programs add after a drag with the right button.
 - Reads icons, small pictures and badges that other programs have for the files on screen.

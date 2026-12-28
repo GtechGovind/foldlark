@@ -7,6 +7,8 @@
   "menus.drive.optimise": "Optimise",
   "menus.drive.space": "Where the space went",
   "menus.drive.unlock": "Unlock",
+  "menus.cloud_service": "From the cloud service",
+  "menus.cloud_service.none": "The service adds nothing here",
   "menus.free_space": "Free up space",
   "menus.keep_here": "Keep on this PC",
   "menus.mount": "Show as a drive",

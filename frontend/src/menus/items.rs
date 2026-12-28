@@ -14,7 +14,7 @@ use gpui::SharedString;
 
 use super::{
     Shown,
-    others::send_to,
+    others::{cloud_service, send_to},
     parts::{sort_menu, view_menu},
     rows::{Choice, Menu, Row},
     work::copy_paths,
@@ -165,6 +165,7 @@ fn in_folder(folder: &ItemPath, items: &[ItemPath], now: &Situation, kind: Optio
         vec![
             Row::action(ActionId::KeepOnThisPc, "pin", "menus.keep_here", now),
             Row::action(ActionId::FreeUpSpace, "cloud", "menus.free_space", now),
+            cloud_service(),
         ]
     } else {
         Vec::new()

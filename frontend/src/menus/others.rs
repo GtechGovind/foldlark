@@ -1,4 +1,5 @@
-//! What other programs add below our rows, and the places of "Send to". Both arrive while the menu is open.
+//! What other programs add below our rows, what a cloud service adds beside a row of ours, and the places of "Send to".
+//! All arrive while the menu is open.
 
 use std::{rc::Rc, sync::Arc, time::Duration};
 
@@ -10,7 +11,7 @@ use backend_engine::{
     Running,
     menus::{AddOn, Entry, Image, Place as SendPlace, Target},
 };
-use gpui::{Context, FutureExt, RenderImage, Task};
+use gpui::{App, Context, FutureExt, RenderImage, Task};
 
 use super::{
     Request, edit,
@@ -29,6 +30,8 @@ const FIRST_GUESS: usize = 3;
 const MOST_ITEMS: usize = 1000;
 /// Our row that opens the places.
 const SEND_TO: &str = "menus.send_to";
+/// Our row that opens what the cloud service of these files adds, such as a share link and older versions.
+const CLOUD: &str = "menus.cloud_service";
 /// Rows of other programs have names of their own.
 const OTHER: &str = "menus.other";
 const WAITING: &str = "menus.others.looking";
@@ -55,6 +58,28 @@ pub fn send_to() -> Row {
     Row::sub("forward", SEND_TO, note("menus.send_to.looking"))
 }
 
+/// Our row for the entries of the cloud service, before they are known.
+pub fn cloud_service() -> Row {
+    Row::sub("share", CLOUD, note(WAITING))
+}
+
+/// Takes out our rows that nobody would fill: for more files than others are asked about, or when the user wants no
+/// entries of other programs.
+pub fn leave_out(menu: &mut Menu, can_ask: bool, has_others: bool) {
+    let stays = |row: &Row| match row.label {
+        SEND_TO => can_ask,
+        CLOUD => has_others,
+        _ => true,
+    };
+    menu.groups.iter_mut().for_each(|group| group.retain(stays));
+    menu.groups.retain(|group| !group.is_empty());
+}
+
+/// Whether the user wants entries of other programs.
+pub fn is_on(cx: &App) -> bool {
+    Backend::engine(cx).settings.read(|settings| settings.other_menus)
+}
+
 fn note(label: &'static str) -> Menu {
     Menu::new(vec![vec![Row::note(label)]])
 }
@@ -62,8 +87,7 @@ fn note(label: &'static str) -> Menu {
 impl MenuLayer {
     /// How many rows of other programs to expect.
     pub(super) fn room_for_others(&self, cx: &Context<Self>) -> usize {
-        let is_on = Backend::engine(cx).settings.read(|settings| settings.other_menus);
-        if is_on { self.usual_others.unwrap_or(FIRST_GUESS) } else { 0 }
+        if is_on(cx) { self.usual_others.unwrap_or(FIRST_GUESS) } else { 0 }
     }
 
     /// Fills the open menu with what other programs say about `target`.
@@ -86,12 +110,13 @@ impl MenuLayer {
         cx.spawn(async move |layer, cx| {
             let places = places.next().await.unwrap_or_default();
             // The window may be closed by now.
-            let _ = layer.update(cx, |layer, cx| {
-                let menu = places_menu(places, &files);
-                layer.plain.menu.set_beside(|row| row.label == SEND_TO, menu.clone());
-                layer.fill(cx, |open| open.menu.set_beside(|row| row.label == SEND_TO, menu));
-            });
+            let _ = layer.update(cx, |layer, cx| layer.set_beside(SEND_TO, places_menu(places, &files), cx));
         })
+    }
+
+    fn set_beside(&mut self, label: &str, menu: Menu, cx: &mut Context<Self>) {
+        self.plain.menu.set_beside(|row| row.label == label, menu.clone());
+        self.fill(cx, |open| open.menu.set_beside(|row| row.label == label, menu));
     }
 
     pub(super) fn add_entries(
@@ -101,6 +126,7 @@ impl MenuLayer {
     ) -> Task<()> {
         cx.spawn(async move |layer, cx| {
             let (mut count, mut is_late) = (0, false);
+            let mut cloud = Vec::new();
             loop {
                 let next = if is_late {
                     Ok(entries.next().await)
@@ -109,9 +135,20 @@ impl MenuLayer {
                 };
                 is_late |= next.is_err();
                 let is_end = matches!(next, Ok(None));
-                let rows =
-                    next.ok().flatten().map(|(add_on, entries)| rows(&target, &add_on.id, entries)).unwrap_or_default();
                 let filled = layer.update(cx, |layer, cx| {
+                    let has_place = layer.plain.menu.all().any(|row| row.label == CLOUD);
+                    let rows = match next.ok().flatten() {
+                        Some((add_on, entries)) if add_on.is_cloud && has_place => {
+                            cloud.extend(groups(&target, entries));
+                            layer.set_beside(CLOUD, Menu::new(cloud.clone()), cx);
+                            Vec::new()
+                        }
+                        Some((add_on, entries)) => rows(&target, &add_on.id, entries),
+                        None => Vec::new(),
+                    };
+                    if is_end && cloud.is_empty() {
+                        layer.set_beside(CLOUD, note("menus.cloud_service.none"), cx);
+                    }
                     count += layer.arrive(rows, is_late && !is_end, target.is_drop, cx);
                     if is_end && !target.is_drop {
                         layer.usual_others = Some(count);

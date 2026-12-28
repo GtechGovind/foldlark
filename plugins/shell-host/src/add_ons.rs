@@ -1,10 +1,18 @@
 //! Finds in the registry which parts of other programs have something for a menu. Runs none of them.
 
-use backend_system::shell::registry::Key;
+use backend_system::{network::CloudService, shell::registry::Key};
 use plugin_api::shell::{AddOn, Entry};
 use windows::core::GUID;
 
-use crate::{classic, command, files::Files, modern, rules::Rules, verbs};
+use crate::{
+    classic,
+    cloud::{file_of, is_from},
+    command,
+    files::Files,
+    modern,
+    rules::Rules,
+    verbs,
+};
 
 /// What Windows adds itself and the app has too, or what only works inside File Explorer.
 const NOT_NEEDED: [GUID; 9] = [
@@ -60,27 +68,39 @@ impl Found {
 
 /// Everything registered for these kinds: first what programs wrote as plain commands, then those of packages, then
 /// the classic add-ons. What an administrator blocked is left out.
-/// For files dragged with the right button there are only the latter.
-pub fn find(kinds: &[String], count: usize, is_drop: bool) -> Vec<Found> {
+/// For files dragged with the right button there are only the latter. `service` keeps the files in step.
+pub fn find(kinds: &[String], count: usize, is_drop: bool, service: Option<&CloudService>) -> Vec<Found> {
     let classes = Key::of_classes();
     let mut found: Vec<Found> = Vec::new();
     let mut verbs_seen = Vec::new();
+    let has_class = |class: &GUID| {
+        service.is_some_and(|service| file_of(class, &classes).is_some_and(|file| is_from(service, &file)))
+    };
     for kind in kinds.iter().filter(|_| !is_drop) {
         for (name, verb) in verbs::of_kind(kind, count) {
             // The more special kind comes first and counts.
             if verbs_seen.contains(&name) {
                 continue;
             }
-            let add_on = AddOn { id: format!("verb:{name}"), name: verb.label.clone() };
+            let is_cloud = verb.handler.as_ref().is_some_and(has_class);
+            let add_on = AddOn { id: format!("verb:{name}"), name: verb.label.clone(), is_cloud };
             let how = verb.handler.map_or(How::Verb(verb), How::Command);
             verbs_seen.push(name);
             found.push(Found { add_on, kind: kind.clone(), how });
         }
     }
-    for modern in modern::all().iter().filter(|modern| !is_drop && kinds.contains(&modern.kind)) {
+    for modern in modern::all().iter().filter(|_| !is_drop) {
+        let is_cloud = service.is_some_and(|service| match &service.program {
+            Some(_) => is_from(service, &modern.folder),
+            // Nobody says whose files these are, and a command that does not fit them hides itself.
+            None => modern.kind == modern::CLOUD,
+        });
+        if !(kinds.contains(&modern.kind) || is_cloud && modern.kind == modern::CLOUD) {
+            continue;
+        }
         let id = braces(&modern.class);
         if found.iter().all(|found| found.add_on.id != id) {
-            let add_on = AddOn { id, name: modern.package.clone() };
+            let add_on = AddOn { id, name: modern.package.clone(), is_cloud };
             found.push(Found { add_on, kind: modern.kind.clone(), how: How::Command(modern.class) });
         }
     }
@@ -94,7 +114,8 @@ pub fn find(kinds: &[String], count: usize, is_drop: bool) -> Vec<Found> {
             let id = braces(&class);
             if found.iter().all(|found| found.add_on.id != id) {
                 let name = if parse(&name).is_none() { name } else { name_of(&classes, &id) };
-                found.push(Found { add_on: AddOn { id, name }, kind: kind.clone(), how: How::Classic(class) });
+                let add_on = AddOn { id, name, is_cloud: has_class(&class) };
+                found.push(Found { add_on, kind: kind.clone(), how: How::Classic(class) });
             }
         }
     }

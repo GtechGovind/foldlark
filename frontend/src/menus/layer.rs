@@ -169,8 +169,9 @@ impl MenuLayer {
             menu.set_apps(apps_menu(Apps::Looking, item));
         }
         let target = others::target(request);
+        let has_others = target.is_some() && others::is_on(cx);
+        others::leave_out(&mut menu, target.is_some(), has_others);
         let room = target.as_ref().map_or(0, |_| self.room_for_others(cx));
-        let has_others = target.is_some() && Backend::engine(cx).settings.read(|settings| settings.other_menus);
         if menu.is_empty() {
             return;
         }

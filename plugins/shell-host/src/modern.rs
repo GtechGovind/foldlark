@@ -1,7 +1,11 @@
 //! Commands of apps that are installed as packages, such as those from the Store. Each package says in its manifest
 //! which commands it has for which kinds of files.
 
-use std::{fs, path::Path, sync::OnceLock};
+use std::{
+    fs,
+    path::{Path, PathBuf},
+    sync::OnceLock,
+};
 
 use backend_system::shell::registry::Key;
 use windows::{
@@ -23,14 +27,19 @@ const PACKAGES: &str = r"Local Settings\Software\Microsoft\Windows\CurrentVersio
 /// Real ones have a few hundred kilobytes at most.
 const LARGEST: u64 = 4 << 20;
 
+/// The kind of a command that a cloud service has for its own files, whatever they are.
+pub const CLOUD: &str = "CloudFiles";
+
 /// One command for one kind of file.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Modern {
-    /// As in the registry, such as `*`, `.png` or `Directory`.
+    /// As in the registry, such as `*`, `.png` or `Directory`. Or [`CLOUD`].
     pub kind: String,
     pub class: GUID,
     /// The name of the package without its version.
     pub package: String,
+    /// Where the package is.
+    pub folder: PathBuf,
 }
 
 /// All of them. Read once, because this program ends itself a minute after its last use.
@@ -41,18 +50,20 @@ pub fn all() -> &'static [Modern] {
         let Ok(Some(packages)) = classes.open(WITH_PARTS) else { return Vec::new() };
         let of = |package: String| {
             let folder = classes.text(&format!(r"{PACKAGES}\{package}"), "PackageRootFolder")?;
-            let manifest = Path::new(&folder).join("AppxManifest.xml");
+            let folder = Path::new(&folder);
+            let manifest = folder.join("AppxManifest.xml");
             let is_small = fs::metadata(&manifest).is_ok_and(|details| details.len() <= LARGEST);
             let text = is_small.then(|| fs::read(&manifest).ok()).flatten()?;
             // A manifest that cannot be read has no commands for us.
-            read(&text, package.split('_').next()?).ok()
+            read(&text, package.split('_').next()?, folder).ok()
         };
         packages.names().into_iter().filter_map(of).flatten().collect()
     })
 }
 
-/// The commands in one manifest: `Verb`s inside of an `ItemType` inside of `FileExplorerContextMenus`.
-fn read(manifest: &[u8], package: &str) -> Result<Vec<Modern>> {
+/// The commands in one manifest: `Verb`s inside of an `ItemType` inside of `FileExplorerContextMenus`, and those inside
+/// of `CloudFilesContextMenus`.
+fn read(manifest: &[u8], package: &str, folder: &Path) -> Result<Vec<Modern>> {
     let mut found = Vec::new();
     // SAFETY: all objects and texts live through the calls.
     unsafe {
@@ -71,10 +82,16 @@ fn read(manifest: &[u8], package: &str) -> Result<Vec<Modern>> {
             match name(&reader)?.as_str() {
                 // Older manifests have verbs of another sort below a `FileType`.
                 "FileExplorerContextMenus" => kind.clear(),
+                "CloudFilesContextMenus" => kind = CLOUD.into(),
                 "ItemType" => kind = value(&reader, "Type").unwrap_or_default(),
                 "Verb" if !kind.is_empty() => {
                     let class = value(&reader, "Clsid").and_then(|class| parse(&format!("{{{class}}}")));
-                    let new = class.map(|class| Modern { kind: kind.clone(), class, package: package.into() });
+                    let new = class.map(|class| Modern {
+                        kind: kind.clone(),
+                        class,
+                        package: package.into(),
+                        folder: folder.into(),
+                    });
                     found.extend(new.filter(|new| !found.contains(new)));
                 }
                 "Extension" => kind.clear(),
