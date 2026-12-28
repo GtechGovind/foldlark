@@ -1,9 +1,13 @@
 use std::fs;
 
-use backend_core::operations::pictures::{PictureFormat, Turn};
+use backend_core::{
+    operations::pictures::{PictureFormat, Turn},
+    organise::{List, ListId, ListKind, TagLook},
+};
 
 use super::super::{Task, test_place::Place};
 use super::*;
+use crate::organise::Organise;
 
 /// A picture of `width` by 1 pixels without any compression.
 fn bmp(width: u32) -> Vec<u8> {
@@ -75,4 +79,30 @@ fn endings_change_only_when_they_have_to() {
     assert_eq!(ending("a.JPEG", "jpg"), "a.JPEG");
     assert_eq!(ending("a.b.png", "jpg"), "a.b.jpg");
     assert_eq!(ending("scan.tiff", "tif"), "scan.tiff");
+}
+
+#[test]
+fn a_replaced_picture_keeps_its_tag_and_undo_brings_it_back() {
+    for format in [None, Some(PictureFormat::Png)] {
+        let place = Place::with_bin();
+        place.folder("in");
+        let old = place.path("in/a.bmp");
+        fs::write(&old, bmp(8)).unwrap();
+        let organise = Organise::new(&place.operations.shared);
+        let list =
+            List { id: ListId::NEW, kind: ListKind::Tag, name: "red".into(), look: TagLook::default(), search: None };
+        let red = organise.save_list(list, vec![old.clone()]).unwrap().next_blocking().unwrap().unwrap();
+        let is_red = |path: &Path| organise.now().of(path).is_some_and(|marks| marks.lists == [red]);
+
+        let change = PictureChange { turn: Turn::Half, format, ..PictureChange::default() };
+        let ran = place.run(Task::Pictures { items: vec![old.clone()], change, replace: true });
+        assert_eq!((ran.summary.done, ran.summary.failed), (1, 0));
+        let new = if format.is_some() { place.path("in/a.png") } else { old.clone() };
+        assert!(new.exists() && is_red(&new), "{format:?}");
+        assert_eq!(names(&place).len(), 1);
+
+        assert_eq!(place.run(Task::Undo(None)).summary.failed, 0);
+        assert_eq!(names(&place), ["a.bmp"]);
+        assert!(is_red(&old), "{format:?} after undo");
+    }
 }

@@ -115,6 +115,30 @@ fn marks_of_a_deleted_item_wait_until_it_is_back() {
 }
 
 #[test]
+fn a_new_version_of_an_item_gets_its_marks_and_undo_gives_them_back() {
+    let store = Store::in_memory().unwrap();
+    let red = tag(&store, "red");
+    store.mark(&[item(A)], red, true).unwrap();
+    store.save_note(&item(A), "for Monday").unwrap();
+    store.copy_marks(Path::new(A), &item(B)).unwrap();
+    run(&store, Step::Recycle { path: A.into() });
+    run(&store, rename(B, A));
+    let note = |store: &Store| store.organised().unwrap().of(Path::new(A)).unwrap().note.clone();
+    assert_eq!((names(&store, A), &*note(&store)), (vec!["red".to_string()], "for Monday"));
+
+    run(&store, rename(A, B));
+    run(&store, Step::Restore { bin: r"C:\$Recycle.Bin\$R1".into(), to: A.into() });
+    run(&store, Step::Recycle { path: B.into() });
+    assert_eq!((names(&store, A), &*note(&store)), (vec!["red".to_string()], "for Monday"));
+    assert!(names(&store, B).is_empty());
+
+    // Nothing to copy adds nothing.
+    let count = store.organised().unwrap().marked.len();
+    store.copy_marks(Path::new(r"C:\t\c.txt"), &item(r"C:\t\d.txt")).unwrap();
+    assert_eq!(store.organised().unwrap().marked.len(), count);
+}
+
+#[test]
 fn only_letter_case_changes_nothing_but_the_name() {
     let store = Store::in_memory().unwrap();
     let red = tag(&store, "red");

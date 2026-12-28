@@ -52,7 +52,7 @@ fn own_keys_come_on_top_of_a_set_and_go_back_to_it() {
     let mut user = UserKeys::new();
     map(set).give(&mut user, Refresh, Keys::parse("f5"));
     let changed = KeyMap::new(&user, set, false);
-    assert_eq!(changed.owner(&Keys::parse("f5").unwrap()), Some(Refresh));
+    assert_eq!(changed.owners(&Keys::parse("f5").unwrap()).next(), Some(Refresh));
     assert_eq!(changed.of(CopyToOtherPane).count(), 0);
     changed.give(&mut user, CopyToOtherPane, Keys::parse("f5"));
     KeyMap::new(&user, set, false).give(&mut user, Refresh, Keys::parse("ctrl+r"));
