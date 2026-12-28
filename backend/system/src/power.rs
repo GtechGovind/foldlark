@@ -10,6 +10,8 @@ use windows::Win32::{
     },
 };
 
+use crate::dates::steps;
+
 /// Other programs use more than this share of all processors.
 const BUSY: f64 = 0.4;
 /// Over less time than this the share says little.
@@ -74,9 +76,8 @@ fn read() -> Option<Times> {
         let (started, ended) = (&raw mut unused, &raw mut unused);
         GetProcessTimes(GetCurrentProcess(), started, ended, &mut own_kernel, &mut own_user).ok()?;
     }
-    let number = |time: FILETIME| u64::from(time.dwHighDateTime) << 32 | u64::from(time.dwLowDateTime);
     // The time in the kernel holds the idle time too.
-    Some(Times { all: number(kernel) + number(user), idle: number(idle), own: number(own_kernel) + number(own_user) })
+    Some(Times { all: steps(kernel) + steps(user), idle: steps(idle), own: steps(own_kernel) + steps(own_user) })
 }
 
 #[cfg(test)]

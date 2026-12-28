@@ -95,7 +95,7 @@ impl Blocked {
 }
 
 /// A path in the one form we compare, because Windows sees `C:\A\` and `c:/a` as the same place.
-pub(super) fn path_key(path: &Path) -> String {
+pub fn path_key(path: &Path) -> String {
     let text = path.to_string_lossy();
     // Nearly every path is plain ASCII, which is several times quicker to change.
     let mut key = if text.is_ascii() { text.to_ascii_lowercase() } else { text.to_lowercase() };

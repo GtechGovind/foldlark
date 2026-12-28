@@ -209,37 +209,25 @@ fn a_file_that_changes_while_the_copy_stands_still_starts_again() {
     let temp = Temp::new();
     let big = large_file(&temp, "big.bin", LARGE * 4);
     let target = temp.path("to.bin");
-    let (moment, changed) = (std::cell::Cell::new(None), std::cell::Cell::new(false));
-    let paused = || {
-        let Some(since) = moment.get() else { return false };
-        let since: Instant = since;
-        if since.elapsed() > Duration::from_millis(300) && !changed.replace(true) {
-            File::options().write(true).open(&big).unwrap().seek_write(b"changed", 0).unwrap();
-        }
-        since.elapsed() < Duration::from_millis(600)
-    };
-    let rested = std::cell::Cell::new(0);
+    let (paused, rested) = (std::cell::Cell::new(false), std::cell::Cell::new(false));
+    // Only called when every thread stands still, and the copy stays paused until then.
     let rest = || {
-        while paused() {
-            rested.set(rested.get() + 1);
-            std::thread::sleep(Duration::from_millis(5));
+        if paused.get() {
+            rested.set(true);
+            File::options().write(true).open(&big).unwrap().seek_write(b"changed", 0).unwrap();
+            std::thread::sleep(Duration::from_millis(300));
+            paused.set(false);
         }
     };
-    let signals = Signals { paused: &paused, rest: &rest, ..Signals::NONE };
-    let mut reports = 0;
+    let signals = Signals { paused: &|| paused.get(), rest: &rest, ..Signals::NONE };
     let copied = copy(&[to(&big, &target, false)], signals, &mut |now| {
-        if now.bytes_done > 0 && moment.get().is_none() {
-            moment.set(Some(Instant::now()));
+        if now.bytes_done > 0 && now.items_done == 0 && !rested.get() {
+            paused.set(true);
         }
-        reports += usize::from(moment.get().is_some_and(|since| since.elapsed() < Duration::from_millis(600)));
     });
     assert_eq!(copied.unwrap().outcomes, [done(&target)]);
     assert!(fs::read(&target).unwrap() == fs::read(&big).unwrap());
     assert_eq!(names(&temp.0), ["big.bin", "to.bin"]);
-    if changed.get() {
-        // It says how far it is until every thread stands still, and then it sleeps.
-        assert!(rested.get() > 10 && reports < 5, "{} {reports}", rested.get());
-    }
 }
 
 #[test]

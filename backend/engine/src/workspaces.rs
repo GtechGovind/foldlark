@@ -9,12 +9,13 @@ use std::{
 };
 
 use backend_core::{
+    files::{error_code, replace_file},
     logs::{Job, events},
     navigation::SavedWindow,
     organise::{self, WorkspaceError},
 };
 
-use crate::{Running, Shared, shared::replace_file};
+use crate::{Running, Shared};
 
 const FILE: &str = "workspaces.json";
 /// A file that cannot be read gets this name, so that nothing is lost.
@@ -106,8 +107,9 @@ impl Workspaces {
         if all != before {
             let job = Job::start(events::WORKSPACE_SAVE);
             let text = all.write().ok_or("failed")?;
-            if let Err(error) = replace_file(&self.folder, FILE, &text) {
-                let code = code(&error);
+            let saved = fs::create_dir_all(&self.folder).and_then(|()| replace_file(&self.folder.join(FILE), &text));
+            if let Err(error) = saved {
+                let code = error_code(&error);
                 job.failed(code);
                 // The next change tries again, unless a newer look of the window came in between.
                 let mut newer = lock(&self.waiting);
@@ -130,11 +132,11 @@ impl Workspaces {
                 // Said once. After that a new file is made, and the old one is still there.
                 match fs::rename(&file, self.folder.join(DAMAGED)) {
                     Ok(()) => "damaged",
-                    Err(error) => code(&error),
+                    Err(error) => error_code(&error),
                 }
             }),
             Err(error) if error.kind() == io::ErrorKind::NotFound => Ok(organise::Workspaces::default()),
-            Err(error) => Err(code(&error)),
+            Err(error) => Err(error_code(&error)),
         }
     }
 }
@@ -142,15 +144,6 @@ impl Workspaces {
 /// A panic in another worker does not make the list itself wrong, so carry on.
 fn lock<T>(value: &Mutex<T>) -> MutexGuard<'_, T> {
     value.lock().unwrap_or_else(PoisonError::into_inner)
-}
-
-/// A short fixed reason, for the log and the message.
-fn code(error: &io::Error) -> &'static str {
-    match error.kind() {
-        io::ErrorKind::PermissionDenied | io::ErrorKind::ReadOnlyFilesystem => "access_denied",
-        io::ErrorKind::StorageFull => "disk_full",
-        _ => "failed",
-    }
 }
 
 #[cfg(test)]

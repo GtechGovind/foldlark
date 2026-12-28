@@ -4,6 +4,7 @@
 
 use super::AppsError;
 use crate::{
+    dates::{SECONDS_TO_1970, STEPS_PER_SECOND, file_time, steps, system_time},
     drives::{has_letter, hide_no_disk_window},
     folders::{known_folder, long_path, shortcut_target},
     media::use_com,
@@ -34,9 +35,7 @@ use windows::{
 const MOST_ITEMS: usize = 200;
 /// A network folder that needs longer counts as not reachable now.
 const NETWORK_LIMIT: Duration = Duration::from_millis(300);
-/// Windows counts time in steps of 100 ns since 1601. This is 1970.
-const STEPS_BEFORE_1970: u64 = 116_444_736_000_000_000;
-const STEPS_PER_DAY: u64 = 24 * 60 * 60 * 10_000_000;
+const STEPS_PER_DAY: u64 = 24 * 60 * 60 * STEPS_PER_SECOND;
 
 const START_PLACE: &str = r"Software\Microsoft\Windows\CurrentVersion\Explorer\UserAssist";
 /// One list for programs and one for their shortcuts.
@@ -142,7 +141,7 @@ fn turn_letters(name: &str) -> String {
 /// The last start is 8 bytes at position 60. Zero means never.
 fn start_time(data: &[u8]) -> Option<SystemTime> {
     let steps = u64::from_le_bytes(*data.get(60..68)?.first_chunk()?);
-    from_steps(steps)
+    system_time(file_time(steps))
 }
 
 fn registry_values(place: &str) -> Vec<(String, Vec<u8>)> {
@@ -193,29 +192,16 @@ pub fn start_of_today() -> SystemTime {
         unsafe {
             FileTimeToLocalFileTime(&to_file_time(now), &mut local).ok()?;
             let steps = steps(local);
-            LocalFileTimeToFileTime(&split(steps - steps % STEPS_PER_DAY), &mut midnight).ok()?;
+            LocalFileTimeToFileTime(&file_time(steps - steps % STEPS_PER_DAY), &mut midnight).ok()?;
         }
-        from_steps(steps(midnight))
+        system_time(midnight)
     };
     midnight(now).unwrap_or(now)
 }
 
 fn to_file_time(time: SystemTime) -> FILETIME {
     let since = time.duration_since(UNIX_EPOCH).unwrap_or_default().as_nanos() / 100;
-    split(u64::try_from(since).unwrap_or_default() + STEPS_BEFORE_1970)
-}
-
-fn split(steps: u64) -> FILETIME {
-    FILETIME { dwLowDateTime: steps as u32, dwHighDateTime: (steps >> 32) as u32 }
-}
-
-fn steps(time: FILETIME) -> u64 {
-    u64::from(time.dwHighDateTime) << 32 | u64::from(time.dwLowDateTime)
-}
-
-fn from_steps(steps: u64) -> Option<SystemTime> {
-    let since = steps.checked_sub(STEPS_BEFORE_1970)?;
-    UNIX_EPOCH.checked_add(Duration::from_micros(since / 10))
+    file_time(u64::try_from(since).unwrap_or_default() + SECONDS_TO_1970 * STEPS_PER_SECOND)
 }
 
 /// What a quick look at an item found.

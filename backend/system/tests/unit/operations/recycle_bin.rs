@@ -3,6 +3,7 @@ use super::super::{
     tests::{Temp, done, reasons, run_all},
 };
 use super::*;
+use std::time::Duration;
 
 /// Removes our one test file from the bin when the test fails halfway.
 struct Recycled(PathBuf);

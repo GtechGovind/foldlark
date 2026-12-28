@@ -74,7 +74,7 @@ fn app_names_and_times_are_read_from_windows_form() {
     assert_eq!(turn_letters("Zvpebfbsg.Jbeq_8!N"), "Microsoft.Word_8!A");
     let mut data = vec![0; 72];
     assert_eq!(start_time(&data), None);
-    data[60..68].copy_from_slice(&(STEPS_BEFORE_1970 + 20_000_000).to_le_bytes());
+    data[60..68].copy_from_slice(&((SECONDS_TO_1970 + 2) * STEPS_PER_SECOND).to_le_bytes());
     assert_eq!(start_time(&data), Some(UNIX_EPOCH + Duration::from_secs(2)));
     assert_eq!(start_time(&data[..30]), None);
 }

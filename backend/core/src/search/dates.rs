@@ -1,6 +1,6 @@
 //! Dates as they are typed: a year, a month or a day.
 
-use crate::items::calendar;
+use crate::items::{calendar, first_day as first};
 
 /// The first day of what was typed and the first day after it, counted from 1970.
 ///
@@ -36,13 +36,6 @@ pub fn is_unfinished(typed: &str) -> bool {
 fn number(typed: &str) -> Option<i64> {
     let is_plain = !typed.is_empty() && typed.len() <= 4 && typed.bytes().all(|letter| letter.is_ascii_digit());
     is_plain.then(|| typed.parse().ok()).flatten()
-}
-
-/// The first day of a month. Years are counted from March, so the leap day comes last.
-fn first(year: i64, month: i64) -> i64 {
-    let year = if month <= 2 { year - 1 } else { year };
-    let of_year = (153 * ((month + 9) % 12) + 2) / 5;
-    year * 365 + year.div_euclid(4) - year.div_euclid(100) + year.div_euclid(400) + of_year - 719_468
 }
 
 #[cfg(test)]

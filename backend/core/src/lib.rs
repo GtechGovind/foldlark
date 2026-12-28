@@ -1,6 +1,7 @@
 //! The rules of the app: no Windows calls and no drawing, so tests run in seconds.
 
 pub mod actions;
+pub mod files;
 pub mod home;
 pub mod items;
 pub mod logs;

@@ -1,11 +1,8 @@
 //! What a picture says about itself, without unpacking it.
 
 use super::{MediaError, file::open_shared, picture::imaging};
-use std::{
-    os::windows::io::AsRawHandle,
-    path::Path,
-    time::{Duration, SystemTime},
-};
+use crate::dates::{STEPS_PER_SECOND, file_time, steps, system_time};
+use std::{os::windows::io::AsRawHandle, path::Path, time::SystemTime};
 use windows::{
     Win32::{
         Graphics::Imaging::{IWICBitmapFrameDecode, WICDecodeMetadataCacheOnDemand},
@@ -14,11 +11,6 @@ use windows::{
     },
     core::{PCWSTR, w},
 };
-
-/// Windows counts from 1601, in steps of 100 nanoseconds.
-const STEPS_PER_SECOND: u64 = 10_000_000;
-/// Seconds from 1601 to 1970.
-const TO_1970: u64 = 11_644_473_600;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct PictureFacts {
@@ -79,9 +71,8 @@ fn value(frame: &IWICBitmapFrameDecode, name: PCWSTR) -> Option<PROPVARIANT> {
 fn time(value: &PROPVARIANT) -> Option<SystemTime> {
     // SAFETY: only reads `value`.
     let time = unsafe { PropVariantToFileTime(value, PSTF_UTC) }.ok()?;
-    let steps = u64::from(time.dwHighDateTime) << 32 | u64::from(time.dwLowDateTime);
-    let seconds = (steps / STEPS_PER_SECOND).checked_sub(TO_1970)?;
-    SystemTime::UNIX_EPOCH.checked_add(Duration::from_secs(seconds))
+    // In whole seconds, as cameras write it.
+    system_time(file_time(steps(time) / STEPS_PER_SECOND * STEPS_PER_SECOND))
 }
 
 #[cfg(test)]

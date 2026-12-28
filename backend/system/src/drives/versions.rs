@@ -9,7 +9,7 @@ use std::{
         io::AsRawHandle,
     },
     path::{Component, Path, PathBuf, Prefix},
-    time::{Duration, SystemTime, UNIX_EPOCH},
+    time::SystemTime,
 };
 
 use windows::{
@@ -21,15 +21,12 @@ use windows::{
     },
 };
 
-use crate::folders::FolderError;
+use crate::{dates::system_time, folders::FolderError};
 
 /// Asks a share which older states of its drive exist.
 const FSCTL_SRV_ENUMERATE_SNAPSHOTS: u32 = 0x14_4064;
 /// Room for a few thousand of them.
 const ANSWER: usize = 256 << 10;
-
-/// In seconds.
-const FROM_1601_TO_1970: u64 = 11_644_473_600;
 
 /// An older copy of one item.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -153,8 +150,7 @@ fn moment(day: &str, time: &str, in_day: char, in_time: char) -> Option<SystemTi
     let mut time = FILETIME::default();
     // SAFETY: both outlive the call. Windows refuses dates that do not exist.
     unsafe { SystemTimeToFileTime(&parts, &mut time) }.ok()?;
-    let ticks = u64::from(time.dwHighDateTime) << 32 | u64::from(time.dwLowDateTime);
-    UNIX_EPOCH.checked_add(Duration::from_secs((ticks / 10_000_000).checked_sub(FROM_1601_TO_1970)?))
+    system_time(time)
 }
 
 fn kept_by_history(path: &Path) -> Vec<Version> {

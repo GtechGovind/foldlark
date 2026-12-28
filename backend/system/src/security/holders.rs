@@ -24,7 +24,7 @@ use windows::{
     core::{BOOL, HSTRING, PCWSTR, PWSTR},
 };
 
-use crate::operations::OperationError;
+use crate::{dates::steps, operations::OperationError};
 
 /// Asking about more files at once takes Windows seconds.
 const MOST_FILES: usize = 200;
@@ -108,16 +108,12 @@ impl Holder {
         let [exited, kernel, user] = &mut other;
         // SAFETY: the handle is open, and all four times live until the call returns.
         unsafe { GetProcessTimes(raw(&process), &mut started, exited, kernel, user) }?;
-        if number(started) == self.started { Ok(process) } else { Err(OperationError::NotFound) }
+        if steps(started) == self.started { Ok(process) } else { Err(OperationError::NotFound) }
     }
 }
 
 fn raw(handle: &OwnedHandle) -> HANDLE {
     HANDLE(std::os::windows::io::AsRawHandle::as_raw_handle(handle))
-}
-
-fn number(time: FILETIME) -> u64 {
-    u64::from(time.dwHighDateTime) << 32 | u64::from(time.dwLowDateTime)
 }
 
 fn holder(found: &RM_PROCESS_INFO) -> Holder {
@@ -128,7 +124,7 @@ fn holder(found: &RM_PROCESS_INFO) -> Holder {
     let is_us = id == std::process::id();
     Holder {
         id,
-        started: number(started),
+        started: steps(started),
         name: String::from_utf16_lossy(&found.strAppName[..length]),
         can_close: has_window && !is_us,
         // The other kinds are Explorer, services and what Windows cannot run without.

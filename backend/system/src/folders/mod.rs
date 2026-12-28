@@ -42,7 +42,7 @@ pub use link::link_target;
 pub(crate) use link::shortcut_target;
 pub use list::{list_folder, list_one_of_many, read_item};
 pub use notice::{Notice, Woken};
-pub use path::{expand, hide, long_path};
+pub use path::{expand, hide, long_names, long_path};
 pub(crate) use places::known_folder;
 pub use places::{admin_folder, places_of_windows};
 pub use seen::Listed;
