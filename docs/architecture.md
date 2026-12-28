@@ -303,7 +303,9 @@ program of the signed-in user. It is not a Windows service and has no extra righ
 
 - **One copy.** The first copy owns a named pipe that only the same user can open. A later start sends what it was
   asked to do (open a folder, select a file, or only be ready) through the pipe and ends. The running copy opens the
-  window.
+  window. It answers from a thread of its own, also before its first window is there. When it does not answer at all,
+  the later start says so and closes, because two copies would write to the same files. Each copy also holds a file
+  open in `running`, and whoever is not alone there cleans up nothing.
 - **Going to rest.** Five seconds after the last window closes, the app releases the graphics resources and the frame
   clock of GPUI stops. It stops watching the settings file and gives its memory back to Windows three times: after
   1 second, 1 minute and 5 minutes. After that no timer runs.

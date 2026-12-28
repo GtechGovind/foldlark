@@ -48,12 +48,20 @@ impl Operations {
 
     /// Finds out for each cut off step whether it was done, once after a start.
     ///
-    /// Steps that run look the same as cut off ones, so every job calls this before its first step.
+    /// Steps that run look the same as cut off ones, so every job calls this before its first step. When another
+    /// copy of the app is there, they may be its own, and the next start looks at them.
     pub fn settle(&self) -> Result<(), &'static str> {
         let _one_at_a_time = self.settling.lock().unwrap_or_else(PoisonError::into_inner);
         if self.settled().done {
             return Ok(());
         }
+        let settled = self.shared.when_alone(|| self.settle_all()).transpose()?;
+        *self.settled() = settled.unwrap_or(Settled { done: true, ..Settled::default() });
+        self.marks_moved();
+        Ok(())
+    }
+
+    fn settle_all(&self) -> Result<Settled, &'static str> {
         let cut_off = self.store(journal::cut_off)?;
         // Replacing a file is several steps, and the last one is a rename. Together they are one item.
         let renames = cut_off.iter().filter(|cut| matches!(cut.step, Step::Rename { .. }));
@@ -114,9 +122,7 @@ impl Operations {
         let cut_off = tasks.map(|(items, moving)| Task::Again { items, moving }).collect();
         // An older entry is more than anyone takes back. When this fails, the next start tries again.
         let _ = self.store(|store| journal::shorten(store, KEPT));
-        *self.settled() = Settled { done: true, unfinished, cut_off };
-        self.marks_moved();
-        Ok(())
+        Ok(Settled { done: true, unfinished, cut_off })
     }
 
     fn settle_done(&self, cut: &CutOffStep) -> Result<(), &'static str> {

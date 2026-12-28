@@ -1,6 +1,10 @@
-use std::sync::{
-    Mutex,
-    atomic::{AtomicU64, Ordering::SeqCst},
+use std::{
+    path::{Path, PathBuf},
+    process::Command,
+    sync::{
+        Mutex,
+        atomic::{AtomicU64, Ordering::SeqCst},
+    },
 };
 
 use backend_core::settings::{Server, ServerKind};
@@ -109,4 +113,23 @@ pub fn copy(from: End, to: End) -> Step {
 /// Bytes that show it when a piece is at the wrong place.
 pub fn bytes(size: usize) -> Vec<u8> {
     (0..size).map(|at| (at as u32).wrapping_mul(2_654_435_761).to_le_bytes()[3]).collect()
+}
+
+/// A folder called `name` in `folder` that leads to `target` beside it. Only the junction goes away at the end.
+pub struct Junction(PathBuf);
+
+impl Junction {
+    pub fn new(folder: &Path, name: &str, target: &str) -> Self {
+        let link = folder.join(name);
+        let made = Command::new("cmd").args(["/C", "mklink", "/J"]).arg(&link).arg(folder.join(target)).output();
+        assert!(made.unwrap().status.success());
+        Self(link)
+    }
+}
+
+impl Drop for Junction {
+    fn drop(&mut self) {
+        // The test may have removed it.
+        let _ = std::fs::remove_dir(&self.0);
+    }
 }

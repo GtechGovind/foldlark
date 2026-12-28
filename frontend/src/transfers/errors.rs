@@ -2,7 +2,7 @@
 
 use crate::ui::{servers::server_problem, text::t};
 
-pub(super) const ERRORS: [&str; 84] = [
+pub(super) const ERRORS: [&str; 85] = [
     "transfers.error.access_denied",
     "transfers.error.already_exists",
     "transfers.error.archive_cannot_lock",
@@ -50,6 +50,7 @@ pub(super) const ERRORS: [&str; 84] = [
     "transfers.error.kept_both",
     "transfers.error.many_pictures",
     "transfers.error.leaves_folder",
+    "transfers.error.link_stays",
     "transfers.error.missing",
     "transfers.error.name_taken",
     "transfers.error.name_too_long",

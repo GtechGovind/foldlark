@@ -71,7 +71,8 @@ With the zip, type the first command once in the unpacked folder, and the second
 2. It removes the start with Windows and the command in terminals, and ends the copies that run from the program
    folder, also one without a window, and plugins.
 3. It removes the programs.
-4. It asks whether settings, undo history and the list of names go too. Without an answer, as in a silent uninstall,
+4. It asks whether settings, undo history, the list of names, tags, notes, collections, workspaces, scripts and
+   add-ons go too. Without an answer, as in a silent uninstall,
    they stay.
 
 The zip needs no installation. It keeps settings in the same place, `%LOCALAPPDATA%\Foldlark`, and not beside the

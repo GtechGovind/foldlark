@@ -23,7 +23,7 @@ impl Test {
         fs::create_dir_all(root.join("two")).unwrap();
         let shared = Shared::new(&root.join("data"));
         let search = Search::new(&shared, Git::new(&shared.data));
-        Self { photos: Photos::new(&shared, &Files::new(&search, &Archives::new(&shared.data))), root }
+        Self { photos: Photos::new(&shared, &Files::new(&search, &Archives::new(&shared))), root }
     }
 
     fn file(&self, name: &str) {

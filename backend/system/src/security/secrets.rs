@@ -7,7 +7,7 @@ use windows::{
         Foundation::{ERROR_NOT_FOUND, FILETIME},
         Security::Credentials::{
             CRED_MAX_CREDENTIAL_BLOB_SIZE, CRED_PERSIST_LOCAL_MACHINE, CRED_PERSIST_SESSION, CRED_TYPE_GENERIC,
-            CREDENTIALW, CredDeleteW, CredFree, CredReadW, CredWriteW,
+            CREDENTIALW, CredDeleteW, CredEnumerateW, CredFree, CredReadW, CredWriteW,
         },
     },
     core::{HSTRING, PWSTR, Result},
@@ -62,6 +62,24 @@ pub fn forget(name: &str) -> Result<()> {
         Err(error) if error.code() == ERROR_NOT_FOUND.to_hresult() => Ok(()),
         other => other,
     }
+}
+
+/// Removes every entry whose name starts with `start`.
+pub fn forget_all(start: &str) -> Result<()> {
+    let (mut count, mut entries) = (0, std::ptr::null_mut());
+    // SAFETY: the filter lives through the call. On success Windows gives `count` entries with a name each, which are
+    // freed after the names were read.
+    let names: Vec<String> = unsafe {
+        match CredEnumerateW(&HSTRING::from(format!("{start}*")), None, &mut count, &mut entries) {
+            Err(error) if error.code() == ERROR_NOT_FOUND.to_hresult() => return Ok(()),
+            other => other?,
+        }
+        let all = slice::from_raw_parts(entries, count as usize);
+        let names = all.iter().filter_map(|entry| (**entry).TargetName.to_string().ok()).collect();
+        CredFree(entries.cast());
+        names
+    };
+    names.iter().filter(|name| name.starts_with(start)).try_for_each(|name| forget(name))
 }
 
 /// So that the secret does not stay behind in memory that is used again.

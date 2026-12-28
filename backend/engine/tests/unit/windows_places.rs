@@ -17,7 +17,8 @@ fn the_names_of_windows_lead_to_our_pages() {
 
 #[test]
 fn the_control_panel_is_listed_and_stops_when_told() {
-    let places = Places::new(&Shared::new(&std::env::temp_dir()), &Archives::new(&std::env::temp_dir()));
+    let shared = Shared::new(&std::env::temp_dir());
+    let places = Places::new(&shared, &Archives::new(&shared));
     let running = places.list(&Tool::ControlPanel).unwrap();
     let mut items = Vec::new();
     loop {

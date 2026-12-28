@@ -60,6 +60,7 @@ use backend_core::{
     items::{ItemKind, ItemPath},
     logs::{Job, events},
 };
+use between::would_lose_links;
 use perform::{Runner, Step};
 use recycle_bin::remove_note;
 
@@ -141,6 +142,7 @@ pub fn run_with(
         Work::Move(list) if (care.verify || care.exact) && list.iter().all(is_between_drives) => {
             fast::copy(list, care, true, signals, report)
         }
+        Work::Move(list) if would_lose_links(list, signals.stopped) => fast::copy(list, care, true, signals, report),
         Work::Move(list) => run_all(list, Step::Move, care, signals, report).map(whole),
         Work::Recycle(list) => run_all(list, |item| Step::Recycle { item }, care, signals, report).map(whole),
         Work::Delete(list) => run_all(list, |item| Step::Delete { item }, care, signals, report).map(whole),

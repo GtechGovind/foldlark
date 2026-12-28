@@ -9,7 +9,7 @@ use std::{
 
 use backend_core::store::{Store, StoreError};
 
-use crate::organise::Memory;
+use crate::{organise::Memory, present::Present};
 
 #[derive(Clone)]
 pub struct Shared {
@@ -18,6 +18,7 @@ pub struct Shared {
     pub organised: Arc<Mutex<Memory>>,
     /// Where icons are kept that folders of the user point to, so they must stay.
     pub icons: Arc<Path>,
+    present: Arc<Present>,
     store: Arc<Mutex<Opened>>,
     /// The database with tags, notes and collections, and its folder. A private window has the one of the user here,
     /// because these are kept on purpose. Everything else it would remember ends with it.
@@ -37,6 +38,7 @@ impl Shared {
             data: data.clone(),
             organised: Arc::default(),
             icons: data.join("folder-icons").into(),
+            present: Arc::default(),
             store: store.clone(),
             marks: (store, data),
         }
@@ -51,9 +53,15 @@ impl Shared {
             data: own.into(),
             organised: Arc::default(),
             icons: data.join("folder-icons").into(),
+            present: Arc::default(),
             store,
             marks: (Arc::default(), data.into()),
         })
+    }
+
+    /// Does `work`, unless another copy of the app uses the same data. Then what looks left over may be in use.
+    pub fn when_alone<T>(&self, work: impl FnOnce() -> T) -> Option<T> {
+        self.present.when_alone(&self.data, work)
     }
 
     /// Runs `work` with the database, opening it the first time. Only from a worker thread.
@@ -71,8 +79,15 @@ impl Shared {
         Arc::ptr_eq(&self.store, &self.marks.0)
     }
 
+    /// What the passwords of a private window begin with. `None` for the usual copy.
+    pub fn private_name(&self) -> Option<String> {
+        let name = self.data.file_name().filter(|_| !self.follows_marks());
+        name.map(|name| name.to_string_lossy().into_owned())
+    }
+
     /// Closes the database, after any work that still uses it. It opens again when it is needed.
     pub fn close(&self) {
+        self.present.leave();
         lock(&self.store).store = None;
         lock(&self.marks.0).store = None;
     }

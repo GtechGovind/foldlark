@@ -5,6 +5,7 @@
   "window.cloud.keeping": "These stay on this PC now.",
   "window.cloud.some_failed": "The cloud service did not accept some of these.",
   "window.crashed": "Foldlark closed because of a mistake in it. The report is in Settings, on the page Windows.",
+  "window.no_answer": "Foldlark is already running, but does not answer. Try again in a moment, or end it in Task Manager.",
   "window.frame_times": "{last} ms, slowest {slowest} ms",
   "window.add_on.slow": "The add-on {} was too slow three times and is off now",
   "window.add_on.crashed": "The add-on {} failed three times and is off now",

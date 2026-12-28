@@ -1,6 +1,7 @@
 //! Files that were taken out of an archive for a while: to open, preview, copy or drag them.
 //!
-//! They lie in the app's own folder, and are removed a day later.
+//! They lie in the app's own folder, and are removed a day later. Those from an archive with a password go as soon as
+//! the last window closes.
 
 use std::{
     collections::HashMap,
@@ -18,8 +19,11 @@ use plugin_api::{
     archives::{Part, Question},
 };
 
-use super::{Archives, Place, Version, contents::split, lock};
+use super::{Archives, Parts, Place, Version, contents::split, lock};
 
+const OPEN: &str = "files";
+/// From an archive with a password.
+const LOCKED: &str = "locked";
 /// Another app may still use such a file, but hardly on the next day.
 const KEEP: Duration = Duration::from_secs(24 * 60 * 60);
 
@@ -27,8 +31,8 @@ const KEEP: Duration = Duration::from_secs(24 * 60 * 60);
 #[derive(Default)]
 pub struct Fetched {
     files: HashMap<Wanted, PathBuf>,
-    /// Old files were looked for since the app started.
-    is_clean: bool,
+    /// Our folders with files from archives with a password.
+    locked: Vec<PathBuf>,
 }
 
 /// An entry of an archive.
@@ -67,13 +71,16 @@ impl Archives {
             missing.entry(split(name).0).or_default().push(name.clone());
         }
         for (folder, names) in missing {
-            let to = self.new_folder()?;
+            let password = self.password(&place.file);
+            // An archive inside a locked one lies there too.
+            let is_locked = password.is_some() || place.file.starts_with(self.0.data.join(LOCKED));
+            let to = self.new_folder(is_locked)?;
             let question = Question::Unpack {
                 archive: place.file.clone(),
                 only: Some(names.clone()),
                 inside: folder.into(),
                 to: to.clone(),
-                password: self.password(&place.file),
+                password,
                 allow_large: how.allow_large,
             };
             let mut left_out = None;
@@ -113,15 +120,36 @@ impl Archives {
             .map(|mut files| files.swap_remove(0))
     }
 
-    fn new_folder(&self) -> Result<PathBuf, &'static str> {
+    /// Removes what earlier copies of the app took out, once after the start.
+    pub fn clean_up(&self) {
+        let Parts { data, shared, is_clean, .. } = &*self.0;
+        is_clean.call_once(|| {
+            shared.when_alone(|| {
+                remove_old(&data.join(LOCKED), Duration::ZERO);
+                remove_old(&data.join(OPEN), KEEP);
+            });
+        });
+    }
+
+    /// Removes what was taken out of archives with a password. One that another app has open stays until the next
+    /// start.
+    pub fn lock_up(&self) {
+        let folders = std::mem::take(&mut lock(&self.0.fetched).locked);
+        let is_left = |folder: &PathBuf| fs::remove_dir_all(folder).is_err() && folder.exists();
+        let left = folders.into_iter().filter(is_left).collect::<Vec<_>>();
+        lock(&self.0.fetched).locked.extend(left);
+    }
+
+    fn new_folder(&self, is_locked: bool) -> Result<PathBuf, &'static str> {
         static NEXT: AtomicU32 = AtomicU32::new(0);
-        let all = self.0.data.join("files");
-        if !std::mem::replace(&mut lock(&self.0.fetched).is_clean, true) {
-            remove_old(&all);
-        }
+        self.clean_up();
+        let all = self.0.data.join(if is_locked { LOCKED } else { OPEN });
         let started = SystemTime::now().duration_since(SystemTime::UNIX_EPOCH).unwrap_or_default().as_millis();
         let name = format!("{started:x}-{}-{}", process::id(), NEXT.fetch_add(1, Ordering::Relaxed));
         let folder = all.join(name);
+        if is_locked {
+            lock(&self.0.fetched).locked.push(folder.clone());
+        }
         fs::create_dir_all(&folder).map_err(|error| OperationError::from(error).code())?;
         Ok(folder)
     }
@@ -136,10 +164,10 @@ fn protect(file: &Path) {
     }
 }
 
-fn remove_old(all: &Path) {
+fn remove_old(all: &Path, keep: Duration) {
     for folder in fs::read_dir(all).into_iter().flatten().flatten() {
         let age = folder.metadata().and_then(|data| data.modified()).ok().and_then(|made| made.elapsed().ok());
-        if age.is_some_and(|age| age > KEEP) {
+        if keep.is_zero() || age.is_some_and(|age| age > keep) {
             // One that is still in use stays until the next time.
             let _ = fs::remove_dir_all(folder.path());
         }

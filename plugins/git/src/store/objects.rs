@@ -2,6 +2,7 @@
 
 use std::{
     cell::OnceCell,
+    collections::HashSet,
     fs,
     path::{Path, PathBuf},
 };
@@ -19,6 +20,8 @@ use super::{
 pub const LARGEST: usize = 64 << 20;
 /// Git itself never makes a longer chain.
 const LONGEST_CHAIN: usize = 4096;
+/// The changes of one chain together.
+const MOST_CHANGES: usize = 256 << 20;
 
 /// The name of a commit, a folder or the contents of a file.
 #[derive(Clone, PartialEq, Eq, Hash)]
@@ -93,7 +96,12 @@ impl Objects {
         let mut wanted = id.clone();
         // Changes to make to the object they start from, the last one first.
         let mut changes: Vec<Vec<u8>> = Vec::new();
+        let mut followed = HashSet::new();
         let (kind, mut bytes) = 'search: loop {
+            // Two that start from each other never end.
+            if !followed.insert(wanted.clone()) {
+                return Err(DAMAGED);
+            }
             if let Some(whole) = self.loose(&wanted)? {
                 break whole;
             }
@@ -102,7 +110,7 @@ impl Objects {
             let found = packs.iter().find_map(|pack| pack.position(wanted.bytes()).map(|at| (pack, at)));
             let (pack, mut at) = found.ok_or("missing_object")?;
             loop {
-                if changes.len() > LONGEST_CHAIN {
+                if changes.len() > LONGEST_CHAIN || changes.iter().map(Vec::len).sum::<usize>() > MOST_CHANGES {
                     return Err(DAMAGED);
                 }
                 match pack.read(at)? {
@@ -163,3 +171,7 @@ pub fn tree_entries(tree: &[u8], hash: Kind) -> impl Iterator<Item = TreeEntry<'
         Some(entry)
     })
 }
+
+#[cfg(test)]
+#[path = "../../tests/unit/store/objects.rs"]
+mod tests;

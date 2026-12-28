@@ -41,6 +41,9 @@ impl Copy<'_, '_> {
     pub fn run(&self, items: &[Item]) -> Result<(), Problem> {
         let Some(top) = items.first() else { return Err(FAILED) };
         self.check_places()?;
+        if self.moving && top.entry.is_link && top.entry.kind == ItemKind::Folder {
+            return Err("link_left_out");
+        }
         if top.entry.kind == ItemKind::File {
             self.file(top, true)?;
             return if self.moving { self.from.remove(ItemKind::File, self.job.stop) } else { Ok(()) };
