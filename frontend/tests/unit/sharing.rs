@@ -122,6 +122,8 @@ fn a_request_opens_the_panel_and_nothing_is_taken_without_a_yes(cx: &mut TestApp
     // The keyboard stays where it was, so that a key pressed now answers nothing.
     test.press("enter");
     assert_eq!(test.states(), [State::Asking]);
+    // This line comes later and makes the panel higher.
+    test.until("the state of Windows", |view| view.windows_receiving.is_some());
     test.click("sharing-decline");
     assert!(!test.shows("sharing-work") && test.shows("sharing-panel"));
 

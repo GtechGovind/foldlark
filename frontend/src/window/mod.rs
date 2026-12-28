@@ -345,7 +345,8 @@ impl Render for MainWindow {
             window.on_next_frame(|_, cx| {
                 start.step(".first_frame", None);
                 start.done(None);
-                app::after_first_frame(cx);
+                // Later, because it has things to say, and this window cannot be told anything while it is drawn.
+                cx.defer(app::after_first_frame);
             });
         }
         self.drop_old_cover();

@@ -27,13 +27,28 @@ The first version.
   folder can be dragged, and a new folder named `a\b\c` makes all three.
 - **A list of connections.** Settings shows every connection the app or a plugin makes. It stays on your PC and can be
   cleared.
-- **Touchpad.** The list follows two fingers exactly, and pinching makes icons and pictures larger or smaller.
+- **Touchpad and touch screen.** The list follows two fingers exactly, and pinching makes icons and pictures larger
+  or smaller. With fingers on the screen, rows and buttons grow, and a bar holds what is done most.
 - **List and icons,** sorted by name, date, type or size, in groups by the date of the last change, with a filter
   that takes words, wildcards and regular expressions.
 - **Search by name on every drive while you type,** with Ctrl+K. The same box finds apps, pages of Windows Settings
   and every command of the app. The list of names is made and kept on your PC, and can be turned off.
+- **Search inside files,** also in PDF and Office documents, and filters for kind, size, date, tag and details such
+  as artist or camera. A search can be saved, and its results open like a folder.
+- **Tags, collections and notes** for files and folders. They follow an item that is moved or renamed and are not
+  written into your files.
+- **Find duplicates, compare and sync.** Files with the same content in a folder, two folders or two files side by
+  side, and a sync of two folders that shows its plan first.
+- **Share with devices nearby,** with nothing to install there: Android phones through Quick Share, any phone
+  through a QR code and its browser, and Windows PCs through the sharing of Windows. Receiving asks first.
 - **Copy, move, rename and delete with undo.** Undo still works after a restart, and each entry of the history can
   be taken back on its own. Nothing is replaced without asking, and a replaced file goes to the Recycle Bin.
+- **Jobs side by side,** with pause, and a copy that goes on after the app was closed or the drive was away. A copy
+  can be checked against its original.
+- **When Windows says no,** the job can be done as administrator, after a question. The app itself never runs as
+  administrator.
+- **Links:** shortcuts, symbolic links, junctions and hard links, also by dragging with Alt.
+- **Copy to and Move to** a folder that you find by typing a few letters.
 - **Rename many files at once** with steps for text, numbers, dates, photo details and capitals. The new names show while
   you type, and one undo brings the old ones back.
 - **Select by name, type or date**, and a **shelf** that collects files from many folders.
@@ -53,14 +68,14 @@ The first version.
 - **Add-ons** from a zip file add rows to the right-click menu, columns and previews. Each runs shut in, without the
   network and without your other files, and is switched off when it keeps failing.
 - **Your own PowerShell scripts** in the right-click menu.
-- **Preview with Space** for pictures and for text of any size, and a details panel beside the files.
+- **Preview with Space** for pictures, text of any size, Markdown, tables, JSON, PDF, fonts, icons, 3D models,
+  sound and video, and a details panel beside the files. Risky kinds are opened by a program without rights.
 - **Archives open like folders:** zip, 7z, rar, tar, zst, xz, cab and iso. Extract, make and test them, with
   passwords for zip files, and change zip, 7z and tar files in place.
 - **Menus, icons and previews of your other programs,** such as Office. They run in a program of their own, so one
   that crashes or hangs is left out and the app goes on. The right-click menus are short, with the rest in "More" and
   "Other apps", and can be changed to your taste.
-- **The command `lark`** opens folders, shows files and runs actions from a terminal. Keys of your choice show or
-  hide the app.
+- **Keys that work from every app** show or hide Foldlark, if you choose some.
 - **Properties** of one or many files, with title, artist, stars and other details to change and undo.
 - **Health of drives** in their properties, in plain words, where the drive reports it.
 - **Burn to disc** in Send to, with the disc burner of Windows, when a disc is in the drive.
@@ -107,7 +122,9 @@ The first version.
 - The files are not signed yet, so Windows may warn before the first start. Compare the checksum first, as
   [SECURITY.md](SECURITY.md) shows.
 - Only for PCs with an Intel or AMD processor.
-- The desktop, the taskbar, phones and the Control Panel stay with File Explorer.
-- Shortcuts to files cannot be made yet.
-- The preview shows pictures, text, archives, and what your other programs can preview.
+- The desktop, the taskbar and the Control Panel stay with File Explorer. Phones and cameras do not open like a
+  folder yet.
+- Sharing, touch, work as administrator, and drives and discs are new and were tried on few devices. The
+  [user guide](docs/user-guide.md#new-and-little-tried) says where to report what you find.
+- Known mistakes are listed under [Known limits](docs/user-guide.md#known-limits).
 - [docs/user-guide.md](docs/user-guide.md) describes everything in this version and its known limits.
