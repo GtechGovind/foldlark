@@ -29,6 +29,9 @@ pub fn add_rows(menu: &mut Menu, items: &[ItemPath], now: &Situation, own: &[Own
     }
     if let Some(group) = group_with(menu, "menus.open_terminal") {
         menu.groups[group].push(Row::sub("code", "menus.own", own_menu(now, own)));
+        if items.is_empty() {
+            menu.groups[group].push(Row::action(ActionId::FolderRules, "filter", "menus.folder_rules", now));
+        }
         // The list of a single file is of no use.
         if items.len() != 1 {
             menu.groups[group].push(Row::sub("list", "menus.list", list_menu(now)));

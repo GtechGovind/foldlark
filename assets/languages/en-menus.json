@@ -60,6 +60,7 @@
   "menus.split.1_gb": "1 GB",
   "menus.split.4_gb": "4 GB",
   "menus.join": "Join the parts",
+  "menus.folder_rules": "Rules for this folder",
   "menus.own": "Your commands",
   "menus.own.edit": "Edit commands",
   "menus.list": "List of files",

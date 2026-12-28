@@ -5,6 +5,7 @@ mod command_line;
 mod commands;
 mod keys;
 mod look;
+mod rules;
 mod start;
 
 use std::{path::PathBuf, time::Duration};

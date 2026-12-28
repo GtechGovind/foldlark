@@ -13,7 +13,7 @@ use crate::{
     app::{Backend, FileWork},
     files::words::type_of,
     menus,
-    tools::{OwnCommands, Pictures, Tool},
+    tools::{OwnCommands, Pictures, RulesPage, Tool},
     ui::text::t,
 };
 
@@ -43,6 +43,12 @@ impl MainWindow {
                 if let Some(first) = self.only_one(window, cx) {
                     self.work(FileWork::Join(first), window, cx);
                 }
+            }
+            ActionId::FolderRules => {
+                let Some((_, Place::Folder(folder))) = self.current() else { return true };
+                let run = self.run.clone();
+                let page = cx.new(|cx| RulesPage::new(folder, run, window, cx));
+                self.show_tool(Tool::Rules(page), window, cx);
             }
             ActionId::EditCommands => {
                 let run = self.run.clone();

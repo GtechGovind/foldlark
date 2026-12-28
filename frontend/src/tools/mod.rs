@@ -22,7 +22,11 @@ mod rename_step;
 #[path = "../../tests/unit/tools/rename.rs"]
 mod rename_tests;
 mod rename_text;
-
+mod rules;
+mod rules_draw;
+#[cfg(test)]
+#[path = "../../tests/unit/tools/rules.rs"]
+mod rules_tests;
 #[cfg(test)]
 #[path = "../../tests/unit/tools/split.rs"]
 mod split_tests;
@@ -38,6 +42,7 @@ pub use checksums::Checksums;
 pub use own_commands::OwnCommands;
 pub use pictures::Pictures;
 pub use rename::BatchRename;
+pub use rules::RulesPage;
 
 use crate::ui::{controls::quiet, text::t, theme::colors};
 
@@ -48,6 +53,7 @@ pub enum Tool {
     Checksums(Entity<Checksums>),
     Pictures(Entity<Pictures>),
     OwnCommands(Entity<OwnCommands>),
+    Rules(Entity<RulesPage>),
 }
 
 impl Tool {
@@ -58,6 +64,7 @@ impl Tool {
             Self::Checksums(page) => page.update(cx, |page, cx| page.focus(window, cx)),
             Self::Pictures(page) => page.update(cx, |page, cx| page.focus(window, cx)),
             Self::OwnCommands(page) => page.update(cx, |page, cx| page.focus(window, cx)),
+            Self::Rules(page) => page.update(cx, |page, cx| page.focus(window, cx)),
         }
     }
 
@@ -67,6 +74,7 @@ impl Tool {
             Self::Checksums(page) => page.clone().into_any_element(),
             Self::Pictures(page) => page.clone().into_any_element(),
             Self::OwnCommands(page) => page.clone().into_any_element(),
+            Self::Rules(page) => page.clone().into_any_element(),
         }
     }
 }

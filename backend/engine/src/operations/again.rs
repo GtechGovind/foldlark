@@ -18,7 +18,7 @@ pub fn retry(task: &Task, failures: &[Failure]) -> Option<Task> {
     };
     match task {
         Task::Copy { .. } => pairs(false),
-        Task::Move { .. } => pairs(true),
+        Task::Move { .. } | Task::Sort(_) => pairs(true),
         Task::Again { moving, .. } => pairs(*moving),
         Task::RenameMany(_) => {
             let new_name = |(path, to): (_, ItemPath)| Some((path, to.file_name()?.to_str()?.to_owned()));

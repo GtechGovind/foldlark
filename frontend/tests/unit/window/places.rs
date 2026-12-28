@@ -374,9 +374,9 @@ fn one_key_copies_and_another_moves_to_the_other_pane(cx: &mut TestAppContext) {
     };
     until(cx, shown);
     cx.simulate_keystrokes("ctrl-a shift-f5");
-    until(cx, |_| to.join("a.txt").exists());
+    // The copy is there before Windows lets go of it.
+    until(cx, |_| std::fs::rename(to.join("a.txt"), to.join("b.txt")).is_ok());
     assert!(from.join("a.txt").exists());
-    std::fs::rename(to.join("a.txt"), to.join("b.txt")).unwrap();
     cx.simulate_keystrokes("shift-f6");
     until(cx, |_| to.join("a.txt").exists() && !from.join("a.txt").exists());
 }

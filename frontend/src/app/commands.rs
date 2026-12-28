@@ -103,6 +103,8 @@ pub enum FileWork {
         item: ItemPath,
         size: u64,
     },
+    /// Files with their full new paths, as the rules of a folder want it.
+    Sort(Vec<(ItemPath, ItemPath)>),
     /// The whole file again, from its first part.
     Join(ItemPath),
     /// To the Recycle Bin, or for good when `forever`.

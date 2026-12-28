@@ -42,6 +42,7 @@ pub const PANE_SPLIT: &str = "pane.split";
 pub const PLUGIN_CALL: &str = "plugin.call";
 pub const PREVIEW_OPEN: &str = "preview.open";
 pub const RECYCLE_RESTORE: &str = "recycle.restore";
+pub const RULES_RUN: &str = "rules.run";
 pub const SEARCH_RUN: &str = "search.run";
 pub const SELECTION_CHANGE: &str = "selection.change";
 pub const SELECTION_KEEP: &str = "selection.keep";

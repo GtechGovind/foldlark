@@ -136,6 +136,7 @@ actions! {
     SplitInto1Gb      "action.split_1_gb"          Files None, [Selection, Folder];
     SplitInto4Gb      "action.split_4_gb"          Files None, [Selection, Folder];
     JoinParts         "action.join_parts"          Files None, [Selection, Folder];
+    FolderRules       "action.folder_rules"        Window None, [Folder];
     EditCommands      "action.edit_commands"       Window None, [];
     SaveListAsText    "action.save_list_as_text"   Window None, [Folder];
     SaveListAsCsv     "action.save_list_as_csv"    Window None, [Folder];

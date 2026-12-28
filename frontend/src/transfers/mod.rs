@@ -39,7 +39,7 @@ use crate::{
 };
 use conflict::Asked;
 use history::HistoryList;
-pub use keep::{is_working, quit, window_closed};
+pub use keep::{history_changed, is_working, quit, window_closed};
 pub use words::error as problem_text;
 use work::Work;
 
@@ -118,6 +118,7 @@ impl Transfers {
             }
             FileWork::Save { inside, name, content } => Task::Save { inside, name, content },
             FileWork::Split { item, size } => Task::Split { item, size },
+            FileWork::Sort(files) => Task::Sort(files),
             FileWork::Join(first) => Task::Join(first),
             FileWork::Pictures { items, change, replace } => Task::Pictures { items, change, replace },
             FileWork::Delete { items, forever } => {

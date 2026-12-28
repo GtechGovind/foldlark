@@ -23,11 +23,12 @@ mod settle;
 #[cfg(test)]
 #[path = "../../tests/unit/operations/settle.rs"]
 mod settle_tests;
+mod sort;
 mod split;
 mod talk;
 #[cfg(test)]
 #[path = "../../tests/unit/operations/test_place.rs"]
-mod test_place;
+pub(crate) mod test_place;
 #[cfg(test)]
 #[path = "../../tests/unit/operations.rs"]
 mod tests;
@@ -69,6 +70,7 @@ use backend_system::operations::has_recycle_bin;
 
 use crate::{Cancel, Running, Shared};
 pub use again::{delete_for_good, retry};
+pub(crate) use look::is_cloud_only;
 pub use new_names::{NewLine, NewNames, NewNamesEvent, RenameList, ToRename};
 pub use rename_many::NAMES_CLASH;
 use settle::Settled;
@@ -134,6 +136,8 @@ pub enum Task {
     },
     /// Makes the whole file again, beside its first part.
     Join(ItemPath),
+    /// Files with their full new paths, as rules want it. Missing folders are made.
+    Sort(Vec<(ItemPath, ItemPath)>),
     Delete {
         items: Vec<ItemPath>,
         forever: bool,

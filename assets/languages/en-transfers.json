@@ -159,6 +159,7 @@
     "transfers.task.new": "Making {}",
     "transfers.task.pictures": "Changing {}",
     "transfers.task.join": "Joining the parts from {}",
+    "transfers.task.sort": "Sorting {} files",
     "transfers.task.split": "Splitting {}",
     "transfers.task.recycle": "Moving {} to the Recycle Bin",
     "transfers.task.redo": "Doing it again",

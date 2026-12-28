@@ -192,6 +192,11 @@ command, get none: write a script file and start that.
 `film.mp4.001`, and a small file with its checksum. Choose "Join the parts" on the first part to get the whole file
 again. The checksum is compared, and a file that is not the same as before is not kept.
 
+**Rules for a folder.** "Rules for this folder" in the right-click menu of the empty space moves files to other folders.
+Say which files a rule is for, such as `*.pdf`, and where they go. The first rule that fits decides. The list shows what
+would happen before anything moves. "Sort new files as they arrive" works while Foldlark runs, waits until a file is
+complete, and leaves the files that are there already. Undo brings sorted files back.
+
 **List of files.** The right-click menu saves the names, sizes and dates of the selected files, or of all that are
 shown, as text, CSV or JSON in the open folder, or prints them.
 

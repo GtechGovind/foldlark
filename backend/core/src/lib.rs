@@ -6,6 +6,7 @@ pub mod items;
 pub mod logs;
 pub mod navigation;
 pub mod operations;
+pub mod organise;
 pub mod preview;
 pub mod search;
 pub mod settings;

@@ -10,7 +10,9 @@ use serde_json::{Map, Value};
 
 pub use file::{SettingsError, SettingsFile};
 
-use crate::{actions::own::OwnCommand, items::SortBy, operations::rename_rules::RenamePreset};
+use crate::{
+    actions::own::OwnCommand, items::SortBy, operations::rename_rules::RenamePreset, organise::rules::FolderRules,
+};
 
 /// Everything the user can set. A missing field means its default.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
@@ -95,6 +97,8 @@ pub struct Settings {
     pub rename_presets: Vec<RenamePreset>,
     /// Commands the user added to the menu and Ctrl K.
     pub own_commands: Vec<OwnCommand>,
+    /// Where the files of some folders belong.
+    pub folder_rules: Vec<FolderRules>,
 
     /// The text of files in the preview, in pixels.
     pub code_text_size: u16,
@@ -169,6 +173,7 @@ impl Default for Settings {
             same_name: SameName::default(),
             rename_presets: Vec::new(),
             own_commands: Vec::new(),
+            folder_rules: Vec::new(),
             code_text_size: 14,
             search_in: SearchIn::default(),
             search_apps: true,

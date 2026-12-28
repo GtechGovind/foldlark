@@ -23,7 +23,7 @@ fn only_what_fits_the_items_is_there() {
     assert_eq!(labels(&["a.jpg"], 1, &[]).1, ["menus.change_pictures", "menus.split", "menus.own"]);
     assert_eq!(labels(&["a.jpg.001"], 1, &[]).1, ["menus.join", "menus.own"]);
     assert_eq!(labels(&["a.txt", "b.PNG"], 2, &[]).1, ["menus.change_pictures", "menus.own", "menus.list"]);
-    assert_eq!(labels(&[], 0, &[]).1, ["menus.own", "menus.list"]);
+    assert_eq!(labels(&[], 0, &[]).1, ["menus.own", "menus.folder_rules", "menus.list"]);
 }
 
 #[test]

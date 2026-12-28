@@ -61,6 +61,7 @@
   "action.split_1_gb": "Split into parts of 1 GB",
   "action.split_4_gb": "Split into parts of 4 GB",
   "action.join_parts": "Join the parts of a file",
+  "action.folder_rules": "Rules for this folder",
   "action.edit_commands": "Edit your own commands",
   "action.save_list_as_text": "Save the list of files as text",
   "action.save_list_as_csv": "Save the list of files as CSV",

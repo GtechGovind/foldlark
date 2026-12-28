@@ -13,6 +13,7 @@ pub mod media;
 pub mod operations;
 mod own;
 mod path_text;
+pub mod rules;
 mod running;
 pub mod search;
 mod session;
@@ -34,6 +35,7 @@ pub struct Engine {
     pub home: home::Home,
     pub media: media::Media,
     pub operations: operations::Operations,
+    pub rules: rules::Rules,
     pub search: search::Search,
     pub settings: settings::SettingsStore,
     pub shell: shell::Shell,
@@ -43,12 +45,14 @@ impl Engine {
     /// `data` is the app's own folder. Nothing slow happens here: files open when first needed.
     pub fn new(data: &Path) -> Self {
         let shared = Shared::new(data);
+        let operations = operations::Operations::new(&shared);
         Self {
             drives: drives::Drives,
             files: files::Files,
             home: home::Home::new(&shared),
             media: media::Media::new(&shared),
-            operations: operations::Operations::new(&shared),
+            rules: rules::Rules::new(&operations),
+            operations,
             search: search::Search::new(&shared),
             settings: settings::SettingsStore::new(&shared),
             shell: shell::Shell,
