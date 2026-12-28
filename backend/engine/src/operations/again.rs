@@ -1,5 +1,10 @@
 //! Tasks for the items that did not work.
 
+use std::thread;
+
+use backend_core::navigation::is_remote;
+use backend_system::operations::remove_partials;
+
 use super::{AdminTask, Failure, Task, work};
 
 /// `task` once more, for the items that failed. `None` when trying again cannot help.
@@ -16,7 +21,9 @@ pub fn retry(task: &Task, failures: &[Failure]) -> Option<Task> {
     };
     match task {
         Task::Copy { .. } | Task::Burn(_) => pairs(false),
-        Task::Move { .. } => pairs(true),
+        // Its folder is there by now.
+        Task::Move { .. } | Task::Gather { .. } => pairs(true),
+        Task::Link { to, kind, .. } => Some(Task::Link { items: paths()?, to: to.clone(), kind: *kind }),
         Task::Again { moving, .. } => pairs(*moving),
         Task::Delete { forever, .. } => Some(Task::Delete { items: paths()?, forever: *forever, ask: false }),
         Task::Extract { archives, to, layout } => {
@@ -33,6 +40,7 @@ pub fn retry(task: &Task, failures: &[Failure]) -> Option<Task> {
             Some(Task::Edit { items: paths()?, changes: changes.clone(), inside: *inside })
         }
         Task::Restore(_) => Some(Task::Restore(paths()?)),
+        Task::Open(_) => Some(Task::Open(paths()?)),
         Task::Admin(AdminTask::Carry { moving, .. }) => match pairs(*moving)? {
             Task::Again { items, moving } => Some(Task::Admin(AdminTask::Carry { items, moving })),
             _ => None,
@@ -42,6 +50,35 @@ pub fn retry(task: &Task, failures: &[Failure]) -> Option<Task> {
         Task::Admin(AdminTask::TakeOwnership(_)) if !failures.is_empty() => None,
         other => Some(other.clone()),
     }
+}
+
+impl Task {
+    /// How many items the user chose for it.
+    pub fn count(&self) -> usize {
+        match self {
+            Self::Copy { items, .. }
+            | Self::Move { items, .. }
+            | Self::Link { items, .. }
+            | Self::Gather { items, .. }
+            | Self::Delete { items, .. } => items.len(),
+            Self::Again { items, .. } => items.len(),
+            Self::Restore(items) => items.len(),
+            _ => 1,
+        }
+    }
+}
+
+/// The user does not want to go on with `task`, so what is there of half copied files goes away.
+pub fn leave(task: &Task) {
+    let places: Vec<_> = match task {
+        Task::Copy { items, to } => items.iter().filter_map(|item| Some(to.join(item.file_name()?))).collect(),
+        Task::Again { items, .. } => items.iter().map(|(_, to)| to.clone()).collect(),
+        _ => return,
+    };
+    // Without a thread they stay, with a name that says they are not complete.
+    let _ = thread::Builder::new()
+        .name("clean up".into())
+        .spawn(move || places.iter().filter(|place| !is_remote(place)).for_each(|place| remove_partials(place)));
 }
 
 /// Deletes for good what the Recycle Bin could not take. It asks first.

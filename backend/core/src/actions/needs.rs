@@ -14,6 +14,8 @@ pub enum Needs {
     RecycleBin,
     /// Files on the clipboard.
     Clipboard,
+    /// Files, a picture or a text on the clipboard.
+    Content,
     Back,
     Forward,
     Up,
@@ -40,6 +42,8 @@ pub struct Situation {
     pub on_server: bool,
     pub in_recycle_bin: bool,
     pub can_paste: bool,
+    /// Also when a picture or a text was copied.
+    pub can_paste_special: bool,
     pub can_go_back: bool,
     pub can_go_forward: bool,
     pub can_go_up: bool,
@@ -66,6 +70,7 @@ impl Needs {
             Self::OnThisPc => !now.on_server,
             Self::RecycleBin => now.in_recycle_bin,
             Self::Clipboard => now.can_paste,
+            Self::Content => now.can_paste_special,
             Self::Back => now.can_go_back,
             Self::Forward => now.can_go_forward,
             Self::Up => now.can_go_up,
@@ -90,6 +95,7 @@ impl Needs {
             Self::OnThisPc => "on_a_server",
             Self::RecycleBin => "not_in_recycle_bin",
             Self::Clipboard => "nothing_to_paste",
+            Self::Content => "nothing_copied",
             Self::Back => "nothing_behind",
             Self::Forward => "nothing_ahead",
             Self::Up => "at_the_top",

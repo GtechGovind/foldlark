@@ -51,7 +51,7 @@ fn a_moved_file_that_cannot_replace_a_busy_one_gets_a_name_the_user_finds() {
     let running = Running::start("test", move |events, cancel| {
         let (_replies, inbox) = channel();
         let talk = Talk::new(events, cancel, Cancel::default(), inbox);
-        let mut worker = Worker::new(&operations, &talk, operations.turns.join());
+        let mut worker = Worker::new(&operations, &talk, operations.turns.join(), Care::default());
         worker.begin(OperationKind::Move);
         let step = Step::Move { from, to, replace: true };
         let id = worker.plan(std::slice::from_ref(&step)).unwrap()[0];

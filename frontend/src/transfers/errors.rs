@@ -2,7 +2,7 @@
 
 use crate::ui::{servers::server_problem, text::t};
 
-pub(super) const ERRORS: [&str; 63] = [
+pub(super) const ERRORS: [&str; 66] = [
     "transfers.error.access_denied",
     "transfers.error.already_exists",
     "transfers.error.archive_cannot_lock",
@@ -25,9 +25,11 @@ pub(super) const ERRORS: [&str; 63] = [
     "transfers.error.archive_unsafe_name",
     "transfers.error.archive_wrong_password",
     "transfers.error.bad_name",
+    "transfers.error.blocked",
     "transfers.error.cancelled",
     "transfers.error.changed",
     "transfers.error.cloud_unavailable",
+    "transfers.error.cut_off",
     "transfers.error.damaged",
     "transfers.error.deleted_for_good",
     "transfers.error.disk_full",
@@ -65,6 +67,7 @@ pub(super) const ERRORS: [&str; 63] = [
     "transfers.error.several_names",
     "transfers.error.too_many",
     "transfers.error.too_new",
+    "transfers.error.verify_failed",
     "transfers.error.windows_folder",
 ];
 

@@ -1,8 +1,10 @@
 //! One job of the user, and how it ended.
 
-use std::rc::Rc;
+use std::{rc::Rc, time::Instant};
 
-use backend_engine::operations::{Failure, Job, Progress, Question, Summary, Task, as_admin, delete_for_good, retry};
+use backend_engine::operations::{
+    Failure, Holder, Job, Progress, Question, Summary, Task, as_admin, delete_for_good, leave, retry,
+};
 use gpui_component::dialog::DialogId;
 
 use super::conflict::Asked;
@@ -42,14 +44,19 @@ const HOPELESS: [&str; 31] = [
     "windows_folder",
 ];
 
+/// The app was closed or killed in the middle of it.
+pub const CUT_OFF: &str = "cut_off";
+
 /// One job, and afterwards what went wrong with it.
 pub struct Work {
     pub id: usize,
     pub task: Task,
     /// `None` once it has ended.
     pub job: Option<Rc<Job>>,
+    pub started: Instant,
     pub shown: bool,
     pub waiting: bool,
+    pub paused: bool,
     /// Cancelled, but Windows has not stopped yet.
     pub stopping: bool,
     pub progress: Progress,
@@ -64,12 +71,56 @@ pub struct Work {
     /// rights what Windows refused.
     pub again: Option<Rc<Task>>,
     pub for_good: Option<Rc<Task>>,
+    /// The apps that keep the failed files busy, and what looks for them.
+    pub holders: Vec<Holder>,
+    pub finder: Option<gpui::Task<()>>,
+    /// The user wants it done as soon as those apps let go.
+    pub when_free: bool,
     pub as_admin: Option<Rc<Task>>,
     /// Dropping them stops the job.
     pub _readers: [gpui::Task<()>; 2],
 }
 
 impl Work {
+    pub fn new(id: usize, task: Task, job: Option<Rc<Job>>) -> Self {
+        Self {
+            id,
+            task,
+            job,
+            started: Instant::now(),
+            shown: false,
+            waiting: false,
+            paused: false,
+            stopping: false,
+            progress: Progress::default(),
+            question: None,
+            conflict: None,
+            dialog: None,
+            failures: Vec::new(),
+            summary: Summary::default(),
+            again: None,
+            for_good: None,
+            holders: Vec::new(),
+            finder: None,
+            when_free: false,
+            as_admin: None,
+            _readers: [gpui::Task::ready(()), gpui::Task::ready(())],
+        }
+    }
+
+    /// Copying that the last run of the app did not finish. It can go on, or be given up.
+    pub fn cut_off(id: usize, task: Task) -> Self {
+        let mut work = Self::new(id, task, None);
+        work.summary.problem = Some(CUT_OFF);
+        work.find_ways_out();
+        work
+    }
+
+    /// The user wants nothing more of it, so half copied files go too.
+    pub fn give_up(&self) {
+        self.again.iter().for_each(|task| leave(task));
+    }
+
     /// Whether the user has to know how it ended. Work that simply worked needs no message.
     pub fn has_news(&self) -> bool {
         let end = &self.summary;

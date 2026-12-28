@@ -35,7 +35,8 @@ pub fn next_undo(entries: &[HistoryEntry]) -> Option<OperationId> {
 /// What Redo does again next: the last one undone, unless something newer was done since.
 pub fn next_redo(entries: &[HistoryEntry]) -> Option<OperationId> {
     let newest_done = entries.iter().position(|entry| entry.can_undo).map_or(entries.len(), |at| at + 1);
-    entries[..newest_done].iter().rev().find(|entry| entry.can_redo).map(|entry| entry.id)
+    let undone = entries[..newest_done].iter().filter(|entry| entry.can_redo);
+    undone.max_by_key(|entry| entry.undone).map(|entry| entry.id)
 }
 
 /// Steps of one kind, sorted by what must happen first.

@@ -6,6 +6,7 @@ use backend_core::{actions::ActionId, items::ItemPath, navigation::Place, operat
 use backend_engine::{
     archives::How,
     operations::{Fetched, Layout},
+    shell::Content,
 };
 use gpui::{App, Pixels, Point, Window};
 
@@ -92,6 +93,7 @@ pub enum FileWork {
         items: Vec<ItemPath>,
         to: ItemPath,
     },
+    /// A shortcut to each item.
     Link {
         items: Vec<ItemPath>,
         to: ItemPath,
@@ -106,6 +108,13 @@ pub enum FileWork {
     NewFile {
         inside: ItemPath,
     },
+    /// A file with what another app put on the clipboard.
+    Save {
+        inside: ItemPath,
+        content: Content,
+    },
+    /// Puts items of one folder into a new folder there.
+    Gather(Vec<ItemPath>),
     /// To the Recycle Bin, or for good when `forever`.
     Delete {
         items: Vec<ItemPath>,

@@ -21,6 +21,7 @@
   "files.drop.items": "{} items",
   "files.drop.link": "Make a shortcut in {}",
   "files.drop.move": "Move to {}",
+  "files.drop.no_link": "Links work only on drives, not in archives or on servers",
   "files.drop.not_here": "Files cannot be dropped here",
   "files.drop.read_only": "This archive cannot be changed",
   "files.empty.archive": "Nothing is in here",

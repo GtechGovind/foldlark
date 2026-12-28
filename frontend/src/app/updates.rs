@@ -8,8 +8,11 @@ use backend_engine::{
 };
 use gpui::{App, Global, Task};
 
-use super::Backend;
-use crate::{sharing, transfers, window};
+use super::{
+    Backend,
+    quit::{is_working, stop_and_quit},
+};
+use crate::window;
 
 /// How far it is. The settings show it.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
@@ -141,7 +144,7 @@ pub fn stop(cx: &mut App) {
 
 /// Starts the setup and ends the app. It never stops work with files: then it only says so.
 pub fn install(update: Update, cx: &mut App) {
-    if transfers::is_working(cx) || sharing::is_working(cx) {
+    if is_working(cx) {
         return window::tell("updates.files_first", cx);
     }
     let engine = Backend::engine(cx);
@@ -161,8 +164,8 @@ fn follow(news: Running<UpdateNews>, update: Update, cx: &mut App) {
                 UpdateNews::Fetched(done) => set(UpdateStep::Fetching(update.clone(), done), cx),
                 UpdateNews::WaitsForFiles => {}
                 UpdateNews::Failed(code) => fail(code, Some(update.clone()), cx),
-                // The setup runs and waits for our end.
-                UpdateNews::Done if matches!(step(cx), UpdateStep::Waiting(_)) => cx.quit(),
+                // The setup runs and waits for our end. What was started since then has not begun.
+                UpdateNews::Done if matches!(step(cx), UpdateStep::Waiting(_)) => stop_and_quit(cx),
                 UpdateNews::Done => {
                     finish(UpdateStep::Known(Update { state: UpdateState::Fetched, ..update.clone() }), cx);
                 }

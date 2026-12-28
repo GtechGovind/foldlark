@@ -7,12 +7,14 @@ mod condition;
 mod device;
 mod health;
 mod linux;
+mod speed;
 mod versions;
 mod watch;
 
 pub use burner::{burn_folder, can_burn, open_burner};
 pub use condition::{Condition, DiskReport, disk_report};
 pub use linux::{Permissions, linux_path, linux_permissions, linux_root, linux_systems, watch_linux_systems, wsl};
+pub use speed::{Speed, WorkDrive, work_drive};
 pub use versions::{Version, versions};
 pub use watch::watch_drives;
 

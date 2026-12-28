@@ -16,16 +16,26 @@ use std::{
 use backend_core::logs;
 use serde::{Serialize, de::DeserializeOwned};
 
-use crate::{FromPlugin, ToPlugin, VERSION, read_message, write_message};
+use crate::{FromPlugin, ToPlugin, VERSION, Wish, read_message, write_message};
 
 /// A plugin nobody asks anything closes after this time.
 const IDLE_LIMIT: Duration = Duration::from_secs(60);
+
+/// How often resting work looks whether it may go on.
+const LOOK: Duration = Duration::from_millis(50);
 
 /// Where one answer goes.
 pub struct Reply {
     id: u64,
     out: Arc<Mutex<Stdout>>,
-    cancelled: Arc<AtomicBool>,
+    wishes: Arc<Wishes>,
+}
+
+/// What the app said about one question since it asked.
+#[derive(Default)]
+struct Wishes {
+    cancelled: AtomicBool,
+    rests: AtomicBool,
 }
 
 impl Reply {
@@ -38,7 +48,26 @@ impl Reply {
 
     /// Ask this between small steps.
     pub fn is_cancelled(&self) -> bool {
-        self.cancelled.load(Ordering::Relaxed)
+        self.wishes.cancelled.load(Ordering::Relaxed)
+    }
+
+    /// What the app wants now. Long work asks this between small steps.
+    pub fn wish(&self) -> Wish {
+        if self.is_cancelled() {
+            Wish::Stop
+        } else if self.wishes.rests.load(Ordering::Relaxed) {
+            Wish::Rest
+        } else {
+            Wish::GoOn
+        }
+    }
+
+    /// Waits as long as the app wants the work to stand still. False when nobody wants the rest of it.
+    pub fn may_go_on(&self) -> bool {
+        while self.wish() == Wish::Rest {
+            thread::sleep(LOOK);
+        }
+        !self.is_cancelled()
     }
 
     fn send(&self, message: &FromPlugin) -> io::Result<()> {
@@ -79,10 +108,9 @@ where
     loop {
         match happened.recv_timeout(IDLE_LIMIT) {
             Ok(Event::Message(ToPlugin::Ask { id, body })) => {
-                let cancelled = Arc::new(AtomicBool::new(false));
-                open.insert(id, cancelled.clone());
-                let (reply, events, answer) =
-                    (Reply { id, out: out.clone(), cancelled }, events.clone(), answer.clone());
+                let wishes = Arc::new(Wishes::default());
+                open.insert(id, wishes.clone());
+                let (reply, events, answer) = (Reply { id, out: out.clone(), wishes }, events.clone(), answer.clone());
                 thread::Builder::new().name("answer".into()).spawn(move || {
                     let result = serde_json::from_value(body)
                         .map_err(|_| "unknown_request")
@@ -99,8 +127,13 @@ where
                 })?;
             }
             Ok(Event::Message(ToPlugin::Cancel { id })) => {
-                if let Some(cancelled) = open.get(&id) {
-                    cancelled.store(true, Ordering::Relaxed);
+                if let Some(wishes) = open.get(&id) {
+                    wishes.cancelled.store(true, Ordering::Relaxed);
+                }
+            }
+            Ok(Event::Message(ToPlugin::Rest { id, rests })) => {
+                if let Some(wishes) = open.get(&id) {
+                    wishes.rests.store(rests, Ordering::Relaxed);
                 }
             }
             Ok(Event::Answered(id)) => _ = open.remove(&id),

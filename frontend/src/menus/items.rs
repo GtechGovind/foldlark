@@ -59,6 +59,7 @@ fn empty_space(folder: &ItemPath, now: &Situation, shown: &Shown) -> Menu {
         ],
         vec![
             Row::action(ActionId::Paste, "paste", "menus.paste", now),
+            Row::action(ActionId::PasteSpecial, "link", "menus.paste_special", now),
             Row::action(ActionId::Undo, "undo", "menus.undo", now),
         ],
         vec![
@@ -125,21 +126,24 @@ fn in_folder(folder: &ItemPath, items: &[ItemPath], now: &Situation, kind: Optio
     if is_folder(items, kind) {
         open.push(Row::action(ActionId::Pin, "pin", "menus.pin", now));
     }
-    let other_pane = if now.is_split {
-        vec![
-            Row::action(ActionId::CopyToOtherPane, "split", "menus.copy_to_other_pane", now),
-            Row::action(ActionId::MoveToOtherPane, "move", "menus.move_to_other_pane", now),
-        ]
-    } else {
-        Vec::new()
-    };
     let mut packing = vec![Row::action(ActionId::MakeArchive, "zip", "menus.make_archive", now)];
     if now.only_archives {
         packing.insert(0, extract(items, now));
         packing.push(Row::action(ActionId::TestArchive, "check-circle", "menus.test_archive", now));
     }
+    let mut send = vec![
+        Row::action(ActionId::CopyTo, "copy", "menus.copy_to", now),
+        Row::action(ActionId::MoveTo, "move", "menus.move_to", now),
+    ];
     if now.on_server {
         packing.clear();
+    } else {
+        send.push(Row::action(ActionId::FolderFromSelection, "folder-plus", "menus.folder_from_selection", now));
+        send.push(Row::action(ActionId::MakeLink, "link", "menus.make_link", now));
+    }
+    if now.is_split {
+        send.push(Row::action(ActionId::CopyToOtherPane, "split", "menus.copy_to_other_pane", now));
+        send.push(Row::action(ActionId::MoveToOtherPane, "move", "menus.move_to_other_pane", now));
     }
     let copy_path = Row::action(ActionId::CopyPath, "link", "menus.copy_path", now);
     let is_shortcut = matches!(items, [item] if item.extension().is_some_and(|it| it.eq_ignore_ascii_case("lnk")));
@@ -164,7 +168,7 @@ fn in_folder(folder: &ItemPath, items: &[ItemPath], now: &Situation, kind: Optio
     if now.in_archive {
         return Menu { tiles, ..Menu::new(in_archive(items, now, kind)) };
     }
-    Menu { tiles, ..Menu::new(vec![open, packing, other_pane, more, terminal, about_selection(items, now)]) }
+    Menu { tiles, ..Menu::new(vec![open, packing, send, more, terminal, about_selection(items, now)]) }
 }
 
 /// These items are not the selection of a folder, so each command names them.

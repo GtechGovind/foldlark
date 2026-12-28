@@ -20,8 +20,12 @@ use backend_engine::{
 };
 use gpui::{App, AppContext, Global, Task};
 
-use super::{Backend, background, dialogs, summon, updates};
-use crate::{settings, sharing, transfers, window};
+use super::{
+    Backend, background, dialogs,
+    quit::{is_working, quit_if_idle},
+    summon, updates,
+};
+use crate::{settings, sharing, window};
 
 /// The window waits no longer than this for the log file. The app also works without logs.
 const LOG_LIMIT: Duration = Duration::from_millis(50);
@@ -138,9 +142,10 @@ fn follow_later_starts(listener: Listener, cx: &mut App) {
 
 /// Answers first: opening a window can take longer than the other copy waits.
 fn started_again(request: Request, cx: &mut App) {
-    if request.newer && cx.windows().is_empty() && !transfers::is_working(cx) && !sharing::is_working(cx) {
+    if request.newer && cx.windows().is_empty() && !is_working(cx) {
         request.leave();
-        return cx.quit();
+        quit_if_idle(cx);
+        return;
     }
     if let Ask::Run { action, on } = &request.ask {
         return run_action(&request, action_named(action), on.as_deref(), cx);

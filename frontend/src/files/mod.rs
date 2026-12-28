@@ -130,8 +130,8 @@ pub struct FolderView {
     jump: Jump,
     /// The scroll and selection to put back once the rows are here.
     restore: Option<(f32, SavedSelection)>,
-    /// An item to select when it appears, and whether to rename it.
-    awaited: Option<(String, bool)>,
+    /// Items to select when the last of them appears, and whether to rename it.
+    awaited: Option<(Vec<String>, bool)>,
 
     scroll: UniformListScrollHandle,
     /// How large the list was drawn. Icons and columns of names need it to know how many fit.
@@ -261,8 +261,17 @@ impl FolderView {
 
     /// Selects this item by its name when it appears, and scrolls to it. With `rename`, starts renaming it.
     pub fn select_name(&mut self, name: String, rename: bool, cx: &mut Context<Self>) {
+        self.await_names(vec![name], rename, cx);
+    }
+
+    /// The same for several items. The first one shown is scrolled to.
+    pub fn select_names(&mut self, names: Vec<String>, cx: &mut Context<Self>) {
+        self.await_names(names, false, cx);
+    }
+
+    fn await_names(&mut self, names: Vec<String>, rename: bool, cx: &mut Context<Self>) {
         self.restore = None;
-        self.awaited = Some((name, rename));
+        self.awaited = Some((names, rename));
         let (this, window) = (cx.weak_entity(), self.window);
         cx.defer(move |cx| {
             // The window or the pane may be closing. Then there is nothing to select.

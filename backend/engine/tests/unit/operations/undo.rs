@@ -263,3 +263,24 @@ fn undo_says_which_entry_it_worked_on() {
     assert_eq!(place.run(UNDO).summary.reversed, Some(id));
     assert_eq!(place.run(REDO).summary.reversed, Some(id));
 }
+
+#[test]
+fn redo_takes_what_was_undone_last() {
+    let place = Place::new();
+    let (first, second) = (place.file("first.txt", "1"), place.file("second.txt", "2"));
+    let rename = |item: &Path, name: &str| Task::Rename { item: item.into(), name: name.into() };
+    place.run(rename(&first, "first new.txt"));
+    place.run(rename(&second, "second new.txt"));
+    let there = |name: &str| place.path(name).exists();
+    place.run(Task::Undo(None));
+    place.run(Task::Undo(None));
+    assert!(first.exists() && second.exists());
+    place.run(Task::Redo(None));
+    assert!(there("first new.txt") && second.exists());
+    // Between the two, the same work can go back once more.
+    place.run(Task::Undo(None));
+    assert!(first.exists());
+    place.run(Task::Redo(None));
+    place.run(Task::Redo(None));
+    assert!(there("first new.txt") && there("second new.txt"));
+}

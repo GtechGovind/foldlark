@@ -156,3 +156,72 @@ fn stopping_leaves_nothing_behind() {
     }
     assert!(small.ftp.state.root.all().is_empty());
 }
+
+#[test]
+fn a_paused_copy_to_a_server_stands_still_and_goes_on() {
+    let (small, place) = setup("Pause");
+    let text = "x".repeat(64 << 20);
+    let file = place.file("large.bin", &text);
+    small.ftp.state.is_slow.store(true, SeqCst);
+    let job = place.operations.start(Task::Copy { items: vec![file], to: small.path("") }).unwrap();
+    while !matches!(job.next_blocking(), Some(Event::Progress(now)) if now.bytes_done > 0) {}
+    job.pause(true);
+    // The plugin hears of it a moment later.
+    std::thread::sleep(Duration::from_millis(500));
+    // Without the break it would be done long before.
+    small.ftp.state.is_slow.store(false, SeqCst);
+    std::thread::sleep(Duration::from_secs(1));
+    assert!(!small.ftp.state.root.all().contains(&"large.bin".to_owned()));
+    job.pause(false);
+    let last = std::iter::from_fn(|| job.next_blocking()).last();
+    assert!(matches!(last, Some(Event::Finished(Summary { done: 1, failed: 0, .. }))), "{last:?}");
+    assert!(small.ftp.state.root.read("large.bin") == text.as_bytes());
+}
+
+#[test]
+fn a_copy_to_a_server_that_was_cut_off_can_go_on() {
+    let (small, mut place) = setup("Go on");
+    let file = place.file("a.txt", "a");
+    let step = Step::Copy { from: file.clone(), to: small.path("a.txt"), replace: false };
+    let planned = place.operations.store(|store| {
+        let operation = journal::begin(store, OperationKind::Copy)?;
+        journal::plan(store, operation, &[step])
+    });
+    planned.unwrap();
+    place.restart();
+    let [again] = &place.history().cut_off[..] else { panic!("nothing to go on with") };
+    assert_eq!(*again, Task::Again { items: vec![(file, small.path("a.txt"))], moving: false });
+    assert_eq!(place.run(again.clone()).summary.done, 1);
+    assert_eq!(small.ftp.state.root.read("a.txt"), b"a");
+}
+
+#[test]
+fn copied_content_arrives_and_links_are_refused() {
+    let (small, place) = setup("Content");
+    let content = b"some words".as_slice().into();
+    let made = place.run(Task::Save { inside: small.path(""), name: "Text.txt".into(), content }).summary.made;
+    assert_eq!(made, Some(small.path("Text.txt")));
+    assert_eq!(small.ftp.state.root.read("Text.txt"), b"some words");
+    let file = place.file("a.txt", "a");
+    let kind = LinkKind::Shortcut;
+    let ran = place.run(Task::Link { items: vec![file.clone()], to: small.path(""), kind });
+    assert_eq!((ran.summary.done, ran.summary.problem), (0, Some("not_supported")));
+    let ran = place.run(Task::Link { items: vec![small.path("Text.txt")], to: place.folder("to"), kind });
+    assert_eq!((ran.summary.done, ran.summary.problem), (0, Some("not_supported")));
+    let ran = place.run(Task::Gather { items: vec![small.path("Text.txt")], name: "New".into() });
+    assert_eq!((ran.summary.done, ran.summary.problem), (0, Some("not_supported")));
+    assert_eq!(small.ftp.state.root.all(), ["Text.txt"]);
+    assert!(file.exists() && place.tree("to").is_empty());
+}
+
+#[test]
+fn a_busy_file_is_told_before_a_big_copy_to_a_server() {
+    use std::os::windows::fs::OpenOptionsExt;
+    let (small, place) = setup("Trouble");
+    let items: Vec<_> = (0..500).map(|at| place.file(&format!("from/{at}.txt"), "x")).collect();
+    let _busy = std::fs::File::options().read(true).share_mode(0).open(&items[7]).unwrap();
+    let ran = place.run_with(Task::Copy { items, to: small.path("") }, |_| Reply::No);
+    let [Question::Trouble(trouble)] = &ran.questions[..] else { panic!("{:?}", ran.questions) };
+    assert_eq!((trouble.items.len(), trouble.items[0].code), (1, "in_use"));
+    assert!(small.ftp.state.root.all().is_empty());
+}

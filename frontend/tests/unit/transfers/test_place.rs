@@ -15,7 +15,7 @@ use gpui::{
 use gpui_component::Root;
 
 use super::*;
-use crate::ui;
+use crate::{app::Command, ui};
 
 pub struct Folder(pub PathBuf);
 

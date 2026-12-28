@@ -5,6 +5,7 @@
 //! `plugins/shell-host`, never inside the app.
 
 mod apps;
+mod awake;
 mod elevate;
 mod error;
 mod explorer;
@@ -14,6 +15,7 @@ pub mod instance;
 mod launch;
 mod memory;
 mod message;
+mod notice;
 pub mod pipe;
 pub mod program;
 pub mod registry;
@@ -29,12 +31,14 @@ pub mod terminal_path;
 mod user;
 
 pub use apps::{App, apps_for, choose_app, open_with};
+pub use awake::Awake;
 pub use elevate::start_as_admin;
 pub use error::ShellError;
 pub use explorer::{is_special, open_in_file_explorer, pass_on};
 pub use explorer_words::explorer_words;
 pub use launch::{Verb, let_others_in_front, offered_verbs, open, open_as_text, run_verb};
 pub use memory::trim_memory;
+pub use notice::show_notice;
 pub(crate) use registry::registry_text;
 pub use selection::wait_for_selection;
 pub(crate) use shortcut::{ShortcutPart, read_shortcut, write_shortcut};

@@ -15,6 +15,7 @@ mod links;
 mod opening;
 mod outside;
 mod pane;
+mod pasted;
 mod remember;
 mod servers;
 mod sheets;
@@ -106,6 +107,7 @@ pub struct MainWindow {
     sharing: Entity<Sharing>,
     connecting: servers::Connecting,
     details: details::Details,
+    pasted: Option<pasted::Pasted>,
     _remembered: [Subscription; 2],
     _subscriptions: Vec<Subscription>,
 }
@@ -169,6 +171,7 @@ impl MainWindow {
             sharing,
             connecting: servers::Connecting::default(),
             details: details::Details::default(),
+            pasted: None,
             preview,
             run,
         };
@@ -210,9 +213,12 @@ impl MainWindow {
 
     /// Shows the result of file work where the user is looking. It never takes them to another place.
     fn work_ended(&mut self, _: &Entity<Transfers>, ended: &Ended, window: &mut Window, cx: &mut Context<Self>) {
+        if let Task::Copy { to, .. } | Task::Move { to, .. } | Task::Link { to, .. } = &ended.task {
+            self.select_pasted(to, &ended.placed, cx);
+        }
         match &ended.task {
             // Ready to type a better name.
-            Task::New { .. } | Task::NewFrom { .. } | Task::Admin(_) => {
+            Task::New { .. } | Task::NewFrom { .. } | Task::Save { .. } | Task::Gather { .. } | Task::Admin(_) => {
                 if let Some(made) = &ended.made {
                     // Another name would need admin rights again.
                     self.select_here(made, !matches!(ended.task, Task::Admin(_)), cx);

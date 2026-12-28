@@ -5,7 +5,7 @@ use std::{path::Path, sync::Arc};
 use backend_core::{
     items::{ItemKind, ItemPath},
     logs::{Job, events},
-    navigation::{Place, address_parts},
+    navigation::{Place, address_parts, is_remote},
     operations::check_target,
 };
 use backend_engine::{
@@ -346,6 +346,9 @@ fn how(files: &[ItemPath], to: &Path, keys: Modifiers, origin: Origin) -> Result
     }
     let drive = |path: &Path| path.components().next().map(|drive| drive.as_os_str().to_ascii_uppercase());
     let how = if keys.alt {
+        if is_remote(to) || may_be_inside(to) || files.iter().any(|file| is_remote(file)) {
+            return Err("files.drop.no_link");
+        }
         How::Link
     } else if keys.control {
         How::Copy

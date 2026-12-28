@@ -44,6 +44,7 @@ another one, and the table shows the median, the middle half and the lowest and 
 | Many files | The same with 10,000 and with 100,000 files, all empty and with the same ending |
 | Idle | A window with 20 files is open and at rest. Processor time and private memory over one minute. For our app also without a window |
 | Copy | 5,000 files of 4 KB are in the clipboard, and Ctrl+V is pressed in an empty folder. Ends when every file is there in full. `robocopy` runs as a reference |
+| Copy of 20,000 | `cargo test --release -p backend-system --lib -- many_small --ignored --nocapture` copies 20,000 small files with our own way and with the one of Windows, three times each, without any window |
 | Find | The name of one file among 10,000 is typed in the search box. Ends with the last visible change |
 
 `results` holds the table, every number, and a picture of each program after its first run. Look at the pictures: they

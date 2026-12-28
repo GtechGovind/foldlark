@@ -78,6 +78,8 @@ actions! {
     SwitchPane        "action.switch_pane"         Window key("f6"), [OtherPane];
     CopyToOtherPane   "action.copy_to_other_pane"  Files shift("f5"), [OtherPane, OtherFolder, Selection, Folder];
     MoveToOtherPane   "action.move_to_other_pane"  Files shift("f6"), [OtherPane, OtherFolder, Selection, Folder, OnDisk];
+    CopyTo            "action.copy_to"             Files None, [Selection, Folder];
+    MoveTo            "action.move_to"             Files None, [Selection, Folder, OnDisk];
 
     // Going places.
     GoBack            "action.go_back"             Window alt("left"), [Back];
@@ -140,6 +142,8 @@ actions! {
     GoToTarget        "action.go_to_target"        Files None, [OneItem, Folder];
     CopyPath          "action.copy_path"           Files ctrl_shift("c"), [Selection];
     Paste             "action.paste"               Files ctrl("v"), [Clipboard, Folder, CanChange];
+    PasteSpecial      "action.paste_special"       Files ctrl_shift("v"), [Content, Folder, CanChange];
+    MakeLink          "action.make_link"           Files None, [Selection, Folder, OnDisk, OnThisPc];
     Rename            "action.rename"              Files key("f2"), [OneItem, Folder, CanChange];
     Delete            "action.delete"              Files key("delete"), [Selection, Folder, CanChange];
     DeleteForever     "action.delete_forever"      Files shift("delete"), [Selection, CanChange];
@@ -147,6 +151,7 @@ actions! {
     OlderVersions     "action.older_versions"      Files None, [Folder, OnDisk, OnThisPc];
     ShowProperties    "action.show_properties"     Files alt("enter"), [Folder, OnDisk, OnThisPc];
     NewFolder         "action.new_folder"          Files ctrl_shift("n"), [Folder, CanChange];
+    FolderFromSelection "action.folder_from_selection" Files None, [Selection, Folder, OnDisk, OnThisPc];
     NewFile           "action.new_file"            Files None, [Folder, CanChange];
     RestoreFromBin    "action.restore_from_bin"    Files None, [Selection, RecycleBin];
     EmptyRecycleBin   "action.empty_recycle_bin"   Window None, [];

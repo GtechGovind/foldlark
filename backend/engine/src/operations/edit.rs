@@ -15,6 +15,7 @@ use backend_system::operations::{self as system, OperationError, Outcome};
 
 use super::{
     look,
+    rest::Hold,
     work::{Unit, Worker},
 };
 
@@ -74,12 +75,12 @@ impl Worker<'_> {
         }
     }
 
-    pub fn edit_group(&self, steps: &[Step], stopped: &dyn Fn() -> bool, heard: &mut dyn FnMut()) -> Vec<Outcome> {
+    pub fn edit_group(&self, steps: &[Step], hold: &Hold, heard: &mut dyn FnMut()) -> Vec<Outcome> {
         let mut now = system::Progress { items_total: steps.len() as u64, ..Default::default() };
         let mut outcomes = Vec::with_capacity(steps.len());
         for (number, step) in steps.iter().enumerate() {
             let done = match step {
-                _ if stopped() => Err(OperationError::Cancelled),
+                _ if !hold.may_go_on() => Err(OperationError::Cancelled),
                 Step::Edit { path, edits } => system::apply_edits(path, edits),
                 _ => Err(OperationError::Failed),
             };

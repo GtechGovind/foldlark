@@ -56,6 +56,16 @@ fn a_new_item_is_selected_when_it_appears(cx: &mut TestAppContext) {
 }
 
 #[gpui::test]
+fn new_items_are_selected_together_when_the_last_one_appears(cx: &mut TestAppContext) {
+    let mut test = Test::with(named(&["a.txt"]), cx);
+    test.view.update(test.cx, |view, cx| view.select_names(vec!["b.txt".into(), "c.txt".into()], cx));
+    test.send(FolderEvent::Rows(Rows { places: Some(vec![Some(0)]), ..named(&["a.txt", "b.txt"]) }));
+    assert!(test.selected().is_empty());
+    test.send(FolderEvent::Rows(Rows { places: Some(vec![Some(0), Some(1)]), ..named(&["a.txt", "b.txt", "c.txt"]) }));
+    assert_eq!(test.selected(), ["b.txt", "c.txt"]);
+}
+
+#[gpui::test]
 fn coming_back_finds_the_scroll_and_the_selection(cx: &mut TestAppContext) {
     let names: Vec<String> = (10..99).map(|number| format!("{number}.txt")).collect();
     let folder = TestFolder::new(&names.iter().map(String::as_str).collect::<Vec<_>>());

@@ -126,7 +126,7 @@ impl Worker<'_> {
             return;
         }
         let job = logs::Job::start(events::ADMIN_RUN);
-        let talk = self.talk;
+        let (talk, hold) = (self.talk, self.hold(false));
         let result = self.operations.helper.run(plan.work, &mut |done| {
             // The helper may see more than we could count.
             talk.progress(&Progress {
@@ -136,8 +136,9 @@ impl Worker<'_> {
                 bytes_total: bytes.max(done.bytes),
                 ..Default::default()
             });
-            !talk.stopped()
+            hold.wish()
         });
+        drop(hold);
         let codes = match result {
             Ok(codes) if codes.len() == plan.items.len() => codes,
             Ok(_) => return self.end_admin(job, PluginError::Broken.code()),

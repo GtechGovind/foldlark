@@ -16,7 +16,9 @@ use windows::Win32::System::{
 
 fn main() -> io::Result<()> {
     lock_down();
-    plugin_api::serve("archives", |question, reply| plugin_archives::answer(question, &|part| reply.part(&part)))
+    plugin_api::serve("archives", |question, reply| {
+        plugin_archives::answer(question, &|part| reply.part(&part) && reply.may_go_on())
+    })
 }
 
 /// Takes away what this program never needs, so a hostile archive that breaks in gains little: starting other

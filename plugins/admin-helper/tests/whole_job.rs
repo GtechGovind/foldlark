@@ -22,7 +22,7 @@ use backend_system::{
     shell::{ShellError, pipe::Started},
 };
 use plugin_admin_helper::{Places, run};
-use plugin_api::{AdminHelper, PluginError, do_one_job};
+use plugin_api::{AdminHelper, PluginError, Wish, do_one_job};
 
 const ROOT: &str = "FOLDLARK_TEST_ROOT";
 type Check = fn(&Path);
@@ -75,7 +75,7 @@ fn start(program: &Path, pipe: &OsStr) -> Result<Started, ShellError> {
 }
 
 fn ask(work: AdminWork) -> Answer {
-    AdminHelper::without_rights(env::current_exe().unwrap(), start).run(work, &mut |_| true)
+    AdminHelper::without_rights(env::current_exe().unwrap(), start).run(work, &mut |_| Wish::GoOn)
 }
 
 fn fine(work: AdminWork) {
@@ -269,11 +269,16 @@ fn stopping(root: &Path) {
     // Long enough that it is asked at least once whether to go on.
     fs::File::create(root.join("large")).unwrap().set_len(4 << 30).unwrap();
     let work = AdminWork::Copy(vec![carry(&root.join("large"), &root.join("to\\copy"))]);
-    let mut asked = 0;
+    let (mut asked, mut rested) = (0, Vec::new());
     let answer = AdminHelper::without_rights(env::current_exe().unwrap(), start).run(work, &mut |progress| {
         asked += 1;
-        progress.bytes == 0
+        if rested.len() < 3 {
+            rested.push(progress);
+            return Wish::Rest;
+        }
+        if progress.bytes == 0 { Wish::GoOn } else { Wish::Stop }
     });
+    assert!(rested.iter().all(|progress| *progress == rested[0]), "it must stand still: {rested:?}");
     assert_eq!(answer, Ok(vec![Some("cancelled".into())]));
     assert!(asked > 0 && names(&root.join("to")).is_empty());
 }
@@ -340,12 +345,12 @@ fn no_helper(root: &Path) {
     let work = || AdminWork::Delete(vec![seen(&root.join("file"))]);
     let me = env::current_exe().unwrap();
     let no = AdminHelper::without_rights(me.clone(), |_, _| Err(ShellError::Cancelled));
-    assert_eq!(no.run(work(), &mut |_| true), Err(PluginError::Stopped));
+    assert_eq!(no.run(work(), &mut |_| Wish::GoOn), Err(PluginError::Stopped));
     let whoami = |_: &Path, _: &OsStr| start(Path::new(r"C:\Windows\System32\whoami.exe"), OsStr::new("/?"));
     let other = AdminHelper::without_rights(me.clone(), whoami);
-    assert_eq!(other.run(work(), &mut |_| true), Err(PluginError::Broken));
+    assert_eq!(other.run(work(), &mut |_| Wish::GoOn), Err(PluginError::Broken));
     let missing = AdminHelper::without_rights(root.join("none.exe"), start);
-    assert_eq!((missing.is_there(), missing.run(work(), &mut |_| true)), (false, Err(PluginError::Missing)));
+    assert_eq!((missing.is_there(), missing.run(work(), &mut |_| Wish::GoOn)), (false, Err(PluginError::Missing)));
     // The app is gone before it said anything.
     assert!(do_one_job("foldlark-admin-0123456789abcdef0123456789abcdef", &me, |_, _| panic!("no job")).is_err());
     assert!(root.join("file").exists());

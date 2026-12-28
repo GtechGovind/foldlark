@@ -4,7 +4,10 @@ use std::sync::{
 };
 
 use backend_core::settings::{Server, ServerKind};
-use plugin_api::remote::{Answer, End, Entry, Part, Question, Step};
+use plugin_api::{
+    Wish,
+    remote::{Answer, End, Entry, Part, Question, Step},
+};
 
 pub use crate::shared::*;
 
@@ -30,7 +33,8 @@ fn answer(question: &Question, send: &dyn Fn(Part) -> bool, stopped: &dyn Fn() -
     if is_sftp {
         return crate::ssh::ask_program(question, send, stopped);
     }
-    plugin_remote::answer(question, send, stopped).map_err(str::to_owned)
+    let wish = || Wish::stop_if(stopped());
+    plugin_remote::answer(question, send, &wish).map_err(str::to_owned)
 }
 
 pub fn ask(question: &Question) -> Result<Answer, String> {
