@@ -46,9 +46,15 @@ impl FolderView {
         self.scroll.0.borrow().base_handle.bounds()
     }
 
+    /// How far the content has gone to the left and up.
+    pub(in crate::files) fn offset(&self) -> Point<Pixels> {
+        let scrolled = px(self.scrolled());
+        if self.is_sideways() { point(scrolled, px(0.)) } else { point(px(0.), scrolled) }
+    }
+
     /// From a point in the window to a point in the whole content.
     pub(in crate::files) fn in_content(&self, at: Point<Pixels>) -> Point<Pixels> {
-        at - self.list_bounds().origin - point(px(self.left()), px(self.top())) + point(px(0.), px(self.scrolled()))
+        at - self.list_bounds().origin - point(px(self.left()), px(self.top())) + self.offset()
     }
 
     /// The row at a point in the window, and whether it is on its name or icon.
@@ -57,25 +63,24 @@ impl FolderView {
         if !bounds.contains(&at) || self.rows.visible.is_empty() {
             return None;
         }
-        let at = self.in_content(at);
-        let (x, y) = (f32::from(at.x), f32::from(at.y));
+        let place = self.in_content(at);
+        let (x, y) = (f32::from(place.x), f32::from(place.y));
         if x < 0. || y < 0. {
             return None;
         }
         let height = self.line_height();
-        let Some(Line::Items { rows, above }) = self.line((y / height) as usize) else { return None };
-        let column = if self.icons.is_some() { (x / self.tile_step()) as usize } else { 0 };
+        let Some(Line::Items { rows, above }) = self.line(self.line_at(place)?) else { return None };
+        let column = if self.is_grid() { (x / self.tile_step()) as usize } else { 0 };
         let row = rows.start + column;
         if row >= rows.end {
             return None;
         }
-        if let Some(icons) = self.icons {
+        if let Some(tile) = self.grid() {
             // Between the tiles is empty space.
-            let tile = self.tile(icons);
             let is_on_it = x % self.tile_step() < tile.width && y % height + above as f32 * height < tile.height;
             return is_on_it.then_some((row, true));
         }
-        Some((row, x < SIDE + self.name_width()))
+        Some((row, self.is_sideways() || x < SIDE + self.name_width()))
     }
 
     pub(in crate::files) fn mouse_down(&mut self, event: &MouseDownEvent, window: &mut Window, cx: &mut Context<Self>) {
@@ -172,7 +177,7 @@ impl FolderView {
             if !phase.capture() || !this.is_over_list(event.position) {
                 return;
             }
-            let is_zoom = event.modifiers.control && this.icons.is_some();
+            let is_zoom = event.modifiers.control && this.icons().is_some();
             if this.restore.is_some() {
                 // The user has moved on from the old place.
                 zoomed.update(cx, |this, _| this.restore = None);

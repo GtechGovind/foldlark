@@ -252,7 +252,9 @@ impl Palette {
         let words = Words::parse(&self.text);
         let selected = self.selected().filter(|_| self.moved).map(Choice::key);
         let (has_apps, has_pages) = self.wanted(cx);
+        let own = Backend::engine(cx).settings.read(|settings| settings.own_commands.clone());
         self.rows = rows(&From {
+            own: &own,
             words: words.as_ref(),
             now: &self.now,
             has_apps,
@@ -376,11 +378,12 @@ impl Palette {
             (self.selected, self.moved) = (at, true);
         }
         match choice {
-            Choice::Command(_, Some(needs)) => {
+            Choice::Command(_, Some(needs)) | Choice::Own(_, Some(needs)) => {
                 self.message = Some(words::reason_key(needs));
                 cx.notify();
             }
             Choice::Command(action, None) => self.finish(Command::Action(action.id), window, cx),
+            Choice::Own(command, None) => self.finish(Command::RunOwn(command), window, cx),
             Choice::App(app) => self.finish(Command::StartApp(app.launch_id), window, cx),
             Choice::Page(page) => self.finish(Command::OpenSettingsPage(page.address), window, cx),
             Choice::File(found) => self.open_file(found.path, reveal, window, cx),

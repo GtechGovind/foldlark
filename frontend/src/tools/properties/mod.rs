@@ -5,6 +5,7 @@
 
 mod details;
 mod draw;
+mod drive;
 mod general;
 mod hood;
 mod safety;
@@ -51,6 +52,7 @@ pub struct Properties {
     facts: Option<Facts>,
     details: Option<Vec<Detail>>,
     contents: Contents,
+    drive: drive::Known,
     failed: Option<&'static str>,
     page: Page,
     /// What the user wants different, until Save.
@@ -105,6 +107,7 @@ impl Properties {
             facts: None,
             details: None,
             contents: Contents::default(),
+            drive: drive::Known::default(),
             failed: None,
             page: Page::General,
             changes: BTreeMap::new(),
@@ -138,6 +141,8 @@ impl Properties {
                 self.add_shortcut_boxes(window, cx);
             }
             Event::Contents(contents) => self.contents = contents,
+            Event::Drive(volume) => self.drive.volume = Some(volume),
+            Event::Disk(report) => self.drive.disk = Some(report),
             Event::Failed(code) => self.failed = Some(code),
             Event::Details(details) => {
                 for detail in details.iter().filter(|detail| detail.can_change) {

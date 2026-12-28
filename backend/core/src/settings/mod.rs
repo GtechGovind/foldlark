@@ -7,8 +7,9 @@ mod servers;
 #[cfg(test)]
 #[path = "../../tests/unit/settings.rs"]
 mod tests;
+mod views;
 
-use serde::{Deserialize, Serialize};
+use serde::{Deserialize, Deserializer, Serialize, de::IgnoredAny};
 use serde_json::{Map, Value};
 
 pub use extensions::{
@@ -17,8 +18,28 @@ pub use extensions::{
 pub use file::{SettingsError, SettingsFile};
 pub use menus::{MenuEdit, can_shift};
 pub use servers::{Server, ServerKind};
+pub use views::{Applies, View, ViewAs, ViewRule, ViewSource, main_kind, rule_for};
 
-use crate::items::SortBy;
+use crate::{
+    actions::own::OwnCommand, items::SortBy, operations::rename_rules::RenamePreset, organise::rules::FolderRules,
+};
+
+/// Reads a list without the entries that this version does not know, such as a step that a newer one saved. They must
+/// not cost the user all other settings.
+fn known<'de, D: Deserializer<'de>, T: Deserialize<'de>>(list: D) -> Result<Vec<T>, D::Error> {
+    #[derive(Deserialize)]
+    #[serde(untagged)]
+    enum Entry<T> {
+        Known(T),
+        Unknown(IgnoredAny),
+    }
+    let all = Vec::<Entry<T>>::deserialize(list)?;
+    let of = |entry| match entry {
+        Entry::Known(entry) => Some(entry),
+        Entry::Unknown(_) => None,
+    };
+    Ok(all.into_iter().filter_map(of).collect())
+}
 
 /// Everything the user can set. A missing field means its default.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
@@ -37,13 +58,25 @@ pub struct Settings {
     pub sort_descending: bool,
     /// Folders come before files, in both directions.
     pub folders_first: bool,
-    /// Folders are divided into Today, Yesterday and so on.
-    pub group_by_date: bool,
-    /// Folders open as icons instead of rows.
-    pub open_as_icons: bool,
+    /// Folders are divided by this column, such as into Today, Yesterday and so on.
+    pub group_by: Option<SortBy>,
+    /// How folders open.
+    pub open_as: ViewAs,
     /// How large those icons are, in pixels.
     pub icon_size: u16,
+    /// A folder opens as it was left. Off means that a change in one folder is for all of them.
+    pub remember_views: bool,
+    /// Views for many folders at once.
+    pub view_rules: Vec<ViewRule>,
     pub thumbnails: bool,
+    /// Dates and times in full, as Windows writes them, and no words such as "Yesterday".
+    pub full_dates: bool,
+    /// What was changed today stands out.
+    pub mark_new: bool,
+    /// Large files stand out.
+    pub mark_large: bool,
+    /// Each kind of file has its sign and colour beside its type.
+    pub mark_types: bool,
     /// The panel beside the files with what is selected.
     pub show_details: bool,
     /// Free space beside each drive.
@@ -107,6 +140,23 @@ pub struct Settings {
     /// Off means that Delete removes for good. The app still asks first then.
     pub use_recycle_bin: bool,
     pub same_name: SameName,
+    /// Each copy is read back and compared with its original.
+    pub verify_copies: bool,
+    /// Copies keep the date of creation, permissions and gaps too.
+    pub exact_copies: bool,
+    /// Copying lets other programs go first.
+    pub quiet_copies: bool,
+    /// A message when long work ends while no window of ours is in front.
+    pub tell_when_done: bool,
+    /// Steps of a batch rename to use again.
+    #[serde(deserialize_with = "known")]
+    pub rename_presets: Vec<RenamePreset>,
+    /// Commands the user added to the menu and Ctrl K.
+    #[serde(deserialize_with = "known")]
+    pub own_commands: Vec<OwnCommand>,
+    /// Where the files of some folders belong.
+    #[serde(deserialize_with = "known")]
+    pub folder_rules: Vec<FolderRules>,
 
     /// The text of files in the preview, in pixels.
     pub code_text_size: u16,
@@ -170,10 +220,16 @@ impl Default for Settings {
             sort_by: SortBy::default(),
             sort_descending: false,
             folders_first: true,
-            group_by_date: false,
-            open_as_icons: false,
+            group_by: None,
+            open_as: ViewAs::default(),
             icon_size: 96,
+            remember_views: true,
+            view_rules: Vec::new(),
             thumbnails: true,
+            full_dates: false,
+            mark_new: false,
+            mark_large: false,
+            mark_types: false,
             show_details: true,
             show_free_space: true,
             accent: Accent::default(),
@@ -209,6 +265,13 @@ impl Default for Settings {
             ask_before_delete: false,
             use_recycle_bin: true,
             same_name: SameName::default(),
+            verify_copies: false,
+            exact_copies: false,
+            quiet_copies: false,
+            tell_when_done: true,
+            rename_presets: Vec::new(),
+            own_commands: Vec::new(),
+            folder_rules: Vec::new(),
             code_text_size: 14,
             search_in: SearchIn::default(),
             search_apps: true,

@@ -15,6 +15,9 @@ pub const A11Y_CHECK: &str = "a11y.check";
 /// One job with admin rights.
 pub const ADMIN_RUN: &str = "admin.run";
 pub const ACTION_RUN: &str = "action.run";
+pub const BATCH_RUN: &str = "batch.run";
+pub const BASKET_CHANGE: &str = "basket.change";
+pub const CHECKSUM_RUN: &str = "checksum.run";
 pub const ARCHIVE_CHANGE: &str = "archive.change";
 pub const ARCHIVE_CREATE: &str = "archive.create";
 pub const ARCHIVE_EXTRACT: &str = "archive.extract";
@@ -46,11 +49,15 @@ pub const INDEX_CATCH_UP: &str = "index.catch_up";
 pub const INDEX_LOAD: &str = "index.load";
 pub const INDEX_RESCAN: &str = "index.rescan";
 pub const INDEX_SCAN: &str = "index.scan";
+pub const LOCK_FIND: &str = "lock.find";
 pub const SHELL_ICONS: &str = "shell.icons";
 pub const MENU_OPEN: &str = "menu.open";
 pub const NAV_GO: &str = "nav.go";
+pub const OPERATION_FAST_COPY: &str = "operation.fast_copy";
+pub const OPERATION_CHECK: &str = "operation.check";
 pub const OPERATION_RENAME: &str = "operation.rename";
 pub const OPERATION_RUN: &str = "operation.run";
+pub const OPERATION_VERIFY: &str = "operation.verify";
 pub const PALETTE_OPEN: &str = "palette.open";
 pub const PANE_SPLIT: &str = "pane.split";
 pub const PLUGIN_CALL: &str = "plugin.call";
@@ -58,6 +65,7 @@ pub const PREVIEW_OPEN: &str = "preview.open";
 pub const PROPERTIES_OPEN: &str = "properties.open";
 pub const PROPERTIES_SAVE: &str = "properties.save";
 pub const RECYCLE_RESTORE: &str = "recycle.restore";
+pub const RULES_RUN: &str = "rules.run";
 pub const SEARCH_CONTENT: &str = "search.content";
 /// A folder on a server was opened, or the app signed in there.
 pub const REMOTE_OPEN: &str = "remote.open";
@@ -65,6 +73,7 @@ pub const SEARCH_RUN: &str = "search.run";
 pub const SECURITY_READ: &str = "security.read";
 pub const SECURITY_SCAN: &str = "security.scan";
 pub const SELECTION_CHANGE: &str = "selection.change";
+pub const SELECTION_KEEP: &str = "selection.keep";
 pub const SHARE_PAGE: &str = "share.page";
 pub const SHARE_RECEIVE: &str = "share.receive";
 pub const SHARE_SEND: &str = "share.send";
@@ -83,6 +92,14 @@ pub const UPDATE_INSTALL: &str = "update.install";
 pub const VERSIONS_LIST: &str = "versions.list";
 /// A file went to a program of its own to be shown: ours without any rights, or one of another app.
 pub const VIEWER_OPEN: &str = "viewer.open";
+/// Another order or other groups.
+pub const VIEW_ARRANGE: &str = "view.arrange";
+/// Finding the view that a folder opens with.
+pub const VIEW_RULE: &str = "view.rule";
+/// The columns of the folders above the open one.
+pub const VIEW_COLUMNS: &str = "view.columns";
+/// One walk through everything below a folder.
+pub const VIEW_FLAT: &str = "view.flat";
 
 // Single moments.
 pub const OPERATION_CONFLICT_ANSWERED: &str = "operation.conflict.answered";

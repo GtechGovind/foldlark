@@ -2,13 +2,13 @@
 
 use std::{
     fs,
-    path::Path,
+    path::{Component, Path},
     time::{SystemTime, UNIX_EPOCH},
 };
 
 use backend_core::{
     items::{Item, ItemKind},
-    search::{Words, rank, small_letter},
+    search::{Words, is_of_system, rank, small_letter},
 };
 use backend_index::Found;
 use backend_system::folders::long_path;
@@ -31,8 +31,18 @@ pub fn as_found(folder: &Path, item: Item, words: &Words, now: u32) -> Option<Fo
     if words.filter().is_some_and(|filter| !filter.fits(small.as_bytes(), is_folder, item.size, modified, now)) {
         return None;
     }
+    let is_aside = item.hidden || is_of_windows(folder);
     let depth = u8::try_from(folder.components().count()).unwrap_or(u8::MAX);
-    Some(Found { path: folder.join(&item.name), item, rank: rank(place, modified, depth, now) })
+    Some(Found { path: folder.join(&item.name), item, rank: rank(place, modified, depth, now, is_aside) })
+}
+
+/// Whether the folder is among the files of Windows or of programs.
+fn is_of_windows(folder: &Path) -> bool {
+    let top = folder.components().find_map(|part| match part {
+        Component::Normal(name) => Some(name.to_string_lossy().to_lowercase()),
+        _ => None,
+    });
+    top.is_some_and(|name| is_of_system(name.as_bytes()))
 }
 
 /// The file at `path` as it is now. `None` when it is gone, a folder, or not on this PC.

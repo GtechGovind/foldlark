@@ -23,7 +23,9 @@ use super::{
     editor::{Editing, Naming, ending},
     items::{Apps, Kind, apps_menu, menu},
     open::{Beside, Open},
-    others, place,
+    others,
+    own::add_rows,
+    place,
     rows::Menu,
     work::carry_out,
 };
@@ -85,6 +87,16 @@ pub fn with(
     }
 }
 
+/// The menu with what the settings add to it.
+fn whole(request: &Request, kind: Option<&Kind>, cx: &App) -> Menu {
+    let mut menu = menu(&request.items, &request.place, &request.now, &request.shown, kind);
+    if matches!(request.place, Place::Folder(_)) {
+        let own = Backend::engine(cx).settings.read(|settings| settings.own_commands.clone());
+        add_rows(&mut menu, &request.items, &request.now, &own, kind.is_some_and(|kind| !kind.folder));
+    }
+    menu
+}
+
 impl MenuLayer {
     /// Opens the menu, at the latest after [`PATIENCE`].
     pub fn show(&mut self, request: Request, window: &mut Window, cx: &mut Context<Self>) {
@@ -96,7 +108,7 @@ impl MenuLayer {
         if let Some(item) = one.as_ref().filter(|item| is_remote(item)) {
             // Windows knows nothing about it, and the list does.
             let kind = Kind { folder: request.is_folder, verbs: Vec::new() };
-            let menu = menu(std::slice::from_ref(item), &request.place, &request.now, request.shown, Some(&kind));
+            let menu = menu(std::slice::from_ref(item), &request.place, &request.now, &request.shown, Some(&kind));
             return self.open(menu, request.position, request.run, window, cx);
         }
         // When no thread can start, the menu opens with what is known.
@@ -166,7 +178,7 @@ impl MenuLayer {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
-        let mut menu = menu(&request.items, &request.place, &request.now, request.shown, kind);
+        let mut menu = whole(request, kind, cx);
         if let [item] = &request.items[..] {
             menu.set_apps(apps_menu(Apps::Looking, item));
         }

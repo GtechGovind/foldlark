@@ -1,6 +1,7 @@
 use std::path::Path;
 
 use backend_core::items::ItemKind;
+use plugin_api::Wish;
 
 use super::{
     copies::copy_of,
@@ -67,13 +68,13 @@ fn servers_are_added_changed_and_removed() {
 
     // Another address is another server, whatever it is called.
     let moved = Server { host: "localhost".into(), ..named("Changed") };
-    let change = NewServer { before: Some("Changed".into()), password: "new".into(), ..new(moved.clone()) };
+    let change = NewServer { before: Some("Changed".into()), password: "another secret".into(), ..new(moved.clone()) };
     assert_eq!(all(remote.save(change).unwrap()), Vec::<&str>::new());
     assert_eq!(remote.server("Changed").unwrap().identity, None);
     assert_eq!(secrets::read(&server.secret()).unwrap(), None);
-    assert_eq!(secrets::read(&moved.secret()).unwrap().as_deref(), Some("new"));
+    assert_eq!(secrets::read(&moved.secret()).unwrap().as_deref(), Some("another secret"));
     let saved = std::fs::read_to_string(small.here.0.join("data/settings.json")).unwrap();
-    assert!(saved.contains("localhost") && !saved.contains("new\""), "{saved}");
+    assert!(saved.contains("localhost") && !saved.contains("another secret"), "{saved}");
     assert_eq!(all(remote.remove("Changed").unwrap()), Vec::<&str>::new());
     assert!(remote.servers().is_empty());
     assert_eq!(secrets::read(&moved.secret()).unwrap(), None);
@@ -83,7 +84,7 @@ fn servers_are_added_changed_and_removed() {
 fn names(small: &SmallServer, folder: &str) -> Result<Vec<String>, &'static str> {
     let place = Place::Folder(small.path(folder));
     let (running, _open) =
-        Files::new(&Archives::new(&small.here.0.join("data"))).open(&place, Look::default()).unwrap();
+        Files::new(&Archives::new(&small.here.0.join("data"))).open(&place, Look::default(), None).unwrap();
     loop {
         match running.next_blocking().unwrap() {
             FolderEvent::Rows(rows) if !rows.is_loading => {
@@ -128,7 +129,7 @@ fn folders_open_like_others() {
 fn a_copy_to_look_at_is_made_once_and_cannot_be_changed() {
     let small = SmallServer::new("Copies");
     let file = small.ftp.state.root.write("a/photo.jpg", b"picture");
-    let copy = |most| copy_of(&small.path("a/photo.jpg"), most, &|| false, &mut |_| {});
+    let copy = |most| copy_of(&small.path("a/photo.jpg"), most, &|| Wish::GoOn, &mut |_| {});
     let left = small.here.0.join("data/opened/old");
     std::fs::create_dir_all(&left).unwrap();
     assert_eq!(copy(3), Err(OperationError::Remote("too_large")));
@@ -141,6 +142,6 @@ fn a_copy_to_look_at_is_made_once_and_cannot_be_changed() {
     std::fs::write(file, b"changed!").unwrap();
     let second = copy(100).unwrap();
     assert_eq!(std::fs::read(second).unwrap(), b"changed!");
-    assert_eq!(copy_of(&small.path("a"), 100, &|| false, &mut |_| {}), Err(OperationError::NotFound));
+    assert_eq!(copy_of(&small.path("a"), 100, &|| Wish::GoOn, &mut |_| {}), Err(OperationError::NotFound));
     assert_eq!(places::look(&small.path("a")).unwrap().unwrap().kind, ItemKind::Folder);
 }

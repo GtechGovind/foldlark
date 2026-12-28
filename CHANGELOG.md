@@ -20,6 +20,15 @@ The first version.
   and every command of the app. The list of names is made and kept on your PC, and can be turned off.
 - **Copy, move, rename and delete with undo.** Undo still works after a restart, and each entry of the history can
   be taken back on its own. Nothing is replaced without asking, and a replaced file goes to the Recycle Bin.
+- **Rename many files at once** with steps for text, numbers, dates, photo details and capitals. The new names show while
+  you type, and one undo brings the old ones back.
+- **Select by name, type or date**, and a **shelf** that collects files from many folders.
+- **Checksums** in SHA-256, BLAKE3 and MD5: make them, compare one from a web page, save a list and check with it.
+- **Change many pictures at once:** size, direction, file type, or without private details.
+- **Rules that sort files** of a folder, when you ask or as they arrive, after a trial that shows what would happen.
+- **Edit many names as text**, one name on each line.
+- **Split large files** into parts and join them again, with a checksum that tells whether all is right.
+- **Your own commands** in the menu and in Ctrl+K, and the list of files as text, CSV or JSON, or printed.
 - **Recycle Bin** with restore, delete for good and empty.
 - **Git.** The head shows the branch, and marks show what is new, changed, ready for the next commit or in conflict.
   Ignored files are pale, and the search can leave them out. Git itself is not needed, and a strange repository cannot
@@ -38,6 +47,8 @@ The first version.
 - **The command `lark`** opens folders, shows files and runs actions from a terminal. Keys of your choice show or
   hide the app.
 - **Properties** of one or many files, with title, artist, stars and other details to change and undo.
+- **Health of drives** in their properties, in plain words, where the drive reports it.
+- **Burn to disc** in Send to, with the disc burner of Windows, when a disc is in the drive.
 - **Folders in colours,** or with an icon of your choice. Shortcuts and libraries are edited in the same window.
 - **Older versions.** Look at copies that Windows kept, and restore them next to the current file.
 - **Private window.** Remembers nothing after it closes.

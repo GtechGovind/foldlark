@@ -2,6 +2,7 @@
 
 use std::{collections::HashMap, sync::Arc};
 
+use backend_core::settings::ViewAs;
 use backend_engine::git::{Found, GitEvent, State};
 use gpui::TestAppContext;
 
@@ -25,11 +26,11 @@ fn each_state_has_a_shape_and_words(cx: &mut TestAppContext) {
     let states = [State::Changed, State::New, State::Staged, State::Conflict, State::Ignored];
     let names = ["a.txt", "b.txt", "c.txt", "d.txt", "e.txt"];
     test.git(found(&names.into_iter().zip(states).collect::<Vec<_>>()));
-    for icons in [false, true] {
-        test.view.update(test.cx, |view, cx| view.show_icons(icons, cx));
+    for view_as in [ViewAs::Rows, ViewAs::Names, ViewAs::Icons, ViewAs::Tiles] {
+        test.view.update(test.cx, |view, cx| view.show_as(view_as, cx));
         test.cx.run_until_parked();
         for shape in ["git-edit", "git-plus", "git-check", "git-warning"] {
-            assert!(test.cx.debug_bounds(shape).is_some(), "{shape}, icons: {icons}");
+            assert!(test.cx.debug_bounds(shape).is_some(), "{shape}, {view_as:?}");
         }
     }
     let words: Vec<_> = test.view.read_with(test.cx, |view, _| {

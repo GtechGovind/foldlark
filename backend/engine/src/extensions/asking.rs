@@ -8,7 +8,7 @@ use std::{
 
 use backend_core::{
     logs::{Job, events},
-    settings::{Manifest, Trouble},
+    settings::{INTERFACE, Manifest, Trouble},
 };
 use plugin_api::{
     Lock, Plugin, PluginError,
@@ -117,7 +117,7 @@ impl Extensions {
         }
         let path = self.folder_of(manifest).join(&manifest.program);
         let lock = Lock { name: format!("Foldlark.AddOn.{}", manifest.id), memory: MEMORY, draws: false };
-        let plugin = Plugin::at(path, Vec::new()).locked(lock);
+        let plugin = Plugin::at(path, Vec::new()).locked(lock).speaks(INTERFACE);
         let program = Arc::new(Program { version: manifest.version.clone(), plugin, strikes: Mutex::default() });
         running.insert(manifest.id.clone(), program.clone());
         program

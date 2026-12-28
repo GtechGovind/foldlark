@@ -19,6 +19,10 @@ fn install(test: &mut Test, endings: &[&str], columns: usize) {
     test.cx.run_until_parked();
 }
 
+fn position(view: &FolderView, name: &str) -> usize {
+    view.rows.items.iter().position(|item| item.name == name).unwrap()
+}
+
 fn count(test: &mut Test) -> usize {
     test.view.read_with(test.cx, |view, _| view.added_count())
 }
@@ -33,7 +37,7 @@ fn a_column_is_there_only_for_its_files_and_with_enough_room(cx: &mut TestAppCon
     let room = test.view.read_with(test.cx, |view, _| view.name_width());
     let fits = count(&mut test);
     assert!(fits >= 1 && room >= NARROWEST_NAME);
-    test.view.update(test.cx, |view, _| view.set_width(420.));
+    test.view.update(test.cx, |view, _| view.set_size((420., 600.)));
     assert_eq!(count(&mut test), 0);
     test.view.update(test.cx, |view, cx| view.set_split(true, cx));
     assert_eq!(count(&mut test), 0);
@@ -54,10 +58,10 @@ fn an_add_on_that_fails_leaves_empty_cells_and_is_not_asked_again(cx: &mut TestA
     install(&mut test, &["txt"], 1);
     test.until("it is asked", |view| view.added.reader.is_some());
     test.cx.executor().advance_clock(WAIT);
-    test.until("it has answered", |view| view.added.cells[0].contains_key("a.txt"));
+    test.until("it has answered", |view| !view.added.cells[0].is_empty());
     test.view.read_with(test.cx, |view, _| {
         assert_eq!(view.added.cells[0].len(), 1, "the picture is not asked about");
-        assert_eq!(view.added.cells[0]["a.txt"].2, None);
+        assert_eq!(view.added.cell(0, &view.rows, position(view, "a.txt")), Some(&None));
     });
     test.view.update(test.cx, |_, cx| cx.notify());
     test.cx.run_until_parked();

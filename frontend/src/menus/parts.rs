@@ -6,14 +6,15 @@ use backend_core::{
     actions::{ActionId, Situation},
     items::{ItemPath, SortBy},
     navigation::Place,
+    settings::ViewAs,
 };
-use backend_engine::shell::Verb;
 use gpui::{App, Window};
 
 use super::{
     Shown,
     items::terminals,
     rows::{Choice, Menu, Row},
+    views::rule_row,
 };
 use crate::app::{Arrive, Command};
 
@@ -28,7 +29,7 @@ pub enum Dropped {
     Link,
 }
 
-pub fn sort_menu(shown: Shown) -> Menu {
+pub fn sort_menu(shown: &Shown) -> Menu {
     let now = shown.order.by;
     let by = |by, id, icon, label| match by == now {
         // Choosing the same column again would turn the order around.
@@ -53,16 +54,39 @@ pub fn sort_menu(shown: Shown) -> Menu {
             by(SortBy::Size, ActionId::SortBySize, "ruler", "menus.sort.size"),
         ],
         vec![direction(!shown.order.descending, "up", up), direction(shown.order.descending, "down", down)],
-        vec![act(ActionId::GroupByDate, "calendar", "menus.group_by_date").checked(shown.is_grouped)],
+        vec![act(ActionId::FoldersFirst, "folder", "menus.sort.folders_first").checked(shown.order.folders_first)],
+        vec![Row::sub("shelf", "menus.group", group_menu(shown))],
     ])
 }
 
-pub fn view_menu(shown: Shown) -> Menu {
+/// Choosing the one that is on again ends it.
+fn group_menu(shown: &Shown) -> Menu {
+    let by = |by, id, icon, label| act(id, icon, label).checked(shown.group == Some(by));
+    let fold = Row {
+        blocked: shown.group.is_none().then_some(""),
+        ..act(ActionId::FoldGroups, "chevron-down", "menus.fold_groups")
+    };
     Menu::new(vec![
         vec![
-            act(ActionId::ViewDetails, "list", "menus.view.list").checked(!shown.icons),
-            act(ActionId::ViewIcons, "grid", "menus.view.icons").checked(shown.icons),
+            by(SortBy::Date, ActionId::GroupByDate, "calendar", "menus.sort.date"),
+            by(SortBy::Type, ActionId::GroupByType, "shapes", "menus.sort.type"),
+            by(SortBy::Size, ActionId::GroupBySize, "ruler", "menus.sort.size"),
+            by(SortBy::Name, ActionId::GroupByName, "sort-name", "menus.sort.name"),
         ],
+        vec![fold],
+    ])
+}
+
+pub fn view_menu(shown: &Shown) -> Menu {
+    Menu::new(vec![
+        vec![
+            act(ActionId::ViewDetails, "list", "menus.view.list").checked(shown.view_as == ViewAs::Rows),
+            act(ActionId::ViewNames, "columns", "menus.view.names").checked(shown.view_as == ViewAs::Names),
+            act(ActionId::ViewIcons, "grid", "menus.view.icons").checked(shown.view_as == ViewAs::Icons),
+            act(ActionId::ViewTiles, "storage", "menus.view.tiles").checked(shown.view_as == ViewAs::Tiles),
+            act(ActionId::ViewColumns, "panel", "menus.view.columns").checked(shown.view_as == ViewAs::Columns),
+        ],
+        vec![act(ActionId::ViewFlat, "folder-open", "menus.view.flat").checked(shown.is_flat)],
         vec![
             act(ActionId::LargerIcons, "zoom-in", "menus.view.larger"),
             act(ActionId::SmallerIcons, "zoom-out", "menus.view.smaller"),
@@ -71,11 +95,12 @@ pub fn view_menu(shown: Shown) -> Menu {
             act(ActionId::ShowChecksums, "tag", "menus.view.checksums").checked(shown.checksums),
             act(ActionId::ShowDetails, "panel", "menus.view.details").checked(shown.details),
         ],
+        vec![rule_row(shown)],
     ])
 }
 
 /// How a folder is sorted, grouped and shown, for a button above the files.
-pub fn arrange_menu(shown: Shown) -> Menu {
+pub fn arrange_menu(shown: &Shown) -> Menu {
     let mut menu = sort_menu(shown);
     menu.groups.push(vec![Row::sub("grid", "menus.view", view_menu(shown))]);
     menu
@@ -106,8 +131,8 @@ pub fn tab_menu(is_pinned: bool, run: Heard<ActionId>) -> Menu {
 }
 
 pub fn drive_menu(root: &ItemPath) -> Menu {
-    // Only Windows knows how to look after a whole drive.
-    let about = Row::new("info", "menus.properties", Choice::Verb(root.clone(), Verb::Properties));
+    // Without its shortcut, which is for what is selected in the files.
+    let about = Row::ask("info", "menus.properties", Command::ShowProperties(vec![root.clone()]));
     Menu::new(vec![going(root), terminals(root, None), vec![about]])
 }
 
@@ -173,6 +198,6 @@ fn going(folder: &ItemPath) -> Vec<Row> {
 }
 
 /// An action that is possible in every folder.
-fn act(id: ActionId, icon: &'static str, label: &'static str) -> Row {
+pub fn act(id: ActionId, icon: &'static str, label: &'static str) -> Row {
     Row::action(id, icon, label, &Situation { in_folder: true, ..Situation::default() })
 }

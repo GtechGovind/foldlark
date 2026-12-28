@@ -8,11 +8,12 @@ use std::{
 use backend_core::{
     items::ItemPath,
     logs::{Job, events},
+    operations::checksums::HashKind,
 };
 use backend_system::{
     folders::{names, streams},
     media::open_shared,
-    operations::checksum,
+    operations::hash_file,
 };
 
 pub use backend_system::folders::Stream;
@@ -71,7 +72,8 @@ impl Inspect {
     ) -> io::Result<Running<(usize, Result<String, &'static str>)>> {
         Running::start("checksums", move |events, cancel| {
             for (number, file) in files {
-                let sum = checksum(&file, &|| cancel.is_stopped());
+                let sum = hash_file(&file, &[HashKind::Sha256], &mut |_| !cancel.is_stopped());
+                let sum = sum.map(|mut sums| sums.remove(0));
                 if cancel.is_stopped() || !events.send((number, sum.map_err(|error| error.code()))) {
                     return;
                 }

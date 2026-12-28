@@ -61,16 +61,23 @@ fn sorting_again_keeps_the_same_files() {
 }
 
 #[test]
-fn a_filter_leaves_only_visible_items_selected() {
+fn a_filter_puts_hidden_items_aside_until_they_are_back() {
     let mut selection = Selection::default();
     selection.all(&ROWS);
     selection.focus(&ROWS, 0);
     let visible = [3, 2];
     selection.keep_visible(&visible);
     assert_eq!((selection.count(), selection.focused_row(&visible)), (2, None));
-    // Without the filter, the items it hid are not selected again.
-    assert_eq!(rows_selected(&selection, &ROWS), [2, 3]);
-    selection.clear();
+    // Another filter, and then none: what was selected before is selected again.
+    selection.keep_visible(&[0]);
+    assert_eq!(rows_selected(&selection, &[0]), [0]);
+    selection.toggle(&[0], 0);
+    selection.keep_visible(&ROWS);
+    assert_eq!(rows_selected(&selection, &ROWS), [0, 1, 2, 3, 4]);
+
+    // Someone who selects anew means only that.
+    selection.keep_visible(&visible);
     selection.all(&visible);
+    selection.keep_visible(&ROWS);
     assert_eq!(rows_selected(&selection, &ROWS), [2, 3]);
 }

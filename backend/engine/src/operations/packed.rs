@@ -189,14 +189,16 @@ impl Worker<'_> {
         let mut allow_large = false;
         loop {
             let (mut left_out, mut last) = (Vec::new(), system::Progress::default());
+            let hold = self.hold(false);
             let result = archives.logged(event, |archives| {
                 let question = question(archives.password(&place.file), allow_large);
-                archives.call(&question, &|| self.talk.stopped(), &mut |part| match part {
+                archives.call(&question, &|| hold.wish(), &mut |part| match part {
                     Part::Progress(now) => last = self.tell_progress(now),
                     Part::LeftOut { name, code } => left_out.push((name, names::known_code(&code))),
                     Part::Entries(_) => {}
                 })
             });
+            drop(hold);
             match result {
                 Ok(done) => {
                     self.talk.batch_ended(&last);

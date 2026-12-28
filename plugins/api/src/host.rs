@@ -38,7 +38,7 @@ use windows::{
 };
 
 use crate::{
-    FromPlugin, ToPlugin, VERSION,
+    FromPlugin, ToPlugin, VERSION, Wish,
     locked::{self, Job as LockedJob, Lock},
     read_message, write_message,
 };
@@ -104,6 +104,8 @@ pub struct Plugin {
     frees_programs: bool,
     /// How a risky program is shut in. Others have no limit and the user's rights.
     locked: Option<Lock>,
+    /// What it says when it starts.
+    version: u32,
     state: Mutex<State>,
 }
 
@@ -123,7 +125,7 @@ impl Plugin {
 
     /// Any program that calls [`crate::serve`].
     pub fn at(program: PathBuf, arguments: Vec<OsString>) -> Self {
-        Self { program, arguments, frees_programs: false, locked: None, state: Mutex::default() }
+        Self { program, arguments, frees_programs: false, locked: None, version: VERSION, state: Mutex::default() }
     }
 
     /// For a plugin that starts programs for the user. They stay open when the plugin or the app ends.
@@ -141,6 +143,11 @@ impl Plugin {
         Self { locked: Some(lock), ..self }
     }
 
+    /// For programs that are not built with the app and so keep a version of their own.
+    pub fn speaks(self, version: u32) -> Self {
+        Self { version, ..self }
+    }
+
     /// Asks one question and waits for the whole answer. `on_part` gets what arrives before the end,
     /// also after a stop, because what was done by then is done.
     ///
@@ -156,6 +163,17 @@ impl Plugin {
         self.call_with(&[], &|_| question, silence, is_stopped, on_part)
     }
 
+    /// Like [`Self::call`], for long work that can also stand still for a while.
+    pub fn call_resting<P: DeserializeOwned, A: DeserializeOwned>(
+        &self,
+        question: &impl Serialize,
+        silence: Duration,
+        wish: &dyn Fn() -> Wish,
+        on_part: &mut dyn FnMut(P),
+    ) -> Result<A, PluginError> {
+        self.call_wishing(&[], &|_| question, silence, wish, on_part)
+    }
+
     /// Like [`Self::call`], and hands over open files. `question` gets their numbers in the plugin, which must
     /// take and close each of them.
     pub fn call_with<Q: Serialize, P: DeserializeOwned, A: DeserializeOwned>(
@@ -164,6 +182,18 @@ impl Plugin {
         question: &dyn Fn(&[u64]) -> Q,
         silence: Duration,
         is_stopped: &dyn Fn() -> bool,
+        on_part: &mut dyn FnMut(P),
+    ) -> Result<A, PluginError> {
+        let wish = || Wish::stop_if(is_stopped());
+        self.call_wishing(handles, question, silence, &wish, on_part)
+    }
+
+    fn call_wishing<Q: Serialize, P: DeserializeOwned, A: DeserializeOwned>(
+        &self,
+        handles: &[BorrowedHandle],
+        question: &dyn Fn(&[u64]) -> Q,
+        silence: Duration,
+        wish: &dyn Fn() -> Wish,
         on_part: &mut dyn FnMut(P),
     ) -> Result<A, PluginError> {
         // A video asks for each of its pictures. Its caller logs what matters.
@@ -176,7 +206,7 @@ impl Plugin {
             };
             // An error means that it has just ended.
             let given = connection.give(handles).map_err(|_| Broken::Closed);
-            let answer = given.and_then(|given| connection.ask(&question(&given), silence, is_stopped, on_part));
+            let answer = given.and_then(|given| connection.ask(&question(&given), silence, wish, on_part));
             match answer {
                 // It closed because it had nothing to do, just as we asked. A good one does not do that twice.
                 Err(Broken::Closed) if !closed_before => {
@@ -325,7 +355,7 @@ impl Connection {
         };
         threads.map_err(|_| PluginError::Missing)?;
         match greeting.recv_timeout(START_LIMIT) {
-            Ok(Ok(FromPlugin::Hello { version: VERSION })) => Ok(connection),
+            Ok(Ok(FromPlugin::Hello { version })) if version == plugin.version => Ok(connection),
             Ok(Ok(FromPlugin::Hello { .. })) => Err(PluginError::OtherVersion),
             Err(RecvTimeoutError::Timeout) => Err(PluginError::TooSlow),
             _ => Err(PluginError::Broken),
@@ -336,7 +366,7 @@ impl Connection {
         &self,
         question: &impl Serialize,
         silence: Duration,
-        is_stopped: &dyn Fn() -> bool,
+        wish: &dyn Fn() -> Wish,
         on_part: &mut dyn FnMut(P),
     ) -> Result<A, Broken> {
         let failed = |code: &str| Broken::Error(PluginError::Failed(code.into()));
@@ -348,7 +378,7 @@ impl Connection {
             None => return Err(Broken::Closed),
         }
         let result = if self.questions.send(ToPlugin::Ask { id, body }).is_ok() {
-            self.wait(id, &answers, silence, is_stopped, on_part)
+            self.wait(id, &answers, silence, wish, on_part)
         } else {
             Err(Broken::Error(PluginError::Broken))
         };
@@ -378,17 +408,30 @@ impl Connection {
         id: u64,
         answers: &Receiver<FromPlugin>,
         silence: Duration,
-        is_stopped: &dyn Fn() -> bool,
+        wish: &dyn Fn() -> Wish,
         on_part: &mut dyn FnMut(P),
     ) -> Result<A, Broken> {
         let broken = |_| Broken::Error(PluginError::Broken);
         let mut heard = Instant::now();
         let mut stopped: Option<Instant> = None;
+        let mut last = Wish::GoOn;
         loop {
-            if stopped.is_none() && is_stopped() {
-                stopped = Some(Instant::now());
+            let now = if stopped.is_some() { Wish::Stop } else { wish() };
+            if now != last {
+                last = now;
+                let message = match now {
+                    Wish::Stop => {
+                        stopped = Some(Instant::now());
+                        ToPlugin::Cancel { id }
+                    }
+                    _ => ToPlugin::Rest { id, rests: now == Wish::Rest },
+                };
                 // An error means the program is gone, which the next step sees.
-                let _ = self.questions.send(ToPlugin::Cancel { id });
+                let _ = self.questions.send(message);
+            }
+            if now == Wish::Rest {
+                // One that stands still has nothing to say.
+                heard = Instant::now();
             }
             let (since, limit) = stopped.map_or((heard, silence), |at| (at, CANCEL_LIMIT));
             let left = limit.saturating_sub(since.elapsed());

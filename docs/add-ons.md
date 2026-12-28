@@ -16,6 +16,10 @@ start programs, show windows or see other add-ons. It gets what the user agreed 
 | `read` | Each file, already open, only for reading |
 | `write` | New files that it makes are saved beside the items, after a question to the user |
 
+Three things it can still find out: the path behind an open file, the path of its own program, which has the name of the
+Windows user in it, and what Windows itself lets every app container read, such as its own system files. Without a
+network it can send none of that away, but an answer to the app can hold it. An honest add-on uses none of it.
+
 It cannot change, move or delete what is there. It cannot add places to the sidebar, because it has nothing of its own
 to show there.
 
@@ -122,8 +126,9 @@ green, blue, alpha. No side is longer than 4096.
 - No windows: Windows refuses every call of `user32.dll` and `gdi32.dll`. A program that needs one of them does not even
   start. That rules out most frameworks. Rust, Go and C work well when they are linked into one file.
 - Three failures in a row, each too slow, crashed or senseless, and Foldlark switches the add-on off and tells the user
-  its name. `Failed` does not count.
-- Files that are only online are not given with the want `read`.
+  its name. `Failed` does not count. A program that aborts counts as too slow, because Windows holds it for a report.
+- Files that are only online are not given with the want `read`. Items in an archive or on a server are never given:
+  the app says why.
 
 ## Before you give it to others
 

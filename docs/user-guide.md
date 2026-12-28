@@ -74,6 +74,9 @@ Press Alt+D, Ctrl+L or F4, or click the name in the head. Type a full path, such
 to eight folders that fit are offered: the arrow keys choose one, Tab writes it into the box, Enter goes there, and
 Esc ends typing. If nothing is at the path, the box stays open so that you can correct it.
 
+When you have copied a path as text elsewhere, it is offered as soon as the box opens, and Enter goes there. Typing
+anything else takes the offer away. Paths on other PCs are not offered.
+
 ## Folders
 
 ### Going places
@@ -100,18 +103,40 @@ gone, the nearest folder above it that still exists is offered.
 ### List and icons
 
 - **List** (Ctrl+1) has the columns Name, Changed, Type and Size. Click a column name to sort by it, and click again
-  to turn the order around. Drag the edge of a column name to change its width. With the keyboard, move to a column
-  name and press Shift+Left or Shift+Right.
+  to turn the order around. Shift+click another column name, or press Shift+Enter on it, to sort equal items by that
+  one too. Drag the edge of a column name to change its width, or double-click the edge to fit the longest text. With
+  the keyboard, move to a column name and press Shift+Left or Shift+Right.
 - **Icons** (Ctrl+2) shows tiles. Pictures show a small copy of themselves. Ctrl with the mouse wheel changes the
-  size.
-- **Sort and group** in the head sorts by name, date, type or size, and can divide the folder by the date of the last
-  change: Today, Yesterday, Earlier this week, Last week, Earlier this month, then by month. Ctrl+G turns the groups
-  on and off.
+  size. A long name takes up to three lines.
+- **Only names** (Ctrl+3) shows many columns of names, which scroll sideways.
+- **Tiles** (Ctrl+4) show a small picture and beside it the name, the type, the size and the date.
+- **Columns** (Ctrl+5) show the folders above the open one in columns to its left. The Right key or a double click goes
+  into a folder, which opens as the next column. The Left key goes back. The panel on the right shows what is inside
+  the selected file, also when the details panel is off. Going on to other folders keeps the columns, until you
+  choose another view.
+- In the list, a folder opens in place: click the arrow before it, or press the Right key. Right again goes into it.
+  Left closes it, or goes to the folder around the item. In other views, open folders close.
+- **Everything below** in the **View** menu lists all files and folders at any depth in one list. It fills in while it
+  reads, and a button stops a long search. Links to other folders are not followed, and the list ends at 500,000 items.
+  It counts for the open folder until you leave it.
+- **Sort and group** in the head sorts by name, date, type or size, and can divide the folder by any of them: by the
+  last change (Today, Yesterday, Earlier this week, then by month), by type, by size, or by first letter. Ctrl+G turns
+  the groups by date on and off. **Folders first** can be turned off, so that files and folders are sorted together. A
+  click on the title of a group folds it, and **Fold or unfold all** does it for all.
+- A name that is too long loses its middle, never its ending. The pointer shows it whole.
+- In the settings under **Files and folders** you can have dates in full, as Windows writes them. You can also mark
+  what changed today, files over 1 GB, and each type of file. Every mark is a sign with a colour.
+- The details panel says where a link or a shortcut leads, and **Go there** goes to that place. Opening a link to a
+  folder stays on the way through the link. A shortcut to a folder opens in this window.
 - Ctrl+H shows or hides hidden files, Ctrl+Shift+H protected Windows files, and Ctrl+Shift+E the endings of file
   names.
 
-The order, the groups and the view are the same for every folder. They are not remembered for each folder
-separately.
+Each folder remembers its order, its groups, its view and the width of its columns, and opens as you left it. In
+**Sort and group**, under **View**, the last line says where the view of the open folder comes from: from all folders,
+from this folder, or from a rule. In its menu you can use the view for this folder and all below it, for all folders
+with the same kind of files, such as pictures, or for every folder. **Forget this view** and **Remove this rule** go
+back to what counts without it. Of several rules, the one for the closest folder wins, and a folder you changed
+yourself comes before all rules. A setting turns the memory off. Then a change counts for every folder.
 
 ### Git
 
@@ -170,7 +195,8 @@ Everything here can also be reached from the right-click menu and from the searc
 |---|---|
 | Cut, copy, paste | Ctrl+X, Ctrl+C, Ctrl+V |
 | Copy the path as text | Ctrl+Shift+C |
-| Rename | F2 |
+| Copy only the name, or the path in quotation marks, as a relative, network or Linux path or as a web address | **Copy as** in the right-click menu |
+| Rename one item or many | F2 |
 | New folder | Ctrl+Shift+N |
 | New file | **New** in the head, or the right-click menu |
 | Delete to the Recycle Bin | Delete |
@@ -183,13 +209,57 @@ Everything here can also be reached from the right-click menu and from the searc
 saves and renames the next item, Shift+Tab the one before. A name that Windows does not allow is explained below the
 box.
 
+With several items selected, F2 opens a page that renames them all. Add steps at the left: replace text or a regular
+expression, add text, numbers, dates or details of a photo, and change capitals. The new names show at the right while
+you type. A name that is taken or not allowed is marked, and nothing starts until all names work. Files may also swap
+names. **Saved steps** keeps a set of steps for the next time. **Edit as text** shows the names as lines of text to edit
+freely. Nothing starts until there is one line for each item. One undo brings all old names back.
+
+**Select by name, type or date** with `Ctrl+Shift+L`: type a name, a pattern such as `*.jpg` or a regex such as
+`/^IMG_\d+/`, choose a type and a date, and press Enter. What was selected before stays selected.
+
+**The shelf** keeps files from many folders for a while. Put the selected files on it with `Ctrl+Shift+B`, or drop files
+on the button that appears at the lower right while you drag. `Ctrl+B` opens it. **Copy here** and **Move here** put
+everything into the open folder, and you can also drag files out of it. A file that was moved or deleted meanwhile is
+marked and skipped. The shelf is empty again after Foldlark has ended.
+
+**Checksums.** "Checksums" in the right-click menu shows the SHA-256, BLAKE3 or MD5 of the selected files. Paste a
+checksum from elsewhere to see at once whether a file matches. **Save the list** puts a file such as `photo.jpg.sha256`
+beside them, which other programs can read too. Choose "Checksums" on such a list to check its files. A file that
+changes while it is read gets no checksum, and the page says so.
+
+**Change pictures.** "Change pictures" in the right-click menu makes the selected pictures smaller, turns them, saves
+them as JPEG, PNG or TIFF, or removes the place, the camera and other details. The new pictures lie beside the old
+ones. With **Replace the originals** the old ones go to the Recycle Bin, and on a drive without one nothing is
+replaced. Another file type keeps only the date, camera, title, author, copyright and keywords. Animations and scans
+with several pages are left as they are.
+
+**Your commands.** "Your commands" in the right-click menu starts programs of your choice, and Ctrl K finds them too.
+"Edit commands" opens the page to add them: a name, a program and its arguments. `{items}` stands for all selected
+items, `{item}` starts the program once for each of them, and `{folder}` is the open folder. Put quotation marks around
+an argument with spaces. File names are always handed over whole. Programs such as `cmd`, which would read a name as a
+command, get none: write a script file and start that.
+
+**Split and join.** "Split into parts" in the right-click menu writes parts of a large file beside it, such as
+`film.mp4.001`, and a small file with its checksum. Choose "Join the parts" on the first part to get the whole file
+again. The checksum is compared, and a file that is not the same as before is not kept.
+
+**Rules for a folder.** "Rules for this folder" in the right-click menu of the empty space moves files to other folders.
+Say which files a rule is for, such as `*.pdf`, and where they go. The first rule that fits decides. The list shows what
+would happen before anything moves. "Sort new files as they arrive" works while Foldlark runs, waits until a file is
+complete, and leaves the files that are there already. Undo brings sorted files back.
+
+**List of files.** The right-click menu saves the names, sizes and dates of the selected files, or of all that are
+shown, as text, CSV or JSON in the open folder, or prints them.
+
 **Cut and copy** use the Windows clipboard, so files can be pasted into other programs and from them. Cut files look
 paler until they are pasted.
 
-**Drag and drop.** Drag files onto a folder in the list, into the other side, or into another program. Within one
-drive a drag moves, and to another drive it copies. Hold Ctrl to copy or Shift to move. A label at the pointer says
-what will happen. Files dragged in from another program are copied unless you hold Shift. Drag with the right button
-to get a menu when you let go.
+**Drag and drop.** Hold files still over a folder, a tab or a part of the path to open it. If they leave the window
+without being dropped, it goes back. Drag files onto a folder in the list, into the other side, or into another
+program. Within one drive a drag moves, and to another drive it copies. Hold Ctrl to copy or Shift to move. A label at
+the pointer says what will happen. Files dragged in from another program are copied unless you hold Shift. Drag with
+the right button to get a menu when you let go.
 
 **Open with.** The right-click menu of a file lists the apps that can open it, and **Another app** opens the chooser
 of Windows. The menu also has what Windows offers for the file type: Edit, Print, Play, Set as desktop background.
@@ -244,7 +314,17 @@ values" for the rest.
   everything as it was.
 - **Windows properties** opens the window of Windows, with the pages that other programs add to it.
 
+For a drive (right-click it in the sidebar), the window shows its space, how much of its expected life is used, its
+temperature and its **Health** in plain words. Foldlark only repeats what the drive and Windows report. Many USB
+drives report nothing, and then it says "Not reported". A drive that sleeps is not woken to ask.
+
 New details are written into a copy of the file, which takes the place of the file only when it is complete.
+
+### Burning a disc
+
+With a disc in a burner, **Send to** in the right-click menu has **Burn to disc**. Foldlark collects a copy of the
+items in the folder where Windows keeps files for a disc, and then the window of Windows opens and writes them. When
+files from earlier still wait there, Foldlark asks before they go on the disc too. **Show them** opens that folder.
 
 ### Same name
 
@@ -602,7 +682,7 @@ no other program, and no files but those it is asked about. New files that it ma
 
 A switch turns each add-on off, and "Remove" deletes it. One that is too slow or stops working three times in a row is
 switched off, and a message names it. Its columns are in lists with enough room, for the files they are made for, and not
-with two sides. [add-ons.md](add-ons.md) explains how to write one.
+with two sides. In archives and on servers there are no add-ons and scripts. [add-ons.md](add-ons.md) explains how to write one.
 
 **Scripts** are your own PowerShell files. "Open the folder" shows where they go. A file such as `Zip it.ps1` is then
 under Scripts in the right-click menu for files and folders, and gets their full paths as its arguments (`$args`). It
@@ -652,7 +732,8 @@ be changed in this version.
 | Alt+Home | Home |
 | Alt+D, Ctrl+L, F4 | Type a folder path |
 | F5 | Refresh |
-| Ctrl+1, Ctrl+2 | Show as list, as icons |
+| Ctrl+1, Ctrl+2, Ctrl+3, Ctrl+4, Ctrl+5 | Show as list, as icons, only names, as tiles, in columns |
+| Right, Left | Open or close a folder in place in the list, or go to the next or last column |
 | Ctrl+F | Filter this folder |
 | Ctrl+G | Group by last change |
 | Alt+P | Show or hide details |

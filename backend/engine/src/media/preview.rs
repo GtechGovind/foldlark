@@ -15,9 +15,7 @@ use backend_system::{
     media::{MediaError, PreviewFile, Wanted, load_far_picture, load_picture, load_thumbnails, saved_thumbnail},
     operations::OperationError,
 };
-use plugin_api::remote::Progress;
-
-use plugin_api::archives::Part;
+use plugin_api::{Wish, archives::Part, remote::Progress};
 
 use super::{
     JsonLine, Model, OpenMedia, OpenText, Pages, Parts, Picture, Rows, THUMBNAIL_EDGE, Table, is_picture, open,
@@ -99,7 +97,7 @@ pub fn open(parts: &Parts, path: &Path, edge: u32, columns: usize, events: &Even
     let mut progress = |now: Progress| {
         _ = events.send(Preview::Progress { done: now.bytes_done, total: now.bytes_total });
     };
-    match copy_of(path, most, &|| cancel.is_stopped(), &mut progress) {
+    match copy_of(path, most, &|| Wish::stop_if(cancel.is_stopped()), &mut progress) {
         Ok(copy) => open_here(parts, &copy, edge, columns, events, cancel),
         Err(OperationError::Cancelled) => {}
         Err(error) => _ = events.send(Preview::Problem(error.code())),
@@ -153,7 +151,10 @@ fn take_out(
         }
     };
     let names = std::slice::from_ref(&place.inside);
-    parts.archives.fetch(&place, names, Fetch::default(), &stopped, &mut on_part).map(|mut files| files.swap_remove(0))
+    parts
+        .archives
+        .fetch(&place, names, Fetch::default(), &|| Wish::stop_if(stopped()), &mut on_part)
+        .map(|mut files| files.swap_remove(0))
 }
 
 /// Files that the locked program shows. Icons are shown without it too.
@@ -170,8 +171,8 @@ pub fn first_look(
     cancel: &Cancel,
 ) -> Result<Preview, &'static str> {
     if is_remote(path) {
-        let copy =
-            copy_of(path, MAX_FAR_PICTURE, &|| cancel.is_stopped(), &mut |_| ()).map_err(|error| error.code())?;
+        let copy = copy_of(path, MAX_FAR_PICTURE, &|| Wish::stop_if(cancel.is_stopped()), &mut |_| ())
+            .map_err(|error| error.code())?;
         return first_look(parts, &copy, edge, columns, cancel);
     }
     let taken_out = parts.archives.is_inside(path).then(|| take_out(parts, path, &mut |_, _| (), cancel));

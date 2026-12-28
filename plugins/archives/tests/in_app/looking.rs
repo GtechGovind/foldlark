@@ -27,7 +27,7 @@ fn an_archive_lists_like_a_folder_and_follows_changes() {
     place.file("in/a/one.txt", "one");
     place.file("in/two.txt", "two");
     let archive = place.pack("in", "x.zip", Format::Zip);
-    let (running, _open) = place.engine().files.open(&Folder::Folder(archive.clone()), Look::default()).unwrap();
+    let (running, _open) = place.engine().files.open(&Folder::Folder(archive.clone()), Look::default(), None).unwrap();
     let next = || loop {
         match running.next_blocking().unwrap() {
             FolderEvent::Rows(rows) if !rows.is_loading => return rows,
@@ -45,7 +45,7 @@ fn an_archive_lists_like_a_folder_and_follows_changes() {
     place.done(Task::Rename { item: archive.join("two.txt"), name: "three.txt".into() });
     while names(&next()) != ["a", "three.txt"] {}
 
-    let gone = place.engine().files.open(&Folder::Folder(archive.join("no")), Look::default()).unwrap();
+    let gone = place.engine().files.open(&Folder::Folder(archive.join("no")), Look::default(), None).unwrap();
     let event = gone.0.next_blocking().unwrap();
     assert!(matches!(event, FolderEvent::Failed { code: "not_found", above: Some(above) } if above == archive));
 }

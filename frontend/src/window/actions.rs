@@ -4,13 +4,13 @@ use std::path::Path;
 
 use backend_core::{
     actions::{ActionId, Focus, Needs, Situation},
-    items::{Item, ItemKind, ItemPath},
+    items::{Item, ItemKind, ItemPath, PathStyle},
     logs::{Job, events},
     navigation::{PaneError, Place, Tabs, is_remote},
     settings::{NewTab as NewTabShows, OpensIn},
 };
 use backend_engine::media::Wanted;
-use gpui::{Anchor, Context, Pixels, Point, Window};
+use gpui::{Anchor, AppContext, Context, Pixels, Point, Window};
 use gpui_component::{WindowExt, notification::Notification};
 
 use super::{MainWindow, going::Step, opening, pane::Pane, servers, words::blocked};
@@ -19,8 +19,7 @@ use crate::{
     menus,
     preview::{self, is_shown_as_picture},
     settings, sharing,
-    tools::{properties, scan, versions},
-    transfers,
+    tools::{self, Tool, properties, scan, versions},
     ui::text::t,
 };
 
@@ -56,6 +55,7 @@ impl MainWindow {
             }
             Command::Share(items) => sharing::share(items, window, cx),
             Command::CopyPath(item) => menus::copy_paths(&[item], cx),
+            Command::CopyPathsAs(items, style) => self.copy_paths_as(items, style, window, cx),
             Command::OpenTerminal { folder, as_admin } => self.open_terminal(folder, as_admin, window, cx),
             Command::OpenServer { name, then } => self.open_server(name, then, window, cx),
             Command::EditServer(name) => servers::form::open(cx.weak_entity(), name.as_deref(), window, cx),
@@ -66,11 +66,13 @@ impl MainWindow {
             }
             Command::OpenSettingsPage(address) => cx.open_url(address),
             Command::Work(work) => self.work(work, window, cx),
+            Command::RunOwn(command) => self.run_own(command, window, cx),
             Command::Pin(item) => self.pin(&item, window, cx),
             Command::Unpin(item) => self.unpin(&item, window, cx),
             Command::ShowMenu(position) => self.show_menu(position, window, cx),
+            Command::CloseTool => self.close_tool(window, cx),
             Command::EditSettingsFile => self.edit_settings(window, cx),
-            Command::QuitFully => transfers::quit(window, cx),
+            Command::QuitFully => app::quit(window, cx),
             Command::Tell(key) => self.tell(key, window, cx),
         }
     }
@@ -78,17 +80,25 @@ impl MainWindow {
     /// Runs an action when it is allowed now. Otherwise it says why not, unless that is plain to see.
     pub fn run_action(&mut self, id: ActionId, window: &mut Window, cx: &mut Context<Self>) {
         let action = id.action();
-        let ask_clipboard = action.needs.contains(&Needs::Clipboard);
+        let ask_clipboard = action.needs.iter().any(|need| matches!(need, Needs::Clipboard | Needs::Content));
         if let Some(needs) = action.blocked_by(&self.situation(ask_clipboard, cx)) {
-            use Needs::{Back, Forward, OneItem, Selection, Up};
-            if !matches!(needs, Selection | OneItem | Back | Forward | Up) {
+            use Needs::{Back, Forward, Selection, Up};
+            if !matches!(needs, Selection | Back | Forward | Up) {
                 self.tell(blocked(needs), window, cx);
             }
             return;
         }
         let job = Job::start(events::ACTION_RUN);
-        if self.window_action(id, window, cx)
-            || self.file_action(id, window, cx)
+        if self.window_action(id, window, cx) {
+            return job.done(None);
+        }
+        // The files lie under the page, so nothing may happen to them unseen.
+        if self.tool().is_some() {
+            self.tell("tools.busy", window, cx);
+            return job.failed("tool_open");
+        }
+        if self.file_action(id, window, cx)
+            || self.many_action(id, window, cx)
             || self.folder_action(id, window, cx)
             || self.active_pane().is_none_or(|pane| pane.shown_folder().is_none())
         {
@@ -133,6 +143,7 @@ impl MainWindow {
             EditAddress => self.edit_address(window, cx),
             ConnectToServer => self.run(Command::EditServer(None), window, cx),
             ShowUndoHistory => self.transfers.update(cx, |transfers, cx| transfers.show_history(window, cx)),
+            ShowShelf => self.toggle_shelf(window, cx),
             _ => return false,
         }
         true
@@ -179,7 +190,13 @@ impl MainWindow {
                 }
             }
             (Cut | Copy, _) => self.put_on_clipboard(id == Cut, window, cx),
+            (GoToTarget, _) => self.go_to_target(window, cx),
             (CopyPath, _) => menus::copy_paths(&items(self, cx), cx),
+            (CopyName | CopyPathQuoted | CopyPathRelative | CopyPathNetwork | CopyPathLinux | CopyPathWeb, _) => {
+                if let Some(style) = menus::path_style(id) {
+                    self.copy_paths_as(items(self, cx), style, window, cx);
+                }
+            }
             (ShowProperties, Some(folder)) => {
                 let mut chosen = items(self, cx);
                 if chosen.is_empty() {
@@ -199,6 +216,9 @@ impl MainWindow {
                 versions::show(item, self.run.clone(), window, cx);
             }
             (Paste, Some(to)) => self.paste(to, window, cx),
+            (PasteSpecial, Some(to)) => self.paste_special(to, window, cx),
+            (MakeLink, Some(to)) => self.choose_link(items(self, cx), to, window, cx),
+            (FolderFromSelection, _) => self.work(FileWork::Gather(items(self, cx)), window, cx),
             (Delete | DeleteForever, _) => {
                 let work = FileWork::Delete { items: items(self, cx), forever: id == DeleteForever };
                 self.work(work, window, cx);
@@ -209,7 +229,18 @@ impl MainWindow {
             (EmptyRecycleBin, _) => self.work(FileWork::EmptyRecycleBin, window, cx),
             (Undo, _) => self.work(FileWork::Undo, window, cx),
             (Redo, _) => self.work(FileWork::Redo, window, cx),
+            (Rename, Some(_)) if self.situation(false, cx).selected > 1 => self.show_batch_rename(window, cx),
+            (Checksums, Some(_)) => {
+                let (items, run) = (items(self, cx), self.run.clone());
+                let page = cx.new(|cx| tools::Checksums::new(items, run, window, cx));
+                self.show_tool(Tool::Checksums(page), window, cx);
+            }
+            (PutOnShelf, _) => self.put_on_shelf(items(self, cx), window, cx),
             (CopyToOtherPane | MoveToOtherPane, _) => self.send_across(id == MoveToOtherPane, window, cx),
+            (CopyTo | MoveTo, _) => {
+                let items = items(self, cx);
+                self.transfers.update(cx, |transfers, cx| transfers.pick(items, id == MoveTo, window, cx));
+            }
             (id, Some(folder)) => return self.archive_action(id, folder, window, cx),
             _ => return false,
         }
@@ -232,7 +263,14 @@ impl MainWindow {
         }
     }
 
+    /// With two panes, a relative path starts in the other one.
+    fn copy_paths_as(&self, items: Vec<ItemPath>, style: PathStyle, window: &mut Window, cx: &mut Context<Self>) {
+        let from = self.active_panes().and_then(|panes| panes.copy_target().ok()).cloned();
+        menus::copy_paths_as(items, style, from, self.run.clone(), window, cx);
+    }
+
     pub(super) fn work(&mut self, work: FileWork, window: &mut Window, cx: &mut Context<Self>) {
+        self.remember_paste(&work, cx);
         self.transfers.update(cx, |transfers, cx| transfers.start(work, window, cx));
     }
 
@@ -294,9 +332,12 @@ impl MainWindow {
             .settings
             .read(|settings| (settings.show_hidden, settings.show_checksums, settings.show_details));
         view.map_or_else(Default::default, |view| menus::Shown {
-            icons: view.icons,
+            view_as: view.view_as,
+            is_flat: view.is_flat,
             order: view.order,
-            is_grouped: view.is_grouped,
+            group: view.group,
+            source: view.source,
+            content: view.content,
             hidden,
             checksums,
             details,
@@ -315,6 +356,7 @@ impl MainWindow {
         let history = panes.active();
         let place = &history.current().place;
         let transfers = self.transfers.read(cx);
+        let can_paste = ask_clipboard && Backend::engine(cx).shell.can_paste();
         let archive = self.open_archive(cx);
         let facts = pane.facts(cx);
         Situation {
@@ -322,7 +364,8 @@ impl MainWindow {
             in_folder: matches!(place, Place::Folder(_)),
             on_server: matches!(place, Place::Folder(folder) if is_remote(folder)),
             in_recycle_bin: *place == Place::RecycleBin,
-            can_paste: ask_clipboard && Backend::engine(cx).shell.can_paste(),
+            can_paste,
+            can_paste_special: can_paste || ask_clipboard && Backend::engine(cx).shell.has_content(),
             can_go_back: history.can_go_back(),
             can_go_forward: history.can_go_forward(),
             can_go_up: history.can_go_up(),

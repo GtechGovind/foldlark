@@ -21,6 +21,7 @@ use crate::ui::{
 };
 use crate::window::{
     MainWindow,
+    spring::{Spot, springs},
     stack::{Layout, TOP},
     words::{place_icon, place_name},
 };
@@ -209,7 +210,7 @@ impl MainWindow {
                 this.tabs.move_to(dragged.0, at);
                 cx.notify();
             }));
-        Some(element.into_any_element())
+        Some(springs(element, Spot::Tab(id), cx).into_any_element())
     }
 
     fn close_button(&self, tab: &Tab, at: usize, cx: &mut Context<Self>) -> impl IntoElement {

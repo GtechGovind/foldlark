@@ -2,7 +2,7 @@
 
 use backend_core::{
     items::SortBy,
-    settings::{Settings, Terminal},
+    settings::{Settings, Terminal, ViewAs},
 };
 
 use super::options::{Control::*, Group, Page, Pick, Range, Setting, Words};
@@ -94,13 +94,28 @@ pub const PAGE: Page = Page {
                         control: List(&[
                             Pick {
                                 label: "settings.group_none",
-                                is_chosen: |now| !now.group_by_date,
-                                choose: |new| new.group_by_date = false,
+                                is_chosen: |now| now.group_by.is_none(),
+                                choose: |new| new.group_by = None,
                             },
                             Pick {
                                 label: "settings.group_date",
-                                is_chosen: |now| now.group_by_date,
-                                choose: |new| new.group_by_date = true,
+                                is_chosen: |now| now.group_by == Some(SortBy::Date),
+                                choose: |new| new.group_by = Some(SortBy::Date),
+                            },
+                            Pick {
+                                label: "settings.group_type",
+                                is_chosen: |now| now.group_by == Some(SortBy::Type),
+                                choose: |new| new.group_by = Some(SortBy::Type),
+                            },
+                            Pick {
+                                label: "settings.group_size",
+                                is_chosen: |now| now.group_by == Some(SortBy::Size),
+                                choose: |new| new.group_by = Some(SortBy::Size),
+                            },
+                            Pick {
+                                label: "settings.group_name",
+                                is_chosen: |now| now.group_by == Some(SortBy::Name),
+                                choose: |new| new.group_by = Some(SortBy::Name),
                             },
                         ]),
                     },
@@ -116,17 +131,36 @@ pub const PAGE: Page = Page {
                 title: "settings.layout",
                 rows: &[
                     Setting {
+                        label: "settings.remember_views",
+                        control: Switch(|now| now.remember_views, |new, is_on| new.remember_views = is_on),
+                    },
+                    Setting {
                         label: "settings.open_as",
-                        control: Choice(&[
+                        control: List(&[
                             Pick {
                                 label: "settings.as_list",
-                                is_chosen: |now| !now.open_as_icons,
-                                choose: |new| new.open_as_icons = false,
+                                is_chosen: |now| now.open_as == ViewAs::Rows,
+                                choose: |new| new.open_as = ViewAs::Rows,
+                            },
+                            Pick {
+                                label: "settings.as_names",
+                                is_chosen: |now| now.open_as == ViewAs::Names,
+                                choose: |new| new.open_as = ViewAs::Names,
                             },
                             Pick {
                                 label: "settings.as_icons",
-                                is_chosen: |now| now.open_as_icons,
-                                choose: |new| new.open_as_icons = true,
+                                is_chosen: |now| now.open_as == ViewAs::Icons,
+                                choose: |new| new.open_as = ViewAs::Icons,
+                            },
+                            Pick {
+                                label: "settings.as_tiles",
+                                is_chosen: |now| now.open_as == ViewAs::Tiles,
+                                choose: |new| new.open_as = ViewAs::Tiles,
+                            },
+                            Pick {
+                                label: "settings.as_columns",
+                                is_chosen: |now| now.open_as == ViewAs::Columns,
+                                choose: |new| new.open_as = ViewAs::Columns,
                             },
                         ]),
                     },
@@ -141,6 +175,22 @@ pub const PAGE: Page = Page {
                             write: |new, value| new.icon_size = value,
                             words: Words::Pixels,
                         }),
+                    },
+                    Setting {
+                        label: "settings.full_dates",
+                        control: Switch(|now| now.full_dates, |new, is_on| new.full_dates = is_on),
+                    },
+                    Setting {
+                        label: "settings.mark_new",
+                        control: Switch(|now| now.mark_new, |new, is_on| new.mark_new = is_on),
+                    },
+                    Setting {
+                        label: "settings.mark_large",
+                        control: Switch(|now| now.mark_large, |new, is_on| new.mark_large = is_on),
+                    },
+                    Setting {
+                        label: "settings.mark_types",
+                        control: Switch(|now| now.mark_types, |new, is_on| new.mark_types = is_on),
                     },
                     Setting {
                         label: "settings.details",

@@ -4,24 +4,31 @@
 mod actions;
 mod address_bar;
 mod archives;
+mod burning;
 mod details;
 mod details_panel;
 mod from_outside;
 mod gestures;
 mod going;
 mod head;
+mod links;
+mod many;
 mod opening;
 mod outside;
 mod pane;
+mod pasted;
 mod remember;
 mod servers;
 mod sheets;
+mod shelf;
+mod shelf_draw;
 mod sidebar;
+mod spring;
 mod stack;
 mod tabs;
 #[cfg(test)]
 #[path = "../../tests/unit/window.rs"]
-mod tests;
+pub(crate) mod tests;
 #[cfg(test)]
 #[path = "../../tests/unit/window/archives.rs"]
 mod tests_archives;
@@ -34,6 +41,7 @@ mod tests_places;
 #[cfg(test)]
 #[path = "../../tests/unit/window/start.rs"]
 mod tests_start;
+mod tool;
 mod words;
 
 use std::{collections::HashMap, rc::Rc};
@@ -54,7 +62,7 @@ use gpui::{
 pub use details_panel::when;
 pub use from_outside::{can_run_from_outside, open_from_outside, run_from_outside, select_from_outside};
 pub use opening::{in_front, open, open_on, say, settings_changed, start_place, tell};
-pub use words::settings_problem;
+pub use words::{settings_problem, view_problem};
 
 use crate::{
     app::{self, Backend, Run},
@@ -104,6 +112,11 @@ pub struct MainWindow {
     sharing: Entity<Sharing>,
     connecting: servers::Connecting,
     details: details::Details,
+    pasted: Option<pasted::Pasted>,
+    /// Opens what files are held over.
+    spring: spring::Spring,
+    tool: Option<tool::OpenTool>,
+    shelf: shelf::Shelf,
     _remembered: [Subscription; 2],
     _subscriptions: Vec<Subscription>,
 }
@@ -144,9 +157,11 @@ impl MainWindow {
                 cx.observe(&sharing, |_, _, cx| cx.notify()),
                 cx.subscribe(&preview, Self::preview_beside),
                 cx.subscribe_in(&transfers, window, Self::work_ended),
-                cx.observe_window_activation(window, |_, window, cx| {
+                cx.observe_window_activation(window, |this, window, cx| {
                     if window.is_window_active() {
                         opening::came_to_front(window, cx);
+                        // Other apps may have moved something meanwhile.
+                        this.check_shelf(cx);
                         // Another app may have put something else on the clipboard.
                         if !Backend::engine(cx).shell.can_paste() {
                             crate::files::set_cut(Vec::new(), cx);
@@ -167,6 +182,10 @@ impl MainWindow {
             sharing,
             connecting: servers::Connecting::default(),
             details: details::Details::default(),
+            pasted: None,
+            spring: spring::Spring::default(),
+            tool: None,
+            shelf: shelf::Shelf::new(cx),
             preview,
             run,
         };
@@ -208,9 +227,14 @@ impl MainWindow {
 
     /// Shows the result of file work where the user is looking. It never takes them to another place.
     fn work_ended(&mut self, _: &Entity<Transfers>, ended: &Ended, window: &mut Window, cx: &mut Context<Self>) {
+        if let Task::Copy { to, .. } | Task::Move { to, .. } | Task::Link { to, .. } = &ended.task {
+            self.select_pasted(to, &ended.placed, cx);
+        }
         match &ended.task {
+            // From a page that covers the files, so nobody could see it.
+            Task::Save { .. } if ended.all_done && self.tool().is_some() => self.tell("tools.saved", window, cx),
             // Ready to type a better name.
-            Task::New { .. } | Task::NewFrom { .. } | Task::Admin(_) => {
+            Task::New { .. } | Task::NewFrom { .. } | Task::Save { .. } | Task::Gather { .. } | Task::Admin(_) => {
                 if let Some(made) = &ended.made {
                     // Another name would need admin rights again.
                     self.select_here(made, !matches!(ended.task, Task::Admin(_)), cx);
@@ -224,7 +248,17 @@ impl MainWindow {
             Task::Fetch { items, reason } if !ended.fetched.is_empty() => {
                 self.taken_out(items, *reason, ended.fetched.clone(), window, cx);
             }
+            Task::Burn(items) if ended.all_done => self.burn(items.clone(), false, window, cx),
             Task::Rename { item, name } if ended.all_done => self.select_here(&item.with_file_name(name), false, cx),
+            Task::Pictures { .. } | Task::Split { .. } | Task::Join(_) => {
+                if ended.unchecked {
+                    self.tell("tools.split.unchecked", window, cx);
+                }
+                if let Some(made) = &ended.made {
+                    self.select_here(made, false, cx);
+                }
+            }
+            Task::RenameMany(_) => self.renamed_many(ended, window, cx),
             // Pasting files again that were cut and have moved would only fail.
             Task::Move { items, .. } if ended.all_done => {
                 if let Ok(clearing) = Backend::engine(cx).shell.clear_cut_files(items.clone()) {
@@ -237,6 +271,12 @@ impl MainWindow {
         if matches!(ended.task, Task::Open(_)) {
             return;
         }
+        if let Task::Move { items, .. } = &ended.task
+            && ended.all_done
+        {
+            self.take_off_shelf(items, window, cx);
+        }
+        self.check_shelf(cx);
         // Nobody tells when something changes in the Recycle Bin, on a server or on some network drives.
         let silent: Vec<_> = self
             .panes
@@ -310,6 +350,7 @@ impl Render for MainWindow {
                 app::after_first_frame(cx);
             });
         }
+        self.drop_old_tool();
         let layout = Layout::of(window, cx);
         let front = self.front(f32::from(layout.sheets.size.width), window, cx);
         let stack = self.stack(&layout, front, window, cx);
@@ -321,11 +362,13 @@ impl Render for MainWindow {
             let cards = cards.into_iter().flatten().collect();
             side.left(px(12.)).bottom(px(14.)).child(self.sidebar(cards, cx))
         };
-        let (this, colors) = (cx.entity(), colors(cx));
+        let shelf = self.shelf(window, cx);
+        let (this, files, colors) = (cx.entity(), cx.entity(), colors(cx));
         div()
             .track_focus(&self.focus)
             .capture_key_down(cx.listener(Self::on_key_first))
             .on_key_down(cx.listener(Self::on_key))
+            .on_drag_move(cx.listener(Self::files_move))
             .relative()
             .size_full()
             .bg(colors.frame)
@@ -334,10 +377,12 @@ impl Render for MainWindow {
             .font_family(theme::FONT)
             // The first of all, so that it sees every scroll before the lists do.
             .child(canvas(|_, _, _| {}, move |_, (), window, _| Self::watch_mouse(this, window)).absolute())
+            .child(canvas(|_, _, _| {}, move |_, (), window, _| Self::watch_files(files, window)).absolute())
             .child(self.title_bar(&layout, window, cx))
             // Below the title bar, so that popups of the stack do not lie under it.
             .child(div().absolute().top(px(TOP)).left_0().right_0().bottom_0().child(side).child(stack))
             .children(layout.is_small.then(|| self.floating_cards(cx)))
+            .children(shelf)
             .child(self.transfers.clone())
             .child(self.sharing.clone())
             .child(self.preview.clone())

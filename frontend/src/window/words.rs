@@ -77,6 +77,7 @@ pub fn blocked(needs: Needs) -> &'static str {
         Needs::OnThisPc => "window.blocked.on_a_server",
         Needs::RecycleBin => "window.blocked.not_in_recycle_bin",
         Needs::Clipboard => "window.blocked.nothing_to_paste",
+        Needs::Content => "window.blocked.nothing_copied",
         Needs::Back => "window.blocked.nothing_behind",
         Needs::Forward => "window.blocked.nothing_ahead",
         Needs::Up => "window.blocked.at_the_top",
@@ -117,6 +118,14 @@ pub fn settings_problem(code: &str) -> &'static str {
         "read_only" => "window.settings.read_only",
         "disk_full" => "window.settings.disk_full",
         _ => "window.settings.failed",
+    }
+}
+
+/// Why the view of a folder was not saved.
+pub fn view_problem(code: &str) -> &'static str {
+    match code {
+        "disk_full" => "window.view.disk_full",
+        _ => "window.view.failed",
     }
 }
 

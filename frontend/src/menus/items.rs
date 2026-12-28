@@ -15,6 +15,7 @@ use super::{
     Shown,
     others::send_to,
     parts::{sort_menu, view_menu},
+    paths::{selected_as, these_as},
     rows::{Choice, Menu, Row},
     work::copy_paths,
 };
@@ -31,7 +32,7 @@ pub struct Kind {
 
 /// The menu for `items`, or for the place itself when there are none.
 /// Without a `kind`, one item can be a file or a folder.
-pub fn menu(items: &[ItemPath], place: &Place, now: &Situation, shown: Shown, kind: Option<&Kind>) -> Menu {
+pub fn menu(items: &[ItemPath], place: &Place, now: &Situation, shown: &Shown, kind: Option<&Kind>) -> Menu {
     match (place, items) {
         (Place::Folder(folder), []) => empty_space(folder, now, shown),
         (Place::Folder(folder), _) => in_folder(folder, items, now, kind),
@@ -51,7 +52,7 @@ pub fn menu(items: &[ItemPath], place: &Place, now: &Situation, shown: Shown, ki
     }
 }
 
-fn empty_space(folder: &ItemPath, now: &Situation, shown: Shown) -> Menu {
+fn empty_space(folder: &ItemPath, now: &Situation, shown: &Shown) -> Menu {
     Menu::new(vec![
         vec![
             Row::action(ActionId::NewFolder, "folder-plus", "menus.new_folder", now),
@@ -59,11 +60,13 @@ fn empty_space(folder: &ItemPath, now: &Situation, shown: Shown) -> Menu {
         ],
         vec![
             Row::action(ActionId::Paste, "paste", "menus.paste", now),
+            Row::action(ActionId::PasteSpecial, "link", "menus.paste_special", now),
             Row::action(ActionId::Undo, "undo", "menus.undo", now),
         ],
         vec![
             Row::sub("sort", "menus.sort", sort_menu(shown)),
             Row::sub("grid", "menus.view", view_menu(shown)),
+            Row::action(ActionId::SelectMatching, "check", "menus.select_matching", now),
             Row::action(ActionId::ShowHidden, "eye", "menus.show_hidden", now).checked(shown.hidden),
             Row::action(ActionId::Refresh, "refresh", "menus.refresh", now),
         ],
@@ -73,10 +76,11 @@ fn empty_space(folder: &ItemPath, now: &Situation, shown: Shown) -> Menu {
         } else {
             terminals(folder, ActionId::OpenTerminal.action().shortcut)
         },
-        if now.in_archive {
+        if now.in_archive || now.on_server {
             vec![copy_folder_path(folder)]
         } else {
-            [vec![copy_folder_path(folder)], about(std::slice::from_ref(folder))].concat()
+            let folder_only = std::slice::from_ref(folder);
+            vec![copy_folder_path(folder), these_as(folder_only), show_in_explorer(folder), properties(folder_only)]
         },
     ])
 }
@@ -125,26 +129,37 @@ fn in_folder(folder: &ItemPath, items: &[ItemPath], now: &Situation, kind: Optio
     if is_folder(items, kind) {
         open.push(Row::action(ActionId::Pin, "pin", "menus.pin", now));
     }
-    let other_pane = if now.is_split {
-        vec![
-            Row::action(ActionId::CopyToOtherPane, "split", "menus.copy_to_other_pane", now),
-            Row::action(ActionId::MoveToOtherPane, "move", "menus.move_to_other_pane", now),
-        ]
-    } else {
-        Vec::new()
-    };
     let mut packing = vec![Row::action(ActionId::MakeArchive, "zip", "menus.make_archive", now)];
     if now.only_archives {
         packing.insert(0, extract(items, now));
         packing.push(Row::action(ActionId::TestArchive, "check-circle", "menus.test_archive", now));
     }
+    let mut send = vec![
+        Row::action(ActionId::CopyTo, "copy", "menus.copy_to", now),
+        Row::action(ActionId::MoveTo, "move", "menus.move_to", now),
+    ];
     if now.on_server {
         packing.clear();
+    } else {
+        send.push(Row::action(ActionId::FolderFromSelection, "folder-plus", "menus.folder_from_selection", now));
+        send.push(Row::action(ActionId::MakeLink, "link", "menus.make_link", now));
+    }
+    if now.is_split {
+        send.push(Row::action(ActionId::CopyToOtherPane, "split", "menus.copy_to_other_pane", now));
+        send.push(Row::action(ActionId::MoveToOtherPane, "move", "menus.move_to_other_pane", now));
     }
     let copy_path = Row::action(ActionId::CopyPath, "link", "menus.copy_path", now);
+    let is_shortcut = matches!(items, [item] if item.extension().is_some_and(|it| it.eq_ignore_ascii_case("lnk")));
+    let target = is_shortcut.then(|| Row::action(ActionId::GoToTarget, "forward", "menus.go_to_target", now));
+    let shelf = Row::action(ActionId::PutOnShelf, "shelf", "menus.put_on_shelf", now);
+    let checksums = Row::action(ActionId::Checksums, "shield", "menus.checksums", now);
     let share = Row::action(ActionId::Share, "share", "menus.share", now);
-    let more =
-        if now.on_server { vec![copy_path] } else { [verbs(items, kind), vec![share, send_to(), copy_path]].concat() };
+    let more = if now.on_server {
+        vec![copy_path]
+    } else {
+        let ours = vec![share, send_to(), copy_path, selected_as(now), shelf, checksums];
+        [verbs(items, kind), target.into_iter().collect(), ours].concat()
+    };
     // In a selected folder, otherwise in the open one like the shortcut.
     let terminal = match items {
         [inner] if is_folder(items, kind) => terminals(inner, None),
@@ -159,7 +174,7 @@ fn in_folder(folder: &ItemPath, items: &[ItemPath], now: &Situation, kind: Optio
     if now.in_archive {
         return Menu { tiles, ..Menu::new(in_archive(items, now, kind)) };
     }
-    Menu { tiles, ..Menu::new(vec![open, packing, other_pane, more, terminal, about(items)]) }
+    Menu { tiles, ..Menu::new(vec![open, packing, send, more, terminal, about_selection(items, now)]) }
 }
 
 /// These items are not the selection of a folder, so each command names them.
@@ -180,7 +195,7 @@ fn on_home(first: &ItemPath, items: &[ItemPath], kind: Option<&Kind>) -> Menu {
     let more = if is_remote(first) {
         vec![copy_path]
     } else {
-        [verbs(items, kind), vec![share, send_to(), copy_path]].concat()
+        [verbs(items, kind), vec![share, send_to(), copy_path, these_as(items)]].concat()
     };
     let terminal = if is_folder(items, kind) { terminals(first, None) } else { Vec::new() };
     Menu::new(vec![open, more, terminal, about(items)])
@@ -268,19 +283,31 @@ fn is_folder(items: &[ItemPath], kind: Option<&Kind>) -> bool {
     items.len() == 1 && kind.is_some_and(|kind| kind.folder)
 }
 
-fn about(items: &[ItemPath]) -> Vec<Row> {
+/// Works on what is selected, so nothing has to copy a long list of files.
+fn about_selection(items: &[ItemPath], now: &Situation) -> Vec<Row> {
     // Nothing of Windows and of other programs reaches a server.
+    if now.on_server {
+        return Vec::new();
+    }
+    let mut rows = one_item(items);
+    rows.push(Row::action(ActionId::CheckForViruses, "shield", "menus.check_for_viruses", now));
+    rows.push(Row::action(ActionId::ShowProperties, "info", "menus.properties", now));
+    rows
+}
+
+fn about(items: &[ItemPath]) -> Vec<Row> {
     if items.iter().any(|item| is_remote(item)) {
         return Vec::new();
     }
-    let mut rows = Vec::new();
-    if let [item] = items {
-        rows.push(show_in_explorer(item));
-        rows.push(Row::ask("history", "menus.older_versions", Command::ShowVersions(item.clone())));
-    }
+    let mut rows = one_item(items);
     rows.push(Row::ask("shield", "menus.check_for_viruses", Command::CheckForViruses(items.to_vec())));
     rows.push(properties(items));
     rows
+}
+
+fn one_item(items: &[ItemPath]) -> Vec<Row> {
+    let [item] = items else { return Vec::new() };
+    vec![show_in_explorer(item), Row::ask("history", "menus.older_versions", Command::ShowVersions(item.clone()))]
 }
 
 fn show_in_explorer(place: &ItemPath) -> Row {

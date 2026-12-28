@@ -1,11 +1,9 @@
-//! Follows the settings that change how folders look, and saves what the user changes in the list itself.
-
-use std::time::Duration;
+//! Follows the settings that change how folders look, and carries out what the user changes in the list itself.
 
 use backend_core::{
     actions::ActionId,
-    items::{Show, SortBy, SortOrder},
-    settings::{Settings, Typing},
+    items::{Column, Common, Show, SortBy, SortOrder},
+    settings::{Settings, Typing, ViewAs, ViewSource},
 };
 use backend_engine::files::Look;
 use gpui::Context;
@@ -16,9 +14,6 @@ use crate::{
     ui::theme::sizes,
 };
 
-/// Zooming with the wheel changes the size many times. It is saved once, this long after the last change.
-const RESTED: Duration = Duration::from_millis(400);
-
 /// The settings that need no new rows.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Chosen {
@@ -27,6 +22,10 @@ pub struct Chosen {
     pub thumbnails: bool,
     pub one_click: bool,
     pub typing: Typing,
+    pub full_dates: bool,
+    pub mark_new: bool,
+    pub mark_large: bool,
+    pub mark_types: bool,
 }
 
 impl Chosen {
@@ -37,6 +36,10 @@ impl Chosen {
             thumbnails: settings.thumbnails,
             one_click: settings.one_click,
             typing: settings.typing,
+            full_dates: settings.full_dates,
+            mark_new: settings.mark_new,
+            mark_large: settings.mark_large,
+            mark_types: settings.mark_types,
         }
     }
 }
@@ -47,16 +50,24 @@ pub fn look_of(settings: &Settings) -> Look {
         order: SortOrder {
             by: settings.sort_by,
             descending: settings.sort_descending,
+            then: None,
             folders_first: settings.folders_first,
         },
-        is_grouped: settings.group_by_date,
+        group: settings.group_by,
+        folded: Vec::new(),
         show: Show { hidden: settings.show_hidden, system: settings.show_protected },
         filter: String::new(),
+        open: Vec::new(),
+        is_flat: false,
     }
 }
 
 pub fn icons_of(settings: &Settings) -> f32 {
-    f32::from(settings.icon_size).clamp(ICONS[0], ICONS[2])
+    clamp_icons(settings.icon_size)
+}
+
+pub fn clamp_icons(size: u16) -> f32 {
+    f32::from(size).clamp(ICONS[0], ICONS[2])
 }
 
 impl FolderView {
@@ -64,19 +75,19 @@ impl FolderView {
     pub fn settings_changed(&mut self, cx: &mut Context<Self>) {
         let settings = Backend::engine(cx).settings.read(Settings::clone);
         let sizes = sizes(cx);
+        // What the user or a rule says about this folder is stronger.
+        let is_usual = !settings.remember_views || matches!(self.origin.source, None | Some(ViewSource::Usual));
         // The file keeps whole pixels, and our own size comes back from it after zooming.
-        let is_ours = self.saver.is_some() || self.last_icons.round() == icons_of(&settings);
-        let icons = if is_ours { self.last_icons } else { icons_of(&settings) };
-        let as_icons = if settings.open_as_icons == self.seen.open_as_icons {
-            self.icons.is_some()
-        } else {
-            settings.open_as_icons
-        };
-        let now = (sizes.row, sizes.text, as_icons.then_some(icons));
-        if now != (self.row, self.text, self.icons) {
-            self.keep_first_row(|this| (this.row, this.text, this.icons) = now);
+        let is_ours = !is_usual || self.saver.is_some() || self.icon_size.round() == icons_of(&settings);
+        let icons = if is_ours { self.icon_size } else { icons_of(&settings) };
+        let view_as = if !is_usual || settings.open_as == self.seen.open_as { self.view_as } else { settings.open_as };
+        let now = (sizes.row, sizes.text, view_as, icons);
+        if now != (self.row, self.text, self.view_as, self.icon_size) {
+            self.keep_first_row(|this| {
+                (this.row, this.text, this.view_as, this.icon_size) = now;
+                this.measure_names(cx);
+            });
         }
-        self.last_icons = icons;
         let chosen = Chosen::read(&settings);
         if chosen.thumbnails != self.chosen.thumbnails {
             self.pictures.clear(None, cx);
@@ -84,18 +95,36 @@ impl FolderView {
         self.chosen = chosen;
         let (old, mut look) = (look_of(&self.seen), look_of(&settings));
         look.filter.clone_from(&self.look.filter);
-        if (look.order.by, look.order.descending) == (old.order.by, old.order.descending) {
-            (look.order.by, look.order.descending) = (self.look.order.by, self.look.order.descending);
+        look.is_flat = self.look.is_flat;
+        if self.view_as == ViewAs::Rows {
+            look.open.clone_from(&self.look.open);
         }
-        if look.is_grouped == old.is_grouped {
-            look.is_grouped = self.look.is_grouped;
+        if !is_usual {
+            look.order = self.look.order;
+        } else if (look.order.by, look.order.descending) == (old.order.by, old.order.descending) {
+            look.order = SortOrder { folders_first: look.order.folders_first, ..self.look.order };
         }
+        if !is_usual || look.group == old.group {
+            look.group = self.look.group;
+            look.folded.clone_from(&self.look.folded);
+        }
+        let is_ruled_anew =
+            (settings.remember_views, &settings.view_rules) != (self.seen.remember_views, &self.seen.view_rules);
         self.seen = settings;
         self.added.rows_changed();
         self.go_on_with_git(cx);
+        let is_other_look = (look.order, look.show) != (self.look.order, self.look.show);
         if look != self.look {
             self.look = look;
             self.look_again(cx);
+        }
+        if is_other_look {
+            self.parents_again(cx)
+        } else {
+            self.parents_follow(cx)
+        }
+        if is_ruled_anew {
+            self.find_view_again();
         }
         cx.notify();
     }
@@ -104,26 +133,84 @@ impl FolderView {
     pub(super) fn sort_by(&mut self, by: SortBy, cx: &mut Context<Self>) {
         let order = &mut self.look.order;
         order.descending = if order.by == by { !order.descending } else { matches!(by, SortBy::Date | SortBy::Size) };
-        order.by = by;
+        (order.by, order.then) = (by, None);
         let SortOrder { by, descending, .. } = *order;
-        self.save(move |settings| (settings.sort_by, settings.sort_descending) = (by, descending), cx);
+        self.view_changed(move |settings| (settings.sort_by, settings.sort_descending) = (by, descending), cx);
         self.look_again(cx);
     }
 
-    /// Shows or hides hidden files, system files or name endings, or divides the folder by date.
+    /// Decides between items that are equal in the first column. The first column itself only turns around.
+    pub(super) fn sort_then_by(&mut self, by: SortBy, cx: &mut Context<Self>) {
+        let order = &mut self.look.order;
+        if order.by == by {
+            order.descending = !order.descending;
+        } else {
+            let is_same = order.then.filter(|then| then.by == by);
+            let descending = is_same.map_or(matches!(by, SortBy::Date | SortBy::Size), |then| !then.descending);
+            order.then = Some(Column { by, descending });
+        }
+        let SortOrder { by, descending, .. } = *order;
+        self.view_changed(move |settings| (settings.sort_by, settings.sort_descending) = (by, descending), cx);
+        self.look_again(cx);
+    }
+
+    /// Divides the folder by this column. The same one again ends it.
+    pub(super) fn group_by(&mut self, by: SortBy, cx: &mut Context<Self>) {
+        let group = (self.look.group != Some(by)).then_some(by);
+        self.look.group = group;
+        self.look.folded.clear();
+        self.view_changed(move |settings| settings.group_by = group, cx);
+        self.look_again(cx);
+    }
+
+    /// Shows only the title of a group, or its items again.
+    pub(super) fn fold(&mut self, group: &Common, cx: &mut Context<Self>) {
+        let folded = &mut self.look.folded;
+        match folded.iter().position(|other| other == group) {
+            Some(at) => _ = folded.remove(at),
+            None => folded.push(group.clone()),
+        }
+        self.fold_changed(cx);
+    }
+
+    /// Folds every group, or unfolds them when all are folded.
+    pub(super) fn fold_all(&mut self, cx: &mut Context<Self>) {
+        let groups = &self.rows.groups;
+        let are_all = groups.iter().all(|group| group.is_folded);
+        self.look.folded = if are_all { Vec::new() } else { groups.iter().map(|group| group.common.clone()).collect() };
+        self.fold_changed(cx);
+    }
+
+    /// The order stays, so the list stays where it is too.
+    fn fold_changed(&mut self, cx: &mut Context<Self>) {
+        // How all folders look does not say which groups are folded.
+        if self.seen.remember_views {
+            self.view_changed(|_| {}, cx);
+        }
+        self.look_again(cx);
+        self.look_changed = false;
+    }
+
+    /// With folders first, or all sorted together.
+    pub(super) fn toggle_folders_first(&mut self, cx: &mut Context<Self>) {
+        let is_on = !self.look.order.folders_first;
+        self.look.order.folders_first = is_on;
+        self.view_changed(move |settings| settings.folders_first = is_on, cx);
+        self.look_again(cx);
+    }
+
+    /// Shows or hides hidden files, system files or name endings.
     pub(super) fn toggle(&mut self, action: ActionId, cx: &mut Context<Self>) {
-        let Look { show, is_grouped, .. } = &mut self.look;
+        let show = &mut self.look.show;
         let value = match action {
             ActionId::ShowHidden => &mut show.hidden,
             ActionId::ShowSystem => &mut show.system,
-            ActionId::GroupByDate => is_grouped,
             ActionId::ShowChecksums => &mut self.chosen.checksums,
             _ => &mut self.chosen.endings,
         };
         *value = !*value;
         let value = *value;
         match action {
-            ActionId::GroupByDate => self.save(move |settings| settings.group_by_date = value, cx),
             ActionId::ShowHidden => change_settings(move |settings| settings.show_hidden = value, cx),
             ActionId::ShowSystem => change_settings(move |settings| settings.show_protected = value, cx),
             ActionId::ShowChecksums => change_settings(move |settings| settings.show_checksums = value, cx),
@@ -132,38 +219,30 @@ impl FolderView {
         // With the endings and checksums only the drawn names change, not the rows.
         if !matches!(action, ActionId::ShowEndings | ActionId::ShowChecksums) {
             self.look_again(cx);
+            self.parents_again(cx);
         }
     }
 
-    /// Other folders open the same way. Of two side by side, each keeps its own.
-    fn save(&self, change: impl FnOnce(&mut Settings), cx: &mut Context<Self>) {
-        if !self.is_split {
-            change_settings(change, cx);
-        }
-    }
-
-    pub(super) fn show_icons(&mut self, is_icons: bool, cx: &mut Context<Self>) {
-        let icons = is_icons.then_some(self.last_icons);
-        self.keep_first_row(|this| this.icons = icons);
+    pub(super) fn show_as(&mut self, view_as: ViewAs, cx: &mut Context<Self>) {
+        self.keep_first_row(|this| {
+            this.view_as = view_as;
+            this.measure_names(cx);
+        });
         self.pictures.rows_changed();
-        self.save(move |settings| settings.open_as_icons = is_icons, cx);
+        self.close_in_place(cx);
+        self.parents_follow(cx);
+        self.view_changed(move |settings| settings.open_as = view_as, cx);
         cx.notify();
     }
 
     /// Makes the icons larger or smaller.
     pub(super) fn zoom(&mut self, by: f32, cx: &mut Context<Self>) {
-        let Some(icons) = self.icons else { return };
+        let Some(icons) = self.icons() else { return };
         let icons = (icons * by).clamp(ICONS[0], ICONS[2]);
-        self.last_icons = icons;
-        self.keep_first_row(|this| this.icons = Some(icons));
-        self.saver = Some(cx.spawn(async move |this, cx| {
-            cx.background_executor().timer(RESTED).await;
-            // Closing the pane drops this task, so the view is still here.
-            let _ = this.update(cx, |this, cx| {
-                this.saver = None;
-                change_settings(move |settings| settings.icon_size = icons.round() as u16, cx);
-            });
-        }));
-        cx.notify();
+        self.keep_first_row(|this| {
+            this.icon_size = icons;
+            this.measure_names(cx);
+        });
+        self.view_changes(cx);
     }
 }

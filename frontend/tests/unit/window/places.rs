@@ -318,6 +318,9 @@ fn two_folders_side_by_side_are_sorted_each_for_itself(cx: &mut TestAppContext) 
     };
     run(&view, Command::Action(ActionId::SplitPanes), cx);
     go(&view, &folder.0.join("one"), cx);
+    // A side that is still opening would open with what the other one remembers for this folder.
+    let is_here = |view: &MainWindow, cx: &gpui::App| view.panes.values().all(|pane| !pane.facts(cx).is_loading);
+    until(cx, |cx| view.read_with(cx, is_here));
     run(&view, Command::Action(ActionId::SortBySize), cx);
     assert_eq!([Side::Left, Side::Right].map(|side| sorted_by_size(side, cx)), [true, false]);
     assert!(cx.update(|_, cx| Backend::engine(cx).settings.read(|settings| settings.sort_by != SortBy::Size)));
@@ -358,4 +361,25 @@ fn the_window_obeys_what_the_user_set(cx: &mut TestAppContext) {
     set(|settings| settings.side_buttons = false, cx);
     press_side_button(NavigationDirection::Back, cx);
     assert_eq!(place(&view, cx), Place::Folder(inside));
+}
+
+#[gpui::test]
+fn one_key_copies_and_another_moves_to_the_other_pane(cx: &mut TestAppContext) {
+    let (folder, view, cx) = start(cx, |_| Place::Home);
+    let (from, to) = (folder.make("from"), folder.make("to"));
+    std::fs::write(from.join("a.txt"), "a").unwrap();
+    go(&view, &to, cx);
+    cx.simulate_keystrokes("ctrl-shift-p");
+    cx.simulate_keystrokes("f6");
+    go(&view, &from, cx);
+    let shown = |cx: &mut VisualTestContext| {
+        view.read_with(cx, |view, cx| view.active_pane().is_some_and(|pane| pane.facts(cx).shown == 1))
+    };
+    until(cx, shown);
+    cx.simulate_keystrokes("ctrl-a shift-f5");
+    // The copy is there before Windows lets go of it.
+    until(cx, |_| std::fs::rename(to.join("a.txt"), to.join("b.txt")).is_ok());
+    assert!(from.join("a.txt").exists());
+    cx.simulate_keystrokes("shift-f6");
+    until(cx, |_| to.join("a.txt").exists() && !from.join("a.txt").exists());
 }

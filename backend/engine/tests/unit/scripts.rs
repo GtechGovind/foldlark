@@ -8,7 +8,8 @@ impl Data {
     fn new(name: &str) -> (Self, Scripts) {
         let folder = env::temp_dir().join(format!("scripts-{}-{name}", process::id()));
         fs::create_dir_all(folder.join("scripts")).unwrap();
-        let scripts = Scripts::new(&Shared::new(&folder));
+        let shared = Shared::new(&folder);
+        let scripts = Scripts::new(&shared, &Archives::new(&shared.data));
         (Self(folder), scripts)
     }
 
@@ -73,4 +74,16 @@ fn a_running_script_says_so_and_can_be_stopped() {
     // Stopping is what the user wanted, so there is nothing to tell.
     assert_eq!(job.next_blocking(), None);
     assert!(!scripts.all()[0].is_running);
+}
+
+#[test]
+fn nothing_in_an_archive_or_on_a_server_is_given_to_a_script() {
+    let (data, scripts) = Data::new("closed");
+    let script = data.script("a.ps1", "Set-Content \"$PSScriptRoot\\ran.txt\" x");
+    let zip = data.0.join("old.zip");
+    fs::write(&zip, "not looked into").unwrap();
+    assert_eq!(scripts.run_now(&script, &[zip.join("a.txt")]), Err("in_archive"));
+    let far = backend_core::navigation::remote_path("Office", "a.txt");
+    assert_eq!(scripts.run_now(&script, &[far]), Err("not_local"));
+    assert!(!data.0.join("scripts").join("ran.txt").exists());
 }

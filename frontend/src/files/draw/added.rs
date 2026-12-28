@@ -3,9 +3,11 @@
 use std::{collections::HashMap, ops::Range, time::Duration};
 
 use backend_core::{
-    items::{Item, ItemKind},
+    items::ItemKind,
     navigation::{Place, is_remote},
+    settings::ViewAs,
 };
+use backend_engine::files::Rows;
 use gpui::{
     AnyElement, Context, InteractiveElement, IntoElement, ParentElement, Role, SharedString,
     StatefulInteractiveElement, Styled, Task, div, px,
@@ -14,7 +16,11 @@ use gpui_component::tooltip::Tooltip;
 
 use crate::{
     app::Backend,
-    files::{FolderView, draw::header::NARROWEST_NAME, sizes::GAP},
+    files::{
+        FolderView,
+        draw::{header::NARROWEST_NAME, pictures::picture_key},
+        sizes::GAP,
+    },
 };
 
 const WIDTH: f32 = 96.;
@@ -41,8 +47,8 @@ pub struct AddedColumns {
     columns: Vec<Added>,
     /// `columns` is about the rows and add-ons of now.
     is_known: bool,
-    /// By the names of the files, one for each column.
-    cells: Vec<HashMap<String, Cell>>,
+    /// One for each column, by [`picture_key`], because names repeat in the folders inside.
+    cells: Vec<HashMap<u64, Cell>>,
     /// Dropping it stops the question.
     reader: Option<Task<()>>,
 }
@@ -58,8 +64,9 @@ impl AddedColumns {
         self.is_known = false;
     }
 
-    fn cell(&self, column: usize, item: &Item) -> Option<&Option<SharedString>> {
-        let (size, modified, text) = self.cells.get(column)?.get(&item.name)?;
+    fn cell(&self, column: usize, rows: &Rows, at: usize) -> Option<&Option<SharedString>> {
+        let item = &rows.items[at];
+        let (size, modified, text) = self.cells.get(column)?.get(&picture_key(rows, at))?;
         (*size == item.size && *modified == item.modified).then_some(text)
     }
 }
@@ -69,7 +76,7 @@ impl FolderView {
     fn added_count(&self) -> usize {
         let is_on_disk =
             matches!(&self.place, Place::Folder(folder) if !is_remote(folder)) && self.rows.archive.is_none();
-        if self.icons.is_some() || self.is_split || !is_on_disk {
+        if self.view_as != ViewAs::Rows || self.is_split || !is_on_disk {
             return 0;
         }
         let room = ((self.left_by_sums() - NARROWEST_NAME) / (WIDTH + GAP)).max(0.) as usize;
@@ -128,25 +135,27 @@ impl FolderView {
             let missing: Vec<usize> = rows
                 .iter()
                 .copied()
-                .filter(|item| {
-                    let item = &self.rows.items[*item];
-                    item.kind == ItemKind::File && own.is_for(&item.name) && self.added.cell(at, item).is_none()
+                .filter(|position| {
+                    let item = &self.rows.items[*position];
+                    item.kind == ItemKind::File
+                        && own.is_for(&item.name)
+                        && self.added.cell(at, &self.rows, *position).is_none()
                 })
                 .collect();
             (!missing.is_empty()).then(|| (at, column.clone(), missing))
         });
         let Some((at, column, missing)) = next else { return };
-        // By name, because the items can move while the add-on works.
-        let known = |item: &usize| {
-            let item = &self.rows.items[*item];
-            (item.name.clone(), item.size, item.modified)
+        // The items can move while the add-on works.
+        let known = |at: &usize| {
+            let item = &self.rows.items[*at];
+            (picture_key(&self.rows, *at), item.size, item.modified)
         };
         let wanted: Vec<_> = missing.iter().filter_map(|item| Some((known(item), self.path(*item)?))).collect();
-        let (names, files): (Vec<_>, Vec<_>) = wanted.into_iter().unzip();
+        let (keys, files): (Vec<_>, Vec<_>) = wanted.into_iter().unzip();
         let extensions = Backend::engine(cx).extensions;
         self.added.reader = Some(cx.spawn(async move |this, cx| {
             cx.background_executor().timer(WAIT).await;
-            let count = names.len();
+            let count = keys.len();
             let answer = match extensions.column(column.add_on.clone(), column.id.clone(), files) {
                 Ok(job) => job.next().await,
                 Err(_) => None,
@@ -158,8 +167,8 @@ impl FolderView {
                 this.added.reader = None;
                 // The columns may be others by now.
                 if this.added.columns.get(at) == Some(&column) {
-                    for ((name, size, modified), text) in names.into_iter().zip(texts) {
-                        this.added.cells[at].insert(name, (size, modified, text.map(SharedString::from)));
+                    for ((key, size, modified), text) in keys.into_iter().zip(texts) {
+                        this.added.cells[at].insert(key, (size, modified, text.map(SharedString::from)));
                     }
                 }
                 cx.notify();
@@ -189,11 +198,12 @@ impl FolderView {
     }
 
     pub(in crate::files) fn added_cells(&self, position: usize) -> Vec<AnyElement> {
-        let item = &self.rows.items[position];
         (0..self.added_count())
             .map(|at| {
                 let cell = div().w(px(WIDTH)).flex_none().truncate().text_size(px(self.text));
-                let Some(Some(text)) = self.added.cell(at, item) else { return cell.into_any_element() };
+                let Some(Some(text)) = self.added.cell(at, &self.rows, position) else {
+                    return cell.into_any_element();
+                };
                 let full = text.clone();
                 cell.id(SharedString::from(format!("added-{at}-{position}")))
                     .role(Role::Label)

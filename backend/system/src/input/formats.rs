@@ -57,6 +57,24 @@ pub(super) fn read_file_list(list: HGLOBAL) -> Vec<PathBuf> {
     }
 }
 
+/// Reads a text that ends with a zero. `None` when it is longer than `most` units.
+pub(super) fn read_text(text: HGLOBAL, most: usize) -> Option<String> {
+    // SAFETY: Windows checks the handle. The text is read only up to the size of its memory, and while it is locked.
+    unsafe {
+        let count = GlobalSize(text) / size_of::<u16>();
+        let start = GlobalLock(text).cast::<u16>();
+        if start.is_null() {
+            return None;
+        }
+        let units = slice::from_raw_parts(start, count.min(most + 1));
+        let end = units.iter().position(|unit| *unit == 0).or((count <= most).then_some(count));
+        let found = end.map(|end| String::from_utf16_lossy(&units[..end]));
+        // It reports an error also when all went well.
+        let _ = GlobalUnlock(text);
+        found
+    }
+}
+
 /// The bytes of `Preferred DropEffect`, which tell a paste to move or to copy.
 pub(super) fn wanted_effect(cut: bool) -> [u8; 4] {
     let effect = if cut { DROPEFFECT_MOVE } else { DROPEFFECT(DROPEFFECT_COPY.0 | DROPEFFECT_LINK.0) };
@@ -89,7 +107,7 @@ pub(super) fn shared_memory(bytes: &[u8]) -> Result<Owned<HGLOBAL>> {
     }
 }
 
-fn read_memory(memory: HGLOBAL) -> Option<Vec<u8>> {
+pub(super) fn read_memory(memory: HGLOBAL) -> Option<Vec<u8>> {
     // SAFETY: the memory stays locked while it is copied, and Windows gives its size.
     unsafe {
         let start = GlobalLock(memory);

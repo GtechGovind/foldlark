@@ -10,6 +10,9 @@ mod filter;
 mod git;
 mod input;
 mod lines;
+mod nested;
+mod parents;
+mod pick;
 mod rows;
 mod scroll;
 mod settings;
@@ -33,6 +36,15 @@ mod tests_groups;
 #[path = "../../tests/unit/files/loading.rs"]
 mod tests_loading;
 #[cfg(test)]
+#[path = "../../tests/unit/files/names.rs"]
+mod tests_names;
+#[cfg(test)]
+#[path = "../../tests/unit/files/nested.rs"]
+mod tests_nested;
+#[cfg(test)]
+#[path = "../../tests/unit/files/parents.rs"]
+mod tests_parents;
+#[cfg(test)]
 #[path = "../../tests/unit/files/select.rs"]
 mod tests_select;
 #[cfg(test)]
@@ -42,14 +54,20 @@ mod tests_settings;
 #[path = "../../tests/unit/files/show.rs"]
 mod tests_show;
 #[cfg(test)]
+#[path = "../../tests/unit/files/views.rs"]
+mod tests_views;
+#[cfg(test)]
 #[path = "../../tests/unit/files/work.rs"]
 mod tests_work;
+mod views;
 pub mod words;
 
 pub use cut::set_cut;
 pub use draw::icons::{file_icon, kind_icon};
 pub use facts::{FolderFacts, ShownAs};
-pub use input::drag::packed_files_ready;
+pub use input::drag::drag_files;
+pub use input::drag::{dropped_on_disk, packed_files_ready};
+pub use input::inner_drag::InnerDrag;
 
 pub use git::Branch;
 use std::path::Path;
@@ -57,7 +75,7 @@ use std::path::Path;
 use backend_core::{
     items::{ItemKind, ItemPath, Jump, SavedSelection, Selection},
     navigation::{Place, Visit, is_remote},
-    settings::Settings,
+    settings::{Settings, ViewAs},
 };
 use backend_engine::{
     archives::is_archive,
@@ -73,7 +91,7 @@ use crate::{
     files::{
         draw::added::AddedColumns, draw::header::Columns, draw::pictures::Pictures, draw::states::State,
         draw::sums::Sums, filter::FilterBar, git::Git, input::mouse::Pointer, input::rename::Renaming,
-        settings::Chosen, sizes::TEXT_LINE,
+        parents::Parents, pick::PickBar, settings::Chosen, sizes::TEXT_LINE, views::Origin,
     },
     ui::theme::sizes,
 };
@@ -115,26 +133,31 @@ pub struct FolderView {
     jump: Jump,
     /// The scroll and selection to put back once the rows are here.
     restore: Option<(f32, SavedSelection)>,
-    /// An item to select when it appears, and whether to rename it.
-    awaited: Option<(String, bool)>,
+    /// Items to select when the last of them appears, and whether to rename it.
+    awaited: Option<(Vec<String>, bool)>,
 
     scroll: UniformListScrollHandle,
-    /// How wide the list was drawn. Icons need it to know how many fit.
+    /// How large the list was drawn. Icons and columns of names need it to know how many fit.
     width: f32,
-    /// The size of the icons, or `None` for rows.
-    icons: Option<f32>,
-    last_icons: f32,
+    height: f32,
+    view_as: ViewAs,
+    /// How large the icons are, also while there are none.
+    icon_size: f32,
     /// How high a row and how large its text is.
     row: f32,
     text: f32,
+    /// How many lines each name has room for. More than one only below icons.
+    name_lines: usize,
     chosen: Chosen,
     /// The settings when this view last looked at them. Only what changed since then is taken over.
     seen: Settings,
     /// One of two folders side by side. It leaves out the column names and the type.
     is_split: bool,
-    /// Saves the size of the icons when zooming has come to rest.
+    /// Saves the size of the icons and the columns when they have come to rest.
     saver: Option<Task<()>>,
     columns: Columns,
+    /// Finds how wide the columns have to be.
+    fitter: Task<()>,
     clock_offset: i64,
 
     git: Git,
@@ -142,8 +165,12 @@ pub struct FolderView {
     sums: Sums,
     added: AddedColumns,
     filter: Option<FilterBar>,
+    pick: Option<PickBar>,
     renaming: Option<Renaming>,
     pointer: Pointer,
+    /// Where the view of the open folder comes from.
+    origin: Origin,
+    parents: Parents,
     _release: Subscription,
 }
 
@@ -151,7 +178,7 @@ impl FolderView {
     pub fn new(place: Place, run: Run, window: &mut Window, cx: &mut Context<Self>) -> Self {
         let engine = Backend::engine(cx);
         let settings = engine.settings.read(Settings::clone);
-        let (sizes, icons) = (sizes(cx), settings::icons_of(&settings));
+        let sizes = sizes(cx);
         let mut view = Self {
             place,
             run,
@@ -179,24 +206,33 @@ impl FolderView {
             scroll: UniformListScrollHandle::new(),
             // A guess until the first frame.
             width: 800.,
-            icons: settings.open_as_icons.then_some(icons),
-            last_icons: icons,
+            height: 600.,
+            view_as: settings.open_as,
+            icon_size: settings::icons_of(&settings),
             row: sizes.row,
             text: sizes.text,
+            name_lines: 1,
             chosen: Chosen::read(&settings),
             seen: settings,
             is_split: false,
             saver: None,
             columns: Columns::default(),
+            fitter: Task::ready(()),
             clock_offset: engine.files.clock_offset(),
             sums: Sums::default(),
             added: AddedColumns::default(),
             git: Git::default(),
             pictures: Pictures::default(),
             filter: None,
+            pick: None,
             renaming: None,
             pointer: Pointer::default(),
-            _release: cx.on_release(|this, cx| this.pictures.clear(None, cx)),
+            origin: Origin::default(),
+            parents: Parents::default(),
+            _release: cx.on_release(|this, cx| {
+                this.save_now(cx);
+                this.pictures.clear(None, cx);
+            }),
         };
         view.load(window, cx);
         view
@@ -204,11 +240,16 @@ impl FolderView {
 
     /// Shows `visit.place`, then puts back its scroll and selection.
     pub fn open(&mut self, visit: &Visit, window: &mut Window, cx: &mut Context<Self>) {
+        self.save_now(cx);
         self.place = visit.place.clone();
         self.restore = Some((visit.scroll, visit.selection.clone()));
         self.awaited = None;
         self.look.filter.clear();
+        self.look.open.clear();
+        self.look.is_flat = false;
+        self.parents.stays = self.view_as == ViewAs::Columns;
         self.filter = None;
+        self.pick = None;
         self.renaming = None;
         self.pointer = Pointer::default();
         self.load(window, cx);
@@ -220,13 +261,25 @@ impl FolderView {
         if let Some(waiting) = &self.restore {
             return waiting.clone();
         }
-        (self.scrolled(), self.selection.save(&self.rows.items))
+        // It is put back by name, and those of other folders may be the same.
+        let is_alone = self.look.open.is_empty() && !self.look.is_flat;
+        let saved = if is_alone { self.selection.save(&self.rows.items) } else { SavedSelection::default() };
+        (self.scrolled(), saved)
     }
 
     /// Selects this item by its name when it appears, and scrolls to it. With `rename`, starts renaming it.
     pub fn select_name(&mut self, name: String, rename: bool, cx: &mut Context<Self>) {
+        self.await_names(vec![name], rename, cx);
+    }
+
+    /// The same for several items. The first one shown is scrolled to.
+    pub fn select_names(&mut self, names: Vec<String>, cx: &mut Context<Self>) {
+        self.await_names(names, false, cx);
+    }
+
+    fn await_names(&mut self, names: Vec<String>, rename: bool, cx: &mut Context<Self>) {
         self.restore = None;
-        self.awaited = Some((name, rename));
+        self.awaited = Some((names, rename));
         let (this, window) = (cx.weak_entity(), self.window);
         cx.defer(move |cx| {
             // The window or the pane may be closing. Then there is nothing to select.
@@ -238,6 +291,7 @@ impl FolderView {
     pub fn set_split(&mut self, is_split: bool, cx: &mut Context<Self>) {
         if self.is_split != is_split {
             self.keep_first_row(|this| this.is_split = is_split);
+            self.parents_follow(cx);
             cx.notify();
         }
     }
@@ -260,6 +314,7 @@ impl FolderView {
     fn look_again(&mut self, cx: &mut Context<Self>) {
         self.look_changed = true;
         self.rises = false;
+        self.origin.has_asked |= self.origin.source.is_none();
         if let Some(folder) = &self.folder {
             folder.look(self.look.clone());
         } else if self.not_watched && self.state == State::Ready {
@@ -282,7 +337,10 @@ impl FolderView {
     /// The full path of an item, by its position in the item list.
     fn path(&self, item: usize) -> Option<ItemPath> {
         match &self.place {
-            Place::Folder(folder) => self.rows.items.get(item).map(|item| folder.join(&item.name)),
+            Place::Folder(folder) => {
+                let name = &self.rows.items.get(item)?.name;
+                Some(folder.join(self.rows.below.folder(item)).join(name))
+            }
             Place::RecycleBin => self.rows.bin.get(item).map(|item| item.path.clone()),
             Place::Home | Place::Settings => None,
         }
@@ -320,6 +378,8 @@ impl Focusable for FolderView {
 impl Render for FolderView {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         self.find_added();
+        let list = self.list(window, cx).into_any_element();
+        let list = self.with_parents(list, cx);
         div()
             .size_full()
             .relative()
@@ -328,9 +388,11 @@ impl Render for FolderView {
             .text_size(px(self.text))
             .line_height(relative(TEXT_LINE))
             .children(self.filter.as_ref().map(|bar| self.filter_bar(bar, cx)))
+            .children(self.pick.as_ref().map(|bar| self.pick_bar(bar, cx)))
             .children(self.has_header().then(|| self.header(cx)))
-            .child(self.list(window, cx))
+            .child(list)
             .children(self.slow_note(cx))
+            .children(self.below_note(cx))
             .children(self.not_watched.then(|| self.note("files.not_watched", cx)))
             .children(self.moving_line(cx))
             .children(self.drop_label(cx))

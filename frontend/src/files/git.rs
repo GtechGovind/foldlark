@@ -20,7 +20,7 @@ use crate::{
     },
 };
 
-const MARK: f32 = 14.;
+pub(super) const MARK: f32 = 14.;
 
 /// Belongs to the folder that is shown.
 #[derive(Default)]
@@ -118,6 +118,10 @@ impl FolderView {
     }
 
     pub(super) fn git_state(&self, position: usize) -> Option<State> {
+        // Git was asked about this folder, not about those inside.
+        if !self.is_at_top(position) {
+            return None;
+        }
         self.compared()?.states.get(&self.rows.items[position].name).copied()
     }
 

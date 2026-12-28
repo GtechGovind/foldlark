@@ -4,6 +4,8 @@
 //! and results arrive through the events of a [`Running`] job.
 
 pub mod archives;
+pub mod burning;
+pub mod checksums;
 pub mod dialogs;
 pub mod drives;
 pub mod explorer;
@@ -18,9 +20,12 @@ pub mod inspect;
 pub mod media;
 pub mod menus;
 pub mod operations;
+mod own;
+mod path_text;
 pub mod private;
 pub mod properties;
 pub mod remote;
+pub mod rules;
 mod running;
 pub mod scripts;
 pub mod search;
@@ -35,6 +40,7 @@ mod text_session;
 mod unignored;
 pub mod updates;
 pub mod versions;
+pub mod views;
 
 use std::path::Path;
 
@@ -55,6 +61,7 @@ pub struct Engine {
     pub media: media::Media,
     pub menus: menus::Menus,
     pub operations: operations::Operations,
+    pub rules: rules::Rules,
     pub properties: properties::Properties,
     pub remote: remote::Remote,
     pub scripts: scripts::Scripts,
@@ -67,6 +74,7 @@ pub struct Engine {
     pub versions: versions::Versions,
     /// This copy of the app remembers nothing after it ends.
     pub is_private: bool,
+    pub views: views::Views,
 }
 
 impl Engine {
@@ -81,6 +89,7 @@ impl Engine {
         let settings = settings::SettingsStore::new(shared);
         let extensions = extensions::Extensions::new(shared, &archives, &settings);
         let home = home::Home::new(shared);
+        let operations = operations::Operations::new(shared, &archives);
         Self {
             dialogs: dialogs::Dialogs::new(shared, &home),
             drives: drives::Drives::new(&archives),
@@ -91,18 +100,20 @@ impl Engine {
             inspect: inspect::Inspect,
             media: media::Media::new(shared, &archives, &extensions),
             menus: menus::Menus::new(shared, &settings),
-            operations: operations::Operations::new(shared, &archives),
+            rules: rules::Rules::new(&operations),
+            operations,
             properties: properties::Properties,
             remote: remote::Remote::new(shared, &settings),
-            scripts: scripts::Scripts::new(shared),
+            scripts: scripts::Scripts::new(shared, &archives),
             search: search::Search::new(shared, git),
             security: security::Security,
-            settings,
             sharing: sharing::Sharing::new(shared),
             shell: shell::Shell,
             updates: updates::Updates::new(shared),
             versions: versions::Versions,
             is_private: false,
+            views: views::Views::new(shared, &settings),
+            settings,
         }
     }
 }

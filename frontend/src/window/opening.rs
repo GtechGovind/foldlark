@@ -14,7 +14,11 @@ use gpui::{
 use gpui_component::{Root, TitleBar, WindowExt, notification::Notification};
 
 use super::{MainWindow, remember, sidebar::sections::Sections};
-use crate::{app::Backend, files::FolderView, sharing, transfers};
+use crate::{
+    app::{self, Backend},
+    files::FolderView,
+    sharing,
+};
 
 /// All windows, the one used last at the end.
 #[derive(Default)]
@@ -92,8 +96,8 @@ pub(super) fn open_with(
         let failed = opened.await.is_err();
         cx.update(|cx| {
             cx.default_global::<OpenWindows>().coming -= 1;
-            if failed && cx.windows().is_empty() && !transfers::is_working(cx) && !sharing::is_working(cx) {
-                cx.quit();
+            if failed && cx.windows().is_empty() {
+                app::quit_if_idle(cx);
             }
         });
     })

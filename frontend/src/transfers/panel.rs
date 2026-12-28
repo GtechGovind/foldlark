@@ -14,6 +14,7 @@ use super::{
     Panel, Transfers, Work,
     parts::{bar, part, row, small_button, text, word},
     words,
+    work::CUT_OFF,
 };
 use crate::ui::{
     controls::{component_icon, icon_button, pressable, quiet, text_button},
@@ -198,7 +199,7 @@ impl Transfers {
             (_, true) => icon("alert", px(22.)).text_color(colors.danger),
             _ => icon("check-circle", px(22.)).text_color(colors.success),
         };
-        let speed = (runs && work.progress.speed > 0).then(|| words::speed(work.progress.speed));
+        let speed = (runs && !work.paused && work.progress.speed > 0).then(|| words::speed(work.progress.speed));
         let heard = [Some(format!("{title}. {detail}")), speed.clone()].into_iter().flatten().collect::<Vec<_>>();
         row(sign, (!runs && failed).then_some(Rgba { a: 0.12, ..colors.danger }))
             .id(("transfers-work", id))
@@ -209,7 +210,7 @@ impl Transfers {
                 div()
                     .flex_1()
                     .min_w_0()
-                    .child(div().truncate().font_weight(FontWeight(600.)).child(title))
+                    .child(div().truncate().font_weight(FontWeight(600.)).child(title.clone()))
                     .when(runs, |words| {
                         words.child(div().pt(px(8.)).pb(px(6.)).child(bar(part(&work.progress), 6., cx)))
                     })
@@ -222,9 +223,11 @@ impl Transfers {
                             .child(div().flex_1().min_w_0().child(detail))
                             .children(speed),
                     )
-                    .when(work.failures.len() > 1, |words| words.child(self.draw_failures(work, cx))),
+                    .when(work.failures.len() > 1, |words| words.child(self.draw_failures(work, cx)))
+                    .children(self.draw_holders(work, cx)),
             )
             .children(self.draw_actions(work, cx))
+            .children(self.draw_queue(work, &title, cx))
             .child(close)
     }
 
@@ -237,7 +240,8 @@ impl Transfers {
                 .debug_selector(move || name.into())
                 .on_click(cx.listener(move |this, _, _, cx| this.instead(id, (*task).clone(), cx)))
         };
-        let again = |task| button("transfers-retry", "transfers.retry", task).icon(component_icon("refresh"));
+        let retry = if work.summary.problem == Some(CUT_OFF) { "transfers.go_on" } else { "transfers.retry" };
+        let again = |task| button("transfers-retry", retry, task).icon(component_icon("refresh"));
         let for_good = |task| button("transfers-for-good", "transfers.delete_for_good", task);
         let as_admin = |task| button("transfers-as-admin", "transfers.as_admin", task).icon(component_icon("shield"));
         let answer = work.has_hidden_question().then(|| {

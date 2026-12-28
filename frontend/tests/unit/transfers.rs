@@ -2,13 +2,14 @@
 
 use std::{fs, time::Instant};
 
-use backend_engine::operations::Failure;
+use backend_engine::operations::{Failure, Progress};
 use gpui::{TestAppContext, px};
 
 use super::{
     test_place::{Folder, Test},
     *,
 };
+use crate::app::Command;
 
 #[gpui::test]
 fn quick_work_shows_nothing_and_can_be_undone_from_the_history(cx: &mut TestAppContext) {
@@ -194,12 +195,43 @@ fn a_damaged_history_is_told_once(cx: &mut TestAppContext) {
 }
 
 #[gpui::test]
-fn links_are_refused_with_a_message(cx: &mut TestAppContext) {
+fn a_drop_with_alt_makes_a_shortcut(cx: &mut TestAppContext) {
     let place = Folder::new();
     let mut test = Test::new(&place, cx);
     test.start(FileWork::Link { items: vec![place.file("a.txt", "a")], to: place.folder("to") });
-    assert!(matches!(test.asked.borrow().as_slice(), [Command::Tell("transfers.no_links")]));
-    assert_eq!(test.view.read_with(test.cx, |view, _| view.running()), 0);
+    test.ended();
+    assert!(place.0.join("to/a.txt.lnk").exists());
+    assert_eq!(place.read("a.txt"), "a");
+}
+
+#[gpui::test]
+fn copied_content_becomes_a_file_with_a_name_in_the_language(cx: &mut TestAppContext) {
+    let place = Folder::new();
+    let mut test = Test::new(&place, cx);
+    test.start(FileWork::Paste { inside: place.0.clone(), content: Content::Text(b"words".into()) });
+    test.ended();
+    assert_eq!(place.read("New text.txt"), "words");
+}
+
+#[gpui::test]
+fn the_history_is_cleared_after_a_yes(cx: &mut TestAppContext) {
+    let place = Folder::new();
+    let mut test = Test::new(&place, cx);
+    test.start(FileWork::Gather(vec![place.file("a.txt", "a"), place.file("b.txt", "b")]));
+    test.until("undo is possible", |view| view.can_undo());
+    assert_eq!(place.read("New folder/a.txt"), "a");
+    test.view.update_in(test.cx, |view, window, cx| view.show_history(window, cx));
+    test.draw();
+    assert!(test.heard().contains("into a new folder"));
+    for answer in ["transfers-no", "transfers-yes"] {
+        assert!(test.view.read_with(test.cx, |view, _| view.can_undo()));
+        test.click("transfers-history-clear");
+        test.click(answer);
+        assert!(test.shows("transfers-history"));
+    }
+    test.until("the history is empty", |view| !view.can_undo());
+    assert!(!test.shows("transfers-history-clear"));
+    assert_eq!(place.read("New folder/b.txt"), "b");
 }
 
 #[gpui::test]

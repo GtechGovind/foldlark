@@ -2,7 +2,7 @@
 
 use std::{
     fs::{self, File},
-    os::windows::fs::FileExt,
+    os::windows::fs::{FileExt, OpenOptionsExt},
     path::{Path, PathBuf},
     sync::{RwLock, atomic::AtomicUsize},
     time::{Duration, Instant},
@@ -14,7 +14,7 @@ use crate::{
     Index,
     drive::Message,
     drive::journal::Position,
-    drive::list::{CLOSED, FOLDER, ListError, list_folder},
+    drive::list::{CLOSED, FOLDER, HIDDEN, ListError, list_folder},
     drive::refresh::Refresh,
     drive::watch::Heard,
     forget,
@@ -303,6 +303,13 @@ fn a_live_search_finds_the_same_and_can_be_stopped() {
     assert_eq!(only("report type:folder"), [""; 0]);
     assert_eq!(only("type:folder"), ["deep", "er"]);
     assert_eq!(only("type:txt size:<1kb o"), ["Annual Report.txt", "REPORT.txt", "other.txt"]);
+
+    let hidden = folder.0.join("Report of today.txt");
+    File::options().create_new(true).write(true).attributes(u32::from(HIDDEN)).open(&hidden).unwrap();
+    let mut found = Vec::new();
+    search_folder(&folder.0, &Words::parse("repo").unwrap(), &|| false, &mut |batch| found.extend(batch)).unwrap();
+    let last = found.iter().min_by_key(|result| result.rank).unwrap();
+    assert_eq!(last.path, hidden, "what is hidden comes last");
 
     let stopped = search_folder(&folder.0, &words, &|| true, &mut |_| panic!("no results after a stop"));
     assert_eq!(stopped, Ok(None));

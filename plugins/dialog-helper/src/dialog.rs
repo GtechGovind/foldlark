@@ -17,7 +17,7 @@ use windows::{
     Win32::{
         Foundation::{CloseHandle, HANDLE, HWND, LPARAM, RECT, WPARAM},
         Security::{GetTokenInformation, TOKEN_ELEVATION, TOKEN_QUERY, TokenElevation},
-        System::Threading::{OpenProcess, OpenProcessToken, PROCESS_QUERY_LIMITED_INFORMATION},
+        System::Threading::{GetCurrentProcess, OpenProcess, OpenProcessToken, PROCESS_QUERY_LIMITED_INFORMATION},
         UI::{
             Input::KeyboardAndMouse::VK_RETURN,
             WindowsAndMessaging::{
@@ -168,19 +168,26 @@ fn class(window: HWND) -> String {
     String::from_utf16_lossy(&name[..usize::try_from(length).unwrap_or(0)])
 }
 
-/// Windows drops our messages to a program with admin rights. A button that does nothing would only annoy.
+/// Windows drops our messages to a program with admin rights, unless we have them too. A button that does nothing would
+/// only annoy.
 fn may_reach(window: HWND) -> bool {
-    let (mut program, mut token) = (0, HANDLE::default());
-    let (mut elevation, mut size) = (TOKEN_ELEVATION::default(), 0);
-    // SAFETY: the pointers are to locals, the size is that of the value, and both handles are closed once.
+    let mut program = 0;
+    // SAFETY: the pointer is to a local, and the handle is closed once. The second one needs no closing.
     unsafe {
         GetWindowThreadProcessId(window, Some(&raw mut program));
         let Ok(process) = OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, false, program) else { return false };
-        let opened = OpenProcessToken(process, TOKEN_QUERY, &raw mut token);
+        let has_rights = has_admin_rights(process);
         let _ = CloseHandle(process);
-        if opened.is_err() {
-            return false;
-        }
+        has_rights == Some(false) || has_rights.is_some() && has_admin_rights(GetCurrentProcess()) == Some(true)
+    }
+}
+
+/// `None` when Windows does not tell.
+fn has_admin_rights(process: HANDLE) -> Option<bool> {
+    let (mut token, mut elevation, mut size) = (HANDLE::default(), TOKEN_ELEVATION::default(), 0);
+    // SAFETY: the pointers are to locals, the size is that of the value, and the handle is closed once.
+    unsafe {
+        OpenProcessToken(process, TOKEN_QUERY, &raw mut token).ok()?;
         let known = GetTokenInformation(
             token,
             TokenElevation,
@@ -189,6 +196,7 @@ fn may_reach(window: HWND) -> bool {
             &raw mut size,
         );
         let _ = CloseHandle(token);
-        known.is_ok() && elevation.TokenIsElevated == 0
+        known.ok()?;
     }
+    Some(elevation.TokenIsElevated != 0)
 }

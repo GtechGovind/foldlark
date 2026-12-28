@@ -40,6 +40,8 @@ pub const ALL: &[&str] = &[
     CREATE TABLE home_apps (id TEXT PRIMARY KEY, name TEXT NOT NULL, used INTEGER) STRICT;
     CREATE TABLE home_pins (path BLOB NOT NULL, folder INTEGER NOT NULL) STRICT;
     CREATE TABLE home_never (kind TEXT NOT NULL, what BLOB NOT NULL) STRICT;",
+    // 3: how each folder was left, as JSON. The folder is written in one form, so it is found again.
+    "CREATE TABLE folder_views (id INTEGER PRIMARY KEY, folder TEXT NOT NULL UNIQUE, view TEXT NOT NULL) STRICT;",
 ];
 
 /// Brings the database to the newest version. All missing upgrades are saved together, or none.

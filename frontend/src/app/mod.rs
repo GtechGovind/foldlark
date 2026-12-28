@@ -6,6 +6,8 @@ mod commands;
 mod dialogs;
 mod keys;
 mod look;
+mod quit;
+mod rules;
 mod start;
 mod summon;
 pub mod updates;
@@ -28,6 +30,7 @@ pub use background::window_closed;
 pub use commands::{Arrive, Command, FileWork, Run};
 pub use keys::action_for_key;
 pub use look::{apply_look, change_settings, follow_changes};
+pub use quit::{is_working, quit, quit_if_idle};
 pub use start::after_first_frame;
 #[cfg(test)]
 pub use start::follow_settings;
@@ -127,4 +130,9 @@ fn run_with(engine: Engine, data: &Path, ask: Ask, listener: Option<Listener>, p
             start::open_window(ask, job, cx);
         }
     });
+}
+
+/// Opens a window, also when the app was only ready in the background.
+pub fn open_window(cx: &mut App) {
+    start::open_window(Ask::Window, logs::Job::start(events::APP), cx);
 }

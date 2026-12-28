@@ -12,7 +12,10 @@ use std::{
 };
 
 use backend_core::settings::{MANIFEST, Manifest, Want};
-use plugin_api::archives::{Part, Question};
+use plugin_api::{
+    Wish,
+    archives::{Part, Question},
+};
 
 use crate::{Cancel, Running, archives::Contents};
 
@@ -100,7 +103,7 @@ impl Extensions {
             allow_large: false,
         };
         let (is_too_large, left_out) = (Cell::new(false), Cell::new(false));
-        let stopped = || cancel.is_stopped() || is_too_large.get();
+        let stopped = || Wish::stop_if(cancel.is_stopped() || is_too_large.get());
         let done = self.0.archives.call(&question, &stopped, &mut |part| match part {
             Part::Progress(now) => is_too_large.set(is_too_large.get() || now.bytes_done > MOST_BYTES),
             Part::LeftOut { .. } => left_out.set(true),

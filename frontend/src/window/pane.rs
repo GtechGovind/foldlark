@@ -167,6 +167,9 @@ impl MainWindow {
 
     /// Puts the keyboard in the active pane.
     pub(super) fn focus_pane(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        if let Some(tool) = self.tool().cloned() {
+            return tool.focus(window, cx);
+        }
         let Some(pane) = self.active_pane() else { return };
         pane.focus.focus(window, cx);
         if let Some(folder) = pane.shown_folder().cloned() {

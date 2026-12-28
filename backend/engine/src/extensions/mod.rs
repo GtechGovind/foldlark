@@ -115,7 +115,7 @@ impl Extensions {
     fn act(&self, id: &str, action: String, items: &[PathBuf], cancel: &Cancel) -> Result<Outcome, &'static str> {
         let manifest = self.manifest(id)?;
         let takes_folders = manifest.actions.iter().any(|own| own.id == action && own.folders);
-        let given = items.iter().map(|path| Given::new(&manifest, path)).collect::<Result<Vec<_>, _>>()?;
+        let given = items.iter().map(|path| self.given(&manifest, path)).collect::<Result<Vec<_>, _>>()?;
         // The menu does not know of several items which ones are folders.
         if !takes_folders && given.iter().any(|given| given.item.is_folder) {
             return Err("addon_no_folders");
@@ -181,7 +181,7 @@ impl Extensions {
                 return Err("cancelled");
             }
             // A file that is gone or closed to us has an empty cell.
-            if let Ok(one) = Given::new(&manifest, file) {
+            if let Ok(one) = self.given(&manifest, file) {
                 places.push(at);
                 given.push(one);
             }
@@ -209,7 +209,7 @@ impl Extensions {
             })
         })?;
         let manifest = self.manifest(&id).ok()?;
-        let given = Given::new(&manifest, path).ok()?;
+        let given = self.given(&manifest, path).ok()?;
         let edge = edge.min(WIDEST);
         let ask = |mut items: Vec<Item>| Question::View {
             id: viewer.clone(),
@@ -227,6 +227,11 @@ impl Extensions {
                 preview_text(&file, columns, cancel).ok()?
             }
         })
+    }
+
+    /// Refused in an archive and on a server, where nothing can be opened.
+    fn given(&self, manifest: &Manifest, path: &Path) -> Result<Given, &'static str> {
+        self.0.archives.why_closed(path).map_or_else(|| Given::new(manifest, path), Err)
     }
 
     /// The add-on as the user agreed to it, when it is on.

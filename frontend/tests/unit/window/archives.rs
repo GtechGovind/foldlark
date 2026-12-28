@@ -5,21 +5,32 @@ use std::{
     fs,
     path::{Path, PathBuf},
     sync::Once,
+    time::Duration,
 };
 
-use backend_core::{actions::ActionId, navigation::Place};
+use backend_core::{
+    actions::{ActionId, own::OwnCommand},
+    navigation::Place,
+};
 use backend_engine::{
     archives::{Format, How, Level, Password},
     operations::Fetched,
 };
-use gpui::{Entity, Modifiers, TestAppContext, VisualTestContext};
+use gpui::{Entity, Modifiers, MouseButton, TestAppContext, VisualTestContext};
 use gpui_component::WindowExt;
 
 use super::{
     MainWindow,
+    spring::{
+        HOLD,
+        tests::{drag_ours, folder_and_below},
+    },
     tests::{messages, place, run, spoken, start, until},
 };
-use crate::app::{Command, FileWork};
+use crate::{
+    app::{Command, FileWork},
+    tools::Tool,
+};
 
 /// The app looks for its plugins beside itself. Building the whole workspace makes this one, but testing the
 /// frontend alone does not. Then there is nothing to test here.
@@ -153,4 +164,65 @@ fn escape_at_the_password_leaves_everything_as_it_was(cx: &mut TestAppContext) {
     let mut names: Vec<_> = fs::read_dir(&work).unwrap().map(|entry| entry.unwrap().file_name()).collect();
     names.sort();
     assert_eq!(names, ["locked.zip", "one.txt"]);
+}
+
+/// Takes all messages away, because the same one twice is shown once.
+fn no_messages(cx: &mut VisualTestContext) {
+    cx.update(|window, cx| window.clear_notifications(cx));
+    until(cx, |cx| {
+        cx.executor().advance_clock(Duration::from_secs(1));
+        messages(cx) == 0
+    });
+}
+
+#[gpui::test]
+fn work_that_needs_files_on_the_disk_says_so_and_many_names_can_change(cx: &mut TestAppContext) {
+    if !has_plugin() {
+        return;
+    }
+    let (folder, view, cx) = start(cx, |folder| Place::Folder(folder.make("work")));
+    let work = folder.0.join("work");
+    fs::create_dir(work.join("trip")).unwrap();
+    fs::write(work.join(r"trip\one.txt"), "one").unwrap();
+    fs::write(work.join("two.txt"), "two").unwrap();
+    let archive = work.join("trip.zip");
+    run(&view, pack(vec![work.join("trip"), work.join("two.txt")], &archive, None), cx);
+    until(cx, |cx| selected(&view, cx) == ["trip.zip"]);
+    run(&view, Command::Go(Place::Folder(archive.clone())), cx);
+    until(cx, |cx| view.update(cx, |view, cx| view.active_pane().unwrap().facts(cx).shown) == 2);
+    run(&view, Command::Action(ActionId::SelectAll), cx);
+
+    let own = OwnCommand { name: "Any".into(), program: "no-such-program".into(), arguments: String::new() };
+    let refused = [Command::Action(ActionId::PutOnShelf), Command::Action(ActionId::Checksums), Command::RunOwn(own)];
+    for command in refused {
+        no_messages(cx);
+        run(&view, command.clone(), cx);
+        assert_eq!(messages(cx), 1, "{command:?}");
+    }
+    no_messages(cx);
+    assert!(view.read_with(cx, |view, _| view.tool().is_none()));
+
+    // A file held over a folder of the archive opens it. The shelf does not take what is only in an archive.
+    run(&view, Command::Action(ActionId::ClearSelection), cx);
+    let (row, file) = folder_and_below(&view, cx);
+    drag_ours(MouseButton::Left, file, row, cx);
+    let shelf = cx.debug_bounds("shelf").unwrap().center();
+    cx.simulate_mouse_move(shelf, MouseButton::Left, Modifiers::default());
+    cx.simulate_mouse_up(shelf, MouseButton::Left, Modifiers::default());
+    cx.run_until_parked();
+    assert_eq!(messages(cx), 1);
+    drag_ours(MouseButton::Left, file, row, cx);
+    until(cx, |cx| {
+        cx.executor().advance_clock(HOLD);
+        place(&view, cx) == Place::Folder(archive.join("trip"))
+    });
+    cx.simulate_mouse_up(row, MouseButton::Left, Modifiers::default());
+    cx.run_until_parked();
+
+    // Nothing is renamed here, because that would use the Recycle Bin.
+    run(&view, Command::Go(Place::Folder(archive)), cx);
+    until(cx, |cx| view.update(cx, |view, cx| view.active_pane().unwrap().facts(cx).shown) == 2);
+    run(&view, Command::Action(ActionId::SelectAll), cx);
+    run(&view, Command::Action(ActionId::Rename), cx);
+    assert!(view.read_with(cx, |view, _| matches!(view.tool(), Some(Tool::Rename(_)))));
 }

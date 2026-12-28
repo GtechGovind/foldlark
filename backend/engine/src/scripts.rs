@@ -13,7 +13,7 @@ use std::{
 use backend_core::logs::{Job, events};
 use backend_system::{operations::OperationError, shell::run_script};
 
-use crate::{Cancel, Running, Shared};
+use crate::{Cancel, Running, Shared, archives::Archives};
 
 /// Long enough for real work. The menu can stop one before.
 const LIMIT: Duration = Duration::from_secs(60 * 60);
@@ -23,6 +23,7 @@ const MOST: usize = 30;
 #[derive(Clone)]
 pub struct Scripts {
     folder: PathBuf,
+    archives: Archives,
     /// Those that run now, each as often as it was started.
     running: Arc<Mutex<Vec<(PathBuf, Cancel)>>>,
 }
@@ -36,8 +37,8 @@ pub struct Script {
 }
 
 impl Scripts {
-    pub(crate) fn new(shared: &Shared) -> Self {
-        Self { folder: shared.data.join("scripts"), running: Arc::default() }
+    pub(crate) fn new(shared: &Shared, archives: &Archives) -> Self {
+        Self { folder: shared.data.join("scripts"), archives: archives.clone(), running: Arc::default() }
     }
 
     /// All scripts by name, sent once.
@@ -76,6 +77,9 @@ impl Scripts {
         // Whoever asks, nothing outside of the folder starts.
         if script.parent() != Some(&self.folder) || !is_script(script) || !script.is_file() {
             return Err("not_found");
+        }
+        if let Some(why) = items.iter().find_map(|item| self.archives.why_closed(item)) {
+            return Err(why);
         }
         let job = Job::start(events::AUTOMATION_RUN);
         let cancel = Cancel::default();

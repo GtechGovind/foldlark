@@ -7,12 +7,12 @@ use std::{fs, io::Write, net::TcpStream, process::Command, time::Duration};
 use plugin_api::{
     Reply,
     extensions::{Content, Made, NewFile, Question, Shown},
-    serve,
+    serve_as,
 };
 use serde_json::{Value, json};
 
 fn main() {
-    serve("hostile", answer).unwrap();
+    serve_as(1, "hostile", answer).unwrap();
 }
 
 fn answer(question: Question, reply: &Reply) -> Result<Value, &'static str> {

@@ -4,7 +4,7 @@ use backend_core::settings::{Motion, Settings};
 use backend_engine::instance;
 use gpui::App;
 
-use super::{Backend, dialogs, summon};
+use super::{Backend, dialogs, rules::follow_rules, summon};
 use crate::{
     ui::{motion, theme},
     window,
@@ -22,6 +22,7 @@ pub fn apply_look(cx: &mut App) {
 pub fn follow_changes(cx: &mut App) {
     apply_look(cx);
     window::settings_changed(cx);
+    follow_rules(cx);
     summon::follow(cx);
     dialogs::follow(cx);
 }

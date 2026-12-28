@@ -57,7 +57,7 @@ impl FolderView {
     pub(in crate::files) fn has_message(&self) -> bool {
         match self.state {
             State::Loading { .. } => self.is_slow() && self.rows.items.is_empty(),
-            State::Ready => self.rows.visible.is_empty(),
+            State::Ready => self.rows.visible.is_empty() && self.rows.groups.is_empty(),
             State::Failed { .. } => true,
         }
     }

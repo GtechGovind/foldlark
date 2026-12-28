@@ -14,7 +14,9 @@ use backend_system::drives::space;
 use plugin_api::archives::{Added, Changes, How, Part, Question as Ask, Source};
 
 use super::{
-    DeleteQuestion, Failure, Question, Reply, look,
+    DeleteQuestion, Failure, Question, Reply,
+    check::{Trouble, unreadable_in},
+    look,
     packed::LeftOut,
     transfer::{Mode, Transfers},
     work::{Unit, Worker},
@@ -33,6 +35,9 @@ impl Worker<'_> {
 
     fn pack_items(&mut self, items: &[ItemPath], to: &Path, how: How) -> Result<(), &'static str> {
         let (Some(folder), Some(name)) = (to.parent(), to.file_name()) else { return Err("bad_name") };
+        if !self.accepts(Trouble { room: None, items: unreadable_in(items, self.talk) }) {
+            return Ok(());
+        }
         let archives = &self.operations.archives;
         let staging = archives.staging(folder)?;
         let own = |item: &ItemPath| item.file_name().map(|name| name.to_string_lossy().into_owned());
@@ -40,13 +45,15 @@ impl Worker<'_> {
         let added: Vec<_> = added.collect();
         let question = Ask::Pack { items: added.clone(), to: staging.folder.join(name), how };
         let (mut left_out, mut last) = (LeftOut::new(), Default::default());
+        let hold = self.hold(false);
         archives.logged(events::ARCHIVE_CREATE, |archives| {
-            archives.call(&question, &|| self.talk.stopped(), &mut |part| match part {
+            archives.call(&question, &|| hold.wish(), &mut |part| match part {
                 Part::Progress(now) => last = self.tell_progress(now),
                 Part::LeftOut { name, code } => left_out.push((name, names::known_code(&code))),
                 Part::Entries(_) => {}
             })
         })?;
+        drop(hold);
         self.talk.batch_ended(&last);
 
         let made = look::children(&staging.folder).map_err(|reason| reason.code())?;
@@ -157,13 +164,12 @@ impl Worker<'_> {
         self.change(&place, &Changes { rename: vec![(from, to)], ..Changes::default() }).map(drop)
     }
 
-    /// Makes an empty item in an archive.
-    pub fn make_packed(&mut self, inside: &Path, name: &str, kind: ItemKind) {
+    /// Makes a new item in an archive, with the content of `from`.
+    pub fn make_packed(&mut self, inside: &Path, name: &str, kind: ItemKind, from: Source) {
         let made = self.changeable(inside).and_then(|(place, contents)| {
             check_name(name).map_err(|error| error.code())?;
             let taken = |name: &str| contents.item(&contents::inside(&place.inside, name)).is_some();
             let name = if taken(name) { keep_both_name(name, kind, &taken) } else { name.to_owned() };
-            let from = if kind == ItemKind::Folder { Source::EmptyFolder } else { Source::EmptyFile };
             let add = vec![Added { from, to: contents::inside(&place.inside, &name) }];
             self.change(&place, &Changes { add, ..Changes::default() })?;
             Ok(inside.join(name))

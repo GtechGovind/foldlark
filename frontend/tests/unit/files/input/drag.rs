@@ -18,6 +18,10 @@ fn keys_and_drives_choose_what_a_drop_does() {
     assert_eq!(drop(r"C:\two", Modifiers::control(), true), Ok(How::Copy));
     assert_eq!(drop(r"D:\two", Modifiers::shift(), true), Ok(How::Move));
     assert_eq!(drop(r"C:\two", Modifiers::alt(), true), Ok(How::Link));
+    for to in [r"\\.\@Office\two", r"C:\old.zip"] {
+        assert_eq!(drop(to, Modifiers::alt(), true), Err("files.drop.no_link"));
+    }
+    assert_eq!(how(&there, Path::new(r"C:\two"), Modifiers::alt(), Origin::Ours), Err("files.drop.no_link"));
 }
 
 #[test]

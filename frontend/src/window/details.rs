@@ -8,6 +8,7 @@ use std::{
 use backend_core::{
     items::{Item, ItemPath},
     navigation::{Place, is_remote},
+    settings::ViewAs,
 };
 use backend_engine::{
     drives::{Permissions, linux_path},
@@ -15,7 +16,7 @@ use backend_engine::{
 };
 use gpui::{Context, RenderImage, SharedString, Task, Window};
 
-use super::MainWindow;
+use super::{MainWindow, links::target_of};
 use crate::{
     app::Backend,
     files::{FolderFacts, words::Kind},
@@ -55,6 +56,9 @@ pub struct Details {
     pub(super) picture: Option<PictureFacts>,
     /// Who may do what, for what is on a server or in a Linux system.
     pub(super) rights: Option<Permissions>,
+    /// Where a link leads.
+    pub(super) target: Option<ItemPath>,
+    following: Option<Task<()>>,
     pub(super) is_slow: bool,
     /// Dropping them stops the loading.
     jobs: Vec<Task<()>>,
@@ -67,7 +71,13 @@ impl MainWindow {
             && self
                 .active_panes()
                 .is_some_and(|panes| !panes.is_split() && matches!(panes.active().current().place, Place::Folder(_)))
-            && Backend::engine(cx).settings.read(|settings| settings.show_details)
+            && (self.is_in_columns(cx) || Backend::engine(cx).settings.read(|settings| settings.show_details))
+    }
+
+    /// Columns always end with a preview.
+    fn is_in_columns(&self, cx: &Context<Self>) -> bool {
+        let folder = self.active_pane().and_then(|pane| pane.shown_folder());
+        folder.is_some_and(|folder| folder.read(cx).view().view_as == ViewAs::Columns)
     }
 
     /// Looks into the file when another one is selected.
@@ -92,6 +102,12 @@ impl MainWindow {
         self.details.of = of;
         if let Some((path, _)) = &selected {
             self.read_rights(path, cx);
+        }
+        // Looking into a shortcut that is only in the cloud would download it, and others are not on the disk.
+        if let Some((path, _)) =
+            selected.as_ref().filter(|(path, item)| !item.cloud_only && !is_packed && !is_remote(path))
+        {
+            self.read_target(path.clone(), cx);
         }
         match selected {
             // Reading a file that is only in the cloud would download it.
@@ -129,6 +145,18 @@ impl MainWindow {
             let rights = rights.next().await;
             let _ = this.update(cx, |this, cx| {
                 this.details.rights = rights;
+                cx.notify();
+            });
+        }));
+    }
+
+    fn read_target(&mut self, path: ItemPath, cx: &mut Context<Self>) {
+        let engine = Backend::engine(cx).clone();
+        self.details.following = Some(cx.spawn(async move |this, cx| {
+            let Some(target) = target_of(&engine, path).await else { return };
+            // The window may be closed by now.
+            let _ = this.update(cx, |this, cx| {
+                this.details.target = Some(target);
                 cx.notify();
             });
         }));

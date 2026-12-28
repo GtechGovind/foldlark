@@ -55,6 +55,10 @@ pub fn problem(code: &str) -> &'static str {
         "access_denied" => "menus.problem.access_denied",
         "no_app" => "menus.problem.no_app",
         "clipboard_busy" => "menus.problem.clipboard_busy",
+        "no_network_path" => "menus.problem.no_network_path",
+        "no_linux_path" => "menus.problem.no_linux_path",
+        "no_web_path" => "menus.problem.no_web_path",
+        "no_relative_path" => "menus.problem.no_relative_path",
         "changed" | "no_add_on" => "menus.problem.changed",
         "not_taken" => "menus.problem.not_taken",
         "plugin_missing" | "plugin_other_version" => "menus.problem.no_plugin",
@@ -64,6 +68,8 @@ pub fn problem(code: &str) -> &'static str {
         "script_too_long" => "menus.problem.script_too_long",
         "script_too_many" => "menus.problem.script_too_many",
         "script_not_started" => "menus.problem.script_not_started",
+        "in_archive" => "transfers.error.in_archive",
+        "not_local" => "transfers.error.not_local",
         _ => "menus.problem.failed",
     }
 }

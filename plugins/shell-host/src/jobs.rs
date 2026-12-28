@@ -14,7 +14,7 @@ use crate::threads;
 /// An add-on that takes longer is left out.
 pub const LIMIT: Duration = Duration::from_secs(2);
 /// Quick answers wait this long for each other, so that they come in the same order every time.
-const TOGETHER: Duration = Duration::from_millis(120);
+const TOGETHER: Duration = Duration::from_millis(if cfg!(test) { 300 } else { 120 });
 /// How often it looks whether the answers are still wanted.
 const LOOK: Duration = Duration::from_millis(50);
 

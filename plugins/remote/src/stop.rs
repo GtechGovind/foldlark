@@ -1,4 +1,4 @@
-//! Ends work that waits for a server, at once and from another thread.
+//! Ends work that waits for a server, at once and from another thread, or lets it stand still.
 
 use std::{
     sync::{
@@ -15,6 +15,7 @@ use crate::session::{CANCELLED, Problem};
 #[derive(Default)]
 pub struct Stop {
     is_set: AtomicBool,
+    rests: AtomicBool,
     aborters: Mutex<Aborters>,
 }
 
@@ -38,7 +39,16 @@ impl Stop {
         self.is_set.load(Ordering::SeqCst)
     }
 
+    /// Lets all work stand still at its next [`Self::check`], or go on.
+    pub fn rest(&self, rests: bool) {
+        self.rests.store(rests, Ordering::SeqCst);
+    }
+
+    /// Call it between small steps. It waits while the work has to stand still.
     pub fn check(&self) -> Result<(), Problem> {
+        while self.rests.load(Ordering::SeqCst) && !self.is_set() {
+            thread::sleep(Duration::from_millis(20));
+        }
         if self.is_set() { Err(CANCELLED) } else { Ok(()) }
     }
 

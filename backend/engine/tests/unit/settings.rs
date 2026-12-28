@@ -1,5 +1,5 @@
 use super::*;
-use backend_core::settings::Theme;
+use backend_core::{items::SortBy, settings::Theme};
 
 /// A store in a folder of its own under the system temp folder, removed at the end.
 struct Data(PathBuf);
@@ -58,9 +58,9 @@ fn trying_out_writes_nothing_and_the_next_change_saves_it() {
     fs::write(data.0.join("settings.json"), r#"{"theme":"light","show_hidden":true,"mine":1}"#).unwrap();
     assert_eq!(store.reload(), Ok(true));
     assert_eq!(store.read(|settings| (settings.theme, settings.show_hidden)), (Theme::Dark, true));
-    store.change(|settings| settings.group_by_date = true).unwrap();
+    store.change(|settings| settings.group_by = Some(SortBy::Date)).unwrap();
     let saved = data.store().read(Settings::clone);
-    assert_eq!((saved.theme, saved.show_hidden, saved.group_by_date), (Theme::Dark, true, true));
+    assert_eq!((saved.theme, saved.show_hidden, saved.group_by), (Theme::Dark, true, Some(SortBy::Date)));
     assert_eq!(saved.other["mine"], 1);
 }
 

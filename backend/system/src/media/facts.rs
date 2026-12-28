@@ -33,6 +33,19 @@ pub struct PictureFacts {
 
 /// Reads only the beginning of the file. One that is only in the cloud is not read.
 pub fn picture_facts(path: &Path) -> Result<PictureFacts, MediaError> {
+    Ok(read_facts(path, |_| ())?.0)
+}
+
+/// The same, with the name of the camera or phone.
+pub fn photo_facts(path: &Path) -> Result<(PictureFacts, Option<String>), MediaError> {
+    read_facts(path, |frame| {
+        value(frame, w!("System.Photo.CameraModel"))
+            .map(|name| name.to_string().trim().to_owned())
+            .filter(|name| !name.is_empty())
+    })
+}
+
+fn read_facts<T>(path: &Path, more: impl FnOnce(&IWICBitmapFrameDecode) -> T) -> Result<(PictureFacts, T), MediaError> {
     let file = open_shared(path)?;
     let size = file.metadata()?.len();
     let imaging = imaging()?;
@@ -51,7 +64,7 @@ pub fn picture_facts(path: &Path) -> Result<PictureFacts, MediaError> {
         (width, height) = (height, width);
     }
     let taken = value(&frame, w!("System.Photo.DateTaken")).and_then(|taken| time(&taken));
-    Ok(PictureFacts { size, width, height, taken })
+    Ok((PictureFacts { size, width, height, taken }, more(&frame)))
 }
 
 /// `None` when the picture does not say.

@@ -58,9 +58,7 @@ impl<'a> Talk<'a> {
 
     /// Stops the whole job when `reason` would hit every other file too.
     pub fn halt_on(&self, reason: OperationError) {
-        let is_about_drive =
-            matches!(reason, OperationError::DiskFull | OperationError::DriveGone | OperationError::ReadOnlyDrive);
-        if is_about_drive || is_about_server(reason) {
+        if reason.ends_all() || is_about_server(reason) {
             self.halted.set(self.halted.get().or(Some(reason.code())));
         }
     }
