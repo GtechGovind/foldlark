@@ -6,6 +6,7 @@
 
 mod apps;
 mod choices;
+mod crash;
 mod ease;
 mod editor;
 mod error;
@@ -22,6 +23,7 @@ mod user;
 
 pub use apps::{App, apps_for, choose_app, open_with};
 pub use choices::{explorer_choices, explorer_pins};
+pub use crash::watch_crashes;
 pub use ease::{ContrastColors, Ease, languages, watch_ease};
 pub use editor::open_in_editor;
 pub use error::ShellError;

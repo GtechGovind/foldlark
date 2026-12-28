@@ -97,7 +97,7 @@ pub fn run() {
             })
         })
         .detach();
-        let job = start::start_job(&start);
+        let job = start::start_job(&start, cx);
         if ask == Ask::Ready {
             start::start_work(cx);
             background::rest(cx);

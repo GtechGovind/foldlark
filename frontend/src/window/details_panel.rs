@@ -254,8 +254,10 @@ fn when(date: SystemTime, now: SystemTime, offset: i64) -> String {
     let name = match today - day {
         0 => t("window.details.today").into(),
         1 => t("window.details.yesterday").into(),
-        _ if year == this_year => format!("{of_month} {}", t(MONTHS[month - 1])),
-        _ => format!("{of_month} {} {year}", t(MONTHS[month - 1])),
+        _ => {
+            let day = t_with("files.date.short", t(MONTHS[month - 1])).replacen("{day}", &of_month.to_string(), 1);
+            if year == this_year { day } else { format!("{day} {year}") }
+        }
     };
     let seconds = match date.duration_since(UNIX_EPOCH) {
         Ok(since) => since.as_secs() as i64,

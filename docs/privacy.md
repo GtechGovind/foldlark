@@ -1,6 +1,6 @@
 # Privacy
 
-Foldlark has no account, no telemetry, no crash reports and no update check. It sends nothing to the project or to
+Foldlark has no account, no telemetry and no update check, and it sends no crash reports. It sends nothing to the project or to
 anybody else. Everything it remembers is in files on your PC, in your own Windows account, and this page lists all of
 them and how to remove them.
 
@@ -40,6 +40,7 @@ cannot read it unless they are administrators. Nothing in it is encrypted by the
 | `app.db` | The undo history, what Home remembers, your pins and your "never suggest" rules. See below. | Grows with the undo history |
 | `index\*.names` | One file per drive with the name, size, date and folder of every file on it. No file contents. | Grows with the number of files |
 | `thumbnails\*.thumb` | Small copies of your pictures, about 256 pixels on the longest side. The file names are numbers, not the names of your pictures. | 256 MB, oldest removed first |
+| `logs\crash-*.txt` | One for each time the app crashed: the version, the place in our source code and a message without any names. See [Logs](#logs). | The newest 5 |
 | `logs\app.log` | What the app did and how long it took, without names. See [Logs](#logs). | 5 files of 10 MB |
 
 When you share the settings of several PCs through a folder of yours, that folder has `foldlark-settings.json`, and
@@ -95,7 +96,11 @@ A log line can hold only numbers and words that are fixed in the source code. Th
 file name, a path, a search word, file contents or a device name (`backend/core/src/logs/mod.rs`). Failures are
 written as short fixed codes, such as `access_denied`.
 
-The logs are for you, to attach to a bug report if you choose to. Nothing reads or sends them.
+A crash report names a place in the source code. A message that was put together while the app ran could hold a file
+name, so it is left out before the report is written (`backend/core/src/logs/crash.rs`).
+
+Logs and reports are for you, to attach to a bug report if you choose to. Settings, page "Windows", shows them and
+saves exactly what it showed. Nothing sends them.
 
 ## What is changed in Windows
 

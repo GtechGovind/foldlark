@@ -263,6 +263,7 @@ impl SettingsView {
             Part::Quit => Some(self.quit(label, cx)),
             Part::Version => Some(self.version(label)),
             Part::SettingsFile => Some(self.settings_file(label, cx)),
+            Part::Diagnostics => Some(self.diagnostics(label, cx)),
             Part::Reset => Some(self.reset_all(label, cx)),
         }
     }

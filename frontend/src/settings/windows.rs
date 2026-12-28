@@ -32,15 +32,27 @@ pub const PAGE: Page = Page {
                 ],
             },
         ],
-        &[Group {
-            title: "settings.app",
-            rows: &[
-                Setting { label: "settings.version", control: Part(Part::Version) },
-                Setting { label: "settings.file", control: Part(Part::SettingsFile) },
-                Setting { label: "settings.carry", control: Part(Part::Carry) },
-                Setting { label: "settings.share", control: Part(Part::SharedFolder) },
-                Setting { label: "settings.all", control: Part(Part::Reset) },
-            ],
-        }],
+        &[
+            Group {
+                title: "settings.app",
+                rows: &[
+                    Setting { label: "settings.version", control: Part(Part::Version) },
+                    Setting { label: "settings.file", control: Part(Part::SettingsFile) },
+                    Setting { label: "settings.carry", control: Part(Part::Carry) },
+                    Setting { label: "settings.share", control: Part(Part::SharedFolder) },
+                    Setting { label: "settings.all", control: Part(Part::Reset) },
+                ],
+            },
+            Group {
+                title: "settings.wrong",
+                rows: &[
+                    Setting { label: "settings.diagnostics", control: Part(Part::Diagnostics) },
+                    Setting {
+                        label: "settings.show_frame_times",
+                        control: Switch(|now| now.show_frame_times, |new, is_on| new.show_frame_times = is_on),
+                    },
+                ],
+            },
+        ],
     ],
 };

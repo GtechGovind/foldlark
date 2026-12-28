@@ -499,3 +499,34 @@ fn what_is_drawn_on_colours_can_be_seen(cx: &mut TestAppContext) {
         }
     });
 }
+
+#[gpui::test]
+fn the_report_is_seen_before_it_can_be_saved(cx: &mut TestAppContext) {
+    let mut test = Test::new(cx);
+    let logs = test.folder.0.join("logs");
+    fs::create_dir_all(&logs).unwrap();
+    fs::write(logs.join("app.log"), "{\"event\":\"app.ready\"}\n".repeat(500)).unwrap();
+    test.resize((1020., 4000.));
+    test.open("settings.windows");
+    assert!(test.sees("settings.diagnostics.save").is_none());
+    test.click("settings.diagnostics.look");
+    let limit = Instant::now() + Duration::from_secs(20);
+    while test.sees("report").is_none() {
+        assert!(Instant::now() < limit);
+        std::thread::sleep(Duration::from_millis(5));
+        test.draw();
+    }
+    let (report, content) = (test.sees("report").unwrap(), test.sees("settings-content").unwrap());
+    assert!(report.left() >= content.left() && report.right() <= content.right(), "{report:?}");
+    assert!(test.sees("settings.diagnostics.save").is_some());
+    test.click("report");
+    test.press("end");
+    test.press("pageup");
+    let top = test.view.read_with(test.cx, |view, _| match &view.diagnosis {
+        Diagnosis::Shown { top, report, .. } => Some((*top, report.lines.len())),
+        _ => None,
+    });
+    assert_eq!(top, Some((489, 502)));
+    test.click("settings.diagnostics.close");
+    assert!(test.sees("report").is_none());
+}

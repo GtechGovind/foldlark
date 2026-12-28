@@ -3,6 +3,7 @@
 mod arrange;
 mod carry;
 mod controls;
+mod diagnostics;
 mod draw;
 mod editor;
 mod explore;
@@ -35,6 +36,7 @@ use gpui_component::{
 };
 
 use self::{
+    diagnostics::Diagnosis,
     editor::Editors,
     import::FromExplorer,
     index::IndexPage,
@@ -80,6 +82,7 @@ pub struct SettingsView {
     never: NeverList,
     main_app: MainApp,
     from_explorer: FromExplorer,
+    diagnosis: Diagnosis,
     editors: Editors,
     /// The user's own themes.
     themes: Vec<Listed>,
@@ -124,6 +127,7 @@ impl SettingsView {
             never: NeverList::default(),
             main_app: MainApp::default(),
             from_explorer: FromExplorer::default(),
+            diagnosis: Diagnosis::default(),
             editors: Editors::default(),
             themes: Vec::new(),
             new_keys: None,

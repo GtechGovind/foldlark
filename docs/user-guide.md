@@ -524,6 +524,8 @@ With "Use the Recycle Bin" off, Delete removes items for good, and the app asks 
 | Settings file | Opens `settings.json` in a text editor. |
 | Take settings along | **Export** writes the settings to a file, **Import** takes them over from one. The place of the window, the index, starting with Windows and pins stay as they are on this PC. |
 | Same settings on all PCs | Choose a folder that a cloud drive or another program keeps in step. Every PC that uses the same folder has the same settings. When two PCs change them at the same time, the newest win and the others are kept there as a copy. |
+| Logs and crash reports | **Look** shows every line that a report has: crashes and the newest logs, all without names of files. **Save** writes exactly that to a file. Nothing is sent. |
+| Show frame times | Shows in a corner how long the window took to draw the last time, and the slowest of the last 120 times. |
 | All settings: Reset | Sets everything back to the defaults, after a question. |
 
 The settings file can be edited by hand. The app takes over a saved edit at once. If the file has a mistake, the last

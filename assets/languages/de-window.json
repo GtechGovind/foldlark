@@ -1,4 +1,6 @@
 {
+  "window.crashed": "Foldlark wurde wegen eines eigenen Fehlers beendet. Der Bericht ist in den Einstellungen auf der Seite Windows.",
+  "window.frame_times": "{last} ms, langsamstes {slowest} ms",
   "window.home": "Start",
   "window.recycle_bin": "Papierkorb",
   "window.tabs": "Tabs",

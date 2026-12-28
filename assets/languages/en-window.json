@@ -1,4 +1,6 @@
 {
+  "window.crashed": "Foldlark closed because of a mistake in it. The report is in Settings, on the page Windows.",
+  "window.frame_times": "{last} ms, slowest {slowest} ms",
   "window.home": "Home",
   "window.recycle_bin": "Recycle Bin",
   "window.tabs": "Tabs",

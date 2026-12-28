@@ -12,7 +12,7 @@ use backend_core::{
     navigation::Place,
 };
 use backend_engine::{
-    Running, ease, explorer,
+    Running, diagnostics, ease, explorer,
     instance::{Ask, Listener, Request},
     settings::SettingsNews,
 };
@@ -29,6 +29,11 @@ pub struct LaterStarts(pub Option<Listener>);
 
 impl Global for LaterStarts {}
 
+/// The last run ended with a crash, and the user does not know that there is a report.
+struct Crashed;
+
+impl Global for Crashed {}
+
 /// Set once [`start_work`] ran.
 struct Working {
     /// Why the settings could not be read, until a window can say it.
@@ -38,20 +43,25 @@ struct Working {
 impl Global for Working {}
 
 /// Starts logging away from the window's thread, and then the job that ends with the first frame.
-pub fn start_logs(folder: PathBuf) -> Receiver<Job> {
+pub fn start_logs(folder: PathBuf) -> Receiver<(Job, bool)> {
     let (sender, start) = sync_channel(1);
     // Without a thread the app runs without logs.
     let _ = thread::Builder::new().name("start logs".into()).spawn(move || {
         let _ = logs::start_logging(&folder, "app");
+        let has_crashed = diagnostics::watch_crashes(&folder);
         // The window may have stopped waiting.
-        let _ = sender.send(Job::start(events::APP));
+        let _ = sender.send((Job::start(events::APP), has_crashed));
     });
     start
 }
 
 /// The job from [`start_logs`], or a new one when the disk is slow.
-pub fn start_job(start: &Receiver<Job>) -> Job {
-    start.recv_timeout(LOG_LIMIT).unwrap_or_else(|_| Job::start(events::APP))
+pub fn start_job(start: &Receiver<(Job, bool)>, cx: &mut App) -> Job {
+    let Ok((job, has_crashed)) = start.recv_timeout(LOG_LIMIT) else { return Job::start(events::APP) };
+    if has_crashed {
+        cx.set_global(Crashed);
+    }
+    job
 }
 
 /// Everything that could make the first frame late. Called once a window is on screen.
@@ -66,6 +76,10 @@ pub fn after_first_frame(cx: &mut App) {
     background::follow(cx);
     if let Some(code) = std::mem::take(&mut cx.global_mut::<Working>().problem) {
         window::tell(window::settings_problem(code), cx);
+    }
+    if cx.has_global::<Crashed>() {
+        cx.remove_global::<Crashed>();
+        window::tell("window.crashed", cx);
     }
 }
 

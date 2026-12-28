@@ -90,6 +90,7 @@ pub enum Part {
     Quit,
     Version,
     SettingsFile,
+    Diagnostics,
     Reset,
 }
 

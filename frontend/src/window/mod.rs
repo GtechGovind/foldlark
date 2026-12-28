@@ -6,6 +6,7 @@ mod address_bar;
 mod details;
 mod details_panel;
 mod details_sum;
+mod frame_times;
 mod gestures;
 mod going;
 mod head;
@@ -33,7 +34,7 @@ mod tests_start;
 mod toolbar;
 mod words;
 
-use std::{collections::HashMap, rc::Rc};
+use std::{collections::HashMap, rc::Rc, time::Instant};
 
 use backend_core::{
     actions::ActionId,
@@ -96,6 +97,7 @@ pub struct MainWindow {
     transfers: Entity<Transfers>,
     details: details::Details,
     together: details_sum::Together,
+    frame_times: frame_times::FrameTimes,
     /// The first press of a shortcut with two.
     begun: Option<keys::Begun>,
     _remembered: [Subscription; 2],
@@ -162,6 +164,7 @@ impl MainWindow {
             transfers,
             details: details::Details::default(),
             together: details_sum::Together::default(),
+            frame_times: frame_times::FrameTimes::default(),
             begun: None,
             preview,
             run,
@@ -252,6 +255,7 @@ impl MainWindow {
 
 impl Render for MainWindow {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        let started = Instant::now();
         if let Some(start) = self.start.take() {
             // By then this one is on the screen.
             window.on_next_frame(|_, cx| {
@@ -270,6 +274,7 @@ impl Render for MainWindow {
             let card = self.transfers.read(cx).card(cx);
             side.left(px(12.)).bottom(px(14.)).child(self.sidebar(card, cx))
         };
+        let has_times = Backend::engine(cx).settings.read(|settings| settings.show_frame_times);
         let (this, colors) = (cx.entity(), colors(cx));
         div()
             .track_focus(&self.focus)
@@ -293,5 +298,6 @@ impl Render for MainWindow {
             .children(self.address.places.as_ref().and_then(|places| places.element()))
             .children(self.begun_keys(cx))
             .child(menus::layer(window, cx))
+            .children(has_times.then(|| self.frame_times.draw(started, cx)))
     }
 }

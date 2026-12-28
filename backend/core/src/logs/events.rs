@@ -6,6 +6,10 @@
 pub const APP_LOG_READY: &str = "app.log.ready";
 /// No window is open any more, but the app stays ready.
 pub const APP_BACKGROUND: &str = "app.background";
+/// The app is about to end because of a mistake in it.
+pub const APP_CRASH: &str = "app.crash";
+/// The last run ended with a crash.
+pub const APP_CRASH_FOUND: &str = "app.crash.found";
 pub const APP_READY: &str = "app.ready";
 pub const APP_STOP: &str = "app.stop";
 
@@ -13,6 +17,7 @@ pub const APP_STOP: &str = "app.stop";
 pub const APP: &str = "app";
 pub const A11Y_CHECK: &str = "a11y.check";
 pub const ACTION_RUN: &str = "action.run";
+pub const DIAGNOSTICS_EXPORT: &str = "diagnostics.export";
 pub const DRAG_DROP: &str = "drag.drop";
 pub const DRIVES_LIST: &str = "drives.list";
 /// Opening folders was switched to our app or back.

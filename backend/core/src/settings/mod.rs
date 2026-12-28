@@ -139,6 +139,8 @@ pub struct Settings {
     pub from_explorer: Vec<String>,
     /// A folder through which several PCs share these settings. Empty when they do not.
     pub shared_folder: String,
+    /// How long the window takes to draw, in a corner of it.
+    pub show_frame_times: bool,
     /// Folders the user has taken off the list of the taskbar icon.
     pub not_on_taskbar: Vec<String>,
     /// Where the last window was, for the next one.
@@ -213,6 +215,7 @@ impl Default for Settings {
             start_with_windows: false,
             from_explorer: Vec::new(),
             shared_folder: String::new(),
+            show_frame_times: false,
             not_on_taskbar: Vec::new(),
             window: None,
             other: Map::new(),
