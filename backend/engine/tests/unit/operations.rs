@@ -256,3 +256,22 @@ fn deleting_what_the_pc_needs_is_asked_as_a_danger() {
         place.run_with(Task::Delete { items: vec![place.path("many")], forever: true, ask: false }, |_| Reply::No);
     assert!(matches!(&ran.questions[0], Question::Delete(asked) if asked.dangers == [Danger::ManyItems]));
 }
+
+#[test]
+fn a_large_download_is_asked_about_before_anything_happens() {
+    let mut place = Place::new();
+    let file = place.file("from/film.mkv", "film");
+    let to = place.folder("to");
+    let copy = Task::Copy { items: vec![file.clone()], to: to.clone() };
+    place.operations.downloads = |_, to, _| {
+        // Only a move has a place to compare with.
+        Download { files: 1, bytes: if to.is_some() { 0 } else { 3 << 30 }, is_partial: false }
+    };
+    let ran = place.run_with(copy.clone(), |_| Reply::No);
+    assert!(matches!(ran.questions[..], [Question::Download(Download { files: 1, .. })]));
+    assert_eq!((ran.summary.done, ran.summary.failed), (0, 0));
+    assert!(!to.join("film.mkv").exists() && place.history().entries.is_empty());
+    assert_eq!(place.run_with(copy, |_| Reply::Yes).summary.done, 1);
+    let ran = place.run(Task::Move { items: vec![file], to: place.folder("other") });
+    assert_eq!((ran.questions.len(), ran.summary.done), (0, 1));
+}

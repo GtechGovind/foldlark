@@ -39,3 +39,13 @@ fn days_follow_the_users_time() {
     let midnight = SystemTime::UNIX_EPOCH + Duration::from_secs(1_000 * DAY);
     assert_eq!(day(midnight - Duration::from_secs(60), midnight + Duration::from_secs(60), 0), "Yesterday");
 }
+
+#[test]
+fn a_download_says_how_much_and_what_is_not_known() {
+    let words = |files, bytes, is_partial| download(&Download { files, bytes, is_partial });
+    assert_eq!(words(1, 3 << 30, false), "It is only online, and 3.0 GB must be downloaded.");
+    assert_eq!(words(1200, 3 << 30, false), "1,200 files are only online, and 3.0 GB must be downloaded.");
+    assert!(words(5, 3 << 30, true).contains("At least 3.0 GB"));
+    let unknown = words(0, 0, true);
+    assert!(unknown.contains("not known") && !unknown.contains(|sign: char| sign.is_ascii_digit()));
+}

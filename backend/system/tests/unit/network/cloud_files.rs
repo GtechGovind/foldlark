@@ -5,7 +5,9 @@ use super::*;
 use crate::{
     folders::{list_folder, test_folder::TestFolder},
     media::{ThumbnailCache, Wanted, load_picture, load_thumbnails, picture_facts},
+    network::downloads,
 };
+use backend_core::operations::download::Download;
 use std::{
     fs,
     sync::atomic::{AtomicUsize, Ordering},
@@ -111,6 +113,18 @@ fn states_and_wishes_work_without_downloading_anything() {
     assert_eq!(items[0].size, 5000);
     use CloudState::{OnThisPc, OnlineOnly, Syncing};
     assert_eq!(service.states(&["a.jpg", "here.txt", "gone.txt"]), [OnlineOnly, OnThisPc]);
+
+    // What a copy would download, and a move within the same folder does not.
+    let all = [service.root.join("a.jpg"), service.root.join("c.mp4"), service.root.join("here.txt")];
+    let away = std::env::temp_dir();
+    let known = Download { files: 2, bytes: 10_000, is_partial: false };
+    assert_eq!(downloads(&all, None, &|| false), known);
+    assert_eq!(downloads(&all, Some(&away), &|| false), known);
+    assert_eq!(downloads(&all, Some(&service.root), &|| false), Download::default());
+    assert_eq!(downloads(std::slice::from_ref(&service.root), None, &|| false).files, 3);
+    // Stopped before it knew, so it must not say that it is little.
+    assert!(downloads(&all, None, &|| true).is_partial);
+    assert_eq!(downloads(&[away.join("no such file")], None, &|| false), Download::default());
 
     // Many at once. This service does nothing about it, so they stay on their way.
     for name in ["a.jpg", "b.docx"] {

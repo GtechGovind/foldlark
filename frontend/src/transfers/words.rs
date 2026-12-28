@@ -10,7 +10,10 @@ use backend_core::{
     items::{ItemPath, day_of},
     operations::journal::{HistoryEntry, OperationKind},
 };
-use backend_engine::operations::{Failure, Task};
+use backend_engine::{
+    cloud::Download,
+    operations::{Failure, Task},
+};
 
 use super::Work;
 use crate::{
@@ -280,6 +283,16 @@ pub fn day(time: SystemTime, now: SystemTime, offset: i64) -> String {
         ..=0 => t("transfers.today").into(),
         1 => t("transfers.yesterday").into(),
         _ => date(Some(time), now, offset),
+    }
+}
+
+/// How much comes from the cloud. What is not known is said, not guessed.
+pub fn download(download: &Download) -> String {
+    match download {
+        Download { bytes: 0, is_partial: true, .. } => t("transfers.download.unknown").into(),
+        Download { is_partial: true, bytes, .. } => t_with("transfers.download.at_least", size(*bytes)),
+        Download { files: 1, bytes, .. } => t_with("transfers.download.one", size(*bytes)),
+        Download { files, bytes, .. } => fill("transfers.download.known", &[&number(*files as usize), &size(*bytes)]),
     }
 }
 

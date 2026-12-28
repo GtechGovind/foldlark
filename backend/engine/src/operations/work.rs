@@ -86,6 +86,12 @@ impl<'a> Worker<'a> {
         if let Err(code) = checked {
             return self.refuse(code);
         }
+        // Moving within one cloud folder downloads nothing.
+        let to = (mode == Mode::Move).then_some(folder);
+        let download = (self.operations.downloads)(&items, to, &|| self.talk.stopped());
+        if self.talk.stopped() || download.must_ask() && self.ask(Question::Download(download)) != Some(Reply::Yes) {
+            return;
+        }
         let named = |item: ItemPath| {
             let to = folder.join(item.file_name()?);
             Some((item, to))

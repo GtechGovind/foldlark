@@ -83,6 +83,8 @@ fn in_folder(folder: &ItemPath, items: &[ItemPath], now: &Situation, kind: Optio
             && folder.to_string_lossy().starts_with(r"\\")
         {
             open.push(Row::ask("network", "menus.connect_drive", Command::MapDrive(Some(folder.clone()))));
+        } else if let [folder] = items {
+            open.push(Row::ask("network", "menus.share_folder", Command::ShareFolder(folder.clone())));
         }
     }
     let other_pane = if now.is_split {

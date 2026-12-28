@@ -55,6 +55,12 @@ impl MainWindow {
             Command::OpenSettingsPage(address) => cx.open_url(address),
             Command::Work(work) => self.work(work, window, cx),
             Command::ShowInExplorer(place) => self.show_in_explorer(place, window, cx),
+            Command::OpenAndDownload(files) => self.open_now(files, window, cx),
+            Command::KeepAndDownload(paths) => self.keep_now(paths, Keep::OnThisPc, window, cx),
+            Command::ShareFolder(folder) => {
+                let opened = Backend::engine(cx).network.share(folder);
+                self.tell_failures(opened, |_| "window.share_failed", window, cx);
+            }
             Command::Mount(image) => self.mount(image, window, cx),
             Command::UnlockDrive(root) => self.unlock_drive(root, window, cx),
             Command::LockDrive(root) => self.lock_drive(root, window, cx),

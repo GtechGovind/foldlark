@@ -1,10 +1,15 @@
 //! Files of cloud services: where they are, and where the user wants them.
 
-use std::{io, path::PathBuf, time::Duration};
+use std::{
+    io,
+    path::{Path, PathBuf},
+    time::Duration,
+};
 
 use backend_core::logs::{Job, events};
+pub use backend_core::operations::download::Download;
 pub use backend_system::network::{CloudState, Keep};
-use backend_system::network::{cloud_states, is_cloud_folder, keep};
+use backend_system::network::{cloud_states, downloads, is_cloud_folder, keep};
 
 use crate::Running;
 
@@ -14,6 +19,21 @@ const AGAIN: Duration = Duration::from_secs(2);
 /// What cloud services say about files. Nothing here downloads one.
 #[derive(Clone, Copy)]
 pub struct Cloud;
+
+/// What reading `items` would download. With `to`, they move there.
+pub(crate) fn weigh(items: &[PathBuf], to: Option<&Path>, stopped: &dyn Fn() -> bool) -> Download {
+    let job = Job::start(events::CLOUD_GUARD);
+    let download = downloads(items, to, stopped);
+    if stopped() {
+        // Dropping the job logs that it was cancelled.
+        return download;
+    }
+    match download.is_partial {
+        true => job.failed("size_unknown"),
+        false => job.done(Some(download.files)),
+    }
+    download
+}
 
 /// What the services said to a wish of the user.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -54,6 +74,17 @@ impl Cloud {
                 if !is_moving || stop.wait(AGAIN) {
                     return;
                 }
+            }
+        })
+    }
+
+    /// Sends what reading `paths` would download, when that is so much that the user should be asked. Otherwise it ends
+    /// without a word.
+    pub fn guard(&self, paths: Vec<PathBuf>) -> io::Result<Running<Download>> {
+        Running::start("cloud guard", move |events, cancel| {
+            let download = weigh(&paths, None, &|| cancel.is_stopped());
+            if !cancel.is_stopped() && download.must_ask() {
+                events.send(download);
             }
         })
     }

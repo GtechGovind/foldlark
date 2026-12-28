@@ -11,6 +11,7 @@
   "window.mount.in_use": "Another program uses this disk image.",
   "window.mount.no_letter": "The disk image is there, but Windows gave it no drive letter.",
   "window.recycle_bin": "Recycle Bin",
+  "window.share_failed": "Windows could not open the window for sharing.",
   "window.tabs": "Tabs",
   "window.new_tab": "New tab",
   "window.close_tab": "Close tab",

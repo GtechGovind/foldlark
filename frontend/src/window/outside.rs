@@ -73,7 +73,12 @@ impl MainWindow {
         if files.is_empty() {
             return;
         }
-        self.tell_failures(engine.shell.open(files), not_opened, window, cx);
+        let command = Command::OpenAndDownload(files.clone());
+        self.guarded(files, command, |this, files, window, cx| this.open_now(files, window, cx), window, cx);
+    }
+
+    pub(super) fn open_now(&mut self, files: Vec<ItemPath>, window: &mut Window, cx: &mut Context<Self>) {
+        self.tell_failures(Backend::engine(cx).shell.open(files), not_opened, window, cx);
     }
 
     pub(super) fn choose_app(&mut self, item: ItemPath, window: &mut Window, cx: &mut Context<Self>) {

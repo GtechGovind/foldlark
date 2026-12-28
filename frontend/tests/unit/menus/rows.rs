@@ -59,7 +59,7 @@ fn each_kind_of_item_has_its_own_rows() {
     assert_eq!(
         labels(&rows(&one, &folder, &now, Some(&inner))),
         words(
-            "cut copy rename delete open open_in_new_tab preview pin copy_path open_terminal
+            "cut copy rename delete open open_in_new_tab preview pin share_folder copy_path open_terminal
             open_terminal_as_admin show_in_explorer properties"
         )
     );

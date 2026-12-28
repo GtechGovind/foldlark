@@ -127,6 +127,13 @@ file says where it is: only online, on this PC, always on this PC, on its way, o
 it. The menu has "Keep on this PC" and "Free up space" for all selected files and folders. The service does the work, so
 space gets free once everything is online. Listing, sorting, searching, thumbnails and the preview never download a file.
 
+Before a copy, a move, opening a file or "Keep on this PC" downloads 100 MB or more, Foldlark says how much and asks. When
+a service does not tell the size, it says that too.
+
+### Share a folder in the network
+
+"Share in the network" in the menu of a folder opens the window of Windows in which you choose who may use it.
+
 ### List and icons
 
 - **List** (Ctrl+1) has the columns Name, Changed, Type and Size. Click a column name to sort by it, and click again

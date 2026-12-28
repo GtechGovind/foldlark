@@ -49,6 +49,7 @@ use std::{
     time::Duration,
 };
 
+use backend_core::operations::download::Download;
 use backend_core::{
     items::{ItemKind, ItemPath},
     logs,
@@ -79,6 +80,8 @@ pub struct Operations {
     settled: Arc<Mutex<Settled>>,
     /// Tests turn this off to work as on a USB drive.
     has_bin: fn(&Path) -> bool,
+    /// Tests have no cloud, so they make up what it would send.
+    downloads: fn(&[ItemPath], Option<&Path>, &dyn Fn() -> bool) -> Download,
 }
 
 /// One thing to do.
@@ -160,6 +163,8 @@ pub enum Question {
     },
     Delete(DeleteQuestion),
     EmptyRecycleBin,
+    /// The files are only online, and reading them brings all of this here.
+    Download(Download),
     /// `Changed` or `FolderMissing`, for `count` items such as `example`.
     Undo {
         problem: UndoProblem,
@@ -275,6 +280,7 @@ impl Operations {
             used: Used::default(),
             settled: Arc::default(),
             has_bin: has_recycle_bin,
+            downloads: crate::cloud::weigh,
         }
     }
 

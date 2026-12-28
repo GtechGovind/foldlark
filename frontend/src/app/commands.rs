@@ -22,6 +22,12 @@ pub enum Command {
     Reveal(ItemPath),
     /// Open files with their default app. Folders open here.
     Open(Vec<ItemPath>),
+    /// The same for files, after the user said yes to a large download.
+    OpenAndDownload(Vec<ItemPath>),
+    /// Always keep these on this PC, after the same yes.
+    KeepAndDownload(Vec<ItemPath>),
+    /// The window of Windows in which this folder is shared with others.
+    ShareFolder(ItemPath),
     OpenWith(ItemPath),
     /// The large preview of this item, which need not be in the open folder.
     Preview(ItemPath),

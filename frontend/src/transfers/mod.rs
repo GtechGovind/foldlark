@@ -19,7 +19,7 @@ mod tests_ask;
 #[cfg(test)]
 #[path = "../../tests/unit/transfers/keep.rs"]
 mod tests_keep;
-mod words;
+pub mod words;
 mod work;
 
 use std::{path::Path, rc::Rc, time::Duration};

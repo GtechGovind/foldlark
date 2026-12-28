@@ -2,7 +2,10 @@
 
 use std::{io, path::PathBuf, time::Duration};
 
-use backend_system::network::{ConnectError, disconnect, map_drive, sign_in};
+use backend_system::{
+    network::{ConnectError, disconnect, map_drive, share_folder, sign_in},
+    shell::ShellError,
+};
 
 use crate::{Engine, Running};
 
@@ -35,6 +38,18 @@ pub enum Disconnecting {
 }
 
 impl Network {
+    /// Opens the window of Windows in which a folder is shared with others in the network. Sends an error code when it
+    /// did not open.
+    pub fn share(&self, folder: PathBuf) -> io::Result<Running<&'static str>> {
+        Running::start("share folder", move |events, _| {
+            if let Err(error) = share_folder(&folder)
+                && error != ShellError::Cancelled
+            {
+                events.send(error.code());
+            }
+        })
+    }
+
     /// Asks for a name and password in the window of Windows. We never see them.
     pub fn sign_in(&self, folder: PathBuf) -> io::Result<Running<Connecting>> {
         Running::start("sign in", move |events, _| _ = events.send(ended(sign_in(&folder))))
