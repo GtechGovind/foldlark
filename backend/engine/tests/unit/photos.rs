@@ -170,7 +170,8 @@ fn many_photos_are_there_soon() {
         if number % 1000 == 0 {
             fs::create_dir(&folder).unwrap();
         }
-        fs::write(folder.join(format!("{number}.jpg")), "").unwrap();
+        // The start of a photo without a date. Windows is asked about other kinds, which takes much longer.
+        fs::write(folder.join(format!("{number}.jpg")), [0xff, 0xd8, 0xff, 0xd9]).unwrap();
     }
     for part in ["new", "known"] {
         let start = Instant::now();
