@@ -216,7 +216,6 @@ fn the_log_shows_how_opening_went_and_nothing_private() {
         events.push(line["event"].as_str().unwrap().to_owned());
     }
     let expected = [
-        "app.log.ready",
         "store.open.start",
         "store.open.done",
         "store.upgrade.start",

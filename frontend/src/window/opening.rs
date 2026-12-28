@@ -26,7 +26,7 @@ struct OpenWindows {
 
 impl Global for OpenWindows {}
 
-/// Opens a window at `place`. `start` is the start-up job, ended by the first frame.
+/// Opens a window at `place`. `start` is the job of opening it, ended by the first frame.
 pub fn open(place: Place, start: Job, cx: &mut App) {
     open_tabs(Tabs::new(place), Some(start), None, cx);
 }
@@ -42,7 +42,7 @@ pub fn open_on(screen: Screen, cx: &mut App) {
         return;
     }
     let at = remember::corner_on(screen, cx);
-    open_tabs(Tabs::new(start_place(cx)), Some(Job::start(events::APP)), at, cx);
+    open_tabs(Tabs::new(start_place(cx)), Some(Job::start(events::APP_WINDOW)), at, cx);
 }
 
 /// What a new window without a folder shows.

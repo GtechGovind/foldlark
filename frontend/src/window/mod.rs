@@ -77,7 +77,7 @@ use sidebar::Sidebar;
 use stack::{Fan, Layout, TOP};
 
 pub struct MainWindow {
-    /// The start-up job, until the first frame.
+    /// The job of opening it, until the first frame.
     start: Option<Job>,
     run: Run,
     focus: FocusHandle,
@@ -306,7 +306,7 @@ impl Render for MainWindow {
         if let Some(start) = self.start.take() {
             // By then this one is on the screen.
             window.on_next_frame(|_, cx| {
-                start.step(".window.first_frame", None);
+                start.step(".first_frame", None);
                 start.done(None);
                 app::after_first_frame(cx);
             });

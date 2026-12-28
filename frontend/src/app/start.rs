@@ -39,21 +39,39 @@ struct Working {
 
 impl Global for Working {}
 
-/// Starts logging away from the window's thread, and then the job that ends with the first frame.
+/// The job that lasts as long as the app.
+struct Life(Job);
+
+impl Global for Life {}
+
+/// Starts logging away from the window's thread, and then the job that lasts as long as the app.
 pub fn start_logs(folder: PathBuf) -> Receiver<Job> {
     let (sender, start) = sync_channel(1);
     // Without a thread the app runs without logs.
     let _ = thread::Builder::new().name("start logs".into()).spawn(move || {
         let _ = logs::start_logging(&folder, "app");
         // The window may have stopped waiting.
-        let _ = sender.send(Job::start(events::APP));
+        let _ = sender.send(job);
+        let job = Job::start(events::APP);
+        logs::note(events::APP_LOG_READY);
     });
     start
 }
 
-/// The job from [`start_logs`], or a new one when the disk is slow.
-pub fn start_job(start: &Receiver<Job>) -> Job {
-    start.recv_timeout(LOG_LIMIT).unwrap_or_else(|_| Job::start(events::APP))
+/// Keeps the job from [`start_logs`], or a new one when the disk is slow, until [`life`] takes it.
+pub fn begin(start: &Receiver<Job>, cx: &mut App) {
+    cx.set_global(Life(start.recv_timeout(LOG_LIMIT).unwrap_or_else(|_| Job::start(events::APP))));
+}
+
+/// The job of the whole app, to end it.
+pub fn life(cx: &mut App) -> Job {
+    cx.remove_global::<Life>().0
+}
+
+/// Opens the first window. Its time counts from the start of the app.
+pub fn open_first_window(ask: Ask, cx: &mut App) {
+    let job = cx.global::<Life>().0.first_part(events::APP_WINDOW);
+    open_window(ask, job, cx);
 }
 
 /// Everything that could make the first frame late. Called once a window is on screen.
@@ -90,7 +108,9 @@ pub fn start_work(cx: &mut App) {
     if let Some(listener) = listener {
         follow_later_starts(listener, cx);
     }
-    logs::note(events::APP_READY);
+    if let Some(Life(life)) = cx.try_global() {
+        life.step(".ready", None);
+    }
 }
 
 /// Until the task is dropped.
@@ -148,7 +168,7 @@ fn started_again(request: Request, cx: &mut App) {
     // One that waits no longer opens its own window, but a second one does no harm.
     request.accept();
     if request.ask != Ask::Ready {
-        open_window(request.ask, Job::start(events::APP), cx);
+        open_window(request.ask, Job::start(events::APP_WINDOW), cx);
     }
 }
 
