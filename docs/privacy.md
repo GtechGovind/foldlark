@@ -8,8 +8,9 @@ The statements here name the code they come from, so that they can be checked.
 
 ## Nothing is sent
 
-- The app's own code opens no network connection. It contains no HTTP client and no socket. The window library
-  (GPUI) defines an interface for an HTTP client, and the app does not supply one.
+- The app connects to nothing by itself. Only `foldlark-remote.exe` can open a connection, and only to a server
+  that you added and opened. The window library (GPUI) defines an interface for an HTTP client, and the app does not
+  supply one.
 - The app does not look for new versions. You get a new version from the releases page.
 - Logs stay on the PC and cannot hold file names. See [Logs](#logs).
 
@@ -17,6 +18,10 @@ What does use the network, through Windows file sharing and only for places you 
 
 - **Network folders and drives.** Opening one, copying to one, or typing a path such as `\\server\share` makes
   Windows talk to that server.
+- **Servers you added** (SFTP, FTP, WebDAV and S3). The server gets your user name, the password or a signature made
+  with your key, and what you do there. FTP, and "Without encryption", let everybody on the way read this, and the
+  app says so. Every other connection is encrypted, and the server has to prove who it is first
+  (`plugins/remote`).
 - **Pins and Home.** To show whether a pinned or recently used item on a network place still exists, the app asks
   that place. It waits at most a third of a second for the answer (`backend/system/src/apps/recent.rs`).
 - **Other programs.** A file opened with its app, a terminal, or a page of Windows Settings is run by that program,
@@ -39,10 +44,11 @@ cannot read it unless they are administrators. Nothing in it is encrypted by the
 
 | File or folder | What it holds | Limit |
 |---|---|---|
-| `settings.json` | Your settings, the size and place of the last window, and the order of the sidebar sections. Readable text. | One small file |
+| `settings.json` | Your settings, the size and place of the last window, the order of the sidebar sections, and your servers: name, address, port, user name, first folder, place of the key file, and the key that proves who the server is. Never a password. Readable text. | One small file |
 | `app.db` | The undo history, what Home remembers, your pins and your "never suggest" rules. See below. | Grows with the undo history |
 | `index\*.names` | One file per drive with the name, size, date and folder of every file on it. No file contents. | Grows with the number of files |
 | `thumbnails\*.thumb` | Small copies of your pictures, about 256 pixels on the longest side. The file names are numbers, not the names of your pictures. | 256 MB, oldest removed first |
+| `opened\*` | Copies of files that you opened or previewed on a server. | Emptied with the first file after the next start |
 | `logs\app.log` | What the app did and how long it took, without names. See [Logs](#logs). | 5 files of 10 MB |
 
 Beside these there can be short-lived or rescue files: `settings.json.new` while saving, `settings.json.broken-1`
@@ -63,6 +69,12 @@ when the database was damaged and replaced.
   replaced each time Home asks Windows again. The app only reads these lists of Windows. It never changes them. When
   you turned them off in Windows, they are empty for Foldlark too.
 - **Pins** (`home_pins`) and **"never suggest" rules** (`home_never`): the paths, file types and apps you chose.
+
+### Passwords of servers
+
+Windows keeps them in its Credential Manager, under names that start with `Foldlark:`. Only your Windows account can
+read them. Removing a server removes its password. Without "Remember the password", Windows forgets it when you sign
+out. The app never writes a password into a file, a log or a command line.
 
 ### The list of file names
 
@@ -139,6 +151,8 @@ settings, the undo history and the list of file names. Answer **Yes** to delete 
 | The list of file names | Settings, page "Search": turn off "Find files by name at once", then **Delete** |
 | Thumbnails | Close the app and delete `%LOCALAPPDATA%\Foldlark\thumbnails` |
 | The undo history, Home's memory, pins and rules | Close the app and delete `app.db`, `app.db-wal` and `app.db-shm` |
+| Servers and their passwords | Right-click the server in the sidebar and choose "Remove from the list". Do this before you remove the app, or remove the entries `Foldlark:...` in the Credential Manager of Windows |
+| Copies of files from servers | Close the app and delete `%LOCALAPPDATA%\Foldlark\opened` |
 | Logs | Close the app and delete `%LOCALAPPDATA%\Foldlark\logs` |
 | One thing from Home | Right-click it on Home and choose a "Never suggest" rule |
 

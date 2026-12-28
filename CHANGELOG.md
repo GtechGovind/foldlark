@@ -24,6 +24,9 @@ The first version.
 - **Git.** The head shows the branch, and marks show what is new, changed, ready for the next commit or in conflict.
   Ignored files are pale, and the search can leave them out. Git itself is not needed, and a strange repository cannot
   start anything.
+- **Folders on servers,** beside your own: SFTP, FTP, WebDAV and S3, with copying in both directions that goes on after
+  a lost connection. Windows keeps the passwords, and a server that is not the one it was stops with a warning.
+- **Linux systems on this PC** in the sidebar, with the rights and the owner of their files.
 - **Preview with Space** for pictures and for text of any size, and a details panel beside the files.
 - **Home** shows the files, folders and apps you may need next, and says why. Anything can be hidden from it for
   good.
@@ -40,7 +43,7 @@ The first version.
 
 ### Good to know
 
-- The app sends nothing and has no account. It does not look for new versions by itself.
+- The app sends nothing by itself and has no account. It does not look for new versions by itself.
   [docs/privacy.md](docs/privacy.md) lists what it stores.
 - The files are not signed yet, so Windows may warn before the first start. Compare the checksum first, as
   [SECURITY.md](SECURITY.md) shows.

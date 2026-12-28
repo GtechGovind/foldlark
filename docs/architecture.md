@@ -148,6 +148,18 @@ How they talk:
 
 The `README.md` in each folder under `plugins` says what that plugin does and what it may touch. [plugins.md](plugins.md) explains how to write one.
 
+### Folders on servers
+
+A folder on a server is a path like every other: `\\.\@Office\docs` is the folder `docs` on the server that the user
+calls "Office". Windows cannot have such a path, so none is ever handed to it by mistake: `long_path` in
+`backend/system` refuses it. `backend/core/src/navigation` makes these paths and takes them apart.
+
+- `backend/engine/src/remote` keeps the list of servers and asks `foldlark-remote.exe`. Reading a folder, an
+  operation or a preview goes there when the path is on a server, so the frontend has one way for all folders.
+- Signing in is a talk: `connect` answers with the folder, or with what is missing. That is a password, a yes to the key
+  of the server, or a reason why it does not work.
+- The password goes from the box to the store of Windows. The plugin reads it there and gets only the name of the entry.
+
 ## The index
 
 Search by name works on every drive at once because the app keeps a list of all file names in memory
