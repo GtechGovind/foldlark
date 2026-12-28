@@ -76,7 +76,7 @@ impl Work {
         !self.failures.is_empty()
             || end.problem.is_some()
             || end.history_problem.is_some()
-            || end.identical > 0
+            || (end.identical > 0 && !matches!(self.task, Task::Burn(_)))
             || end.cannot_undo > 0
             || (end.cancelled && end.done > 0)
             || self.is_proved()

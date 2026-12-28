@@ -8,6 +8,10 @@ mod admin;
 mod again;
 mod ask;
 mod bin;
+mod burn;
+#[cfg(test)]
+#[path = "../../tests/unit/operations/burn.rs"]
+mod burn_tests;
 mod delete;
 mod edit;
 #[cfg(test)]
@@ -101,6 +105,8 @@ pub struct Operations {
     helper: Arc<AdminHelper>,
     /// Tests keep the notes about rights in their own folder.
     rights_notes: Option<PathBuf>,
+    /// Tests collect files for a disc in their own folder.
+    burn_folder: Option<PathBuf>,
 }
 
 /// One thing to do.
@@ -169,6 +175,9 @@ pub enum Task {
         to: ItemPath,
         how: How,
     },
+    /// Copies items to the folder where Windows collects them for a disc. Those that are there already stay as they are.
+    /// [`crate::drives::Drives::burn`] goes on from there.
+    Burn(Vec<ItemPath>),
     /// Reads everything in archives, to find out whether it is complete.
     Test(Vec<ItemPath>),
     /// Takes items of an archive out for a while. [`Summary::fetched`] says where they are.
@@ -371,6 +380,7 @@ impl Operations {
             has_bin,
             helper: Arc::default(),
             rights_notes: None,
+            burn_folder: None,
         }
     }
 

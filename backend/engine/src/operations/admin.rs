@@ -91,7 +91,7 @@ pub fn as_admin(task: &Task, failures: &[Failure]) -> Option<Task> {
         Some(AdminTask::Carry { items: items?, moving })
     };
     let work = match task {
-        Task::Copy { .. } => pairs(false)?,
+        Task::Copy { .. } | Task::Burn(_) => pairs(false)?,
         Task::Move { .. } | Task::Rename { .. } => pairs(true)?,
         Task::Again { moving, .. } => pairs(*moving)?,
         Task::Delete { .. } => AdminTask::Delete(refused.iter().map(|failure| failure.path.clone()).collect()),

@@ -250,6 +250,12 @@ drives report nothing, and then it says "Not reported". A drive that sleeps is n
 
 New details are written into a copy of the file, which takes the place of the file only when it is complete.
 
+### Burning a disc
+
+With a disc in a burner, **Send to** in the right-click menu has **Burn to disc**. Foldlark collects a copy of the
+items in the folder where Windows keeps files for a disc, and then the window of Windows opens and writes them. When
+files from earlier still wait there, Foldlark asks before they go on the disc too. **Show them** opens that folder.
+
 ### Same name
 
 When a copied or moved item finds its name taken, a question shows both items side by side, with size and date, and

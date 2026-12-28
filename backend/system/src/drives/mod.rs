@@ -2,6 +2,7 @@
 //!
 //! Each drive is asked on its own thread, so a sleeping or dead one never makes the others wait.
 
+mod burner;
 mod condition;
 mod device;
 mod health;
@@ -9,6 +10,7 @@ mod linux;
 mod versions;
 mod watch;
 
+pub use burner::{burn_folder, can_burn, open_burner};
 pub use condition::{Condition, DiskReport, disk_report};
 pub use linux::{Permissions, linux_path, linux_permissions, linux_root, linux_systems, watch_linux_systems, wsl};
 pub use versions::{Version, versions};
