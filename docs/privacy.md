@@ -14,18 +14,35 @@ The statements here name the code they come from, so that they can be checked.
   share, and `foldlark-updater.exe` to look for a new version. The window library (GPUI) defines an interface for an
   HTTP client, and the app does not supply one.
 - The page "Network" of Settings lists every connection of these three: when, with which computer, what for, and how
-  much went each way. A test fails when code connects without adding its line (`tests/structure.rs`). The list stays
-  on this PC, and **Clear list** there removes it from the disk. Git and Windows itself are other programs. What they
-  connect to is not in the list. A private window has a list of its own, which goes with it.
+  much went each way. A test fails when code opens a connection in one of the usual ways without adding its line
+  (`tests/structure.rs`). The list stays on this PC, and **Clear list** there removes it from the disk. Git and
+  Windows itself are other programs. What they connect to is not in the list. A private window has a list of its
+  own, which goes with it.
 - With "Recent folders in Open and Save windows" on, a small program of ours hears from Windows which window is in
   front. It looks only at Open and Save windows, and it reads no keys and no files. It is off at first.
-- The app looks for a new version only when you press the button in Settings, page "Windows", or turn on "Look once
-  a day" there. It is off at first. A separate program (`plugins/updater`) then reads a small file from the releases
-  page on GitHub. It does not say which version you have and sends no cookie. GitHub sees your IP address, as for
+- The app looks for a new version only when you press the button in Settings, page "Windows", or turn on "Look for a newer version once a day" there. It is off at first. A separate program (`plugins/updater`) then reads a small file from the releases
+  page on GitHub. It gives its name, "Foldlark", but does not say which version you have, and sends no cookie. GitHub sees your IP address, as for
   every page you open. Nothing is downloaded or installed until you press the button for it.
 - Logs stay on the PC and cannot hold file names. See [Logs](#logs).
 
-What does use the network, through Windows file sharing and only for places you use:
+### Sharing with devices nearby
+
+Sharing stays in your own network and never uses the internet (`plugins/sharing`). While the Share panel is open:
+
+- The PC can be found. It answers on one port of its address in the local network, announces its name there, and,
+  when Bluetooth is on, sends a short Bluetooth signal that holds only random numbers. It also looks for phones and
+  for Windows PCs nearby.
+- With "Always receive" on, which is off at first, the same is true whenever a window of Foldlark is open.
+- A QR code opens a small web page on the PC for one phone, for ten minutes. Its address has a long secret. The page
+  is not encrypted, so somebody who can listen to the Wi-Fi could read the files. The panel says so. Quick Share is
+  encrypted between the two devices.
+- Nothing is saved before you accept. You see who sends, what and how much. Received files go to Downloads.
+- Sending to a Windows PC is done by Windows' own sharing, under its rules.
+- The firewall of Windows is never changed.
+
+### Through Windows
+
+What uses the network through Windows, and only for places you use:
 
 - **Network folders and drives.** Opening one, copying to one, or typing a path such as `\\server\share` makes
   Windows talk to that server.
@@ -35,6 +52,9 @@ What does use the network, through Windows file sharing and only for places you 
   (`plugins/remote`).
 - **Pins and Home.** To show whether a pinned or recently used item on a network place still exists, the app asks
   that place. It waits at most a third of a second for the answer (`backend/system/src/apps/recent.rs`).
+- **The page "Network".** To list the PCs around you and what they share, the app asks Windows, which asks those
+  PCs. Signing in to one, and giving a network folder a drive letter, is done by Windows too.
+- **Windows Search.** With "Windows Search first", the words you type go to the search of Windows on this PC.
 - **Other programs.** A file opened with its app, a terminal, or a page of Windows Settings is run by that program,
   under its own rules.
 
@@ -46,8 +66,13 @@ In a Git repository, `foldlark-git.exe` reads Git's own files and compares your 
 other program, uses no network and stores nothing (`plugins/git`).
 
 Add-ons that you install get the names or the content of files only when you agreed to that, and only of files they are
-asked about. They run without access to the network, so they can send nothing (`plugins/api/src/locked.rs`). Your own
-scripts can do everything you can do.
+asked about. They run without access to the network, so they can send nothing (`plugins/api/src/locked.rs`). An add-on
+can still find out three things: the path behind a file that it was given, the path of its own program, which has
+your Windows user name in it, and what Windows lets every app container read, such as its own system files. What an
+add-on answers is shown or saved on this PC only. Your own scripts can do everything you can do.
+
+Menus, icons and previews of your other programs are run by `foldlark-shell-host.exe`. Those programs work under
+their own rules, as they do in File Explorer.
 
 An SVG drawing is shown without loading anything it links to. Links to other files or computers are removed before
 it is drawn (`backend/engine/src/media/preview.rs`).
@@ -67,7 +92,8 @@ crash the copy stays until the next start from a read-only folder.
 | `session.json` | The open windows and tabs, with the folders of their way back and the names of selected files, and the last closed tabs. Readable text. | One small file |
 | `workspaces.json` | The same for the workspaces you made, with their names. Not there without one. | One small file |
 | `connections.jsonl`, `connections.1.jsonl` | The list of connections, with the names or addresses of the other computers. Not there while nothing has connected. | 4 MB, oldest removed first |
-| `app.db` | The undo history, what Home remembers, how you left each folder, your pins and your "never suggest" rules. See below. | Grows with the undo history |
+| `app.db` | The undo history, what Home remembers, how you left each folder, your pins and "never suggest" rules, tags, collections, notes, saved searches, and what Sync folders saw last. See below. | The newest 1,000 changes of the undo history |
+| `text-index\*` | Only with "Find text inside files at once" on: for the folders you added, the names of the files, which groups of letters each file holds, and the text of documents. | Grows with these folders |
 | `index\*.names` | One file per drive with the name, size, date and folder of every file on it, and the last 10,000 changes: what was added, renamed or deleted, and when. No file contents. | Grows with the number of files |
 | `folder-icons\*.ico` | Icons for folders that you gave a colour. No names. | One small file per colour |
 | `thumbnails\*.thumb` | Small copies of your pictures, about 256 pixels on the longest side. The file names are numbers, not the names of your pictures. | 256 MB, oldest removed first |
@@ -75,7 +101,9 @@ crash the copy stays until the next start from a read-only folder.
 | `addons\*` | The add-ons that you installed. Files that one made wait in `addons\work` until you decide, for a day at most after that. | 64 MB for each add-on |
 | `scripts\*` | The scripts that you put there. | Yours |
 | `opened\*` | Copies of files that you opened or previewed on a server. | Emptied with the first file after the next start |
-| `logs\app.log` | What the app did and how long it took, without names. See [Logs](#logs). | 5 files of 10 MB |
+| `archives\*` | Copies of files that you opened, previewed or dragged out of an archive, and notes about archive work that was cut off. | Copies older than a day are removed |
+| `updates\*` | The newest version that was found, and a setup file that you downloaded. | A few small files and one setup |
+| `logs\*.log` | What the app and each of its programs did and how long it took, without names. See [Logs](#logs). | 5 files of 10 MB for each program |
 
 When you share the settings of several PCs through a folder of yours, that folder has `foldlark-settings.json`, and
 sometimes copies such as `foldlark-settings-copy-1.json`. `settings-shared.json` in the app's folder remembers what this
@@ -103,7 +131,7 @@ may list a file that you opened with it.
 
 - **Undo history** (`operations`, `steps`). For every copy, move, rename, new item and delete: the full paths before
   and after, the kind of step, when it started, and the size and date of the item that was made. Undo needs these
-  paths. This version never trims the history.
+  paths. The newest 1,000 changes are kept. **Clear** in the undo history removes them all.
 - **What you opened** (`home_uses`). The path of each file and folder you opened in Foldlark, when, and whether it
   was edited afterwards. Entries older than 90 days are removed.
 - **How you left each folder** (`folder_views`). The path of each folder whose view you changed, with its order,
@@ -118,6 +146,12 @@ may list a file that you opened with it.
 - **Dates of photos** (`photo_dates`). The path, size and date of the photos in the folders that Photos shows, so that
   each one is read only once. Photos that are gone are removed from it.
 - **Pins** (`home_pins`) and **"never suggest" rules** (`home_never`): the paths, file types and apps you chose.
+- **Tags, collections, notes and saved searches** (`lists`, `marked`, `listed`). The names of your tags and
+  collections, the words and the folder of a saved search, and for each marked item its path, the number that
+  Windows gives the file, and your note. Nothing is written into your files. A private window uses these too, so
+  that a tag you set there is not lost.
+- **Sync folders** (`syncs`, `synced`). The two folders of each pair, and the path, size and date of every file as
+  it was after the last sync. Undoing a sync, or **Start anew**, removes it.
 
 ### Passwords of servers
 
@@ -134,6 +168,12 @@ folders that only you can open. Network drives are not included.
 
 You can leave out drives, or turn the list off, in Settings on the page "Search". Turned off, the list is removed
 from memory, and **Delete** on the same page removes the saved files.
+
+### Text inside files
+
+Looking inside files reads them at that moment and keeps nothing. Only when you turn on "Find text inside files at
+once" and add folders does a program of ours (`plugins/text-index`) keep a list for them in `text-index`. It never
+reads a file that is only online. **Turn off and delete** on the page "Search" removes the list.
 
 ### Kept only in memory
 
@@ -166,8 +206,8 @@ saves exactly what it showed. Nothing sends them.
 
 ## What is changed in Windows
 
-All of it is in your own account (`HKEY_CURRENT_USER`). The app never asks for administrator rights and never
-writes to the system-wide registry.
+The app itself never runs as administrator, and everything in this table is in your own account
+(`HKEY_CURRENT_USER` and your profile). There is one exception, in the last row.
 
 | What | When | Where |
 |---|---|---|
@@ -179,6 +219,11 @@ writes to the system-wide registry.
 | Start with Windows | Turning it on | One value, `Foldlark`, under `Software\Microsoft\Windows\CurrentVersion\Run` |
 | The choice in AutoPlay | Turning on "Offer import when a camera is plugged in" | `FoldlarkImport` under `Software\Microsoft\Windows\CurrentVersion\Explorer\AutoplayHandlers` |
 | The name of the app for Windows | Running the app | `Software\Classes\AppUserModelId\Foldlark`. The uninstaller removes it. |
+| A mark for the look of a folder | Giving a folder a colour or an icon | A hidden file `desktop.ini` in that folder, as File Explorer writes it |
+| Notes for work as administrator | Only reserved for taking over a folder that belongs to somebody else, which no menu offers in this version | `Program Files\Foldlark\rights`, written by the small program that Windows started as administrator after your yes |
+
+"As administrator" and "Terminal as administrator" make Windows ask for your permission. The yes is for that one
+job. Nothing with administrator rights stays behind.
 
 A copy that runs from a folder writes none of this.
 
@@ -216,6 +261,9 @@ settings, the undo history and the list of file names. Answer **Yes** to delete 
 | Servers and their passwords | Right-click the server in the sidebar and choose "Remove from the list". Do this before you remove the app, or remove the entries `Foldlark:...` in the Credential Manager of Windows |
 | Copies of files from servers | Close the app and delete `%LOCALAPPDATA%\Foldlark\opened` |
 | Logs | Close the app and delete `%LOCALAPPDATA%\Foldlark\logs` |
+| The list for text inside files | Settings, page "Search": **Turn off and delete** |
+| The undo history alone | "Undo history" in the search box, then **Clear** |
+| Tags, collections and notes | Remove each in its right-click menu, or delete `app.db` as above |
 | One thing from Home | Right-click it on Home and choose a "Never suggest" rule |
 
 The app makes a missing file again when it next needs it. Your own files are never part of any of this.
