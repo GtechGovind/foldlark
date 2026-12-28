@@ -21,6 +21,7 @@ pub mod private;
 pub mod properties;
 pub mod remote;
 mod running;
+pub mod scripts;
 pub mod search;
 pub mod security;
 mod session;
@@ -54,6 +55,7 @@ pub struct Engine {
     pub operations: operations::Operations,
     pub properties: properties::Properties,
     pub remote: remote::Remote,
+    pub scripts: scripts::Scripts,
     pub search: search::Search,
     pub security: security::Security,
     pub settings: settings::SettingsStore,
@@ -88,6 +90,7 @@ impl Engine {
             operations: operations::Operations::new(shared, &archives),
             properties: properties::Properties,
             remote: remote::Remote::new(shared, &settings),
+            scripts: scripts::Scripts::new(shared),
             search: search::Search::new(shared, git),
             security: security::Security,
             settings,
