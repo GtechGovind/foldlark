@@ -6,7 +6,10 @@ use std::{
 };
 
 use super::{Kind, Known};
-use crate::store::{Id, Index, Objects, Problem, tree_entries};
+use crate::store::{DAMAGED, Id, Index, Objects, Problem, tree_entries};
+
+/// No real project has more folders in folders.
+const DEEPEST: usize = 250;
 
 /// Whether it is a folder, its mode and its name in the store.
 type Line = (bool, u32, Id);
@@ -89,6 +92,10 @@ fn differs(
     }
     if stopped() {
         return Err("stopped");
+    }
+    // A folder in the store can name itself.
+    if path.split(|byte| *byte == b'/').count() > DEEPEST {
+        return Err(DAMAGED);
     }
     let lines = read(objects, id)?;
     let known = Known::inside(index, below, path.len() + 1);
