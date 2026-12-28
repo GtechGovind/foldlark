@@ -108,10 +108,11 @@ fn an_archive_is_made_opened_read_and_extracted(cx: &mut TestAppContext) {
     until(cx, |cx| view.update(cx, |view, cx| view.active_pane().unwrap().facts(cx).shown) == 2);
 
     // The preview has a button for these, but nothing outside the archive could find the file.
+    // Both give the same message, which shows once.
+    let before = messages(cx);
     for ask in [Command::ShowProperties, Command::Share] {
-        let before = messages(cx);
         run(&view, ask(vec![archive.join(r"trip\one.txt")]), cx);
-        assert!(messages(cx) > before && !has_dialog(cx));
+        assert_eq!((messages(cx), has_dialog(cx)), (before + 1, false));
     }
 
     // Files that were taken out for a drag that is over by now.

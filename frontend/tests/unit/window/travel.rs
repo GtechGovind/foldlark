@@ -107,9 +107,9 @@ fn a_new_folder_can_be_several_but_never_leads_out(cx: &mut TestAppContext) {
     let says = |cx: &mut VisualTestContext| {
         spoken(cx).iter().any(|node| node["label"] == "A new folder can only be made inside this folder.")
     };
-    assert!(says(cx));
+    until(cx, says);
     cx.simulate_keystrokes("enter");
-    assert!(says(cx));
+    until(cx, says);
     cx.simulate_keystrokes("escape");
     assert!(!folder.0.join("out").exists() && one.join("New folder").is_dir());
 }

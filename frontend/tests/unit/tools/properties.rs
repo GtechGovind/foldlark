@@ -72,7 +72,8 @@ impl<'a> Test<'a> {
             let empty = cx.new(|_| Empty);
             Root::new(empty, window, cx)
         });
-        cx.simulate_resize(size(px(1200.), px(800.)));
+        // High enough for a long path, so that nothing has to be scrolled to.
+        cx.simulate_resize(size(px(1200.), px(1100.)));
         cx.simulate_accessibility_activation();
         let asked = Rc::new(RefCell::new(Vec::new()));
         let heard = asked.clone();

@@ -196,10 +196,10 @@ fn new_keys_are_pressed_and_taken_from_another_action_after_a_warning(cx: &mut T
     test.resize((1020., 4000.));
     test.open("settings.shortcuts");
     test.click("keys-rename");
-    test.press("ctrl-j");
+    test.press("ctrl-m");
     assert!(test.sees("keys-taken").is_none());
     test.press("enter");
-    test.until("free keys are saved", |saved| own_keys(saved, "rename") == ["ctrl+j"]);
+    test.until("free keys are saved", |saved| own_keys(saved, "rename") == ["ctrl+m"]);
 
     // Two presses. The first one belongs to the search.
     test.click("keys-new_file");
@@ -219,7 +219,7 @@ fn new_keys_are_pressed_and_taken_from_another_action_after_a_warning(cx: &mut T
     test.press("ctrl-q");
     test.press("escape");
     assert!(test.sees("new-keys").is_none());
-    assert_eq!(own_keys(&test.saved(), "rename"), ["ctrl+j"], "Escape changes nothing");
+    assert_eq!(own_keys(&test.saved(), "rename"), ["ctrl+m"], "Escape changes nothing");
     test.click("keys-rename");
     test.click("settings.keys.remove");
     test.until("no keys", |saved| saved.keys.get("rename").is_some_and(Vec::is_empty));

@@ -9,7 +9,8 @@ use super::*;
 #[gpui::test]
 fn the_index_and_all_else_start_only_after_the_first_frame(cx: &mut TestAppContext) {
     cx.executor().allow_parking();
-    let folder = PrivateFolder::new(&std::env::temp_dir()).unwrap();
+    let temp = crate::free_folder::free_folder("start");
+    let folder = PrivateFolder::new(&temp).unwrap();
     let data = folder.path.join("data");
     std::fs::create_dir(&data).unwrap();
     let engine = Engine::private(&data, &folder).unwrap();
