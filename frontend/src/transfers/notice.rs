@@ -15,8 +15,13 @@ fn message(work: &Work, took: Duration) -> Option<[String; 2]> {
     if took < LONG || work.summary.cancelled {
         return None;
     }
-    let title = if work.has_news() { t("transfers.card.news").into() } else { t("transfers.notice.done").into() };
-    Some([title, words::told(work).0])
+    Some(ended(work))
+}
+
+/// How work ended, and what it was.
+pub(super) fn ended(work: &Work) -> [String; 2] {
+    let title = if work.has_news() { t("transfers.card.news") } else { t("transfers.notice.done") };
+    [title.into(), words::told(work).0]
 }
 
 impl Transfers {

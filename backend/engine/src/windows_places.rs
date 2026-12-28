@@ -105,7 +105,7 @@ fn name_of(tool: &Tool) -> Option<&'static str> {
 }
 
 /// The place that `text` names in the way of Windows.
-pub(crate) fn known(text: &str) -> Option<Place> {
+pub fn known(text: &str) -> Option<Place> {
     let text = text.trim();
     let found = NAMES.iter().find(|(_, names)| names.iter().any(|name| name.eq_ignore_ascii_case(text)));
     found.map(|(place, _)| place.clone())

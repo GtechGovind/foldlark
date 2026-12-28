@@ -98,6 +98,8 @@ pub struct Transfers {
     history: HistoryList,
     /// Things about the history the user must know, until they close them.
     notices: Vec<SharedString>,
+    /// How the last work ended, for people who hear the window.
+    said: SharedString,
 }
 
 /// Work has ended, and the window may have to follow it.
@@ -131,6 +133,7 @@ impl Transfers {
             next_id: 0,
             history: HistoryList::default(),
             notices: Vec::new(),
+            said: SharedString::default(),
         };
         // Reading it also settles what a crash cut off.
         this.read_history(cx);
@@ -230,6 +233,8 @@ impl Transfers {
             self.panel = self.panel.told();
         }
         self.works.push(work);
+        // The same words twice would not be spoken.
+        self.said = SharedString::default();
         cx.notify();
         id
     }
@@ -314,6 +319,7 @@ impl Transfers {
         work.summary = summary;
         work.find_ways_out();
         let has_news = work.has_news();
+        self.said = notice::ended(work).join(": ").into();
         cx.emit(ended);
         self.tell_end(id, cx);
         if let Some(window) = window {

@@ -21,6 +21,7 @@ use backend_engine::{
     Running, diagnostics, ease, explorer,
     hotkey::Screen,
     instance::{self, Ask, Listener, Request},
+    places::known,
     private,
     settings::SettingsNews,
 };
@@ -283,7 +284,10 @@ pub fn open_window(ask: Ask, job: Job, cx: &mut App) {
         Ask::Window | Ask::Ready | Ask::Run { .. } if cx.windows().is_empty() => return window::open_first(job, cx),
         Ask::Window | Ask::Ready | Ask::Run { .. } => return window::open(window::start_place(cx), job, cx).detach(),
         Ask::Import => return window::go_from_outside(Place::Tool(Tool::Import), job, cx),
-        Ask::Folder(folder) => (folder, false, None),
+        Ask::Folder(folder) => match folder.to_str().and_then(known) {
+            Some(place) => return window::go_from_outside(place, job, cx),
+            None => (folder, false, None),
+        },
         Ask::Select(item) => (item, true, None),
         Ask::OpenIn { path, select, place } => (path, select, Some(place)),
     };

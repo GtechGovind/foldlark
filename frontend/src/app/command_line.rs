@@ -1,8 +1,8 @@
 //! What the app was started for. Understands the same words as Windows' own explorer.exe.
 
-use std::ffi::OsString;
+use std::{ffi::OsString, path::PathBuf};
 
-use backend_engine::{explorer::explorer_words, instance::Ask, private::ARGUMENT};
+use backend_engine::{explorer::explorer_words, instance::Ask, places::known, private::ARGUMENT};
 
 #[derive(Debug, PartialEq, Eq)]
 pub enum Wish {
@@ -28,7 +28,12 @@ pub fn read(arguments: impl Iterator<Item = OsString>) -> Wish {
     }
     let texts: Option<Vec<&str>> = arguments.iter().map(|text| text.to_str()).collect();
     match texts {
-        Some(texts) => explorer_words(&texts.join(" ")).map_or_else(Wish::Special, Wish::App),
+        Some(texts) => match explorer_words(&texts.join(" ")) {
+            Ok(ask) => Wish::App(ask),
+            // We have a page for some of them. The name goes the way of a folder, also to a copy that runs already.
+            Err(place) if place.to_str().and_then(known).is_some() => Wish::App(Ask::Folder(PathBuf::from(place))),
+            Err(place) => Wish::Special(place),
+        },
         // A name that is not valid text is kept as it is.
         None => match arguments.into_iter().find_map(|text| std::path::absolute(text).ok()) {
             Some(folder) => Wish::App(Ask::Folder(folder)),

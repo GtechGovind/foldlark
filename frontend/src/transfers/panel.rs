@@ -5,10 +5,10 @@ use std::{ops::Range, rc::Rc, time::SystemTime};
 use backend_core::operations::journal::HistoryEntry;
 use backend_engine::operations::Task;
 use gpui::{
-    AnyElement, App, Context, FontWeight, IntoElement, KeyDownEvent, Render, Rgba, Role, Window, div, prelude::*, px,
-    uniform_list,
+    AnyElement, App, Context, FontWeight, IntoElement, KeyDownEvent, Render, Rgba, Role, SharedString, Window, div,
+    prelude::*, px, uniform_list,
 };
-use gpui_component::{button::Button, scroll::ScrollableElement};
+use gpui_component::{button::Button, live_region::LiveRegion, scroll::ScrollableElement};
 
 use super::{
     Panel, Transfers, Work,
@@ -36,8 +36,9 @@ const DONE: usize = 2;
 
 impl Render for Transfers {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        let spoken = LiveRegion::new("transfers-spoken", self.spoken()).absolute().size_0().overflow_hidden();
         if self.panel == Panel::Closed {
-            return div();
+            return div().child(spoken);
         }
         let colors = colors(cx);
         let room = window.viewport_size();
@@ -105,15 +106,18 @@ impl Render for Transfers {
             .text_size(px(sizes(cx).text))
             .child(head)
             .child(div().flex_1().min_h_0().child(rows).overflow_y_scrollbar());
-        div().absolute().left(left).bottom(px(BOTTOM)).w(px(WIDTH).min(room.width - px(32.))).child(motion::appear(
-            sheet,
-            "transfers-panel-in",
-            cx,
-        ))
+        let panel = div().absolute().left(left).bottom(px(BOTTOM)).w(px(WIDTH).min(room.width - px(32.)));
+        panel.child(spoken).child(motion::appear(sheet, "transfers-panel-in", cx))
     }
 }
 
 impl Transfers {
+    /// What is said aloud: longer work when it shows up, and how work ended. Not every step in between.
+    fn spoken(&self) -> SharedString {
+        let runs = self.works.iter().rev().find(|work| work.job.is_some() && work.shown && !work.waits_for_yes());
+        runs.map_or_else(|| self.said.clone(), |work| words::short_title(&work.task).into())
+    }
+
     /// The small card for the sidebar. `None` when nothing runs and nothing has to be told.
     pub fn card(&self, cx: &App) -> Option<AnyElement> {
         let runs = |work: &&Work| work.job.is_some() && work.shown && !work.waits_for_yes();

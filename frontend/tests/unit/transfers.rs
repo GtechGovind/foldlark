@@ -20,6 +20,10 @@ fn quick_work_shows_nothing_and_can_be_undone_from_the_history(cx: &mut TestAppC
     test.until("undo is possible", |view| view.can_undo());
     assert_eq!(place.read("new.txt"), "text");
     assert!(!test.shows("transfers-panel"));
+    // Somebody who hears the window learns that it is done, although nothing is shown.
+    let said = test.view.read_with(test.cx, |view, _| view.said.clone());
+    let heard = test.heard();
+    assert!(said.starts_with("Done: ") && heard.contains(&*said), "{said}: {heard}");
 
     test.view.update_in(test.cx, |view, window, cx| view.show_history(window, cx));
     assert!(test.shows("transfers-history"));
@@ -106,12 +110,13 @@ fn running_work_shows_how_far_it_is_and_can_be_cancelled(cx: &mut TestAppContext
         names.into_iter().filter(|name| name.contains("Copying")).collect::<Vec<_>>()
     };
     let once = named(&mut test);
-    assert_eq!(once.len(), 1, "{once:?}");
+    // The row, and the words spoken when it showed up.
+    assert_eq!(once.len(), 2, "{once:?}");
     for items_done in [4, 5] {
         let progress = Progress { items_done, bytes_done: items_done << 31, ..progress };
         test.view.update_in(test.cx, |view, window, cx| view.heard(0, Event::Progress(progress), Some(window), cx));
         let now = named(&mut test);
-        assert!(now.len() == 1 && now != once, "{now:?}");
+        assert!(now.len() == 2 && now[0] == once[0] && now[1] != once[1], "{now:?}");
     }
     let cancel = test.cx.debug_bounds("transfers-close").unwrap();
     assert!(cancel.size.width >= px(28.) && cancel.size.height >= px(28.));
@@ -139,7 +144,11 @@ fn failed_items_are_named_and_can_be_tried_again(cx: &mut TestAppContext) {
     );
     assert_eq!(place.read("to/a.txt"), "a");
     let said = test.names_of(&["Group", "Status", "Alert", "ListItem", "Label"]);
-    assert_eq!(said.iter().filter(|name| name.contains("b.txt")).count(), 1, "an error is said once: {said:?}");
+    assert_eq!(
+        said.iter().filter(|name| name.contains("b.txt")).count(),
+        2,
+        "an error is shown once and spoken once: {said:?}"
+    );
 
     place.file("from/b.txt", "b");
     test.click("transfers-retry");
