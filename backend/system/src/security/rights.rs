@@ -8,10 +8,10 @@ use windows::{
         Security::{
             Authorization::{
                 ConvertSecurityDescriptorToStringSecurityDescriptorW,
-                ConvertStringSecurityDescriptorToSecurityDescriptorW, GetSecurityInfo, SDDL_REVISION_1, SE_FILE_OBJECT,
+                ConvertStringSecurityDescriptorToSecurityDescriptorW, SDDL_REVISION_1,
             },
-            DACL_SECURITY_INFORMATION, OBJECT_SECURITY_INFORMATION, OWNER_SECURITY_INFORMATION, PSECURITY_DESCRIPTOR,
-            SetKernelObjectSecurity,
+            DACL_SECURITY_INFORMATION, GetKernelObjectSecurity, OBJECT_SECURITY_INFORMATION,
+            OWNER_SECURITY_INFORMATION, PSECURITY_DESCRIPTOR, SetKernelObjectSecurity,
         },
     },
     core::{HSTRING, PWSTR},
@@ -36,14 +36,21 @@ impl Drop for FromWindows {
 }
 
 /// The owner and the rights of an item, such as `O:BAD:AI(A;ID;FA;;;SY)`. Needs [`crate::folders::For::Rights`].
+///
+/// Exactly as they are on the drive. The other ways of Windows to ask guess what came from the folder above when old
+/// rights do not say so, and guess again when that folder has changed.
 pub fn rights(item: &Held) -> io::Result<String> {
-    let mut found = PSECURITY_DESCRIPTOR::default();
-    // SAFETY: the item is open, and Windows allocates the answer, which is freed below.
-    unsafe { GetSecurityInfo(item.handle(), SE_FILE_OBJECT, PARTS, None, None, None, None, Some(&mut found)) }.ok()?;
-    let _found = FromWindows(HLOCAL(found.0));
+    let mut size = 0;
+    // SAFETY: the item is open. It only tells the size, and writes nothing without room.
+    let _ = unsafe { GetKernelObjectSecurity(item.handle(), PARTS.0, None, 0, &raw mut size) };
+    // Numbers of eight bytes, because Windows wants it to begin at such a place.
+    let mut room = vec![0_u64; (size as usize).div_ceil(8)];
+    let found = PSECURITY_DESCRIPTOR(room.as_mut_ptr().cast());
     let mut text = PWSTR::null();
-    // SAFETY: `found` is alive, and Windows allocates the text, which ends with a zero and is freed below.
+    // SAFETY: `room` has the size that Windows asked for, and Windows allocates the text, which ends with a zero and is
+    // freed below.
     unsafe {
+        GetKernelObjectSecurity(item.handle(), PARTS.0, Some(found), size, &raw mut size)?;
         ConvertSecurityDescriptorToStringSecurityDescriptorW(found, SDDL_REVISION_1, PARTS, &mut text, None)?;
         let _text = FromWindows(HLOCAL(text.0.cast()));
         text.to_string().map_err(io::Error::other)

@@ -21,6 +21,7 @@ use crate::{
         icons::icon,
         text::{number, t, t_with},
         theme::colors,
+        touch,
     },
 };
 
@@ -127,7 +128,7 @@ impl ChangesView {
         pressable(("changed", at), label, cx)
             .debug_selector(|| format!("changed-{at}"))
             .w_full()
-            .h(px(ROW))
+            .h(px(touch::target(ROW)))
             .px(px(8.))
             .gap(px(12.))
             .rounded(px(10.))

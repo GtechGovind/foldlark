@@ -226,3 +226,32 @@ fn the_log_proves_each_story() {
     assert!(log.contains("folder.open.failed") && log.contains("\"code\":\"not_found\""));
     assert!(!log.contains("private") && !log.contains("missing"), "names must stay out of the log");
 }
+
+/// Says that the folder goes as soon as nobody has it open, the way older programs delete.
+fn delete_later(folder: &Path) {
+    let opened = fs::OpenOptions::new()
+        .access_mode(DELETE.0)
+        .share_mode(7)
+        .custom_flags(FILE_FLAG_BACKUP_SEMANTICS.0)
+        .open(folder)
+        .unwrap();
+    let gone = FILE_DISPOSITION_INFO { DeleteFile: true };
+    // SAFETY: the handle is open, and the pointer and size describe `gone`.
+    unsafe {
+        let size = size_of::<FILE_DISPOSITION_INFO>() as u32;
+        SetFileInformationByHandle(HANDLE(opened.as_raw_handle()), FileDispositionInfo, (&raw const gone).cast(), size)
+    }
+    .unwrap();
+}
+
+#[test]
+fn a_folder_that_is_being_deleted_is_gone_and_not_closed_to_us() {
+    let test = TestFolder::new();
+    let going = test.0.join("going");
+    fs::create_dir(&going).unwrap();
+    let still_open = open_folder(&going, FILE_FLAGS_AND_ATTRIBUTES(0)).unwrap();
+    delete_later(&going);
+    assert_eq!(list(&going), Err(FolderError::NotFound));
+    drop(still_open);
+    assert_eq!(list(&going), Err(FolderError::NotFound));
+}

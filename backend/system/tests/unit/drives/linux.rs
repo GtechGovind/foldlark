@@ -57,3 +57,12 @@ fn an_answer_is_read() {
     assert_eq!(read_answer(""), None);
     assert_eq!(linux_permissions(Path::new(r"C:\x")).unwrap(), None);
 }
+
+#[test]
+fn a_linux_path_is_in_the_folder_windows_shows_for_its_system() {
+    assert_eq!(folder_in("Debian", "/home/a"), PathBuf::from(r"\\wsl.localhost\Debian\home\a"));
+    assert_eq!(folder_in("Debian", "/"), PathBuf::from(r"\\wsl.localhost\Debian\"));
+    if linux_systems().is_empty() {
+        assert_eq!(default_linux_folder("/home"), None);
+    }
+}

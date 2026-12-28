@@ -1,7 +1,7 @@
 use std::{cell::RefCell, path::PathBuf, rc::Rc};
 
 use backend_core::settings::Settings;
-use backend_engine::{Engine, drives::Space, eject::Health};
+use backend_engine::{Engine, drives::Space, eject::Condition};
 use gpui::{AppContext, Modifiers, TestAppContext, point, px as pixels, size as area};
 use gpui_component::Root;
 
@@ -58,7 +58,7 @@ fn drives_open_eject_and_warn(cx: &mut TestAppContext) {
         view.show(vec![drive(r"Y:\", DriveKind::Removable, ready(1, 4))], cx);
         view.asking = Task::ready(());
         view.care =
-            vec![Care { root: r"Y:\".into(), can_eject: true, protection: None, health: Some(Health::Warning) }];
+            vec![Care { root: r"Y:\".into(), can_eject: true, protection: None, health: Some(Condition::Problem) }];
     });
     cx.run_until_parked();
     let click = |cx: &mut gpui::VisualTestContext, at| {

@@ -4,7 +4,7 @@
 
 use std::time::Duration;
 
-use backend_core::{items::SortBy, settings::ViewAs};
+use backend_core::settings::{ColumnId, ViewAs};
 use gpui::{
     Animation, AnimationExt, AnyElement, App, Context, FontWeight, InteractiveElement, IntoElement, ParentElement,
     Role, StatefulInteractiveElement, Styled, div, prelude::FluentBuilder, px, relative,
@@ -28,7 +28,6 @@ const SLOW: u64 = 5;
 const NAMES: [f32; 9] = [0.46, 0.3, 0.38, 0.55, 0.33, 0.42, 0.5, 0.46, 0.3];
 /// Rows of icons that are drawn as placeholders.
 const ICON_ROWS: usize = 3;
-const RISE: Duration = Duration::from_millis(180);
 
 impl FolderView {
     /// Seconds since the placeholders came. `None` when there are none.
@@ -74,15 +73,14 @@ impl FolderView {
             return row.child(motion::waiting(tiles, ("waiting", at))).into_any_element();
         }
         let name = NAMES[at % NAMES.len()];
-        let cell = |by, width| {
-            self.column_width(by).map(|column| {
-                div()
-                    .w(px(column))
-                    .flex_none()
-                    .flex()
-                    .when(by == SortBy::Size, |cell| cell.justify_end())
-                    .child(bar(width))
-            })
+        let cell = |(id, width): (&ColumnId, f32)| {
+            let text = if matches!(id, ColumnId::Date | ColumnId::Size) { 44. } else { 70. };
+            div()
+                .w(px(width))
+                .flex_none()
+                .flex()
+                .when(*id == ColumnId::Size, |cell| cell.justify_end())
+                .child(bar(text))
         };
         let row = div()
             .w_full()
@@ -93,9 +91,7 @@ impl FolderView {
             .px(px(SIDE))
             .child(div().w(px(ROW_ICON)).flex_none().child(div().w(px(28.)).h(px(26.)).rounded(px(7.)).bg(color)))
             .child(div().flex_1().child(bar(0.).w(relative(name))))
-            .children(cell(SortBy::Type, 70.))
-            .children(cell(SortBy::Date, 44.))
-            .children(cell(SortBy::Size, 44.));
+            .children(self.columns_shown().map(cell));
         motion::waiting(row, ("waiting", at)).into_any_element()
     }
 
@@ -127,7 +123,7 @@ impl FolderView {
         if !self.rises {
             return rows;
         }
-        let rise = Animation::new(motion::time(RISE, cx)).with_easing(motion::slower_at_the_end);
+        let rise = motion::once(motion::LONGEST, cx);
         div()
             .relative()
             .size_full()

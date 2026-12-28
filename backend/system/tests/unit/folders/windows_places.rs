@@ -32,6 +32,7 @@ fn it_stops_when_told_and_an_unknown_place_has_a_reason() {
 
 #[test]
 fn what_stands_between_percent_signs_is_put_in() {
+    use crate::folders::expand;
     assert_eq!(expand(r"%SystemDrive%\a"), std::env::var("SystemDrive").unwrap() + r"\a");
     assert_eq!(expand("%no_such_name%"), "%no_such_name%");
     assert_eq!(expand(""), "");

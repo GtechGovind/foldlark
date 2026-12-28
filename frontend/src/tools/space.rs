@@ -26,6 +26,7 @@ use crate::{
         icons::icon,
         text::{number, size, t, t_with},
         theme::colors,
+        touch,
     },
     window::words::{drive_name, has_tools},
 };
@@ -171,7 +172,7 @@ impl SpaceView {
                 pressable(("space-drive", at), name.clone(), cx)
                     .debug_selector(|| format!("space-drive-{at}"))
                     .aria_selected(is_shown)
-                    .h(px(32.))
+                    .h(px(touch::target(32.)))
                     .px(px(12.))
                     .gap(px(8.))
                     .rounded(px(9.))

@@ -13,6 +13,7 @@
   "command.not_started": "Windows could not start Foldlark.",
   "command.path_added": "Terminals that you open from now on find lark from every folder.",
   "command.path_removed": "Terminals that you open from now on do not find lark any more.",
+  "command.path_portable": "This copy runs from a folder and leaves Windows as it is. Start it by its full path.",
   "command.path_failed": "Windows did not change the list of folders. It is as it was before.",
   "command.not_now": "This is not possible now ({}).",
   "command.not_now.no_window": "No window is open. Open a folder first.",

@@ -9,6 +9,8 @@ use backend_core::{
 use gpui::{App, BoxShadow, Global, Hsla, Rgba, WindowAppearance, point, px, rgb, rgba};
 use gpui_component::theme::{Theme, ThemeMode};
 
+use super::touch;
+
 /// Dark and light of a QR code. Cameras need them like this, also in the dark theme.
 pub const QR: [u32; 2] = [0x000000, 0xffffff];
 pub const FONT: &str = "Segoe UI Variable Text";
@@ -140,7 +142,7 @@ pub fn apply(settings: &Settings, cx: &mut App) {
     // The file may be edited by hand, so nothing in it may make the app unusable.
     cx.set_global(Sizes {
         text: f32::from(settings.text_size.clamp(12, 20)),
-        row: f32::from(settings.row_height.clamp(28, 60)),
+        row: touch::target(f32::from(settings.row_height.clamp(28, 60))),
         corners: f32::from(settings.corners.min(28)),
         sidebar: f32::from(settings.sidebar_width.clamp(180, 360)),
         shadow: f32::from(settings.shadow.min(100)) / 100.,
@@ -171,6 +173,17 @@ pub fn accent_color(accent: Accent, dark: bool) -> Rgba {
     })
 }
 
+/// The 16 colours of a terminal, in its order: black, red, green, yellow, blue, magenta, cyan and white, and the
+/// same for bright ones. They are the accents, because those can be read on our panels.
+pub fn terminal_colors(cx: &App) -> [Rgba; 16] {
+    let colors = colors(cx);
+    let accent = |accent| accent_color(accent, colors.dark);
+    let [red, green, yellow] = [Accent::Red, Accent::Green, Accent::Orange].map(accent);
+    let [blue, magenta, cyan] = [Accent::Blue, Accent::Purple, Accent::Teal].map(accent);
+    let eight = [colors.muted, red, green, yellow, blue, magenta, cyan, colors.text];
+    std::array::from_fn(|at| eight[at % 8])
+}
+
 fn colors_of(dark: bool, accent: Accent, accent_folders: bool) -> Colors {
     let mut colors = if dark { dark_colors() } else { light_colors() };
     if accent != Accent::Blue {
@@ -191,8 +204,11 @@ pub fn folder_colors(accent: Accent) -> (Rgba, Rgba) {
     (mix(color, rgb(0x00_0000), 0.85), mix(color, rgb(0xFF_FFFF), 0.75))
 }
 
+/// For a sign on [`accent_color`] of the light theme, whatever the theme of the app is.
+pub const ON_STRONG_ACCENT: u32 = 0xFF_FFFF;
+
 /// `part` of one colour with the rest of the other.
-fn mix(one: Rgba, other: Rgba, part: f32) -> Rgba {
+pub fn mix(one: Rgba, other: Rgba, part: f32) -> Rgba {
     let mix = |one: f32, other: f32| one * part + other * (1. - part);
     Rgba { r: mix(one.r, other.r), g: mix(one.g, other.g), b: mix(one.b, other.b), a: 1. }
 }

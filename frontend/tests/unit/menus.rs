@@ -15,6 +15,7 @@ use std::{
 
 use backend_core::{
     actions::ActionId,
+    items::PathStyle,
     logs::{Job, events::MENU_OPEN},
 };
 use backend_engine::{
@@ -117,6 +118,10 @@ impl<'a> Test<'a> {
         self.cx.run_until_parked();
     }
 
+    pub fn file(&self, name: &str) -> PathBuf {
+        self.folder.file(name)
+    }
+
     fn request(&self, items: Vec<PathBuf>, now: Situation, position: Point<Pixels>) -> Request {
         let place = Place::Folder(self.folder.0.clone());
         Request { items, is_folder: false, place, now, shown: Shown::default(), position, run: self.run() }
@@ -208,22 +213,93 @@ fn a_blocked_row_does_nothing(cx: &mut TestAppContext) {
     assert!(test.asked.borrow().is_empty());
 }
 
+fn is_inside(row: Bounds<Pixels>, width: f32, height: f32) -> bool {
+    row.left() >= px(0.) && row.right() <= px(width) && row.top() >= px(0.) && row.bottom() <= px(height)
+}
+
 #[gpui::test]
 fn the_menu_stays_inside_the_window(cx: &mut TestAppContext) {
     let mut test = Test::new(cx);
-    for (width, height) in [(900., 700.), (420., 200.)] {
+    for (width, height) in [(900., 900.), (420., 200.)] {
         test.cx.simulate_resize(size(px(width), px(height)));
         for at in [point(px(width - 2.), px(height - 2.)), point(px(1.), px(1.))] {
             test.show(Vec::new(), folder_with(0), at);
             let first = test.sees("menus.new_folder").unwrap();
-            assert!(first.left() >= px(0.) && first.right() <= px(width), "{first:?}");
-            assert!(first.top() >= px(0.) && first.bottom() <= px(height), "{first:?} {width} {at:?}");
+            assert!(is_inside(first, width, height), "{first:?} {width} {at:?}");
             if height > 600. {
-                assert!(test.sees("menus.show_in_explorer").unwrap().bottom() <= px(height));
+                assert!(is_inside(test.sees("menus.others").unwrap(), width, height));
             }
             test.cx.simulate_keystrokes("escape");
         }
     }
+}
+
+/// A file with everything that Windows may offer for one, so that the menu is as long as it gets.
+fn show_long(test: &mut Test, at: Point<Pixels>) {
+    let item = PathBuf::from(r"C:\no-such-7f3a\photo.jpg");
+    let now = Situation { in_cloud: true, ..folder_with(1) };
+    let request = test.request(vec![item.clone()], now, at);
+    let offers = Running::start("test", |events, _| {
+        let verbs = vec![Verb::Edit, Verb::Print, Verb::SetAsWallpaper];
+        events.send(Offer::Kind { folder: false, verbs });
+    })
+    .unwrap();
+    test.cx.update(|window, cx| {
+        layer::with(window, cx, |layer, window, cx| {
+            layer.show_one(request, item, offers, Job::start(MENU_OPEN), window, cx)
+        });
+    });
+    test.wait("the menu opens", |test| test.sees("menus.open").is_some());
+}
+
+#[gpui::test]
+fn both_menus_fit_near_every_edge(cx: &mut TestAppContext) {
+    let mut test = Test::new(cx);
+    let (width, height) = (1000., 700.);
+    test.cx.simulate_resize(size(px(width), px(height)));
+    for at in [(2., 2.), (998., 2.), (2., 698.), (998., 698.), (500., 350.)] {
+        for (row, last) in [("menus.more", "menus.edit"), ("menus.others", "menus.other")] {
+            show_long(&mut test, point(px(at.0), px(at.1)));
+            for label in ["menus.cut", "menus.open", "menus.more", "menus.others"] {
+                let row = test.sees(label).unwrap();
+                assert!(is_inside(row, width, height), "{label} {row:?} at {at:?}");
+            }
+            // Other programs have much to add, and one of them does not answer.
+            test.cx.update(|window, cx| {
+                layer::with(window, cx, |layer, _, cx| {
+                    layer.others.clear();
+                    layer.plain.levels.others = Some(vec![Row::new("app", "menus.other", Choice::Nothing); 30]);
+                    layer.plain.is_waiting = true;
+                    layer.refresh(cx);
+                });
+            });
+            let row = test.sees(row).unwrap();
+            test.cx.simulate_click(row.center(), Modifiers::default());
+            test.cx.run_until_parked();
+            // Its last row is there, or can be scrolled to.
+            test.cx.simulate_keystrokes("right end");
+            test.cx.run_until_parked();
+            let seen = test.sees(last).unwrap_or_else(|| panic!("{last} at {at:?}"));
+            assert!(is_inside(seen, width, height), "{last} {seen:?} at {at:?}");
+            assert!(seen.left() >= row.right() || seen.right() <= row.left(), "{seen:?} is beside {row:?}");
+            test.cx.simulate_keystrokes("escape escape");
+        }
+    }
+}
+
+#[gpui::test]
+fn letters_lead_to_the_rows_that_start_with_them(cx: &mut TestAppContext) {
+    let mut test = Test::new(cx);
+    test.show(Vec::new(), folder_with(0), point(px(40.), px(40.)));
+    // Show hidden files, past Sort and group. Paste is grey, so P is only for Properties.
+    test.cx.simulate_keystrokes("s s enter");
+    test.cx.run_until_parked();
+    assert!(matches!(test.asked.borrow()[..], [Command::Action(ActionId::ShowHidden)]));
+    test.show(Vec::new(), folder_with(0), point(px(40.), px(40.)));
+    // Into More, and there to the first row with this letter.
+    test.cx.simulate_keystrokes("m right r enter");
+    test.cx.run_until_parked();
+    assert!(matches!(test.asked.borrow()[..], [_, Command::Action(ActionId::FolderRules)]), "{:?}", test.asked);
 }
 
 #[gpui::test]
@@ -274,7 +350,10 @@ fn a_problem_is_told_in_plain_words(cx: &mut TestAppContext) {
     // A missing file is refused before Windows hears of it, so nothing is started.
     let missing = test.folder.0.join("gone.txt");
     test.show(vec![missing], folder_with(1), point(px(40.), px(40.)));
-    test.wait("the menu opens", |test| test.sees("menus.show_in_explorer").is_some());
+    test.wait("the menu opens", |test| test.sees("menus.more").is_some());
+    let more = test.sees("menus.more").unwrap();
+    test.cx.simulate_click(more.center(), Modifiers::default());
+    test.cx.run_until_parked();
     let row = test.sees("menus.show_in_explorer").unwrap();
     test.cx.simulate_click(row.center(), Modifiers::default());
     test.wait("the user is told", |test| !test.asked.borrow().is_empty());
@@ -286,7 +365,7 @@ fn a_newer_menu_takes_the_place_of_one_that_still_looks(cx: &mut TestAppContext)
     let mut test = Test::new(cx);
     let file = test.folder.file("notes.txt");
     let request = test.request(vec![file], folder_with(1), point(px(40.), px(40.)));
-    let (pins, run) = (pin_menu(&r"C:\a".into(), 0, 1, Rc::new(|_, _, _| {})), test.run());
+    let (pins, run) = (pin_menu(&r"C:\a".into(), 0, 1, Rc::new(|_, _, _| {}), new_menu()), test.run());
     test.cx.update(|window, cx| {
         show(request, window, cx);
         open(pins, point(px(60.), px(60.)), run, window, cx);
@@ -308,6 +387,7 @@ fn the_menu_for_many_files_is_there_within_50_ms(cx: &mut TestAppContext) {
     test.show(items, folder_with(100_000), point(px(40.), px(40.)));
     let time = start.elapsed();
     assert!(test.sees("menus.delete").is_some());
+    println!("TIME {time:?}");
     assert!(time < Duration::from_millis(50), "{time:?}");
 }
 
@@ -342,7 +422,7 @@ fn open_with_works_when_windows_could_not_be_asked(cx: &mut TestAppContext) {
     // The file is missing, so Windows' chooser does not open.
     let item = [PathBuf::from(r"C:\no-such-7f3a\notes.txt")];
     let place = Place::Folder(r"C:\no-such-7f3a".into());
-    test.open(items::menu(&item, &place, &folder_with(1), &Shown::default(), None), Point::default());
+    test.open(items::levels(&item, &place, &folder_with(1), &Shown::default(), None).first, Point::default());
     let row = test.sees("menus.open_with").unwrap();
     test.cx.simulate_click(row.center(), Modifiers::default());
     test.wait("the user is told", |test| !test.asked.borrow().is_empty());
@@ -427,8 +507,8 @@ fn the_tiles_are_above_the_rows_and_go_sideways(cx: &mut TestAppContext) {
     let (cut, delete) = (test.sees("menus.cut").unwrap(), test.sees("menus.delete").unwrap());
     assert_eq!((cut.top(), cut.size), (delete.top(), delete.size));
     assert!(cut.bottom() < test.sees("menus.open").unwrap().top());
-    // Up from Open is Cut, then Copy, then past Rename, which needs one item.
-    test.cx.simulate_keystrokes("down up right right enter");
+    // Up from Open is Cut, then Copy and Rename.
+    test.cx.simulate_keystrokes("down up right right right enter");
     assert!(matches!(test.asked.borrow()[..], [Command::Action(ActionId::Delete)]));
 }
 
@@ -443,14 +523,38 @@ fn copy_path_writes_one_path_in_each_line(cx: &mut TestAppContext) {
 }
 
 #[gpui::test]
+fn a_path_is_copied_in_another_way_or_the_user_hears_why_not(cx: &mut TestAppContext) {
+    let mut test = Test::new(cx);
+    let two = vec![PathBuf::from(r"C:\a\b c"), PathBuf::from(r"C:\a\d")];
+    let copy = |test: &mut Test, style| {
+        let (two, run) = (two.clone(), test.run());
+        test.cx.update(|window, cx| copy_paths_as(two, style, Some(r"C:\x".into()), run, window, cx));
+    };
+    let text = |test: &mut Test| test.cx.read_from_clipboard().and_then(|item| item.text());
+    copy(&mut test, PathStyle::Relative);
+    test.wait("the paths", |test| text(test).as_deref() == Some("..\\a\\b c\r\n..\\a\\d"));
+    // What is on the clipboard stays when there is nothing better.
+    copy(&mut test, PathStyle::Network);
+    test.wait("the reason", |test| !test.asked.borrow().is_empty());
+    assert!(matches!(test.asked.borrow()[..], [Command::Tell("menus.problem.no_network_path")]));
+    assert!(text(&mut test).is_some_and(|text| text.starts_with("..")));
+}
+
+#[gpui::test]
 fn a_tab_a_pin_and_a_drop_run_their_own_work(cx: &mut TestAppContext) {
     let mut test = Test::new(cx);
     let heard = Rc::new(RefCell::new(Vec::<String>::new()));
     let say = |heard: &Rc<RefCell<Vec<String>>>, text: String| heard.borrow_mut().push(text);
     let (one, two, three) = (heard.clone(), heard.clone(), heard.clone());
     let menus = [
-        (tab_menu(false, Rc::new(move |id, _, _| say(&one, format!("{id:?}")))), "menus.tab.to_window"),
-        (pin_menu(&r"C:\a".into(), 1, 3, Rc::new(move |to, _, _| say(&two, to.to_string()))), "menus.move_down"),
+        (
+            tab_menu(false, &Situation::default(), Rc::new(move |id, _, _| say(&one, format!("{id:?}")))),
+            "menus.tab.to_window",
+        ),
+        (
+            pin_menu(&r"C:\a".into(), 1, 3, Rc::new(move |to, _, _| say(&two, to.to_string())), new_menu()),
+            "menus.move_down",
+        ),
         (drop_menu(Rc::new(move |how, _, _| say(&three, format!("{how:?}"))), true, true), "menus.drop.move"),
     ];
     for (menu, row) in menus {

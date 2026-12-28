@@ -86,13 +86,16 @@ fn files_and_folders_can_be_mixed_by_date(cx: &mut TestAppContext) {
 fn a_column_fits_its_longest_text(cx: &mut TestAppContext) {
     let mut test = Test::with(rows(vec![item("a.txt"), item("b.averyveryverylongending"), item("c")]), cx);
     let widths = |test: &mut Test| {
-        test.view.read_with(test.cx, |view, _| (view.columns.kind, view.columns.date, view.columns.size))
+        test.view.read_with(test.cx, |view, _| {
+            let width = |id| view.column_width(&id).unwrap();
+            (width(ColumnId::Type), width(ColumnId::Date), width(ColumnId::Size))
+        })
     };
     let before = widths(&mut test);
     // The edge beside the size is only for the size.
     let edge = test.view.read_with(test.cx, |view, _| {
         let right = view.width - view.edge() - crate::files::sizes::SIDE;
-        gpui::point(px(right - view.columns.size - 7.), px(14.))
+        gpui::point(px(right - view.column_width(&ColumnId::Size).unwrap() - 7.), px(14.))
     });
     let double = |test: &mut Test, at| {
         for count in 1..=2 {

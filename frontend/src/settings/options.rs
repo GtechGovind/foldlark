@@ -74,7 +74,10 @@ pub enum Part {
     Explore,
     Never,
     AddOns,
+    Extensions,
+    Scripts,
     Shortcuts,
+    Connections,
     Summon,
     Takeover,
     Quit,
@@ -93,6 +96,12 @@ impl Setting {
                 Control::Choice(picks) | Control::List(picks) => picks.iter().any(|pick| has(pick.label)),
                 _ => false,
             }
+    }
+
+    /// An app that runs from a folder changes nothing in Windows, and ends with its last window.
+    pub fn is_offered(&self, is_portable: bool) -> bool {
+        const OF_WINDOWS: [&str; 3] = ["settings.takeover", "settings.start_with_windows", "settings.keep_running"];
+        !OF_WINDOWS.contains(&self.label) || !is_portable
     }
 }
 

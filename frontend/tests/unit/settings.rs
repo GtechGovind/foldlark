@@ -2,6 +2,10 @@
 //!
 //! Nothing here starts with Windows, takes the place of File Explorer or empties an index.
 
+#[path = "settings/extensions.rs"]
+mod add_ons;
+#[path = "settings/network.rs"]
+mod network;
 #[path = "settings/pages.rs"]
 mod pages;
 
@@ -15,6 +19,7 @@ use std::{
 };
 
 use backend_core::{
+    actions::{ACTIONS, shortcuts},
     items::{Item, ItemKind},
     settings::{Accent, NewTab, Theme},
 };
@@ -394,6 +399,22 @@ fn the_shortcuts_fit_and_backspace_is_where_the_user_put_it(cx: &mut TestAppCont
 }
 
 #[gpui::test]
+fn every_action_with_a_shortcut_is_on_the_page(cx: &mut TestAppContext) {
+    let mut test = Test::new(cx);
+    test.resize((1280., 2400.));
+    test.cx.update(show_help);
+    test.draw();
+    let lines = help::all();
+    for action in ACTIONS {
+        let found = lines.iter().filter(|(_, id)| *id == action.id).count();
+        assert_eq!(found, usize::from(shortcuts(action.id).next().is_some()), "{}", action.name);
+    }
+    for (name, _) in lines {
+        assert!(test.sees(name).is_some(), "{name}");
+    }
+}
+
+#[gpui::test]
 fn what_is_drawn_on_colours_can_be_seen(cx: &mut TestAppContext) {
     fn light(color: gpui::Rgba) -> f32 {
         let part = |part: f32| if part <= 0.04045 { part / 12.92 } else { ((part + 0.055) / 1.055).powf(2.4) };
@@ -407,7 +428,10 @@ fn what_is_drawn_on_colours_can_be_seen(cx: &mut TestAppContext) {
         gpui_component::init(cx);
         for theme in [Theme::Light, Theme::Dark] {
             for (accent, name) in controls::ACCENTS {
-                assert!(contrast(gpui::rgb(0xFF_FFFF), theme::accent_color(accent, false)) >= 4.5, "{name}");
+                assert!(
+                    contrast(gpui::rgb(theme::ON_STRONG_ACCENT), theme::accent_color(accent, false)) >= 4.5,
+                    "{name}"
+                );
                 theme::apply(&Settings { theme, accent, ..Settings::default() }, cx);
                 let (colors, quiet) = (theme::colors(cx), crate::ui::controls::quiet(cx));
                 for (text, behind) in [
@@ -424,4 +448,17 @@ fn what_is_drawn_on_colours_can_be_seen(cx: &mut TestAppContext) {
             }
         }
     });
+}
+
+#[gpui::test]
+fn an_app_that_runs_from_a_folder_offers_nothing_that_changes_windows(cx: &mut TestAppContext) {
+    let mut test = Test::new(cx);
+    let ready = format!("switch-{}", t("settings.keep_running"));
+    let start = format!("switch-{}", t("settings.start_with_windows"));
+    test.open("settings.windows");
+    assert!(test.sees(&ready).is_some() && test.sees(&start).is_some());
+    test.cx.cx.update(|cx| app::portable::install(false, cx));
+    test.open("settings.windows");
+    assert!(test.sees(&ready).is_none() && test.sees(&start).is_none());
+    assert!(test.sees("settings-content").is_some());
 }

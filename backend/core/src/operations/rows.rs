@@ -1,6 +1,6 @@
 //! How a step looks as a row of the journal.
 
-use super::{Stamp, Step};
+use super::{LinkKind, Stamp, Step};
 use crate::items::{ItemKind, ItemPath};
 use rusqlite::Row;
 use std::{
@@ -20,6 +20,12 @@ pub fn step_name(step: &Step) -> &'static str {
         Step::Rename { .. } => "rename",
         Step::New { kind: ItemKind::File, .. } => "new_file",
         Step::New { kind: ItemKind::Folder, .. } => "new_folder",
+        Step::Link { kind, .. } => match kind {
+            LinkKind::Shortcut => "link_shortcut",
+            LinkKind::Symbolic => "link_symbolic",
+            LinkKind::Junction => "link_junction",
+            LinkKind::Hard => "link_hard",
+        },
         Step::Recycle { .. } => "recycle",
         Step::Unpack { .. } => "unpack",
         Step::Restore { .. } => "restore",
@@ -50,6 +56,10 @@ pub fn read_step(row: &Row, first: usize) -> rusqlite::Result<Step> {
         "rename" => Step::Rename { from: source()?, to: target()? },
         "new_file" => Step::New { path: target()?, kind: ItemKind::File },
         "new_folder" => Step::New { path: target()?, kind: ItemKind::Folder },
+        "link_shortcut" => Step::Link { from: source()?, to: target()?, kind: LinkKind::Shortcut },
+        "link_symbolic" => Step::Link { from: source()?, to: target()?, kind: LinkKind::Symbolic },
+        "link_junction" => Step::Link { from: source()?, to: target()?, kind: LinkKind::Junction },
+        "link_hard" => Step::Link { from: source()?, to: target()?, kind: LinkKind::Hard },
         "recycle" => Step::Recycle { path: source()? },
         "unpack" => Step::Unpack { from: source()?, to: target()? },
         "restore" => Step::Restore { bin: source()?, to: target()? },

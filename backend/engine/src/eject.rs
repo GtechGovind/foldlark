@@ -6,9 +6,8 @@ use std::{
     time::Duration,
 };
 
-pub use backend_system::drives::EjectError;
-pub use backend_system::drives::Health;
-use backend_system::drives::{Protection, can_eject, eject, health, protection};
+pub use backend_system::drives::{Condition, EjectError};
+use backend_system::drives::{Protection, can_eject, conditions, eject, protection};
 
 use crate::{Engine, Running, drives::Drives};
 
@@ -59,7 +58,7 @@ pub struct Care {
     /// What BitLocker says. `None` until it is known, and where Windows does not say.
     pub protection: Option<Protection>,
     /// `None` until it is known, and where Windows does not say.
-    pub health: Option<Health>,
+    pub health: Option<Condition>,
 }
 
 impl Drives {
@@ -82,7 +81,7 @@ impl Drives {
                 return;
             }
             let roots: Vec<&Path> = roots.iter().map(PathBuf::as_path).collect();
-            for (care, health) in list.iter_mut().zip(health(&roots)) {
+            for (care, health) in list.iter_mut().zip(conditions(&roots)) {
                 care.health = health;
                 care.protection = protection(&care.root);
             }

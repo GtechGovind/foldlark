@@ -1,5 +1,7 @@
 //! The settings: one readable file that may be edited by hand.
 
+mod columns;
+mod extensions;
 mod file;
 mod menus;
 mod servers;
@@ -8,15 +10,38 @@ mod servers;
 mod tests;
 mod views;
 
-use serde::{Deserialize, Serialize};
+use serde::{Deserialize, Deserializer, Serialize, de::IgnoredAny};
 use serde_json::{Map, Value};
 
+pub use columns::{ColumnId, ColumnView, move_column, show_column, usual_columns};
+pub use extensions::{
+    AddedAction, AddedColumn, AddedViewer, Extension, INTERFACE, MANIFEST, MOST_ITEMS, Manifest, Want,
+};
 pub use file::{SettingsError, SettingsFile};
 pub use menus::{MenuEdit, can_shift};
 pub use servers::{Server, ServerKind};
 pub use views::{Applies, View, ViewAs, ViewRule, ViewSource, main_kind, rule_for};
 
-use crate::items::SortBy;
+use crate::{
+    actions::own::OwnCommand, items::SortBy, operations::rename_rules::RenamePreset, organise::rules::FolderRules,
+};
+
+/// Reads a list without the entries that this version does not know, such as a step that a newer one saved. They must
+/// not cost the user all other settings.
+fn known<'de, D: Deserializer<'de>, T: Deserialize<'de>>(list: D) -> Result<Vec<T>, D::Error> {
+    #[derive(Deserialize)]
+    #[serde(untagged)]
+    enum Entry<T> {
+        Known(T),
+        Unknown(IgnoredAny),
+    }
+    let all = Vec::<Entry<T>>::deserialize(list)?;
+    let of = |entry| match entry {
+        Entry::Known(entry) => Some(entry),
+        Entry::Unknown(_) => None,
+    };
+    Ok(all.into_iter().filter_map(of).collect())
+}
 
 /// Everything the user can set. A missing field means its default.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
@@ -27,8 +52,9 @@ pub struct Settings {
     /// Files that Windows itself needs.
     pub show_protected: bool,
     pub show_endings: bool,
-    /// A column with the SHA-256 checksum of each file.
-    pub show_checksums: bool,
+    /// The columns beside the names, in their order.
+    #[serde(deserialize_with = "columns::read")]
+    pub columns: Vec<ColumnView>,
     /// The branch of a Git repository, and marks on what differs from its last commit.
     pub show_git: bool,
     pub sort_by: SortBy,
@@ -74,14 +100,17 @@ pub struct Settings {
     pub movement: u16,
     pub text_size: u16,
     pub row_height: u16,
+    pub touch: Touch,
     /// How round the sheets are, in pixels.
     pub corners: u16,
     /// How wide the sidebar is, in pixels.
     pub sidebar_width: u16,
+    /// Of the terminal below the files, in pixels.
+    pub terminal_height: u16,
 
     /// What "Terminal here" opens.
     pub terminal: Terminal,
-    /// What a new window without a folder shows.
+    /// What the first window shows. Later ones open Home, or Downloads if that is chosen.
     pub start_in: StartIn,
     pub home_continue: bool,
     pub home_apps: bool,
@@ -104,6 +133,8 @@ pub struct Settings {
     pub middle_click: OpensIn,
     /// The side buttons of the mouse go back and forward.
     pub side_buttons: bool,
+    /// A double click on the empty part of a folder goes to the folder above.
+    pub empty_goes_up: bool,
     /// Scrolling over the sheets behind a folder opens them.
     pub stack_scroll: bool,
     /// Two fingers sideways on a touchpad go back and forward.
@@ -119,6 +150,23 @@ pub struct Settings {
     /// Off means that Delete removes for good. The app still asks first then.
     pub use_recycle_bin: bool,
     pub same_name: SameName,
+    /// Each copy is read back and compared with its original.
+    pub verify_copies: bool,
+    /// Copies keep the date of creation, permissions and gaps too.
+    pub exact_copies: bool,
+    /// Copying lets other programs go first.
+    pub quiet_copies: bool,
+    /// A message when long work ends while no window of ours is in front.
+    pub tell_when_done: bool,
+    /// Steps of a batch rename to use again.
+    #[serde(deserialize_with = "known")]
+    pub rename_presets: Vec<RenamePreset>,
+    /// Commands the user added to the menu and Ctrl K.
+    #[serde(deserialize_with = "known")]
+    pub own_commands: Vec<OwnCommand>,
+    /// Where the files of some folders belong.
+    #[serde(deserialize_with = "known")]
+    pub folder_rules: Vec<FolderRules>,
 
     /// The text of files in the preview, in pixels.
     pub code_text_size: u16,
@@ -136,6 +184,9 @@ pub struct Settings {
     pub other_menus: bool,
     /// Add-ons of other programs that had trouble, or that the user turned off.
     pub add_ons: Vec<AddOn>,
+    /// Add-ons that the user installed. [`Self::add_ons`] are parts of other programs.
+    #[serde(deserialize_with = "extensions::readable")]
+    pub extensions: Vec<Extension>,
     /// What the user changed in right-click menus, for each kind of file.
     pub menus: Vec<MenuEdit>,
 
@@ -174,7 +225,7 @@ impl Default for Settings {
             show_hidden: false,
             show_protected: false,
             show_endings: true,
-            show_checksums: false,
+            columns: usual_columns(),
             show_git: true,
             sort_by: SortBy::default(),
             sort_descending: false,
@@ -201,8 +252,10 @@ impl Default for Settings {
             movement: 50,
             text_size: 14,
             row_height: 40,
+            touch: Touch::default(),
             corners: 20,
             sidebar_width: 220,
+            terminal_height: 260,
             terminal: Terminal::default(),
             start_in: StartIn::default(),
             home_continue: true,
@@ -217,6 +270,7 @@ impl Default for Settings {
             one_click: false,
             middle_click: OpensIn::default(),
             side_buttons: true,
+            empty_goes_up: false,
             stack_scroll: true,
             swipe: true,
             swipe_distance: 120,
@@ -226,12 +280,20 @@ impl Default for Settings {
             ask_before_delete: false,
             use_recycle_bin: true,
             same_name: SameName::default(),
+            verify_copies: false,
+            exact_copies: false,
+            quiet_copies: false,
+            tell_when_done: true,
+            rename_presets: Vec::new(),
+            own_commands: Vec::new(),
+            folder_rules: Vec::new(),
             code_text_size: 14,
             search_in: SearchIn::default(),
             search_apps: true,
             search_pages: true,
             other_menus: true,
             add_ons: Vec::new(),
+            extensions: Vec::new(),
             menus: Vec::new(),
             search_ignored: true,
             index: true,
@@ -374,7 +436,9 @@ pub enum Terminal {
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum StartIn {
+    /// The windows and tabs that were open the last time.
     #[default]
+    LastTime,
     Home,
     Downloads,
 }
@@ -396,6 +460,17 @@ pub enum OpensIn {
     #[default]
     Tab,
     Window,
+}
+
+/// When buttons and rows are large enough for a finger.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum Touch {
+    /// While fingers are used, until the mouse is.
+    #[default]
+    Automatic,
+    On,
+    Off,
 }
 
 /// What letters do in the file list.

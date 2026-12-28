@@ -1,25 +1,10 @@
 //! File work does not end with its window. Another window takes it over, now or once one opens.
 
-use std::time::Duration;
-
 use backend_engine::operations::{Event, Job};
-use gpui::{App, Context, Entity, Global, Task, Window, prelude::*};
-use gpui_component::WindowExt;
+use gpui::{App, Context, Entity, Global, Task, Window};
 
-use super::{
-    Rc, Transfers, Work,
-    confirm::{WIDTH, body},
-    parts::{question, sheet},
-    stopped,
-};
-use crate::{
-    app, sharing,
-    ui::{controls::text_button, text::t, theme::colors},
-};
-
-/// How long stopped work may take to end cleanly before the app quits anyway.
-const STOP_LIMIT: u32 = 60;
-const LOOK_EVERY: Duration = Duration::from_millis(50);
+use super::{Rc, Transfers, Work, stopped};
+use crate::app;
 
 /// The file work of every open window, and work that waits for a window.
 #[derive(Default)]
@@ -31,6 +16,12 @@ impl Global for Everywhere {}
 pub fn is_working(cx: &App) -> bool {
     let all = cx.try_global::<Everywhere>();
     all.is_some_and(|all| all.0.iter().any(|one| one.read(cx).running() > 0))
+}
+
+/// Something else than a window has moved files.
+pub fn history_changed(cx: &mut App) {
+    let all = cx.try_global::<Everywhere>().map(|all| all.0.clone()).unwrap_or_default();
+    all.iter().for_each(|one| one.update(cx, |one, cx| one.read_history(cx)));
 }
 
 /// Gives the work of closed windows to an open one, or lets it go on alone. Returns whether work still runs.
@@ -61,49 +52,11 @@ pub fn window_closed(is_reachable: bool, cx: &mut App) -> bool {
     is_working(cx)
 }
 
-/// Ends the app. Running work is stopped only after a clear yes.
-pub fn quit(window: &mut Window, cx: &mut App) {
-    if !is_working(cx) && !sharing::is_working(cx) {
-        return cx.quit();
-    }
-    let safe = cx.focus_handle();
-    let focus = safe.clone();
-    window.open_dialog(cx, move |dialog, _, cx| {
-        let (title, why) = (t("transfers.quit"), t("transfers.quit.why"));
-        let head = question("warning", colors(cx).danger, title.into(), why.into(), cx);
-        let no = text_button("transfers-stay", t("transfers.quit.no"), true, cx)
-            .track_focus(&safe)
-            .debug_selector(|| "transfers-stay".into())
-            .on_click(|_, window, cx| window.close_dialog(cx));
-        let yes = text_button("transfers-quit", t("transfers.quit.yes"), false, cx)
-            .debug_selector(|| "transfers-quit".into())
-            .on_click(|_, window, cx| {
-                window.close_dialog(cx);
-                stop_and_quit(cx);
-            });
-        sheet(dialog, WIDTH, 24., title, body(head, None::<gpui::Div>, [no, yes]), cx)
-            .centered()
-            .overlay_closable(false)
-    });
-    focus.focus(window, cx);
-}
-
-fn stop_and_quit(cx: &mut App) {
-    sharing::stop(cx);
+/// Stops all file work. It ends a moment later, once no file is half done.
+pub fn stop(cx: &mut App) {
     for one in &cx.default_global::<Everywhere>().0.clone() {
         one.read(cx).works.iter().filter_map(|work| work.job.as_ref()).for_each(|job| job.stop());
     }
-    cx.spawn(async move |cx| {
-        // A half written file is removed before the work ends.
-        for _ in 0..STOP_LIMIT {
-            if !cx.update(|cx| is_working(cx)) {
-                break;
-            }
-            cx.background_executor().timer(LOOK_EVERY).await;
-        }
-        cx.update(|cx| cx.quit());
-    })
-    .detach();
 }
 
 impl Transfers {
@@ -140,6 +93,8 @@ impl Transfers {
             stopped::open(cx.weak_entity(), &work, window, cx);
         }
         self.works.push(work);
+        // It does nothing while the work runs.
+        self.find_holders(id, cx);
         if asks {
             self.ask(id, window, cx);
         }

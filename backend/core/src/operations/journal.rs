@@ -24,7 +24,7 @@ pub struct OperationId(i64);
 
 /// One step in the journal.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
-pub struct StepId(i64);
+pub struct StepId(pub(super) i64);
 
 /// What the user did.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -35,6 +35,9 @@ pub enum OperationKind {
     New,
     Delete,
     Restore,
+    /// Chosen items went into a new folder.
+    Gather,
+    Link,
     /// Take something out of an archive.
     Extract,
     /// Make an archive.
@@ -44,13 +47,15 @@ pub enum OperationKind {
     Edit,
 }
 
-const KINDS: [(OperationKind, &str); 10] = [
+const KINDS: [(OperationKind, &str); 12] = [
     (OperationKind::Copy, "copy"),
     (OperationKind::Move, "move"),
     (OperationKind::Rename, "rename"),
     (OperationKind::New, "new"),
     (OperationKind::Delete, "delete"),
     (OperationKind::Restore, "restore"),
+    (OperationKind::Gather, "gather"),
+    (OperationKind::Link, "link"),
     (OperationKind::Extract, "extract"),
     (OperationKind::Pack, "pack"),
     (OperationKind::ChangeArchive, "change_archive"),
@@ -78,6 +83,8 @@ pub struct HistoryEntry {
     pub can_undo: bool,
     /// At least one step can be done again now.
     pub can_redo: bool,
+    /// Which came later: of two entries that were undone, the one undone last has the higher number.
+    pub undone: i64,
 }
 
 /// A step that was cut off by a crash. Look at the disk, ask [`super::undo::was_done`], then mark it.
@@ -159,6 +166,24 @@ pub fn cut_off(store: &Store) -> Result<Vec<CutOffStep>, OperationError> {
     Ok(rows.and_then(Iterator::collect).map_err(StoreError::from)?)
 }
 
+/// Forgets all but the newest `keep` entries. What was cut off and not looked at stays. Returns how many went.
+///
+/// Files are not touched. What lies in the Recycle Bin stays there.
+pub fn shorten(store: &Store, keep: usize) -> Result<usize, OperationError> {
+    Ok(store.write(|change| {
+        let old = "SELECT id FROM operations WHERE id <= coalesce((SELECT id FROM operations ORDER BY id DESC
+                       LIMIT 1 OFFSET ?1), 0)
+                   AND NOT EXISTS (SELECT 1 FROM steps WHERE operation = operations.id AND state = 0)";
+        let keep = i64::try_from(keep).unwrap_or(i64::MAX);
+        change.execute("CREATE TEMP TABLE forgotten (id INTEGER PRIMARY KEY)", [])?;
+        change.execute(&format!("INSERT INTO forgotten {old}"), [keep])?;
+        change.execute("DELETE FROM steps WHERE operation IN (SELECT id FROM forgotten)", [])?;
+        let count = change.execute("DELETE FROM operations WHERE id IN (SELECT id FROM forgotten)", [])?;
+        change.execute("DROP TABLE forgotten", [])?;
+        Ok(count)
+    })?)
+}
+
 /// The newest `limit` entries, newest first.
 pub fn history(store: &Store, limit: usize) -> Result<Vec<HistoryEntry>, OperationError> {
     // The last test in "can" is the same rule as `undo::reverse`.
@@ -178,7 +203,8 @@ pub fn history(store: &Store, limit: usize) -> Result<Vec<HistoryEntry>, Operati
                  target, coalesce(source, target)) FROM steps
               WHERE operation = newest.id AND state <> 0
               -- The new archive first has another name. The old one, which goes to the bin, has the right one.
-              ORDER BY newest.kind = 'change_archive' AND kind <> 'recycle', origin, id LIMIT 1)
+              ORDER BY newest.kind = 'change_archive' AND kind <> 'recycle', origin, id LIMIT 1),
+             max(iif(can AND backward, looked.id, 0))
          FROM newest JOIN looked ON looked.operation = newest.id GROUP BY newest.id ORDER BY newest.id DESC",
     )?;
     let rows = read.query_map([i64::try_from(limit).unwrap_or(i64::MAX)], |row| {
@@ -192,6 +218,7 @@ pub fn history(store: &Store, limit: usize) -> Result<Vec<HistoryEntry>, Operati
             can_undo: row.get(4)?,
             can_redo: row.get(5)?,
             example: read_path(row, 6)?,
+            undone: row.get(7)?,
         })
     });
     Ok(rows.and_then(Iterator::collect).map_err(StoreError::from)?)

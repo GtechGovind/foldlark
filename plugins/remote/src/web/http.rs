@@ -18,6 +18,8 @@ use windows::{
     core::{HSTRING, PCWSTR, w},
 };
 
+use backend_core::logs::ledger::{self, Connection, Purpose};
+
 use super::answer::Answer;
 use crate::session::{CANCELLED, FAILED, GONE, Problem};
 
@@ -53,6 +55,8 @@ pub struct Http {
     _session: Handle,
     is_plain: bool,
     is_stopped: Arc<AtomicBool>,
+    /// In the list of connections, for all requests together.
+    line: Arc<Connection>,
 }
 
 pub struct Request<'a> {
@@ -64,6 +68,7 @@ pub struct Request<'a> {
 
 impl Http {
     pub fn new(host: &str, port: u16, is_plain: bool) -> Result<Self, Problem> {
+        let line = Arc::new(ledger::connect(host, Purpose::RemoteFiles));
         // SAFETY: the texts live through the calls.
         unsafe {
             let session = Handle::new(WinHttpOpen(
@@ -79,7 +84,7 @@ impl Http {
             set(&session, WINHTTP_OPTION_SECURE_PROTOCOLS, safe)?;
             WinHttpSetStatusCallback(session.0, Some(told), WINHTTP_CALLBACK_FLAG_ALL_NOTIFICATIONS, 0);
             let server = Handle::new(WinHttpConnect(session.0, &HSTRING::from(host), port, 0))?;
-            Ok(Self { server, _session: session, is_plain, is_stopped: Arc::default() })
+            Ok(Self { server, _session: session, is_plain, is_stopped: Arc::default(), line })
         }
     }
 
@@ -109,6 +114,7 @@ impl Http {
         }
         let headers: Vec<u16> = headers.encode_utf16().collect();
         let headers = (!headers.is_empty()).then_some(&headers[..]);
+        self.line.sent(headers.map_or(0, <[u16]>::len) as u64);
         // The length is in the headers, because this number ends at four gigabytes.
         let total = if size > 0 { WINHTTP_IGNORE_REQUEST_TOTAL_LENGTH } else { 0 };
         // SAFETY: Windows copies the headers during the call, and `call` keeps what its number stands for.
@@ -124,6 +130,7 @@ impl Http {
             let (bytes, length) = (call.buffer.as_ptr().cast(), call.buffer.len() as u32);
             // SAFETY: the buffer belongs to `call`, which lives until Windows is done with it.
             call.wait_for(|handle, _| unsafe { WinHttpWriteData(handle, Some(bytes), length, ptr::null_mut()) })?;
+            self.line.sent(length.into());
         }
         // SAFETY: the request was sent.
         call.wait_for(|handle, _| unsafe { WinHttpReceiveResponse(handle, ptr::null_mut()) })?;
@@ -157,7 +164,14 @@ impl Http {
             drop(unsafe { Arc::from_raw(context as *const News) });
             return Err(FAILED);
         }
-        Ok(Call { handle: Some(handle), news, context, buffer: Vec::new(), is_stopped: self.is_stopped.clone() })
+        Ok(Call {
+            handle: Some(handle),
+            news,
+            context,
+            buffer: Vec::new(),
+            is_stopped: self.is_stopped.clone(),
+            line: self.line.clone(),
+        })
     }
 }
 
@@ -181,6 +195,7 @@ pub struct Call {
     /// Windows reads and writes here while it works.
     pub buffer: Vec<u8>,
     is_stopped: Arc<AtomicBool>,
+    line: Arc<Connection>,
 }
 
 #[derive(Default)]
@@ -235,6 +250,7 @@ impl Call {
         let size =
             self.wait_for(|handle, _| unsafe { WinHttpReadData(handle, place, most as u32, ptr::null_mut()) })?;
         self.buffer.truncate(size);
+        self.line.received(size as u64);
         Ok(())
     }
 

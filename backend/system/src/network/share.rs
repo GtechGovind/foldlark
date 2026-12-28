@@ -56,10 +56,16 @@ pub(crate) fn shares(server: &str) -> Result<Vec<Item>, FolderError> {
     });
     // SAFETY: each name ends with a zero inside the list.
     let names = items.filter_map(|entry| unsafe { entry.shi1_netname.to_string() }.ok());
-    let items = names.map(folder).collect();
+    // Those with a `$` at the end are hidden.
+    let items = names.filter(|name| !name.is_empty() && !name.ends_with('$')).map(folder).collect();
     // SAFETY: frees the list once, after its last use.
     unsafe { NetApiBufferFree(Some(list.cast())) };
     Ok(items)
+}
+
+/// The names of these folders. Empty when the PC does not answer or does not say. May wait long as well.
+pub fn shares_of(server: &str) -> Vec<String> {
+    shares(server).unwrap_or_default().into_iter().map(|item| item.name).collect()
 }
 
 fn folder(name: String) -> Item {

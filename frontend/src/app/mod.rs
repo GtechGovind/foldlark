@@ -6,20 +6,20 @@ mod commands;
 mod dialogs;
 mod keys;
 mod look;
+pub(crate) mod portable;
+mod quit;
+mod rules;
 mod start;
 mod summon;
 pub mod updates;
 
-use std::{
-    path::Path,
-    sync::{Arc, Mutex, PoisonError},
-    time::Duration,
-};
+use std::{path::Path, time::Duration};
 
 use backend_core::logs::{self, events};
 use backend_engine::{
     Engine, explorer,
     instance::{self, Ask, Listener, NAME, Start},
+    portable::ReadOnlyCopy,
     private::PrivateFolder,
 };
 use gpui::{App, Global, QuitMode, WindowingRequest};
@@ -27,7 +27,9 @@ use gpui::{App, Global, QuitMode, WindowingRequest};
 pub use background::window_closed;
 pub use commands::{Arrive, Command, FileWork, Run};
 pub use keys::action_for_key;
-pub use look::{apply_look, change_settings};
+pub use look::{apply_look, change_settings, follow_changes, set_touch_mode};
+pub use portable::is_portable;
+pub use quit::{is_working, quit, quit_if_idle};
 pub use start::after_first_frame;
 #[cfg(test)]
 pub use start::follow_settings;
@@ -65,7 +67,7 @@ pub fn run() {
         }
         Wish::GiveBack => std::process::exit(i32::from(explorer::give_back_now().is_err())),
     };
-    let (data, name) = instance::data_folder();
+    let instance::DataFolder { path: data, name, is_portable } = instance::data_folder();
     let listener = match instance::start_or_hand_over(&name, &ask) {
         Start::First(listener) => Some(listener),
         // Without a window, nobody could reach this copy.
@@ -73,31 +75,51 @@ pub fn run() {
         Start::NoAnswer => None,
         Start::HandedOver => return,
     };
-    run_with(Engine::new(&data), &data, ask, listener, None);
+    let copy = is_portable.then(|| portable::copy_when_read_only(&data)).flatten();
+    let data = copy.as_ref().map_or(data, |copy| copy.data.clone());
+    let own = Own { read_only: copy, _private: None };
+    run_with(Engine::new(&data), &data, ask, listener, is_portable, own);
 }
 
 /// Next to the copy that runs already. All it keeps is in a folder that is gone at the end.
 fn run_private() {
-    let (data, _) = instance::data_folder();
+    let data = instance::data_folder();
     let folder = match PrivateFolder::new(&std::env::temp_dir()) {
         Ok(folder) => folder,
         // Without a folder of its own it could leave traces. Nobody is there to read why.
         Err(_) => std::process::exit(1),
     };
-    let Ok(engine) = Engine::private(&data, &folder) else { std::process::exit(1) };
-    let own = folder.path.clone();
-    run_with(engine, &own, Ask::Window, None, Some(folder));
+    let Ok(engine) = Engine::private(&data.path, &folder) else { std::process::exit(1) };
+    let path = folder.path.clone();
+    let own = Own { read_only: None, _private: Some(folder) };
+    run_with(engine, &path, Ask::Window, None, data.is_portable, own);
 }
 
-fn run_with(engine: Engine, data: &Path, ask: Ask, listener: Option<Listener>, private: Option<PrivateFolder>) {
+/// Folders that this copy of the app deletes when it ends.
+struct Own {
+    read_only: Option<ReadOnlyCopy>,
+    /// Only kept until then.
+    _private: Option<PrivateFolder>,
+}
+
+fn run_with(engine: Engine, data: &Path, ask: Ask, listener: Option<Listener>, is_portable: bool, own: Own) {
+    let is_read_only = own.read_only.is_some();
     let start = start::start_logs(data.join("logs"));
-    let private = Arc::new(Mutex::new(private));
+    logs::ledger::keep(data, "app");
+    engine.last_session.prepare();
+    // Taken at the end, which can only come once.
+    let mut own = Some(own);
     let mut app = gpui_platform::application().with_assets(ui::icons::Icons).with_quit_mode(QuitMode::Explicit);
     if ask == Ask::Ready {
         app = app.with_windowing(WindowingRequest::Headless);
     }
     app.run(move |cx: &mut App| {
-        cx.set_app_identity(NAME, NAME);
+        if is_portable {
+            portable::install(is_read_only, cx);
+        } else {
+            // Windows' registry holds this name once the app shows a message of Windows.
+            cx.set_app_identity(NAME, NAME);
+        }
         gpui_component::init(cx);
         ui::theme::allow_mica(instance::can_draw_mica(), cx);
         Backend::install(engine, cx);
@@ -105,26 +127,36 @@ fn run_with(engine: Engine, data: &Path, ask: Ask, listener: Option<Listener>, p
         cx.set_global(start::LaterStarts(listener));
         cx.on_window_closed(|cx, _| background::window_closed(cx)).detach();
         cx.on_app_quit(move |cx| {
-            let private = private.clone();
-            let (search, settings) = (Backend::engine(cx).search, Backend::engine(cx).settings);
+            let own = own.take();
+            crate::window::quit(cx);
+            let life = start::life(cx);
+            let engine = Backend::engine(cx);
             cx.background_executor().spawn(async move {
                 // Such as where the window was. Without a disk to write to, nothing more can be done.
-                let _ = settings.change(|_| ());
-                search.close();
-                logs::note(events::APP_STOP);
+                let _ = engine.settings.change(|_| ());
+                engine.last_session.finish();
+                engine.workspaces.finish();
+                engine.search.close();
+                engine.close();
+                life.step(".stop", None);
+                life.done(None);
                 logs::flush(Duration::from_millis(500));
                 // Last, so that nothing is written after it.
-                drop(private.lock().unwrap_or_else(PoisonError::into_inner).take());
+                drop(own);
             })
         })
         .detach();
-        let job = start::start_job(&start);
+        start::begin(&start, cx);
         if ask == Ask::Ready {
             start::start_work(cx);
             background::rest(cx);
-            job.done(None);
         } else {
-            start::open_window(ask, job, cx);
+            start::open_first_window(ask, cx);
         }
     });
+}
+
+/// Opens a window, also when the app was only ready in the background.
+pub fn open_window(cx: &mut App) {
+    start::open_window(Ask::Window, logs::Job::start(events::APP_WINDOW), cx);
 }

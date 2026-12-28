@@ -25,8 +25,9 @@ use crate::{
         icons::{self, icon},
         text::{size, t, t_with},
         theme::{colors, sizes},
+        touch,
     },
-    window::words::{drive_name, folder_name, tools},
+    window::words::{drive_name, folder_name, leaves, tools},
 };
 
 pub struct DrivesView {
@@ -131,7 +132,7 @@ impl DrivesView {
         let (name, opened, colors) = (folder_name(folder, &[]), folder.clone(), colors(cx));
         pressable(("my-folder", at), name.clone(), cx)
             .debug_selector(|| format!("my-folder-{at}"))
-            .h(px(44.))
+            .h(px(touch::target(44.)))
             .px(px(12.))
             .gap(px(10.))
             .rounded(px(10.))
@@ -145,15 +146,10 @@ impl DrivesView {
 
     fn open_menu(&self, root: &ItemPath, at: Point<Pixels>, window: &mut Window, cx: &mut Context<Self>) {
         let drive = self.all().find(|drive| drive.root == *root);
-        let kind = drive.map(|drive| drive.kind);
         let care = self.care.iter().find(|care| care.root == *root);
         let can_eject = care.is_some_and(|care| care.can_eject);
         let tools = drive.map_or(Tools::None, |drive| tools(drive, care.and_then(|care| care.protection)));
-        let leaves = match kind {
-            Some(DriveKind::Network) => Leaves::Disconnects,
-            _ if can_eject => Leaves::Ejects,
-            _ => Leaves::Never,
-        };
+        let leaves = drive.map_or(Leaves::Never, |drive| leaves(drive.kind, can_eject));
         menus::open(menus::drive_menu(root, leaves, tools), at, self.run.clone(), window, cx);
     }
 

@@ -193,7 +193,8 @@ impl Index {
         names::search::search(&drives, &self.previous, words, scope, limit, stopped)
     }
 
-    /// Whether something changed that [`Self::search`] cannot find yet. It will within two seconds of a search.
+    /// Whether something changed that [`Self::search`] cannot find yet. It will within two seconds of a search,
+    /// or after a rest when changes were lost and everything must be looked at.
     pub fn is_behind(&self) -> bool {
         read(&self.drives).iter().any(|drive| drive.is_online() && drive.is_behind())
     }

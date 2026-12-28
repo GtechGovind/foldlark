@@ -2,12 +2,13 @@
 
 use std::{fs, path::Path};
 
-use backend_core::navigation::Place as Folder;
+use backend_core::navigation::{List, Place as Folder};
 use backend_engine::{
     drives::Found,
     files::{FolderEvent, Look, Rows},
     media::Preview,
     operations::{Fetched, Task},
+    places::Target,
 };
 use plugin_api::archives::Format;
 
@@ -63,6 +64,28 @@ fn says_what_is_at_a_path() {
     assert_eq!(look(&place, &archive.join(r"a\b\c")), Found::Gone { nearest: Some(archive.join("a")) });
     let inside = place.engine().drives.folders_in(archive.clone(), true).unwrap().next_blocking().unwrap().unwrap();
     assert_eq!(inside.folders, [archive.join("a")]);
+    let tree = place.engine().drives.all_folders_in(archive.clone(), false).unwrap().next_blocking().unwrap();
+    assert_eq!(tree, Ok(vec![archive.join("a")]));
+}
+
+#[test]
+fn a_typed_text_leads_into_archives() {
+    let place = Place::new();
+    place.file("in/sub/a.txt", "x");
+    let archive = place.pack("in", "all.zip", Format::Zip);
+    let places = &place.engine().places;
+    let go = |text: &str, here: &Path| places.find(text.into(), Some(here.into())).unwrap().next_blocking().unwrap();
+    assert_eq!(go("all.zip", &place.root), Target::Folder(archive.clone()));
+    assert_eq!(go("sub", &archive), Target::Folder(archive.join("sub")));
+    assert_eq!(go(r"sub\a.txt", &archive), Target::File(archive.join(r"sub\a.txt")));
+    assert_eq!(go("nothing", &archive), Target::Gone);
+    let offered = |list| {
+        let all = places.suggest(list, false).unwrap().next_blocking().unwrap();
+        all.into_iter().map(|one| one.name).collect::<Vec<_>>()
+    };
+    assert_eq!(offered(List::Here(archive.clone())), ["sub"]);
+    assert_eq!(offered(List::Here(archive.join("sub"))), ["a.txt"]);
+    assert_eq!(offered(List::Folders(archive)), ["sub"]);
 }
 
 #[test]

@@ -13,12 +13,14 @@ use backend_core::{
     operations::edits::{Field, ON},
 };
 use backend_system::{
+    drives::{disk_report, volume},
     folders::{about, long_path, streams},
     media::read_details,
     operations::read_field,
 };
 
 pub use backend_system::{
+    drives::{Condition, DiskReport, Volume},
     folders::{About, LinkKind},
     security::Origin,
 };
@@ -63,6 +65,8 @@ pub struct Facts {
     pub about: Option<About>,
     pub files: usize,
     pub folders: usize,
+    /// The one item is a whole drive.
+    pub is_drive: bool,
     /// Data beside its content that lists do not show, by name. Only for one item.
     pub streams: Vec<String>,
     /// Where it was downloaded from. Only for one item.
@@ -98,7 +102,12 @@ pub enum Event {
     /// Always first, unless it failed.
     Facts(Box<Facts>),
     Details(Vec<Detail>),
+    /// Never for a whole drive, because counting it takes long. Its space is in `Drive`.
     Contents(Contents),
+    /// What a drive holds. Only for a whole drive that can be read.
+    Drive(Volume),
+    /// How well the disk of a whole drive is. `None` when it is not a disk of this PC. Always the last event then.
+    Disk(Option<DiskReport>),
     /// Always the last event.
     Failed(&'static str),
 }
@@ -108,8 +117,13 @@ impl Properties {
     pub fn open(&self, items: Vec<ItemPath>, details: &'static [&'static str]) -> io::Result<Running<Event>> {
         let job = Job::start(events::PROPERTIES_OPEN);
         Running::start("properties", move |events, cancel| {
+            let drive = whole_drive(&items);
             let facts = match read_facts(&items, cancel) {
-                Ok(facts) => facts,
+                Ok(facts) => Facts { is_drive: drive.is_some(), ..facts },
+                // A drive that cannot be read any more is the one whose health matters most.
+                Err(code) if drive.is_some() && code != "cancelled" => {
+                    Facts { is_drive: true, folders: 1, ..Facts::default() }
+                }
                 Err(code) => {
                     job.failed(code);
                     events.send(Event::Failed(code));
@@ -121,6 +135,16 @@ impl Properties {
             if !events.send(Event::Facts(Box::new(facts))) {
                 return;
             }
+            if let Some(drive) = drive {
+                events.send(Event::Details(Vec::new()));
+                if let Ok(volume) = volume(drive) {
+                    events.send(Event::Drive(volume));
+                }
+                if !cancel.is_stopped() {
+                    events.send(Event::Disk(disk_report(drive)));
+                }
+                return;
+            }
             // Counting folders can take minutes, and the details of files only moments.
             let read = if has_folders { Vec::new() } else { details_of(&items, details, cancel) };
             if !cancel.is_stopped() {
@@ -129,6 +153,12 @@ impl Properties {
             }
         })
     }
+}
+
+/// The one item, when it is a drive with a letter.
+fn whole_drive(items: &[ItemPath]) -> Option<&ItemPath> {
+    let [item] = items else { return None };
+    matches!(item.as_os_str().as_encoded_bytes(), [letter, b':', b'\\'] if letter.is_ascii_alphabetic()).then_some(item)
 }
 
 fn read_facts(items: &[ItemPath], cancel: &Cancel) -> Result<Facts, &'static str> {

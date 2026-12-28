@@ -15,7 +15,7 @@ use crate::{
 };
 
 /// What Windows adds itself and the app has too, or what only works inside File Explorer.
-const NOT_NEEDED: [GUID; 9] = [
+const NOT_NEEDED: [GUID; 6] = [
     // Open with.
     GUID::from_u128(0x09799afb_ad67_11d1_abcd_00c04fc30936),
     // Send to.
@@ -24,10 +24,6 @@ const NOT_NEEDED: [GUID; 9] = [
     GUID::from_u128(0xf3d06e7c_1e45_4a26_847e_f9fcdee59be0),
     // New.
     GUID::from_u128(0xd969a300_e7ff_11d0_a93b_00a0c90f2719),
-    // Pin to Start, twice, and to the taskbar.
-    GUID::from_u128(0xa2a9545d_a0c2_42b4_9708_a0b2badd77c8),
-    GUID::from_u128(0x470c0ebd_5d73_4d58_9ced_e91e22e23282),
-    GUID::from_u128(0x90aa3a4e_1cba_4233_b8bb_535773d48449),
     // Older versions, which is a page of Properties.
     GUID::from_u128(0x596ab062_b4d2_4215_9f74_e9109b0a8153),
     // Where a library keeps its files.

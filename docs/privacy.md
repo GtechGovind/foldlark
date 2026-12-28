@@ -12,6 +12,10 @@ The statements here name the code they come from, so that they can be checked.
   `foldlark-remote.exe` to a server that you added and opened, `foldlark-sharing.exe` to devices near you while you
   share, and `foldlark-updater.exe` to look for a new version. The window library (GPUI) defines an interface for an
   HTTP client, and the app does not supply one.
+- The page "Network" of Settings lists every connection of these three: when, with which computer, what for, and how
+  much went each way. A test fails when code connects without adding its line (`tests/structure.rs`). The list stays
+  on this PC, and **Clear list** there removes it from the disk. Git and Windows itself are other programs. What they
+  connect to is not in the list. A private window has a list of its own, which goes with it.
 - With "Recent folders in Open and Save windows" on, a small program of ours hears from Windows which window is in
   front. It looks only at Open and Save windows, and it reads no keys and no files. It is off at first.
 - The app looks for a new version only when you press the button in Settings, page "Windows", or turn on "Look once
@@ -40,6 +44,10 @@ comparisons, because reading would download them (`backend/system/src/media/file
 In a Git repository, `foldlark-git.exe` reads Git's own files and compares your files with the last commit. It runs no
 other program, uses no network and stores nothing (`plugins/git`).
 
+Add-ons that you install get the names or the content of files only when you agreed to that, and only of files they are
+asked about. They run without access to the network, so they can send nothing (`plugins/api/src/locked.rs`). Your own
+scripts can do everything you can do.
+
 An SVG drawing is shown without loading anything it links to. Links to other files or computers are removed before
 it is drawn (`backend/engine/src/media/preview.rs`).
 
@@ -48,19 +56,34 @@ it is drawn (`backend/engine/src/media/preview.rs`).
 Everything is in one folder: `%LOCALAPPDATA%\Foldlark`. This is inside your user profile. Other users of the PC
 cannot read it unless they are administrators. Nothing in it is encrypted by the app.
 
+A copy that [runs from a folder](user-guide.md#run-it-from-a-folder) uses `Foldlark data` beside the program instead.
+Only when that folder is read-only, it works on a copy in the temporary folder, which it removes when it ends. After a
+crash the copy stays until the next start from a read-only folder.
+
 | File or folder | What it holds | Limit |
 |---|---|---|
 | `settings.json` | Your settings, the folders that have a rule for their view, the size and place of the last window, the order of the sidebar sections, and your servers: name, address, port, user name, first folder, place of the key file, and the key that proves who the server is. Never a password. Readable text. | One small file |
+| `session.json` | The open windows and tabs, with the folders of their way back and the names of selected files, and the last closed tabs. Readable text. | One small file |
+| `workspaces.json` | The same for the workspaces you made, with their names. Not there without one. | One small file |
+| `connections.jsonl`, `connections.1.jsonl` | The list of connections, with the names or addresses of the other computers. Not there while nothing has connected. | 4 MB, oldest removed first |
 | `app.db` | The undo history, what Home remembers, how you left each folder, your pins and your "never suggest" rules. See below. | Grows with the undo history |
 | `index\*.names` | One file per drive with the name, size, date and folder of every file on it, and the last 10,000 changes: what was added, renamed or deleted, and when. No file contents. | Grows with the number of files |
 | `folder-icons\*.ico` | Icons for folders that you gave a colour. No names. | One small file per colour |
 | `thumbnails\*.thumb` | Small copies of your pictures, about 256 pixels on the longest side. The file names are numbers, not the names of your pictures. | 256 MB, oldest removed first |
+| `addons\*` | The add-ons that you installed. Files that one made wait in `addons\work` until you decide, for a day at most after that. | 64 MB for each add-on |
+| `scripts\*` | The scripts that you put there. | Yours |
 | `opened\*` | Copies of files that you opened or previewed on a server. | Emptied with the first file after the next start |
 | `logs\app.log` | What the app did and how long it took, without names. See [Logs](#logs). | 5 files of 10 MB |
 
-Beside these there can be short-lived or rescue files: `settings.json.new` while saving, `settings.json.broken-1`
+Beside these there can be short-lived or rescue files: `settings.json.new` and `session.json.new` while saving,
+`session.opening` while tabs are brought back, `workspaces.json.new` while saving, `workspaces.damaged.json` when
+that file could not be read, `settings.json.broken-1`
 when a hand-edited file could not be read, `app.db-wal` and `app.db-shm` from the database, and `app.db.damaged-1`
 when the database was damaged and replaced.
+
+The terminal in the window is PowerShell. As in a window of its own, it keeps the commands you type in its history file,
+`%APPDATA%\Microsoft\Windows\PowerShell\PSReadLine`. What Foldlark types there to change the folder is left out, and a
+copy that runs from a folder keeps no history at all. What the terminal shows is kept only in memory.
 
 **A private window** uses none of these. It reads your settings, keeps its database only in memory, and keeps
 everything else in a folder in your temporary folder, which is deleted when it closes, or after a crash at the next
@@ -90,7 +113,7 @@ may list a file that you opened with it.
 
 Windows keeps them in its Credential Manager, under names that start with `Foldlark:`. Only your Windows account can
 read them. Removing a server removes its password. Without "Remember the password", Windows forgets it when you sign
-out. The app never writes a password into a file, a log or a command line.
+out. A copy that runs from a folder never asks, and always has them forgotten then. The app never writes a password into a file, a log or a command line.
 
 ### The list of file names
 
@@ -140,7 +163,9 @@ writes to the system-wide registry.
 | The values that were there before | The same | `Software\Foldlark\Before` |
 | The command `lark` | Choosing it in the setup, or typing `lark --add-to-path` | The program folder at the end of `Path` under `Environment`. The uninstaller or `lark --remove-from-path` takes it out. |
 | Start with Windows | Turning it on | One value, `Foldlark`, under `Software\Microsoft\Windows\CurrentVersion\Run` |
-| The name of the app for Windows | Running the app | `Software\Classes\AppUserModelId\Foldlark`. The uninstaller removes it. |
+| The name of the app for Windows | The first message of Windows from the app | `Software\Classes\AppUserModelId\Foldlark`. The uninstaller removes it. |
+
+A copy that runs from a folder writes none of this.
 
 Turning a setting off removes what it wrote and puts back what was there before
 (`backend/system/src/shell/takeover.rs`, `backend/system/src/shell/program.rs`).

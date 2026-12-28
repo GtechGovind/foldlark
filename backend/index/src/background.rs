@@ -52,3 +52,7 @@ impl Workers {
         self.0.lock().unwrap_or_else(PoisonError::into_inner).strong_count() == 0
     }
 }
+
+#[cfg(test)]
+#[path = "../tests/unit/background.rs"]
+mod tests;

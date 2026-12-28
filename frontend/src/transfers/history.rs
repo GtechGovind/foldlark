@@ -3,12 +3,14 @@
 use std::{ops::Range, time::SystemTime};
 
 use backend_core::operations::journal::HistoryEntry;
-use backend_engine::operations::{Task, next_redo, next_undo};
+use backend_engine::operations::{Reply, Task, next_redo, next_undo};
 use gpui::{App, Context, FontWeight, IntoElement, Role, Window, div, prelude::*, px, uniform_list};
 use gpui_component::{WindowExt, dialog::DialogId};
 
 use super::{
-    Transfers, error,
+    Transfers,
+    confirm::{Step, Weight, ask_yes},
+    error,
     parts::{sheet, word},
     words,
 };
@@ -104,6 +106,24 @@ impl Transfers {
         self.history.entries.iter().filter(|entry| entry.can_undo)
     }
 
+    fn ask_clear(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        let step = Step {
+            icon: "warning",
+            title: t("transfers.history.clear.ask").into(),
+            meaning: t("transfers.history.clear.why").into(),
+            yes: t("transfers.history.clear.yes"),
+            weight: Weight::ForGood,
+        };
+        let this = cx.weak_entity();
+        let heard = move |reply, _: &mut Window, cx: &mut App| {
+            if reply == Reply::Yes {
+                // The window may be closing.
+                let _ = this.update(cx, |this, cx| this.begin(Task::ForgetHistory, cx));
+            }
+        };
+        ask_yes(step, heard, window, cx);
+    }
+
     /// Reads it again. An older answer still on its way is dropped.
     pub(super) fn read_history(&mut self, cx: &mut Context<Self>) {
         let reading = Backend::engine(cx).operations.history(LIMIT);
@@ -125,8 +145,11 @@ impl Transfers {
                         if let Some(copy) = history.damaged_copy {
                             this.tell_damaged(&copy, cx);
                         }
-                        if history.unfinished > 0 {
-                            this.tell(t_with("transfers.history.unfinished", history.unfinished), cx);
+                        let can_go_on = history.cut_off.iter().map(Task::count).sum();
+                        this.show_cut_off(history.cut_off);
+                        if history.unfinished > can_go_on {
+                            let others = history.unfinished - can_go_on;
+                            this.tell(t_with("transfers.history.unfinished", others), cx);
                         }
                     }
                     Err(code) => {
@@ -171,6 +194,14 @@ impl Transfers {
                     .child(
                         div().flex_1().text_size(px(20.)).font_weight(FontWeight(680.)).child(t("transfers.history")),
                     )
+                    .when(count > 0, |head| {
+                        let name = t("transfers.history.clear.yes");
+                        head.child(
+                            word("transfers-history-clear", t("transfers.history.clear"), name, cx)
+                                .debug_selector(|| "transfers-history-clear".into())
+                                .on_click(cx.listener(|this, _, window, cx| this.ask_clear(window, cx))),
+                        )
+                    })
                     .child(
                         icon_button("transfers-history-close", "close", t("transfers.history.close"))
                             .debug_selector(|| "transfers-history-close".into())

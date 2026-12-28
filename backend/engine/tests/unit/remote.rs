@@ -1,6 +1,7 @@
 use std::path::Path;
 
 use backend_core::items::ItemKind;
+use plugin_api::Wish;
 
 use super::{
     copies::copy_of,
@@ -128,7 +129,7 @@ fn folders_open_like_others() {
 fn a_copy_to_look_at_is_made_once_and_cannot_be_changed() {
     let small = SmallServer::new("Copies");
     let file = small.ftp.state.root.write("a/photo.jpg", b"picture");
-    let copy = |most| copy_of(&small.path("a/photo.jpg"), most, &|| false, &mut |_| {});
+    let copy = |most| copy_of(&small.path("a/photo.jpg"), most, &|| Wish::GoOn, &mut |_| {});
     let left = small.here.0.join("data/opened/old");
     std::fs::create_dir_all(&left).unwrap();
     assert_eq!(copy(3), Err(OperationError::Remote("too_large")));
@@ -141,6 +142,6 @@ fn a_copy_to_look_at_is_made_once_and_cannot_be_changed() {
     std::fs::write(file, b"changed!").unwrap();
     let second = copy(100).unwrap();
     assert_eq!(std::fs::read(second).unwrap(), b"changed!");
-    assert_eq!(copy_of(&small.path("a"), 100, &|| false, &mut |_| {}), Err(OperationError::NotFound));
+    assert_eq!(copy_of(&small.path("a"), 100, &|| Wish::GoOn, &mut |_| {}), Err(OperationError::NotFound));
     assert_eq!(places::look(&small.path("a")).unwrap().unwrap().kind, ItemKind::Folder);
 }

@@ -1,140 +1,244 @@
-//! Places of Windows that are no folders: their lists, and what a typed name means.
+//! What the address bar offers while somebody types, and where the typed text leads.
 
-use std::{io, path::PathBuf};
+use std::{
+    env, fs, io,
+    os::windows::fs::MetadataExt,
+    path::{Path, PathBuf},
+    time::SystemTime,
+};
 
 use backend_core::{
+    items::{Item, ItemKind, ItemPath},
     logs::{Job, events},
-    navigation::{Place, Tool},
+    navigation::{List, Place, is_linux, is_remote, rank_visited, typed_path, with_values},
 };
 use backend_system::{
-    apps::{MyFolder, my_folder},
-    folders::{Named, list_place, named_place},
-    network::watch_cloud_roots,
+    drives::{default_linux_folder, linux_root, linux_systems},
+    folders::long_path,
+    network,
+    shell::{self, Special},
 };
 pub use backend_system::{folders::PlaceItem, network::CloudRoot};
 
-use crate::{Cancel, Events, Running};
+pub use crate::windows_places::PlaceEvent;
+use crate::{
+    Cancel, Running, Shared,
+    archives::Archives,
+    drives::{Found, Inside, find, first_folders_in},
+    home::hides,
+    remote::places,
+    windows_places::known,
+};
 
-/// What Windows calls each place. The first name opens it, and all of them can be typed.
-const NAMES: [(Place, &[&str]); 5] = [
-    (
-        Place::Tool(Tool::ThisPc),
-        &[
-            "shell:MyComputerFolder",
-            "::{20D04FE0-3AEA-1069-A2D8-08002B30309D}",
-            "::{0E5AAE11-A475-4c5b-AB00-C66DE400274E}",
-        ],
-    ),
-    (Place::RecycleBin, &["shell:RecycleBinFolder", "::{645FF040-5081-101B-9F08-00AA002F954E}"]),
-    (Place::Tool(Tool::Network), &["shell:NetworkPlacesFolder", "::{F02C1A0D-BE21-4350-88B0-7367FC96EF3C}"]),
-    (Place::Tool(Tool::Libraries), &["shell:Libraries", "::{031E4825-7B94-4dc3-B131-E946B44C8DD5}"]),
-    (
-        Place::Tool(Tool::ControlPanel),
-        &[
-            "shell:ControlPanelFolder",
-            "::{26EE0668-A00A-44D7-9371-BEB064C98683}",
-            "::{21EC2020-3AEA-1069-A2DD-08002B30309D}",
-        ],
-    ),
-];
+/// More names than this in one folder are of no use to somebody who types.
+const MOST_NAMES: usize = 5_000;
+const HIDDEN: u32 = 0x2;
 
-/// Places of Windows that are no folders on a disk.
-#[derive(Clone, Copy)]
-pub struct Places;
-
-/// What a typed text means that is no path.
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub enum Typed {
-    Here(Place),
-    File(PathBuf),
-    /// Only File Explorer can show it.
-    Elsewhere,
-    Nothing,
+/// Places by their names.
+#[derive(Clone)]
+pub struct Places {
+    shared: Shared,
+    archives: Archives,
 }
 
-/// The list of one place while it is read.
+/// One suggestion for a typed text.
 #[derive(Clone, Debug, PartialEq, Eq)]
-pub enum PlaceEvent {
-    /// The next items, in the order of Windows.
-    Items(Vec<PlaceItem>),
-    Done,
-    Failed(&'static str),
+pub struct Offered {
+    /// What the typed letters are compared with.
+    pub name: String,
+    /// What goes in the box when it is chosen.
+    pub text: String,
+    pub is_folder: bool,
+}
+
+/// Where a typed text leads.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum Target {
+    Folder(PathBuf),
+    File(PathBuf),
+    /// A page of ours, such as This PC.
+    Page(Place),
+    /// A place that only File Explorer can show.
+    Explorer(PathBuf),
+    Gone,
+    NotAPlace,
 }
 
 impl Places {
-    /// Lists Network, Libraries or the Control Panel. The network takes its time, so items come one by one.
-    pub fn list(&self, tool: Tool) -> io::Result<Running<PlaceEvent>> {
-        Running::start("place", move |events, cancel| {
-            // Only a page without such a list gets here, and it has nothing to show.
-            if let Some(name) = name_of(tool) {
-                list(name, events, cancel);
+    pub(crate) fn new(shared: &Shared, archives: &Archives) -> Self {
+        Self { shared: shared.clone(), archives: archives.clone() }
+    }
+
+    /// Everything in a list, once. A slow network folder answers late, so drop the job when the text changes.
+    pub fn suggest(&self, list: List, show_hidden: bool) -> io::Result<Running<Vec<Offered>>> {
+        let Self { shared, archives } = self.clone();
+        Running::start("suggest", move |events, cancel| {
+            let job = Job::start(events::NAV_SUGGEST);
+            let offered = match list {
+                List::Folders(folder) => {
+                    folders(&folder, show_hidden, &archives, cancel).into_iter().map(folder_offer).collect()
+                }
+                List::Here(folder) => names_in(&folder, show_hidden, &archives, cancel),
+                List::Variables => variables(env::vars()),
+                List::Special => shell::special_names().into_iter().map(|name| plain(name.clone(), name)).collect(),
+                List::Computers => computers(&visited(&shared)),
+                List::Shares(computer) => network::shares_of(&computer)
+                    .into_iter()
+                    .map(|share| plain(share.clone(), format!(r"\\{computer}\{share}\")))
+                    .collect(),
+                List::Linux(folder) => linux(&folder, show_hidden, &archives, cancel),
+            };
+            if !cancel.is_stopped() {
+                job.done(Some(offered.len() as u64));
+                events.send(offered);
             }
         })
     }
 
-    /// Finds out what `text` means, such as `shell:Downloads` or `%TEMP%`. Sends one answer.
-    pub fn find(&self, text: String) -> io::Result<Running<Typed>> {
-        Running::start("typed place", move |events, _| {
-            events.send(match (known(&text), named_place(&text)) {
-                (Some(place), _) => Typed::Here(place),
-                (None, Some(Named::Folder(file))) if file.is_file() => Typed::File(file),
-                (None, Some(Named::Folder(folder))) => Typed::Here(Place::Folder(folder)),
-                (None, Some(Named::Special)) => Typed::Elsewhere,
-                (None, None) => Typed::Nothing,
-            });
+    /// Finds out where a typed text leads. `here` is the open folder, for a name without a path.
+    pub fn find(&self, text: String, here: Option<PathBuf>) -> io::Result<Running<Target>> {
+        let archives = self.archives.clone();
+        Running::start("find place", move |events, cancel| {
+            events.send(target(&text, here.as_deref(), &|path| find(path, &archives, cancel)));
         })
     }
 
-    /// The folders every user has, where they are now.
-    pub fn my_folders(&self) -> Vec<PathBuf> {
-        use MyFolder::{Desktop, Documents, Downloads, Music, Pictures, Videos};
-        [Desktop, Documents, Downloads, Music, Pictures, Videos].into_iter().filter_map(my_folder).collect()
-    }
-
-    /// Sends the folders of all cloud services now, and again when one is set up or removed.
-    pub fn cloud(&self) -> io::Result<Running<Vec<CloudRoot>>> {
-        Running::start("cloud roots", |events, cancel| {
-            let Ok(stop) = cancel.signal() else { return };
-            // Without that list in Windows there is no such service. The drives still show those with a letter.
-            let _ = watch_cloud_roots(&stop, &mut |roots| _ = events.send(roots));
+    /// All folders that were opened here or in other apps, the most used first.
+    pub fn visited(&self) -> io::Result<Running<Vec<PathBuf>>> {
+        let shared = self.shared.clone();
+        Running::start("visited", move |events, _| {
+            events.send(visited(&shared));
         })
     }
 
-    /// What File Explorer calls this place, for a place that cannot be listed here.
-    pub fn address(&self, tool: Tool) -> Option<PathBuf> {
-        name_of(tool).map(PathBuf::from)
+    /// The value of a name such as APPDATA. Quick: it asks nobody.
+    pub fn variable(name: &str) -> Option<String> {
+        // A name with one of these cannot exist, and asking for it would be an error.
+        if name.is_empty() || name.contains(['=', '\0']) {
+            return None;
+        }
+        env::var(name).ok()
     }
 }
 
-fn list(name: &str, events: &Events<PlaceEvent>, cancel: &Cancel) {
-    let (job, mut count) = (Job::start(events::FOLDER_OPEN), 0);
-    let result = list_place(name, &mut |item| {
-        count += 1;
-        !cancel.is_stopped() && events.send(PlaceEvent::Items(vec![item]))
+/// Without the database there is only nothing to offer. The failure is logged there.
+fn visited(shared: &Shared) -> Vec<ItemPath> {
+    let Ok(Ok(home)) = shared.with_store(|store| store.home()) else { return Vec::new() };
+    let uses = home.history.into_iter().chain(home.windows_recent);
+    let folders = uses.filter(|one| {
+        let is_hidden = home.never.rules().iter().any(|rule| hides(rule, &one.path, one.kind));
+        one.kind == ItemKind::Folder && !is_hidden
     });
-    match result {
-        // Dropping the job logs that it was cancelled.
-        Ok(()) if cancel.is_stopped() => {}
-        Ok(()) => {
-            job.done(Some(count));
-            events.send(PlaceEvent::Done);
+    rank_visited(folders.map(|one| (one.path, one.time)).collect(), SystemTime::now())
+}
+
+/// `look` says what is at a path.
+fn target(text: &str, here: Option<&Path>, look: &dyn Fn(&Path) -> Found) -> Target {
+    let found = |path: PathBuf| match look(&path) {
+        Found::Folder => Target::Folder(path),
+        Found::File | Found::Packed => Target::File(path),
+        Found::Gone { .. } => Target::Gone,
+    };
+    let text = text.trim_matches(|letter: char| letter.is_whitespace() || letter == '"' || letter == '\u{202A}');
+    let text = with_values(text, &Places::variable);
+    if text.get(..6).is_some_and(|start| start.eq_ignore_ascii_case("shell:")) || text.starts_with("::{") {
+        if let Some(place) = known(&text) {
+            return Target::Page(place);
         }
-        Err(error) => {
-            job.failed(error.code());
-            events.send(PlaceEvent::Failed(error.code()));
-        }
+        return match shell::special_place(&text) {
+            Some(Special::Folder(folder)) => Target::Folder(folder),
+            Some(Special::Other) => Target::Explorer(text.into()),
+            None => Target::Gone,
+        };
     }
+    if text.starts_with('/') && !text.starts_with("//") {
+        return default_linux_folder(&text).map_or(Target::NotAPlace, found);
+    }
+    let network = text.replace('/', r"\");
+    if let Some(computer) = network.strip_prefix(r"\\").map(|rest| rest.trim_end_matches('\\'))
+        && !computer.is_empty()
+        && !computer.starts_with(['?', '.'])
+        && !computer.contains('\\')
+    {
+        // The folders that a whole PC shares are a list like any other.
+        return Target::Folder(format!(r"\\{computer}").into());
+    }
+    let path = typed_path(&text).or_else(|| typed_path(&here?.join(&text).to_string_lossy()));
+    path.filter(|_| !text.is_empty()).map_or(Target::NotAPlace, found)
 }
 
-fn name_of(tool: Tool) -> Option<&'static str> {
-    NAMES.iter().find(|(place, _)| *place == Place::Tool(tool)).map(|(_, names)| names[0])
+/// A path that is not there yet has nothing to offer.
+fn folders(folder: &Path, show_hidden: bool, archives: &Archives, cancel: &Cancel) -> Vec<PathBuf> {
+    let inside = first_folders_in(folder, show_hidden, archives, cancel);
+    inside.ok().flatten().map_or_else(Vec::new, |Inside { folders, .. }| folders)
 }
 
-/// The place that `text` names in the way of Windows.
-pub fn known(text: &str) -> Option<Place> {
-    let text = text.trim();
-    let found = NAMES.iter().find(|(_, names)| names.iter().any(|name| name.eq_ignore_ascii_case(text)));
-    found.map(|(place, _)| place.clone())
+fn plain(name: String, text: String) -> Offered {
+    Offered { name, text, is_folder: true }
+}
+
+fn folder_offer(folder: PathBuf) -> Offered {
+    let name = folder.file_name().map(|name| name.to_string_lossy().into_owned()).unwrap_or_default();
+    Offered { name, text: format!(r"{}\", folder.to_string_lossy().trim_end_matches('\\')), is_folder: true }
+}
+
+/// Files and folders of the open folder. The box gets only the name, as it was typed.
+fn names_in(folder: &Path, show_hidden: bool, archives: &Archives, cancel: &Cancel) -> Vec<Offered> {
+    let stopped = || cancel.is_stopped();
+    let offer = |name: String, is_folder| Offered { text: name.clone(), name, is_folder };
+    let of_items = |items: Vec<Item>| {
+        let shown = items.into_iter().filter(|item| show_hidden || !item.hidden).take(MOST_NAMES);
+        shown.map(|item| offer(item.name, item.kind == ItemKind::Folder)).collect()
+    };
+    let mut names: Vec<Offered> = if archives.split(folder).is_some() {
+        archives.list(folder, &stopped).map_or_else(|_| Vec::new(), |(items, _)| of_items(items))
+    } else if is_remote(folder) {
+        let mut items = Vec::new();
+        // What came before a failure is still right.
+        let _ = places::list(folder, &stopped, &mut |entries| items.extend(entries.into_iter().map(places::item)));
+        of_items(items)
+    } else {
+        let entries = long_path(folder).ok().and_then(|folder| fs::read_dir(folder).ok());
+        let shown = entries.into_iter().flatten().take_while(|_| !stopped()).flatten().filter_map(|entry| {
+            let data = entry.metadata().ok()?;
+            let is_shown = show_hidden || data.file_attributes() & HIDDEN == 0;
+            is_shown.then(|| offer(entry.file_name().to_string_lossy().into_owned(), data.is_dir()))
+        });
+        shown.take(MOST_NAMES).collect()
+    };
+    names.sort_by_cached_key(|one| (!one.is_folder, one.name.to_lowercase()));
+    names
+}
+
+/// Only names that hold a folder's path. The disk is not asked.
+fn variables(all: impl Iterator<Item = (String, String)>) -> Vec<Offered> {
+    let mut names: Vec<String> =
+        all.filter(|(_, value)| !value.contains(';') && typed_path(value).is_some()).map(|(name, _)| name).collect();
+    names.sort_by_key(|name| name.to_lowercase());
+    names.into_iter().map(|name| plain(format!("%{name}%"), format!(r"%{name}%\"))).collect()
+}
+
+fn computers(visited: &[ItemPath]) -> Vec<Offered> {
+    let linux = linux_systems().into_iter().map(|name| linux_root(&name).display().to_string());
+    let linux = linux.map(|root| root.trim_end_matches('\\').to_owned());
+    let seen = visited.iter().filter_map(|path| {
+        let path = path.to_str()?.strip_prefix(r"\\")?.to_owned();
+        let name = path.split('\\').next().filter(|name| !name.is_empty() && !name.starts_with(['?', '.']))?;
+        (!is_linux(name)).then(|| format!(r"\\{name}"))
+    });
+    let mapped = network::mapped_computers().into_iter().map(|name| format!(r"\\{name}"));
+    let mut names: Vec<String> = mapped.chain(seen).chain(linux).collect();
+    names.sort_by_key(|name| name.to_lowercase());
+    names.dedup_by(|one, other| one.eq_ignore_ascii_case(other));
+    names.into_iter().map(|name| plain(name.clone(), format!(r"{name}\"))).collect()
+}
+
+/// `folder` is as Linux writes it, and so are the suggestions.
+fn linux(folder: &str, show_hidden: bool, archives: &Archives, cancel: &Cancel) -> Vec<Offered> {
+    let Some(path) = default_linux_folder(folder) else { return Vec::new() };
+    let inside = folders(&path, show_hidden, archives, cancel);
+    let names = inside.iter().filter_map(|path| path.file_name()).map(|name| name.to_string_lossy().into_owned());
+    names.map(|name| plain(name.clone(), format!("{folder}{name}/"))).collect()
 }
 
 #[cfg(test)]

@@ -9,6 +9,18 @@ function New-Program([string] $name, [string] $start, [hashtable] $more = @{}) {
     $program
 }
 
+# A copy of our app with a name, a folder for its data and settings of its own. It stays without a window.
+function New-Own([string] $file, [string] $name, [string] $settings) {
+    $path = "$temp\program\$file.exe"
+    Copy-Item "$temp\program\Foldlark.exe" $path
+    $data = "$temp\data $file"
+    $null = New-Item -ItemType Directory $data
+    [IO.File]::WriteAllText("$data\settings.json", $settings)
+    $program = New-Program $name $path @{ Data = $data; Stays = $settings -notmatch '"keep_running": false' }
+    $own.Add($program)
+    $program
+}
+
 function Get-Programs {
     # A copy with an old date. A newer one would replace the program that this user has installed.
     $copy = "$temp\program\Foldlark.exe"

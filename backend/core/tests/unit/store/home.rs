@@ -15,7 +15,10 @@ fn home_comes_back_as_it_was_saved() {
     for _ in 0..2 {
         store.save_windows_uses(std::slice::from_ref(&edited), std::slice::from_ref(&app), now).unwrap();
     }
-    let pins = [(odd.clone(), ItemKind::Folder), (r"C:\a.txt".into(), ItemKind::File)];
+    let pins = [
+        SavedPin { path: odd.clone(), kind: ItemKind::Folder, group: None },
+        SavedPin { path: r"C:\a.txt".into(), kind: ItemKind::File, group: Some("Work".into()) },
+    ];
     let mut never = NeverSuggest::default();
     for rule in [
         Never::Item(odd.clone()),

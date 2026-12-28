@@ -150,7 +150,7 @@ fn show(view: &Entity<HomeView>, page: Page, cx: &mut VisualTestContext) {
 }
 
 fn pin(path: &str, state: PinState) -> Pin {
-    Pin { path: path.into(), kind: ItemKind::Folder, state }
+    Pin { path: path.into(), kind: ItemKind::Folder, state, group: None }
 }
 
 fn names(list: &[Rc<Item>]) -> Vec<&str> {
@@ -406,7 +406,7 @@ fn a_drive_that_answers_later_does_not_move_the_page(cx: &mut TestAppContext) {
 fn a_drive_shows_what_is_wrong_and_can_be_ejected(cx: &mut TestAppContext) {
     use backend_engine::{
         drives::{Space, Volume},
-        eject::{Care, Health},
+        eject::{Care, Condition},
     };
     let folder = TestFolder::new();
     let (view, commands, cx) = home(&folder, cx);
@@ -418,7 +418,10 @@ fn a_drive_shows_what_is_wrong_and_can_be_ejected(cx: &mut TestAppContext) {
     view.update(cx, |view, cx| {
         view.show_drives(vec![drive(r"Y:\"), drive(r"Z:\")], cx);
         view.care_task = Task::ready(());
-        view.show_care(vec![care(r"Y:\", true, Some(Health::Bad)), care(r"Z:\", false, Some(Health::Good))], cx);
+        view.show_care(
+            vec![care(r"Y:\", true, Some(Condition::Failing)), care(r"Z:\", false, Some(Condition::Good))],
+            cx,
+        );
         let said: Vec<_> = view.drives.iter().map(|row| view.care_of(row)).collect();
         assert_eq!(said, [(Some("home.drive.bad"), true), (None, false)]);
     });

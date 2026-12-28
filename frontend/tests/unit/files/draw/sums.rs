@@ -1,6 +1,6 @@
 use std::{fs, path::Path};
 
-use backend_core::items::Item;
+use backend_core::{items::Item, navigation::Place};
 use gpui::TestAppContext;
 
 use super::*;
@@ -14,8 +14,7 @@ const ABC: &str = "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f2001
 
 fn turn_on(test: &mut Test) {
     test.view.update(test.cx, |view, cx| {
-        view.chosen.checksums = true;
-        cx.notify();
+        view.show_column(&ColumnId::Checksum, true, cx);
     });
 }
 
@@ -63,7 +62,7 @@ fn what_is_only_online_is_never_read(cx: &mut TestAppContext) {
     turn_on(&mut test);
     test.cx.run_until_parked();
     test.view.read_with(test.cx, |view, _| {
-        assert!(view.sum_width().is_some());
+        assert!(view.column_width(&ColumnId::Checksum).is_some());
         assert!(view.sums.is_asked && view.sums.reader.is_none() && view.sums.known.is_empty());
     });
 }

@@ -4,6 +4,8 @@
 
 mod bitlocker;
 mod blockers;
+mod burner;
+mod condition;
 mod detach;
 mod device;
 mod eject;
@@ -12,16 +14,24 @@ mod image;
 mod leaving;
 mod linux;
 mod mounted;
+mod network;
+mod speed;
 mod tools;
 mod versions;
 mod watch;
 
 pub use bitlocker::{Protection, lock, protection, unlock};
+pub use burner::{burn_folder, can_burn, open_burner};
+pub use condition::{Condition, DiskReport, conditions, disk_report};
 pub use eject::{EjectError, can_eject, eject};
-pub use health::{Health, health};
 pub use image::{MountError, is_image, mount, opens_as_drive};
 pub use leaving::Leaving;
-pub use linux::{Permissions, linux_path, linux_permissions, linux_root, linux_systems, watch_linux_systems, wsl};
+pub use linux::{
+    Permissions, default_linux_folder, linux_path, linux_permissions, linux_root, linux_systems, watch_linux_systems,
+    wsl,
+};
+pub use network::on_network;
+pub use speed::{Speed, WorkDrive, work_drive};
 pub use tools::{DriveTool, can_format, open_tool};
 pub use versions::{Version, versions};
 pub use watch::watch_drives;
@@ -223,7 +233,8 @@ fn kind(root: &Path) -> DriveKind {
     }
 }
 
-fn volume(root: &Path) -> Result<Volume, FolderError> {
+/// What the drive at `root` holds. May wait for a sleeping drive.
+pub fn volume(root: &Path) -> Result<Volume, FolderError> {
     // The longest name Windows returns here, and its closing zero.
     let mut name = [0; 261];
     let mut file_system = [0; 261];

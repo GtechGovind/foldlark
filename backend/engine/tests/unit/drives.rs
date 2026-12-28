@@ -1,4 +1,4 @@
-use super::*;
+use super::{folders::MOST_FOLDERS, *};
 
 /// A folder of its own under the system temp folder, removed at the end.
 struct Folder(PathBuf);
@@ -53,10 +53,11 @@ fn a_long_list_of_folders_is_cut() {
     for number in 0..=MOST_FOLDERS {
         fs::create_dir(folder.0.join(number.to_string())).unwrap();
     }
-    let inside = folders_in(&folder.0, false, &Cancel::default()).unwrap().unwrap();
+    let Drives(archives) = drives();
+    let inside = first_folders_in(&folder.0, false, &archives, &Cancel::default()).unwrap().unwrap();
     assert_eq!((inside.folders.len(), inside.has_more), (MOST_FOLDERS, true));
     assert_eq!(
-        folders_in(&folder.0, false, &{
+        first_folders_in(&folder.0, false, &archives, &{
             let cancel = Cancel::default();
             cancel.stop();
             cancel

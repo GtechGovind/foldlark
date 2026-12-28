@@ -12,8 +12,8 @@ use backend_engine::{
 };
 
 use crate::{
-    menus::Tools,
-    tools,
+    menus::{Leaves, Tools},
+    tools::pages,
     ui::{servers::server_problem, text::t},
 };
 
@@ -23,7 +23,7 @@ pub fn place_name(place: &Place, drives: &[Drive]) -> String {
         Place::Home => t("window.home").into(),
         Place::Settings => t("settings.title").into(),
         Place::RecycleBin => t("window.recycle_bin").into(),
-        Place::Tool(tool) => t(tools::title(*tool)).into(),
+        Place::Tool(tool) => t(pages::title(*tool)).into(),
         Place::Folder(folder) => folder_name(folder, drives),
     }
 }
@@ -60,7 +60,7 @@ pub fn place_icon(place: &Place) -> Option<&'static str> {
         Place::Home => Some("home"),
         Place::Settings => Some("gear"),
         Place::RecycleBin => Some("trash"),
-        Place::Tool(tool) => Some(tools::icon(*tool)),
+        Place::Tool(tool) => Some(pages::icon(*tool)),
         Place::Folder(folder) if folder.parent().is_none() => Some(root_icon(folder)),
         Place::Folder(_) => None,
     }
@@ -69,6 +69,15 @@ pub fn place_icon(place: &Place) -> Option<&'static str> {
 /// Whether the tools of Windows can do something with such a drive.
 pub fn has_tools(kind: DriveKind) -> bool {
     matches!(kind, DriveKind::Fixed | DriveKind::Removable)
+}
+
+/// How the menu lets the user take a drive away.
+pub fn leaves(kind: DriveKind, can_eject: bool) -> Leaves {
+    match kind {
+        DriveKind::Network => Leaves::Disconnects,
+        _ if can_eject => Leaves::Ejects,
+        _ => Leaves::Never,
+    }
 }
 
 /// What the menu of a drive offers. `protection` is what BitLocker says, when it was asked.
@@ -103,6 +112,7 @@ pub fn blocked(needs: Needs) -> &'static str {
         Needs::RecycleBin => "window.blocked.not_in_recycle_bin",
         Needs::Cloud => "window.blocked.not_in_cloud",
         Needs::Clipboard => "window.blocked.nothing_to_paste",
+        Needs::Content => "window.blocked.nothing_copied",
         Needs::Back => "window.blocked.nothing_behind",
         Needs::Forward => "window.blocked.nothing_ahead",
         Needs::Up => "window.blocked.at_the_top",
@@ -110,9 +120,14 @@ pub fn blocked(needs: Needs) -> &'static str {
         Needs::OtherFolder => "window.blocked.not_a_folder",
         Needs::Undo => "window.blocked.nothing_to_undo",
         Needs::Redo => "window.blocked.nothing_to_redo",
+        Needs::Pin(_) => "window.blocked.no_such_pin",
+        Needs::ClosedTab => "window.blocked.no_closed_tab",
+        Needs::LastSession => "window.blocked.nothing_to_bring_back",
+        Needs::Workspace => "window.blocked.no_workspace",
         Needs::OnDisk => "window.blocked.in_archive",
         Needs::CanChange => "window.blocked.read_only_archive",
         Needs::Archives | Needs::Packed => "window.blocked.no_archive",
+        Needs::Kept => "window.blocked.private_window",
     }
 }
 

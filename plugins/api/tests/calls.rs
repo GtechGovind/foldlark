@@ -9,7 +9,7 @@ use std::{
     time::{Duration, Instant},
 };
 
-use plugin_api::{Plugin, PluginError, Reply, serve};
+use plugin_api::{Plugin, PluginError, Reply, Wish, serve};
 
 const LONG: Duration = Duration::from_secs(20);
 const SHORT: Duration = Duration::from_millis(400);
@@ -19,13 +19,14 @@ fn main() {
         Some("good") => return serve("test", answer).unwrap(),
         Some("rubbish") => return std::io::stdout().write_all(b"Hello, I am no plugin").unwrap(),
         Some("other version") => return hello(999),
-        Some("ends at once") => return hello(1),
+        Some("ends at once") => return hello(2),
         _ => {}
     }
-    let checks: [(&str, fn()); 6] = [
+    let checks: [(&str, fn()); 7] = [
         ("answers and parts", answers_and_parts),
         ("many at once", many_at_once),
         ("stopping", stopping),
+        ("resting", resting),
         ("hanging and crashing", hanging_and_crashing),
         ("gives up after three new starts", gives_up),
         ("programs that are no plugins", no_plugins),
@@ -48,7 +49,7 @@ fn answer(question: String, reply: &Reply) -> Result<u32, &'static str> {
         "process" => return Ok(std::process::id()),
         "parts" => (0..3).for_each(|number| assert!(reply.part(&number))),
         "until stopped" => {
-            while reply.part(&0) {
+            while reply.part(&0) && reply.may_go_on() {
                 thread::sleep(Duration::from_millis(5));
             }
         }
@@ -103,6 +104,39 @@ fn stopping() {
     assert_eq!(stopped, Err(PluginError::Stopped));
     assert!(started.elapsed() < Duration::from_secs(2));
     assert_eq!(ask(&plugin, "process"), before);
+}
+
+fn resting() {
+    let plugin = plugin("good");
+    let (parts, started) = (AtomicU32::new(0), Instant::now());
+    let rest = SHORT * 2;
+    let seen_resting = AtomicU32::new(0);
+    let wish = || match started.elapsed() {
+        now if now < SHORT / 2 => Wish::GoOn,
+        now if now < rest => {
+            // It takes a moment until it hears of it.
+            if now < SHORT {
+                seen_resting.store(parts.load(Ordering::Relaxed), Ordering::Relaxed);
+            }
+            Wish::Rest
+        }
+        _ if parts.load(Ordering::Relaxed) > seen_resting.load(Ordering::Relaxed) + 2 => Wish::Stop,
+        now => {
+            assert!(now < LONG, "it must go on");
+            Wish::GoOn
+        }
+    };
+    let mut at_end_of_rest = 0;
+    let mut count = |_: u32| {
+        let count = parts.fetch_add(1, Ordering::Relaxed) + 1;
+        if started.elapsed() < rest {
+            at_end_of_rest = count;
+        }
+    };
+    // It is silent for longer than is allowed, but only because we want it to be.
+    let stopped: Result<u32, _> = plugin.call_resting(&"until stopped", SHORT / 2, &wish, &mut count);
+    assert_eq!(stopped, Err(PluginError::Stopped));
+    assert!(at_end_of_rest <= seen_resting.load(Ordering::Relaxed) + 1, "it must stand still");
 }
 
 fn hanging_and_crashing() {

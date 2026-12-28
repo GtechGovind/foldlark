@@ -22,7 +22,9 @@ fn a_folder_name_can_never_become_a_command() {
 #[test]
 fn a_missing_folder_or_a_file_opens_nothing() {
     let missing = env::temp_dir().join("no-such-folder-7f3a");
-    assert_eq!(open_terminal(&missing, false, Terminal::Automatic), Err(ShellError::NotFound));
+    for which in [Terminal::Automatic, Terminal::PowerShell, Terminal::CommandPrompt, Terminal::Linux] {
+        assert_eq!(open_terminal(&missing, false, which), Err(ShellError::NotFound));
+    }
     assert_eq!(open_terminal(&missing, true, Terminal::Automatic), Err(ShellError::NotFound));
     assert_eq!(open_terminal(&env::current_exe().unwrap(), false, Terminal::Automatic), Err(ShellError::NotFound));
 }
@@ -79,6 +81,15 @@ fn network_folders_get_a_letter_in_the_prompt() {
 
 #[test]
 fn a_folder_in_linux_opens_linux() {
-    assert_eq!(quoted(&for_linux("Ubuntu", "/home/a b")), r#""--distribution" "Ubuntu" "--cd" "/home/a b""#);
-    assert_eq!(quoted(&[r#"a" --exec "x"#, r"b\", r#"c\"d"#]), r#""a\" --exec \"x" "b\\" "c\\\"d""#);
+    assert_eq!(joined(&for_linux("Ubuntu", "/home/a b")), r#""--distribution" "Ubuntu" "--cd" "/home/a b""#);
+    assert_eq!(joined(&[r#"a" --exec "x"#, r"b\", r#"c\"d"#]), r#""a\" --exec \"x" "b\\" "c\\\"d""#);
+}
+
+#[test]
+fn windows_terminal_comes_first_when_it_is_installed() {
+    let sign = PathBuf::from(env::var_os("LOCALAPPDATA").unwrap()).join(r"Microsoft\WindowsApps\wt.exe");
+    assert_eq!(windows_terminal(), sign.symlink_metadata().is_ok().then_some(sign));
+    // Another choice of the user, or a PC without it, starts PowerShell of Windows by its full path.
+    let (program, _) = for_admin(Path::new(r"D:\a"), None, Terminal::PowerShell).unwrap();
+    assert!(program.is_absolute() && program.is_file(), "{program:?}");
 }

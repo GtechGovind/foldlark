@@ -18,9 +18,9 @@ use crate::{
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Chosen {
     pub endings: bool,
-    pub checksums: bool,
     pub thumbnails: bool,
     pub one_click: bool,
+    pub empty_goes_up: bool,
     pub typing: Typing,
     pub full_dates: bool,
     pub mark_new: bool,
@@ -32,9 +32,9 @@ impl Chosen {
     pub fn read(settings: &Settings) -> Self {
         Self {
             endings: settings.show_endings,
-            checksums: settings.show_checksums,
             thumbnails: settings.thumbnails,
             one_click: settings.one_click,
+            empty_goes_up: settings.empty_goes_up,
             typing: settings.typing,
             full_dates: settings.full_dates,
             mark_new: settings.mark_new,
@@ -88,6 +88,9 @@ impl FolderView {
                 this.measure_names(cx);
             });
         }
+        if is_usual && self.saver.is_none() && settings.columns != self.seen.columns {
+            self.columns.clone_from(&settings.columns);
+        }
         let chosen = Chosen::read(&settings);
         if chosen.thumbnails != self.chosen.thumbnails {
             self.pictures.clear(None, cx);
@@ -111,6 +114,7 @@ impl FolderView {
         let is_ruled_anew =
             (settings.remember_views, &settings.view_rules) != (self.seen.remember_views, &self.seen.view_rules);
         self.seen = settings;
+        self.added.rows_changed();
         self.go_on_with_git(cx);
         let is_other_look = (look.order, look.show) != (self.look.order, self.look.show);
         if look != self.look {
@@ -204,7 +208,6 @@ impl FolderView {
         let value = match action {
             ActionId::ShowHidden => &mut show.hidden,
             ActionId::ShowSystem => &mut show.system,
-            ActionId::ShowChecksums => &mut self.chosen.checksums,
             _ => &mut self.chosen.endings,
         };
         *value = !*value;
@@ -212,11 +215,10 @@ impl FolderView {
         match action {
             ActionId::ShowHidden => change_settings(move |settings| settings.show_hidden = value, cx),
             ActionId::ShowSystem => change_settings(move |settings| settings.show_protected = value, cx),
-            ActionId::ShowChecksums => change_settings(move |settings| settings.show_checksums = value, cx),
             _ => change_settings(move |settings| settings.show_endings = value, cx),
         }
-        // With the endings and checksums only the drawn names change, not the rows.
-        if !matches!(action, ActionId::ShowEndings | ActionId::ShowChecksums) {
+        // With the endings only the drawn names change, not the rows.
+        if action != ActionId::ShowEndings {
             self.look_again(cx);
             self.parents_again(cx);
         }

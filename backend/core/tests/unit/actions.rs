@@ -63,11 +63,12 @@ fn text_boxes_win() {
 
 #[test]
 fn shortcuts_exist_on_us_german_and_indian_keyboards() {
-    let named = ["left", "right", "up", "home", "pageup", "pagedown", "tab", "enter", "escape", "space", "delete"];
+    let named =
+        ["left", "right", "up", "down", "home", "pageup", "pagedown", "tab", "enter", "escape", "space", "delete"];
     for shortcut in ACTIONS.iter().filter_map(|action| action.shortcut) {
         let key = shortcut.key;
         let letter = key.len() == 1 && key.chars().all(|c| c.is_ascii_lowercase());
-        let plain_sign = !shortcut.shift && matches!(key, "1" | "2" | "3" | "4" | "5" | ",");
+        let plain_sign = !shortcut.shift && (key == "," || matches!(key.as_bytes(), [b'1'..=b'9']));
         let function_key = key.strip_prefix('f').is_some_and(|n| n.parse::<u8>().is_ok());
         assert!(letter || plain_sign || function_key || named.contains(&key), "{key}");
         // German and Indian keyboards type signs such as @ with AltGr, which arrives as Ctrl and Alt.

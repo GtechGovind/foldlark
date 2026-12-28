@@ -95,6 +95,17 @@ impl From<windows::core::Error> for FolderError {
     }
 }
 
+/// The reason of the call that failed on this thread just now. A folder that is being deleted answers "access
+/// denied" until the last program lets go of it, and only the reason behind that says that it is gone.
+pub(super) fn just_now(error: FolderError) -> FolderError {
+    windows_core::link!("ntdll.dll" "system" fn RtlGetLastNtStatus() -> win::NTSTATUS);
+    // SAFETY: a plain question about this thread.
+    match (error, unsafe { RtlGetLastNtStatus() }) {
+        (FolderError::AccessDenied, win::STATUS_DELETE_PENDING | win::STATUS_FILE_DELETED) => FolderError::NotFound,
+        _ => error,
+    }
+}
+
 impl From<io::Error> for FolderError {
     fn from(error: io::Error) -> Self {
         match error.raw_os_error() {

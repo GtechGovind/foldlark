@@ -26,6 +26,14 @@ const ADD_APP: &str = "INSERT INTO home_apps (id, name, used) VALUES (?1, ?2, ?3
         name = iif(excluded.name = '', name, excluded.name),
         used = max(coalesce(used, 0), coalesce(excluded.used, 0))";
 
+/// A pin, and the group the user put it in.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct SavedPin {
+    pub path: ItemPath,
+    pub kind: ItemKind,
+    pub group: Option<String>,
+}
+
 /// What Home remembers between two starts.
 #[derive(Debug, Default)]
 pub struct SavedHome {
@@ -35,7 +43,7 @@ pub struct SavedHome {
     pub windows_recent: Vec<Use>,
     /// Apps with their names.
     pub apps: Vec<(AppUse, String)>,
-    pub pins: Vec<(ItemPath, ItemKind)>,
+    pub pins: Vec<SavedPin>,
     pub never: NeverSuggest,
 }
 
@@ -59,8 +67,10 @@ impl Store {
             Ok((AppUse { id: row.get(0)?, last_used: used }, row.get(1)?))
         })?;
         home.apps = apps.collect::<Result<_, _>>()?;
-        let mut pins = connection.prepare("SELECT path, folder FROM home_pins ORDER BY rowid")?;
-        home.pins = pins.query_map([], |row| Ok((path(row, 0)?, kind(row, 1)?)))?.collect::<Result<_, _>>()?;
+        let mut pins = connection.prepare("SELECT path, folder, in_group FROM home_pins ORDER BY rowid")?;
+        let pins =
+            pins.query_map([], |row| Ok(SavedPin { path: path(row, 0)?, kind: kind(row, 1)?, group: row.get(2)? }))?;
+        home.pins = pins.collect::<Result<_, _>>()?;
         let mut never = connection.prepare("SELECT kind, what FROM home_never ORDER BY rowid")?;
         for rule in never.query_map([], read_rule)? {
             home.never.add(rule?);
@@ -100,12 +110,12 @@ impl Store {
     }
 
     /// Replaces all pins and all "never suggest" rules.
-    pub fn save_home_choices(&self, pins: &[(ItemPath, ItemKind)], never: &NeverSuggest) -> Result<(), StoreError> {
+    pub fn save_home_choices(&self, pins: &[SavedPin], never: &NeverSuggest) -> Result<(), StoreError> {
         self.write(|change| {
             change.execute_batch("DELETE FROM home_pins; DELETE FROM home_never;")?;
-            let mut add = change.prepare("INSERT INTO home_pins (path, folder) VALUES (?1, ?2)")?;
-            for (path, kind) in pins {
-                add.execute(params![bytes(path), *kind == ItemKind::Folder])?;
+            let mut add = change.prepare("INSERT INTO home_pins (path, folder, in_group) VALUES (?1, ?2, ?3)")?;
+            for pin in pins {
+                add.execute(params![bytes(&pin.path), pin.kind == ItemKind::Folder, pin.group])?;
             }
             let mut add = change.prepare("INSERT INTO home_never (kind, what) VALUES (?1, ?2)")?;
             for rule in never.rules() {

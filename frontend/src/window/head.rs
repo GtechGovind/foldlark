@@ -16,26 +16,28 @@ use crate::{
         icons::icon,
         text::{number, size, t, t_with},
         theme::{Colors, colors, sizes},
+        touch,
     },
 };
 
 const HEIGHT: f32 = 68.;
 /// Below this width most tools move into the menu with the three dots.
-const ROOM: f32 = 760.;
+const ROOM: f32 = 800.;
 
-type Tool = (&'static str, &'static str, ActionId);
+pub(super) type Tool = (&'static str, &'static str, ActionId);
 
-const EDIT: [Tool; 5] = [
+pub(super) const EDIT: [Tool; 5] = [
     ("cut", "action.cut", ActionId::Cut),
     ("copy", "action.copy", ActionId::Copy),
     ("paste", "action.paste", ActionId::Paste),
     ("edit", "action.rename", ActionId::Rename),
     ("trash", "action.delete", ActionId::Delete),
 ];
-const VIEW: [Tool; 4] = [
+const VIEW: [Tool; 5] = [
     ("list", "window.view_details", ActionId::ViewDetails),
     ("grid", "window.view_icons", ActionId::ViewIcons),
     ("split", "window.split", ActionId::SplitPanes),
+    ("split-down", "window.split_down", ActionId::SplitDown),
     ("terminal", "action.open_terminal", ActionId::OpenTerminal),
 ];
 
@@ -43,8 +45,9 @@ impl MainWindow {
     /// `None` on Home and in Settings, which have heads of their own.
     pub(super) fn head(&self, width: f32, cx: &mut Context<Self>) -> Option<AnyElement> {
         let panes = self.active_panes()?;
-        let (place, is_split) = (&panes.active().current().place, panes.is_split());
-        let shown = self.active_pane()?.shown_folder().map(|folder| folder.read(cx).view());
+        let place = &panes.active().current().place;
+        let (is_split, is_split_down) = (panes.has_two_columns(), panes.is_split_down());
+        let shown = self.active_pane()?.shown_folder().map(|folder| folder.read(cx).view(cx));
         let bar = div()
             .id("head")
             .role(Role::Toolbar)
@@ -68,8 +71,9 @@ impl MainWindow {
                 .child(gap(8.))
                 .child(self.labelled("trash", "window.tool.empty", ActionId::EmptyRecycleBin, false, cx))
         } else if width < ROOM {
-            bar.child(button(EDIT[1], cx))
-                .child(button(EDIT[4], cx))
+            // For fingers these are in the bar at the bottom.
+            let edit = if touch::is_on() { &[][..] } else { &[EDIT[1], EDIT[4]][..] };
+            bar.children(edit.iter().map(|tool| button(*tool, cx)))
                 .child(self.more_button(cx))
                 .child(gap(4.))
                 .child(self.new_button(cx))
@@ -79,9 +83,11 @@ impl MainWindow {
                 ActionId::ViewDetails => shown.view_as == ViewAs::Rows,
                 ActionId::ViewIcons => shown.view_as == ViewAs::Icons,
                 ActionId::SplitPanes => is_split,
+                ActionId::SplitDown => is_split_down,
                 _ => false,
             };
-            bar.children(EDIT.map(|tool| button(tool, cx)))
+            let edit = if touch::is_on() { &[][..] } else { &EDIT[..] };
+            bar.children(edit.iter().map(|tool| button(*tool, cx)))
                 .child(gap(10.))
                 .child(self.arrange_button(cx))
                 .children(VIEW.map(|tool| {
@@ -100,6 +106,7 @@ impl MainWindow {
     fn title(&self, place: &Place, cx: &mut Context<Self>) -> impl IntoElement + use<> {
         let colors = colors(cx);
         let name = words::place_name(place, &self.sidebar.drives);
+        let folder = if let Place::Folder(folder) = place { Some(folder) } else { None };
         let texts = folder_texts(self.active_pane().map(|pane| pane.facts(cx)).unwrap_or_default()).join(", ");
         let branch = self.active_pane().and_then(|pane| pane.shown_folder()?.read(cx).branch());
         div()
@@ -108,10 +115,11 @@ impl MainWindow {
             .flex()
             .items_center()
             .gap(px(8.))
+            .children(folder.map(|folder| self.folder_sign(folder, cx)))
             .child(
                 pressable("name", with_shortcut(t("window.address.type"), ActionId::EditAddress), cx)
                     .debug_selector(|| "name".into())
-                    .min_w_0()
+                    .min_w(px(touch::target(0.)))
                     .px(px(4.))
                     .rounded(px(8.))
                     .cursor_text()
@@ -187,7 +195,7 @@ impl MainWindow {
             let now = this.situation(true, cx);
             let row = |(icon, label, action): Tool| Row::action(action, icon, label, &now);
             let edit = [EDIT[0], EDIT[2], EDIT[3]].map(row).into();
-            let view = [VIEW[2], VIEW[3]].map(row).into();
+            let view = [VIEW[2], VIEW[3], VIEW[4]].map(row).into();
             let sort = Row::sub("sort", "window.tool.arrange", menus::arrange_menu(&this.shown(cx)));
             Menu::new(vec![edit, view, vec![sort]])
         })

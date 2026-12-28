@@ -79,6 +79,8 @@ fn every_control_changes_the_field_it_names_and_no_other() {
         ("settings.index.on", "index"),
         ("settings.text_index.on", "text_index"),
         ("settings.open_with", "one_click"),
+        // The others of these are chosen in the list itself.
+        ("settings.show_checksums", "columns"),
     ];
     let mut fields = Vec::new();
     for (label, mut names) in of {
@@ -89,11 +91,23 @@ fn every_control_changes_the_field_it_names_and_no_other() {
         assert_eq!(names.join(" "), expected, "{label}");
         fields.extend(names);
     }
-    // No other field is without a control. Drives, folders of text and add-ons come from what is there, rules for views
-    // are made in the menu of a folder, servers have a window of their own, the window is moved, and the first screen is
-    // shown once.
-    let others =
-        ["add_ons", "index_skips", "menus", "servers", "text_index_folders", "view_rules", "welcomed", "window"];
+    // No other field is without a control. Drives, folders of text and both kinds of add-ons come from what is there,
+    // rules for views are made in the menu of a folder, servers have a window of their own, the pages of `tools` keep
+    // the rules of folders, own commands and saved renames, the window is moved, and the first screen is shown once.
+    let others = [
+        "add_ons",
+        "extensions",
+        "folder_rules",
+        "index_skips",
+        "menus",
+        "own_commands",
+        "rename_presets",
+        "servers",
+        "text_index_folders",
+        "view_rules",
+        "welcomed",
+        "window",
+    ];
     fields.extend(others.map(String::from));
     let mut every: Vec<_> = serde_json::to_value(&start).unwrap().as_object().unwrap().keys().cloned().collect();
     every.sort();

@@ -1,6 +1,10 @@
 //! The settings of the file list, changed in the settings or in the list itself.
 
-use backend_core::{actions::ActionId, items::SortBy, settings::Typing};
+use backend_core::{
+    actions::ActionId,
+    items::SortBy,
+    settings::{ColumnId, Typing},
+};
 use backend_engine::files::FolderEvent;
 use gpui::{Modifiers, MouseButton, TestAppContext};
 
@@ -105,7 +109,7 @@ fn without_thumbnails_no_file_is_read(cx: &mut TestAppContext) {
 #[gpui::test]
 fn a_split_and_the_bin_have_no_column_names(cx: &mut TestAppContext) {
     let mut test = Test::with(named(&["a.txt"]), cx);
-    let has = |view: &FolderView| (view.has_header(), view.column_width(SortBy::Type).is_some());
+    let has = |view: &FolderView| (view.has_header(), view.column_width(&ColumnId::Type).is_some());
     assert_eq!(test.view.read_with(test.cx, |view, _| has(view)), (true, true));
     test.view.update(test.cx, |view, cx| view.set_split(true, cx));
     assert_eq!(test.view.read_with(test.cx, |view, _| has(view)), (false, false));

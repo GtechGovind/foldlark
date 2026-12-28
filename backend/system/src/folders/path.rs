@@ -1,6 +1,6 @@
 //! Opens any folder Windows can hold: long paths, trailing dots and reserved names.
 
-use super::FolderError;
+use super::{FolderError, error::just_now};
 use crate::drives;
 use std::{
     ffi::OsString,
@@ -82,7 +82,7 @@ pub(super) fn open_folder(folder: &Path, flags: FILE_FLAGS_AND_ATTRIBUTES) -> Re
         .access_mode(FILE_LIST_DIRECTORY.0)
         .custom_flags((FILE_FLAG_BACKUP_SEMANTICS | flags).0)
         .open(&path);
-    opened.map_err(|error| match FolderError::from(error) {
+    opened.map_err(|error| match just_now(error.into()) {
         FolderError::NotFound if is_on_missing_drive(&path) => FolderError::DriveGone,
         reason => reason,
     })

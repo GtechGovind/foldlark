@@ -45,4 +45,4 @@ pub use places::{admin_folder, places_of_windows};
 pub use seen::Listed;
 pub use streams::{Stream, names, streams};
 pub use watch::{Change, FolderWatch, Update};
-pub use windows_places::{Named, PlaceItem, list_place, named_place};
+pub use windows_places::{PlaceItem, list_place};

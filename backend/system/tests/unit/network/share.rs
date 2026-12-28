@@ -21,3 +21,9 @@ fn the_shares_of_this_pc_are_folders_without_the_hidden_ones() {
         Err(error) => assert!(matches!(error, FolderError::Network | FolderError::AccessDenied | FolderError::Other)),
     }
 }
+
+#[test]
+fn hidden_shares_of_this_pc_are_left_out() {
+    // Whether this PC answers depends on its settings. What it says must be clean.
+    assert!(shares_of("localhost").iter().all(|name| !name.ends_with('$')));
+}

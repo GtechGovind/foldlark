@@ -16,7 +16,7 @@ fn a_blocked_action_says_the_first_reason() {
         }
     }
     assert_eq!(reasons, ["not_split", "not_a_folder", "nothing_selected", "not_in_folder"]);
-    assert_eq!(ActionId::Rename.action().blocked_by(&now), Some(Needs::OneItem));
+    assert_eq!(ActionId::Rename.action().blocked_by(&now), None);
     assert_eq!(ActionId::NewTab.action().blocked_by(&Situation::default()), None);
 }
 
@@ -32,6 +32,12 @@ fn an_open_archive_allows_only_what_works_in_it() {
     for action in [ActionId::Delete, ActionId::Paste, ActionId::NewFolder] {
         assert_eq!((need(action, &selected), need(action, &read_only)), (None, Some(Needs::CanChange)), "{action:?}");
     }
+    // These open the files themselves, and a list would have to be written beside them.
+    for action in [ActionId::Checksums, ActionId::PutOnShelf, ActionId::CopyPathLinux, ActionId::SaveListAsText] {
+        assert_eq!(need(action, &selected), Some(Needs::OnDisk), "{action:?}");
+    }
+    assert_eq!((need(ActionId::Rename, &selected), need(ActionId::Rename, &read_only)), (None, Some(Needs::CanChange)));
+    assert_eq!(need(ActionId::JoinParts, &Situation { in_archive: false, ..selected }), Some(Needs::OneItem));
     // With nothing selected it is about the open archive.
     assert_eq!(need(ActionId::ExtractSmart, &open), None);
     assert_eq!(need(ActionId::ExtractSmart, &selected), Some(Needs::Archives));
@@ -44,6 +50,13 @@ fn an_open_archive_allows_only_what_works_in_it() {
 }
 
 #[test]
+fn a_private_window_keeps_no_workspace() {
+    let private = Situation { is_private: true, ..Situation::default() };
+    assert_eq!(ActionId::SaveWorkspace.action().blocked_by(&private), Some(Needs::Kept));
+    assert_eq!(ActionId::SaveWorkspace.action().blocked_by(&Situation::default()), None);
+}
+
+#[test]
 fn every_action_can_run_somewhere() {
     let folder = Situation {
         selected: 1,
@@ -52,6 +65,7 @@ fn every_action_can_run_somewhere() {
         in_recycle_bin: false,
         in_cloud: true,
         can_paste: true,
+        can_paste_special: true,
         can_go_back: true,
         can_go_forward: true,
         can_go_up: true,
@@ -59,9 +73,14 @@ fn every_action_can_run_somewhere() {
         other_in_folder: true,
         can_undo: true,
         can_redo: true,
+        can_reopen: true,
+        pins: 9,
+        can_bring_back: true,
+        in_workspace: true,
         in_archive: false,
         is_read_only: false,
         only_archives: true,
+        is_private: false,
     };
     let bin = Situation { in_folder: false, in_recycle_bin: true, ..folder };
     for action in ACTIONS {
@@ -72,5 +91,8 @@ fn every_action_can_run_somewhere() {
     let server = Situation { on_server: true, ..folder };
     let on_server = |id: ActionId| id.action().blocked_by(&server);
     assert_eq!(on_server(ActionId::OpenTerminal), Some(Needs::OnThisPc));
-    assert_eq!(on_server(ActionId::NewFolder), None);
+    for id in [ActionId::Checksums, ActionId::PrintList, ActionId::FolderRules, ActionId::PutOnShelf] {
+        assert_eq!(on_server(id), Some(Needs::OnThisPc), "{id:?}");
+    }
+    assert_eq!((on_server(ActionId::NewFolder), on_server(ActionId::Rename)), (None, None));
 }

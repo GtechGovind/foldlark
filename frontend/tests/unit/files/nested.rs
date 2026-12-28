@@ -6,7 +6,7 @@ use std::{
     time::{Duration, Instant, SystemTime},
 };
 
-use backend_core::{actions::ActionId, items::SortBy};
+use backend_core::{actions::ActionId, settings::ColumnId};
 use backend_engine::files::Below;
 use gpui::{TestAppContext, VisualTestContext};
 
@@ -99,7 +99,7 @@ fn everything_below_is_one_list_until_it_is_turned_off(cx: &mut TestAppContext) 
     let mut test = open(&folder, cx);
     test.act(ActionId::ViewFlat);
     test.until("all is here", |view| view.rows.visible.len() == 7 && view.state == State::Ready);
-    assert!(test.view.read_with(test.cx, |view, _| view.view().is_flat));
+    assert!(test.view.read_with(test.cx, |view, cx| view.view(cx).is_flat));
     let folders = |view: &FolderView| view.rows.visible.iter().filter_map(|&item| view.folder_below(item)).count();
     assert_eq!(test.view.read_with(test.cx, |view, _| folders(view)), 4);
     // Nothing opens in place now, and refreshing keeps the view.
@@ -151,7 +151,10 @@ fn signs_and_full_dates_are_there_when_they_are_wanted(cx: &mut TestAppContext) 
     let mut test = Test::with(new, cx);
     let look = |view: &FolderView| {
         let item = &view.rows.items[1];
-        (view.dates().text(item, now), [SortBy::Date, SortBy::Size, SortBy::Type].map(|by| view.sign_width(by) > 0.))
+        (
+            view.dates().text(item, now),
+            [ColumnId::Date, ColumnId::Size, ColumnId::Type].map(|id| view.sign_width(&id) > 0.),
+        )
     };
     let (short, signs) = test.view.read_with(test.cx, |view, _| look(view));
     assert_eq!((short.len(), signs), (5, [false; 3]));
@@ -195,4 +198,28 @@ fn a_frame_of_everything_below_with_all_signs_is_quick(cx: &mut TestAppContext) 
         println!("slowest frame: {slowest:?}");
         assert!(cfg!(debug_assertions) || slowest < Duration::from_millis(16));
     }
+}
+
+#[gpui::test]
+fn work_on_many_items_knows_which_folder_each_is_in(cx: &mut TestAppContext) {
+    let folder = made();
+    let mut test = open(&folder, cx);
+    press(&mut test, "home right");
+    test.until("the folder is open", |view| view.rows.visible.len() == 6);
+    // Two files are called "same.txt", and the bar finds both.
+    let same = [folder.0.join("dir").join("same.txt"), folder.0.join("same.txt")];
+    test.view.update_in(test.cx, |view, window, cx| {
+        // Picking adds to what is selected already.
+        view.selection.clear();
+        view.open_pick(window, cx);
+        let input = view.pick.as_ref().unwrap().input.clone();
+        input.update(cx, |input, cx| input.set_value("same", window, cx));
+        view.pick_again(cx);
+        view.pick(window, cx);
+    });
+    let (selected, renamed, listed) =
+        test.view.read_with(test.cx, |view, _| (view.selected(), view.to_rename(), view.listed()));
+    assert_eq!(selected, same);
+    assert_eq!(renamed.into_iter().map(|item| item.path).collect::<Vec<_>>(), same);
+    assert_eq!(listed.into_iter().map(|(path, _)| path).collect::<Vec<_>>(), same);
 }

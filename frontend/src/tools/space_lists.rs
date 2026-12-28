@@ -21,6 +21,7 @@ use crate::{
         icons::icon,
         text::{number, size, t, t_with},
         theme::colors,
+        touch,
     },
 };
 
@@ -240,7 +241,7 @@ impl SpaceView {
             .on_click(cx.listener(move |view, _, window, cx| view.send(Command::Reveal(path.clone()), window, cx)));
         div()
             .w_full()
-            .h(px(ROW))
+            .h(px(touch::target(ROW)))
             .pr(px(10.))
             .flex()
             .items_center()

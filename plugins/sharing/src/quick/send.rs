@@ -10,6 +10,7 @@ use std::{
     time::{Duration, Instant},
 };
 
+use backend_core::logs::ledger::{self, Purpose};
 use plugin_api::sharing::Step;
 
 use super::{
@@ -25,7 +26,7 @@ use crate::{
     crypto::random,
     desk::BETWEEN,
     files::{Code, Outgoing, total},
-    network::hang_up,
+    network::{door::Counted, hang_up},
 };
 
 const CONNECT_LIMIT: Duration = Duration::from_secs(10);
@@ -47,8 +48,10 @@ pub fn send(
     stopped: &(dyn Fn() -> bool + Sync),
     tell: &dyn Fn(Step),
 ) -> Result<(), Code> {
+    let line = ledger::connect(&to.ip().to_string(), Purpose::Sharing);
     let stream = TcpStream::connect_timeout(&to, CONNECT_LIMIT).map_err(|_| "not_reachable")?;
     let _ = stream.set_nodelay(true);
+    let _counted = Counted::new(&stream, line.into());
     let copy = stream.try_clone().map_err(|_| "connection_lost")?;
     let finished = AtomicBool::new(false);
     thread::scope(|threads| {

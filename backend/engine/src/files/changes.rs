@@ -38,7 +38,9 @@ impl Folder<'_> {
         let mut asked = HashSet::new();
         for (folder, change) in &changes {
             match change {
-                Change::Added(item) | Change::Changed(item) => _ = asked.insert((*folder, item.name.as_str())),
+                Change::Added(item) | Change::Changed(item) | Change::Replaced(item) => {
+                    _ = asked.insert((*folder, item.name.as_str()));
+                }
                 Change::Renamed { from, to } => {
                     asked.extend([(*folder, from.as_str()), (*folder, to.name.as_str())]);
                 }
@@ -77,6 +79,12 @@ impl Folder<'_> {
                 Change::Added(item) | Change::Changed(item) => {
                     let position = found.get(&(folder, item.name.clone())).copied();
                     (item, position)
+                }
+                Change::Replaced(item) => {
+                    // Whatever is inside it now belongs to another folder.
+                    gone_folders.extend(path(folder, &item.name));
+                    gone.extend(found.remove(&(folder, item.name.clone())));
+                    (item, None)
                 }
                 // The row stays the same row, so it stays selected.
                 Change::Renamed { from, to } => {

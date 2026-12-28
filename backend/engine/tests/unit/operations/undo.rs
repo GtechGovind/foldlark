@@ -32,6 +32,7 @@ fn every_kind_of_work_goes_back_and_forth_also_after_a_restart() {
         move_to(&two, place.path("b")),
         Task::Rename { item: one, name: "ONE.txt".into() },
         Task::New { inside: place.path("a"), name: "New".into(), kind: ItemKind::Folder },
+        Task::Nest { folder: place.path("a/New"), names: vec!["x".into(), "y".into(), "z".into()] },
         delete(place.path("b/tree")),
     ];
     for task in work.clone() {
@@ -57,6 +58,25 @@ fn every_kind_of_work_goes_back_and_forth_also_after_a_restart() {
         place.restart();
     }
     assert_eq!(place.history().entries.len(), work.len());
+}
+
+#[test]
+fn folders_inside_each_other_go_back_and_come_again() {
+    let mut place = Place::new();
+    place.folder("a/New");
+    let names = ["x", "y", "z"].map(String::from).to_vec();
+    let made = ["x/", "x/y/", "x/y/z/"];
+    assert_eq!(place.run(Task::Nest { folder: place.path("a/New"), names }).summary.failed, 0);
+    assert_eq!(place.tree("a"), made);
+    for _ in 0..2 {
+        place.restart();
+        let ran = place.run(UNDO);
+        assert_eq!((ran.summary.failed, ran.summary.problem), (0, None));
+        assert_eq!(place.tree("a"), ["New/"]);
+        let ran = place.run(REDO);
+        assert_eq!((ran.summary.failed, ran.summary.problem), (0, None));
+        assert_eq!(place.tree("a"), made);
+    }
 }
 
 #[test]
@@ -262,4 +282,25 @@ fn undo_says_which_entry_it_worked_on() {
     let id = place.history().entries[0].id;
     assert_eq!(place.run(UNDO).summary.reversed, Some(id));
     assert_eq!(place.run(REDO).summary.reversed, Some(id));
+}
+
+#[test]
+fn redo_takes_what_was_undone_last() {
+    let place = Place::new();
+    let (first, second) = (place.file("first.txt", "1"), place.file("second.txt", "2"));
+    let rename = |item: &Path, name: &str| Task::Rename { item: item.into(), name: name.into() };
+    place.run(rename(&first, "first new.txt"));
+    place.run(rename(&second, "second new.txt"));
+    let there = |name: &str| place.path(name).exists();
+    place.run(Task::Undo(None));
+    place.run(Task::Undo(None));
+    assert!(first.exists() && second.exists());
+    place.run(Task::Redo(None));
+    assert!(there("first new.txt") && second.exists());
+    // Between the two, the same work can go back once more.
+    place.run(Task::Undo(None));
+    assert!(first.exists());
+    place.run(Task::Redo(None));
+    place.run(Task::Redo(None));
+    assert!(there("first new.txt") && there("second new.txt"));
 }

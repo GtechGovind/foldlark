@@ -1,6 +1,6 @@
 //! How the panel beside the files looks.
 
-use std::time::{Duration, SystemTime, UNIX_EPOCH};
+use std::time::{SystemTime, UNIX_EPOCH};
 
 use backend_core::{
     actions::ActionId,
@@ -8,8 +8,8 @@ use backend_core::{
 };
 use backend_engine::drives::Permissions;
 use gpui::{
-    Animation, AnimationExt, AnyElement, Context, Div, FontWeight, IntoElement, ObjectFit, ParentElement, Role,
-    SharedString, Stateful, Styled, StyledImage, Window, div, img, prelude::*, px, relative,
+    AnimationExt, AnyElement, Context, Div, FontWeight, IntoElement, ObjectFit, ParentElement, Role, SharedString,
+    Stateful, Styled, StyledImage, Window, div, img, prelude::*, px, relative,
 };
 
 use super::{
@@ -36,7 +36,6 @@ const PADDING: f32 = 16.;
 /// How high a picture is, and how high a page.
 const PICTURE: f32 = 164.;
 const PAPER: f32 = 280.;
-const FADE: Duration = Duration::from_millis(160);
 
 impl MainWindow {
     pub(super) fn details_panel(&self, window: &Window, cx: &mut Context<Self>) -> Option<AnyElement> {
@@ -178,7 +177,7 @@ impl MainWindow {
             ),
         };
         let of = self.details.of.as_ref().map(|(path, _)| path.to_string_lossy().into_owned()).unwrap_or_default();
-        let fade = Animation::new(motion::time(FADE, cx)).with_easing(motion::slower_at_the_end);
+        let fade = motion::once(motion::LONGEST, cx);
         inside.with_animation(SharedString::from(of), fade, |frame, done| frame.opacity(done)).into_any_element()
     }
 

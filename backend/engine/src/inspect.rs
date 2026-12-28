@@ -8,14 +8,15 @@ use std::{
 use backend_core::{
     items::ItemPath,
     logs::{Job, events},
+    operations::checksums::HashKind,
 };
 use backend_system::{
     folders::{names, streams},
-    media::open_shared,
-    operations::checksum,
+    media::{all_properties, open_shared, read_properties},
+    operations::hash_file,
 };
 
-pub use backend_system::folders::Stream;
+pub use backend_system::{folders::Stream, media::Property};
 
 use crate::Running;
 
@@ -71,11 +72,33 @@ impl Inspect {
     ) -> io::Result<Running<(usize, Result<String, &'static str>)>> {
         Running::start("checksums", move |events, cancel| {
             for (number, file) in files {
-                let sum = checksum(&file, &|| cancel.is_stopped());
+                let sum = hash_file(&file, &[HashKind::Sha256], &mut |_| !cancel.is_stopped());
+                let sum = sum.map(|mut sums| sums.remove(0));
                 if cancel.is_stopped() || !events.send((number, sum.map_err(|error| error.code()))) {
                     return;
                 }
             }
+        })
+    }
+
+    /// Every detail that Windows can show in a column. Sends one list, or a reason.
+    pub fn properties(&self) -> io::Result<Running<Result<Vec<Property>, &'static str>>> {
+        Running::start("properties of windows", |events, _| {
+            events.send(all_properties().map_err(|error| error.code()));
+        })
+    }
+
+    /// Reads the details called `names` and sends the texts of each file with its number. Dropping the job stops it.
+    pub fn details(
+        &self,
+        files: Vec<(usize, ItemPath)>,
+        names: Vec<String>,
+    ) -> io::Result<Running<(usize, Vec<String>)>> {
+        Running::start("columns", move |events, cancel| {
+            let names: Vec<&str> = names.iter().map(String::as_str).collect();
+            // When Windows cannot be asked at all, the columns stay empty.
+            let _ =
+                read_properties(&files, &names, |number, texts| !cancel.is_stopped() && events.send((number, texts)));
         })
     }
 }

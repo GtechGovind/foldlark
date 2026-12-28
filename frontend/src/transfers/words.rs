@@ -108,7 +108,20 @@ pub fn task_title(task: &Task) -> String {
             fill(key, &[&what, &items.first().map(|(_, to)| folder(to)).unwrap_or_default()])
         }
         Task::Rename { item, .. } => t_with("transfers.task.rename", name(item)),
-        Task::New { name, .. } | Task::NewFrom { name, .. } => t_with("transfers.task.new", name),
+        Task::RenameMany(items) => match items.as_slice() {
+            [(item, _)] => t_with("transfers.task.rename", name(item)),
+            many => t_with("transfers.task.rename", t_with("transfers.items", many.len())),
+        },
+        Task::New { name, .. } | Task::NewFrom { name, .. } | Task::Save { name, .. } => {
+            t_with("transfers.task.new", name)
+        }
+        Task::Pictures { items, .. } => t_with("transfers.task.pictures", some(items)),
+        Task::Split { item, .. } => t_with("transfers.task.split", name(item)),
+        Task::Sort(files) => t_with("transfers.task.sort", number(files.len())),
+        Task::Join(first) => t_with("transfers.task.join", name(first)),
+        Task::Link { items, .. } => t_with("transfers.task.link", some(items)),
+        Task::Gather { items, .. } => t_with("transfers.task.gather", some(items)),
+        Task::Nest { names, .. } => t_with("transfers.task.new", names.join("\\")),
         Task::Delete { items, forever: true, .. } => t_with("transfers.task.delete", some(items)),
         Task::Delete { items, forever: false, .. } => t_with("transfers.task.recycle", some(items)),
         Task::Edit { items, .. } => t_with("transfers.task.edit", some(items)),
@@ -119,12 +132,19 @@ pub fn task_title(task: &Task) -> String {
         Task::Open(items) => t_with("transfers.task.open", some(items)),
         Task::Undo(_) => t("transfers.task.undo").into(),
         Task::Redo(_) => t("transfers.task.redo").into(),
+        Task::ForgetHistory => t("transfers.task.forget").into(),
         Task::Extract { archives, to, .. } => fill("transfers.task.extract", &[&some(archives), &name(to)]),
         Task::Pack { to, .. } => t_with("transfers.task.new", name(to)),
+        Task::Burn(items) => t_with("transfers.task.burn", some(items)),
         Task::Test(archives) => t_with("transfers.task.test", some(archives)),
         Task::Fetch { items, .. } => t_with("transfers.task.fetch", some(items)),
         Task::Admin(task) => admin::title(task),
     }
+}
+
+/// What waiting for a busy file is called.
+pub fn when_free(task: &Task) -> &'static str {
+    if matches!(task, Task::Delete { .. }) { "transfers.when_free.delete" } else { "transfers.when_free" }
 }
 
 /// The icon of work that runs.
@@ -132,12 +152,20 @@ pub fn task_icon(task: &Task) -> &'static str {
     match task {
         Task::Copy { .. } | Task::Again { moving: false, .. } => "copy",
         Task::Move { .. } | Task::Again { moving: true, .. } => "move",
-        Task::Rename { .. } | Task::Edit { .. } => "edit",
-        Task::New { .. } | Task::NewFrom { .. } => "plus",
+        Task::Rename { .. } | Task::RenameMany(_) | Task::Edit { .. } => "edit",
+        Task::New { .. } | Task::NewFrom { .. } | Task::Nest { .. } | Task::Save { .. } => "plus",
+        Task::Pictures { .. } => "image",
+        Task::Split { .. } => "split",
+        Task::Join(_) => "file",
+        Task::Sort(_) => "filter",
+        Task::Link { .. } => "link",
+        Task::Gather { .. } => "folder-plus",
+        Task::ForgetHistory => "clock",
         Task::Delete { .. } | Task::EmptyRecycleBin(_) => "trash",
         Task::Restore(_) | Task::Undo(_) => "undo",
         Task::Redo(_) => "refresh",
         Task::Extract { .. } | Task::Pack { .. } | Task::Fetch { .. } => "zip",
+        Task::Burn(_) => "disc",
         Task::Test(_) => "search",
         Task::Admin(_) => "shield",
         Task::Open(_) => "download",
@@ -195,8 +223,11 @@ pub(super) fn detail(work: &Work) -> String {
         if work.conflict.is_some() {
             return t("transfers.asks").into();
         }
-        if work.waiting {
+        if work.waiting && !work.paused {
             return t("transfers.waiting").into();
+        }
+        if now.items_total == 0 && now.bytes_total == 0 && work.paused {
+            return t("transfers.paused").into();
         }
         if now.items_total == 0 && now.bytes_total == 0 {
             return t("transfers.preparing").into();
@@ -207,6 +238,7 @@ pub(super) fn detail(work: &Work) -> String {
             fill("transfers.progress_items", &[&now.items_done, &now.items_total])
         };
         return match now.left {
+            _ if work.paused => fill("transfers.joined", &[&t("transfers.paused"), &done]),
             Some(time) => fill("transfers.joined", &[&done, &left(time)]),
             None => done,
         };
@@ -248,6 +280,8 @@ pub fn entry_title(entry: &HistoryEntry) -> String {
         OperationKind::Move => fill("transfers.done.move", &[&what, &from]),
         OperationKind::Rename => t_with("transfers.done.rename", what),
         OperationKind::New => t_with("transfers.done.new", what),
+        OperationKind::Link => t_with("transfers.done.link", what),
+        OperationKind::Gather => t_with("transfers.done.gather", what),
         OperationKind::Delete => t_with("transfers.done.delete", what),
         OperationKind::Edit => t_with("transfers.done.edit", what),
         OperationKind::Restore => t_with("transfers.done.restore", what),
@@ -264,6 +298,8 @@ pub fn entry_icon(kind: OperationKind) -> &'static str {
         OperationKind::Move => "move",
         OperationKind::Rename | OperationKind::Edit => "edit",
         OperationKind::New => "plus",
+        OperationKind::Link => "link",
+        OperationKind::Gather => "folder-plus",
         OperationKind::Delete => "trash",
         OperationKind::Restore => "undo",
         OperationKind::Extract | OperationKind::Pack | OperationKind::ChangeArchive => "zip",

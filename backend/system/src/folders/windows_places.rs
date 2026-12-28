@@ -16,7 +16,7 @@ use windows::{
     core::HSTRING,
 };
 
-use super::{FolderError, path::expand};
+use super::FolderError;
 use crate::operations::on_com_thread;
 
 /// Shown one after another. A place with more would only be a program that never ends.
@@ -31,15 +31,6 @@ pub struct PlaceItem {
     pub path: Option<PathBuf>,
     /// The name Windows knows it by, for File Explorer.
     pub address: String,
-}
-
-/// What a typed text means that is no path.
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub enum Named {
-    /// A folder that has a name of its own, such as `shell:Downloads` or `%TEMP%`.
-    Folder(PathBuf),
-    /// A place that only File Explorer can show.
-    Special,
 }
 
 /// Lists what is in the place that Windows calls `address`, such as `shell:Libraries`. Sends each item when it is
@@ -67,19 +58,6 @@ pub fn list_place(address: &str, on_item: &mut (dyn FnMut(PlaceItem) -> bool + S
         Ok(())
     };
     on_com_thread(list)?.map_err(FolderError::from)
-}
-
-/// Finds out what `text` means to Windows. `None` when it means nothing.
-pub fn named_place(text: &str) -> Option<Named> {
-    let whole = expand(text);
-    let find = || -> Option<Named> {
-        // SAFETY: this thread has COM. All values outlive their calls.
-        unsafe {
-            let place: IShellItem = SHCreateItemFromParsingName(&HSTRING::from(&whole), None::<&IBindCtx>).ok()?;
-            Some(name(&place, SIGDN_FILESYSPATH).map_or(Named::Special, |path| Named::Folder(path.into())))
-        }
-    };
-    on_com_thread(find).ok()?
 }
 
 /// `None` for something without a name.

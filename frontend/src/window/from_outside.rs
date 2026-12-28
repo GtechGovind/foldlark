@@ -51,7 +51,7 @@ pub fn open_from_outside(folder: ItemPath, item: Option<ItemPath>, place: Option
             return start.done(None);
         }
     }
-    open_with(Tabs::new(place), Some(start), None, item, cx);
+    open_with(Tabs::new(place), Some(start), None, item, cx).detach();
 }
 
 /// Selects this item of the folder that was just opened. Its name came later than the folder.

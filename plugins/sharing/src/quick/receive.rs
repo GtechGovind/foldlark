@@ -26,7 +26,7 @@ use super::{
 use crate::{
     desk::{Desk, Incoming, Offered, Tell},
     files::{Code, Unfinished},
-    network::hang_up,
+    network::{door, hang_up},
 };
 
 const LOOK: Duration = Duration::from_millis(50);
@@ -81,6 +81,7 @@ pub fn listen(
             drop(inside);
             let guests = &guests;
             let visit = move || {
+                let _counted = door::Counted::new(&stream, door::came(from));
                 let shown = || {
                     if let Some(guest) = guests().get_mut(&number) {
                         guest.until = None;

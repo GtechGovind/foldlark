@@ -65,7 +65,7 @@ fn open(folder: &Path, as_admin: bool, which: Terminal) -> Result<(), ShellError
         linux_path(folder).filter(|_| [Terminal::Automatic, Terminal::Linux].contains(&which))
     {
         if as_admin {
-            on_com_thread(|| run_as_admin(&wsl(), &quoted(&for_linux(&system, &inside)), SW_SHOWNORMAL))??;
+            on_com_thread(|| run_as_admin(&wsl(), &joined(&for_linux(&system, &inside)), SW_SHOWNORMAL))??;
             return Ok(());
         }
         return open_linux(&for_linux(&system, &inside), terminal);
@@ -86,7 +86,7 @@ fn open(folder: &Path, as_admin: bool, which: Terminal) -> Result<(), ShellError
         return Ok(());
     }
     let mut command = match which {
-        Terminal::Automatic | Terminal::PowerShell => Command::new(in_windows(POWERSHELL)?),
+        Terminal::Automatic | Terminal::PowerShell => Command::new(powershell()?),
         Terminal::CommandPrompt => command_prompt(&folder)?,
         Terminal::Linux => Command::new(in_windows(WSL)?),
     };
@@ -126,7 +126,7 @@ fn open_linux(arguments: &[&str], terminal: Option<PathBuf>) -> Result<(), Shell
 }
 
 /// One text that programs take apart again as Windows' own rule says.
-fn quoted(arguments: &[&str]) -> OsString {
+fn joined(arguments: &[&str]) -> OsString {
     let mut all = String::new();
     for argument in arguments {
         all.push_str(if all.is_empty() { "\"" } else { " \"" });
@@ -160,14 +160,7 @@ fn for_admin(folder: &Path, terminal: Option<PathBuf>, which: Terminal) -> Resul
             Ok((terminal, format!("-d \"{name}{end}\"").into()))
         }
         _ => {
-            // PowerShell ends a quoted text at any of these signs. Two of them mean the sign itself.
-            let mut quoted = String::with_capacity(name.len());
-            for sign in name.chars() {
-                if matches!(sign, '\'' | '‘' | '’' | '‚' | '‛') {
-                    quoted.push(sign);
-                }
-                quoted.push(sign);
-            }
+            let quoted = quoted(name);
             let end = if name.ends_with('\\') { "." } else { "" };
             // The other two start from PowerShell, which can be told a folder without running its name.
             let command = match which {
@@ -182,9 +175,21 @@ fn for_admin(folder: &Path, terminal: Option<PathBuf>, which: Terminal) -> Resul
                     "-Command \"Set-Location -LiteralPath '{quoted}{end}'; & (Join-Path $env:SystemRoot '{WSL}')\""
                 ),
             };
-            Ok((in_windows(POWERSHELL)?, command.into()))
+            Ok((powershell()?, command.into()))
         }
     }
+}
+
+/// Text for between two `'` in PowerShell. It ends such a text at any of these signs. Two of them mean the sign itself.
+pub fn quoted(name: &str) -> String {
+    let mut quoted = String::with_capacity(name.len());
+    for sign in name.chars() {
+        if matches!(sign, '\'' | '‘' | '’' | '‚' | '‛') {
+            quoted.push(sign);
+        }
+        quoted.push(sign);
+    }
+    quoted
 }
 
 /// Where Windows Terminal is, if it is installed.
@@ -192,6 +197,11 @@ fn windows_terminal() -> Option<PathBuf> {
     let path = PathBuf::from(env::var_os("LOCALAPPDATA")?).join(r"Microsoft\WindowsApps\wt.exe");
     // It is only a sign to the real program, so it must not be followed.
     path.symlink_metadata().is_ok().then_some(path)
+}
+
+/// The full path, so that no other powershell.exe can take its place.
+pub(super) fn powershell() -> Result<PathBuf, ShellError> {
+    in_windows(POWERSHELL)
 }
 
 /// The full path of a program of Windows, so that no other one with its name can take its place.

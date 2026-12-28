@@ -97,6 +97,17 @@ fn the_keyboard_is_enough(cx: &mut TestAppContext) {
 }
 
 #[gpui::test]
+fn an_app_in_a_folder_does_not_offer_to_change_windows(cx: &mut TestAppContext) {
+    let (_, cx) = start("portable", cx);
+    let labels = ["switch-Open folders with this app", "switch-Start with Windows"];
+    assert!(labels.iter().all(|label| cx.debug_bounds(label).is_some()));
+    cx.update(|_, cx| app::portable::install(false, cx));
+    draw(cx);
+    assert!(labels.iter().all(|label| cx.debug_bounds(label).is_none()));
+    assert!(cx.debug_bounds("settings.theme-settings.dark").is_some());
+}
+
+#[gpui::test]
 fn it_waits_for_a_window_and_shows_once(cx: &mut TestAppContext) {
     let (_, cx) = start("once", cx);
     click("first-run-skip", cx);

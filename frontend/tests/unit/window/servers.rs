@@ -49,8 +49,12 @@ fn servers(cx: &mut VisualTestContext) -> Vec<Server> {
 #[gpui::test]
 fn a_server_is_added_with_the_keyboard_and_mistakes_can_be_corrected(cx: &mut TestAppContext) {
     let (_folder, view, cx) = start(cx, |_| Place::Home);
-    click("connect-to-server", cx);
-    assert!(has_dialog(cx) && says("Connect to a server", cx));
+    // The drives can still come in above the button and move it.
+    until(cx, |cx| {
+        click("connect-to-server", cx);
+        has_dialog(cx)
+    });
+    assert!(says("Connect to a server", cx));
     cx.simulate_input("Of/fice");
     cx.simulate_keystrokes("enter");
     assert!(says("Give it a name without", cx) && servers(cx).is_empty());
@@ -151,4 +155,18 @@ fn a_server_opens_here_or_in_a_tab_and_can_be_removed(cx: &mut TestAppContext) {
     run(&view, Command::RemoveServer("Office".into()), cx);
     click("servers-yes", cx);
     assert!(servers(cx).is_empty() && !has_dialog(cx));
+}
+
+#[gpui::test]
+fn enter_on_a_choice_of_the_form_makes_that_choice_only(cx: &mut TestAppContext) {
+    let (_folder, view, cx) = start(cx, |_| Place::Home);
+    run(&view, Command::EditServer(None), cx);
+    assert!(!says("Access key", cx));
+    // From the name back to the last kind.
+    cx.simulate_keystrokes("shift-tab enter");
+    cx.simulate_event(gpui::KeyUpEvent { keystroke: gpui::Keystroke::parse("enter").unwrap() });
+    cx.run_until_parked();
+    assert!(has_dialog(cx) && says("Access key", cx));
+    // Saving would have told that something is missing.
+    assert!(!says("Give it a name", cx) && servers(cx).is_empty());
 }

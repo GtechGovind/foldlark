@@ -3,6 +3,7 @@
 //! The engine sends finished rows, and the view keeps the last ones. What the user does is
 //! spread over `input`, and `draw` puts it on screen.
 
+mod choose;
 mod cloud;
 mod cut;
 mod draw;
@@ -14,6 +15,7 @@ mod input;
 mod lines;
 mod nested;
 mod parents;
+mod pick;
 mod rows;
 mod scroll;
 mod settings;
@@ -63,10 +65,13 @@ mod tests_work;
 mod views;
 pub mod words;
 
+pub use choose::choose_columns;
 pub use cut::set_cut;
+pub use draw::columns::ShownColumn;
 pub use draw::icons::{file_icon, kind_icon};
 pub use facts::{FolderFacts, ShownAs};
-pub use input::drag::packed_files_ready;
+pub use input::drag::{drag_files, dropped_on_disk, packed_files_ready};
+pub use input::inner_drag::InnerDrag;
 
 pub use git::Branch;
 use std::path::Path;
@@ -74,7 +79,7 @@ use std::path::Path;
 use backend_core::{
     items::{ItemKind, ItemPath, Jump, SavedSelection, Selection},
     navigation::{Place, Visit, is_remote},
-    settings::{Settings, ViewAs},
+    settings::{ColumnView, Settings, ViewAs},
 };
 use backend_engine::{
     archives::is_archive,
@@ -88,9 +93,9 @@ use gpui::{
 use crate::{
     app::{Backend, Command, Run},
     files::{
-        cloud::Clouds, draw::header::Columns, draw::pictures::Pictures, draw::states::State, draw::sums::Sums,
-        filter::FilterBar, git::Git, input::mouse::Pointer, input::rename::Renaming, parents::Parents,
-        settings::Chosen, sizes::TEXT_LINE, views::Origin,
+        cloud::Clouds, draw::added::AddedColumns, draw::pictures::Pictures, draw::properties::Details,
+        draw::states::State, draw::sums::Sums, filter::FilterBar, git::Git, input::mouse::Pointer,
+        input::rename::Renaming, parents::Parents, pick::PickBar, settings::Chosen, sizes::TEXT_LINE, views::Origin,
     },
     ui::theme::sizes,
 };
@@ -134,8 +139,8 @@ pub struct FolderView {
     jump: Jump,
     /// The scroll and selection to put back once the rows are here.
     restore: Option<(f32, SavedSelection)>,
-    /// An item to select when it appears, and whether to rename it.
-    awaited: Option<(String, bool)>,
+    /// Items to select when the last of them appears, and whether to rename it.
+    awaited: Option<(Vec<String>, bool)>,
 
     scroll: UniformListScrollHandle,
     /// How large the list was drawn. Icons and columns of names need it to know how many fit.
@@ -156,7 +161,8 @@ pub struct FolderView {
     is_split: bool,
     /// Saves the size of the icons and the columns when they have come to rest.
     saver: Option<Task<()>>,
-    columns: Columns,
+    /// The columns beside the names, in their order.
+    columns: Vec<ColumnView>,
     /// Finds how wide the columns have to be.
     fitter: Task<()>,
     clock_offset: i64,
@@ -165,7 +171,10 @@ pub struct FolderView {
     pictures: Pictures,
     clouds: Clouds,
     sums: Sums,
+    details: Details,
+    added: AddedColumns,
     filter: Option<FilterBar>,
+    pick: Option<PickBar>,
     renaming: Option<Renaming>,
     pointer: Pointer,
     /// Where the view of the open folder comes from.
@@ -214,17 +223,20 @@ impl FolderView {
             text: sizes.text,
             name_lines: 1,
             chosen: Chosen::read(&settings),
+            columns: settings.columns.clone(),
             seen: settings,
             is_split: false,
             saver: None,
-            columns: Columns::default(),
             fitter: Task::ready(()),
             clock_offset: engine.files.clock_offset(),
             sums: Sums::default(),
+            details: Details::default(),
+            added: AddedColumns::default(),
             git: Git::default(),
             pictures: Pictures::default(),
             clouds: Clouds::default(),
             filter: None,
+            pick: None,
             renaming: None,
             pointer: Pointer::default(),
             origin: Origin::default(),
@@ -249,6 +261,7 @@ impl FolderView {
         self.look.is_flat = false;
         self.parents.stays = self.view_as == ViewAs::Columns;
         self.filter = None;
+        self.pick = None;
         self.renaming = None;
         self.pointer = Pointer::default();
         self.load(window, cx);
@@ -268,8 +281,17 @@ impl FolderView {
 
     /// Selects this item by its name when it appears, and scrolls to it. With `rename`, starts renaming it.
     pub fn select_name(&mut self, name: String, rename: bool, cx: &mut Context<Self>) {
+        self.await_names(vec![name], rename, cx);
+    }
+
+    /// The same for several items. The first one shown is scrolled to.
+    pub fn select_names(&mut self, names: Vec<String>, cx: &mut Context<Self>) {
+        self.await_names(names, false, cx);
+    }
+
+    fn await_names(&mut self, names: Vec<String>, rename: bool, cx: &mut Context<Self>) {
         self.restore = None;
-        self.awaited = Some((name, rename));
+        self.awaited = Some((names, rename));
         let (this, window) = (cx.weak_entity(), self.window);
         cx.defer(move |cx| {
             // The window or the pane may be closing. Then there is nothing to select.
@@ -367,6 +389,7 @@ impl Focusable for FolderView {
 
 impl Render for FolderView {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        self.find_added();
         let list = self.list(window, cx).into_any_element();
         let list = self.with_parents(list, cx);
         div()
@@ -377,6 +400,7 @@ impl Render for FolderView {
             .text_size(px(self.text))
             .line_height(relative(TEXT_LINE))
             .children(self.filter.as_ref().map(|bar| self.filter_bar(bar, cx)))
+            .children(self.pick.as_ref().map(|bar| self.pick_bar(bar, cx)))
             .children(self.has_header().then(|| self.header(cx)))
             .child(list)
             .children(self.slow_note(cx))

@@ -19,7 +19,7 @@ use super::{
 use crate::{
     app::{Backend, Command, FileWork},
     files,
-    ui::{controls::text_button, text::t},
+    ui::controls::text_button,
 };
 
 impl MainWindow {
@@ -105,12 +105,6 @@ impl MainWindow {
         self.tell_failures(chosen, not_opened, window, cx);
     }
 
-    /// Says that a place cannot be shown here, with a button that opens it in File Explorer.
-    pub(super) fn offer_explorer(&mut self, place: ItemPath, window: &mut Window, cx: &mut Context<Self>) {
-        let button = t("menus.show_in_explorer");
-        self.offer(t("window.only_explorer"), button, Command::ShowInExplorer(place), window, cx);
-    }
-
     /// A message at the bottom that stays, with a button that runs `command`.
     pub(super) fn offer(
         &mut self,
@@ -171,6 +165,39 @@ impl MainWindow {
             Some((items, false)) => self.work(FileWork::Copy { items, to }, window, cx),
             None => self.tell("window.clipboard_failed", window, cx),
         }
+    }
+
+    /// Copied files become links, and a picture or a text becomes a file.
+    pub(super) fn paste_special(&mut self, to: ItemPath, window: &mut Window, cx: &mut Context<Self>) {
+        let shell = &Backend::engine(cx).shell;
+        if let Some((items, _)) = shell.from_clipboard() {
+            return self.choose_link(items, to, window, cx);
+        }
+        let Ok(reading) = shell.content() else { return self.tell("window.busy", window, cx) };
+        cx.spawn_in(window, async move |this, cx| {
+            let content = reading.next().await.unwrap_or(Err("failed"));
+            // The window may be closed by now.
+            let _ = this.update_in(cx, |this, window, cx| match content {
+                Ok(content) => this.work(FileWork::Paste { inside: to, content }, window, cx),
+                Err(_) => this.tell("window.clipboard_failed", window, cx),
+            });
+        })
+        .detach();
+    }
+
+    /// Asks for the kind of link, then makes one to each item in the folder `to`.
+    pub(super) fn choose_link(
+        &mut self,
+        items: Vec<ItemPath>,
+        to: ItemPath,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        if self.open_archive(cx).is_some() || is_remote(&to) || items.iter().any(|item| is_remote(item)) {
+            return self.tell("window.no_link", window, cx);
+        }
+        self.remember_paste(&FileWork::Link { items: items.clone(), to: to.clone() }, cx);
+        self.transfers.update(cx, |transfers, cx| transfers.choose_link(items, to, window, cx));
     }
 
     pub(super) fn pin(&mut self, item: &ItemPath, window: &mut Window, cx: &mut Context<Self>) {

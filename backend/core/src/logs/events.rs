@@ -3,14 +3,17 @@
 //! A job adds its own ending: `folder.open` writes `folder.open.start`, then
 //! exactly one of `.done`, `.failed` or `.cancelled`.
 
+/// Comes after `app.start`, because lines from before the file is open have to wait.
 pub const APP_LOG_READY: &str = "app.log.ready";
 /// No window is open any more, but the app stays ready.
 pub const APP_BACKGROUND: &str = "app.background";
-pub const APP_READY: &str = "app.ready";
-pub const APP_STOP: &str = "app.stop";
 
 // Jobs.
+/// The whole life of the app: `.start`, `.ready` once everything runs, `.stop` when it ends, then `.done`.
+/// Without an ending it was killed or crashed.
 pub const APP: &str = "app";
+/// A window that opens, until its first frame. For the first one the time counts from the start of the app.
+pub const APP_WINDOW: &str = "app.window";
 pub const A11Y_CHECK: &str = "a11y.check";
 /// One job with admin rights.
 pub const ADMIN_RUN: &str = "admin.run";
@@ -18,6 +21,9 @@ pub const ACTION_RUN: &str = "action.run";
 pub const CLOUD_GUARD: &str = "cloud.guard";
 pub const CLOUD_KEEP: &str = "cloud.keep";
 pub const CLOUD_STATE: &str = "cloud.state";
+pub const BATCH_RUN: &str = "batch.run";
+pub const BASKET_CHANGE: &str = "basket.change";
+pub const CHECKSUM_RUN: &str = "checksum.run";
 pub const ARCHIVE_CHANGE: &str = "archive.change";
 pub const ARCHIVE_CREATE: &str = "archive.create";
 pub const ARCHIVE_EXTRACT: &str = "archive.extract";
@@ -35,6 +41,8 @@ pub const DRIVE_UNLOCK: &str = "drive.unlock";
 pub const DEFAULT_SWITCH: &str = "default.switch";
 pub const EXPLORER_REFRESH: &str = "explorer.refresh";
 pub const EXPLORER_START: &str = "explorer.start_with_windows";
+/// An add-on of somebody else was asked something.
+pub const EXTENSION_RUN: &str = "extension.run";
 pub const FILE_OPEN: &str = "file.open";
 pub const FILTER_APPLY: &str = "filter.apply";
 pub const FOLDER_OPEN: &str = "folder.open";
@@ -54,11 +62,18 @@ pub const INDEX_LOAD: &str = "index.load";
 pub const INDEX_RESCAN: &str = "index.rescan";
 pub const INDEX_SCAN: &str = "index.scan";
 pub const INDEX_SIZES: &str = "index.sizes";
+pub const LOCK_FIND: &str = "lock.find";
+/// Adding to the list of connections.
+pub const LEDGER_WRITE: &str = "ledger.write";
 pub const SHELL_ICONS: &str = "shell.icons";
 pub const MENU_OPEN: &str = "menu.open";
 pub const NAV_GO: &str = "nav.go";
+pub const OPERATION_FAST_COPY: &str = "operation.fast_copy";
+pub const OPERATION_CHECK: &str = "operation.check";
+pub const NAV_SUGGEST: &str = "nav.suggest";
 pub const OPERATION_RENAME: &str = "operation.rename";
 pub const OPERATION_RUN: &str = "operation.run";
+pub const OPERATION_VERIFY: &str = "operation.verify";
 pub const PALETTE_OPEN: &str = "palette.open";
 pub const PANE_SPLIT: &str = "pane.split";
 pub const PLUGIN_CALL: &str = "plugin.call";
@@ -66,16 +81,20 @@ pub const PREVIEW_OPEN: &str = "preview.open";
 pub const PROPERTIES_OPEN: &str = "properties.open";
 pub const PROPERTIES_SAVE: &str = "properties.save";
 pub const RECYCLE_RESTORE: &str = "recycle.restore";
+pub const RULES_RUN: &str = "rules.run";
 pub const SEARCH_CONTENT: &str = "search.content";
 /// A folder on a server was opened, or the app signed in there.
 pub const REMOTE_OPEN: &str = "remote.open";
 pub const SEARCH_RUN: &str = "search.run";
+pub const SESSION_RESTORE: &str = "session.restore";
+pub const SESSION_SAVE: &str = "session.save";
 pub const SECURITY_READ: &str = "security.read";
 pub const SECURITY_SCAN: &str = "security.scan";
 pub const SELECTION_CHANGE: &str = "selection.change";
 pub const SPACE_EMPTY: &str = "space.empty";
 pub const SPACE_LEFTOVERS: &str = "space.leftovers";
 pub const SPACE_MAP: &str = "space.map";
+pub const SELECTION_KEEP: &str = "selection.keep";
 pub const SHARE_PAGE: &str = "share.page";
 pub const SHARE_RECEIVE: &str = "share.receive";
 pub const SHARE_SEND: &str = "share.send";
@@ -86,7 +105,11 @@ pub const TERMINAL_OPEN: &str = "terminal.open";
 pub const TEXT_INDEX_BUILD: &str = "text_index.build";
 pub const THEME_CHANGE: &str = "theme.change";
 pub const THUMBS_LOAD: &str = "thumbs.load";
+pub const TREE_EXPAND: &str = "tree.expand";
+pub const TOUCH_MODE: &str = "touch.mode";
 pub const UNDO_RUN: &str = "undo.run";
+pub const WORKSPACE_OPEN: &str = "workspace.open";
+pub const WORKSPACE_SAVE: &str = "workspace.save";
 pub const UPDATE_CHECK: &str = "update.check";
 pub const UPDATE_FETCH: &str = "update.fetch";
 /// Done when the setup has started. It ends the app.

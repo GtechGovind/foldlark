@@ -20,6 +20,7 @@ use crate::{
         icons::{self, icon},
         text::t,
         theme::colors,
+        touch,
     },
 };
 
@@ -110,7 +111,7 @@ impl PlacesView {
         pressable(("place", at), label, cx)
             .debug_selector(|| format!("place-{at}"))
             .w_full()
-            .h(px(ROW))
+            .h(px(touch::target(ROW)))
             .px(px(8.))
             .gap(px(12.))
             .rounded(px(10.))

@@ -2,7 +2,10 @@
 
 use std::{cell::RefCell, time::SystemTime};
 
-use backend_core::items::{Item, SortBy};
+use backend_core::{
+    items::{Item, SortBy},
+    settings::ColumnId,
+};
 use gpui::{
     App, AppContext, Context, FontWeight, IndentAdjustment, LineFragment, LineWrapperHandle, Pixels, SharedString,
     TruncateFrom, font, px,
@@ -10,10 +13,11 @@ use gpui::{
 
 use crate::files::{
     FolderView,
+    draw::columns::column_label,
     facts::total,
     words::{size_of, type_of},
 };
-use crate::ui::{text::t, theme::FONT};
+use crate::ui::theme::FONT;
 
 const ELLIPSIS: &str = "…";
 /// A name in the icon view has no more lines than this.
@@ -125,46 +129,56 @@ impl FolderView {
 
     /// Makes the column as wide as its longest text. The edge beside the names gives them all the room there is,
     /// so it does this for every column.
-    pub(in crate::files) fn fit_column(&mut self, by: SortBy, cx: &mut Context<Self>) {
-        let columns = [SortBy::Type, SortBy::Date, SortBy::Size].into_iter();
-        let shown: Vec<_> = columns.filter(|&by| self.column_width(by).is_some()).collect();
-        self.fit(if shown.first() == Some(&by) { shown } else { vec![by] }, cx);
+    pub(in crate::files) fn fit_column(&mut self, id: &ColumnId, cx: &mut Context<Self>) {
+        let is_first = self.columns_shown().next().is_some_and(|(first, _)| first == id);
+        if is_first { self.fit_all_columns(cx) } else { self.fit(vec![id.clone()], cx) }
     }
 
     pub(in crate::files) fn fit_all_columns(&mut self, cx: &mut Context<Self>) {
-        self.fit(vec![SortBy::Type, SortBy::Date, SortBy::Size], cx);
+        self.fit(self.columns_shown().map(|(id, _)| id.clone()).collect(), cx);
     }
 
-    fn fit(&mut self, columns: Vec<SortBy>, cx: &mut Context<Self>) {
+    fn fit(&mut self, columns: Vec<ColumnId>, cx: &mut Context<Self>) {
         let (rows, dates, now) = (self.rows.clone(), self.dates(), SystemTime::now());
-        let signs = [SortBy::Type, SortBy::Date, SortBy::Size].map(|by| (by, self.sign_width(by)));
+        // What the engine or Windows found out so far. The other columns say something about every item.
+        let known: Vec<_> = columns.iter().map(|id| self.known_texts(id)).collect();
         let texts = cx.background_spawn(async move {
             let text = |by, at: usize, item: &Item| match by {
                 SortBy::Date => dates.text(item, now),
                 SortBy::Size => size_of(item, total(&rows, at)),
                 _ => type_of(item),
             };
-            let of = |by| (by, longest(rows.items.iter().enumerate().map(|(at, item)| text(by, at, item))));
-            columns.into_iter().map(of).collect::<Vec<_>>()
+            let of = |(id, known): (ColumnId, Vec<String>)| match id.sorts() {
+                Some(by) => (id, longest(rows.items.iter().enumerate().map(|(at, item)| text(by, at, item)))),
+                None => (id, longest(known.into_iter())),
+            };
+            columns.into_iter().zip(known).map(of).collect::<Vec<_>>()
         });
         self.fitter = cx.spawn(async move |this, cx| {
             let texts = texts.await;
             // The pane may be closing.
             let _ = this.update(cx, |this, cx| {
                 let measure = Measure::new(this.text, cx);
-                for (by, texts) in texts {
-                    let title = t(match by {
-                        SortBy::Date => "files.column.date",
-                        SortBy::Size => "files.column.size",
-                        _ => "files.column.type",
-                    });
-                    let sign = signs.iter().find(|(other, _)| *other == by).map_or(0., |(_, width)| *width);
+                for (id, texts) in texts {
+                    let sign = this.sign_width(&id);
                     let widths = texts.iter().map(|text| measure.width(text) + sign);
-                    let width = widths.fold(measure.width(title) + ARROW, f32::max);
-                    this.set_column(by, width.ceil() + 2., cx);
+                    let width = widths.fold(measure.width(&column_label(&id, cx)) + ARROW, f32::max);
+                    this.set_column(&id, width.ceil() + 2., cx);
                 }
             });
         });
+    }
+}
+
+impl FolderView {
+    fn known_texts(&self, id: &ColumnId) -> Vec<String> {
+        let all = || self.rows.visible.iter().copied();
+        match id {
+            ColumnId::Checksum => self.known_sums().take(LONGEST).collect(),
+            ColumnId::Git => all().filter_map(|at| self.git_words(at)).map(str::to_owned).collect(),
+            ColumnId::Property(name) => all().filter_map(|at| self.property(at, name)).map(String::from).collect(),
+            ColumnId::Type | ColumnId::Date | ColumnId::Size => Vec::new(),
+        }
     }
 }
 

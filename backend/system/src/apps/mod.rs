@@ -1,8 +1,10 @@
 //! Installed apps and Settings pages.
 
+mod clock;
 mod recent;
 mod settings_pages;
 
+pub use clock::clock_offset_at;
 pub use recent::{
     Look, MyFolder, RecentItem, downloads_folder, is_on_network, last_starts, look, my_folder, recent_items,
     start_of_today,

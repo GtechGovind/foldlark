@@ -1,8 +1,12 @@
 use std::collections::BTreeMap;
 
-use backend_core::settings::Settings;
+use backend_core::{
+    navigation::{SavedSession, SavedWindow},
+    settings::Settings,
+};
 
 use super::*;
+use crate::last_session::LastTime;
 use crate::operations::{Event, Task, test_place::Place};
 
 /// Every file below `folder` with what is in it.
@@ -54,6 +58,12 @@ fn a_private_copy_leaves_no_trace() {
     engine.settings.change(|settings| settings.show_hidden = false).unwrap();
     engine.search.start(&engine.settings);
     engine.search.close();
+
+    // Nor does it keep its windows, not even for itself.
+    engine.last_session.save(SavedSession { windows: vec![SavedWindow::default()], closed: Vec::new() });
+    engine.last_session.finish();
+    assert_eq!(engine.last_session.take(), LastTime::Nothing);
+    assert!(!folder.path.join("session.json").exists());
 
     // Undo works, also after more work.
     assert_eq!(engine.operations.history(10).unwrap().next_blocking().unwrap().unwrap().entries.len(), 1);

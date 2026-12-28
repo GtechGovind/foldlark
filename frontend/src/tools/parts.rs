@@ -15,7 +15,7 @@ use crate::ui::{
 
 /// The page with its name, and at the right of it `tools`.
 pub fn page(tool: Tool, tools: Vec<AnyElement>, cx: &App) -> Stateful<Div> {
-    let title = t(super::title(tool));
+    let title = t(super::pages::title(tool));
     let head = div()
         .min_h(px(68.))
         .flex_none()
@@ -36,7 +36,7 @@ pub fn page(tool: Tool, tools: Vec<AnyElement>, cx: &App) -> Stateful<Div> {
         )
         .children(tools);
     div()
-        .id(super::title(tool))
+        .id(super::pages::title(tool))
         .role(Role::Group)
         .aria_label(title)
         .size_full()

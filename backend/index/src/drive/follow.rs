@@ -1,5 +1,5 @@
 //! Keeps one drive right: load the saved names, scan, then follow every change.
-//! Only loading and the last save run at normal speed. Everything else is background work.
+//! Loading, catching up and the last save run at normal speed. Everything else is background work.
 //! This thread is the only one that changes the drive's names.
 
 use std::{
@@ -83,9 +83,10 @@ pub fn follow(drive: &Drive, folder: &Path, workers: &Workers, messages: &Receiv
             is_following: Cell::new(false),
             seen: Mutex::default(),
         };
-        // Says whether watching began. Later changes wait until the scan is done, and a hint
-        // from outside that came earlier is answered by the scan itself.
-        let first = messages.iter().find(|message| !matches!(message, Message::Heard(Heard::Changes(_))));
+        // Says whether watching began. An early search must not cut this short, or changes until then are missed.
+        // Later changes wait until the scan is done, and an earlier hint from outside is answered by the scan itself.
+        let is_early = |message: &Message| matches!(message, Message::Wanted | Message::Heard(Heard::Changes(_)));
+        let first = messages.iter().find(|message| !is_early(message));
         if !matches!(first, Some(Message::Stop) | None) && worker.look_everywhere().is_ok() {
             // An older copy is good enough for the next start, which corrects it.
             if saved.is_none() {
@@ -169,7 +170,13 @@ impl Worker<'_> {
     /// Makes the names right after changes that nobody heard. Reads the whole drive only when it must.
     fn look_everywhere(&self) -> Result<(), ListError> {
         let started = Instant::now();
-        let result = if self.catch_up() { Ok(()) } else { self.scan() };
+        self.drive.look_begins();
+        // On a busy PC, background work waits at each of the many folders: minutes in place of a second. Until this is
+        // done, searches find what is long gone. It is never much, because then the whole drive is read.
+        background::end();
+        let is_right = self.catch_up();
+        background::begin();
+        let result = if is_right { Ok(()) } else { self.scan() };
         self.looked.set((Instant::now(), started.elapsed()));
         self.heard.set(None);
         self.note_changes(Vec::new(), !self.is_following.replace(true));
@@ -186,7 +193,6 @@ impl Worker<'_> {
             return false;
         };
         let job = Job::start(events::INDEX_CATCH_UP);
-        self.drive.scanning.store(true, Ordering::Release);
         let changed = journal::changed_since(&self.drive.root, known.until, &|| self.drive.is_stopping());
         let Some((folders, until)) = changed else {
             // A drive that is told to stop needs no scan either, and the job counts as cancelled.
@@ -210,7 +216,6 @@ impl Worker<'_> {
         let first = self.count() == 0;
         let job = Job::start(if first { events::INDEX_SCAN } else { events::INDEX_RESCAN });
         self.drive.skipped.store(0, Ordering::Relaxed);
-        self.drive.scanning.store(true, Ordering::Release);
         let until = journal::position(&self.drive.root);
         let result = self.refresh(ROOT, self.drive.root.clone(), true);
         if result.is_ok() && !self.drive.is_stopping() {
@@ -288,7 +293,8 @@ impl Worker<'_> {
                 scan_at = None;
                 // A failure means the drive is going away, and the watcher reports that too.
                 let _ = self.look_everywhere();
-            } else if let Some(end) = end {
+            } else if let Some(end) = end.filter(|_| !self.drive.is_stopping()) {
+                // When told to stop, some of the changes may not be in the names.
                 self.move_on(end);
             }
             self.pack();

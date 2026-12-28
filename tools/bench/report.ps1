@@ -25,11 +25,11 @@ function Get-Part([double[]] $sorted, [double] $part) {
     $sorted[$low] + ($at - $low) * ($sorted[[Math]::Ceiling($at)] - $sorted[$low])
 }
 
-function Write-Report($pc) {
+function Write-Report($pc, $verdicts) {
     $lines = @('# Results', '', "$(Get-Date -Format 'yyyy-MM-dd HH:mm'), $Runs runs of each test", '')
     $lines += $pc.Keys | ForEach-Object { "- $($_): $($pc[$_])" }
     $lines += ''
-    foreach ($program in $programs) {
+    foreach ($program in @($programs) + $own) {
         $file = Get-Item $program.Path
         $lines += '- {0}: version {1}, {2:N1} MB' -f $program.Name, $file.VersionInfo.ProductVersion, ($file.Length / 1MB)
     }
@@ -44,6 +44,7 @@ function Write-Report($pc) {
                 $group.Group[0].Unit, (Get-Part $good 0.25), (Get-Part $good 0.75), $good[0], $good[-1], $good.Count
         }
     }
+    $lines += Format-Verdicts $verdicts
     $lines += '', 'How this was measured, and what it does not say: tools/bench/README.md'
     [IO.File]::WriteAllLines("$results\results.md", $lines)
     $numbers | Export-Csv -NoTypeInformation -Encoding UTF8 "$results\every run.csv"

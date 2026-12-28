@@ -1,24 +1,24 @@
-//! The small menus: how a folder is sorted and shown, New, tabs, drives, pins and what to do with dropped files.
+//! The small menus: how a folder is sorted and shown, New, tabs, servers, pins and what to do with dropped files.
 
 use std::rc::Rc;
 
 use backend_core::{
     actions::{ActionId, Situation},
     items::{ItemPath, SortBy},
-    navigation::{Place, Tool},
-    settings::ViewAs,
+    navigation::Place,
+    settings::{ColumnId, ViewAs},
 };
-use backend_engine::drive_tools::{DriveTool, can_format};
-use backend_engine::shell::Verb;
 use gpui::{App, Window};
 
 use super::{
     Shown,
-    items::terminals,
     rows::{Choice, Menu, Row},
     views::rule_row,
 };
-use crate::app::{Arrive, Command};
+use crate::{
+    app::{Arrive, Command},
+    files::ShownColumn,
+};
 
 /// Hears what was chosen in a menu.
 pub type Heard<T> = Rc<dyn Fn(T, &mut Window, &mut App)>;
@@ -94,10 +94,38 @@ pub fn view_menu(shown: &Shown) -> Menu {
             act(ActionId::SmallerIcons, "zoom-out", "menus.view.smaller"),
         ],
         vec![
-            act(ActionId::ShowChecksums, "tag", "menus.view.checksums").checked(shown.checksums),
+            Row {
+                blocked: (shown.view_as != ViewAs::Rows).then_some("menus.why.only_list"),
+                ..Row::sub("columns", "menus.view.beside", column_menu(&shown.columns))
+            },
             act(ActionId::ShowDetails, "panel", "menus.view.details").checked(shown.details),
         ],
         vec![rule_row(shown)],
+    ])
+}
+
+/// Shows and hides the columns beside the names.
+pub fn column_menu(columns: &[ShownColumn]) -> Menu {
+    let row = |column: &ShownColumn| {
+        let icon = match column.id {
+            ColumnId::Checksum => "tag",
+            ColumnId::Git => "git",
+            ColumnId::Type => "shapes",
+            ColumnId::Date => "clock",
+            ColumnId::Size => "ruler",
+            ColumnId::Property(_) => "info",
+        };
+        let command = Command::ShowColumn(column.id.clone(), !column.is_visible);
+        let id = Some(String::from(column.id.clone()).into());
+        Row { id, name: Some(column.label.clone()), ..Row::ask(icon, "menus.view.beside", command) }
+            .checked(column.is_visible)
+    };
+    Menu::new(vec![
+        columns.iter().map(row).collect(),
+        vec![
+            Row::ask("plus", "menus.view.more_columns", Command::ChooseColumns),
+            act(ActionId::FitColumns, "columns", "menus.view.fit_columns"),
+        ],
     ])
 }
 
@@ -116,7 +144,7 @@ pub fn new_menu() -> Menu {
 }
 
 /// `run` hears which action of this tab was chosen.
-pub fn tab_menu(is_pinned: bool, run: Heard<ActionId>) -> Menu {
+pub fn tab_menu(is_pinned: bool, now: &Situation, run: Heard<ActionId>) -> Menu {
     let row = |id: ActionId, icon, label| {
         let run = run.clone();
         Row { shortcut: id.action().shortcut, ..Row::run(icon, label, move |window, cx| run(id, window, cx)) }
@@ -128,79 +156,22 @@ pub fn tab_menu(is_pinned: bool, run: Heard<ActionId>) -> Menu {
             row(ActionId::PinTab, icon, pin),
             row(ActionId::MoveTabToWindow, "window", "menus.tab.to_window"),
         ],
-        vec![row(ActionId::CloseTab, "close", "menus.tab.close")],
+        vec![
+            Row::action(ActionId::ReopenTab, "undo", "menus.tab.reopen", now),
+            row(ActionId::CloseTab, "close", "menus.tab.close"),
+        ],
     ])
 }
 
-/// How a drive can be taken away.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum Leaves {
-    Never,
-    Ejects,
-    /// A network folder with a letter.
-    Disconnects,
-}
-
-/// What can be done with a drive besides opening it.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum Tools {
-    None,
-    /// A drive of this PC that files can be written to.
-    All,
-    /// The same, and BitLocker protects it.
-    AllAndLock,
-    /// It is locked, and nothing else works before it is unlocked.
-    Unlock,
-}
-
-/// The tools of Windows for a drive with files. Each one asks in a window of its own before it changes anything.
-fn drive_tools(root: &ItemPath, tools: Tools) -> Vec<Row> {
-    let unlock = || Row::ask("lock", "menus.drive.unlock", Command::UnlockDrive(root.clone()));
-    let manage = || Row::ask("shield", "menus.drive.bitlocker", Command::DriveTool(root.clone(), DriveTool::BitLocker));
-    match tools {
-        Tools::None => return Vec::new(),
-        Tools::Unlock => return vec![unlock(), manage()],
-        Tools::All | Tools::AllAndLock => {}
-    }
-    let row = |tool, icon, label| Row::ask(icon, label, Command::DriveTool(root.clone(), tool));
-    let letter = root.to_str().and_then(|root| root.chars().next());
-    let mut rows = vec![
-        Row::ask("storage", "menus.drive.space", Command::Go(Place::Tool(Tool::Space(letter)))),
-        row(DriveTool::Clean, "trash", "menus.drive.clean"),
-        row(DriveTool::Optimise, "refresh", "menus.drive.optimise"),
-        // Windows has the check on a page of the drive's properties.
-        windows_page(root, "check-circle", "menus.drive.check"),
-        manage(),
-    ];
-    if can_format(root) {
-        // Never the drive Windows runs from, as with formatting.
-        if tools == Tools::AllAndLock {
-            rows.push(Row::ask("lock", "menus.drive.lock", Command::LockDrive(root.clone())));
-        }
-        rows.push(row(DriveTool::Format, "warning", "menus.drive.format").danger());
-    }
-    rows
-}
-
-pub fn drive_menu(root: &ItemPath, leaves: Leaves, tools: Tools) -> Menu {
-    let leave = match leaves {
-        Leaves::Never => None,
-        Leaves::Ejects => Some(Row::ask("eject", "menus.eject", Command::Eject(root.clone()))),
-        Leaves::Disconnects => {
-            let command = Command::Disconnect { root: root.clone(), force: false };
-            Some(Row::ask("unplugged", "menus.disconnect", command))
-        }
-    };
-    // Only Windows knows how to look after a whole drive.
-    let about = vec![windows_page(root, "info", "menus.properties")];
-    let tools = drive_tools(root, tools);
-    let leave = leave.into_iter().collect();
-    Menu::new(vec![going(root), terminals(root, None), leave, tools, about])
-}
-
-/// Opens what Windows itself says about a drive.
-fn windows_page(root: &ItemPath, icon: &'static str, label: &'static str) -> Row {
-    Row::new(icon, label, Choice::Verb(root.clone(), Verb::Properties))
+/// For the name of the workspace in the title bar.
+pub fn workspace_menu(now: &Situation) -> Menu {
+    Menu::new(vec![
+        vec![Row::action(ActionId::ShowCommands, "search", "menus.workspace.switch", now)],
+        vec![
+            Row::action(ActionId::RenameWorkspace, "edit", "menus.workspace.rename", now),
+            Row::action(ActionId::RemoveWorkspace, "close", "menus.workspace.remove", now),
+        ],
+    ])
 }
 
 pub fn server_menu(name: &str) -> Menu {
@@ -218,7 +189,7 @@ pub fn server_menu(name: &str) -> Menu {
 }
 
 /// `move_to` hears the new place of the pin that is at `at` now.
-pub fn pin_menu(folder: &ItemPath, at: usize, count: usize, move_to: Heard<usize>) -> Menu {
+pub fn pin_menu(folder: &ItemPath, at: usize, count: usize, move_to: Heard<usize>, groups: Menu) -> Menu {
     let row = |to: Option<usize>, icon, label| {
         let move_to = move_to.clone();
         let work = move |window: &mut Window, cx: &mut App| {
@@ -233,9 +204,49 @@ pub fn pin_menu(folder: &ItemPath, at: usize, count: usize, move_to: Heard<usize
         vec![
             row(at.checked_sub(1), "up", "menus.move_up"),
             row(Some(at + 1).filter(|next| *next < count), "down", "menus.move_down"),
+            Row::sub("folder", "menus.pin.group", groups),
         ],
         vec![Row::ask("unpin", "menus.unpin", Command::Unpin(folder.clone()))],
     ])
+}
+
+/// What somebody wants with a group of pins.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum Grouping {
+    /// A name has to be asked for.
+    Name,
+    In(String),
+    Out,
+}
+
+/// The groups a pin can be in. `own` is the one it is in now.
+pub fn groups(all: Vec<String>, own: Option<String>, heard: Heard<Grouping>) -> Menu {
+    let row = |wants: Grouping, icon, label| {
+        let heard = heard.clone();
+        Row::run(icon, label, move |window, cx| heard(wants.clone(), window, cx))
+    };
+    let known = all.into_iter().map(|group| {
+        let is_own = own.as_ref() == Some(&group);
+        let name = Some(group.clone().into());
+        Row { name, ..row(Grouping::In(group), "folder", "menus.pin.group") }.checked(is_own)
+    });
+    Menu::new(vec![
+        known.collect(),
+        vec![row(Grouping::Name, "plus", "menus.pin.new_group")],
+        if own.is_some() { vec![row(Grouping::Out, "close", "menus.pin.no_group")] } else { Vec::new() },
+    ])
+}
+
+/// The menu on the title of a group.
+pub fn pin_group_menu(heard: Heard<Grouping>) -> Menu {
+    let row = |wants: Grouping, icon, label| {
+        let heard = heard.clone();
+        Row::run(icon, label, move |window, cx| heard(wants.clone(), window, cx))
+    };
+    Menu::new(vec![vec![
+        row(Grouping::Name, "edit", "menus.pin.rename_group"),
+        row(Grouping::Out, "close", "menus.pin.end_group"),
+    ]])
 }
 
 pub fn drop_menu(run: Heard<Dropped>, can_move: bool, can_link: bool) -> Menu {
@@ -256,7 +267,7 @@ pub fn drop_menu(run: Heard<Dropped>, can_move: bool, can_link: bool) -> Menu {
     ])
 }
 
-fn going(folder: &ItemPath) -> Vec<Row> {
+pub fn going(folder: &ItemPath) -> Vec<Row> {
     let place = Place::Folder(folder.clone());
     vec![
         Row::ask("folder", "menus.open", Command::Go(place.clone())),

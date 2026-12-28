@@ -50,10 +50,11 @@ impl Ftp {
         } else {
             (&*server.user, secrets::read(&server.secret()).ok().flatten().ok_or(NEEDS_PASSWORD)?)
         };
-        let stream = crate::net::connect(&server.host, server.port(), stop)?;
+        let (stream, line) = crate::net::connect(&server.host, server.port(), stop)?;
         let open = Arc::new(Mutex::new(vec![stream.try_clone().map_err(|_| GONE)?]));
         let _during = stop.during(aborter(&open));
-        let mut ftp = Self { control: Control::new(stream)?, open: open.clone(), has_lists: false, has_dates: false };
+        let mut ftp =
+            Self { control: Control::new(stream, line)?, open: open.clone(), has_lists: false, has_dates: false };
         if ftp.control.answer()?.0 != 220 {
             return Err("refused");
         }
@@ -107,6 +108,7 @@ impl Ftp {
             self.data("LIST", b"")?
         };
         (&data.stream).take(LARGEST_LIST).read_to_end(&mut text).map_err(|_| GONE)?;
+        self.control.line.received(text.len() as u64);
         self.finish(data)?;
         let lines = text.split(|byte| *byte == b'\n').map(|line| line.strip_suffix(b"\r").unwrap_or(line));
         let now = seconds_now();
@@ -252,6 +254,7 @@ impl Session for Ftp {
             match (&data.stream).read(&mut piece).map_err(|_| GONE)? {
                 0 => return self.finish(data),
                 size => {
+                    self.control.line.received(size as u64);
                     if let Err(problem) = take(&piece[..size]) {
                         self.control.is_broken = true;
                         return Err(problem);
@@ -267,7 +270,7 @@ impl Session for Ftp {
         loop {
             match read_full(input, &mut piece) {
                 Ok(0) => return self.finish(data),
-                Ok(size) if (&data.stream).write_all(&piece[..size]).is_ok() => {}
+                Ok(size) if (&data.stream).write_all(&piece[..size]).is_ok() => self.control.line.sent(size as u64),
                 Ok(_) => {
                     // The server closed it and says why, such as a full disk.
                     return self.finish(data).and(Err(GONE));
