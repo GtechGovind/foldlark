@@ -7,6 +7,8 @@ use std::{fmt, path::PathBuf};
 
 use serde::{Deserialize, Serialize};
 
+use crate::Progress;
+
 #[derive(Serialize, Deserialize)]
 pub enum Question {
     /// Sends all entries as parts.
@@ -111,14 +113,6 @@ pub enum Part {
         name: String,
         code: String,
     },
-}
-
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
-pub struct Progress {
-    pub items_done: u64,
-    pub items_total: u64,
-    pub bytes_done: u64,
-    pub bytes_total: u64,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]

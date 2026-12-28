@@ -205,7 +205,7 @@ pub(super) unsafe fn copy(source: &IWICBitmapSource, stopped: &dyn Fn() -> bool)
     let (width, height) = size_of(source)?;
     let stride = width * 4;
     let mut rgba = vec![0; stride as usize * height as usize];
-    for (part, rows) in rgba.chunks_mut((stride * ROWS) as usize).zip((0..).step_by(ROWS as usize)) {
+    for (part, rows) in rgba.chunks_mut(stride as usize * ROWS as usize).zip((0..).step_by(ROWS as usize)) {
         if stopped() {
             return Err(MediaError::Stopped);
         }

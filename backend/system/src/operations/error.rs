@@ -40,6 +40,8 @@ pub enum OperationError {
     ReadOnly,
     /// It is a link, or one file with several names. The others would keep the old content.
     SeveralNames,
+    /// A link to a folder cannot go to another drive. It is still where it was.
+    LinkStays,
     /// This kind of file cannot hold what it was given.
     NotKept,
     /// This drive or this edition of Windows cannot do it.
@@ -74,6 +76,7 @@ impl OperationError {
             Self::VerifyFailed => "verify_failed",
             Self::ReadOnly => "read_only",
             Self::SeveralNames => "several_names",
+            Self::LinkStays => "link_stays",
             Self::NotKept => "not_kept",
             Self::NotSupported => "not_supported",
             Self::Remote(code) => code,

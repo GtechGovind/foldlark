@@ -12,7 +12,7 @@ use std::{
     collections::HashMap,
     fs, io,
     path::{Path, PathBuf},
-    sync::{Arc, Mutex, MutexGuard, PoisonError},
+    sync::{Arc, Mutex, MutexGuard, Once, PoisonError},
     time::{Duration, SystemTime},
 };
 
@@ -33,6 +33,7 @@ pub use names::{is_archive, may_be_inside, stem};
 pub use plugin_api::archives::{Format, How, Level, Password};
 pub use staging::Staging;
 
+use crate::Shared;
 use fetched::Fetched;
 
 /// The plugin says at least once a second that it works. This long means that it hangs.
@@ -55,8 +56,11 @@ struct Parts {
     plugin: Plugin,
     /// Files taken out for a while, and notes about unfinished work.
     data: PathBuf,
+    shared: Shared,
     contents: Mutex<Vec<(Version, Arc<Contents>)>>,
     fetched: Mutex<Fetched>,
+    /// What earlier copies of the app took out was looked at.
+    is_clean: Once,
     /// Only in memory, until the app closes.
     passwords: Mutex<HashMap<PathBuf, Password>>,
 }
@@ -97,16 +101,14 @@ pub struct InArchive {
 }
 
 impl Archives {
-    pub(crate) fn new(data: &Path) -> Self {
-        Self::with_plugin(Plugin::new("archives", data), data)
-    }
-
-    pub(crate) fn with_plugin(plugin: Plugin, data: &Path) -> Self {
+    pub(crate) fn new(shared: &Shared) -> Self {
         Self(Arc::new(Parts {
-            plugin,
-            data: data.join("archives"),
+            plugin: Plugin::new("archives", &shared.data),
+            data: shared.data.join("archives"),
+            shared: shared.clone(),
             contents: Mutex::default(),
             fetched: Mutex::default(),
+            is_clean: Once::new(),
             passwords: Mutex::default(),
         }))
     }

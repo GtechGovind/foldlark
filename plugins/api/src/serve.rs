@@ -5,24 +5,20 @@ use std::{
     io::{self, Stdout},
     path::PathBuf,
     sync::{
-        Arc, Mutex, PoisonError,
-        atomic::{AtomicBool, Ordering},
+        Arc, Condvar, Mutex, PoisonError,
         mpsc::{RecvTimeoutError, Sender, channel},
     },
     thread,
     time::Duration,
 };
 
-use backend_core::logs;
+use backend_core::{locks::lock, logs};
 use serde::{Serialize, de::DeserializeOwned};
 
 use crate::{FromPlugin, ToPlugin, VERSION, Wish, read_message, write_message};
 
 /// A plugin nobody asks anything closes after this time.
 const IDLE_LIMIT: Duration = Duration::from_secs(60);
-
-/// How often resting work looks whether it may go on.
-const LOOK: Duration = Duration::from_millis(50);
 
 /// Where one answer goes.
 pub struct Reply {
@@ -31,11 +27,21 @@ pub struct Reply {
     wishes: Arc<Wishes>,
 }
 
-/// What the app said about one question since it asked.
-#[derive(Default)]
+/// What the app wants of one question.
 struct Wishes {
-    cancelled: AtomicBool,
-    rests: AtomicBool,
+    now: Mutex<Wish>,
+    changed: Condvar,
+}
+
+impl Wishes {
+    /// Nothing comes after a stop.
+    fn set(&self, wish: Wish) {
+        let mut now = lock(&self.now);
+        if *now != Wish::Stop {
+            *now = wish;
+            self.changed.notify_all();
+        }
+    }
 }
 
 impl Reply {
@@ -48,26 +54,19 @@ impl Reply {
 
     /// Ask this between small steps.
     pub fn is_cancelled(&self) -> bool {
-        self.wishes.cancelled.load(Ordering::Relaxed)
+        self.wish() == Wish::Stop
     }
 
     /// What the app wants now. Long work asks this between small steps.
     pub fn wish(&self) -> Wish {
-        if self.is_cancelled() {
-            Wish::Stop
-        } else if self.wishes.rests.load(Ordering::Relaxed) {
-            Wish::Rest
-        } else {
-            Wish::GoOn
-        }
+        *lock(&self.wishes.now)
     }
 
     /// Waits as long as the app wants the work to stand still. False when nobody wants the rest of it.
     pub fn may_go_on(&self) -> bool {
-        while self.wish() == Wish::Rest {
-            thread::sleep(LOOK);
-        }
-        !self.is_cancelled()
+        let wishes = &*self.wishes;
+        let now = wishes.changed.wait_while(lock(&wishes.now), |now| *now == Wish::Rest);
+        *now.unwrap_or_else(PoisonError::into_inner) == Wish::GoOn
     }
 
     fn send(&self, message: &FromPlugin) -> io::Result<()> {
@@ -123,7 +122,7 @@ where
     loop {
         match happened.recv_timeout(IDLE_LIMIT) {
             Ok(Event::Message(ToPlugin::Ask { id, body })) => {
-                let wishes = Arc::new(Wishes::default());
+                let wishes = Arc::new(Wishes { now: Mutex::new(Wish::GoOn), changed: Condvar::new() });
                 open.insert(id, wishes.clone());
                 let (reply, events, answer) = (Reply { id, out: out.clone(), wishes }, events.clone(), answer.clone());
                 thread::Builder::new().name("answer".into()).spawn(move || {
@@ -143,12 +142,12 @@ where
             }
             Ok(Event::Message(ToPlugin::Cancel { id })) => {
                 if let Some(wishes) = open.get(&id) {
-                    wishes.cancelled.store(true, Ordering::Relaxed);
+                    wishes.set(Wish::Stop);
                 }
             }
             Ok(Event::Message(ToPlugin::Rest { id, rests })) => {
                 if let Some(wishes) = open.get(&id) {
-                    wishes.rests.store(rests, Ordering::Relaxed);
+                    wishes.set(if rests { Wish::Rest } else { Wish::GoOn });
                 }
             }
             Ok(Event::Answered(id)) => _ = open.remove(&id),
@@ -175,5 +174,5 @@ fn read(events: &Sender<Event>) {
 }
 
 fn send(out: &Mutex<Stdout>, message: &FromPlugin) -> io::Result<()> {
-    write_message(&mut *out.lock().unwrap_or_else(PoisonError::into_inner), message)
+    write_message(&mut *lock(out), message)
 }

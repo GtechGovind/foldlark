@@ -3,12 +3,12 @@
 use std::{
     collections::VecDeque,
     path::Path,
-    sync::{Arc, Mutex, MutexGuard, PoisonError, Weak, mpsc},
+    sync::{Arc, Mutex, MutexGuard, Weak, mpsc},
     thread,
     time::{Duration, Instant},
 };
 
-use backend_core::items::Item;
+use backend_core::{items::Item, locks::lock};
 
 use crate::Cancel;
 
@@ -45,7 +45,7 @@ pub(crate) struct LetGo(Vec<Watched>);
 
 impl Far {
     fn lock(&self) -> MutexGuard<'_, Known> {
-        self.0.lock().unwrap_or_else(PoisonError::into_inner)
+        lock(&self.0)
     }
 
     pub fn remember(&self, folder: &Path, items: &Arc<Vec<Item>>) {

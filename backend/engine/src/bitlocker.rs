@@ -3,7 +3,6 @@
 use std::{
     io,
     path::{Path, PathBuf},
-    time::Duration,
 };
 
 use backend_core::logs::{Job, events};
@@ -14,9 +13,6 @@ use backend_system::{
 };
 
 use crate::{Engine, Running, drives::Drives};
-
-/// How often we look whether the copy that uses the drive has ended.
-const CHECK: Duration = Duration::from_millis(200);
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Locking {
@@ -44,14 +40,8 @@ impl Engine {
     pub fn lock_drive(&self, root: PathBuf) -> io::Result<Running<Locking>> {
         let (operations, search) = (self.operations.clone(), self.search.clone());
         Running::start("lock", move |events, cancel| {
-            let Ok(stop) = cancel.signal() else { return };
-            if operations.uses(&root) {
-                events.send(Locking::WaitsForWork);
-                while operations.uses(&root) {
-                    if stop.wait(CHECK) {
-                        return;
-                    }
-                }
+            if !operations.wait_until_free(&root, cancel, || _ = events.send(Locking::WaitsForWork)) {
+                return;
             }
             let job = Job::start(events::DRIVE_LOCK);
             search.let_go(&root);

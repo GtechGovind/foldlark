@@ -8,7 +8,7 @@ use std::{
     path::Path,
     ptr::null_mut,
     sync::{
-        Arc, Mutex, PoisonError,
+        Arc, Mutex,
         atomic::{AtomicUsize, Ordering},
     },
     thread,
@@ -29,6 +29,7 @@ use windows::{
 };
 
 use super::device::open_folder_of;
+use backend_core::locks::lock;
 
 /// `SystemExtendedHandleInformation`: every open handle with its program.
 const ALL_HANDLES: SYSTEM_INFORMATION_CLASS = SYSTEM_INFORMATION_CLASS(64);
@@ -126,7 +127,7 @@ fn who_uses(files: Vec<Open>, drive: String) -> Vec<u32> {
             break;
         }
     }
-    let mut found = std::mem::take(&mut *search.found.lock().unwrap_or_else(PoisonError::into_inner));
+    let mut found = std::mem::take(&mut *lock(&search.found));
     found.sort_unstable();
     found.dedup();
     found
@@ -142,7 +143,7 @@ fn look(search: &Search) {
                 && path.is_char_boundary(search.drive.len())
                 && path[..search.drive.len()].eq_ignore_ascii_case(&search.drive)
         }) {
-            search.found.lock().unwrap_or_else(PoisonError::into_inner).push(open.process as u32);
+            lock(&search.found).push(open.process as u32);
         }
     }
 }

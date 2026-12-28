@@ -3,13 +3,15 @@
 use std::{
     io,
     sync::{
-        Arc, Mutex, PoisonError,
+        Arc, Mutex, MutexGuard,
         atomic::{AtomicBool, Ordering},
     },
     thread,
 };
 
 use backend_system::signal::Signal;
+
+use backend_core::locks::lock;
 
 /// Batches that may wait for the window before the worker pauses.
 const WAITING_EVENTS: usize = 64;
@@ -23,15 +25,19 @@ struct Stop {
     stopped: AtomicBool,
     /// Made only for a worker that sleeps.
     signal: Mutex<Option<Arc<Signal>>>,
+    wakes: Mutex<Vec<Wake>>,
 }
+
+type Wake = Box<dyn Fn() + Send>;
 
 impl Cancel {
     pub fn stop(&self) {
         // Before the lock, so `signal` either sees this or leaves its signal for us.
         self.0.stopped.store(true, Ordering::Relaxed);
-        if let Some(signal) = &*self.0.signal.lock().unwrap_or_else(PoisonError::into_inner) {
+        if let Some(signal) = &*lock(&self.0.signal) {
             signal.set();
         }
+        self.wakes().iter().for_each(|wake| wake());
     }
 
     pub fn is_stopped(&self) -> bool {
@@ -40,7 +46,7 @@ impl Cancel {
 
     /// Is set on [`Self::stop`]. For a worker that sleeps until something happens, instead of looking all the time.
     pub fn signal(&self) -> io::Result<Arc<Signal>> {
-        let mut made = self.0.signal.lock().unwrap_or_else(PoisonError::into_inner);
+        let mut made = lock(&self.0.signal);
         let signal = match &*made {
             Some(signal) => signal.clone(),
             None => made.insert(Arc::new(Signal::new()?)).clone(),
@@ -49,6 +55,20 @@ impl Cancel {
             signal.set();
         }
         Ok(signal)
+    }
+
+    /// Calls `wake` on [`Self::stop`], from any thread. For a job that sleeps until one of several things happens.
+    /// Say it once, because it is kept as long as the job.
+    pub fn on_stop(&self, wake: impl Fn() + Send + 'static) {
+        let mut wakes = self.wakes();
+        if self.is_stopped() {
+            wake();
+        }
+        wakes.push(Box::new(wake));
+    }
+
+    fn wakes(&self) -> MutexGuard<'_, Vec<Wake>> {
+        lock(&self.0.wakes)
     }
 }
 

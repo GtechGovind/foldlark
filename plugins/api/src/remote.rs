@@ -8,6 +8,8 @@ use std::{path::PathBuf, time::SystemTime};
 use backend_core::{items::ItemKind, settings::Server};
 use serde::{Deserialize, Serialize};
 
+use crate::Progress;
+
 #[derive(Debug, Serialize, Deserialize)]
 pub enum Question {
     /// Signs in and says which folder to open.
@@ -67,15 +69,6 @@ pub enum Part {
     Ended(usize, Result<(), String>),
     /// Nothing new, but the plugin is at work.
     Busy,
-}
-
-/// Items count everything inside folders too.
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
-pub struct Progress {
-    pub items_done: u64,
-    pub items_total: u64,
-    pub bytes_done: u64,
-    pub bytes_total: u64,
 }
 
 #[derive(Debug, PartialEq, Eq, Serialize, Deserialize)]

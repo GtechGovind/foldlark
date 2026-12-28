@@ -88,11 +88,11 @@ impl Worker<'_> {
         if plan.changes.add.is_empty() {
             return Ok(());
         }
-        let failed_before = self.summary.failed;
+        let before = (self.summary.failed, self.summary.done);
         let left_out = self.change(&place, &plan.changes)?;
         drop(staging);
         self.tell_not_added(&plan.changes.add, &left_out);
-        let is_in = self.summary.failed == failed_before && self.summary.done > 0;
+        let is_in = self.summary.failed == before.0 && self.summary.done > before.1;
         if moving && is_in {
             self.remove_originals(items, &plan.kept);
         }

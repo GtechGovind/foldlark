@@ -78,8 +78,7 @@ fn a_folder_link_goes_to_the_bin_and_back_without_its_content() {
     let in_bin = run_all(Work::Recycle(std::slice::from_ref(&at))).remove(0).now_at.unwrap();
     assert!(fs::symlink_metadata(&at).is_err());
     assert_eq!(fs::read(&inner).unwrap(), b"inner");
-    let signals = Signals { stopped: &|| false, paused: &|| false };
-    let back = restore(&[Restore { in_bin, to: at.clone() }], signals, &mut |_| {}).unwrap();
+    let back = restore(&[Restore { in_bin, to: at.clone() }], Signals::NONE, &mut |_| {}).unwrap();
     assert_eq!(back, [done(&at)]);
     assert_eq!(fs::read(at.join("b.txt")).unwrap(), b"inner");
     fs::remove_dir(&at).unwrap();

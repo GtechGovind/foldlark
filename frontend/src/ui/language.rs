@@ -6,6 +6,7 @@ use backend_core::{
     logs::{Job, events::LANGUAGE_CHANGE},
     settings::Language,
 };
+use backend_engine::ease::languages;
 use gpui::{App, Global};
 
 /// The files of one language.
@@ -62,6 +63,11 @@ pub fn set(wanted: Language, cx: &App) {
     // The first text of a language takes the longest, so it counts here.
     texts(new);
     job.done(None);
+}
+
+/// For the one text that can show before the settings are read.
+pub fn follow_windows() {
+    NOW.set(Language::best_of(&languages()));
 }
 
 /// The text for a key in the language in use. English helps out, and a test fails when it has to.

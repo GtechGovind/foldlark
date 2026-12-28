@@ -216,8 +216,9 @@ impl MainWindow {
     /// Whether there is one now.
     fn start_terminal(&mut self, window: &mut Window, cx: &mut Context<Self>) -> bool {
         let folder = self.folder_on_disk(cx).or_else(|| Backend::engine(cx).shell.home_folder());
-        // An app that runs from a folder leaves nothing on this PC.
-        let history = if app::is_portable(cx) { History::NotKept } else { History::Kept };
+        // An app that runs from a folder leaves nothing on this PC, and a private window neither.
+        let history =
+            if app::is_portable(cx) || Backend::engine(cx).is_private { History::NotKept } else { History::Kept };
         let opened = folder.and_then(|folder| terminal::open(&folder, FIRST_SIZE, history).ok());
         let Some(opened) = opened else {
             self.tell(no_terminal("failed"), window, cx);

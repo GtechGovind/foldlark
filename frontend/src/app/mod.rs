@@ -15,12 +15,12 @@ mod summon;
 pub mod taskbar;
 pub mod updates;
 
-use std::{path::Path, time::Duration};
+use std::{path::Path, sync::atomic::Ordering, time::Duration};
 
 use backend_core::logs::{self, events};
 use backend_engine::{
     Engine, ease, explorer,
-    instance::{self, Ask, Listener, NAME, Start},
+    instance::{self, Ask, NAME, Start},
     portable::ReadOnlyCopy,
     private::PrivateFolder,
 };
@@ -37,8 +37,9 @@ pub use start::after_first_frame;
 pub use start::follow_settings;
 pub use summon::is_taken as summon_is_taken;
 
-use crate::ui;
+use crate::ui::{self, text::t};
 use command_line::Wish;
+use start::LaterStarts;
 
 /// The one engine, for every screen: `Backend::engine(cx)`.
 pub struct Backend(Engine);
@@ -70,17 +71,28 @@ pub fn run() {
         Wish::GiveBack => std::process::exit(i32::from(explorer::give_back_now().is_err())),
     };
     let instance::DataFolder { path: data, name, is_portable } = instance::data_folder();
-    let listener = match instance::start_or_hand_over(&name, &ask) {
-        Start::First(listener) => Some(listener),
+    let later = match instance::start_or_hand_over(&name, &ask) {
+        Start::First(listener) => start::listen(listener),
         // Without a window, nobody could reach this copy.
-        Start::NoAnswer if ask == Ask::Ready => return,
-        Start::NoAnswer => None,
+        Start::NoPipe | Start::NoAnswer if ask == Ask::Ready => return,
+        Start::NoPipe => None,
+        Start::NoAnswer => return say_stuck(),
         Start::HandedOver => return,
     };
     let copy = is_portable.then(|| portable::copy_when_read_only(&data)).flatten();
     let data = copy.as_ref().map_or(data, |copy| copy.data.clone());
     let own = Own { read_only: copy, _private: None };
-    run_with(Engine::new(&data), &data, ask, listener, is_portable, own);
+    let engine = Engine::new(&data);
+    if later.is_none() && !engine.is_alone() {
+        return say_stuck();
+    }
+    run_with(engine, &data, ask, later, is_portable, own);
+}
+
+/// Two copies would write to the same files, so this one only says why it closes.
+fn say_stuck() {
+    ui::language::follow_windows();
+    instance::show_message(NAME, t("window.no_answer"));
 }
 
 /// Next to the copy that runs already. All it keeps is in a folder that is gone at the end.
@@ -104,7 +116,13 @@ struct Own {
     _private: Option<PrivateFolder>,
 }
 
-fn run_with(engine: Engine, data: &Path, ask: Ask, listener: Option<Listener>, is_portable: bool, own: Own) {
+impl Own {
+    fn is_deleted(&self) -> bool {
+        self.read_only.is_some() || self._private.is_some()
+    }
+}
+
+fn run_with(engine: Engine, data: &Path, ask: Ask, later: Option<LaterStarts>, is_portable: bool, own: Own) {
     let is_read_only = own.read_only.is_some();
     let start = start::start_logs(data.join("logs"));
     logs::ledger::keep(data, "app");
@@ -128,10 +146,15 @@ fn run_with(engine: Engine, data: &Path, ask: Ask, listener: Option<Listener>, i
         cx.set_global(ui::language::WindowsLanguages(ease::languages()));
         Backend::install(engine, cx);
         look::apply_look(cx);
-        cx.set_global(start::LaterStarts(listener));
+        let is_ending = later.as_ref().map(|later| later.is_ending.clone());
+        cx.set_global(start::Waiting(later));
         cx.on_window_closed(|cx, _| background::window_closed(cx)).detach();
         cx.on_app_quit(move |cx| {
-            let own = own.take();
+            // Later starts wait from now on, and then read what is saved here.
+            if let Some(is_ending) = &is_ending {
+                is_ending.store(true, Ordering::Relaxed);
+            }
+            let own = own.take().filter(Own::is_deleted);
             crate::window::quit(cx);
             let life = start::life(cx);
             let engine = Backend::engine(cx);
@@ -140,11 +163,15 @@ fn run_with(engine: Engine, data: &Path, ask: Ask, listener: Option<Listener>, i
                 let _ = engine.settings.save_now();
                 engine.last_session.finish();
                 engine.workspaces.finish();
-                engine.search.close();
                 engine.close();
                 life.step(".stop", None);
                 life.done(None);
                 logs::flush(Duration::from_millis(500));
+                // GPUI waits only a moment for all of this, and a long list of files takes longest. When it is cut
+                // off, the saved one is still there and the next start catches up.
+                if own.is_none() {
+                    engine.search.close();
+                }
                 // Last, so that nothing is written after it.
                 drop(own);
             })

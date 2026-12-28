@@ -44,6 +44,15 @@ impl Wish {
     }
 }
 
+/// How far long work is. Items count everything inside folders too.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Progress {
+    pub items_done: u64,
+    pub items_total: u64,
+    pub bytes_done: u64,
+    pub bytes_total: u64,
+}
+
 #[derive(Serialize, Deserialize)]
 enum ToPlugin {
     Ask { id: u64, body: Value },

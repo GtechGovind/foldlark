@@ -2,6 +2,7 @@
 
 use std::path::PathBuf;
 
+use backend_system::dates::file_time;
 use windows::Win32::{
     Foundation::FILETIME, Storage::FileSystem::FileTimeToLocalFileTime,
     System::WindowsProgramming::FileTimeToDosDateTime,
@@ -138,7 +139,7 @@ fn put32(to: &mut Vec<u8>, number: u32) {
 
 /// Time and date as zip files have them, or 1980 for what lies outside of their years.
 pub fn dos_time(windows: u64) -> [u8; 4] {
-    let utc = FILETIME { dwLowDateTime: windows as u32, dwHighDateTime: (windows >> 32) as u32 };
+    let utc = file_time(windows);
     let (mut local, mut date, mut time) = (FILETIME::default(), 0, 0);
     // SAFETY: all of them live during the calls.
     let known = unsafe {

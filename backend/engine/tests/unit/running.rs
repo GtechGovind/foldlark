@@ -38,3 +38,19 @@ fn a_sleeping_worker_is_woken_also_when_it_asks_too_late() {
     late.stop();
     assert!(late.signal().unwrap().is_set());
 }
+
+#[test]
+fn a_stop_calls_every_wake_also_when_it_was_said_too_late() {
+    let cancel = Cancel::default();
+    let (calls, called) = mpsc::channel();
+    let wake = |name: &'static str| {
+        let calls = calls.clone();
+        move || calls.send(name).unwrap()
+    };
+    cancel.on_stop(wake("one"));
+    cancel.on_stop(wake("two"));
+    assert!(called.try_recv().is_err());
+    cancel.stop();
+    cancel.on_stop(wake("late"));
+    assert_eq!(called.try_iter().collect::<Vec<_>>(), ["one", "two", "late"]);
+}

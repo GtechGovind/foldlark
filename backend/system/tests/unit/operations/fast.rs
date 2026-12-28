@@ -16,8 +16,6 @@ use super::*;
 use crate::folders::long_path;
 use windows::Win32::Storage::FileSystem::{FILE_ATTRIBUTE_ARCHIVE, FILE_FLAG_BACKUP_SEMANTICS};
 
-const NEVER: Signals<'static> = Signals { stopped: &|| false, paused: &|| false };
-
 fn by_windows(from: &Path, target: &Path) -> Vec<Outcome> {
     copy_by_windows(&[to(from, target, false)], &|| false)
 }
@@ -78,7 +76,7 @@ fn the_result_is_the_same_as_from_windows() {
     let temp = Temp::new();
     let tree = odd_tree(&temp);
     let (ours, theirs) = (temp.path("ours"), temp.path("theirs"));
-    let copied = copy(&[to(&tree, &ours, false)], NEVER, &mut |_| {}).unwrap();
+    let copied = copy(&[to(&tree, &ours, false)], Signals::NONE, &mut |_| {}).unwrap();
     assert_eq!((copied.outcomes, copied.inside), (vec![done(&ours)], vec![]));
     assert_eq!(by_windows(&tree, &theirs), [done(&theirs)]);
     let (ours, theirs) = (looks(&ours), looks(&theirs));
@@ -98,7 +96,7 @@ fn a_large_file_keeps_its_date_attributes_and_streams_too() {
     File::options().write(true).open(&big).unwrap().set_modified(old).unwrap();
     let (ours, theirs) = (temp.path("ours.bin"), temp.path("theirs.bin"));
     let mut last = Progress::default();
-    let copied = copy(&[to(&big, &ours, false)], NEVER, &mut |now| last = now).unwrap();
+    let copied = copy(&[to(&big, &ours, false)], Signals::NONE, &mut |now| last = now).unwrap();
     assert_eq!(copied.outcomes, [done(&ours)]);
     assert_eq!((last.items_done, last.bytes_done), (1, LARGE + 12_345));
     by_windows(&big, &theirs);
@@ -129,7 +127,7 @@ fn a_file_that_does_not_work_is_named_and_the_rest_carries_on() {
     }
     let busy = temp.path("tree").join("2").join("6.txt");
     let _lock = File::options().read(true).share_mode(0).open(&busy).unwrap();
-    let copied = copy(&[to(&temp.path("tree"), &temp.path("copy"), false)], NEVER, &mut |_| {}).unwrap();
+    let copied = copy(&[to(&temp.path("tree"), &temp.path("copy"), false)], Signals::NONE, &mut |_| {}).unwrap();
     let failed = Some(OperationError::InUse);
     assert_eq!(copied.outcomes, [Outcome { now_at: Some(temp.path("copy")), failed }]);
     let place = temp.path("copy").join("2").join("6.txt");
@@ -147,7 +145,7 @@ fn links_go_to_windows_and_their_failures_are_named_too() {
     let made = Command::new("cmd").args(["/c", "mklink", "/J"]).arg(&link).arg(target.parent().unwrap()).output();
     assert!(made.unwrap().status.success());
     let (ours, theirs) = (temp.path("ours"), temp.path("theirs"));
-    let copied = copy(&[to(&temp.path("tree"), &ours, false)], NEVER, &mut |_| {}).unwrap();
+    let copied = copy(&[to(&temp.path("tree"), &ours, false)], Signals::NONE, &mut |_| {}).unwrap();
     let expected = by_windows(&temp.path("tree"), &theirs);
     assert_eq!(copied.outcomes[0].failed, expected[0].failed);
     assert_eq!(names(&ours), names(&theirs));
@@ -170,7 +168,7 @@ fn a_cut_off_file_goes_on_from_where_it_stopped() {
     // A power cut can leave the end of the part empty.
     File::options().write(true).open(&part).unwrap().seek_write(&[0; 4096], (50 << 20) - 4096).unwrap();
     let mut first = None;
-    let copied = copy(&[to(&big, &target, false)], NEVER, &mut |now| {
+    let copied = copy(&[to(&big, &target, false)], Signals::NONE, &mut |now| {
         first = first.or((now.bytes_done > 0).then_some(now.bytes_done));
     });
     assert_eq!(copied.unwrap().outcomes, [done(&target)]);
@@ -186,7 +184,7 @@ fn a_hidden_part_of_an_earlier_try_is_no_problem() {
     let part = cut_off(&long_path(&small).unwrap(), &long_path(&target).unwrap(), 1);
     let hidden = Command::new("attrib").args(["+h", "+r"]).arg(temp.0.join(part.file_name().unwrap())).status();
     assert!(hidden.unwrap().success());
-    assert_eq!(copy(&[to(&small, &target, false)], NEVER, &mut |_| {}).unwrap().outcomes, [done(&target)]);
+    assert_eq!(copy(&[to(&small, &target, false)], Signals::NONE, &mut |_| {}).unwrap().outcomes, [done(&target)]);
     assert_eq!(names(&temp.0), ["a.txt", "to.txt"]);
 }
 
@@ -199,7 +197,7 @@ fn a_part_of_another_content_is_never_used() {
     let mut changed = fs::read(&big).unwrap();
     changed[7] = 200;
     fs::write(&big, &changed).unwrap();
-    assert_eq!(copy(&[to(&big, &target, false)], NEVER, &mut |_| {}).unwrap().outcomes, [done(&target)]);
+    assert_eq!(copy(&[to(&big, &target, false)], Signals::NONE, &mut |_| {}).unwrap().outcomes, [done(&target)]);
     assert!(fs::read(&target).unwrap() == changed);
     // It is of no use to anyone now.
     super::super::remove_partials(&target);
@@ -211,29 +209,25 @@ fn a_file_that_changes_while_the_copy_stands_still_starts_again() {
     let temp = Temp::new();
     let big = large_file(&temp, "big.bin", LARGE * 4);
     let target = temp.path("to.bin");
-    let (moment, changed) = (std::cell::Cell::new(None), std::cell::Cell::new(false));
-    let paused = || {
-        let Some(since) = moment.get() else { return false };
-        let since: Instant = since;
-        if since.elapsed() > Duration::from_millis(300) && !changed.replace(true) {
+    let (paused, rested) = (std::cell::Cell::new(false), std::cell::Cell::new(false));
+    // Only called when every thread stands still, and the copy stays paused until then.
+    let rest = || {
+        if paused.get() {
+            rested.set(true);
             File::options().write(true).open(&big).unwrap().seek_write(b"changed", 0).unwrap();
+            std::thread::sleep(Duration::from_millis(300));
+            paused.set(false);
         }
-        since.elapsed() < Duration::from_millis(600)
     };
-    let mut seen = Vec::new();
-    let copied = copy(&[to(&big, &target, false)], Signals { stopped: &|| false, paused: &paused }, &mut |now| {
-        if now.bytes_done > 0 && moment.get().is_none() {
-            moment.set(Some(Instant::now()));
+    let signals = Signals { paused: &|| paused.get(), rest: &rest, ..Signals::NONE };
+    let copied = copy(&[to(&big, &target, false)], signals, &mut |now| {
+        if now.bytes_done > 0 && now.items_done == 0 && !rested.get() {
+            paused.set(true);
         }
-        seen.push(now.bytes_done);
     });
     assert_eq!(copied.unwrap().outcomes, [done(&target)]);
     assert!(fs::read(&target).unwrap() == fs::read(&big).unwrap());
     assert_eq!(names(&temp.0), ["big.bin", "to.bin"]);
-    if changed.get() {
-        // Two looks in a row while it stood still.
-        assert!(seen.windows(2).any(|pair| pair[0] == pair[1]), "{seen:?}");
-    }
 }
 
 #[test]
@@ -248,7 +242,7 @@ fn a_stop_leaves_no_part_behind() {
         .map(|number| to(&temp.path(&format!("{number}.bin")), &folder.join(format!("{number}")), false))
         .collect();
     let far = std::cell::Cell::new(false);
-    let signals = Signals { stopped: &|| far.get(), paused: &|| false };
+    let signals = Signals { stopped: &|| far.get(), ..Signals::NONE };
     let copied =
         run_with(Work::Copy(&list), Care::default(), signals, &mut |now| far.set(now.bytes_done > 1 << 20)).unwrap();
     let complete = copied.outcomes.iter().filter(|outcome| outcome.failed.is_none()).count();
@@ -263,7 +257,7 @@ fn a_folder_that_was_stopped_is_never_called_done() {
         temp.file(&format!("tree/{}/{number}.txt", number % 9), "x");
     }
     let far = std::cell::Cell::new(false);
-    let signals = Signals { stopped: &|| far.get(), paused: &|| false };
+    let signals = Signals { stopped: &|| far.get(), ..Signals::NONE };
     let target = temp.path("copy");
     let copied =
         run_with(Work::Copy(&[to(&temp.path("tree"), &target, false)]), Care::default(), signals, &mut |now| {
@@ -278,7 +272,7 @@ fn a_name_that_was_taken_at_the_last_moment_is_not_replaced() {
     let temp = Temp::new();
     let (one, two) = (temp.file("1/a.txt", "one"), temp.file("2/a.txt", "two"));
     let target = temp.path("a.txt");
-    let copied = copy(&[to(&one, &target, false), to(&two, &target, false)], NEVER, &mut |_| {}).unwrap();
+    let copied = copy(&[to(&one, &target, false), to(&two, &target, false)], Signals::NONE, &mut |_| {}).unwrap();
     assert_eq!(reasons(&copied.outcomes), [None, None]);
     let mut texts: Vec<_> =
         copied.outcomes.iter().map(|outcome| fs::read_to_string(outcome.now_at.as_ref().unwrap()).unwrap()).collect();
@@ -298,11 +292,11 @@ fn deep_paths_and_an_empty_list_are_no_problem() {
     fs::create_dir_all(&deep).unwrap();
     fs::write(deep.join("a.txt"), "deep").unwrap();
     let target = temp.path("copy");
-    let copied = copy(&[to(&temp.path("tree"), &target, false)], NEVER, &mut |_| {}).unwrap();
+    let copied = copy(&[to(&temp.path("tree"), &target, false)], Signals::NONE, &mut |_| {}).unwrap();
     assert_eq!(copied.outcomes, [done(&target)]);
     let inside = deep.strip_prefix(long_path(&temp.path("tree")).unwrap()).unwrap().join("a.txt");
     assert_eq!(fs::read_to_string(long_path(&target).unwrap().join(inside)).unwrap(), "deep");
-    assert!(copy(&[], NEVER, &mut |_| {}).unwrap().outcomes.is_empty());
+    assert!(copy(&[], Signals::NONE, &mut |_| {}).unwrap().outcomes.is_empty());
 }
 
 /// How `tools/bench/README.md` measures the copy of many small files.
@@ -320,7 +314,7 @@ fn many_small_files_against_windows() {
         assert_eq!(by_windows(&temp.path("tree"), &theirs), [done(&theirs)]);
         let windows = started.elapsed();
         let started = Instant::now();
-        copy(&[to(&temp.path("tree"), &ours, false)], NEVER, &mut |_| {}).unwrap();
+        copy(&[to(&temp.path("tree"), &ours, false)], Signals::NONE, &mut |_| {}).unwrap();
         let fast = started.elapsed();
         println!("round {round}: Windows {windows:?}, fast {fast:?}, {:.1} times", windows.div_duration_f64(fast));
         fs::remove_dir_all(ours).unwrap();

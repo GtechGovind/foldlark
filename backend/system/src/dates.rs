@@ -1,6 +1,6 @@
 //! Dates and times as the user has chosen them in the settings of Windows.
 
-use std::time::{SystemTime, UNIX_EPOCH};
+use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
 use windows::{
     Win32::{
@@ -12,18 +12,35 @@ use windows::{
 };
 
 /// Seconds from 1601, where Windows starts counting, to 1970.
-const WINDOWS_TO_UNIX: u64 = 11_644_473_600;
+pub const SECONDS_TO_1970: u64 = 11_644_473_600;
+/// Windows counts in steps of 100 nanoseconds.
+pub const STEPS_PER_SECOND: u64 = 10_000_000;
 /// Longer than any date or time.
 const LONGEST: usize = 128;
+
+/// The steps since 1601.
+pub fn steps(time: FILETIME) -> u64 {
+    u64::from(time.dwHighDateTime) << 32 | u64::from(time.dwLowDateTime)
+}
+
+pub fn file_time(steps: u64) -> FILETIME {
+    FILETIME { dwLowDateTime: steps as u32, dwHighDateTime: (steps >> 32) as u32 }
+}
+
+/// `None` for a time before 1970.
+pub fn system_time(time: FILETIME) -> Option<SystemTime> {
+    let since = steps(time).checked_sub(SECONDS_TO_1970 * STEPS_PER_SECOND)?;
+    let nanos = (since % STEPS_PER_SECOND) as u32 * 100;
+    UNIX_EPOCH.checked_add(Duration::new(since / STEPS_PER_SECOND, nanos))
+}
 
 /// Such as "28.12.2026 16:20". Never touches the disk. `None` for a time that Windows cannot name.
 pub fn full_date(time: SystemTime) -> Option<String> {
     let seconds = match time.duration_since(UNIX_EPOCH) {
-        Ok(after) => after.as_secs().checked_add(WINDOWS_TO_UNIX)?,
-        Err(before) => WINDOWS_TO_UNIX.checked_sub(before.duration().as_secs())?,
+        Ok(after) => after.as_secs().checked_add(SECONDS_TO_1970)?,
+        Err(before) => SECONDS_TO_1970.checked_sub(before.duration().as_secs())?,
     };
-    let ticks = seconds.checked_mul(10_000_000)?;
-    let file = FILETIME { dwLowDateTime: ticks as u32, dwHighDateTime: (ticks >> 32) as u32 };
+    let file = file_time(seconds.checked_mul(STEPS_PER_SECOND)?);
     let (mut world, mut local) = (SYSTEMTIME::default(), SYSTEMTIME::default());
     // SAFETY: all pointers are to values on this stack.
     unsafe {

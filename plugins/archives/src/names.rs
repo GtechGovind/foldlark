@@ -19,6 +19,8 @@ pub const TWICE: &str = "archive_name_twice";
 pub const TOO_LONG: &str = "name_too_long";
 /// In letters, for the whole path inside the archive.
 const LONGEST: usize = 16_000;
+/// Folders in folders. No real archive has more.
+const DEEPEST: usize = 250;
 
 /// The parts of `raw`, joined with `/`. Empty for the archive's own top folder.
 ///
@@ -32,7 +34,10 @@ pub fn clean(raw: &str) -> Result<String, &'static str> {
         return Err(UNSAFE);
     }
     let mut clean = String::with_capacity(raw.len());
-    for part in raw.split(is_separator).filter(|part| !matches!(*part, "" | ".")) {
+    for (depth, part) in raw.split(is_separator).filter(|part| !matches!(*part, "" | ".")).enumerate() {
+        if depth == DEEPEST {
+            return Err(TOO_LONG);
+        }
         // A colon is a drive letter or an alternate stream.
         if part == ".." || part.contains(':') {
             return Err(UNSAFE);

@@ -18,7 +18,7 @@ use windows::{
 
 use super::{
     FolderError,
-    list::{is_cloud_only, time_from_windows},
+    list::{is_only_in_cloud, time_from_windows},
     path::{long_path, open_folder},
     records::{Buffer, fill, name_at, records, u32_at, u64_at},
 };
@@ -172,7 +172,7 @@ fn add_folder(
                         name,
                         size,
                         modified: time_from_windows(changed),
-                        cloud_only: is_cloud_only(attributes),
+                        cloud_only: is_only_in_cloud(attributes),
                     }),
                 );
             }

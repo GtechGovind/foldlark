@@ -137,6 +137,18 @@ fn resting() {
     let stopped: Result<u32, _> = plugin.call_resting(&"until stopped", SHORT / 2, &wish, &mut count);
     assert_eq!(stopped, Err(PluginError::Stopped));
     assert!(at_end_of_rest <= seen_resting.load(Ordering::Relaxed) + 1, "it must stand still");
+
+    // Stopped while it stands still, it ends as well, and the program goes on.
+    let before = ask(&plugin, "process");
+    let started = Instant::now();
+    let wish = || match started.elapsed() {
+        now if now < SHORT / 4 => Wish::GoOn,
+        now if now < SHORT => Wish::Rest,
+        _ => Wish::Stop,
+    };
+    let stopped: Result<u32, _> = plugin.call_resting(&"until stopped", SHORT, &wish, &mut |_: u32| ());
+    assert_eq!(stopped, Err(PluginError::Stopped));
+    assert_eq!(ask(&plugin, "process"), before);
 }
 
 fn hanging_and_crashing() {

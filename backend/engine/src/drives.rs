@@ -6,7 +6,7 @@ use std::{
     fs, io,
     path::{Path, PathBuf},
     sync::{
-        Mutex, PoisonError,
+        Mutex,
         atomic::{AtomicUsize, Ordering},
     },
     thread,
@@ -15,6 +15,7 @@ use std::{
 
 use backend_core::{
     items::ItemKind,
+    locks::lock,
     logs::{Job, events},
     navigation::{is_remote, nearest_folder, server_name},
 };
@@ -187,7 +188,7 @@ fn permissions(path: &Path) -> Option<Permissions> {
 fn send_drives(known: &Mutex<Vec<Drive>>, events: &Events<Vec<Drive>>, stopped: &dyn Fn() -> bool) {
     let mut seen: Vec<PathBuf> = Vec::new();
     let send = |change: &mut dyn FnMut(&mut Vec<Drive>)| {
-        let mut drives = known.lock().unwrap_or_else(PoisonError::into_inner);
+        let mut drives = lock(known);
         // A newer round may have started while this one waited.
         if !stopped() {
             change(&mut drives);

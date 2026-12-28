@@ -7,10 +7,11 @@ use std::{
 };
 
 use backend_core::search::small_letter;
+use backend_system::folders::long_names;
 
 use crate::{
     drive::follow::Worker,
-    drive::list::{CLOSED, ListError, long_names, look_at},
+    drive::list::{CLOSED, ListError, look_at},
     drive::refresh::Seen,
     drive::watch::Change,
     lock,

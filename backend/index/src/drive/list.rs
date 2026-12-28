@@ -4,21 +4,23 @@
 
 use std::{
     ffi::OsString,
-    os::windows::ffi::{OsStrExt, OsStringExt},
-    path::{Path, PathBuf},
+    os::windows::ffi::OsStringExt,
+    path::Path,
     time::{Duration, SystemTime},
 };
 
 use backend_core::items::{Item, ItemKind};
-use backend_system::folders::{FolderError, RawEntry, read_entries};
+use backend_system::{
+    dates::{SECONDS_TO_1970, STEPS_PER_SECOND, steps},
+    folders::{FolderError, RawEntry, is_only_in_cloud, long_path, read_entries},
+};
 use windows::{
     Win32::Storage::FileSystem::{
-        FILE_ATTRIBUTE_DIRECTORY, FILE_ATTRIBUTE_HIDDEN, FILE_ATTRIBUTE_OFFLINE, FILE_ATTRIBUTE_RECALL_ON_DATA_ACCESS,
-        FILE_ATTRIBUTE_RECALL_ON_OPEN, FILE_ATTRIBUTE_REPARSE_POINT, FILE_ATTRIBUTE_SYSTEM, FILE_FLAGS_AND_ATTRIBUTES,
-        FIND_FIRST_EX_FLAGS, FindClose, FindExInfoBasic, FindExSearchNameMatch, FindFirstFileExW, GetLongPathNameW,
-        WIN32_FIND_DATAW,
+        FILE_ATTRIBUTE_DIRECTORY, FILE_ATTRIBUTE_HIDDEN, FILE_ATTRIBUTE_RECALL_ON_OPEN, FILE_ATTRIBUTE_REPARSE_POINT,
+        FILE_ATTRIBUTE_SYSTEM, FILE_FLAGS_AND_ATTRIBUTES, FIND_FIRST_EX_FLAGS, FindClose, FindExInfoBasic,
+        FindExSearchNameMatch, FindFirstFileExW, WIN32_FIND_DATAW,
     },
-    core::{HSTRING, PCWSTR},
+    core::HSTRING,
 };
 
 pub const FOLDER: u8 = 1;
@@ -30,9 +32,6 @@ pub const CLOSED: u8 = 16;
 
 /// Set in the kind of a reparse point that stands for something elsewhere, such as a junction.
 const STANDS_FOR_ANOTHER: u32 = 0x2000_0000;
-
-/// Seconds between 1601, where Windows starts counting, and 1970.
-const SECONDS_TO_1970: u64 = 11_644_473_600;
 
 /// One file or folder as the disk describes it.
 pub struct Entry {
@@ -80,14 +79,13 @@ pub fn look_at(path: &Path) -> Option<Entry> {
     let mut found = WIN32_FIND_DATAW::default();
     // SAFETY: `found` is the structure this level fills, and the handle is closed right after.
     unsafe {
-        let path = HSTRING::from(long_path(path).as_path());
+        let path = HSTRING::from(long_path(path).ok()?.as_path());
         let into = (&raw mut found).cast();
         let search =
             FindFirstFileExW(&path, FindExInfoBasic, into, FindExSearchNameMatch, None, FIND_FIRST_EX_FLAGS(0)).ok()?;
         // The answer is already here.
         let _ = FindClose(search);
     }
-    let both = |high: u32, low: u32| u64::from(high) << 32 | u64::from(low);
     let name = found.cFileName.split(|unit| *unit == 0).next().unwrap_or_default();
     let is_link =
         found.dwFileAttributes & FILE_ATTRIBUTE_REPARSE_POINT.0 != 0 && found.dwReserved0 & STANDS_FOR_ANOTHER != 0;
@@ -95,19 +93,9 @@ pub fn look_at(path: &Path) -> Option<Entry> {
         OsString::from_wide(name),
         found.dwFileAttributes,
         is_link,
-        both(found.nFileSizeHigh, found.nFileSizeLow),
-        both(found.ftLastWriteTime.dwHighDateTime, found.ftLastWriteTime.dwLowDateTime),
+        u64::from(found.nFileSizeHigh) << 32 | u64::from(found.nFileSizeLow),
+        steps(found.ftLastWriteTime),
     ))
-}
-
-/// The path with long names, when a program reported it with old short ones such as `PROGRA~1`.
-pub fn long_names(path: &Path) -> Option<PathBuf> {
-    let short: Vec<u16> = path.as_os_str().encode_wide().chain([0]).collect();
-    let mut long = vec![0; 32_768];
-    // SAFETY: the path ends with a zero, and Windows is given the real length of `long`.
-    let length = unsafe { GetLongPathNameW(PCWSTR(short.as_ptr()), Some(&mut long)) } as usize;
-    // Zero means that the path does not exist.
-    long.get(..length).filter(|name| !name.is_empty()).map(|name| OsString::from_wide(name).into())
 }
 
 /// Builds the item that the rest of the app shows.
@@ -127,7 +115,6 @@ fn entry(name: OsString, attributes: u32, is_link: bool, size: u64, modified: u6
     let has = |attribute: FILE_FLAGS_AND_ATTRIBUTES| attributes & attribute.0 != 0;
     let folder = has(FILE_ATTRIBUTE_DIRECTORY);
     let on_open = has(FILE_ATTRIBUTE_RECALL_ON_OPEN);
-    let cloud = on_open || has(FILE_ATTRIBUTE_RECALL_ON_DATA_ACCESS | FILE_ATTRIBUTE_OFFLINE);
     let flag = |set: bool, flag: u8| if set { flag } else { 0 };
     Entry {
         name,
@@ -136,7 +123,7 @@ fn entry(name: OsString, attributes: u32, is_link: bool, size: u64, modified: u6
         flags: flag(folder, FOLDER)
             | flag(has(FILE_ATTRIBUTE_HIDDEN), HIDDEN)
             | flag(has(FILE_ATTRIBUTE_SYSTEM), SYSTEM)
-            | flag(cloud, CLOUD_ONLY)
+            | flag(is_only_in_cloud(attributes), CLOUD_ONLY)
             | flag(folder && (is_link || on_open), CLOSED),
         file: 0,
     }
@@ -144,7 +131,7 @@ fn entry(name: OsString, attributes: u32, is_link: bool, size: u64, modified: u6
 
 /// From steps of 100 nanoseconds since 1601 to seconds since 1970.
 fn seconds(time: u64) -> u32 {
-    u32::try_from((time / 10_000_000).saturating_sub(SECONDS_TO_1970)).unwrap_or(u32::MAX)
+    u32::try_from((time / STEPS_PER_SECOND).saturating_sub(SECONDS_TO_1970)).unwrap_or(u32::MAX)
 }
 
 fn reason(error: FolderError) -> ListError {
@@ -154,22 +141,3 @@ fn reason(error: FolderError) -> ListError {
         _ => ListError::Unreadable,
     }
 }
-
-/// The form of a path that Windows takes as it is, however long and with a dot or space at the end.
-fn long_path(path: &Path) -> PathBuf {
-    // Putting the parts together again leaves only backslashes, which this form needs.
-    let clean = path.components().collect::<PathBuf>().into_os_string();
-    let (start, rest) = match clean.as_encoded_bytes() {
-        [b'\\', b'\\', b'?', ..] => return clean.into(),
-        [b'\\', b'\\', ..] => (r"\\?\UNC", 1),
-        _ => (r"\\?\", 0),
-    };
-    let mut long = OsString::from(start);
-    let units: Vec<u16> = clean.encode_wide().skip(rest).collect();
-    long.push(OsString::from_wide(&units));
-    long.into()
-}
-
-#[cfg(test)]
-#[path = "../../tests/unit/drive/list.rs"]
-mod tests;

@@ -64,8 +64,7 @@ fn facts(path: &Path) -> (u64, u64, u32, String) {
 }
 
 fn copy(from: &Path, copy: &Path) {
-    let signals = Signals { stopped: &|| false, paused: &|| false };
-    let copied = run_with(Work::Copy(&[to(from, copy, false)]), EXACT, signals, &mut |_| {}).unwrap();
+    let copied = run_with(Work::Copy(&[to(from, copy, false)]), EXACT, Signals::NONE, &mut |_| {}).unwrap();
     assert_eq!((copied.outcomes, copied.inside), (vec![done(copy)], Vec::new()));
 }
 

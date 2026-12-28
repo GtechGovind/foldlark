@@ -47,7 +47,7 @@ fn windows_knows_that_it_came_from_outside() {
     let place = TestPlace::new("mark");
     let path = save(&place, "setup.exe", b"MZ");
     let mark = fs::read(format!("{}:Zone.Identifier", path.display())).unwrap();
-    assert_eq!(mark, FROM_OUTSIDE);
+    assert_eq!(mark, b"[ZoneTransfer]\r\nZoneId=3\r\n");
 }
 
 #[test]

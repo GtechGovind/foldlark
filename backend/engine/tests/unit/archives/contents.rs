@@ -20,6 +20,17 @@ fn makes_folders_that_the_archive_does_not_name() {
     assert_eq!(contents.amount("a/b/one.txt"), Amount { files: 1, folders: 0, bytes: 5 });
 }
 
+/// It once took a part of the stack for each folder, and the app ended.
+#[test]
+fn very_deep_folders_do_no_harm() {
+    let mut contents = Contents::default();
+    let deep = "a/".repeat(100_000);
+    contents.add(vec![entry(&format!("{deep}f"), false, 5)]).unwrap();
+    contents.finish(Done::default());
+    assert_eq!(contents.amount("a").files, 1);
+    assert!(contents.is_file(&format!("{deep}f")));
+}
+
 #[test]
 fn does_not_trust_the_plugin() {
     for name in ["../evil", "a/../b", r"a\b", "C:/x", "a:b", "CON", "", "a//b", "a."] {

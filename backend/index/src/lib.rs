@@ -19,14 +19,15 @@ mod tests;
 use std::{
     fs, io,
     path::{Path, PathBuf},
-    sync::{
-        Arc, Mutex, MutexGuard, PoisonError, RwLock, RwLockReadGuard, RwLockWriteGuard, atomic::Ordering, mpsc::channel,
-    },
+    sync::{Arc, Mutex, MutexGuard, RwLock, atomic::Ordering, mpsc::channel},
     thread::{self, JoinHandle},
     time::{Duration, SystemTime},
 };
 
-use backend_core::search::Words;
+use backend_core::{
+    locks::{lock, read, write},
+    search::Words,
+};
 use backend_system::signal::Signal;
 
 use crate::{background::Workers, drive::Drive, names::Names, names::snapshot};
@@ -310,17 +311,4 @@ fn join(thread: Option<JoinHandle<()>>) {
         // It only returns an error after a panic, and then there is nothing left to save.
         let _ = thread.join();
     }
-}
-
-fn lock<T>(lock: &Mutex<T>) -> MutexGuard<'_, T> {
-    lock.lock().unwrap_or_else(PoisonError::into_inner)
-}
-
-/// A lock is still good after a panic elsewhere, so searches go on.
-fn read<T>(lock: &RwLock<T>) -> RwLockReadGuard<'_, T> {
-    lock.read().unwrap_or_else(PoisonError::into_inner)
-}
-
-fn write<T>(lock: &RwLock<T>) -> RwLockWriteGuard<'_, T> {
-    lock.write().unwrap_or_else(PoisonError::into_inner)
 }

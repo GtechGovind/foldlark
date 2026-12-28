@@ -49,6 +49,11 @@ pub(crate) fn mark(path: &Path) -> io::Result<Option<String>> {
     Ok(Some(String::from_utf8_lossy(&bytes).into_owned()))
 }
 
+/// As browsers do: Windows warns before it runs a file from another computer. Not every drive can keep the mark.
+pub fn mark_as_foreign(path: &Path) {
+    let _ = stream(path).and_then(|stream| fs::write(stream, "[ZoneTransfer]\r\nZoneId=3\r\n"));
+}
+
 /// Writes the mark, or takes it away. The date of the file stays.
 pub(crate) fn set_mark(path: &Path, mark: Option<&str>) -> io::Result<()> {
     let changed = fs::metadata(path)?.modified()?;

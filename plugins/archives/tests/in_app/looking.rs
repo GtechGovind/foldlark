@@ -1,18 +1,24 @@
 //! Archives as folders, and what is in them as files.
 
-use std::{fs, path::Path};
+use std::{
+    fs,
+    os::windows::fs::OpenOptionsExt,
+    path::Path,
+    time::{Duration, Instant},
+};
 
 use backend_core::navigation::{List, Place as Folder};
 use backend_engine::{
+    Engine,
     drives::Found,
     files::{FolderEvent, Look, Rows},
     media::Preview,
-    operations::{Fetched, Task},
+    operations::{Fetched, Question, Reply, Task},
     places::Target,
 };
-use plugin_api::archives::Format;
+use plugin_api::archives::{Format, How, Password};
 
-use crate::place::Place;
+use crate::place::{Place, how};
 
 fn names(rows: &Rows) -> Vec<&str> {
     rows.visible.iter().map(|at| rows.items[*at].name.as_str()).collect()
@@ -128,4 +134,39 @@ fn a_file_is_taken_out_to_open_or_preview_it() {
     let preview = place.engine().media.preview(archive, 100, 80).unwrap();
     let Some(Preview::Archive(contents)) = preview.next_blocking() else { panic!("no list") };
     assert_eq!(contents.amount("").files, 1);
+}
+
+#[test]
+fn files_of_a_locked_archive_do_not_stay_in_the_clear() {
+    let mut place = Place::new();
+    let (open, secret) = (place.file("open.txt", "open"), place.file("secret.txt", "secret"));
+    let (usual, locked) = (place.path("usual.zip"), place.path("locked.zip"));
+    place.done(Task::Pack { items: vec![open], to: usual.clone(), how: how(Format::Zip) });
+    let with_password = How { password: Some(Password("key".into())), ..how(Format::Zip) };
+    place.done(Task::Pack { items: vec![secret], to: locked.clone(), how: with_password });
+    // Opening protects the file against changes, and it must go all the same.
+    let fetch = |place: &Place, archive: &Path, name: &str| {
+        let task = Task::Fetch { items: vec![archive.join(name)], reason: Fetched::Open };
+        let answer = |_: &Question| Reply::Password(Password("key".into()));
+        place.run_with(task, answer).summary.fetched.remove(0)
+    };
+    let kept = fetch(&place, &usual, "open.txt");
+    let clear = fetch(&place, &locked, "secret.txt");
+    assert_eq!(fs::read_to_string(&clear).unwrap(), "secret");
+    place.engine().lock_archives();
+    assert!(!clear.exists() && kept.exists());
+
+    // Another app has it open at the end, so it goes at the next start.
+    let clear = fetch(&place, &locked, "secret.txt");
+    let busy = fs::OpenOptions::new().read(true).share_mode(1).open(&clear).unwrap();
+    place.engine.take().unwrap().close();
+    assert!(clear.exists());
+    drop(busy);
+    // The threads of the last one may take a moment to end.
+    let started = Instant::now();
+    while clear.exists() {
+        Engine::new(&place.path("data")).clean_up();
+        assert!(started.elapsed() < Duration::from_secs(20));
+    }
+    assert!(kept.exists());
 }

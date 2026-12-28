@@ -110,7 +110,7 @@ fn folders_open_like_others() {
     assert_eq!(names(&small, "a").unwrap(), ["inside.txt"]);
     assert_eq!(names(&small, "gone/deeper"), Err("not_found"));
 
-    let drives = Drives::new(&Archives::new(&small.here.0.join("data")));
+    let drives = Drives::new(&Archives::new(&Shared::new(&small.here.0.join("data"))));
     let found = drives.look(["b.txt", "a", "a/x/y"].map(|path| small.path(path)).into()).unwrap();
     let found: Vec<_> = std::iter::from_fn(|| found.next_blocking()).map(|(_, found)| found).collect();
     assert_eq!(found, [Found::File, Found::Folder, Found::Gone { nearest: Some(small.path("a")) }]);

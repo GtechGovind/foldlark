@@ -7,15 +7,16 @@ use std::{
     collections::HashMap,
     io,
     path::{Path, PathBuf},
-    sync::{Arc, Mutex, MutexGuard, PoisonError},
+    sync::{Arc, Mutex, MutexGuard},
     thread,
     time::{Duration, Instant, SystemTime},
 };
 
 use async_channel::{Receiver, Sender};
 use backend_core::{
-    home::{AppUse, Fits, Known, Never, NeverSuggest, Reason, Suggestion, Together, Use, UseAction, rank},
+    home::{AppUse, Fits, Known, Never, NeverSuggest, Reason, Suggestion, Together, Use, UseAction, path_key, rank},
     items::{ItemKind, ItemPath},
+    locks::lock,
     logs::{Job, events},
     navigation::is_remote,
     store::{SavedPin, Store, StoreError},
@@ -520,11 +521,11 @@ impl Home {
         let found = rank(&known, &exists, &|| cancel.is_stopped())?;
         let mut last_uses: HashMap<PathBuf, SystemTime> = HashMap::new();
         for one in history.iter().chain(windows_recent) {
-            let last = last_uses.entry(plain(&one.path).into()).or_insert(one.time);
+            let last = last_uses.entry(path_key(&one.path).into()).or_insert(one.time);
             *last = one.time.max(*last);
         }
         let item = |one: Suggestion<ItemPath>| SuggestedItem {
-            used: last_uses.get(Path::new(&plain(&one.what))).copied(),
+            used: last_uses.get(Path::new(&path_key(&one.what))).copied(),
             path: one.what,
             reason: one.reason,
         };
@@ -656,7 +657,7 @@ impl Home {
     }
 
     fn memory(&self) -> MutexGuard<'_, Memory> {
-        self.memory.lock().unwrap_or_else(PoisonError::into_inner)
+        lock(&self.memory)
     }
 }
 
@@ -692,10 +693,12 @@ impl Memory {
 pub fn hides(rule: &Never, path: &Path, kind: ItemKind) -> bool {
     match rule {
         Never::Item(item) => is_same(item, path),
-        Never::Folder(folder) => !folder.as_os_str().is_empty() && Path::new(&plain(path)).starts_with(plain(folder)),
+        Never::Folder(folder) => {
+            !folder.as_os_str().is_empty() && Path::new(&path_key(path)).starts_with(path_key(folder))
+        }
         Never::FileType(ending) => {
             kind == ItemKind::File
-                && Path::new(&plain(path))
+                && Path::new(&path_key(path))
                     .extension()
                     .is_some_and(|own| own.to_string_lossy() == ending.trim_start_matches('.').to_lowercase())
         }
@@ -704,17 +707,7 @@ pub fn hides(rule: &Never, path: &Path, kind: ItemKind) -> bool {
 }
 
 pub(crate) fn is_same(one: &Path, other: &Path) -> bool {
-    one == other || Path::new(&plain(one)) == Path::new(&plain(other))
-}
-
-/// Small letters and no long-path mark. `Path` itself takes care of slashes.
-fn plain(path: &Path) -> String {
-    let text = path.to_string_lossy().to_lowercase();
-    match (text.strip_prefix(r"\\?\unc\"), text.strip_prefix(r"\\?\")) {
-        (Some(network), _) => format!(r"\\{network}"),
-        (_, Some(rest)) => rest.to_owned(),
-        _ => text,
-    }
+    one == other || Path::new(&path_key(one)) == Path::new(&path_key(other))
 }
 
 #[cfg(test)]

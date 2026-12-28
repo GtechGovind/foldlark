@@ -48,6 +48,7 @@ impl Place {
     /// Like closing the app and starting it again.
     pub fn restart(&mut self) {
         self.operations = operations_in(&self.root, self.uses_bin);
+        wait_for_end(&self.path("data"));
     }
 
     pub fn path(&self, name: &str) -> PathBuf {
@@ -151,9 +152,17 @@ impl Drop for Place {
     }
 }
 
+/// Waits until no copy of the app uses `data`. A job that just ended may hold it a moment longer.
+pub fn wait_for_end(data: &Path) {
+    // The gate stays.
+    while fs::read_dir(data.join("running")).is_ok_and(|files| files.count() > 1) {
+        std::thread::sleep(Duration::from_millis(5));
+    }
+}
+
 pub fn operations_in(root: &Path, bin: bool) -> Operations {
-    let data = root.join("data");
-    let mut operations = Operations::new(&Shared::new(&data), &Archives::new(&data));
+    let shared = Shared::new(&root.join("data"));
+    let mut operations = Operations::new(&shared, &Archives::new(&shared));
     if !bin {
         operations.has_bin = |_| false;
     }

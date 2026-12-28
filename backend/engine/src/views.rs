@@ -2,11 +2,12 @@
 
 use std::{
     io,
-    sync::{Arc, Mutex, MutexGuard, PoisonError},
+    sync::{Arc, Mutex, MutexGuard},
 };
 
 use backend_core::{
     items::{Item, Kind},
+    locks::lock,
     logs::{Job, events},
     navigation::Place,
     settings::{View, ViewSource, main_kind, rule_for},
@@ -99,7 +100,7 @@ impl Views {
 
     /// A panic in another worker leaves whole entries behind, so carry on.
     fn lock(&self) -> MutexGuard<'_, Vec<(Place, Option<View>)>> {
-        self.waiting.lock().unwrap_or_else(PoisonError::into_inner)
+        lock(&self.waiting)
     }
 }
 
