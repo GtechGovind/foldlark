@@ -6,7 +6,7 @@ use gpui::{
     AnyElement, Context, IntoElement, ParentElement, PathPromptOptions, StatefulInteractiveElement, Styled, div, px,
 };
 
-use super::{SettingsView, controls::button, draw::row};
+use super::{SettingsView, controls::button, draw::row, explore::files};
 use crate::{
     app::Backend,
     ui::{
@@ -65,15 +65,15 @@ impl SettingsView {
     /// `stored` says plainly what is kept.
     pub(super) fn text_index_state(&self, stored: &'static str, cx: &mut Context<Self>) -> AnyElement {
         let info = self.index.text.as_ref();
-        let files = number(info.map_or(0, |info| info.files) as usize);
+        let count = info.map_or(0, |info| info.files) as usize;
         let state = match info.map(|info| info.state) {
             _ if !self.now.text_index => None,
             _ if self.now.text_index_folders.is_empty() => Some(t("settings.text_index.none").to_string()),
             None | Some(TextIndexState::Off | TextIndexState::Starting) => {
                 Some(t("settings.text_index.starting").to_string())
             }
-            Some(TextIndexState::Reading) => Some(t_with("settings.text_index.reading", files)),
-            Some(TextIndexState::Ready) => Some(t_with("settings.text_index.files", files)),
+            Some(TextIndexState::Reading) => Some(t_with("settings.text_index.reading", number(count))),
+            Some(TextIndexState::Ready) => Some(files(count)),
             Some(TextIndexState::Waiting(WaitsFor::Power)) => Some(t("settings.text_index.on_battery").to_string()),
             Some(TextIndexState::Waiting(WaitsFor::Quiet)) => Some(t("settings.text_index.busy").to_string()),
             Some(TextIndexState::Unavailable) => Some(t("settings.text_index.unavailable").to_string()),

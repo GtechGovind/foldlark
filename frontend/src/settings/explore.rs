@@ -156,7 +156,7 @@ fn shares(kinds: &[KindShare], cx: &App) -> Div {
             .gap(px(12.))
             .child(div().w(px(90.)).flex_none().truncate().child(name))
             .child(div().flex_1().h(px(8.)).rounded(px(4.)).bg(quiet(cx)).child(share))
-            .child(small(t_with("settings.explore.share", number(kind.files as usize)), cx))
+            .child(small(files(kind.files as usize), cx))
             .child(small(size(kind.bytes), cx))
     }))
 }
@@ -170,6 +170,11 @@ fn waiting(cx: &App) -> Div {
 
 fn note(key: &'static str, cx: &App) -> Div {
     div().py(px(10.)).text_color(colors(cx).muted).child(t(key))
+}
+
+/// "1 file", or how many.
+pub(super) fn files(count: usize) -> String {
+    if count == 1 { t("settings.files.one").into() } else { t_with("settings.files.many", number(count)) }
 }
 
 fn small(text: String, cx: &App) -> Div {
