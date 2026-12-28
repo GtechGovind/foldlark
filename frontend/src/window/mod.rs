@@ -27,6 +27,9 @@ mod tests_moves;
 #[path = "../../tests/unit/window/places.rs"]
 mod tests_places;
 #[cfg(test)]
+#[path = "../../tests/unit/window/portable.rs"]
+mod tests_portable;
+#[cfg(test)]
 #[path = "../../tests/unit/window/session.rs"]
 mod tests_session;
 #[cfg(test)]

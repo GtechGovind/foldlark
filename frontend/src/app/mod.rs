@@ -5,6 +5,7 @@ mod command_line;
 mod commands;
 mod keys;
 mod look;
+pub(crate) mod portable;
 mod start;
 
 use std::{path::PathBuf, time::Duration};
@@ -20,6 +21,7 @@ pub use background::window_closed;
 pub use commands::{Command, FileWork, Run};
 pub use keys::action_for_key;
 pub use look::{apply_look, change_settings};
+pub use portable::is_portable;
 pub use start::after_first_frame;
 #[cfg(test)]
 pub use start::follow_settings;
@@ -60,7 +62,7 @@ pub fn run() {
         }
         Wish::GiveBack => std::process::exit(i32::from(explorer::give_back_now().is_err())),
     };
-    let (data, name) = data_folder();
+    let (data, name, is_portable) = data_folder();
     let listener = match instance::start_or_hand_over(&name, &ask) {
         Start::First(listener) => Some(listener),
         // Without a window, nobody could reach this copy.
@@ -68,6 +70,9 @@ pub fn run() {
         Start::NoAnswer => None,
         Start::HandedOver => return,
     };
+    let mut copy = is_portable.then(|| portable::copy_when_read_only(&data)).flatten();
+    let is_read_only = copy.is_some();
+    let data = copy.as_ref().map_or(data, |copy| copy.data.clone());
     let start = start::start_logs(data.join("logs"));
     logs::ledger::keep(&data, "app");
     let engine = Engine::new(&data);
@@ -77,24 +82,33 @@ pub fn run() {
         app = app.with_windowing(WindowingRequest::Headless);
     }
     app.run(move |cx: &mut App| {
-        cx.set_app_identity(NAME, NAME);
+        if is_portable {
+            portable::install(is_read_only, cx);
+        } else {
+            // Windows' registry holds this name once the app shows a message of Windows.
+            cx.set_app_identity(NAME, NAME);
+        }
         gpui_component::init(cx);
         ui::theme::allow_mica(instance::can_draw_mica(), cx);
         Backend::install(engine, cx);
         look::apply_look(cx);
         cx.set_global(start::LaterStarts(listener));
         cx.on_window_closed(|cx, _| background::window_closed(cx)).detach();
-        cx.on_app_quit(|cx| {
+        cx.on_app_quit(move |cx| {
+            let copy = copy.take();
             crate::window::quit(cx);
-            let Engine { search, settings, last_session, workspaces, .. } = Backend::engine(cx);
+            let engine = Backend::engine(cx);
             cx.background_executor().spawn(async move {
                 // Such as where the window was. Without a disk to write to, nothing more can be done.
-                let _ = settings.change(|_| ());
-                last_session.finish();
-                workspaces.finish();
-                search.close();
+                let _ = engine.settings.change(|_| ());
+                engine.last_session.finish();
+                engine.workspaces.finish();
+                engine.search.close();
+                engine.close();
                 logs::note(events::APP_STOP);
                 logs::flush(Duration::from_millis(500));
+                // The last, because everything above still writes to it.
+                drop(copy);
             })
         })
         .detach();
@@ -109,14 +123,18 @@ pub fn run() {
     });
 }
 
-/// Settings, database, logs and saved pictures live here. Also the name that all copies with this data share.
+/// Settings, database, logs and saved pictures live here. Also the name that all copies with this data
+/// share, and whether the app runs from a folder with everything beside it.
 ///
 /// Speed tests give another folder, so that they touch neither the user's data nor their running copy.
-fn data_folder() -> (PathBuf, String) {
+fn data_folder() -> (PathBuf, String, bool) {
     if let Some(folder) = std::env::var_os(DATA) {
         let name = folder.to_string_lossy().replace(['\\', '/', ':'], "-");
-        return (folder.into(), name);
+        return (folder.into(), name, false);
+    }
+    if let Some((folder, name)) = portable::folder() {
+        return (folder, name, true);
     }
     let local = std::env::var_os("LOCALAPPDATA").map_or_else(std::env::temp_dir, PathBuf::from);
-    (local.join(NAME), NAME.into())
+    (local.join(NAME), NAME.into(), false)
 }

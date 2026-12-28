@@ -36,6 +36,11 @@ impl Shared {
         opened.store.as_mut().map(work).ok_or(StoreError::Failed)
     }
 
+    /// Closes the database, after any work that still uses it. It opens again when it is needed.
+    pub fn close(&self) {
+        self.lock().store = None;
+    }
+
     /// Where a damaged database was kept, once, so the user can be told.
     pub fn take_damaged_copy(&self) -> Option<PathBuf> {
         self.lock().damaged_copy.take()

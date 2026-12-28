@@ -400,3 +400,16 @@ fn what_is_drawn_on_colours_can_be_seen(cx: &mut TestAppContext) {
         }
     });
 }
+
+#[gpui::test]
+fn an_app_that_runs_from_a_folder_offers_nothing_that_changes_windows(cx: &mut TestAppContext) {
+    let mut test = Test::new(cx);
+    let ready = format!("switch-{}", t("settings.keep_running"));
+    let start = format!("switch-{}", t("settings.start_with_windows"));
+    test.open("settings.windows");
+    assert!(test.sees(&ready).is_some() && test.sees(&start).is_some());
+    test.cx.cx.update(|cx| app::portable::install(false, cx));
+    test.open("settings.windows");
+    assert!(test.sees(&ready).is_none() && test.sees(&start).is_none());
+    assert!(test.sees("settings-content").is_some());
+}

@@ -10,11 +10,14 @@ use super::{
     PAGES, SettingsView, controls,
     options::{Control, Group, Part, Setting},
 };
-use crate::ui::{
-    controls::{pressable, quiet},
-    icons::icon,
-    text::t,
-    theme::colors,
+use crate::{
+    app::is_portable,
+    ui::{
+        controls::{pressable, quiet},
+        icons::icon,
+        text::t,
+        theme::colors,
+    },
 };
 
 /// How much fits side by side.
@@ -188,10 +191,13 @@ impl SettingsView {
 
     /// The settings of all pages that match, under the names of their pages.
     fn found(&self, cx: &mut Context<Self>) -> Vec<AnyElement> {
-        let mut found = Vec::new();
+        let (mut found, is_portable) = (Vec::new(), is_portable(cx));
         for page in PAGES {
             let groups = page.columns.into_iter().flatten();
-            let rows: Vec<_> = groups.flat_map(|group| group.rows).filter(|row| row.is_about(&self.wanted)).collect();
+            let rows: Vec<_> = groups
+                .flat_map(|group| group.rows)
+                .filter(|row| row.is_about(&self.wanted) && row.is_offered(is_portable))
+                .collect();
             if !rows.is_empty() {
                 let rows = rows.into_iter().filter_map(|row| self.setting(row, cx)).collect();
                 found.push(titled(t(page.title), rows, cx));
@@ -205,7 +211,13 @@ impl SettingsView {
     }
 
     fn group(&self, group: &'static Group, cx: &mut Context<Self>) -> AnyElement {
-        let rows: Vec<_> = group.rows.iter().filter_map(|row| self.setting(row, cx)).collect();
+        let is_portable = is_portable(cx);
+        let rows: Vec<_> = group
+            .rows
+            .iter()
+            .filter(|row| row.is_offered(is_portable))
+            .filter_map(|row| self.setting(row, cx))
+            .collect();
         if rows.is_empty() {
             return div().into_any_element();
         }

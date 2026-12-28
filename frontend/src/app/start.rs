@@ -68,6 +68,7 @@ pub fn after_first_frame(cx: &mut App) {
     if let Some(code) = std::mem::take(&mut cx.global_mut::<Working>().problem) {
         window::tell(window::settings_problem(code), cx);
     }
+    super::portable::tell_read_only(cx);
 }
 
 /// What the app does besides drawing: the index, and listening for later starts. Done once.
@@ -76,8 +77,8 @@ pub fn start_work(cx: &mut App) {
     let engine = Backend::engine(cx);
     cx.set_global(Working { problem: engine.settings.problem() });
     engine.search.start(&engine.settings);
-    // A copy for a test must not replace the program of the user.
-    if std::env::var_os(super::DATA).is_none() {
+    // A copy for a test or in a folder must not replace the program of the user.
+    if std::env::var_os(super::DATA).is_none() && !super::is_portable(cx) {
         explorer::refresh_program();
     }
     if let Some(listener) = listener {

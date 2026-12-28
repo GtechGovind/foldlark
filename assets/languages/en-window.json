@@ -115,6 +115,7 @@
   "window.restore_first": "Restore it first, then you can open it.",
   "window.clipboard_failed": "Another app is using the clipboard. Try again.",
   "window.busy": "Your PC is very busy. Try again in a moment.",
+  "window.read_only_copy": "The folder of this app is read-only. Nothing will be saved.",
   "window.database_replaced": "The app's memory was damaged. It started a new one and kept the old one as a copy.",
   "window.settings.edit_not_used": "The settings file has a mistake in it, so the last good settings stay in use.",
   "window.settings.broken": "The settings file could not be read, so the normal settings are in use.",

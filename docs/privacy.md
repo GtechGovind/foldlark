@@ -37,10 +37,15 @@ it is drawn (`backend/engine/src/media/preview.rs`).
 Everything is in one folder: `%LOCALAPPDATA%\Foldlark`. This is inside your user profile. Other users of the PC
 cannot read it unless they are administrators. Nothing in it is encrypted by the app.
 
+A copy that [runs from a folder](user-guide.md#run-it-from-a-folder) uses `Foldlark data` beside the program instead.
+Only when that folder is read-only, it works on a copy in the temporary folder, which it removes when it ends. After a
+crash the copy stays until the next start from a read-only folder.
+
 | File or folder | What it holds | Limit |
 |---|---|---|
 | `settings.json` | Your settings, the size and place of the last window, and the order of the sidebar sections. Readable text. | One small file |
 | `session.json` | The open windows and tabs, with the folders of their way back and the names of selected files, and the last closed tabs. Readable text. | One small file |
+| `workspaces.json` | The same for the workspaces you made, with their names. Not there without one. | One small file |
 | `connections.jsonl`, `connections.1.jsonl` | The list of connections, with the names or addresses of the other computers. Not there while nothing has connected. | 4 MB, oldest removed first |
 | `app.db` | The undo history, what Home remembers, your pins and your "never suggest" rules. See below. | Grows with the undo history |
 | `index\*.names` | One file per drive with the name, size, date and folder of every file on it. No file contents. | Grows with the number of files |
@@ -48,7 +53,8 @@ cannot read it unless they are administrators. Nothing in it is encrypted by the
 | `logs\app.log` | What the app did and how long it took, without names. See [Logs](#logs). | 5 files of 10 MB |
 
 Beside these there can be short-lived or rescue files: `settings.json.new` and `session.json.new` while saving,
-`session.opening` while tabs are brought back, `settings.json.broken-1`
+`session.opening` while tabs are brought back, `workspaces.json.new` while saving, `workspaces.damaged.json` when
+that file could not be read, `settings.json.broken-1`
 when a hand-edited file could not be read, `app.db-wal` and `app.db-shm` from the database, and `app.db.damaged-1`
 when the database was damaged and replaced.
 
@@ -109,7 +115,9 @@ writes to the system-wide registry.
 | Opening folders | Turning on "Open folders with this app" | `Software\Classes\Directory\shell`, `Software\Classes\Drive\shell`, and the Win+E entry under `Software\Classes\CLSID` |
 | The values that were there before | The same | `Software\Foldlark\Before` |
 | Start with Windows | Turning it on | One value, `Foldlark`, under `Software\Microsoft\Windows\CurrentVersion\Run` |
-| The name of the app for Windows | Running the app | `Software\Classes\AppUserModelId\Foldlark`. The uninstaller removes it. |
+| The name of the app for Windows | The first message of Windows from the app | `Software\Classes\AppUserModelId\Foldlark`. The uninstaller removes it. |
+
+A copy that runs from a folder writes none of this.
 
 Turning a setting off removes what it wrote and puts back what was there before
 (`backend/system/src/shell/takeover.rs`, `backend/system/src/shell/program.rs`).

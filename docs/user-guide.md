@@ -16,7 +16,7 @@ Each release has two files:
   and installs to `%LOCALAPPDATA%\Programs\Foldlark`. Windows 10 version 1809 or newer is required.
 - **`Foldlark-<version>-x64.zip`** needs no installation. Unpack it and start `Foldlark.exe`.
 
-Both keep their data in `%LOCALAPPDATA%\Foldlark`. [privacy.md](privacy.md) lists what is stored there.
+Both normally keep their data in `%LOCALAPPDATA%\Foldlark`. [privacy.md](privacy.md) lists what is stored there.
 
 The files are not signed yet, so Windows may warn before the first start. [SECURITY.md](../SECURITY.md) shows how to
 check a download.
@@ -24,6 +24,16 @@ check a download.
 To remove the app, use "Installed apps" in Windows Settings. The uninstaller first lets folders open in File
 Explorer again, then removes the program, and then asks whether your settings, the undo history and the list of file
 names go too. Your own files are never touched.
+
+### Run it from a folder
+
+Foldlark can run from a USB stick, or from any folder, without leaving anything on the PC. Unpack the zip version and
+make a folder named `Foldlark data` beside `Foldlark.exe`. From the next start everything is kept in there: settings,
+workspaces, tabs, pins, the undo history, the list of file names and the logs.
+
+Such a copy writes nothing to Windows' registry. It cannot open folders in place of File Explorer or start with
+Windows, so Settings does not offer that, and it always ends with its last window. When its folder is read-only, it
+says so and runs without saving anything.
 
 ## The window
 

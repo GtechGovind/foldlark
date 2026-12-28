@@ -13,6 +13,7 @@ pub mod last_session;
 pub mod media;
 pub mod operations;
 pub mod places;
+pub mod portable;
 mod running;
 pub mod search;
 mod session;
@@ -42,6 +43,7 @@ pub struct Engine {
     pub settings: settings::SettingsStore,
     pub shell: shell::Shell,
     pub workspaces: workspaces::Workspaces,
+    shared: Shared,
 }
 
 impl Engine {
@@ -61,6 +63,12 @@ impl Engine {
             settings: settings::SettingsStore::new(&shared),
             shell: shell::Shell,
             workspaces: workspaces::Workspaces::new(&shared),
+            shared,
         }
+    }
+
+    /// Lets go of the database, for the end of the app.
+    pub fn close(&self) {
+        self.shared.close();
     }
 }
