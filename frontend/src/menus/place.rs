@@ -3,9 +3,8 @@
 use gpui::{Bounds, Pixels, Point, Size, point, px, size};
 
 use super::rows::Menu;
+use crate::ui::touch;
 
-/// Every row, so that a finger or a shaky hand can hit it.
-pub const ROW: Pixels = px(36.);
 pub const PADDING: Pixels = px(8.);
 /// A line between two groups, with the space around it.
 pub const LINE: Pixels = px(13.);
@@ -18,10 +17,15 @@ const EDGE: Pixels = px(8.);
 /// Between a menu and the one beside it.
 const BESIDE: Pixels = px(4.);
 
+/// Every row, so that a finger or a shaky hand can hit it.
+pub fn row() -> Pixels {
+    px(touch::target(36.))
+}
+
 pub fn height(menu: &Menu) -> Pixels {
     let tiles = if menu.tiles.is_empty() { px(0.) } else { TILE + TILE_GAP };
     let rows: usize = menu.groups.iter().map(Vec::len).sum();
-    PADDING * 2. + tiles + ROW * rows + LINE * menu.groups.len().saturating_sub(1)
+    PADDING * 2. + tiles + row() * rows + LINE * menu.groups.len().saturating_sub(1)
 }
 
 /// The top of a row inside its menu, and its number among everything drawn there, lines included.
@@ -35,10 +39,10 @@ pub fn row_top(menu: &Menu, at: usize) -> (Pixels, usize) {
     let mut child = usize::from(is_tiled);
     for group in &menu.groups {
         if left < group.len() {
-            return (top + ROW * left, child + left);
+            return (top + row() * left, child + left);
         }
         left -= group.len();
-        top += ROW * group.len() + LINE;
+        top += row() * group.len() + LINE;
         child += group.len() + 1;
     }
     (top, child)
@@ -62,7 +66,7 @@ pub fn beside(menu: &Menu, parent: Bounds<Pixels>, row_top: Pixels, window: Size
 
 /// The corner of a menu that gets `more` rows later. They find room below, and nothing above them moves.
 pub fn corner(menu: &Menu, more: usize, at: Point<Pixels>, window: Size<Pixels>) -> Point<Pixels> {
-    let extra = if more == 0 { px(0.) } else { LINE + ROW * more };
+    let extra = if more == 0 { px(0.) } else { LINE + row() * more };
     let highest = (window.height - height(menu) - extra - EDGE).max(EDGE);
     point(main(menu, at, window).left(), at.y.min(highest).max(EDGE))
 }
@@ -71,7 +75,7 @@ pub fn corner(menu: &Menu, more: usize, at: Point<Pixels>, window: Size<Pixels>)
 pub fn fixed(menu: &Menu, corner: Point<Pixels>, window: Size<Pixels>) -> Bounds<Pixels> {
     let area = fitted(menu, window);
     let room = window.height - corner.y - EDGE;
-    if corner.x + area.width + EDGE > window.width || room < ROW + PADDING * 2. {
+    if corner.x + area.width + EDGE > window.width || room < row() + PADDING * 2. {
         // The window got smaller.
         return main(menu, corner, window);
     }

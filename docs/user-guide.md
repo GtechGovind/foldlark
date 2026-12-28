@@ -187,6 +187,24 @@ The Menu key or Shift+F10 opens the right-click menu for the selection.
 Hold the pen still just above a file, and a card shows its picture or its first lines. Touch the file with the button of
 the pen pressed to open its menu.
 
+### With fingers
+
+| To do | On a touch screen |
+| --- | --- |
+| Select | Tap |
+| Open | Tap twice, or once if one click opens |
+| Open the menu | Hold still, then lift |
+| Move or copy items | Hold still, then drag them to a folder. A menu asks what to do |
+| Scroll | Swipe. The list glides on |
+| Back, forward | Swipe sideways |
+| Larger or smaller icons, and zoom in the preview | Two fingers apart or together |
+| Show the sheets behind, and close them | Two fingers down, and up |
+
+A moment after the first touch, buttons and rows become large enough for fingers, and a bar at the bottom of the sheet
+holds what is done most with files. **Select several** in that bar lets each tap add an item or take it away. Moving the
+mouse brings the usual sizes back. In Settings, page "Look", **Large targets for fingers** is always on, always off, or
+automatic.
+
 ## Working with files
 
 Everything here can also be reached from the right-click menu and from the search box (Ctrl+K).
@@ -535,6 +553,7 @@ Ctrl+, opens Settings in a tab. "Find a setting" searches all pages. Every chang
 | Movement | 0 to 100% | 50% |
 | Text size | 12 to 20 px | 14 px |
 | Row height | 28 to 60 px | 40 px |
+| Large targets for fingers | Automatic, On, Off | Automatic |
 | Corners | 0 to 28 px | 20 px |
 | Sidebar width | 180 to 360 px | 220 px |
 

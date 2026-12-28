@@ -9,6 +9,8 @@ use backend_core::{
 use gpui::{App, BoxShadow, Global, Hsla, Rgba, WindowAppearance, point, px, rgb, rgba};
 use gpui_component::theme::{Theme, ThemeMode};
 
+use super::touch;
+
 /// Dark and light of a QR code. Cameras need them like this, also in the dark theme.
 pub const QR: [u32; 2] = [0x000000, 0xffffff];
 pub const FONT: &str = "Segoe UI Variable Text";
@@ -140,7 +142,7 @@ pub fn apply(settings: &Settings, cx: &mut App) {
     // The file may be edited by hand, so nothing in it may make the app unusable.
     cx.set_global(Sizes {
         text: f32::from(settings.text_size.clamp(12, 20)),
-        row: f32::from(settings.row_height.clamp(28, 60)),
+        row: touch::target(f32::from(settings.row_height.clamp(28, 60))),
         corners: f32::from(settings.corners.min(28)),
         sidebar: f32::from(settings.sidebar_width.clamp(180, 360)),
         shadow: f32::from(settings.shadow.min(100)) / 100.,

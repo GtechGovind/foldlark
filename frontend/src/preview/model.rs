@@ -5,7 +5,7 @@ use std::{f32::consts::FRAC_PI_2, sync::Arc, time::Instant};
 use backend_engine::media::{FIRST_VIEW, Model, View};
 use gpui::{
     Context, CursorStyle, MouseButton, MouseDownEvent, MouseMoveEvent, MouseUpEvent, Pixels, Point, RenderImage, Role,
-    ScrollEvent, Subscription, Task, Window, canvas, div, img, prelude::*, px,
+    ScrollEvent, Subscription, Task, Window, canvas, div, img, prelude::*,
 };
 
 use super::{
@@ -13,14 +13,19 @@ use super::{
     pixels::to_image,
     tools::Zoom,
 };
-use crate::{app::Backend, ui::text::t};
+use crate::{
+    app::Backend,
+    ui::{
+        text::t,
+        touch::{draggable, zoom_of},
+    },
+};
 
 /// How far a pixel of the mouse and a key turn the model.
 const PER_PIXEL: f32 = 0.01;
 const PER_KEY: f32 = 0.15;
 const ZOOM_STEP: f32 = 1.25;
 const ZOOMS: std::ops::RangeInclusive<f32> = 0.25..=16.;
-const LINE: Pixels = px(20.);
 /// Drawing that takes longer is coarser while the model turns, so that it follows the mouse.
 const FAST: f32 = 0.04;
 /// The most points of a drawing, and the least part of it that is drawn while turning.
@@ -157,7 +162,7 @@ impl ModelView {
     }
 
     fn wheel(&mut self, event: &ScrollEvent, _: &mut Window, cx: &mut Context<Self>) {
-        self.zoom_by(ZOOM_STEP.powf(f32::from(event.delta.pixel_delta(LINE).y) / f32::from(LINE * 3.)), cx);
+        self.zoom_by(zoom_of(event, ZOOM_STEP), cx);
         cx.stop_propagation();
     }
 }
@@ -199,22 +204,24 @@ impl Render for ModelView {
                 });
             },
         );
-        div()
-            .id("preview-model")
-            .debug_selector(|| "preview-model".into())
-            .role(Role::Image)
-            .aria_label(t("preview.model"))
-            .relative()
-            .size_full()
-            .overflow_hidden()
-            .cursor(CursorStyle::OpenHand)
-            .on_scroll(cx.listener(Self::wheel))
-            .on_mouse_down(
-                MouseButton::Left,
-                cx.listener(|this, event: &MouseDownEvent, _, _| this.dragged_from = Some(event.position)),
-            )
-            .when(self.dragged_from.is_some(), |model| model.child(listen))
-            .children(self.image.clone().map(|image| img(image).absolute().inset_0().size_full()))
+        draggable(
+            div()
+                .id("preview-model")
+                .debug_selector(|| "preview-model".into())
+                .role(Role::Image)
+                .aria_label(t("preview.model"))
+                .relative()
+                .size_full()
+                .overflow_hidden()
+                .cursor(CursorStyle::OpenHand)
+                .on_scroll(cx.listener(Self::wheel))
+                .on_mouse_down(
+                    MouseButton::Left,
+                    cx.listener(|this, event: &MouseDownEvent, _, _| this.dragged_from = Some(event.position)),
+                )
+                .when(self.dragged_from.is_some(), |model| model.child(listen))
+                .children(self.image.clone().map(|image| img(image).absolute().inset_0().size_full())),
+        )
     }
 }
 

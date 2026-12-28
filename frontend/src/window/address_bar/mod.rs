@@ -23,6 +23,7 @@ use crate::{
         icons::{folder, icon},
         text::t,
         theme::{colors, shadow},
+        touch,
     },
 };
 
@@ -240,7 +241,7 @@ impl MainWindow {
         div()
             .debug_selector(|| "address".into())
             .flex_1()
-            .h(px(42.))
+            .h(px(touch::target(42.)))
             .flex()
             .items_center()
             .gap(px(10.))
@@ -277,7 +278,7 @@ impl MainWindow {
                 .role(Role::ListBoxOption)
                 .aria_label(name.clone())
                 .aria_selected(is_chosen)
-                .h(px(36.))
+                .h(px(touch::target(36.)))
                 .flex()
                 .items_center()
                 .gap(px(13.))

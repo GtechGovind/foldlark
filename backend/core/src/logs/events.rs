@@ -73,6 +73,7 @@ pub const TERMINAL_OPEN: &str = "terminal.open";
 pub const TEXT_INDEX_BUILD: &str = "text_index.build";
 pub const THEME_CHANGE: &str = "theme.change";
 pub const THUMBS_LOAD: &str = "thumbs.load";
+pub const TOUCH_MODE: &str = "touch.mode";
 pub const UNDO_RUN: &str = "undo.run";
 pub const UPDATE_CHECK: &str = "update.check";
 pub const UPDATE_FETCH: &str = "update.fetch";

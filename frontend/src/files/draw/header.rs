@@ -11,7 +11,7 @@ use crate::files::{
     FolderView,
     sizes::{GAP, ROW_ICON, SIDE},
 };
-use crate::ui::{icons::icon, text::t, theme::colors};
+use crate::ui::{icons::icon, text::t, theme::colors, touch};
 
 const HEIGHT: f32 = 28.;
 /// Less than this and names cannot be told apart, so other columns make room. The icon is in it.
@@ -85,7 +85,7 @@ impl FolderView {
         div()
             .id("columns")
             .role(Role::Row)
-            .h(px(HEIGHT))
+            .h(px(touch::target(HEIGHT)))
             .flex_none()
             .flex()
             .items_center()
@@ -179,6 +179,7 @@ impl FolderView {
                         }
                         cx.stop_propagation();
                     }))
+                    .child(touch::draggable(div()))
             }))
     }
 

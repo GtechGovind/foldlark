@@ -15,7 +15,7 @@ use super::{
 };
 use crate::{
     app::Backend,
-    ui::{controls::icon_button, icons::icon, text::t, theme::colors},
+    ui::{controls::icon_button, icons::icon, text::t, theme::colors, touch::draggable},
 };
 
 /// Height of the controls below the picture.
@@ -267,7 +267,7 @@ impl PlayerView {
             .child(match self.has_end() {
                 true => div()
                     .flex_1()
-                    .child(Slider::new(&self.place).accessibility_label(t("preview.position")))
+                    .child(draggable(Slider::new(&self.place).accessibility_label(t("preview.position"))))
                     .into_any_element(),
                 false => div().flex_1().into_any_element(),
             })
@@ -278,7 +278,11 @@ impl PlayerView {
                         icon_button("preview-mute", sign, t(words))
                             .on_click(cx.listener(|this, _, _, cx| this.mute(cx))),
                     )
-                    .child(div().w(px(90.)).child(Slider::new(&self.loudness).accessibility_label(t("preview.volume"))))
+                    .child(
+                        div()
+                            .w(px(90.))
+                            .child(draggable(Slider::new(&self.loudness).accessibility_label(t("preview.volume")))),
+                    )
             })
     }
 }

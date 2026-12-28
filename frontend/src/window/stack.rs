@@ -14,15 +14,13 @@ use gpui::{App, Bounds, Context, Pixels, ScrollHandle, Task, Window, point, px, 
 use super::MainWindow;
 use crate::{
     app::Backend,
-    ui::{motion::Slide, theme::sizes},
+    ui::{motion::Slide, theme::sizes, touch},
 };
 
 /// The height of the title bar.
 pub const TOP: f32 = 54.;
 /// In a narrower window the sidebar is only icons, and one sheet lies behind.
 const SMALL: f32 = 900.;
-/// What a sheet behind shows of itself.
-pub const STRIP: f32 = 36.;
 /// A sheet behind is this much narrower on each side than the one before it.
 pub const INSET: f32 = 14.;
 /// Without its folders, an opened sheet needs this much.
@@ -31,6 +29,11 @@ const AROUND: f32 = 54.;
 const FRONT: f32 = 0.42;
 /// A longer line shows its first folder and its last two.
 const LONGEST: usize = 5;
+
+/// What a sheet behind shows of itself.
+pub fn strip() -> f32 {
+    touch::target(36.)
+}
 
 /// Where the parts of the window are, from its size alone.
 pub struct Layout {
@@ -130,8 +133,8 @@ impl MainWindow {
         for line in lines {
             let folders =
                 line.last().and_then(|folder| self.fan.lists.get(folder)).map_or(3, |list| list.folders.len());
-            let full = (AROUND + folders.max(1) as f32 * row).min(room).max(STRIP);
-            tops.push(tops.last().copied().unwrap_or_default() + STRIP + (full - STRIP) * open);
+            let full = (AROUND + folders.max(1) as f32 * row).min(room).max(strip());
+            tops.push(tops.last().copied().unwrap_or_default() + strip() + (full - strip()) * open);
         }
         tops
     }
@@ -145,7 +148,7 @@ impl MainWindow {
         let Some(sheet) = tops.windows(2).position(|pair| (pair[0]..pair[1]).contains(&y)) else { return false };
         let Some(scroll) = self.fan.scrolls.get(sheet) else { return false };
         // The names at the top are no list.
-        if self.fan.open.end() < 1. || y < tops[sheet] + STRIP {
+        if self.fan.open.end() < 1. || y < tops[sheet] + strip() {
             return true;
         }
         let (now, most) = (-scroll.offset().y, scroll.max_offset().y);

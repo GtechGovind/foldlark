@@ -19,7 +19,10 @@ use super::{
 };
 use crate::{
     app::{Backend, Command, Run},
-    ui::text::t,
+    ui::{
+        text::t,
+        touch::{draggable, zoom_of},
+    },
 };
 
 /// The most pixels asked for, on the longest side.
@@ -29,7 +32,6 @@ const MAX_ZOOM: f32 = 32.;
 const ZOOM_STEP: f32 = 1.25;
 /// How far a key moves the picture.
 const MOVE_STEP: Pixels = px(60.);
-const LINE: Pixels = px(20.);
 
 pub struct PictureView {
     path: ItemPath,
@@ -239,10 +241,9 @@ impl PictureView {
     }
 
     fn wheel(&mut self, event: &ScrollEvent, window: &mut Window, cx: &mut Context<Self>) {
-        let turned = f32::from(event.delta.pixel_delta(LINE).y);
         let at = event.position - panel::body(Kind::Picture, window).center();
         // One notch of a normal wheel is three lines and zooms by one step.
-        self.zoom_by(ZOOM_STEP.powf(turned / f32::from(LINE * 3.)), at, window, cx);
+        self.zoom_by(zoom_of(event, ZOOM_STEP), at, window, cx);
         cx.stop_propagation();
     }
 
@@ -289,22 +290,24 @@ impl Render for PictureView {
         let top = (body.height - shown.height) / 2. + self.moved.y;
         // Not when zoomed, where the edge of the picture is out of sight, and not for a small one.
         let corners = if self.zoom == 1. && shown.width > px(200.) { CORNERS } else { 0. };
-        div()
-            .id("preview-picture")
-            .role(Role::Image)
-            .aria_label(t("preview.picture"))
-            .relative()
-            .size_full()
-            .overflow_hidden()
-            .on_scroll(cx.listener(Self::wheel))
-            .on_mouse_down(
-                MouseButton::Left,
-                cx.listener(|this, event: &gpui::MouseDownEvent, _, _| this.dragged_from = Some(event.position)),
-            )
-            .on_mouse_move(cx.listener(Self::drag))
-            .children(self.image.clone().map(|image| {
-                img(image).rounded(px(corners)).absolute().left(left).top(top).w(shown.width).h(shown.height)
-            }))
+        draggable(
+            div()
+                .id("preview-picture")
+                .role(Role::Image)
+                .aria_label(t("preview.picture"))
+                .relative()
+                .size_full()
+                .overflow_hidden()
+                .on_scroll(cx.listener(Self::wheel))
+                .on_mouse_down(
+                    MouseButton::Left,
+                    cx.listener(|this, event: &gpui::MouseDownEvent, _, _| this.dragged_from = Some(event.position)),
+                )
+                .on_mouse_move(cx.listener(Self::drag))
+                .children(self.image.clone().map(|image| {
+                    img(image).rounded(px(corners)).absolute().left(left).top(top).w(shown.width).h(shown.height)
+                })),
+        )
     }
 }
 

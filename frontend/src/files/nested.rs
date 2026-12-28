@@ -13,7 +13,7 @@ use super::{
     draw::items::{FRAME, Frame},
     sizes::{GAP, SIDE},
 };
-use crate::ui::{icons::icon, text::t};
+use crate::ui::{icons::icon, text::t, touch};
 
 /// How much further right the items inside a folder are.
 const STEP: f32 = 22.;
@@ -138,7 +138,8 @@ impl FolderView {
             .justify_center()
             .cursor_pointer()
             .text_color(frame.colors.muted)
-            .when(!is_open && frame.focused != Some(row), |arrow| {
+            // A finger is nowhere before it touches.
+            .when(!is_open && frame.focused != Some(row) && !touch::is_on(), |arrow| {
                 arrow.invisible().group_hover(ROW, |arrow| arrow.visible())
             })
             // Not a click on the row.

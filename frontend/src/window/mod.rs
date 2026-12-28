@@ -6,6 +6,7 @@ mod address_bar;
 mod archives;
 mod details;
 mod details_panel;
+mod fingers;
 mod from_outside;
 mod gestures;
 mod going;
@@ -35,6 +36,8 @@ mod tests_places;
 #[cfg(test)]
 #[path = "../../tests/unit/window/start.rs"]
 mod tests_start;
+mod touch;
+mod touch_bar;
 mod words;
 
 use std::{collections::HashMap, rc::Rc};
@@ -105,6 +108,8 @@ pub struct MainWindow {
     sharing: Entity<Sharing>,
     connecting: servers::Connecting,
     details: details::Details,
+    touch: touch::Touching,
+    _touch: gpui::Task<()>,
     _remembered: [Subscription; 2],
     _subscriptions: Vec<Subscription>,
 }
@@ -168,6 +173,8 @@ impl MainWindow {
             sharing,
             connecting: servers::Connecting::default(),
             details: details::Details::default(),
+            touch: touch::Touching::default(),
+            _touch: touch::follow(window, cx),
             preview,
             run,
         };
@@ -334,7 +341,7 @@ impl Render for MainWindow {
             .text_size(px(sizes(cx).text))
             .font_family(theme::FONT)
             // The first of all, so that it sees every scroll before the lists do.
-            .child(canvas(|_, _, _| {}, move |_, (), window, _| Self::watch_mouse(this, window)).absolute())
+            .child(canvas(|_, _, _| {}, move |_, (), window, _| Self::watch(this, window)).absolute())
             .child(self.title_bar(&layout, window, cx))
             // Below the title bar, so that popups of the stack do not lie under it.
             .child(div().absolute().top(px(TOP)).left_0().right_0().bottom_0().child(side).child(stack))

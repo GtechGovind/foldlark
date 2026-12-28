@@ -30,6 +30,7 @@ pub mod sharing;
 pub mod shell;
 mod text_index;
 mod text_session;
+pub mod touch;
 mod unignored;
 pub mod updates;
 pub mod versions;

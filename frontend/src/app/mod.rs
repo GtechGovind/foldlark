@@ -27,7 +27,7 @@ use gpui::{App, Global, QuitMode, WindowingRequest};
 pub use background::window_closed;
 pub use commands::{Arrive, Command, FileWork, Run};
 pub use keys::action_for_key;
-pub use look::{apply_look, change_settings};
+pub use look::{apply_look, change_settings, set_touch_mode};
 pub use start::after_first_frame;
 #[cfg(test)]
 pub use start::follow_settings;

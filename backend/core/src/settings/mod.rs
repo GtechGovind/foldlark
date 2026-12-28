@@ -74,6 +74,7 @@ pub struct Settings {
     pub movement: u16,
     pub text_size: u16,
     pub row_height: u16,
+    pub touch: Touch,
     /// How round the sheets are, in pixels.
     pub corners: u16,
     /// How wide the sidebar is, in pixels.
@@ -199,6 +200,7 @@ impl Default for Settings {
             movement: 50,
             text_size: 14,
             row_height: 40,
+            touch: Touch::default(),
             corners: 20,
             sidebar_width: 220,
             terminal: Terminal::default(),
@@ -392,6 +394,17 @@ pub enum OpensIn {
     #[default]
     Tab,
     Window,
+}
+
+/// When buttons and rows are large enough for a finger.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum Touch {
+    /// While fingers are used, until the mouse is.
+    #[default]
+    Automatic,
+    On,
+    Off,
 }
 
 /// What letters do in the file list.

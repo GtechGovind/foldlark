@@ -16,7 +16,7 @@ use crate::{
     files::{FolderFacts, FolderView},
     home::HomeView,
     settings::SettingsView,
-    ui::{controls::icon_button, motion, text::t, theme::colors},
+    ui::{controls::icon_button, motion, text::t, theme::colors, touch},
 };
 
 /// What one side of a tab shows. The views are made when first needed and then kept.
@@ -279,7 +279,7 @@ impl MainWindow {
             _ => String::new(),
         };
         div()
-            .h(px(40.))
+            .h(px(touch::target(40.)))
             .mb(px(4.))
             .flex_none()
             .flex()

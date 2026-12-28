@@ -34,6 +34,7 @@ use crate::{
         icons::{self, icon},
         text::{size, t, t_with},
         theme::colors,
+        touch,
     },
 };
 
@@ -192,7 +193,7 @@ impl Transfers {
             .debug_selector(|| "transfers-same".into())
             .flex_1()
             .min_w_0()
-            .min_h(px(30.))
+            .min_h(px(touch::target(30.)))
             .gap(px(11.))
             .rounded(px(9.))
             .cursor_pointer()

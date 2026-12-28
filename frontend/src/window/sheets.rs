@@ -9,7 +9,7 @@ use gpui::{
 use super::{
     MainWindow,
     going::Step,
-    stack::{INSET, Layout, STRIP, TOP, left_out},
+    stack::{INSET, Layout, TOP, left_out, strip},
     words,
 };
 use crate::ui::{
@@ -17,6 +17,7 @@ use crate::ui::{
     icons::{folder, icon},
     text::{number, t, t_with},
     theme::{colors, shadow, sizes},
+    touch,
 };
 
 impl MainWindow {
@@ -29,6 +30,7 @@ impl MainWindow {
             .flex_col()
             .children(self.head(width, cx))
             .child(div().flex_1().min_h_0().flex().child(self.panes(cx)).children(self.details_panel(window, cx)))
+            .children(self.touch_bar(cx))
             .children(self.suggestions(cx))
             .into_any_element()
     }
@@ -181,7 +183,7 @@ impl MainWindow {
                     .debug_selector(move || format!("part-{sheet}-{at}"))
                     .px(px(4.))
                     .rounded(px(6.))
-                    .min_w_0()
+                    .min_w(px(touch::target(0.)))
                     .hover(|part| part.text_color(colors.text))
                     .when(is_open && at == last, |part| {
                         part.text_color(colors.text).font_weight(gpui::FontWeight(660.))
@@ -196,7 +198,7 @@ impl MainWindow {
             );
         }
         div()
-            .h(px(STRIP))
+            .h(px(strip()))
             .px(px(20.))
             .flex()
             .items_center()
@@ -255,7 +257,7 @@ impl MainWindow {
             .id(("folders", at))
             .role(Role::List)
             .aria_label(t("window.stack.folders"))
-            .h(px((height - STRIP - 4.).max(0.)))
+            .h(px((height - strip() - 4.).max(0.)))
             .px(px(10.))
             .flex()
             .flex_col()

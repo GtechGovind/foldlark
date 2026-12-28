@@ -1632,6 +1632,7 @@ dependencies = [
  "gpui_platform",
  "image",
  "plugin-api",
+ "raw-window-handle",
  "serde_json",
 ]
 

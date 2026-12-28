@@ -120,6 +120,8 @@
   "window.blocked.nothing_to_redo": "Nothing to redo",
   "window.downloads": "Downloads",
   "window.toolbar": "Tools",
+  "window.touch_bar": "What to do with files",
+  "window.select_several": "Select several",
   "window.tool.new": "New",
   "window.tool.restore": "Restore",
   "window.tool.empty": "Empty Recycle Bin",
