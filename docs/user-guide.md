@@ -62,6 +62,7 @@ the three dots.
 
 - Scroll up over the sheets behind to slide them apart. Each then shows its folders, and a click opens one. Scroll
   down to close them. Alt with the wheel does the same anywhere in the window.
+- Alt+Down opens and closes them too, and Escape closes them. A sheet that cannot be read says why.
 - Each sheet behind shows its path as a line of names. Click a name to go to that folder.
 - Click the arrow in front of a name to see the folders beside it.
 - A long path shows its first folder and its last two. The three dots open a menu with the folders between.
@@ -662,6 +663,7 @@ be changed in this version.
 | Alt+Left, Alt+Right | Back, forward |
 | Backspace | Back, or up if set so |
 | Alt+Up | Up one folder |
+| Alt+Down | Show the folders above |
 | Alt+Home | Home |
 | Alt+D, Ctrl+L, F4 | Type a folder path |
 | F5 | Refresh |

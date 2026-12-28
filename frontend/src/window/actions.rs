@@ -147,6 +147,7 @@ impl MainWindow {
             GoForward => self.go_to(Step::Forward, window, cx),
             GoUp => self.go_to(Step::Up, window, cx),
             GoHome => self.go_to(Step::To(Place::Home), window, cx),
+            OpenStack => self.toggle_fan(window, cx),
             OpenRecycleBin => self.go_to(Step::To(Place::RecycleBin), window, cx),
             EditAddress => self.edit_address(window, cx),
             ConnectToServer => self.run(Command::EditServer(None), window, cx),

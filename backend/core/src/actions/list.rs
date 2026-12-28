@@ -83,6 +83,7 @@ actions! {
     GoBack            "action.go_back"             Window alt("left"), [Back];
     GoForward         "action.go_forward"          Window alt("right"), [Forward];
     GoUp              "action.go_up"               Window alt("up"), [Up];
+    OpenStack         "action.open_stack"          Window alt("down"), [Folder];
     GoHome            "action.go_home"             Window alt("home"), [];
     OpenRecycleBin    "action.open_recycle_bin"    Window None, [];
     EditAddress       "action.edit_address"        Window alt("d"), [];

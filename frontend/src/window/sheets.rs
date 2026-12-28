@@ -156,7 +156,7 @@ impl MainWindow {
         let names: Vec<String> = line.iter().map(|folder| words::folder_name(folder, &self.sidebar.drives)).collect();
         let hidden = left_out(&names, room);
         let root = line.first().filter(|folder| folder.parent().is_none()).map(|root| words::root_icon(root));
-        let inside = line.last().and_then(|folder| self.fan.lists.get(folder));
+        let inside = self.folders_on(line).and_then(|inside| inside.as_ref().ok());
         let count = inside.map(|inside| match inside.folders.len() {
             1 => t("window.stack.count.one").to_string(),
             many => t_with("window.stack.count.many", number(many)),
@@ -227,7 +227,24 @@ impl MainWindow {
             Some(Place::Folder(folder)) => Some(folder.clone()),
             _ => None,
         });
-        let list = line.last().and_then(|folder| self.fan.lists.get(folder));
+        let list = self.folders_on(line);
+        let problem = list.and_then(|list| list.as_ref().err()).map(|code| {
+            let why = t(words::not_listed(code));
+            div()
+                .id(("folders-problem", at))
+                .debug_selector(move || format!("fan-problem-{at}"))
+                .role(Role::Status)
+                .aria_label(why)
+                .h(px(sizes(cx).row))
+                .flex()
+                .flex_none()
+                .items_center()
+                .gap(px(14.))
+                .px(px(14.))
+                .child(icon("lock", px(20.)).text_color(colors.muted))
+                .child(div().min_w_0().truncate().child(why))
+        });
+        let list = list.and_then(|list| list.as_ref().ok());
         let rows = list.into_iter().flat_map(|list| &list.folders).enumerate().map(|(row, own)| {
             let is_child = child.as_ref() == Some(own);
             let (name, place) = (words::folder_name(own, &self.sidebar.drives), Place::Folder(own.clone()));
@@ -262,6 +279,7 @@ impl MainWindow {
             .overflow_y_scroll()
             .track_scroll(&self.fan.scrolls[at])
             .opacity(open)
+            .children(problem)
             .children(rows)
     }
 }

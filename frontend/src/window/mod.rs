@@ -280,7 +280,10 @@ impl MainWindow {
 
     /// The file list moves with Page Up and other keys, so the window's own shortcuts come before it.
     fn on_key_first(&mut self, event: &gpui::KeyDownEvent, window: &mut Window, cx: &mut Context<Self>) {
-        if app::action_for_key(event, Focus::Other).is_some() && self.focus_now(window, cx) == Focus::Files {
+        let focus = self.focus_now(window, cx);
+        if self.escapes_fan(&event.keystroke.key, focus, cx) {
+            cx.stop_propagation();
+        } else if app::action_for_key(event, Focus::Other).is_some() && focus == Focus::Files {
             self.on_key(event, window, cx);
         }
     }
