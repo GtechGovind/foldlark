@@ -1,0 +1,21 @@
+[package]
+name = "plugin-updater"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[lib]
+# Without this the program and the library would want the same file name on the disk.
+name = "plugin_updater"
+
+[[bin]]
+name = "foldlark-updater"
+path = "src/main.rs"
+
+[dependencies]
+plugin-api.workspace = true
+windows = { workspace = true, features = ["Win32_Networking_WinHttp"] }
+
+[lints]
+workspace = true

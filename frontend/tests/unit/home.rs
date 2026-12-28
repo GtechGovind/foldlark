@@ -30,10 +30,15 @@ struct TestFolder(PathBuf);
 impl TestFolder {
     fn new() -> Self {
         static NEXT: AtomicU32 = AtomicU32::new(0);
-        let name = format!("home-view-test-{}-{}", std::process::id(), NEXT.fetch_add(1, Ordering::Relaxed));
-        let folder = std::env::temp_dir().join(name);
-        fs::create_dir(&folder).unwrap();
-        Self(folder)
+        // Windows gives process ids again, so an earlier test program can have left one with this name.
+        loop {
+            let name = format!("home-view-test-{}-{}", std::process::id(), NEXT.fetch_add(1, Ordering::Relaxed));
+            let folder = std::env::temp_dir().join(name);
+            match fs::create_dir(&folder) {
+                Err(error) if error.kind() == std::io::ErrorKind::AlreadyExists => {}
+                made => break made.map(|()| Self(folder)).unwrap(),
+            }
+        }
     }
 }
 

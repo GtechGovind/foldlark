@@ -40,4 +40,13 @@ fn more_letters_or_words_narrow() {
     assert!(words("annual rep").narrows(&words("rep")));
     assert!(!words("re").narrows(&words("rep")));
     assert!(!words("annual").narrows(&words("rep")));
+    assert!(words("rep type:pdf").narrows(&words("rep")));
+    assert!(!words("rep").narrows(&words("rep type:pdf")));
+    assert!(!words("rep type:doc").narrows(&words("rep type:pdf")));
+}
+
+#[test]
+fn a_filter_alone_lets_every_name_through() {
+    assert_eq!(place("type:pdf", "anything"), Some(Place::Inside));
+    assert_eq!(Words::parse("type:pdf").unwrap().longest(), "");
 }

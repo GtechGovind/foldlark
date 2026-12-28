@@ -4,10 +4,11 @@ use super::*;
 fn what_is_no_image_is_not_mounted_and_says_why() {
     let folder = std::env::temp_dir().join(format!("engine-images-{}", std::process::id()));
     std::fs::create_dir(&folder).unwrap();
-    let gone = Drives.mount(folder.join("gone.iso")).unwrap();
+    let engine = Engine::new(&folder.join("data"));
+    let gone = engine.mount(folder.join("gone.iso")).unwrap();
     assert_eq!(gone.next_blocking(), Some(Mounting::Failed("not_found")));
     std::fs::write(folder.join("text.iso"), "no image").unwrap();
-    let damaged = Drives.mount(folder.join("text.iso")).unwrap();
+    let damaged = engine.mount(folder.join("text.iso")).unwrap();
     assert!(matches!(damaged.next_blocking(), Some(Mounting::Failed("damaged" | "other"))));
     std::fs::remove_dir_all(&folder).unwrap();
 }

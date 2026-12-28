@@ -2,15 +2,18 @@
 //!
 //! No file is touched here. Work is described as [`Step`]s, which `backend/system` carries out.
 
+pub mod admin;
 pub mod conflicts;
 pub mod danger;
 pub mod download;
+pub mod edits;
 pub mod journal;
 #[cfg(test)]
 #[path = "../../tests/unit/operations/journal.rs"]
 mod journal_tests;
 pub mod names;
-mod paths;
+pub(crate) mod paths;
+pub mod received;
 mod rows;
 #[cfg(test)]
 #[path = "../../tests/unit/operations.rs"]
@@ -21,6 +24,7 @@ use crate::{
     items::{ItemKind, ItemPath},
     store::StoreError,
 };
+use edits::Edit;
 use std::{path::Path, time::SystemTime};
 
 /// One change to the disk. Everything the app does to files is a list of these.
@@ -50,6 +54,11 @@ pub enum Step {
     Recycle {
         path: ItemPath,
     },
+    /// Give an item that our own work made next to `to`, such as an unpacked file, its place. `from` is of no use to anyone.
+    Unpack {
+        from: ItemPath,
+        to: ItemPath,
+    },
     /// Take an item out of the Recycle Bin. `bin` is the file inside the bin.
     Restore {
         bin: ItemPath,
@@ -58,6 +67,11 @@ pub enum Step {
     /// Delete for good.
     Delete {
         path: ItemPath,
+    },
+    /// Change what is known about an item. All of the edits are done, or none.
+    Edit {
+        path: ItemPath,
+        edits: Vec<Edit>,
     },
 }
 
@@ -70,8 +84,11 @@ impl Step {
     /// What must exist before the step.
     pub fn source(&self) -> Option<&Path> {
         match self {
-            Self::Copy { from, .. } | Self::Move { from, .. } | Self::Rename { from, .. } => Some(from),
-            Self::Recycle { path } | Self::Delete { path } => Some(path),
+            Self::Copy { from, .. }
+            | Self::Move { from, .. }
+            | Self::Rename { from, .. }
+            | Self::Unpack { from, .. } => Some(from),
+            Self::Recycle { path } | Self::Delete { path } | Self::Edit { path, .. } => Some(path),
             Self::Restore { bin, .. } => Some(bin),
             Self::New { .. } => None,
         }
@@ -80,11 +97,13 @@ impl Step {
     /// What the step makes.
     pub fn target(&self) -> Option<&Path> {
         match self {
-            Self::Copy { to, .. } | Self::Move { to, .. } | Self::Rename { to, .. } | Self::Restore { to, .. } => {
-                Some(to)
-            }
+            Self::Copy { to, .. }
+            | Self::Move { to, .. }
+            | Self::Rename { to, .. }
+            | Self::Restore { to, .. }
+            | Self::Unpack { to, .. } => Some(to),
             Self::New { path, .. } => Some(path),
-            Self::Recycle { .. } | Self::Delete { .. } => None,
+            Self::Recycle { .. } | Self::Delete { .. } | Self::Edit { .. } => None,
         }
     }
 }

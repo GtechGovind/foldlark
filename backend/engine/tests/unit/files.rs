@@ -1,18 +1,20 @@
 //! Listing, sorting, grouping and following real folders.
 
 use super::*;
-use backend_core::items::{ItemKind, SortBy};
+use crate::Events;
+use backend_core::items::{ItemKind, Kind, SortBy};
 use std::{
     fs,
     path::PathBuf,
     sync::atomic::{AtomicU32, Ordering},
+    time::Instant,
 };
 
 /// A folder of its own for each test, removed afterwards.
-struct TestFolder(PathBuf);
+pub(super) struct TestFolder(pub PathBuf);
 
 impl TestFolder {
-    fn new(files: &[&str]) -> Self {
+    pub fn new(files: &[&str]) -> Self {
         static NEXT: AtomicU32 = AtomicU32::new(0);
         let name = format!("engine-files-{}-{}", std::process::id(), NEXT.fetch_add(1, Ordering::Relaxed));
         let folder = Self(std::env::temp_dir().join(name));
@@ -26,12 +28,12 @@ impl TestFolder {
     }
 
     fn open(&self, look: Look) -> (Running<FolderEvent>, OpenFolder) {
-        files().open(&Place::Folder(self.0.clone()), look).unwrap()
+        files().open(&Place::Folder(self.0.clone()), look, None).unwrap()
     }
 }
 
 /// Without an index, so no folder has a size.
-fn files() -> Files {
+pub(super) fn files() -> Files {
     let nowhere = std::env::temp_dir().join("engine-files-no-data");
     crate::Engine::new(&nowhere).files
 }
@@ -71,7 +73,10 @@ fn rows_come_sorted_and_follow_the_asked_order() {
     let folder = TestFolder::new(&["b10.txt", "b2.txt", "a.zip"]);
     let (running, open) = folder.open(Look::default());
     assert_eq!(names(&rows_when(&running, |rows| !rows.is_loading)), ["a.zip", "b2.txt", "b10.txt"]);
-    open.look(Look { order: SortOrder { by: SortBy::Type, descending: true, folders_first: true }, ..Look::default() });
+    open.look(Look {
+        order: SortOrder { by: SortBy::Type, descending: true, ..SortOrder::default() },
+        ..Look::default()
+    });
     let rows = rows_when(&running, |_| true);
     assert_eq!(names(&rows), ["a.zip", "b2.txt", "b10.txt"]);
     assert!(rows.places.is_none());
@@ -149,7 +154,7 @@ fn a_folder_that_can_no_longer_be_followed_stays_on_screen() {
     assert_eq!(names(&rows_when(&running, |rows| rows.items.len() == 2)), ["a.txt", "b.txt"]);
     while let Some(event) = running.next_blocking() {
         match event {
-            FolderEvent::Rows(_) => {}
+            FolderEvent::View(_) | FolderEvent::Rows(_) => {}
             FolderEvent::NotWatched => return,
             FolderEvent::Failed { code, .. } => panic!("{code}"),
         }
@@ -176,6 +181,40 @@ fn closing_the_folder_ends_its_thread() {
     assert!(started.elapsed() < Duration::from_millis(50));
 }
 
+/// The page of `place` before anything was read.
+fn page<'a>(
+    place: Place,
+    far: Option<Far>,
+    ask: Sender<Message>,
+    messages: mpsc::Receiver<Message>,
+    events: &'a Events<FolderEvent>,
+    cancel: &'a Cancel,
+) -> Folder<'a> {
+    Folder {
+        place,
+        archives: Archives::new(Path::new("")),
+        look: Look::default(),
+        rows: Rows::default(),
+        sorted: Vec::new(),
+        ranks: Vec::new(),
+        filter: Filter::default(),
+        waiting: VecDeque::new(),
+        cost: Arc::default(),
+        far,
+        watching: Cancel::default(),
+        messages,
+        ask,
+        events,
+        cancel,
+        views: None,
+        is_view_found: false,
+        is_listed: false,
+        numbers: HashMap::new(),
+        reading: Reading::default(),
+        moved: None,
+    }
+}
+
 #[test]
 fn deleted_items_with_the_same_name_stay_apart() {
     let item = |size| Item {
@@ -194,19 +233,10 @@ fn deleted_items_with_the_same_name_stay_apart() {
             bin: Arc::new(vec![place("one"), place("two")]),
             ..Rows::default()
         };
-        let mut folder = Folder {
-            place: Place::RecycleBin,
-            look: Look::default(),
-            rows,
-            sorted: Vec::new(),
-            filter: Filter::default(),
-            waiting: VecDeque::new(),
-            cost: Arc::default(),
-            far: None,
-            messages: mpsc::channel().1,
-            events,
-            cancel,
-        };
+        let (ask, messages) = mpsc::channel();
+        let mut folder = page(Place::RecycleBin, None, ask, messages, events, cancel);
+        folder.rows = rows;
+        folder.is_listed = true;
         folder.replace_bin(vec![item(3), item(2)], vec![place("three"), place("two")]);
     })
     .unwrap();
@@ -223,19 +253,7 @@ fn the_last_known_list_is_shown_until_another_pc_answers_or_gives_up() {
     let open = |folder: PathBuf, far: Far| {
         Running::start("test", move |events, cancel| {
             let (ask, messages) = mpsc::channel();
-            let mut open = Folder {
-                place: Place::Folder(folder),
-                look: Look::default(),
-                rows: Rows::default(),
-                sorted: Vec::new(),
-                filter: Filter::default(),
-                waiting: VecDeque::new(),
-                cost: Arc::default(),
-                far: Some(far),
-                messages,
-                events,
-                cancel,
-            };
+            let mut open = page(Place::Folder(folder), Some(far), ask.clone(), messages, events, cancel);
             open.show_last_known();
             // The user can still sort while the other PC is silent.
             let order = SortOrder { by: SortBy::Name, descending: true, ..SortOrder::default() };
@@ -281,4 +299,24 @@ fn the_last_known_list_is_shown_until_another_pc_answers_or_gives_up() {
         }
     }
     panic!("nothing said that it failed");
+}
+
+#[test]
+fn a_folder_can_be_divided_and_its_groups_folded() {
+    let folder = TestFolder::new(&["b.txt", "file10.jpg", "file2.jpg", "a.txt"]);
+    let (events, open) = folder.open(Look::default());
+    rows_when(&events, |rows| !rows.is_loading);
+    let image = Common::Kind(Kind::Image);
+    let look = Look { group: Some(SortBy::Type), ..Look::default() };
+    open.look(look.clone());
+    let rows = rows_when(&events, |rows| rows.groups.len() == 2);
+    assert_eq!(names(&rows), ["file2.jpg", "file10.jpg", "a.txt", "b.txt"]);
+    open.look(Look { folded: vec![image.clone()], ..look });
+    let rows = rows_when(&events, |rows| rows.groups.iter().any(|group| group.is_folded));
+    assert_eq!((names(&rows), &rows.groups[0].common, rows.groups[0].items), (vec!["a.txt", "b.txt"], &image, 2));
+    // Changes on the disk do not unfold it.
+    folder.file("c.txt");
+    folder.file("file3.jpg");
+    let rows = rows_when(&events, |rows| rows.items.len() == 6);
+    assert_eq!((names(&rows), rows.groups[0].items), (vec!["a.txt", "b.txt", "c.txt"], 3));
 }

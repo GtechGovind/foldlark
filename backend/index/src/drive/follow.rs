@@ -19,13 +19,14 @@ use backend_core::logs::{Job, events};
 
 use crate::{
     background::{self, Workers},
+    drive::journal::{self, Position},
     drive::list::ListError,
     drive::refresh::{Refresh, Seen},
     drive::watch::{Change, Heard, watch},
     drive::{Drive, Message},
     lock,
     names::search::now,
-    names::snapshot,
+    names::snapshot::{self, Known},
     names::{Names, ROOT},
     read, write,
 };
@@ -42,6 +43,10 @@ const COLLECT_MOST: Duration = Duration::from_secs(60);
 const REST: u32 = 10;
 /// How old the saved copy may get while the index runs. The next start corrects it anyway.
 const SAVE_EVERY: Duration = Duration::from_secs(6 * 60 * 60);
+/// Windows' list of changes misses what another system wrote to the drive, so the whole drive is read now and then.
+const READ_ALL_AFTER: u32 = 7 * 24 * 60 * 60;
+/// A change is surely heard after this time.
+const HEARD_AFTER: Duration = Duration::from_secs(5);
 /// Erased entries that are worth packing the lists for.
 const MANY_REMOVED: usize = 50_000;
 
@@ -53,7 +58,8 @@ pub fn follow(drive: &Drive, folder: &Path, workers: &Workers, messages: &Receiv
         drive.online.store(false, Ordering::Release);
         return;
     }
-    let mut saved = load(drive, &file);
+    let (mut saved, known) = load(drive, &file).unzip();
+    let known = Cell::new(known.flatten());
     drive.online.store(true, Ordering::Release);
     thread::scope(|scope| {
         // Watching stays at normal speed, or Windows' list of changes could run over.
@@ -70,7 +76,9 @@ pub fn follow(drive: &Drive, folder: &Path, workers: &Workers, messages: &Receiv
         let worker = Worker {
             drive,
             workers,
-            scanned: Cell::new((Instant::now(), Duration::ZERO)),
+            known: &known,
+            heard: Cell::default(),
+            looked: Cell::new((Instant::now(), Duration::ZERO)),
             applying: Cell::default(),
             is_following: Cell::new(false),
             seen: Mutex::default(),
@@ -78,17 +86,17 @@ pub fn follow(drive: &Drive, folder: &Path, workers: &Workers, messages: &Receiv
         // Says whether watching began. Later changes wait until the scan is done, and a hint
         // from outside that came earlier is answered by the scan itself.
         let first = messages.iter().find(|message| !matches!(message, Message::Heard(Heard::Changes(_))));
-        if !matches!(first, Some(Message::Stop) | None) && worker.scan().is_ok() {
+        if !matches!(first, Some(Message::Stop) | None) && worker.look_everywhere().is_ok() {
             // An older copy is good enough for the next start, which corrects it.
             if saved.is_none() {
-                save(drive, &file, &mut saved);
+                save(drive, known.get(), &file, &mut saved);
             }
             if !matches!(first, Some(Message::WatchEnded)) {
-                worker.follow_changes(messages, &mut || save(drive, &file, &mut saved));
+                worker.follow_changes(messages, &mut || save(drive, known.get(), &file, &mut saved));
             }
             // Someone may wait for this one: the app closes, or the drive is ejected.
             background::end();
-            save(drive, &file, &mut saved);
+            save(drive, known.get(), &file, &mut saved);
         }
         drive.stop.set();
     });
@@ -101,14 +109,14 @@ pub fn follow(drive: &Drive, folder: &Path, workers: &Workers, messages: &Receiv
     drive.news.tell();
 }
 
-/// Uses the saved names when there are none yet. Returns the state that is on the disk.
-fn load(drive: &Drive, file: &Path) -> Option<u64> {
+/// Uses the saved names when there are none yet. Returns the state that is on the disk, and up to where it is right.
+fn load(drive: &Drive, file: &Path) -> Option<(u64, Option<Known>)> {
     if read(&drive.names).count() > 0 || !file.exists() {
         return None;
     }
     let job = Job::start(events::INDEX_LOAD);
     match snapshot::load(file) {
-        Ok(names) => {
+        Ok((names, known)) => {
             let (count, changes) = (names.count(), names.changes);
             if let Ok(data) = fs::metadata(file) {
                 drive.saved.store(data.len(), Ordering::Relaxed);
@@ -119,7 +127,7 @@ fn load(drive: &Drive, file: &Path) -> Option<u64> {
             drive.online.store(true, Ordering::Release);
             drive.news.tell();
             job.done(Some(count as u64));
-            Some(changes)
+            Some((changes, known))
         }
         Err(error) => {
             // The scan that follows builds everything again and replaces the file.
@@ -129,10 +137,10 @@ fn load(drive: &Drive, file: &Path) -> Option<u64> {
     }
 }
 
-fn save(drive: &Drive, file: &Path, saved: &mut Option<u64>) {
+fn save(drive: &Drive, known: Option<Known>, file: &Path, saved: &mut Option<u64>) {
     let names = read(&drive.names);
     if *saved != Some(names.changes)
-        && let Ok(size) = snapshot::save(&names, file)
+        && let Ok(size) = snapshot::save(&names, known, file)
     {
         drive.saved.store(size, Ordering::Relaxed);
         // When saving fails, the older copy stays and the next start only has more to catch up.
@@ -143,8 +151,12 @@ fn save(drive: &Drive, file: &Path, saved: &mut Option<u64>) {
 pub(super) struct Worker<'a> {
     pub(super) drive: &'a Drive,
     workers: &'a Workers,
-    /// When the last scan ended, and how long it took.
-    scanned: Cell<(Instant, Duration)>,
+    /// Up to where the names are right. `None` when only reading the whole drive can tell.
+    known: &'a Cell<Option<Known>>,
+    /// The end of Windows' list at an earlier moment, until all changes before it are surely heard.
+    heard: Cell<Option<(Instant, Position)>>,
+    /// When the whole drive was looked at last, and how long it took.
+    looked: Cell<(Instant, Duration)>,
     /// How long the last changes took to apply.
     applying: Cell<Duration>,
     /// Since the first scan nothing was missed. What that one finds happened while nobody watched.
@@ -154,17 +166,55 @@ pub(super) struct Worker<'a> {
 }
 
 impl Worker<'_> {
+    /// Makes the names right after changes that nobody heard. Reads the whole drive only when it must.
+    fn look_everywhere(&self) -> Result<(), ListError> {
+        let started = Instant::now();
+        let result = if self.catch_up() { Ok(()) } else { self.scan() };
+        self.looked.set((Instant::now(), started.elapsed()));
+        self.heard.set(None);
+        self.note_changes(Vec::new(), !self.is_following.replace(true));
+        // Whoever sees that it is ready sees the new numbers too.
+        self.drive.size();
+        self.drive.scanning.store(false, Ordering::Release);
+        self.drive.news.tell();
+        result
+    }
+
+    /// Looks only at the folders that Windows has noted since the names were right. False when that is not enough.
+    fn catch_up(&self) -> bool {
+        let Some(known) = self.known.get().filter(|known| now().saturating_sub(known.scanned) < READ_ALL_AFTER) else {
+            return false;
+        };
+        let job = Job::start(events::INDEX_CATCH_UP);
+        self.drive.scanning.store(true, Ordering::Release);
+        let changed = journal::changed_since(&self.drive.root, known.until, &|| self.drive.is_stopping());
+        let Some((folders, until)) = changed else {
+            // A drive that is told to stop needs no scan either, and the job counts as cancelled.
+            if !self.drive.is_stopping() {
+                job.failed("list_too_short");
+            }
+            return self.drive.is_stopping();
+        };
+        let count = folders.len();
+        self.look_again(folders);
+        if !self.drive.is_stopping() {
+            self.known.set(Some(Known { until, ..known }));
+            self.drive.is_right_now();
+            job.done(Some(count as u64));
+        }
+        true
+    }
+
     /// Reads the whole drive and corrects the index where it differs.
     fn scan(&self) -> Result<(), ListError> {
         let first = self.count() == 0;
         let job = Job::start(if first { events::INDEX_SCAN } else { events::INDEX_RESCAN });
         self.drive.skipped.store(0, Ordering::Relaxed);
         self.drive.scanning.store(true, Ordering::Release);
-        let started = Instant::now();
+        let until = journal::position(&self.drive.root);
         let result = self.refresh(ROOT, self.drive.root.clone(), true);
-        self.scanned.set((Instant::now(), started.elapsed()));
-        self.note_changes(Vec::new(), !self.is_following.replace(true));
         if result.is_ok() && !self.drive.is_stopping() {
+            self.known.set(until.map(|until| Known { until, scanned: now() }));
             let mut names = write(&self.drive.names);
             if names.journal.since == 0 {
                 names.journal.since = now();
@@ -173,10 +223,6 @@ impl Worker<'_> {
             drop(names);
             self.drive.is_right_now();
         }
-        // Whoever sees that it is ready sees the new numbers too.
-        self.drive.size();
-        self.drive.scanning.store(false, Ordering::Release);
-        self.drive.news.tell();
         match result {
             // Dropping the job logs that it was cancelled.
             Ok(()) if self.drive.is_stopping() => {}
@@ -221,9 +267,10 @@ impl Worker<'_> {
         let mut saved_at = Instant::now();
         // Set when Windows lost some changes and did not say where.
         let mut scan_at: Option<Instant> = None;
-        while let Some((overflow, changes)) = self.collect(messages, scan_at) {
+        while let Some((overflow, changes, all)) = self.collect(messages, scan_at) {
+            let end = (all && scan_at.is_none() && !overflow).then(|| journal::position(&self.drive.root)).flatten();
             if overflow {
-                let (ended, took) = self.scanned.get();
+                let (ended, took) = self.looked.get();
                 scan_at.get_or_insert(ended + took * REST);
             }
             if !changes.is_empty() {
@@ -240,7 +287,9 @@ impl Worker<'_> {
             if scan_at.is_some_and(|at| at <= Instant::now()) {
                 scan_at = None;
                 // A failure means the drive is going away, and the watcher reports that too.
-                let _ = self.scan();
+                let _ = self.look_everywhere();
+            } else if let Some(end) = end {
+                self.move_on(end);
             }
             self.pack();
             if saved_at.elapsed() >= SAVE_EVERY {
@@ -250,10 +299,25 @@ impl Worker<'_> {
         }
     }
 
+    /// All that was heard until now is in the names, and `end` is the end of Windows' list just before.
+    /// What was at the end a while ago is right for sure, because hearing of a change takes a moment.
+    fn move_on(&self, end: Position) {
+        let now = Instant::now();
+        match self.heard.get() {
+            Some((at, _)) if now.duration_since(at) < HEARD_AFTER => {}
+            before => {
+                if let (Some((_, until)), Some(known)) = (before, self.known.get()) {
+                    self.known.set(Some(Known { until, ..known }));
+                }
+                self.heard.set(Some((now, end)));
+            }
+        }
+    }
+
     /// Sleeps until something changes or `until`, then gathers all changes of a short time.
-    /// Also says whether some were lost. `None` when there will be no more.
-    fn collect(&self, messages: &Receiver<Message>, until: Option<Instant>) -> Option<(bool, Vec<Change>)> {
-        let (mut overflow, mut changes) = (false, Vec::new());
+    /// Also says whether some were lost, and whether this was all there is. `None` when there will be no more.
+    fn collect(&self, messages: &Receiver<Message>, until: Option<Instant>) -> Option<(bool, Vec<Change>, bool)> {
+        let (mut overflow, mut changes, mut all) = (false, Vec::new(), true);
         let mut next = match until {
             None => Some(messages.recv().ok()?),
             Some(at) => match messages.recv_timeout(at.saturating_duration_since(Instant::now())) {
@@ -266,14 +330,17 @@ impl Worker<'_> {
         while let Some(message) = next {
             match message {
                 Message::Stop | Message::WatchEnded => return None,
-                Message::Wanted => break,
+                Message::Wanted => {
+                    all = false;
+                    break;
+                }
                 Message::Heard(Heard::Ready) => {}
                 Message::Heard(Heard::Overflow) => overflow = true,
                 Message::Heard(Heard::Changes(more)) => changes.extend(more),
             }
             next = messages.recv_timeout(until.saturating_duration_since(Instant::now())).ok();
         }
-        Some((overflow, changes))
+        Some((overflow, changes, all))
     }
 
     fn pack(&self) {

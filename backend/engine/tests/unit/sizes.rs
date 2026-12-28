@@ -55,9 +55,9 @@ fn next(running: &Running<FolderEvent>, right: impl Fn(&Rows) -> bool) -> Rows {
 #[test]
 fn folders_get_their_sizes_by_themselves_and_keep_them_right() {
     let (folder, engine) = TestFolder::new("rows");
-    let order = SortOrder { by: SortBy::Size, descending: false, folders_first: true };
+    let order = SortOrder { by: SortBy::Size, descending: false, ..SortOrder::default() };
     let place = Place::Folder(folder.0.join("disk"));
-    let (running, _open) = engine.files.open(&place, Look { order, ..Look::default() }).unwrap();
+    let (running, _open) = engine.files.open(&place, Look { order, ..Look::default() }, None).unwrap();
     // The rows do not wait for the sizes.
     let first = next(&running, |rows| !rows.is_loading);
     assert!(first.sizes.is_empty() && first.items.len() == 3);

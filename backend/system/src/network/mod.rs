@@ -14,3 +14,9 @@ pub use downloads::downloads;
 pub use share::is_far;
 pub(crate) use share::shares;
 pub use sharing::share_folder;
+
+mod sheet;
+mod windows_sharing;
+
+pub use sheet::{Shareable, show_sheet};
+pub use windows_sharing::{Receiving, receiving};

@@ -35,7 +35,7 @@ use windows::{
 
 use crate::{
     folders::{FolderError, long_path},
-    operations::com::on_com_thread,
+    operations::on_com_thread,
 };
 
 /// Where a file of a cloud service is.

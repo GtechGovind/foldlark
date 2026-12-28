@@ -9,8 +9,14 @@ use std::{
     time::Duration,
 };
 
-use backend_core::logs::{Job, events::THUMBS_LOAD};
-use backend_system::media::{self, IconOf, load_icon, load_thumbnails};
+use backend_core::{
+    logs::{Job, events::THUMBS_LOAD},
+    navigation::is_remote,
+};
+use backend_system::{
+    folders::own_icon,
+    media::{self, IconOf, load_icon, load_thumbnails},
+};
 
 use super::{Parts, Picture, Wanted, is_picture};
 use crate::{Cancel, Events};
@@ -54,7 +60,7 @@ impl Drop for Slot<'_> {
 }
 
 pub fn thumbnails(parts: &Parts, wanted: Vec<Wanted>, edge: u32, events: &Events<(usize, Picture)>, cancel: &Cancel) {
-    let wanted: Vec<_> = wanted.into_iter().filter(|file| is_picture(&file.path)).collect();
+    let wanted: Vec<_> = wanted.into_iter().filter(|file| is_picture(&file.path) && !is_remote(&file.path)).collect();
     if wanted.is_empty() {
         return;
     }
@@ -116,6 +122,27 @@ pub fn icons(
             of_kind(&mut kinds, ending, edge)
         };
         if let Some(icon) = icon
+            && !events.send((*id, icon))
+        {
+            return;
+        }
+    }
+}
+
+pub fn folder_icons(
+    slots: &Slots,
+    wanted: &[(usize, PathBuf)],
+    edge: u32,
+    events: &Events<(usize, Picture)>,
+    cancel: &Cancel,
+) {
+    let Some(_slot) = slots.take(cancel) else { return };
+    for (id, folder) in wanted {
+        if cancel.is_stopped() {
+            return;
+        }
+        if let Some((file, number)) = own_icon(folder)
+            && let Some(icon) = load(IconOf::Numbered(&file, number), edge)
             && !events.send((*id, icon))
         {
             return;

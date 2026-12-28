@@ -108,7 +108,7 @@ fn read(folder: &Path, now: SystemTime, place: &dyn Fn(MyFolder) -> Option<PathB
         let whole = whole_name(&name).map(ToOwned::to_owned);
         let is_running = whole.is_some() || !cloud_only && is_being_written(&path);
         let to = kind_folder(&name).filter(|_| !is_running).and_then(place);
-        let site = if cloud_only { None } else { origin(&path) };
+        let site = if cloud_only { None } else { origin(&path).ok().flatten().and_then(|origin| origin.site()) };
         Download { name: whole.unwrap_or(name), size, came, site, is_running, to: to.filter(|to| to != folder), path }
     };
     Ok(found.into_iter().map(download).collect())

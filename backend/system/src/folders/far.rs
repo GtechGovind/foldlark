@@ -15,7 +15,10 @@ use std::{
 
 use backend_core::{items::Item, navigation::server_name};
 
-use super::{FolderError, list::read};
+use super::{
+    FolderError,
+    list::{is_link, read},
+};
 use crate::network::shares;
 
 /// Without a word for this long, we give up.
@@ -32,6 +35,7 @@ enum Answer {
 /// batches.
 pub(super) fn read_far(
     folder: &Path,
+    follows_links: bool,
     stopped: &dyn Fn() -> bool,
     on_batch: &mut dyn FnMut(Vec<Item>),
 ) -> Result<Option<u64>, FolderError> {
@@ -42,6 +46,7 @@ pub(super) fn read_far(
             on_batch(items);
             Some(count)
         }),
+        None if !follows_links && is_link(&folder) => Ok(Some(0)),
         None => read(&folder, &|_| {}, stopped, on_batch),
     };
     patiently(ANSWER_LIMIT, work, stopped, on_batch)

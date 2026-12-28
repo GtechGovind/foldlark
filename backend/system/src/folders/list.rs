@@ -7,12 +7,14 @@ use super::{
     records::{Buffer, name_at, records, u32_at, u64_at},
 };
 use crate::network::is_far;
+use crate::shell::rules::Drives;
 use backend_core::{
     items::{Item, ItemKind},
     logs::{Job, events},
 };
 use std::{
     ffi::OsString,
+    fs,
     mem::offset_of,
     os::windows::{ffi::OsStringExt, io::AsRawHandle},
     path::Path,
@@ -46,7 +48,7 @@ pub fn list_folder(
 ) -> Result<Option<u64>, FolderError> {
     let job = Job::start(events::FOLDER_OPEN);
     let result = if is_far(folder) {
-        read_far(folder, stopped, on_batch)
+        read_far(folder, true, stopped, on_batch)
     } else {
         read(folder, &|count| job.step(".first_rows", Some(count)), stopped, on_batch)
     };
@@ -58,6 +60,28 @@ pub fn list_folder(
     result
 }
 
+/// Sends every item of one of many folders. The caller logs all of them together.
+///
+/// Without `follows_links`, a folder that is only a link to another one counts as empty, so nobody goes in circles.
+pub fn list_one_of_many(
+    folder: &Path,
+    follows_links: bool,
+    stopped: &dyn Fn() -> bool,
+    on_batch: &mut dyn FnMut(Vec<Item>),
+) -> Result<(), FolderError> {
+    if is_far(folder) {
+        return read_far(folder, follows_links, stopped, on_batch).map(drop);
+    }
+    if !follows_links && is_link(folder) {
+        return Ok(());
+    }
+    read(folder, &|_| {}, stopped, on_batch).map(drop)
+}
+
+pub(super) fn is_link(folder: &Path) -> bool {
+    fs::symlink_metadata(folder).is_ok_and(|found| found.is_symlink())
+}
+
 /// `on_first` hears how many came first.
 pub(super) fn read(
     folder: &Path,
@@ -65,6 +89,9 @@ pub(super) fn read(
     stopped: &dyn Fn() -> bool,
     on_batch: &mut dyn FnMut(Vec<Item>),
 ) -> Result<Option<u64>, FolderError> {
+    if Drives::closed().have(folder) {
+        return Err(FolderError::AccessDenied);
+    }
     let folder = open_folder(folder, FILE_FLAGS_AND_ATTRIBUTES(0))?;
     let mut buffer = Buffer::new(READ_SIZE);
     let mut batch = Vec::new();
@@ -100,8 +127,8 @@ pub(super) fn read(
         }
         if first {
             on_first(count);
-            first = false;
         }
+        first = false;
         if !more {
             return Ok(Some(count));
         }

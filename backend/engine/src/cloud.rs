@@ -7,6 +7,7 @@ use std::{
 };
 
 use backend_core::logs::{Job, events};
+use backend_core::navigation::is_remote;
 pub use backend_core::operations::download::Download;
 pub use backend_system::network::{CloudState, Keep};
 use backend_system::network::{cloud_states, downloads, is_cloud_folder, keep};
@@ -23,7 +24,9 @@ pub struct Cloud;
 /// What reading `items` would download. With `to`, they move there.
 pub(crate) fn weigh(items: &[PathBuf], to: Option<&Path>, stopped: &dyn Fn() -> bool) -> Download {
     let job = Job::start(events::CLOUD_GUARD);
-    let download = downloads(items, to, stopped);
+    // Files on servers are fetched anyway, and what is in archives is on this PC.
+    let here: Vec<PathBuf> = items.iter().filter(|item| !is_remote(item)).cloned().collect();
+    let download = downloads(&here, to.filter(|to| !is_remote(to)), stopped);
     if stopped() {
         // Dropping the job logs that it was cancelled.
         return download;

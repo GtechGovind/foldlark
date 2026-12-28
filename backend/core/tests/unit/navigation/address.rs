@@ -9,6 +9,9 @@ fn each_part_opens_its_folder() {
         (r"\\server", vec![r"\\server"]),
         (r"\\server\share\one", vec![r"\\server\share", "one"]),
         (r"\\?\UNC\server\share\one", vec![r"\\server\share", "one"]),
+        (r"\\wsl.localhost\Ubuntu\home", vec!["Ubuntu", "home"]),
+        (r"\\.\@My office\one", vec!["My office", "one"]),
+        (r"\\.\@My office\", vec!["My office"]),
     ] {
         let parts = address_parts(Path::new(path));
         assert_eq!(parts.iter().map(|part| part.name.as_str()).collect::<Vec<_>>(), names);
@@ -32,6 +35,7 @@ fn pasted_paths_are_cleaned() {
         ("//server", r"\\server"),
         (r"\\?\C:\odd. ", r"\\?\C:\odd."),
         (r"C:\it's", r"C:\it's"),
+        (r"\\.\@My office\a\..\b", r"\\.\@My office\b"),
     ] {
         assert_eq!(typed_path(text).unwrap().as_os_str(), path, "{text}");
     }

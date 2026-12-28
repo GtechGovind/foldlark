@@ -62,6 +62,7 @@ actions! {
     ShowCommands      "action.show_commands"       Window ctrl("k"), [];
     OpenSettings      "action.open_settings"       Window ctrl(","), [];
     NewWindow         "action.new_window"          Window ctrl("n"), [];
+    NewPrivateWindow  "action.new_private_window"  Window None, [];
     NewTab            "action.new_tab"             Window ctrl("t"), [];
     CloseTab          "action.close_tab"           Window ctrl("w"), [];
     NextTab           "action.next_tab"            Window ctrl("tab"), [];
@@ -76,7 +77,7 @@ actions! {
     SplitPanes        "action.split_panes"         Window ctrl_shift("p"), [];
     SwitchPane        "action.switch_pane"         Window key("f6"), [OtherPane];
     CopyToOtherPane   "action.copy_to_other_pane"  Files shift("f5"), [OtherPane, OtherFolder, Selection, Folder];
-    MoveToOtherPane   "action.move_to_other_pane"  Files shift("f6"), [OtherPane, OtherFolder, Selection, Folder];
+    MoveToOtherPane   "action.move_to_other_pane"  Files shift("f6"), [OtherPane, OtherFolder, Selection, Folder, OnDisk];
 
     // Going places.
     GoBack            "action.go_back"             Window alt("left"), [Back];
@@ -92,11 +93,20 @@ actions! {
     ShowChanges       "action.show_changes"        Window None, [];
     ShowSpace         "action.show_space"          Window None, [];
     EditAddress       "action.edit_address"        Window alt("d"), [];
+    ConnectToServer   "action.connect_to_server"   Window None, [];
     Refresh           "action.refresh"             Window key("f5"), [];
 
     // How the folder looks.
     ViewDetails       "action.view_details"        Window ctrl("1"), [];
     ViewIcons         "action.view_icons"          Window ctrl("2"), [];
+    ViewNames         "action.view_names"          Window ctrl("3"), [];
+    ViewTiles         "action.view_tiles"          Window ctrl("4"), [];
+    ViewColumns       "action.view_columns"        Window ctrl("5"), [];
+    ViewFlat          "action.view_flat"           Window None, [Folder];
+    ViewBelow         "action.view_below"          Window None, [Folder];
+    ViewSameContent   "action.view_same_content"   Window None, [Folder];
+    ViewEverywhere    "action.view_everywhere"     Window None, [Folder];
+    ResetView         "action.reset_view"          Window None, [Folder];
     LargerIcons       "action.larger_icons"        Window None, [];
     SmallerIcons      "action.smaller_icons"       Window None, [];
     SortByName        "action.sort_by_name"        Window None, [];
@@ -105,10 +115,17 @@ actions! {
     SortBySize        "action.sort_by_size"        Window None, [];
     FilterFolder      "action.filter_folder"       Window ctrl("f"), [];
     GroupByDate       "action.group_by_date"       Window ctrl("g"), [Folder];
+    GroupByType       "action.group_by_type"       Window None, [Folder];
+    GroupBySize       "action.group_by_size"       Window None, [Folder];
+    GroupByName       "action.group_by_name"       Window None, [Folder];
+    FoldersFirst      "action.folders_first"       Window None, [];
+    FitColumns        "action.fit_columns"         Window None, [];
+    FoldGroups        "action.fold_groups"         Window None, [Folder];
     ShowDetails       "action.show_details"        Window alt("p"), [];
     ShowHidden        "action.show_hidden"         Window ctrl("h"), [];
     ShowSystem        "action.show_system"         Window ctrl_shift("h"), [];
     ShowEndings       "action.show_endings"        Window ctrl_shift("e"), [];
+    ShowChecksums     "action.show_checksums"      Window None, [Folder];
 
     // Selecting.
     SelectAll         "action.select_all"          Files ctrl("a"), [];
@@ -118,26 +135,38 @@ actions! {
     // The selected items.
     Open              "action.open"                Files key("enter"), [Selection];
     OpenInNewTab      "action.open_in_new_tab"     Files ctrl("enter"), [Selection];
-    OpenWith          "action.open_with"           Files None, [Selection, Folder];
-    OpenTerminal      "action.open_terminal"       Files shift("f4"), [Folder];
-    OpenTerminalAsAdmin "action.open_terminal_as_admin" Files None, [Folder];
-    ShowInExplorer    "action.show_in_explorer"    Files None, [Folder];
+    OpenWith          "action.open_with"           Files None, [Selection, Folder, OnDisk, OnThisPc];
+    OpenTerminal      "action.open_terminal"       Files shift("f4"), [Folder, OnDisk, OnThisPc];
+    OpenTerminalAsAdmin "action.open_terminal_as_admin" Files None, [Folder, OnDisk, OnThisPc];
+    ShowInExplorer    "action.show_in_explorer"    Files None, [Folder, OnDisk, OnThisPc];
     Preview           "action.preview"             Files key("space"), [Selection];
-    Pin               "action.pin"                 Files None, [Selection];
-    Cut               "action.cut"                 Files ctrl("x"), [Selection, Folder];
+    Pin               "action.pin"                 Files None, [Selection, OnDisk];
+    Cut               "action.cut"                 Files ctrl("x"), [Selection, Folder, OnDisk];
     Copy              "action.copy"                Files ctrl("c"), [Selection, Folder];
+    Share             "action.share"               Window ctrl_shift("s"), [];
+    GoToTarget        "action.go_to_target"        Files None, [OneItem, Folder];
     CopyPath          "action.copy_path"           Files ctrl_shift("c"), [Selection];
-    Paste             "action.paste"               Files ctrl("v"), [Clipboard, Folder];
-    Rename            "action.rename"              Files key("f2"), [OneItem, Folder];
-    Delete            "action.delete"              Files key("delete"), [Selection, Folder];
-    DeleteForever     "action.delete_forever"      Files shift("delete"), [Selection];
-    KeepOnThisPc      "action.keep_on_this_pc"     Files None, [Selection, Cloud];
-    FreeUpSpace       "action.free_up_space"       Files None, [Selection, Cloud];
-    ShowProperties    "action.show_properties"     Files alt("enter"), [Folder];
-    NewFolder         "action.new_folder"          Files ctrl_shift("n"), [Folder];
-    NewFile           "action.new_file"            Files None, [Folder];
+    Paste             "action.paste"               Files ctrl("v"), [Clipboard, Folder, CanChange];
+    Rename            "action.rename"              Files key("f2"), [OneItem, Folder, CanChange];
+    Delete            "action.delete"              Files key("delete"), [Selection, Folder, CanChange];
+    DeleteForever     "action.delete_forever"      Files shift("delete"), [Selection, CanChange];
+    KeepOnThisPc      "action.keep_on_this_pc"     Files None, [Selection, OnDisk, OnThisPc, Cloud];
+    FreeUpSpace       "action.free_up_space"       Files None, [Selection, OnDisk, OnThisPc, Cloud];
+    CheckForViruses   "action.check_for_viruses"   Files None, [Folder, OnDisk, OnThisPc];
+    OlderVersions     "action.older_versions"      Files None, [Folder, OnDisk, OnThisPc];
+    ShowProperties    "action.show_properties"     Files alt("enter"), [Folder, OnDisk, OnThisPc];
+    NewFolder         "action.new_folder"          Files ctrl_shift("n"), [Folder, CanChange];
+    NewFile           "action.new_file"            Files None, [Folder, CanChange];
     RestoreFromBin    "action.restore_from_bin"    Files None, [Selection, RecycleBin];
     EmptyRecycleBin   "action.empty_recycle_bin"   Window None, [];
+
+    // Archives.
+    ExtractHere       "action.extract_here"        Files None, [Folder, Packed];
+    ExtractToFolder   "action.extract_to_folder"   Files None, [Folder, Archives];
+    ExtractSmart      "action.extract_smart"       Files None, [Folder, Archives];
+    ExtractTo         "action.extract_to"          Files None, [Folder, Packed];
+    MakeArchive       "action.make_archive"        Files None, [Selection, Folder, OnDisk, OnThisPc];
+    TestArchive       "action.test_archive"        Files None, [Folder, Archives];
 
     // Undo.
     Undo              "action.undo"                Files ctrl("z"), [Undo];

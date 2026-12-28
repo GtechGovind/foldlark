@@ -10,17 +10,29 @@ use std::{
     path::Path,
 };
 
-use crate::names::{
-    Names,
-    journal::{Journal, number, text},
+use crate::{
+    drive::journal::Position,
+    names::{
+        Names,
+        journal::{Journal, number, text},
+    },
 };
 
 const MAGIC: u64 = u64::from_le_bytes(*b"NAMEIDX\0");
 /// Change this number whenever the lists or the way names are written change.
-const VERSION: u64 = 2;
-const HEAD: usize = 7;
+const VERSION: u64 = 3;
+const HEAD: usize = 10;
 /// Read and checked in pieces of this size, so that each is still in the processor's cache.
 const PIECE: usize = 4 << 20;
+
+/// Up to where the names are known to be right.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Known {
+    /// Every change before this place in Windows' list is in the names.
+    pub until: Position,
+    /// When the whole drive was read last, in seconds since 1970.
+    pub scanned: u32,
+}
 
 /// Why a saved copy could not be used.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -52,12 +64,14 @@ pub fn file_name(root: &Path) -> String {
 }
 
 /// Writes next to the old copy and then swaps, so a crash leaves one good copy. Returns its size.
-pub fn save(names: &Names, path: &Path) -> io::Result<u64> {
+pub fn save(names: &Names, known: Option<Known>, path: &Path) -> io::Result<u64> {
     if let Some(folder) = path.parent() {
         fs::create_dir_all(folder)?;
     }
     let extra = extra(names);
     let lists = lists(names);
+    let (list, next, scanned) =
+        known.map_or((0, 0, 0), |known| (known.until.list, known.until.next.cast_unsigned(), known.scanned.into()));
     let mut head = [
         MAGIC,
         VERSION,
@@ -65,6 +79,9 @@ pub fn save(names: &Names, path: &Path) -> io::Result<u64> {
         names.block.text.len() as u64,
         extra.len() as u64,
         names.removed as u64,
+        list,
+        next,
+        scanned,
         0,
     ];
     let all = || lists.iter().copied().chain([extra.as_slice()]);
@@ -86,7 +103,7 @@ pub fn save(names: &Names, path: &Path) -> io::Result<u64> {
 }
 
 /// Loads a saved copy, or says why it must be thrown away.
-pub fn load(path: &Path) -> Result<Names, SnapshotError> {
+pub fn load(path: &Path) -> Result<(Names, Option<Known>), SnapshotError> {
     let file = File::open(path)?;
     let length = file.metadata()?.len();
     let mut head = [0_u64; HEAD];
@@ -94,7 +111,7 @@ pub fn load(path: &Path) -> Result<Names, SnapshotError> {
         return Err(SnapshotError::Damaged);
     }
     read_exact(&file, bytes_mut(&mut head), 0)?;
-    let [magic, version, count, text, extra_length, removed, wanted] = head;
+    let [magic, version, count, text, extra_length, removed, list, next, scanned, wanted] = head;
     if magic != MAGIC {
         return Err(SnapshotError::Damaged);
     }
@@ -137,7 +154,9 @@ pub fn load(path: &Path) -> Result<Names, SnapshotError> {
     if total(&head, sums) != wanted || add_extra(&mut names, &extra).is_none() {
         return Err(SnapshotError::Damaged);
     }
-    Ok(names)
+    let scanned = u32::try_from(scanned).unwrap_or(0);
+    let until = Position { list, next: next.cast_signed() };
+    Ok((names, (scanned != 0).then_some(Known { until, scanned })))
 }
 
 fn lists(names: &Names) -> [&[u8]; 9] {

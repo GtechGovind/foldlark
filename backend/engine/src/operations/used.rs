@@ -5,7 +5,7 @@ use std::{
     sync::{Arc, Mutex, MutexGuard, PoisonError},
 };
 
-use super::{Operations, Task};
+use super::{AdminTask, Operations, Task};
 
 /// Letters of drives, one for each task that uses them.
 #[derive(Clone, Default)]
@@ -52,11 +52,22 @@ impl Drop for Using {
 /// What the task says itself. Undo and the Recycle Bin name no places, and while they work, Windows keeps the drive.
 fn paths(task: &Task) -> Vec<&PathBuf> {
     match task {
-        Task::Copy { items, to } | Task::Move { items, to } => items.iter().chain([to]).collect(),
-        Task::Again { items, .. } => items.iter().flat_map(|(from, to)| [from, to]).collect(),
+        Task::Copy { items, to } | Task::Move { items, to } | Task::Pack { items, to, .. } => {
+            items.iter().chain([to]).collect()
+        }
+        Task::Extract { archives, to, .. } => archives.iter().chain([to]).collect(),
+        Task::Again { items, .. } | Task::Admin(AdminTask::Carry { items, .. }) => {
+            items.iter().flat_map(|(from, to)| [from, to]).collect()
+        }
         Task::Rename { item, .. } => vec![item],
-        Task::New { inside, .. } => vec![inside],
-        Task::Delete { items, .. } | Task::Restore(items) => items.iter().collect(),
+        Task::Admin(AdminTask::TakeOwnership(item)) => vec![item],
+        Task::Admin(AdminTask::GiveBack(taken)) => vec![&taken.path],
+        Task::Admin(AdminTask::New { inside, .. }) => vec![inside],
+        Task::New { inside, .. } | Task::NewFrom { inside, .. } => vec![inside],
+        Task::Delete { items, .. } | Task::Edit { items, .. } | Task::Fetch { items, .. } => items.iter().collect(),
+        Task::Admin(AdminTask::Delete(items)) | Task::Restore(items) | Task::Open(items) | Task::Test(items) => {
+            items.iter().collect()
+        }
         Task::EmptyRecycleBin(drive) => drive.iter().collect(),
         Task::Undo(_) | Task::Redo(_) => Vec::new(),
     }

@@ -12,7 +12,7 @@ fn the_drive_of_windows_is_never_formatted() {
     // A drive that opens as a folder must never be taken for the one it is on.
     let mounted = Path::new(r"Q:\Data\");
     assert!(!can_format(mounted));
-    for tool in [DriveTool::Format, DriveTool::Clean, DriveTool::Check] {
+    for tool in [DriveTool::Format, DriveTool::Clean, DriveTool::Optimise] {
         assert_eq!(open_tool(mounted, tool), Err(ShellError::NotFound));
     }
 }

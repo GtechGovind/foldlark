@@ -15,6 +15,7 @@ use gpui::{
 use super::{
     panel::{self, CORNERS, Kind},
     pixels::{draw, to_image, turned},
+    tools::Zoom,
 };
 use crate::{
     app::{Backend, Command, Run},
@@ -91,6 +92,12 @@ impl PictureView {
         self.set_picture(picture, false, cx);
     }
 
+    /// What another program drew. It has no more pixels than these.
+    pub fn set_page(&mut self, picture: Picture, cx: &mut Context<Self>) {
+        self.more_pixels = Some(Task::ready(()));
+        self.set_picture(picture, true, cx);
+    }
+
     pub fn set_drawing(&mut self, svg: Arc<[u8]>, image: Arc<RenderImage>, cx: &mut Context<Self>) {
         self.drawing = Some(svg);
         self.turn(image, 0, true, cx);
@@ -131,24 +138,6 @@ impl PictureView {
         {
             self.turn(image, self.image_turns, self.fills, cx);
         }
-    }
-
-    pub fn fit(&mut self, _window: &mut Window, cx: &mut Context<Self>) {
-        (self.zoom, self.moved) = (1., Point::default());
-        cx.notify();
-    }
-
-    pub fn zoom_in(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        self.zoom_by(ZOOM_STEP, Point::default(), window, cx);
-    }
-
-    pub fn zoom_out(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        self.zoom_by(1. / ZOOM_STEP, Point::default(), window, cx);
-    }
-
-    /// The size compared to the whole picture in the panel.
-    pub fn percent(&self) -> u32 {
-        (self.zoom * 100.).round() as u32
     }
 
     /// Returns whether the key did something here.
@@ -266,6 +255,25 @@ impl PictureView {
         }
         self.dragged_from = Some(event.position);
         self.move_by(event.position - from, window, cx);
+    }
+}
+
+impl Zoom for PictureView {
+    fn percent(&self) -> u32 {
+        (self.zoom * 100.).round() as u32
+    }
+
+    fn zoom_in(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        self.zoom_by(ZOOM_STEP, Point::default(), window, cx);
+    }
+
+    fn zoom_out(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        self.zoom_by(1. / ZOOM_STEP, Point::default(), window, cx);
+    }
+
+    fn fit(&mut self, _: &mut Window, cx: &mut Context<Self>) {
+        (self.zoom, self.moved) = (1., Point::default());
+        cx.notify();
     }
 }
 

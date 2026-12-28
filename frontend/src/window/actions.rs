@@ -6,7 +6,7 @@ use backend_core::{
     actions::{ActionId, Focus, Needs, Situation},
     items::{Item, ItemKind, ItemPath},
     logs::{Job, events},
-    navigation::{PaneError, Place, Tabs, Tool},
+    navigation::{PaneError, Place, Tabs, Tool, is_remote},
     settings::{NewTab as NewTabShows, OpensIn},
 };
 use backend_engine::cloud::Keep;
@@ -14,12 +14,14 @@ use backend_engine::media::Wanted;
 use gpui::{Anchor, Context, Pixels, Point, SharedString, Window};
 use gpui_component::{WindowExt, notification::Notification};
 
-use super::{MainWindow, going::Step, opening, pane::Pane, words::blocked};
+use super::{MainWindow, going::Step, opening, pane::Pane, servers, words::blocked};
 use crate::{
     app::{self, Backend, Command, FileWork},
     menus,
     preview::{self, is_shown_as_picture},
-    settings, transfers,
+    settings, sharing,
+    tools::{properties, scan, versions},
+    transfers,
     ui::text::t,
 };
 
@@ -46,8 +48,19 @@ impl MainWindow {
             Command::Open(items) => self.open_items(items, false, window, cx),
             Command::OpenWith(item) => self.choose_app(item, window, cx),
             Command::Preview(item) => self.show_preview(item, window, cx),
+            Command::ShowProperties(items) => self.show_properties(items, window, cx),
+            Command::CheckForViruses(items) => {
+                scan::show(items, self.run.clone(), window, cx);
+            }
+            Command::ShowVersions(item) => {
+                versions::show(item, self.run.clone(), window, cx);
+            }
+            Command::Share(items) => sharing::share(items, window, cx),
             Command::CopyPath(item) => menus::copy_paths(&[item], cx),
             Command::OpenTerminal { folder, as_admin } => self.open_terminal(folder, as_admin, window, cx),
+            Command::OpenServer { name, then } => self.open_server(name, then, window, cx),
+            Command::EditServer(name) => servers::form::open(cx.weak_entity(), name.as_deref(), window, cx),
+            Command::RemoveServer(name) => servers::ask::remove(cx.weak_entity(), name, window, cx),
             Command::StartApp(id) => {
                 Backend::engine(cx).home.started(&id);
                 cx.open_url(&format!(r"shell:AppsFolder\{id}"));
@@ -109,6 +122,7 @@ impl MainWindow {
             ShowHelp => settings::show_help(window, cx),
             ShowDetails => app::change_settings(|settings| settings.show_details = !settings.show_details, cx),
             NewWindow => opening::open_tabs(Tabs::new(opening::start_place(cx)), None, None, cx),
+            NewPrivateWindow => open_private(cx),
             NewTab => {
                 let same = Backend::engine(cx).settings.read(|settings| settings.new_tab) == NewTabShows::SameFolder;
                 let here = self.current().map(|(_, place)| place).filter(|place| same && *place != Place::Settings);
@@ -139,6 +153,7 @@ impl MainWindow {
             ShowChanges => self.go_to(Step::To(Place::Tool(Tool::Changes)), window, cx),
             ShowSpace => self.go_to(Step::To(Place::Tool(Tool::Space(None))), window, cx),
             EditAddress => self.edit_address(window, cx),
+            ConnectToServer => self.run(Command::EditServer(None), window, cx),
             ShowUndoHistory => self.transfers.update(cx, |transfers, cx| transfers.show_history(window, cx)),
             _ => return false,
         }
@@ -175,6 +190,16 @@ impl MainWindow {
                 let place = items(self, cx).into_iter().next().unwrap_or(folder);
                 self.show_in_explorer(place, window, cx);
             }
+            (Share, _) => {
+                // What is in the Recycle Bin has another name there, and what is on a server is not on this PC.
+                let is_elsewhere = |place: &Place| match place {
+                    Place::Folder(folder) => is_remote(folder),
+                    other => *other == Place::RecycleBin,
+                };
+                let is_elsewhere = self.current().is_some_and(|(_, place)| is_elsewhere(&place));
+                let items = if is_elsewhere { Vec::new() } else { items(self, cx) };
+                sharing::share(items, window, cx);
+            }
             (Preview, _) => self.toggle_preview(window, cx),
             (Pin, _) => {
                 for item in items(self, cx) {
@@ -182,10 +207,25 @@ impl MainWindow {
                 }
             }
             (Cut | Copy, _) => self.put_on_clipboard(id == Cut, window, cx),
+            (GoToTarget, _) => self.go_to_target(window, cx),
             (CopyPath, _) => menus::copy_paths(&items(self, cx), cx),
             (ShowProperties, Some(folder)) => {
+                let mut chosen = items(self, cx);
+                if chosen.is_empty() {
+                    chosen.push(folder);
+                }
+                self.show_properties(chosen, window, cx);
+            }
+            (CheckForViruses, Some(folder)) => {
+                let mut chosen = items(self, cx);
+                if chosen.is_empty() {
+                    chosen.push(folder);
+                }
+                scan::show(chosen, self.run.clone(), window, cx);
+            }
+            (OlderVersions, Some(folder)) => {
                 let item = items(self, cx).into_iter().next().unwrap_or(folder);
-                menus::show_properties(item, self.run.clone(), window, cx);
+                versions::show(item, self.run.clone(), window, cx);
             }
             (Paste, Some(to)) => self.paste(to, window, cx),
             (Delete | DeleteForever, _) => {
@@ -199,9 +239,14 @@ impl MainWindow {
             (Undo, _) => self.work(FileWork::Undo, window, cx),
             (Redo, _) => self.work(FileWork::Redo, window, cx),
             (CopyToOtherPane | MoveToOtherPane, _) => self.send_across(id == MoveToOtherPane, window, cx),
+            (id, Some(folder)) => return self.archive_action(id, folder, window, cx),
             _ => return false,
         }
         true
+    }
+
+    fn show_properties(&mut self, items: Vec<ItemPath>, window: &mut Window, cx: &mut Context<Self>) {
+        properties::show(items, self.run.clone(), window, cx);
     }
 
     pub(super) fn send_across(&mut self, moving: bool, window: &mut Window, cx: &mut Context<Self>) {
@@ -254,7 +299,8 @@ impl MainWindow {
 
     pub(super) fn show_palette(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         let folder = match self.active_panes().map(|panes| &panes.active().current().place) {
-            Some(Place::Folder(folder)) => Some(folder.clone()),
+            // Nothing looks through all folders of a server.
+            Some(Place::Folder(folder)) if !is_remote(folder) => Some(folder.clone()),
             _ => None,
         };
         let now = self.situation(true, cx);
@@ -265,19 +311,26 @@ impl MainWindow {
         let Some(place) = self.active_panes().map(|panes| panes.active().current().place.clone()) else { return };
         let (items, now) = (self.selected(cx), self.situation(true, cx));
         let (shown, run) = (self.shown(cx), self.run.clone());
-        menus::show(menus::Request { items, place, now, shown, position, run }, window, cx);
+        let one = self.active_pane().and_then(|pane| pane.shown_folder()?.read(cx).only_selected());
+        let is_folder = one.is_some_and(|(_, item)| item.kind == ItemKind::Folder);
+        menus::show(menus::Request { items, is_folder, place, now, shown, position, run }, window, cx);
     }
 
     /// How the active folder is shown, for the check marks of the menus.
     pub(super) fn shown(&self, cx: &Context<Self>) -> menus::Shown {
         let view = self.active_pane().and_then(|pane| pane.shown_folder()).map(|folder| folder.read(cx).view());
-        let (hidden, details) =
-            Backend::engine(cx).settings.read(|settings| (settings.show_hidden, settings.show_details));
+        let (hidden, checksums, details) = Backend::engine(cx)
+            .settings
+            .read(|settings| (settings.show_hidden, settings.show_checksums, settings.show_details));
         view.map_or_else(Default::default, |view| menus::Shown {
-            icons: view.icons,
+            view_as: view.view_as,
+            is_flat: view.is_flat,
             order: view.order,
-            is_grouped: view.is_grouped,
+            group: view.group,
+            source: view.source,
+            content: view.content,
             hidden,
+            checksums,
             details,
         })
     }
@@ -291,13 +344,16 @@ impl MainWindow {
     /// What is true now. Asking the clipboard is a call to Windows, so only when it matters.
     pub(super) fn situation(&self, ask_clipboard: bool, cx: &Context<Self>) -> Situation {
         let (Some(panes), Some(pane)) = (self.active_panes(), self.active_pane()) else { return Situation::default() };
-        let (history, facts) = (panes.active(), pane.facts(cx));
+        let history = panes.active();
         let place = &history.current().place;
         let transfers = self.transfers.read(cx);
+        let archive = self.open_archive(cx);
+        let facts = pane.facts(cx);
         Situation {
             selected: facts.selected,
             in_cloud: facts.is_in_cloud,
             in_folder: matches!(place, Place::Folder(_)),
+            on_server: matches!(place, Place::Folder(folder) if is_remote(folder)),
             in_recycle_bin: *place == Place::RecycleBin,
             can_paste: ask_clipboard && Backend::engine(cx).shell.can_paste(),
             can_go_back: history.can_go_back(),
@@ -307,6 +363,9 @@ impl MainWindow {
             other_in_folder: panes.copy_target().is_ok(),
             can_undo: transfers.can_undo(),
             can_redo: transfers.can_redo(),
+            is_read_only: archive.as_ref().is_some_and(|archive| !archive.can_change),
+            in_archive: archive.is_some(),
+            only_archives: facts.only_archives,
         }
     }
 
@@ -337,4 +396,19 @@ impl MainWindow {
     pub(super) fn tell(&mut self, key: &'static str, window: &mut Window, cx: &mut Context<Self>) {
         self.say(key, t(key), window, cx);
     }
+}
+
+/// A private window belongs to a copy of the app of its own.
+fn open_private(cx: &mut gpui::App) {
+    let started = Backend::engine(cx).open_private();
+    cx.spawn(async move |cx| {
+        let is_open = match started {
+            Ok(started) => started.next().await == Some(true),
+            Err(_) => false,
+        };
+        if !is_open {
+            cx.update(|cx| super::tell("window.private_failed", cx));
+        }
+    })
+    .detach();
 }

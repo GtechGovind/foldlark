@@ -53,3 +53,10 @@ pub fn work_ended(page: &AnyView, cx: &mut App) {
         space.update(cx, |space, cx| space.work_ended(cx));
     }
 }
+
+mod archive;
+pub mod properties;
+pub mod scan;
+pub mod versions;
+
+pub use archive::make_archive;

@@ -1,0 +1,24 @@
+[package]
+name = "plugin-git"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[lib]
+# Without this the program and the library would want the same file name on the disk.
+name = "plugin_git"
+
+[[bin]]
+name = "foldlark-git"
+path = "src/main.rs"
+
+[dependencies]
+backend-system.workspace = true
+miniz_oxide.workspace = true
+plugin-api.workspace = true
+rayon.workspace = true
+windows = { workspace = true, features = ["Win32_System_SystemServices", "Win32_System_Threading"] }
+
+[lints]
+workspace = true

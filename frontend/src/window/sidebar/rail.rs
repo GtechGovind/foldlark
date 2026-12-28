@@ -23,6 +23,7 @@ const WIDTH: f32 = 44.;
 pub enum List {
     Pinned,
     Drives,
+    Elsewhere,
 }
 
 /// The open list and its keyboard focus.
@@ -39,6 +40,7 @@ pub enum Spot {
     RecycleBin,
     Pinned,
     Drives,
+    Elsewhere,
     Settings,
 }
 
@@ -64,7 +66,18 @@ impl MainWindow {
             .child(place(Spot::RecycleBin, "trash", "window.recycle_bin", Place::RecycleBin, cx))
             .child(self.list_button(List::Pinned, "pin", "window.section.pinned", here == Some(Spot::Pinned), cx))
             .child(self.list_button(List::Drives, "drive", "window.section.drives", here == Some(Spot::Drives), cx))
+            .child(self.list_button(
+                List::Elsewhere,
+                "network",
+                "window.section.elsewhere",
+                here == Some(Spot::Elsewhere),
+                cx,
+            ))
             .child(div().flex_1())
+            .child(
+                self.rail_button("share", with_shortcut(t("action.share"), ActionId::Share), false, cx)
+                    .on_click(cx.listener(|this, _, window, cx| this.run_action(ActionId::Share, window, cx))),
+            )
             .child(
                 self.rail_button(
                     "gear",
@@ -85,6 +98,7 @@ impl MainWindow {
             Place::Tool(_) => return None,
             Place::Folder(folder) if self.sidebar.downloads.as_ref() == Some(folder) => Spot::Downloads,
             Place::Folder(folder) if self.sidebar.pins.iter().any(|pin| pin.path == *folder) => Spot::Pinned,
+            Place::Folder(folder) if self.is_elsewhere(folder) => Spot::Elsewhere,
             Place::Folder(_) => Spot::Drives,
         })
     }
@@ -156,11 +170,8 @@ impl MainWindow {
             List::Pinned => (0..self.sidebar.pins.len())
                 .filter_map(|at| self.pin_link(at, cx).map(IntoElement::into_any_element))
                 .collect(),
-            List::Drives => {
-                let mut rows: Vec<_> = self.sidebar.drives.iter().map(|drive| self.drive_row(drive, cx)).collect();
-                rows.extend(self.sidebar.cloud.iter().map(|root| self.cloud_row(root, cx)));
-                rows
-            }
+            List::Drives => self.drive_rows(cx),
+            List::Elsewhere => self.elsewhere_rows(cx),
         };
         let nothing = rows.is_empty().then(|| {
             let text = t("window.section.empty");

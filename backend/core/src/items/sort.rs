@@ -19,18 +19,27 @@ pub enum SortBy {
     Size,
 }
 
-/// The column and its direction.
+/// A column and its direction.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Column {
+    pub by: SortBy,
+    pub descending: bool,
+}
+
+/// What decides the order of a folder.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct SortOrder {
     pub by: SortBy,
     pub descending: bool,
+    /// Decides between items that are equal in the first column.
+    pub then: Option<Column>,
     /// Folders come before files in both directions. Otherwise they are sorted among them.
     pub folders_first: bool,
 }
 
 impl Default for SortOrder {
     fn default() -> Self {
-        Self { by: SortBy::default(), descending: false, folders_first: true }
+        Self { by: SortBy::default(), descending: false, then: None, folders_first: true }
     }
 }
 
@@ -44,6 +53,8 @@ struct Key {
     kind: ItemKind,
     /// The date, type or size as a number. Zero when sorting by name.
     rank: i64,
+    /// The same for the second column.
+    then: i64,
     /// The first 16 bytes of the text, which settle most comparisons.
     start: u128,
     text: (usize, usize),
@@ -52,9 +63,13 @@ struct Key {
 
 /// The positions of all `items` in the asked order, or `None` when stopped.
 ///
-/// Items that are equal in the column go by name. Equal names keep the order they came in.
+/// Items that are equal in every column go by name. Equal names keep the order they came in.
 pub fn sort_items(items: &[Item], order: SortOrder, stopped: &dyn Fn() -> bool) -> Option<Vec<usize>> {
-    let ranks = ranks(items, order.by);
+    let then = order.then.filter(|then| then.by != order.by);
+    let (first, second) = (ranks(items, order.by), then.map_or_else(Vec::new, |then| ranks(items, then.by)));
+    // Flipping the bits turns the order around, and unlike a minus it never overflows.
+    let turned = |rank: i64, descending: bool| if descending { !rank } else { rank };
+    let of = |ranks: &[i64], item: usize| ranks.get(item).copied().unwrap_or(0);
     let mut text = Vec::with_capacity(items.len() * 24);
     let mut keys = Vec::with_capacity(items.len());
     for (item, Item { name, kind, .. }) in items.iter().enumerate() {
@@ -63,21 +78,21 @@ pub fn sort_items(items: &[Item], order: SortOrder, stopped: &dyn Fn() -> bool) 
         }
         let from = text.len();
         push_sort_text(name, &mut text);
-        let rank = ranks.get(item).copied().unwrap_or(0);
         keys.push(Key {
             kind: *kind,
-            // Flipping the bits turns the order around, and unlike a minus it never overflows.
-            rank: if order.descending { !rank } else { rank },
+            rank: turned(of(&first, item), order.descending),
+            then: turned(of(&second, item), then.is_some_and(|then| then.descending)),
             start: first_bytes(&text[from..]),
             text: (from, text.len()),
             item,
         });
     }
 
-    let names_descend = order.descending && order.by == SortBy::Name;
+    let by_name = Column { by: SortBy::Name, descending: true };
+    let names_descend = then == Some(by_name) || order.descending && order.by == SortBy::Name;
     let compare = |a: &Key, b: &Key| {
         let kinds = if order.folders_first { a.kind.cmp(&b.kind) } else { Ordering::Equal };
-        kinds.then(a.rank.cmp(&b.rank)).then_with(|| {
+        kinds.then(a.rank.cmp(&b.rank)).then(a.then.cmp(&b.then)).then_with(|| {
             let names = compare_names(a, b, &text, items);
             if names_descend { names.reverse() } else { names }
         })
@@ -133,7 +148,7 @@ fn date_rank(date: SystemTime) -> i64 {
     }
 }
 
-fn type_ranks(items: &[Item]) -> Vec<i64> {
+pub(super) fn type_ranks(items: &[Item]) -> Vec<i64> {
     // A folder has few different endings, so only those are put in order.
     let different: HashSet<&str> = items.iter().map(Item::ending).collect();
     let mut types: Vec<(String, &str)> = different.into_iter().map(|ending| (ending.to_lowercase(), ending)).collect();

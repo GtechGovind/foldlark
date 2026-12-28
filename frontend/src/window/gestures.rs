@@ -121,6 +121,9 @@ impl MainWindow {
         let Point { x, y } = self.fingers;
         if self.gesture == Gesture::Undecided && x.abs().max(y.abs()) >= DECIDES {
             let swipes = Backend::engine(cx).settings.read(|settings| settings.swipe);
+            // A list of names goes sideways itself, as long as there is more.
+            let list = self.active_pane().and_then(|pane| pane.shown_folder());
+            let swipes = swipes && !list.is_some_and(|list| list.read(cx).can_scroll_sideways(x));
             self.gesture =
                 if x.abs() > 1.5 * y.abs() && swipes && Layout::of(window, cx).sheets.contains(&event.position) {
                     Gesture::Sheet

@@ -21,10 +21,34 @@ fn a_blocked_action_says_the_first_reason() {
 }
 
 #[test]
+fn an_open_archive_allows_only_what_works_in_it() {
+    let open = Situation { in_folder: true, in_archive: true, can_paste: true, ..Situation::default() };
+    let selected = Situation { selected: 2, ..open };
+    let read_only = Situation { is_read_only: true, ..selected };
+    let need = |action: ActionId, now: &Situation| action.action().blocked_by(now);
+    for action in [ActionId::Cut, ActionId::OpenWith, ActionId::OpenTerminal, ActionId::ShowProperties] {
+        assert_eq!(need(action, &selected), Some(Needs::OnDisk), "{action:?}");
+    }
+    for action in [ActionId::Delete, ActionId::Paste, ActionId::NewFolder] {
+        assert_eq!((need(action, &selected), need(action, &read_only)), (None, Some(Needs::CanChange)), "{action:?}");
+    }
+    // With nothing selected it is about the open archive.
+    assert_eq!(need(ActionId::ExtractSmart, &open), None);
+    assert_eq!(need(ActionId::ExtractSmart, &selected), Some(Needs::Archives));
+    for action in [ActionId::Copy, ActionId::ExtractHere, ActionId::ExtractTo] {
+        assert_eq!(need(action, &read_only), None, "{action:?}");
+    }
+    let folder = Situation { selected: 1, in_folder: true, ..Situation::default() };
+    assert_eq!(need(ActionId::ExtractHere, &folder), Some(Needs::Packed));
+    assert_eq!(need(ActionId::ExtractHere, &Situation { only_archives: true, ..folder }), None);
+}
+
+#[test]
 fn every_action_can_run_somewhere() {
     let folder = Situation {
         selected: 1,
         in_folder: true,
+        on_server: false,
         in_recycle_bin: false,
         in_cloud: true,
         can_paste: true,
@@ -35,10 +59,18 @@ fn every_action_can_run_somewhere() {
         other_in_folder: true,
         can_undo: true,
         can_redo: true,
+        in_archive: false,
+        is_read_only: false,
+        only_archives: true,
     };
     let bin = Situation { in_folder: false, in_recycle_bin: true, ..folder };
     for action in ACTIONS {
         let blocked = action.blocked_by(&folder).and(action.blocked_by(&bin));
         assert_eq!(blocked, None, "{:?}", action.id);
     }
+    // Other programs cannot see what is on a server.
+    let server = Situation { on_server: true, ..folder };
+    let on_server = |id: ActionId| id.action().blocked_by(&server);
+    assert_eq!(on_server(ActionId::OpenTerminal), Some(Needs::OnThisPc));
+    assert_eq!(on_server(ActionId::NewFolder), None);
 }

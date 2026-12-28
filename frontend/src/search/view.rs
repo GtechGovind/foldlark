@@ -1,15 +1,13 @@
 //! How the Ctrl K box looks: the text box, the chips, the list with its state, and the line below.
 
-use std::{cell::Cell, rc::Rc};
-
-use backend_core::search::Words;
+use backend_core::search::{Inside, Words};
 use backend_engine::search::State;
 use gpui::{
-    AnyElement, App, Bounds, Context, Div, FontWeight, IntoElement, KeyDownEvent, MouseButton, ParentElement, Pixels,
-    Render, Role, SharedString, Styled, Window, canvas, div, point, prelude::*, px,
+    AnyElement, App, Context, FontWeight, IntoElement, KeyDownEvent, ParentElement, Pixels, Render, Role, SharedString,
+    Styled, Window, canvas, div, prelude::*, px,
 };
 use gpui_component::{
-    ActiveTheme, ElementExt, FocusTrapElement,
+    ActiveTheme, FocusTrapElement,
     input::{Enter, Escape, Input, MoveDown, MovePageDown, MovePageUp, MoveUp},
     live_region::LiveRegion,
     scroll::Scrollbar,
@@ -19,9 +17,8 @@ use gpui_component::{
 use super::{LookIn, Palette, results::Kind};
 use crate::{
     app::Command,
-    menus::{self, Menu, Row},
     ui::{
-        controls::{component_icon, pressable, quiet, text_button},
+        controls::{component_icon, pressable, text_button},
         icons::icon,
         motion,
         text::{number, t, t_with},
@@ -36,15 +33,13 @@ const WIDTH: f32 = 960.;
 /// Without the part beside the list.
 const NARROW: f32 = 760.;
 /// Everything in the box that is not the list.
-const HEAD: f32 = 108.;
+pub const HEAD: f32 = 108.;
 /// The part beside the list needs as much, so the box does not jump from result to result.
 pub const DETAILS_HEIGHT: f32 = 414.;
 /// Below the last result.
 const PADDING: f32 = 14.;
 /// Page Up and Page Down move by this many results.
 const PAGE: isize = 8;
-/// How wide a menu is.
-const MENU: f32 = 300.;
 /// Below this width of the window there is no room beside the list.
 const WIDE: Pixels = px(900.);
 
@@ -192,71 +187,6 @@ impl Palette {
             )
     }
 
-    /// Which kinds to list, and where to look for files.
-    fn choices(&self, cx: &Context<Self>) -> impl IntoElement + use<> {
-        let (has_apps, has_pages) = self.wanted(cx);
-        let is_wanted = move |kind: &Kind| match kind {
-            Kind::Apps => has_apps,
-            Kind::Pages => has_pages,
-            _ => true,
-        };
-        let kinds = [None].into_iter().chain(Kind::CHIPS.into_iter().filter(is_wanted).map(Some)).map(|kind| {
-            let name = kind.map_or(t("search.all"), Kind::title);
-            chip(name, self.only == kind, cx)
-                .on_click(cx.listener(move |this, _, window, cx| this.show_only(kind, window, cx)))
-        });
-        // At Home there is no folder, and only files are in a place.
-        let place = (self.folder.is_some() && Kind::is_on_disk(self.only)).then(|| self.place(cx));
-        div()
-            .flex_none()
-            .flex()
-            .items_center()
-            .min_h(px(HEAD - 70.))
-            .gap(px(8.))
-            .px(px(26.))
-            .pb(px(6.))
-            .child(div().flex().flex_1().min_w_0().overflow_hidden().gap(px(8.)).children(kinds))
-            .children(place)
-    }
-
-    /// Says where files are looked for. Pressing it shows the other places.
-    fn place(&self, cx: &Context<Self>) -> impl IntoElement + use<> {
-        let (now, view) = (self.look_in(cx), cx.entity());
-        let (muted, hovered) = (colors(cx).muted, colors(cx).raised);
-        let name = t(now.name());
-        let area = Rc::new(Cell::new(Bounds::default()));
-        let drawn = area.clone();
-        pressable("where", format!("{}, {name}", t("search.where")), cx)
-            .h(px(32.))
-            .flex_none()
-            .px(px(8.))
-            .mr(px(-8.))
-            .gap(px(8.))
-            .rounded(px(10.))
-            .cursor_pointer()
-            .hover(move |button| button.bg(hovered))
-            .text_color(muted)
-            .font_weight(FontWeight(560.))
-            .child(icon(now.icon(), px(17.)).text_color(muted))
-            .child(name)
-            .child(icon("chevron-down", px(17.)).text_color(muted))
-            .on_prepaint(move |bounds, _, _| drawn.set(bounds))
-            .on_click(move |_, window, cx| {
-                let row = |place: LookIn| {
-                    let view = view.downgrade();
-                    let look = move |window: &mut Window, cx: &mut App| {
-                        // The window may be closing.
-                        let _ = view.update(cx, |this, cx| this.look_at(place, window, cx));
-                    };
-                    Row::run(place.icon(), place.name(), look).checked(place == now)
-                };
-                let menu = Menu::new(vec![LookIn::ALL.into_iter().map(row).collect()]);
-                // Inside the box: a click beside it would close it.
-                let below = area.get().bottom_right() + point(px(-MENU), px(4.));
-                menus::open(menu, below, view.read(cx).run.clone(), window, cx);
-            })
-    }
-
     fn list_of_results(&self, cx: &mut Context<Self>) -> impl IntoElement + use<> {
         let list = div().id("results").role(Role::ListBox).aria_label(t("search.results"));
         let list = list.relative().flex_1().min_w_0().px(px(12.));
@@ -279,13 +209,14 @@ impl Palette {
         if words.is_some() && self.is_searching() {
             return None;
         }
-        let title: SharedString = match (self.message, words) {
+        let title: SharedString = match (self.message, &words) {
             (Some(message), _) => t(message).into(),
-            (None, Some(_)) => t_with("search.nothing", self.text.trim()).into(),
+            (None, Some(words)) => nothing_like(words, self.text.trim()),
             (None, None) => t("search.type").into(),
         };
         let everywhere = cx.listener(|this, _, window, cx| this.look_at(LookIn::Everywhere, window, cx));
-        let can_widen = Kind::is_on_disk(self.only) && !self.text.is_empty() && self.look_in(cx) != LookIn::Everywhere;
+        let is_begun = words.as_ref().is_some_and(|words| !is_empty_inside(words));
+        let can_widen = is_begun && Kind::is_on_disk(words.as_ref()) && self.look_in(cx) != LookIn::Everywhere;
         let block = div()
             .debug_selector(|| "search-nothing".into())
             .flex()
@@ -308,7 +239,8 @@ impl Palette {
         // With no result, the message stands in the middle.
         let message = self.message.filter(|_| !self.rows.is_empty()).map(t);
         let reading = (self.is_searching() && self.is_slow).then(|| self.reading()).flatten();
-        let text = message.or(reading)?;
+        let is_reading = reading.is_some();
+        let text = message.map(SharedString::from).or(reading).or_else(|| self.passed_over())?;
         let colors = colors(cx);
         let stop = pressable("stop", t("search.stop"), cx)
             .px(px(8.))
@@ -328,17 +260,32 @@ impl Palette {
             .border_t_1()
             .border_color(colors.line)
             .text_color(colors.muted)
-            .when(reading.is_some(), |foot| foot.child(motion::spinner(16., cx)))
+            .when(is_reading, |foot| foot.child(motion::spinner(16., cx)))
             .child(div().flex_1().min_w_0().truncate().child(text))
-            .when(reading.is_some(), |foot| foot.child(stop));
+            .when(is_reading, |foot| foot.child(stop));
         Some(foot.into_any_element())
     }
 
-    fn reading(&self) -> Option<&'static str> {
+    fn reading(&self) -> Option<SharedString> {
         match self.files_state {
-            Some(State::ReadingDrives) => Some(t("search.reading_drives")),
-            Some(State::ReadingFolders) => Some(t("search.reading_folders")),
+            Some(State::ReadingDrives) => Some(t("search.reading_drives").into()),
+            Some(State::ReadingFolders) => Some(t("search.reading_folders").into()),
+            Some(State::ReadingFiles) => {
+                let read = self.inside_files.as_ref().map_or(0, |inside| inside.looked.read);
+                Some(t_with("search.reading_files", number(read as usize)).into())
+            }
             _ => None,
+        }
+    }
+
+    /// Says after a search inside files what is missing in the results.
+    pub fn passed_over(&self) -> Option<SharedString> {
+        let inside = self.inside_files.as_ref().filter(|_| !self.is_searching())?;
+        match (inside.is_cut, inside.looked.skipped) {
+            (true, _) => Some(t("search.cut").into()),
+            (_, 0) => None,
+            (_, 1) => Some(t("search.passed_over.one").into()),
+            (_, skipped) => Some(t_with("search.passed_over.many", number(skipped as usize)).into()),
         }
     }
 
@@ -346,7 +293,7 @@ impl Palette {
     fn status(&self) -> SharedString {
         match (self.message, self.reading(), self.total) {
             (Some(message), ..) => t(message).into(),
-            (_, Some(reading), _) => reading.into(),
+            (_, Some(reading), _) => reading,
             (.., 0) => SharedString::default(),
             (.., 1) => t("search.found.one").into(),
             (.., total) => t_with("search.found.many", number(total)).into(),
@@ -354,20 +301,20 @@ impl Palette {
     }
 }
 
-/// A round button that is on or off.
-fn chip(name: &'static str, is_on: bool, cx: &App) -> gpui::Stateful<Div> {
-    let colors = colors(cx);
-    pressable(name, name, cx)
-        .aria_toggled(is_on.into())
-        // The keyboard stays in the text box, so the search can go on.
-        .on_mouse_down(MouseButton::Left, |_, window, _| window.prevent_default())
-        .h(px(32.))
-        .flex_none()
-        .px(px(13.))
-        .rounded(px(16.))
-        .cursor_pointer()
-        .font_weight(FontWeight(560.))
-        .bg(if is_on { colors.selected } else { quiet(cx) })
-        .when(!is_on, |chip| chip.hover(move |chip| chip.bg(colors.line)))
-        .child(name)
+/// `text:` with nothing behind it yet.
+fn is_empty_inside(words: &Words) -> bool {
+    words.details().is_empty() && words.inside().is_some_and(Inside::is_empty)
+}
+
+/// What to say when nothing was found.
+fn nothing_like(words: &Words, typed: &str) -> SharedString {
+    if is_empty_inside(words) {
+        return t("search.type_inside").into();
+    }
+    match words.inside() {
+        Some(Inside::Words(inside)) if !inside.is_empty() => t_with("search.nothing_inside", inside.join(" ")).into(),
+        Some(Inside::Pattern(pattern)) if !pattern.is_empty() => t_with("search.nothing_inside", pattern).into(),
+        _ if words.filter().is_some() || words.needs_files() => t("search.nothing_fits").into(),
+        _ => t_with("search.nothing", typed).into(),
+    }
 }

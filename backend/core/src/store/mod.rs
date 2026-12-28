@@ -1,4 +1,4 @@
-//! The one local database: undo history now, more tables as stories need them.
+//! The one local database: undo history, what Home knows, how folders were left, and more as stories need it.
 //!
 //! It holds real paths, because undo needs them, so it never leaves this PC.
 
@@ -8,6 +8,7 @@ mod home;
 #[path = "../../tests/unit/store.rs"]
 pub(crate) mod tests;
 mod upgrades;
+mod views;
 
 use crate::logs::{Job, events};
 use rusqlite::{Connection, Transaction};

@@ -11,7 +11,7 @@ use windows::{
     core::{HRESULT, HSTRING, PCWSTR, s, w},
 };
 
-use crate::{operations::com::on_com_thread, shell::ShellError, window::front_window};
+use crate::{operations::on_com_thread, shell::ShellError, window::front_window};
 
 type ShowShareFolder = unsafe extern "system" fn(HWND, PCWSTR) -> HRESULT;
 

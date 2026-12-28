@@ -1,4 +1,4 @@
-//! The tools of Windows for a drive: format, check, optimise and clean up. We only open them.
+//! The tools of Windows for a drive: format, optimise and clean up. We only open them.
 
 use std::{
     env,
@@ -17,11 +17,7 @@ use windows::{
 };
 
 use super::bitlocker::is_own;
-use crate::{
-    operations::com::on_com_thread,
-    shell::{ShellError, Verb, run_verb},
-    window::front_window,
-};
+use crate::{operations::on_com_thread, shell::ShellError, window::front_window};
 
 /// What the window for formatting answers when nothing was formatted.
 const CLOSED: u32 = 0xFFFF_FFFE;
@@ -30,8 +26,6 @@ const NOT_POSSIBLE: u32 = 0xFFFF_FFFD;
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum DriveTool {
     Format,
-    /// Windows has the check on the page "Tools" of the drive's properties.
-    Check,
     Optimise,
     Clean,
     /// Turning protection on and off, and its keys.
@@ -56,9 +50,6 @@ pub(super) fn letter(root: &Path) -> Option<u8> {
 /// user says so in the window of Windows.
 pub fn open_tool(root: &Path, tool: DriveTool) -> Result<(), ShellError> {
     let letter = letter(root).ok_or(ShellError::NotFound)?;
-    if tool == DriveTool::Check {
-        return run_verb(root, Verb::Properties);
-    }
     let job = Job::start(events::FILE_OPEN);
     let result = match tool {
         DriveTool::Format if !can_format(root) => Err(ShellError::AccessDenied),

@@ -30,6 +30,8 @@ const AWAY: Duration = Duration::from_secs(3);
 pub enum Update {
     /// Each name appears once, in its newest state. Apply them in this order.
     Changes(Vec<Change>),
+    /// The same for folders inside this one, each with its path from here. The folder itself is not in it.
+    Below(Vec<(PathBuf, Change)>),
     /// Too much happened to follow. List the folder again.
     ListAgain,
 }
@@ -55,19 +57,30 @@ pub struct FolderWatch {
     /// Hears when a folder beside this one, or this one itself, gets another place.
     beside: Option<Notice>,
     listener: Listener,
+    /// Tells what happens in the folders inside, and not in the folder itself.
+    below: bool,
     job: Job,
 }
 
 impl FolderWatch {
     /// Starts keeping changes. Logs `folder.watch`, so the caller must not.
     pub fn open(folder: &Path) -> Result<Self, FolderError> {
+        Self::start(folder, false)
+    }
+
+    /// The same for all folders inside `folder`, at any depth. It sends [`Update::Below`].
+    pub fn open_below(folder: &Path) -> Result<Self, FolderError> {
+        Self::start(folder, true)
+    }
+
+    fn start(folder: &Path, below: bool) -> Result<Self, FolderError> {
         let job = Job::start(events::FOLDER_WATCH);
         let opened = long_path(folder).and_then(|path| {
-            let (beside, listener) = listen(&path)?;
+            let (beside, listener) = listen(&path, below)?;
             Ok((beside, listener, path))
         });
         match opened {
-            Ok((beside, listener, path)) => Ok(Self { path, beside, listener, job }),
+            Ok((beside, listener, path)) => Ok(Self { path, beside, listener, below, job }),
             Err(error) => {
                 job.failed(error.code());
                 Err(error)
@@ -83,24 +96,28 @@ impl FolderWatch {
         rest: &dyn Fn() -> Duration,
         on_update: &mut dyn FnMut(Update),
     ) -> Result<(), FolderError> {
-        let Self { path, mut beside, mut listener, job } = self;
+        let Self { path, mut beside, mut listener, below, job } = self;
         let mut updates = 0;
         let mut tell = |update| {
             // Only the first is logged. Watching the log's own folder would otherwise never end.
             if updates == 0 {
-                let count = if let Update::Changes(changes) = &update { changes.len() } else { 1 };
+                let count = match &update {
+                    Update::Changes(changes) => changes.len(),
+                    Update::Below(changes) => changes.len(),
+                    Update::ListAgain => 1,
+                };
                 job.step(".changed", Some(count as u64));
             }
             updates += 1;
             on_update(update);
         };
         let ended = loop {
-            match follow(listener, beside, &path, stop, rest, &mut tell) {
+            match follow(listener, beside, &path, below, stop, rest, &mut tell) {
                 Ok(End::Leaving) if !stop.wait(AWAY) => {}
                 Ok(_) => break Ok(()),
                 Err(error) => break Err(error),
             }
-            match listen(&path) {
+            match listen(&path, below) {
                 Ok(again) => (beside, listener) = again,
                 Err(error) => break Err(error),
             }
@@ -122,10 +139,10 @@ impl FolderWatch {
     }
 }
 
-fn listen(path: &Path) -> Result<(Option<Notice>, Listener), FolderError> {
+fn listen(path: &Path, below: bool) -> Result<(Option<Notice>, Listener), FolderError> {
     // First, so that a move right after opening is heard too.
     let beside = path.parent().and_then(|above| Notice::of_folders(above).ok());
-    Ok((beside, Listener::open(path)?))
+    Ok((beside, Listener::open(path, below)?))
 }
 
 /// Why following ended without an error.
@@ -140,6 +157,7 @@ fn follow(
     listener: Listener,
     beside: Option<Notice>,
     folder: &Path,
+    below: bool,
     stop: &Signal,
     rest: &dyn Fn() -> Duration,
     on_update: &mut dyn FnMut(Update),
@@ -178,7 +196,10 @@ fn follow(
         }
         if send_at.is_some_and(|at| at <= Instant::now()) {
             send_at = None;
-            if let Some(update) = std::mem::take(&mut joined).into_update(folder, &|| stop.is_set()) {
+            let joined = std::mem::take(&mut joined);
+            let stopped = || stop.is_set();
+            let update = if below { joined.into_below(folder, &stopped) } else { joined.into_update(folder, &stopped) };
+            if let Some(update) = update {
                 on_update(update);
             }
             sent_at = Some(Instant::now());

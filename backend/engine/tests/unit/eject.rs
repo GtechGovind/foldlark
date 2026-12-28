@@ -6,7 +6,10 @@ use crate::operations::Task;
 #[test]
 fn the_health_comes_after_the_rest() {
     let root = PathBuf::from(std::env::var("SystemDrive").unwrap() + "\\");
-    let running = Drives.care(vec![root.clone(), r"\\server\share\".into()]).unwrap();
+    let running = Engine::new(&std::env::temp_dir().join("no data"))
+        .drives
+        .care(vec![root.clone(), r"\\server\share\".into()])
+        .unwrap();
     let first = running.next_blocking().unwrap();
     assert_eq!(first[0].root, root);
     assert!(first.iter().all(|care| care.health.is_none()) && !first[1].can_eject);

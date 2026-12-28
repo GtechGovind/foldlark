@@ -51,7 +51,8 @@ fn a_server_that_answers_gives_everything() {
     std::fs::write(folder.0.join("a.txt"), "a").unwrap();
     let mut names = Vec::new();
     // The same reading, only through the other thread.
-    let count = read_far(&folder.0, &|| false, &mut |items| names.extend(items.into_iter().map(|item| item.name)));
+    let count =
+        read_far(&folder.0, true, &|| false, &mut |items| names.extend(items.into_iter().map(|item| item.name)));
     assert_eq!(count, Ok(Some(1)));
     assert_eq!(names, ["a.txt"]);
 }

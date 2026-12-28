@@ -3,8 +3,10 @@
 //! Files of an unknown kind share one icon for each ending, in all panes.
 
 use std::{
-    collections::{HashMap, HashSet},
+    collections::{HashMap, HashSet, hash_map::DefaultHasher},
+    hash::{Hash, Hasher},
     ops::Range,
+    path::Path,
     sync::Arc,
     time::{Duration, SystemTime},
 };
@@ -17,7 +19,7 @@ use backend_engine::{
 };
 use gpui::{App, Context, Global, RenderImage, Task, Window};
 
-use crate::files::{FolderView, sizes::ROW_ICON, words::Kind};
+use crate::files::{FolderView, draw::others::Others, sizes::ROW_ICON, words::Kind};
 use crate::{app::Backend, preview::to_image};
 
 /// Scrolling asks for pictures at most this often.
@@ -29,8 +31,8 @@ const OWN_ICON: [&str; 9] = ["ani", "appref-ms", "cur", "exe", "ico", "lnk", "ms
 
 #[derive(Default)]
 pub struct Pictures {
-    /// By `picture_name`, which stays when items move to other positions.
-    loaded: HashMap<String, Loaded>,
+    /// By `picture_key`, which stays when items move to other positions.
+    loaded: HashMap<u64, Loaded>,
     /// The rows drawn last.
     on_screen: Range<usize>,
     /// What the pictures were last loaded for.
@@ -38,6 +40,8 @@ pub struct Pictures {
     timer: Option<Task<()>>,
     /// Dropping them stops loading what scrolled away.
     readers: Vec<Task<()>>,
+    /// What other programs have for them, also by `picture_name`.
+    pub(super) others: Others,
 }
 
 #[derive(Clone)]
@@ -55,12 +59,15 @@ pub enum Found {
     Coming,
     /// It has none, so nobody asks again.
     Nothing,
+    /// An icon, or a small picture of a file that is one.
     Picture(Arc<RenderImage>),
+    /// What is inside a file, from another program.
+    Inside(Arc<RenderImage>),
 }
 
 impl Found {
     pub fn image(self) -> Option<Arc<RenderImage>> {
-        if let Self::Picture(image) = self { Some(image) } else { None }
+        if let Self::Picture(image) | Self::Inside(image) = self { Some(image) } else { None }
     }
 }
 
@@ -71,8 +78,8 @@ struct SharedIcons(HashMap<(String, u32), Found>);
 impl Global for SharedIcons {}
 
 impl Pictures {
-    pub fn get(&self, name: &str) -> Found {
-        self.loaded.get(name).map_or(Found::NotAsked, |loaded| loaded.found.clone())
+    pub fn get(&self, key: u64) -> Found {
+        self.loaded.get(&key).map_or(Found::NotAsked, |loaded| loaded.found.clone())
     }
 
     /// The next frame looks again at what is needed.
@@ -82,12 +89,13 @@ impl Pictures {
 
     /// Forgets every picture and frees its memory on the graphics card.
     pub fn clear(&mut self, window: Option<&mut Window>, cx: &mut App) {
-        let loaded = std::mem::take(self).loaded;
-        free(loaded.into_values().filter_map(|loaded| loaded.found.image()), window, cx);
+        let old = std::mem::take(self);
+        let loaded = old.loaded.into_values().filter_map(|loaded| loaded.found.image());
+        free(loaded.chain(old.others.into_images()), window, cx);
     }
 }
 
-fn free(images: impl Iterator<Item = Arc<RenderImage>>, mut window: Option<&mut Window>, cx: &mut App) {
+pub(super) fn free(images: impl Iterator<Item = Arc<RenderImage>>, mut window: Option<&mut Window>, cx: &mut App) {
     for image in images {
         cx.drop_image(image, window.as_deref_mut());
     }
@@ -110,17 +118,20 @@ impl FolderView {
     /// The picture or icon to draw for this item now.
     pub(in crate::files) fn found(&self, position: usize, window: &Window, cx: &App) -> Found {
         let item = &self.rows.items[position];
+        if let Some(found) = self.pictures.others.found(picture_key(&self.rows, position)) {
+            return found;
+        }
         if let Some(ending) = shared_ending(item) {
             let icons = cx.try_global::<SharedIcons>();
             let icon = icons.and_then(|icons| icons.0.get(&(ending, self.pixels(window))));
             return icon.cloned().unwrap_or(Found::NotAsked);
         }
-        self.pictures.get(picture_name(&self.rows, position))
+        self.pictures.get(picture_key(&self.rows, position))
     }
 
     /// How large pictures have to be for this screen.
     fn pixels(&self, window: &Window) -> u32 {
-        let wanted = self.icons.map_or(ROW_ICON, |icons| self.tile(icons).thumbnail.0) * window.scale_factor();
+        let wanted = self.grid().map_or(ROW_ICON, |tile| tile.thumbnail.0) * window.scale_factor();
         EDGES.into_iter().find(|&edge| edge >= wanted as u32).unwrap_or(512)
     }
 
@@ -138,20 +149,24 @@ impl FolderView {
         // One screen more on each side, so a small scroll back finds them again.
         let (count, screen) = (self.rows.visible.len(), rows.len());
         let near = rows.start.saturating_sub(screen).min(count)..(rows.end + screen).min(count);
-        let names: HashSet<&str> =
-            self.rows.visible[near.clone()].iter().map(|&item| picture_name(&self.rows, item)).collect();
-        let far = self.pictures.loaded.extract_if(|name, _| !names.contains(name.as_str()));
+        let near_keys: HashSet<u64> =
+            self.rows.visible[near.clone()].iter().map(|&item| picture_key(&self.rows, item)).collect();
+        let far = self.pictures.loaded.extract_if(|key, _| !near_keys.contains(key));
         let far: Vec<_> = far.filter_map(|(_, loaded)| loaded.found.image()).collect();
         free(far.into_iter(), Some(window), cx);
+        let far = self.pictures.others.keep_only(&near_keys);
+        free(far.into_iter(), Some(window), cx);
+        self.ask_others(rows.start.min(count)..near.end, edge, window, cx);
 
         let near_items = self.rows.visible[near.clone()].to_vec();
         self.ask_clouds(&near_items, cx);
         let (mut thumbnails, mut icons, mut shared) = (Vec::new(), Vec::new(), Vec::new());
+        let mut folders = Vec::new();
         // What is on screen comes first, then what comes next when scrolling on.
         for row in rows.start.min(count)..near.end {
             let item = self.rows.visible[row];
             let Some(path) = self.path(item) else { continue };
-            let name = picture_name(&self.rows, item);
+            let key = picture_key(&self.rows, item);
             let item = &self.rows.items[item];
             if let Some(ending) = shared_ending(item) {
                 let known = cx.default_global::<SharedIcons>().0.contains_key(&(ending.clone(), edge));
@@ -160,7 +175,7 @@ impl FolderView {
                 }
                 continue;
             }
-            let is_loaded = self.pictures.loaded.get(name).is_some_and(|loaded| {
+            let is_loaded = self.pictures.loaded.get(&key).is_some_and(|loaded| {
                 loaded.edge == edge && loaded.size == item.size && loaded.modified == item.modified
             });
             // Reading a file that is only in the cloud would download it.
@@ -170,9 +185,12 @@ impl FolderView {
             let kind = Kind::of(item);
             let wanted = Loaded { found: Found::Coming, size: item.size, modified: item.modified, edge };
             if matches!(kind, Kind::Other | Kind::App) {
-                icons.push((path, name.to_owned(), wanted));
-            } else if self.chosen.thumbnails && kind.is_picture() {
-                thumbnails.push((path, name.to_owned(), wanted));
+                icons.push((path, key, wanted));
+            } else if kind == Kind::Folder {
+                folders.push((path, key, wanted));
+            } else if self.chosen.thumbnails && kind.is_picture() && self.rows.archive.is_none() {
+                // In an archive each one would have to be unpacked first.
+                thumbnails.push((path, key, wanted));
             }
         }
 
@@ -191,14 +209,18 @@ impl FolderView {
             let wanted = icons.iter().enumerate().map(|(id, (path, ..))| (id, path.clone()));
             asked.push((media.icons(wanted.collect(), edge), icons));
         }
+        if !folders.is_empty() {
+            let wanted = folders.iter().enumerate().map(|(id, (path, ..))| (id, path.clone()));
+            asked.push((media.folder_icons(wanted.collect(), edge), folders));
+        }
         let mut asked_any = false;
         for (running, items) in asked {
             // Without a worker the drawn icons stay, which is what a missing picture shows too.
             if let Ok(running) = running {
-                let items: Vec<_> = items.into_iter().map(|(_, name, loaded)| (name, loaded)).collect();
-                for (name, loaded) in &items {
+                let items: Vec<_> = items.into_iter().map(|(_, key, loaded)| (key, loaded)).collect();
+                for (key, loaded) in &items {
                     // An older picture stays until the new one is here.
-                    self.pictures.loaded.entry(name.clone()).or_insert_with(|| loaded.clone());
+                    self.pictures.loaded.entry(*key).or_insert_with(|| loaded.clone());
                 }
                 asked_any = true;
                 let reader = self.read_pictures(running, items, window, cx);
@@ -237,40 +259,51 @@ impl FolderView {
     fn read_pictures(
         &self,
         running: Running<(usize, Picture)>,
-        items: Vec<(String, Loaded)>,
+        items: Vec<(u64, Loaded)>,
         window: &Window,
         cx: &Context<Self>,
     ) -> Task<()> {
         cx.spawn_in(window, async move |this, cx| {
-            let mut items: Vec<Option<(String, Loaded)>> = items.into_iter().map(Some).collect();
+            let mut items: Vec<Option<(u64, Loaded)>> = items.into_iter().map(Some).collect();
             while let Some((id, picture)) = running.next().await {
-                let Some((name, loaded)) = items.get_mut(id).and_then(Option::take) else { continue };
+                let Some((key, loaded)) = items.get_mut(id).and_then(Option::take) else { continue };
                 let loaded = Loaded { found: to_image(picture).map_or(Found::Nothing, Found::Picture), ..loaded };
-                if this.update_in(cx, |this, window, cx| this.keep_picture(name, loaded, window, cx)).is_err() {
+                if this.update_in(cx, |this, window, cx| this.keep_picture(key, loaded, window, cx)).is_err() {
                     return;
                 }
             }
             // The rest has no picture. The pane may be closed by now.
             let _ = this.update_in(cx, |this, window, cx| {
-                for (name, loaded) in items.into_iter().flatten() {
+                for (key, loaded) in items.into_iter().flatten() {
                     let loaded = Loaded { found: Found::Nothing, ..loaded };
-                    this.keep_picture(name, loaded, window, cx);
+                    this.keep_picture(key, loaded, window, cx);
                 }
             });
         })
     }
 
-    fn keep_picture(&mut self, name: String, loaded: Loaded, window: &mut Window, cx: &mut Context<Self>) {
-        let old = self.pictures.loaded.insert(name, loaded);
+    fn keep_picture(&mut self, key: u64, loaded: Loaded, window: &mut Window, cx: &mut Context<Self>) {
+        let old = self.pictures.loaded.insert(key, loaded);
         free(old.and_then(|old| old.found.image()).into_iter(), Some(window), cx);
         cx.notify();
     }
 }
 
-/// Names may repeat in the Recycle Bin, but not the files inside it.
-pub fn picture_name(rows: &Rows, item: usize) -> &str {
-    let in_bin = rows.bin.get(item).and_then(|place| place.path.to_str());
-    in_bin.unwrap_or(&rows.items[item].name)
+/// Stands for the file. Names may repeat in the Recycle Bin and in the folders below, but not with their place.
+pub fn picture_key(rows: &Rows, item: usize) -> u64 {
+    let mut key = DefaultHasher::new();
+    match rows.bin.get(item) {
+        Some(place) => place.path.hash(&mut key),
+        None => return key_in(rows.below.folder(item), &rows.items[item].name),
+    }
+    key.finish()
+}
+
+/// The same for a file by its name and the folder it is in, from the open folder.
+pub fn key_in(folder: &Path, name: &str) -> u64 {
+    let mut key = DefaultHasher::new();
+    (folder, name).hash(&mut key);
+    key.finish()
 }
 
 /// The ending, for a file whose icon is that of its ending.

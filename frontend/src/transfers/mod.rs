@@ -1,11 +1,14 @@
 //! Copies, moves, deletes and undo: questions, progress and history.
 
-mod confirm;
+mod admin;
+pub(crate) mod confirm;
 mod conflict;
+mod errors;
 mod history;
 mod keep;
 mod panel;
-mod parts;
+pub(crate) mod parts;
+mod password;
 mod stopped;
 #[cfg(test)]
 #[path = "../../tests/unit/transfers/test_place.rs"]
@@ -38,8 +41,11 @@ use crate::{
     ui::text::{t, t_with},
 };
 use conflict::Asked;
+pub use errors::{error, is_about_archives};
 use history::HistoryList;
 pub use keep::{is_working, quit, window_closed};
+pub use parts::sheet;
+pub use words::name;
 use work::Work;
 
 /// Work that ends sooner is not shown, because it would only flash.
@@ -75,6 +81,8 @@ pub struct Ended {
     /// The new file or folder.
     pub made: Option<ItemPath>,
     pub all_done: bool,
+    /// Where the items of [`Task::Fetch`] are now.
+    pub fetched: Vec<ItemPath>,
 }
 
 impl EventEmitter<Ended> for Transfers {}
@@ -100,6 +108,7 @@ impl Transfers {
     /// Asks what must be asked, then does the work and shows its progress.
     pub fn start(&mut self, work: FileWork, window: &mut Window, cx: &mut Context<Self>) {
         let task = match work {
+            FileWork::Open(items) => Task::Open(items),
             FileWork::Copy { items, to } => Task::Copy { items, to },
             FileWork::Move { items, to } => Task::Move { items, to },
             FileWork::Link { .. } => return (self.run)(Command::Tell("transfers.no_links"), window, cx),
@@ -120,8 +129,14 @@ impl Transfers {
                 let use_bin = Backend::engine(cx).settings.read(|settings| settings.use_recycle_bin);
                 Task::Delete { items, forever: !use_bin, ask: true }
             }
+            FileWork::Edit { items, changes, inside } => Task::Edit { items, changes, inside },
+            FileWork::RestoreVersion { version, to } => Task::Again { items: vec![(version, to)], moving: false },
             FileWork::Restore(items) => Task::Restore(items),
             FileWork::EmptyRecycleBin => Task::EmptyRecycleBin(None),
+            FileWork::Extract { archives, to, layout } => Task::Extract { archives, to, layout },
+            FileWork::Pack { items, to, how } => Task::Pack { items, to, how },
+            FileWork::Test(archives) => Task::Test(archives),
+            FileWork::Fetch { items, reason } => Task::Fetch { items, reason },
             FileWork::Undo => Task::Undo(None),
             FileWork::Redo => Task::Redo(None),
         };
@@ -147,6 +162,7 @@ impl Transfers {
             summary: Summary::default(),
             again: None,
             for_good: None,
+            as_admin: None,
             _readers: [gpui::Task::ready(()), gpui::Task::ready(())],
         };
         if let Some(job) = job {
@@ -188,7 +204,9 @@ impl Transfers {
             Event::Ask(_) if work.stopping => {}
             Event::Ask(question) => {
                 if let Some(reply) = settled(&question, cx) {
-                    work.job.iter().for_each(|job| job.reply(reply));
+                    if let Some(job) = &work.job {
+                        job.reply(reply);
+                    }
                     return;
                 }
                 work.question = Some(question);
@@ -210,7 +228,11 @@ impl Transfers {
                 self.show_conflict(id, window, cx);
             }
             Some(question) => {
-                let dialog = confirm::open(cx.weak_entity(), id, confirm::steps(&question), window, cx);
+                let view = cx.weak_entity();
+                let dialog = match &question {
+                    Question::Password { archive, wrong } => password::open(view, id, archive, *wrong, window, cx),
+                    _ => confirm::open(view, id, confirm::steps(&question), window, cx),
+                };
                 if let Some(work) = self.work(id) {
                     work.dialog = Some(dialog);
                 }
@@ -226,7 +248,8 @@ impl Transfers {
             && summary.skipped == 0
             && summary.problem.is_none()
             && !summary.cancelled;
-        let ended = Ended { task: work.task.clone(), made: summary.made.clone(), all_done };
+        let ended =
+            Ended { task: work.task.clone(), made: summary.made.clone(), all_done, fetched: summary.fetched.clone() };
         work.job = None;
         // Trying again later must not take back something newer.
         if let (Task::Undo(id) | Task::Redo(id), Some(reversed)) = (&mut work.task, summary.reversed) {

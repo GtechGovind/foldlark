@@ -21,11 +21,11 @@ use crate::{
 impl MainWindow {
     /// Shows the inside of an image, also when files like it open with another program.
     pub(super) fn mount(&mut self, image: ItemPath, window: &mut Window, cx: &mut Context<Self>) {
-        self.follow_mount(Backend::engine(cx).drives.mount(image), window, cx);
+        self.follow_mount(Backend::engine(cx).mount(image), window, cx);
     }
 
     pub(super) fn open_image(&mut self, image: ItemPath, window: &mut Window, cx: &mut Context<Self>) {
-        self.follow_mount(Backend::engine(cx).drives.open_image(image), window, cx);
+        self.follow_mount(Backend::engine(cx).open_image(image), window, cx);
     }
 
     fn follow_mount(
