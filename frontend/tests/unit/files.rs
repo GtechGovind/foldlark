@@ -28,6 +28,8 @@ impl TestFolder {
         static NEXT: AtomicU32 = AtomicU32::new(0);
         let name = format!("files-view-{}-{}", std::process::id(), NEXT.fetch_add(1, Ordering::Relaxed));
         let folder = Self(std::env::temp_dir().join(name));
+        // Windows gives process ids again, so a test program that was killed can have left one with this name.
+        let _ = fs::remove_dir_all(&folder.0);
         fs::create_dir(&folder.0).unwrap();
         files.iter().for_each(|name| fs::write(folder.0.join(name), "test").unwrap());
         folder
