@@ -3,14 +3,16 @@
 use gpui::{
     AnyElement, App, Bounds, Context, Div, FontWeight, InteractiveElement, IntoElement, MouseDownEvent, ObjectFit,
     ParentElement, Pixels, Render, Rgba, Role, ScrollHandle, SharedString, Stateful, StatefulInteractiveElement,
-    Styled, StyledImage, Window, anchored, deferred, div, img, prelude::FluentBuilder, px, relative,
+    Styled, StyledImage, Window, anchored, deferred, div, img, linear_color_stop, linear_gradient,
+    prelude::FluentBuilder, px, relative,
 };
 
 use super::{
     layer::MenuLayer,
     open::USUAL,
-    place::{LINE, PADDING, TILE, TILE_GAP, row as row_height},
+    place::{LINE, PADDING, TILE, TILE_GAP, height as whole_height, row as row_height},
     rows::{Choice, Menu, Row},
+    width::INSIDE,
 };
 use crate::ui::{
     icons::icon,
@@ -94,36 +96,65 @@ fn draw(part: Part, cx: &mut Context<MenuLayer>) -> AnyElement {
             at += 1;
         }
     }
+    let (scrolled, height) = (part.scroll.offset().y, part.area.size.height);
+    let is_more_above = scrolled < px(-1.);
+    let is_more_below = whole_height(part.menu) + scrolled > height + px(1.);
+    let rows = div()
+        .id(if part.is_beside { "menu-beside" } else { "menu" })
+        .role(Role::Menu)
+        .aria_label(t("menus.title"))
+        .w(part.area.size.width)
+        .h(part.area.size.height)
+        .p(PADDING)
+        .text_color(colors.text)
+        .text_size(px(sizes(cx).text))
+        .font_weight(FontWeight(500.))
+        .overflow_y_scroll()
+        .track_scroll(part.scroll)
+        .flex()
+        .flex_col()
+        .children(children);
     anchored()
         .position(part.area.origin)
         .child(
             div()
-                .id(if part.is_beside { "menu-beside" } else { "menu" })
-                .role(Role::Menu)
-                .aria_label(t("menus.title"))
-                .w(part.area.size.width)
-                .h(part.area.size.height)
-                .p(PADDING)
+                .relative()
                 .rounded(px(16.))
                 .bg(colors.panel)
                 .shadow(shadow(true, cx))
-                .text_color(colors.text)
-                .text_size(px(sizes(cx).text))
-                .font_weight(FontWeight(500.))
                 .occlude()
-                .overflow_y_scroll()
-                .track_scroll(part.scroll)
-                .flex()
-                .flex_col()
-                .children(children),
+                .child(rows)
+                .when(is_more_above, |menu| menu.child(goes_on(true, cx)))
+                .when(is_more_below, |menu| menu.child(goes_on(false, cx))),
         )
         .into_any_element()
+}
+
+/// The sign at an edge of a menu that can be scrolled further. A click on it reaches the row behind.
+fn goes_on(is_up: bool, cx: &App) -> impl IntoElement + use<> {
+    let colors = colors(cx);
+    let (sign, turn) = if is_up { ("chevron-up", 0.) } else { ("chevron-down", 180.) };
+    let edge =
+        linear_gradient(turn, linear_color_stop(colors.panel.opacity(0.), 0.), linear_color_stop(colors.panel, 0.6));
+    div()
+        .debug_selector(|| sign.into())
+        .absolute()
+        .left_0()
+        .w_full()
+        .h(px(34.))
+        .flex()
+        .justify_center()
+        .rounded(px(16.))
+        .bg(edge)
+        .map(|sign| if is_up { sign.top_0().items_start() } else { sign.bottom_0().items_end() })
+        .child(icon(sign, px(17.)).text_color(colors.muted))
 }
 
 /// What tiles and rows have in common: light, pointer, click and the words for a screen reader.
 fn part_of(row: &Row, at: usize, part: Part, cx: &mut Context<MenuLayer>) -> Stateful<Div> {
     let is_lit = part.lit == Some(at);
     let (is_beside, is_free) = (part.is_beside, row.blocked.is_none());
+    let is_open = if is_beside { part.menu.is_unfolded(at) } else { is_lit && !part.has_keyboard };
     let label = row.label;
     div()
         .id((if is_beside { "beside" } else { "row" }, at))
@@ -133,7 +164,7 @@ fn part_of(row: &Row, at: usize, part: Part, cx: &mut Context<MenuLayer>) -> Sta
         .aria_position_in_set(at + 1)
         .aria_size_of_set(part.menu.all().count())
         .when_some(row.checked, |this, is_on| this.aria_toggled(is_on.into()))
-        .when(row.sub.is_some(), |this| this.aria_expanded(is_lit && !part.has_keyboard))
+        .when(row.sub.is_some(), |this| this.aria_expanded(is_open))
         .when(is_lit && part.has_keyboard, |this| this.aria_active_descendant())
         .flex()
         .flex_none()
@@ -170,21 +201,26 @@ fn line_of(row: &Row, at: usize, part: Part, cx: &mut Context<MenuLayer>) -> imp
     let colors = colors(cx);
     let has_icons = part.menu.all().any(|row| row.icon.is_some() || row.picture.is_some());
     let hint = hint(row, cx);
+    let arrow = if part.is_beside && part.menu.is_unfolded(at) { "chevron-down" } else { "chevron-right" };
     part_of(row, at, part, cx)
         .h(row_height())
         .gap(px(13.))
         .px(px(12.))
+        .pl(px(12.) + INSIDE * f32::from(row.inside))
         .rounded(px(10.))
         .child(mark(row, has_icons, &colors, cx))
         // A long app name is cut short instead of making the menu wider.
         .child(div().flex_1().min_w_0().truncate().child(name(row)))
         .children(hint.map(|hint| div().flex_none().text_size(letters(12.5, cx)).text_color(colors.muted).child(hint)))
         .when(row.checked == Some(true), |line| line.child(icon("check", px(17.)).text_color(colors.accent_text)))
-        .when(row.sub.is_some(), |line| line.child(icon("chevron-right", px(17.)).text_color(colors.muted)))
+        .when(row.sub.is_some(), |line| line.child(icon(arrow, px(17.)).text_color(colors.muted)))
 }
 
 /// The icon before the text, or the first letter of an app.
 fn mark(row: &Row, has_icons: bool, colors: &Colors, cx: &App) -> AnyElement {
+    if let Some(picture) = &row.picture {
+        return img(picture.clone()).size(px(19.)).flex_none().object_fit(ObjectFit::ScaleDown).into_any_element();
+    }
     if matches!(row.choice, Choice::OpenWith(..)) {
         let letter = name(row).chars().next().map(|letter| letter.to_uppercase().to_string());
         return div()
@@ -200,9 +236,6 @@ fn mark(row: &Row, has_icons: bool, colors: &Colors, cx: &App) -> AnyElement {
             .font_weight(FontWeight(650.))
             .children(letter)
             .into_any_element();
-    }
-    if let Some(picture) = &row.picture {
-        return img(picture.clone()).size(px(19.)).flex_none().object_fit(ObjectFit::ScaleDown).into_any_element();
     }
     match row.icon {
         Some(name) => icon(name, px(19.)).text_color(row.color.unwrap_or(text_color(row, colors))).into_any_element(),

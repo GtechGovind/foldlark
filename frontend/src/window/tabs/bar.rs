@@ -11,7 +11,7 @@ use gpui::{
     MouseButton, ParentElement, Render, Role, SharedString, Stateful, StatefulInteractiveElement, Styled, Window,
     WindowControlArea, div, prelude::FluentBuilder, px,
 };
-use gpui_component::{Disableable, Sizable};
+use gpui_component::{Disableable, ElementExt, Sizable};
 
 use crate::ui::{
     controls::{icon_button, pressable, quiet, with_shortcut},
@@ -95,6 +95,7 @@ impl MainWindow {
             .child(
                 div()
                     .id("tabs")
+                    .debug_selector(|| "tabs".into())
                     .role(Role::TabList)
                     .aria_label(t("window.tabs"))
                     .min_w_0()
@@ -145,6 +146,7 @@ impl MainWindow {
         let place = &tab.panes.active().current().place;
         let name: SharedString = self.place_name(place, cx).into();
         let label = if pinned { t_with("window.tab.pinned", &name) } else { name.to_string() };
+        let (strip, width) = (self.tab_strip.clone(), self.tab_width.clone());
         let (this, drag_name) = (cx.weak_entity(), name.clone());
         let element = pressable(("tab", at), label, cx)
             .debug_selector(move || format!("tab-{at}"))
@@ -159,7 +161,15 @@ impl MainWindow {
             .px(px(12.))
             .rounded(px(10.))
             .text_color(if is_active { colors.text } else { colors.muted })
-            .when(is_active, |tab| tab.bg(colors.panel))
+            .when(is_active, |tab| {
+                tab.bg(colors.panel).on_prepaint(move |bounds, window, _| {
+                    // With a longer name it would be cut at the edge of the strip.
+                    if width.replace(bounds.size.width) != bounds.size.width {
+                        strip.scroll_to_item(at);
+                        window.on_next_frame(|window, _| window.refresh());
+                    }
+                })
+            })
             .font_weight(gpui::FontWeight(if is_active { 620. } else { 480. }))
             .when(!is_active, |tab| tab.hover(|tab| tab.bg(colors.raised)))
             .child(match place_icon(place) {

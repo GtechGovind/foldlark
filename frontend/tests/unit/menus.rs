@@ -326,7 +326,7 @@ fn a_slow_answer_does_not_hold_the_menu_or_move_its_rows(cx: &mut TestAppContext
     test.cx.simulate_keystrokes("down down right");
     assert!(test.sees("menus.looking_for_apps").is_some());
     answer.send(Offer::Kind { folder: false, verbs: vec![Verb::Print] }).unwrap();
-    let app = OtherApp { name: "Notes".into(), id: "none".into() };
+    let app = OtherApp { name: "Notes".into(), id: "none".into(), icon: None };
     answer.send(Offer::Apps(vec![app])).unwrap();
     test.wait("the apps arrive", |test| test.sees("menus.choose_app").is_some());
     assert!(test.sees("menus.looking_for_apps").is_none());
@@ -437,7 +437,7 @@ fn every_app_can_be_reached_in_a_low_window(cx: &mut TestAppContext) {
     let item = request.items[0].clone();
     let offers = Running::start("test", |events, _| {
         events.send(Offer::Kind { folder: false, verbs: Vec::new() });
-        events.send(Offer::Apps(vec![OtherApp { name: "Notes".into(), id: "none".into() }; 6]));
+        events.send(Offer::Apps(vec![OtherApp { name: "Notes".into(), id: "none".into(), icon: None }; 6]));
     })
     .unwrap();
     test.cx.update(|window, cx| {
@@ -564,4 +564,42 @@ fn a_tab_a_pin_and_a_drop_run_their_own_work(cx: &mut TestAppContext) {
         test.cx.run_until_parked();
     }
     assert_eq!(*heard.borrow(), ["MoveTabToWindow", "2", "Move"]);
+}
+
+#[gpui::test]
+fn a_list_in_more_opens_below_its_row_and_a_long_menu_shows_that_it_goes_on(cx: &mut TestAppContext) {
+    let mut test = Test::new(cx);
+    test.cx.simulate_resize(size(px(900.), px(600.)));
+    let file = vec![PathBuf::from(r"C:\no-such-7f3a\notes.txt")];
+    test.show(file, folder_with(1), point(px(40.), px(40.)));
+    test.wait("the menu opens", |test| test.sees("menus.more").is_some());
+    let more = test.sees("menus.more").unwrap();
+    test.cx.simulate_click(more.center(), Modifiers::default());
+    test.cx.run_until_parked();
+    let tools = test.sees("menus.tools").expect("the tools are one row");
+    assert!(test.sees("menus.checksums").is_none());
+    test.cx.simulate_click(tools.center(), Modifiers::default());
+    test.cx.run_until_parked();
+    assert_eq!(test.sees("menus.tools"), Some(tools), "it stays where it is");
+    let inside = test.sees("menus.checksums").expect("the list is open");
+    assert!(inside.top() >= tools.bottom());
+    // The other lists open too, until there is no room.
+    for label in ["menus.copy_path_as", "menus.own"] {
+        test.cx.simulate_keystrokes("end");
+        test.cx.run_until_parked();
+        let row = test.sees(label).unwrap();
+        test.cx.simulate_click(row.center(), Modifiers::default());
+        test.cx.run_until_parked();
+    }
+    test.cx.simulate_keystrokes("home");
+    assert!(test.sees("chevron-down").is_some(), "there is more below");
+    test.cx.simulate_keystrokes("end down up");
+    assert!(test.sees("chevron-up").is_some(), "there is more above");
+    // The same row closes a list.
+    test.cx.simulate_keystrokes("home");
+    test.cx.run_until_parked();
+    let tools = test.sees("menus.tools").unwrap();
+    test.cx.simulate_click(tools.center(), Modifiers::default());
+    test.cx.run_until_parked();
+    assert!(test.sees("menus.checksums").is_none());
 }

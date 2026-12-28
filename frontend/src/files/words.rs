@@ -122,11 +122,10 @@ pub const MONTHS: [&str; 12] = [
     "files.month.12",
 ];
 
-/// Such as "18 min ago", "Yesterday" or "Dec 18". `offset` is what the user's clock adds to world time, in seconds.
+/// Such as "18 min ago", "Yesterday" or "18 Dec". `offset` is what the user's clock adds to world time, in seconds.
 pub fn date(date: Option<SystemTime>, now: SystemTime, offset: i64) -> String {
     let Some(date) = date else { return String::new() };
     let day = |time| day_of(time, offset);
-    let ((year, month, of_month), (this_year, ..)) = (calendar(day(date)), calendar(day(now)));
     let days = day(now) - day(date);
     if let Ok(ago) = now.duration_since(date) {
         let minutes = ago.as_secs() / 60;
@@ -139,8 +138,14 @@ pub fn date(date: Option<SystemTime>, now: SystemTime, offset: i64) -> String {
             _ => {}
         }
     }
-    let day = t_with("files.date.day", t(MONTHS[month - 1])).replacen("{day}", &of_month.to_string(), 1);
-    if year == this_year { day } else { t_with("files.date.year", day).replacen("{}", &year.to_string(), 1) }
+    short_day(day(date), day(now))
+}
+
+/// Such as "2 Dec", or "2 Dec 2025" in another year.
+pub fn short_day(day: i64, today: i64) -> String {
+    let ((year, month, of_month), (this_year, ..)) = (calendar(day), calendar(today));
+    let day = t_with("files.date.short", t(MONTHS[month - 1])).replacen("{day}", &of_month.to_string(), 1);
+    if year == this_year { day } else { format!("{day} {year}") }
 }
 
 /// For the column of dates: "18:22", "Yesterday", "Fri 16:20", "2 Dec" or "2 Dec 2025".
@@ -155,12 +160,7 @@ pub fn changed(date: Option<SystemTime>, now: SystemTime, offset: i64, has_title
         1 => t("files.date.yesterday").into(),
         // The first day of 1970 was a Thursday.
         2..7 => format!("{} {}", t(WEEKDAYS[(day + 3).rem_euclid(7) as usize]), clock(date, offset)),
-        _ => {
-            let ((year, month, of_month), (this_year, ..)) = (calendar(day), calendar(today));
-            let month = t(MONTHS[month - 1]);
-            let day = t_with("files.date.short", month).replacen("{day}", &of_month.to_string(), 1);
-            if year == this_year { day } else { format!("{day} {year}") }
-        }
+        _ => short_day(day, today),
     }
 }
 

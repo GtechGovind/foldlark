@@ -12,7 +12,7 @@ use backend_engine::{
 };
 use gpui::{App, Pixels, RenderImage, Rgba, SharedString, Window};
 
-use super::place::WIDTH;
+use super::{draw::name, place::WIDTH};
 use crate::app::Command;
 
 /// Buttons side by side at the top, and below them the rows, in groups with a line between them.
@@ -46,6 +46,8 @@ pub struct Row {
     pub checked: Option<bool>,
     /// Opens beside the row.
     pub sub: Option<Menu>,
+    /// In how many open lists of the same menu it is.
+    pub inside: u8,
     pub choice: Choice,
 }
 
@@ -106,12 +108,20 @@ impl Menu {
         }
     }
 
-    /// Only one menu fits beside another, so a list inside one that opens beside becomes a part with its name on top.
-    pub fn one_deep(mut self) -> Self {
+    /// Only one menu fits beside another, so a list inside one that opens beside unfolds below its own row.
+    /// `names` are those that are open. This can be done again after a change.
+    pub fn unfold(&mut self, names: &[SharedString]) {
         for menu in self.all_mut().filter_map(|row| row.sub.as_mut()) {
-            menu.groups = parts(std::mem::take(&mut menu.groups));
+            for group in &mut menu.groups {
+                group.retain(|row| row.inside == 0);
+                *group = unfolded(std::mem::take(group), 0, names);
+            }
         }
-        self
+    }
+
+    /// Whether the list of this row is open below it.
+    pub fn is_unfolded(&self, at: usize) -> bool {
+        self.row(at).zip(self.row(at + 1)).is_some_and(|(row, next)| next.inside > row.inside)
     }
 
     /// The icons of other programs, also in the menus beside.
@@ -125,27 +135,13 @@ impl Menu {
     }
 }
 
-fn parts(groups: Vec<Vec<Row>>) -> Vec<Vec<Row>> {
+fn unfolded(rows: Vec<Row>, inside: u8, names: &[SharedString]) -> Vec<Row> {
     let mut all = Vec::new();
-    for group in groups {
-        let mut plain = Vec::new();
-        for mut row in group {
-            let Some(menu) = row.sub.take() else {
-                plain.push(row);
-                continue;
-            };
-            all.push(std::mem::take(&mut plain));
-            let mut inside = parts(menu.groups);
-            let title = Row { name: row.name, ..Row::note(row.label) };
-            match inside.first_mut() {
-                Some(first) => first.insert(0, title),
-                None => inside.push(vec![title]),
-            }
-            all.extend(inside);
-        }
-        all.push(plain);
+    for row in rows {
+        let below = row.sub.as_ref().filter(|_| names.contains(&name(&row))).map(|menu| menu.groups.concat());
+        all.push(Row { inside, ..row });
+        all.extend(unfolded(below.unwrap_or_default(), inside + 1, names));
     }
-    all.retain(|group| !group.is_empty());
     all
 }
 
@@ -163,6 +159,7 @@ impl Row {
             color: None,
             checked: None,
             sub: None,
+            inside: 0,
             choice,
         }
     }

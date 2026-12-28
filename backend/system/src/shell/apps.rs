@@ -14,7 +14,11 @@ use windows::{
 };
 
 use super::{ShellError, launch::logged};
-use crate::operations::{item_at, on_com_thread, shell_path, take_text};
+use crate::{
+    apps::load_app_icon,
+    media::{IconOf, Pixels, load_icon},
+    operations::{item_at, on_com_thread, shell_path, take_text},
+};
 
 /// An app that can open a kind of file.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -23,7 +27,11 @@ pub struct App {
     pub name: String,
     /// Windows' name for it, often the path of its program. Give it back to [`open_with`].
     pub id: String,
+    pub icon: Option<Pixels>,
 }
+
+/// Enough for a row of a menu, also on a sharp screen.
+const ICON: u32 = 32;
 
 /// The apps Windows suggests for this kind of file, best first. The file is not opened.
 pub fn apps_for(path: &Path) -> Result<Vec<App>, ShellError> {
@@ -85,7 +93,11 @@ fn handlers(path: &Path) -> Result<Vec<IAssocHandler>, ShellError> {
 fn app(handler: &IAssocHandler) -> Option<App> {
     // SAFETY: the handler is alive, and `take_text` frees both texts.
     let (name, id) = unsafe { (take_text(handler.GetUIName().ok()?), take_text(handler.GetName().ok()?)) };
-    Some(App { name: name.to_string_lossy().into_owned(), id: id.to_string_lossy().into_owned() })
+    let id = id.to_string_lossy().into_owned();
+    // The app of a package has no path.
+    let path = Path::new(&id);
+    let icon = if path.is_absolute() { load_icon(IconOf::Program(path), ICON) } else { load_app_icon(&id, ICON) };
+    Some(App { name: name.to_string_lossy().into_owned(), id, icon: icon.ok() })
 }
 
 #[cfg(test)]

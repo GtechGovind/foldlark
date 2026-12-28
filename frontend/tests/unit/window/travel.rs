@@ -115,15 +115,15 @@ fn a_new_folder_can_be_several_but_never_leads_out(cx: &mut TestAppContext) {
 }
 
 #[gpui::test]
-fn the_icon_of_the_folder_can_be_dragged(cx: &mut TestAppContext) {
+fn the_name_of_the_folder_can_be_dragged(cx: &mut TestAppContext) {
     let (_folder, view, cx) = start(cx, |folder| Place::Folder(folder.make("one")));
-    let at = middle("folder-sign", cx);
+    let at = middle("name", cx);
     cx.simulate_mouse_down(at, MouseButton::Left, Modifiers::none());
     cx.simulate_mouse_move(at + point(px(30.), px(30.)), MouseButton::Left, Modifiers::none());
     // Windows has it now, so nothing is left hanging at the pointer.
     cx.run_until_parked();
     assert!(!cx.update(|_, cx| cx.has_active_drag()));
-    // Also while the address is typed.
+    // While the address is typed, its icon stands for it.
     cx.update(|window, cx| view.update(cx, |view, cx| view.edit_address(window, cx)));
     middle("folder-sign", cx);
 }

@@ -10,7 +10,7 @@ use backend_core::{
     search::{Detail, Words, filter_value, with_filter},
 };
 use gpui::{
-    App, Bounds, Context, Div, Entity, FontWeight, IntoElement, MouseButton, ParentElement, Styled, Window, div, point,
+    App, Bounds, Context, Div, Entity, FontWeight, IntoElement, MouseButton, ParentElement, Styled, Window, div,
     prelude::*, px,
 };
 use gpui_component::ElementExt;
@@ -30,9 +30,6 @@ use crate::{
 /// The keys for the two buttons, see `Palette::file_key`.
 const AS_FOLDER: Shortcut = Shortcut { ctrl: false, alt: true, shift: false, key: "enter" };
 const SAVE: Shortcut = Shortcut { ctrl: true, alt: false, shift: false, key: "s" };
-
-/// How wide a menu is.
-const MENU: f32 = 300.;
 
 /// What one filter can be set to: a text for the menu, and what is typed for it.
 type Values = &'static [(&'static str, &'static str)];
@@ -159,9 +156,7 @@ impl Palette {
                     Row::run(place.icon(), place.name(), look).checked(place == now)
                 };
                 let menu = Menu::new(vec![LookIn::ALL.into_iter().map(row).collect()]);
-                // Inside the box: a click beside it would close it.
-                let below = area.get().bottom_right() + point(px(-MENU), px(4.));
-                menus::open(menu, below, view.read(cx).run.clone(), window, cx);
+                menus::open_below(menu, area.get(), view.read(cx).run.clone(), window, cx);
             })
     }
 
@@ -186,9 +181,8 @@ impl Palette {
             .child(icon("filter", px(17.)).text_color(color))
             .on_prepaint(move |bounds, _, _| drawn.set(bounds))
             .on_click(move |_, window, cx| {
-                let below = area.get().bottom_right() + point(px(-MENU), px(4.));
                 let menu = filter_menu(&view, cx);
-                menus::open(menu, below, view.read(cx).run.clone(), window, cx);
+                menus::open_below(menu, area.get(), view.read(cx).run.clone(), window, cx);
             })
     }
 }

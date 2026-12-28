@@ -1,10 +1,10 @@
 //! How the panel beside the files looks.
 
-use std::time::{SystemTime, UNIX_EPOCH};
+use std::time::SystemTime;
 
 use backend_core::{
     actions::ActionId,
-    items::{Item, ItemKind, calendar, day_of},
+    items::{Item, ItemKind, day_of},
 };
 use backend_engine::drives::Permissions;
 use gpui::{
@@ -21,7 +21,7 @@ use crate::{
     app::Backend,
     files::{
         kind_icon,
-        words::{Kind, size_of, type_of},
+        words::{Kind, clock, short_day, size_of, type_of},
     },
     tools,
     ui::{
@@ -76,7 +76,8 @@ impl MainWindow {
                 (t_with("window.selected", number(facts.selected)), lines)
             } else {
                 let place = &self.active_panes()?.active().current().place;
-                (self.place_name(place, cx), vec![("window.details.items", number(facts.shown))])
+                let items = (!facts.is_failed).then(|| ("window.details.items", number(facts.shown)));
+                (self.place_name(place, cx), items.into_iter().collect())
             };
             let sign = frame(PICTURE).child(icons::folder(px(76.), cx));
             return Some(panel.child(sign).child(self.facts(name, lines, cx)).into_any_element());
@@ -269,39 +270,15 @@ fn owner_words(rights: &Permissions) -> String {
     [&rights.owner, &rights.group].into_iter().flatten().map(String::as_str).collect::<Vec<_>>().join(", ")
 }
 
-const MONTHS: [&str; 12] = [
-    "files.month.1",
-    "files.month.2",
-    "files.month.3",
-    "files.month.4",
-    "files.month.5",
-    "files.month.6",
-    "files.month.7",
-    "files.month.8",
-    "files.month.9",
-    "files.month.10",
-    "files.month.11",
-    "files.month.12",
-];
-
 /// Such as "Today, 18:22" or "2 Dec, 09:15". `offset` is what the user's clock adds to world time, in seconds.
 pub fn when(date: SystemTime, now: SystemTime, offset: i64) -> String {
     let (day, today) = (day_of(date, offset), day_of(now, offset));
-    let ((year, month, of_month), (this_year, ..)) = (calendar(day), calendar(today));
     let name = match today - day {
         0 => t("window.details.today").into(),
         1 => t("window.details.yesterday").into(),
-        _ => {
-            let day = t_with("files.date.short", t(MONTHS[month - 1])).replacen("{day}", &of_month.to_string(), 1);
-            if year == this_year { day } else { format!("{day} {year}") }
-        }
+        _ => short_day(day, today),
     };
-    let seconds = match date.duration_since(UNIX_EPOCH) {
-        Ok(since) => since.as_secs() as i64,
-        Err(before) => -(before.duration().as_secs() as i64),
-    };
-    let minutes = (seconds + offset).rem_euclid(24 * 60 * 60) / 60;
-    format!("{name}, {:02}:{:02}", minutes / 60, minutes % 60)
+    format!("{name}, {}", clock(date, offset))
 }
 
 #[cfg(test)]

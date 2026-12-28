@@ -1,3 +1,5 @@
+use backend_engine::menus::Image;
+
 use super::*;
 
 const TEXT: Rgba = Rgba { r: 1., g: 0.5, b: 0., a: 1. };

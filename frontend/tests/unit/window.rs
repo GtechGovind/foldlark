@@ -322,6 +322,19 @@ fn the_mouse_chooses_closes_and_reorders_tabs(cx: &mut TestAppContext) {
 }
 
 #[gpui::test]
+fn the_active_tab_is_whole_also_with_a_longer_name(cx: &mut TestAppContext) {
+    let (folder, view, cx) = start(cx, |_| Place::Home);
+    cx.simulate_resize(gpui::size(px(900.), px(600.)));
+    cx.simulate_keystrokes("ctrl-t ctrl-t ctrl-t ctrl-t");
+    go(&view, &folder.make("a name that needs far more room"), cx);
+    cx.run_until_parked();
+    cx.update(|window, _| window.refresh());
+    cx.run_until_parked();
+    let (tab, strip) = (cx.debug_bounds("tab-4").unwrap(), cx.debug_bounds("tabs").unwrap());
+    assert!(tab.right() <= strip.right() + px(0.5), "{tab:?} {strip:?}");
+}
+
+#[gpui::test]
 fn a_tab_dropped_outside_gets_a_window_or_joins_the_one_there(cx: &mut TestAppContext) {
     let (folder, view, cx) = start(cx, |_| Place::Home);
     cx.simulate_keystrokes("ctrl-t ctrl-t");

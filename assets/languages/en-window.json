@@ -117,7 +117,7 @@
   "window.items.many": "{} items",
   "window.selected": "{} selected",
   "window.selected_of": "{} of {all} selected",
-  "window.filtered": "{} hidden by the filter",
+  "window.shown_of": "{} of {all} shown",
   "window.number.thousands": ",",
   "window.number.decimal": ".",
   "window.size.bytes": "{} bytes",

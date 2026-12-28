@@ -19,6 +19,10 @@ use crate::{tools, ui::text::t};
 const FEW: usize = 5;
 /// The same for files, which people look for most.
 const FEW_FILES: usize = 12;
+/// Of each group before anything is typed.
+const AT_START: usize = 2;
+/// The commands that are listed then.
+const FIRST: [ActionId; AT_START] = [ActionId::OpenSettings, ActionId::OpenTerminal];
 /// Lines that stand for files that are still being looked for.
 const WAITING: usize = 4;
 
@@ -205,9 +209,8 @@ pub fn rows(from: &From) -> Vec<Row> {
         Some(only) => only == kind,
         None => !is_filtered || matches!(kind, Kind::Files | Kind::Folders),
     };
-    // Before anything is typed, only the commands are there to look through.
     let is_asked = words.is_some();
-    let few = |few| if only.is_some() || words.is_none() { usize::MAX } else { few };
+    let few = |few| if only.is_some() { usize::MAX } else { few };
     let mut groups: Vec<(Option<Place>, Vec<Row>)> = Vec::new();
 
     for (kind, item) in [(Kind::Files, ItemKind::File), (Kind::Folders, ItemKind::Folder)] {
@@ -240,15 +243,18 @@ pub fn rows(from: &From) -> Vec<Row> {
         let found = from.lists.iter().enumerate().filter_map(|(at, list)| Some((place(&list.name)?, false, at)));
         add(Kind::Lists, found.collect(), &|at| Choice::List(from.lists[at].clone()), few(FEW));
     }
-    if wanted(Kind::Workspaces) {
+    if is_asked && wanted(Kind::Workspaces) {
         let found = from.workspaces.iter().enumerate().filter_map(|(at, name)| Some((place(name)?, false, at)));
         add(Kind::Workspaces, found.collect(), &|at| Choice::Workspace(from.workspaces[at].clone()), few(FEW));
     }
     if wanted(Kind::Commands) {
-        let own = from.own.iter().enumerate().filter_map(|(at, command)| {
+        let own = from.own.iter().enumerate().filter(|_| is_asked).filter_map(|(at, command)| {
             Some((place(&command.name)?, own_blocked(command, from.now).is_some(), ACTIONS.len() + at))
         });
-        let commands = ACTIONS.iter().enumerate().filter(|(_, action)| action.id != ActionId::ShowCommands);
+        let commands = ACTIONS.iter().enumerate().filter(|(_, action)| match action.id {
+            ActionId::ShowCommands => false,
+            id => is_asked || FIRST.contains(&id),
+        });
         let found = commands
             .filter_map(|(at, action)| Some((place(t(action.name))?, action.blocked_by(from.now).is_some(), at)));
         let choice = |at: usize| match ACTIONS.get(at) {
@@ -269,8 +275,8 @@ pub fn rows(from: &From) -> Vec<Row> {
     groups.sort_by_key(|(best, _)| Reverse(*best));
     let mut rows = Vec::new();
     if !is_asked {
-        rows = group(Kind::Recent, from.recent.len(), from.recent.iter().cloned().map(Choice::Words));
-        rows.extend(group(Kind::Often, from.often.len(), from.often.iter().cloned()));
+        rows = group(Kind::Recent, 0, from.recent.iter().take(AT_START).cloned().map(Choice::Words));
+        rows.extend(group(Kind::Often, 0, from.often.iter().take(AT_START).cloned()));
     }
     rows.extend(groups.into_iter().flat_map(|(_, rows)| rows));
     rows

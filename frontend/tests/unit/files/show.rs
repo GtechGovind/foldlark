@@ -112,7 +112,7 @@ fn the_filter_narrows_and_escape_ends_it(cx: &mut TestAppContext) {
     test.until("fewer rows", |view| names(view) == ["cat.jpg", "cat.txt"]);
     test.act(ActionId::SelectAll);
     let facts = test.view.read_with(test.cx, |view, _| view.facts());
-    assert_eq!((facts.selected, facts.filtered_out, facts.is_filtered), (2, 1, true));
+    assert_eq!((facts.selected, facts.filtered_out), (2, 1));
     test.cx.simulate_keystrokes("escape");
     test.until("all rows", |view| view.rows.visible.len() == 3);
     assert!(test.view.read_with(test.cx, |view, _| view.filter.is_none()));

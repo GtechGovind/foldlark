@@ -195,7 +195,9 @@ fn the_entries_of_the_cloud_service_come_last_below_a_name_of_their_own(cx: &mut
                 let more = layer.open.as_ref().and_then(|open| open.menu.all().find(|row| row.label == MORE)).unwrap();
                 let name = |row: &Row| row.name.clone().map_or(row.label.to_owned(), |name| name.to_string());
                 let all = more.sub.as_ref().unwrap().all();
-                names = all.skip_while(|row| row.label != CLOUD).map(name).collect();
+                let cloud =
+                    all.filter(|row| row.label == CLOUD).flat_map(|row| row.sub.as_ref().unwrap().all().map(name));
+                names = std::iter::once(CLOUD.to_owned()).chain(cloud).collect();
             });
         });
         names
@@ -204,8 +206,8 @@ fn the_entries_of_the_cloud_service_come_last_below_a_name_of_their_own(cx: &mut
     let service = entry("Drive", vec![entry("Copy a share link", Vec::new()), entry("Version history", Vec::new())]);
     answer.send(vec![service]).unwrap();
     drop(answer);
-    test.wait("they arrive", |test| beside(test).len() > 2);
-    assert_eq!(beside(&mut test), [CLOUD, "Drive", "Copy a share link", "Version history"]);
+    test.wait("they arrive", |test| beside(test).contains(&"Drive".into()));
+    assert_eq!(beside(&mut test), [CLOUD, "Drive"]);
     assert!(test.sees(OTHER).is_none(), "they are not below the rest as well");
 
     // A service without an add-on.

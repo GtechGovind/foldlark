@@ -27,13 +27,15 @@ impl MainWindow {
         if let Some(tool) = self.cover() {
             return tool.draw();
         }
+        let head = self.head(width, cx);
+        let panes = self.panes(head.is_some(), cx);
         div()
             .relative()
             .size_full()
             .flex()
             .flex_col()
-            .children(self.head(width, cx))
-            .child(div().flex_1().min_h_0().flex().child(self.panes(cx)).children(self.details_panel(window, cx)))
+            .children(head)
+            .child(div().flex_1().min_h_0().flex().child(panes).children(self.details_panel(window, cx)))
             .children(self.terminal_panel(window, cx))
             .children(self.touch_bar(cx))
             .children(self.suggestions(cx))

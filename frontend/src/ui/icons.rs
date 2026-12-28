@@ -4,8 +4,9 @@ use std::{borrow::Cow, sync::Arc};
 
 use backend_engine::search::Pixels as AppPixels;
 use gpui::{
-    App, AssetSource, Div, FontWeight, Image, IntoElement, ParentElement, Pixels, Result, Rgba, SharedString, Styled,
-    Svg, div, relative, svg,
+    App, AssetSource, Div, FontWeight, Hsla, Image, InteractiveElement, Interactivity, IntoElement, ParentElement,
+    Pixels, RenderOnce, Result, Rgba, SharedString, StyleRefinement, Styled, Svg, Transformation, Window, div,
+    relative, svg,
 };
 
 use super::theme::colors;
@@ -24,9 +25,43 @@ impl AssetSource for Icons {
     }
 }
 
-/// An icon from the list below. Give it a colour with `text_color`.
-pub fn icon(name: &'static str, size: Pixels) -> Svg {
-    svg().path(format!("icons/{name}.svg")).size(size).flex_none()
+/// An icon of one colour: its own from `text_color`, or that of the text around it.
+#[derive(IntoElement)]
+pub struct Icon(Svg);
+
+/// An icon from the list below.
+pub fn icon(name: &'static str, size: Pixels) -> Icon {
+    Icon(svg().path(format!("icons/{name}.svg")).size(size).flex_none())
+}
+
+impl Icon {
+    pub fn with_transformation(self, transformation: Transformation) -> Self {
+        Self(self.0.with_transformation(transformation))
+    }
+
+    /// GPUI draws nothing for a picture without a colour of its own.
+    fn in_text(mut self, color: Hsla) -> Svg {
+        self.style().text.color.get_or_insert(color);
+        self.0
+    }
+}
+
+impl Styled for Icon {
+    fn style(&mut self) -> &mut StyleRefinement {
+        self.0.style()
+    }
+}
+
+impl InteractiveElement for Icon {
+    fn interactivity(&mut self) -> &mut Interactivity {
+        self.0.interactivity()
+    }
+}
+
+impl RenderOnce for Icon {
+    fn render(self, window: &mut Window, _: &mut App) -> impl IntoElement {
+        self.in_text(window.text_style().color)
+    }
 }
 
 /// A folder in its own colour: yellow, or the accent when the user wants that.
@@ -205,6 +240,7 @@ const LINES: &[(&str, &str)] = &[
     ("share", r#"<circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><line x1="8.59" x2="15.42" y1="13.51" y2="17.49"/><line x1="15.41" x2="8.59" y1="6.51" y2="10.49"/>"#),
     ("shelf", r#"<polyline points="22 12 16 12 14 15 10 15 8 12 2 12"/><path d="M5.45 5.11 2 12v6a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-6l-3.45-6.89A2 2 0 0 0 16.76 4H7.24a2 2 0 0 0-1.79 1.11z"/>"#),
     ("shield", r#"<path d="M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z"/><path d="M6.376 18.91a6 6 0 0 1 11.249.003"/><circle cx="12" cy="11" r="4"/>"#),
+    ("shield-user", r#"<path d="M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z"/><path d="M6.376 18.91a6 6 0 0 1 11.249.003"/><circle cx="12" cy="11" r="4"/>"#),
     ("shredder", r#"<path d="M4 13V4a2 2 0 0 1 2-2h8a2.4 2.4 0 0 1 1.706.706l3.588 3.588A2.4 2.4 0 0 1 20 8v5"/><path d="M14 2v5a1 1 0 0 0 1 1h5"/><path d="M10 22v-5"/><path d="M14 19v-2"/><path d="M18 20v-3"/><path d="M2 13h20"/><path d="M6 20v-3"/>"#),
     ("skip", r#"<path d="M21 4v16"/><path d="M6.029 4.285A2 2 0 0 0 3 6v12a2 2 0 0 0 3.029 1.715l9.997-5.998a2 2 0 0 0 .003-3.432z"/>"#),
     ("sort", r#"<path d="m21 16-4 4-4-4"/><path d="M17 20V4"/><path d="m3 8 4-4 4 4"/><path d="M7 4v16"/>"#),
@@ -234,3 +270,7 @@ const LINES: &[(&str, &str)] = &[
     ("zoom-in", r#"<circle cx="11" cy="11" r="8"/><line x1="21" x2="16.65" y1="21" y2="16.65"/><line x1="11" x2="11" y1="8" y2="14"/><line x1="8" x2="14" y1="11" y2="11"/>"#),
     ("zoom-out", r#"<circle cx="11" cy="11" r="8"/><line x1="21" x2="16.65" y1="21" y2="16.65"/><line x1="8" x2="14" y1="11" y2="11"/>"#),
 ];
+
+#[cfg(test)]
+#[path = "../../tests/unit/ui/icons.rs"]
+mod tests;

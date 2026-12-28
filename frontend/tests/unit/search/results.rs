@@ -71,12 +71,27 @@ fn a_filter_leaves_only_what_can_fit_it() {
 }
 
 #[test]
-fn nothing_typed_lists_the_commands_and_those_that_can_run_come_first() {
-    let rows = rows(&From { apps: &[app("x")], ..from() });
-    let commands: Vec<&Choice> = rows.iter().filter_map(Row::choice).collect();
-    assert_eq!(commands.len(), ACTIONS.len() - 1);
-    assert!(commands.is_sorted_by_key(|choice| choice.is_blocked()));
-    assert!(commands[commands.len() - 1].is_blocked());
+fn nothing_typed_shows_a_few_of_each_group() {
+    let recent = ["one", "two", "three"].map(SharedString::from);
+    let often = ["four", "five", "six"].map(|name| Choice::App(app(name)));
+    let workspaces = ["Work".into()];
+    let start = From { apps: &[app("x")], recent: &recent, often: &often, workspaces: &workspaces, ..from() };
+    let names = |rows: Vec<Row>| -> Vec<String> {
+        rows.iter().map(|row| row.choice().map_or("-", Choice::name).to_owned()).collect()
+    };
+    let commands = ["-", t("action.open_settings"), t("action.open_terminal")];
+    assert_eq!(names(rows(&start)), [&["-", "one", "two", "-", "four", "five"][..], &commands].concat());
+    assert_eq!(names(rows(&from())), commands);
+    assert!(rows(&start).iter().all(|row| !matches!(row, Row::Title(_, Some(_)))));
+}
+
+#[test]
+fn commands_that_can_run_come_first() {
+    let words = Words::parse("tab");
+    let rows = rows(&From { words: words.as_ref(), ..from() });
+    let commands: Vec<&Choice> =
+        rows.iter().filter_map(Row::choice).filter(|choice| matches!(choice, Choice::Command(..))).collect();
+    assert!(commands.len() > 1 && commands.is_sorted_by_key(|choice| choice.is_blocked()));
 }
 
 #[test]

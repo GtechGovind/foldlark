@@ -72,6 +72,7 @@ impl MainWindow {
             .children(downloads.map(|folder| place(Spot::Downloads, "download", "window.downloads", folder, cx)))
             .child(place(Spot::Photos, "image", "window.photos", Place::Photos, cx))
             .child(place(Spot::RecycleBin, "trash", "window.recycle_bin", Place::RecycleBin, cx))
+            .children(self.shelf_place(true, cx))
             .child(self.list_button(List::Pinned, "pin", "window.section.pinned", here == Some(Spot::Pinned), cx))
             .child(self.list_button(List::Drives, "drive", "window.section.drives", here == Some(Spot::Drives), cx))
             .children((!tools::now(cx).lists.is_empty()).then(|| {
@@ -136,7 +137,7 @@ impl MainWindow {
             .children(popup.map(|popup| self.popup(popup, label, cx)))
     }
 
-    fn rail_button(
+    pub(in crate::window) fn rail_button(
         &self,
         name: &'static str,
         label: impl Into<SharedString>,
