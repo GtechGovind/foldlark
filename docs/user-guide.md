@@ -107,10 +107,10 @@ gone, the nearest folder above it that still exists is offered.
   to turn the order around. Shift+click another column name, or press Shift+Enter on it, to sort equal items by that
   one too. Drag the edge of a column name to change its width, or double-click the edge to fit the longest text. With
   the keyboard, move to a column name and press Shift+Left or Shift+Right.
-- **Icons** (Ctrl+2) shows tiles. Pictures show a small copy of themselves. Ctrl with the mouse wheel changes the
   - Right-click a column name, or press the Menu key on it, to show or hide a column. "More columns…" lists every
     detail that Windows knows, such as artist or date taken.
   - Drag a column name to another place, or press Ctrl+Left or Ctrl+Right on it. The name of the items stays first.
+- **Icons** (Ctrl+2) shows tiles. Pictures show a small copy of themselves. Ctrl with the mouse wheel changes the
   size. A long name takes up to three lines.
 - **Only names** (Ctrl+3) shows many columns of names, which scroll sideways.
 - **Tiles** (Ctrl+4) show a small picture and beside it the name, the type, the size and the date.

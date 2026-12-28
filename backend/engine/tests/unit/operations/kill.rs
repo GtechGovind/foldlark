@@ -86,7 +86,9 @@ fn kill_at_random_moments(rounds: usize, bin: bool, name: &str) {
         }
         place.folder("copies");
         let mut child = Command::new(std::env::current_exe().unwrap());
-        child.args(["--exact", &format!("operations::kill_tests::{name}")]).env(CHILD, &place.root);
+        child
+            .args(["--include-ignored", "--exact", &format!("operations::kill_tests::{name}")])
+            .env(CHILD, &place.root);
         if bin {
             child.env(WITH_BIN, "1");
         }
@@ -142,4 +144,12 @@ fn killed_work_loses_no_file() {
 #[test]
 fn killed_work_with_a_recycle_bin_loses_no_file() {
     kill_at_random_moments(26, true, "killed_work_with_a_recycle_bin_loses_no_file");
+}
+
+/// The long run before a release. It has no Recycle Bin, because so many kills in the middle of its work make Windows
+/// slow for everybody. Run with: cargo test -p backend-engine --release -- --ignored killed_work_two_hundred_times
+#[test]
+#[ignore = "takes many minutes"]
+fn killed_work_two_hundred_times_loses_no_file() {
+    kill_at_random_moments(200, false, "killed_work_two_hundred_times_loses_no_file");
 }

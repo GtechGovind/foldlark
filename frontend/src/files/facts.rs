@@ -105,6 +105,8 @@ impl FolderView {
 #[derive(Clone, Debug)]
 pub struct ShownAs {
     pub view_as: ViewAs,
+    /// The columns beside the names, also the hidden ones.
+    pub columns: Vec<ShownColumn>,
     /// Everything below the folder is shown too.
     pub is_flat: bool,
     pub order: SortOrder,
@@ -113,8 +115,6 @@ pub struct ShownAs {
     /// Where this comes from.
     pub source: ViewSource,
     /// What most files are.
-    /// The columns beside the names, also the hidden ones.
-    pub columns: Vec<ShownColumn>,
     pub content: Option<Kind>,
 }
 

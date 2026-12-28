@@ -33,6 +33,9 @@ mod tests_moves;
 #[path = "../../tests/unit/window/places.rs"]
 mod tests_places;
 #[cfg(test)]
+#[path = "../../tests/unit/window/screens.rs"]
+mod tests_screens;
+#[cfg(test)]
 #[path = "../../tests/unit/window/start.rs"]
 mod tests_start;
 mod words;

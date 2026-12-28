@@ -82,3 +82,12 @@ fn a_folder_in_linux_opens_linux() {
     assert_eq!(quoted(&for_linux("Ubuntu", "/home/a b")), r#""--distribution" "Ubuntu" "--cd" "/home/a b""#);
     assert_eq!(quoted(&[r#"a" --exec "x"#, r"b\", r#"c\"d"#]), r#""a\" --exec \"x" "b\\" "c\\\"d""#);
 }
+
+#[test]
+fn windows_terminal_comes_first_when_it_is_installed() {
+    let sign = PathBuf::from(env::var_os("LOCALAPPDATA").unwrap()).join(r"Microsoft\WindowsApps\wt.exe");
+    assert_eq!(windows_terminal(), sign.symlink_metadata().is_ok().then_some(sign));
+    // Another choice of the user, or a PC without it, starts PowerShell of Windows by its full path.
+    let (program, _) = for_admin(Path::new(r"D:\a"), None, Terminal::PowerShell).unwrap();
+    assert!(program.is_absolute() && program.is_file(), "{program:?}");
+}

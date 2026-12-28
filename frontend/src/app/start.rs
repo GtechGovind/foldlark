@@ -52,10 +52,10 @@ pub fn start_logs(folder: PathBuf) -> Receiver<Job> {
     // Without a thread the app runs without logs.
     let _ = thread::Builder::new().name("start logs".into()).spawn(move || {
         let _ = logs::start_logging(&folder, "app");
-        // The window may have stopped waiting.
-        let _ = sender.send(job);
         let job = Job::start(events::APP);
         logs::note(events::APP_LOG_READY);
+        // The window may have stopped waiting.
+        let _ = sender.send(job);
     });
     start
 }
@@ -235,3 +235,7 @@ fn select_later(folder: PathBuf, cx: &App) {
     })
     .detach();
 }
+
+#[cfg(test)]
+#[path = "../../tests/unit/app/start.rs"]
+mod tests;

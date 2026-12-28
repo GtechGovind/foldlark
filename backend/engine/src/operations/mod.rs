@@ -7,6 +7,9 @@ mod adding;
 mod admin;
 mod again;
 mod ask;
+#[cfg(test)]
+#[path = "../../tests/unit/operations/awkward.rs"]
+mod awkward_tests;
 mod bin;
 mod delete;
 mod edit;

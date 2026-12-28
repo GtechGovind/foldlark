@@ -141,3 +141,7 @@ pub fn once(usual: Duration, cx: &App) -> Animation {
 fn slower_at_the_end(done: f32) -> f32 {
     1. - (1. - done).powi(3)
 }
+
+#[cfg(test)]
+#[path = "../../tests/unit/ui/motion.rs"]
+mod tests;

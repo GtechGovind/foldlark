@@ -316,8 +316,8 @@ impl MainWindow {
         let named = |root: ItemPath| (words::folder_name(&root, &self.sidebar.drives).into(), root);
         let bin_drives = bin_drives.unwrap_or_default().into_iter().map(named).collect();
         view.map_or_else(Default::default, |view| menus::Shown {
-            view_as: view.view_as,
             bin_drives,
+            view_as: view.view_as,
             is_flat: view.is_flat,
             order: view.order,
             group: view.group,
