@@ -52,12 +52,19 @@ pub fn main(menu: &Menu, at: Point<Pixels>, window: Size<Pixels>) -> Bounds<Pixe
     Bounds::new(corner, area)
 }
 
-/// A menu beside the row that starts at `row_top` in the window: right of it, or left when there is more room.
-pub fn beside(menu: &Menu, parent: Bounds<Pixels>, row_top: Pixels, window: Size<Pixels>) -> Bounds<Pixels> {
+/// The corner of a menu beside the row that starts at `row_top` in the window: right of it, or left when there is more
+/// room. It gets `more` rows later.
+pub fn beside(
+    menu: &Menu,
+    more: usize,
+    parent: Bounds<Pixels>,
+    row_top: Pixels,
+    window: Size<Pixels>,
+) -> Point<Pixels> {
     let width = fitted(menu, window).width;
     let (right, left) = (parent.right() + BESIDE, parent.left() - BESIDE - width);
     let x = if right + width + EDGE > window.width && left >= EDGE { left } else { right };
-    main(menu, point(x, row_top - PADDING), window)
+    corner(menu, more, point(x, row_top - PADDING), window)
 }
 
 /// The corner of a menu that gets `more` rows later. They find room below, and nothing above them moves.

@@ -12,7 +12,8 @@ use gpui::{App, Window};
 
 use super::{
     Shown,
-    items::terminals,
+    items::terminal,
+    more::terminal_as_admin,
     rows::{Choice, Menu, Row},
     views::rule_row,
 };
@@ -133,7 +134,7 @@ pub fn tab_menu(is_pinned: bool, run: Heard<ActionId>) -> Menu {
 pub fn drive_menu(root: &ItemPath) -> Menu {
     // Without its shortcut, which is for what is selected in the files.
     let about = Row::ask("info", "menus.properties", Command::ShowProperties(vec![root.clone()]));
-    Menu::new(vec![going(root), terminals(root, None), vec![about]])
+    Menu::new(vec![going(root), vec![terminal(root, None), terminal_as_admin(root)], vec![about]])
 }
 
 pub fn server_menu(name: &str) -> Menu {

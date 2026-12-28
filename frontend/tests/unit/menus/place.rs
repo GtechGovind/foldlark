@@ -29,8 +29,10 @@ fn a_menu_stays_in_the_window_and_the_one_beside_goes_where_there_is_room() {
     assert_eq!(small, Bounds::new(point(px(8.), px(8.)), size(px(184.), px(84.))));
 
     let left = main(&menu, point(px(40.), px(40.)), whole);
-    assert_eq!(beside(&menu, left, px(100.), whole).origin, point(px(344.), px(92.)));
-    assert_eq!(beside(&menu, low, px(500.), whole).right(), low.left() - px(4.));
+    assert_eq!(beside(&menu, 0, left, px(100.), whole), point(px(344.), px(92.)));
+    assert_eq!(beside(&menu, 0, low, px(500.), whole), point(low.left() - px(304.), px(432.)));
+    // Room for rows that come later.
+    assert_eq!(beside(&menu, 3, low, px(500.), whole).y, px(432. - 121.));
 }
 
 #[test]

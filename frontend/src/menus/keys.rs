@@ -2,7 +2,7 @@
 
 use gpui::{Context, KeyDownEvent, Window};
 
-use super::{layer::MenuLayer, place, rows::Menu};
+use super::{draw::name, layer::MenuLayer, place, rows::Menu};
 
 /// The next row down, or up. The tiles count as one row. After the last comes the first.
 pub fn vertical(menu: &Menu, now: Option<usize>, is_down: bool) -> Option<usize> {
@@ -37,6 +37,13 @@ pub fn last(menu: &Menu) -> Option<usize> {
     free(menu).last()
 }
 
+/// The next row whose name starts with this letter. After the last comes the first.
+pub fn by_letter(menu: &Menu, now: Option<usize>, letter: &str) -> Option<usize> {
+    let starts = |at: &usize| menu.row(*at).is_some_and(|row| name(row).to_lowercase().starts_with(letter));
+    let fits: Vec<usize> = free(menu).filter(starts).collect();
+    fits.iter().find(|at| now.is_none_or(|now| **at > now)).or(fits.first()).copied()
+}
+
 fn free(menu: &Menu) -> impl Iterator<Item = usize> {
     menu.all().enumerate().filter(|(_, row)| row.blocked.is_none()).map(|(at, _)| at)
 }
@@ -58,11 +65,14 @@ impl MenuLayer {
             _ => open.at,
         };
         let Some(menu) = (if is_beside { open.menu_beside() } else { Some(&open.menu) }) else { return };
+        let modifiers = event.keystroke.modifiers;
+        let has_command = modifiers.control || modifiers.alt || modifiers.platform;
         let next = match key {
             "up" | "down" => vertical(menu, at, key == "down"),
             "home" => first(menu),
             "end" => last(menu),
             "left" | "right" => sideways(menu, at, key == "right"),
+            letter if letter.chars().count() == 1 && !has_command => by_letter(menu, at, &letter.to_lowercase()),
             _ => None,
         };
         if let Some(next) = next {

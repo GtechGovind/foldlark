@@ -3,40 +3,54 @@
 use backend_core::{
     actions::{ActionId, Needs, Situation, own::OwnCommand},
     items::ItemPath,
+    navigation::Place,
     operations::split::whole_name,
 };
 use backend_engine::media::is_picture;
-use gpui::SharedString;
+use gpui::{App, SharedString};
 
-use super::rows::{Menu, Row, reason};
-use crate::app::Command;
+use super::{
+    Request,
+    items::{Kind, levels},
+    levels::Levels,
+    rows::{Menu, Row, reason},
+};
+use crate::app::{Backend, Command};
 
-/// Adds the rows to the menu of a folder or of items in it.
-pub fn add_rows(menu: &mut Menu, items: &[ItemPath], now: &Situation, own: &[OwnCommand], is_file: bool) {
-    let group_with =
-        |menu: &Menu, label| menu.groups.iter().position(|group| group.iter().any(|row| row.label == label));
-    if items.iter().any(|item| is_picture(item))
-        && let Some(group) = group_with(menu, "menus.checksums")
-    {
-        menu.groups[group].push(Row::action(ActionId::ChangePictures, "image", "menus.change_pictures", now));
+/// The menu with what the settings add to it.
+pub fn whole(request: &Request, kind: Option<&Kind>, cx: &App) -> Levels {
+    let mut levels = levels(&request.items, &request.place, &request.now, &request.shown, kind);
+    if matches!(request.place, Place::Folder(_)) {
+        let own = Backend::engine(cx).settings.read(|settings| settings.own_commands.clone());
+        add_rows(&mut levels, &request.items, &request.now, &own, kind.is_some_and(|kind| !kind.folder));
     }
-    if let ([file], true, Some(group)) = (items, is_file, group_with(menu, "menus.checksums")) {
-        let is_part = file.file_name().and_then(|name| whole_name(name.to_str()?)).is_some();
-        menu.groups[group].push(match is_part {
-            true => Row::action(ActionId::JoinParts, "file", "menus.join", now),
-            false => Row::sub("split", "menus.split", split_menu(now)),
-        });
+    levels
+}
+
+/// Adds the rows to "More" of a folder or of items in it. Where no terminal can work, they cannot either.
+fn add_rows(levels: &mut Levels, items: &[ItemPath], now: &Situation, own: &[OwnCommand], is_file: bool) {
+    if !levels.first.all().any(|row| row.label == "menus.open_terminal") {
+        return;
     }
-    if let Some(group) = group_with(menu, "menus.open_terminal") {
-        menu.groups[group].push(Row::sub("code", "menus.own", own_menu(now, own)));
-        if items.is_empty() {
-            menu.groups[group].push(Row::action(ActionId::FolderRules, "filter", "menus.folder_rules", now));
+    let checks = levels.more.iter_mut().find(|group| group.iter().any(|row| row.label == "menus.checksums"));
+    let mut lists = Vec::new();
+    if let Some(checks) = checks {
+        if items.iter().any(|item| is_picture(item)) {
+            checks.push(Row::action(ActionId::ChangePictures, "image", "menus.change_pictures", now));
         }
-        // The list of a single file is of no use.
-        if items.len() != 1 {
-            menu.groups[group].push(Row::sub("list", "menus.list", list_menu(now)));
+        if let ([file], true) = (items, is_file) {
+            match file.file_name().and_then(|name| whole_name(name.to_str()?)) {
+                Some(_) => checks.push(Row::action(ActionId::JoinParts, "file", "menus.join", now)),
+                None => lists.push(Row::sub("split", "menus.split", split_menu(now))),
+            }
         }
     }
+    lists.push(Row::sub("code", "menus.own", own_menu(now, own)));
+    // The list of a single file is of no use.
+    if items.len() != 1 {
+        lists.push(Row::sub("list", "menus.list", list_menu(now)));
+    }
+    levels.more.push(lists);
 }
 
 fn own_menu(now: &Situation, own: &[OwnCommand]) -> Menu {

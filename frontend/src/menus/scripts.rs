@@ -1,4 +1,4 @@
-//! The user's own scripts, below everything else in the menu. Only a click starts one.
+//! The user's own scripts, in "More". Only a click starts one.
 
 use std::rc::Rc;
 
@@ -8,7 +8,7 @@ use gpui::{Context, SharedString};
 
 use super::{
     layer::MenuLayer,
-    others::WAITING,
+    levels::MORE,
     rows::{Menu, Row},
     work::follow,
 };
@@ -17,27 +17,28 @@ use crate::{
     ui::text::t_with,
 };
 
-const SCRIPTS: &str = "menus.scripts";
-/// More paths never fit into the start of a program, and copying them would hold up the menu.
-const MOST_ITEMS: usize = 10_000;
+pub const SCRIPTS: &str = "menus.scripts";
 
 impl MenuLayer {
-    /// Adds the scripts to the open menu, when there are any. They get `items`.
-    pub(super) fn ask_scripts(&mut self, items: &[ItemPath], run: Run, cx: &mut Context<Self>) {
+    /// Adds the scripts to the open menu, when there are any. They get what the menu is for.
+    pub(super) fn ask_scripts(&mut self, run: Run, cx: &mut Context<Self>) {
         self.scripts = None;
-        if items.is_empty() || items.len() > MOST_ITEMS {
-            return;
-        }
+        let target = self.plain.target.as_ref().filter(|target| !target.items.is_empty() && !target.is_drop);
+        let Some(items) = target.map(|target| target.items.clone()) else { return };
         // Without a thread the menu stays as it is.
         let Ok(scripts) = Backend::engine(cx).scripts.list() else { return };
-        let items = items.to_vec();
         self.scripts = Some(cx.spawn(async move |layer, cx| {
-            let Some(scripts) = scripts.next().await.filter(|scripts| !scripts.is_empty()) else { return };
+            let scripts = scripts.next().await.unwrap_or_default();
             // The window may be closed by now.
             let _ = layer.update(cx, |layer, cx| {
-                let rows = layer.open.iter().flat_map(|open| open.menu.all());
-                let is_waiting = rows.into_iter().any(|row| row.label == WAITING);
-                layer.arrive(vec![Row::sub("code", SCRIPTS, menu(scripts, &items, &run))], is_waiting, false, cx);
+                if scripts.is_empty() {
+                    layer.missed.insert(SCRIPTS.into());
+                    return;
+                }
+                layer.missed.remove(SCRIPTS);
+                layer.plain.is_late = layer.open.as_ref().is_some_and(|open| open.shows_beside(MORE));
+                layer.plain.levels.more.push(vec![Row::sub("code", SCRIPTS, menu(scripts, &items, &run))]);
+                layer.refresh(cx);
             });
         }));
     }

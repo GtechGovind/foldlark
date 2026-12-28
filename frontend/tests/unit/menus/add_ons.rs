@@ -170,7 +170,11 @@ fn the_row_is_in_the_menu(cx: &mut TestAppContext) {
     let file = test.file("a.txt");
     fs::write(&file, "x").unwrap();
     test.show(vec![file], folder_with(1), point(px(40.), px(40.)));
-    test.wait("the menu opens", |test| test.sees("menus.add_ons").is_some());
+    test.wait("the menu opens", |test| test.sees("menus.more").is_some());
+    let more = test.sees("menus.more").unwrap().center();
+    test.cx.simulate_click(more, gpui::Modifiers::default());
+    test.cx.run_until_parked();
+    assert!(test.sees("menus.add_ons").is_some());
 }
 
 #[test]

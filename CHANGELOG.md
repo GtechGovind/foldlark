@@ -43,7 +43,8 @@ The first version.
 - **Archives open like folders:** zip, 7z, rar, tar, zst, xz, cab and iso. Extract, make and test them, with
   passwords for zip files, and change zip, 7z and tar files in place.
 - **Menus, icons and previews of your other programs,** such as Office. They run in a program of their own, so one
-  that crashes or hangs is left out and the app goes on. The right-click menus can be changed to your taste.
+  that crashes or hangs is left out and the app goes on. The right-click menus are short, with the rest in "More" and
+  "Other apps", and can be changed to your taste.
 - **The command `lark`** opens folders, shows files and runs actions from a terminal. Keys of your choice show or
   hide the app.
 - **Properties** of one or many files, with title, artist, stars and other details to change and undo.

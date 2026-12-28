@@ -8,6 +8,7 @@ use gpui::{
 
 use super::{
     layer::MenuLayer,
+    open::USUAL,
     place::{LINE, PADDING, ROW, TILE, TILE_GAP},
     rows::{Choice, Menu, Row},
 };
@@ -30,8 +31,9 @@ struct Part<'a> {
 
 impl Render for MenuLayer {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
-        let Some(open) = &self.open else { return div().children(self.naming_box(cx)) };
-        let (area, area_beside) = open.areas(window);
+        let usual = self.usual_others.unwrap_or(USUAL);
+        let Some(open) = &mut self.open else { return div().children(self.naming_box(cx)) };
+        let (area, area_beside) = open.areas(usual, window);
         let in_first = open.beside.as_ref().is_none_or(|beside| !beside.has_keyboard);
         let first = Part {
             menu: &open.menu,
@@ -217,7 +219,7 @@ fn text_color(row: &Row, colors: &Colors) -> Rgba {
     }
 }
 
-fn name(row: &Row) -> SharedString {
+pub fn name(row: &Row) -> SharedString {
     row.name.clone().unwrap_or_else(|| t(row.label).into())
 }
 

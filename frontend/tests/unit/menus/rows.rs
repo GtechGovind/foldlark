@@ -12,7 +12,8 @@ use backend_engine::shell::{App as OtherApp, Verb};
 
 use super::{
     Dropped, Shown, arrange_menu, drive_menu, drop_menu,
-    items::{Apps, Kind, apps_menu, menu},
+    items::{Apps, Kind, apps_menu, levels},
+    levels::{Levels, MORE, NOTHING, OTHERS, WAITING},
     new_menu, pin_menu, problem,
     rows::{Choice, Menu, Row},
     server_menu, sort_menu, tab_menu,
@@ -29,8 +30,8 @@ fn find<'a>(menu: &'a Menu, label: &str) -> &'a Row {
     menu.all().find(|row| row.label == label).unwrap()
 }
 
-fn rows(items: &[PathBuf], place: &Place, now: &Situation, kind: Option<&Kind>) -> Menu {
-    menu(items, place, now, &Shown::default(), kind)
+fn rows(items: &[PathBuf], place: &Place, now: &Situation, kind: Option<&Kind>) -> Levels {
+    levels(items, place, now, &Shown::default(), kind)
 }
 
 fn pins(at: usize, count: usize) -> Menu {
@@ -41,6 +42,12 @@ fn words(text: &str) -> Vec<&str> {
     text.split_whitespace().collect()
 }
 
+/// The first level, and the rows of "More".
+fn both(levels: &Levels) -> [Vec<&'static str>; 2] {
+    let more = levels.more.iter().flatten();
+    [labels(&levels.first), more.map(|row| row.label.trim_start_matches("menus.")).collect()]
+}
+
 #[test]
 fn each_kind_of_item_has_its_own_rows() {
     let folder = Place::Folder(r"C:\a".into());
@@ -49,35 +56,52 @@ fn each_kind_of_item_has_its_own_rows() {
     let file = Kind { folder: false, verbs: vec![Verb::Edit, Verb::Print] };
     let inner = Kind { folder: true, verbs: vec![] };
     let now = folder_with(1);
-    assert_eq!(
-        labels(&rows(&one, &folder, &now, Some(&file))),
-        words(
-            "cut copy rename delete open open_with preview make_archive copy_to move_to folder_from_selection make_link verb.edit verb.print share send_to copy_path copy_path_as put_on_shelf checksums open_terminal
-            open_terminal_as_admin show_in_explorer older_versions check_for_viruses properties"
-        )
+    let more = words(
+        "copy_to move_to folder_from_selection make_link put_on_shelf checksums older_versions check_for_viruses
+        open_terminal_as_admin show_in_explorer copy_path_as",
     );
     assert_eq!(
-        labels(&rows(&one, &folder, &now, Some(&inner))),
-        words(
-            "cut copy rename delete open open_in_new_tab preview pin make_archive copy_to move_to folder_from_selection make_link share send_to copy_path copy_path_as put_on_shelf checksums open_terminal
-            open_terminal_as_admin show_in_explorer older_versions check_for_viruses properties"
-        )
+        both(&rows(&one, &folder, &now, Some(&file))),
+        [
+            words(
+                "cut copy rename delete open open_with preview verb.edit verb.print make_archive share send_to copy_path
+                open_terminal properties"
+            ),
+            more.clone()
+        ]
     );
     assert_eq!(
-        labels(&rows(&two, &folder, &folder_with(2), None)),
-        words(
-            "cut copy rename delete open preview make_archive copy_to move_to folder_from_selection make_link share send_to copy_path copy_path_as put_on_shelf checksums open_terminal open_terminal_as_admin
-            check_for_viruses properties"
-        )
+        both(&rows(&one, &folder, &now, Some(&inner))),
+        [
+            words(
+                "cut copy rename delete open open_in_new_tab preview pin make_archive share send_to copy_path
+                open_terminal properties"
+            ),
+            more.clone()
+        ]
+    );
+    let of_one = ["older_versions", "show_in_explorer"];
+    assert_eq!(
+        both(&rows(&two, &folder, &folder_with(2), None)),
+        [
+            words("cut copy rename delete open preview make_archive share send_to copy_path open_terminal properties"),
+            more.into_iter().filter(|label| !of_one.contains(label)).collect()
+        ]
     );
     assert_eq!(
-        labels(&rows(&[], &folder, &folder_with(0), None)),
-        words(
-            "new_folder new_file paste paste_special undo sort view select_matching show_hidden refresh open_terminal open_terminal_as_admin copy_path copy_path_as show_in_explorer properties"
-        )
+        both(&rows(&[], &folder, &folder_with(0), None)),
+        [
+            words("new_folder new_file paste undo sort view show_hidden refresh open_terminal properties"),
+            words(
+                "paste_special select_matching folder_rules copy_path open_terminal_as_admin show_in_explorer
+                copy_path_as"
+            )
+        ]
     );
     let split = Situation { is_split: true, ..now };
-    assert!(labels(&rows(&one, &folder, &split, Some(&file))).contains(&"move_to_other_pane"));
+    assert!(both(&rows(&one, &folder, &split, Some(&file)))[1].contains(&"move_to_other_pane"));
+    let shortcut = [PathBuf::from(r"C:\a\b.lnk")];
+    assert!(both(&rows(&shortcut, &folder, &now, Some(&file)))[1].contains(&"go_to_target"));
     assert_eq!(labels(&pins(0, 2)), words("open open_in_new_tab move_up move_down unpin"));
     assert_eq!(
         labels(&drive_menu(&PathBuf::from(r"C:\"))),
@@ -92,13 +116,16 @@ fn an_archive_can_be_extracted_and_an_open_one_has_only_rows_that_work() {
     let file = Kind { folder: false, verbs: vec![] };
     let now = Situation { only_archives: true, ..folder_with(1) };
     let closed = rows(&archive, &folder, &now, Some(&file));
+    let [first, more] = both(&closed);
     assert_eq!(
-        labels(&closed),
+        first,
         words(
-            "cut copy rename delete open open_in_new_tab open_with preview extract make_archive test_archive copy_to move_to folder_from_selection make_link share send_to copy_path copy_path_as put_on_shelf checksums open_terminal open_terminal_as_admin show_in_explorer older_versions check_for_viruses properties"
+            "cut copy rename delete open open_in_new_tab open_with preview extract make_archive share send_to copy_path
+            open_terminal properties"
         )
     );
-    let ways = find(&closed, "menus.extract").sub.as_ref().unwrap();
+    assert!(more.contains(&"test_archive"));
+    let ways = find(&closed.first, "menus.extract").sub.as_ref().unwrap();
     assert_eq!(labels(ways), words("extract.here extract.to_folder extract.smart extract.to"));
     assert_eq!(find(ways, "menus.extract.to_folder").name.as_ref().unwrap(), "Extract to \"old\"");
     assert!(ways.all().all(|row| row.blocked.is_none()));
@@ -107,17 +134,21 @@ fn an_archive_can_be_extracted_and_an_open_one_has_only_rows_that_work() {
     let inside = [archive[0].join("one.txt")];
     let now = Situation { in_archive: true, is_read_only: true, ..folder_with(1) };
     let packed = rows(&inside, &open, &now, None);
-    assert_eq!(labels(&packed), words("cut copy rename delete open preview extract.selected extract.to copy_path"));
+    let first = words("cut copy rename delete open preview extract.selected extract.to copy_path");
+    assert_eq!(both(&packed), [first.clone(), words("copy_to")]);
     let blocked: Vec<_> = packed.all().filter_map(|row| row.blocked).collect();
     assert_eq!(blocked, ["menus.why.in_archive", "menus.why.read_only", "menus.why.read_only"]);
+    let split = Situation { is_split: true, ..now };
+    assert_eq!(both(&rows(&inside, &open, &split, None)), [first, words("copy_to copy_to_other_pane")]);
     let empty = rows(&[], &open, &Situation { selected: 0, ..now }, None);
     assert_eq!(
-        labels(&empty),
-        words(
-            "new_folder new_file paste paste_special undo sort view select_matching show_hidden refresh extract test_archive copy_path"
-        )
+        both(&empty),
+        [
+            words("new_folder new_file paste undo sort view show_hidden refresh extract"),
+            words("paste_special select_matching test_archive copy_path")
+        ]
     );
-    assert!(find(&empty, "menus.extract").sub.as_ref().unwrap().all().all(|row| row.blocked.is_none()));
+    assert!(find(&empty.first, "menus.extract").sub.as_ref().unwrap().all().all(|row| row.blocked.is_none()));
 }
 
 #[test]
@@ -128,17 +159,20 @@ fn what_is_on_a_server_has_no_rows_of_other_programs() {
     let now = Situation { on_server: true, ..folder_with(1) };
     let kind = |folder| Kind { folder, verbs: vec![] };
     assert_eq!(
-        labels(&rows(&one, &place, &now, Some(&kind(false)))),
-        words("cut copy rename delete open preview copy_to move_to copy_path")
+        both(&rows(&one, &place, &now, Some(&kind(false)))),
+        [words("cut copy rename delete open preview copy_path"), words("copy_to move_to")]
     );
     assert_eq!(
-        labels(&rows(&one, &place, &now, Some(&kind(true)))),
-        words("cut copy rename delete open open_in_new_tab preview pin copy_to move_to copy_path")
+        both(&rows(&one, &place, &now, Some(&kind(true)))),
+        [words("cut copy rename delete open open_in_new_tab preview pin copy_path"), words("copy_to move_to")]
     );
     let empty = rows(&[], &place, &Situation { on_server: true, ..folder_with(0) }, None);
     assert_eq!(
-        labels(&empty),
-        words("new_folder new_file paste paste_special undo sort view select_matching show_hidden refresh copy_path")
+        both(&empty),
+        [
+            words("new_folder new_file paste undo sort view show_hidden refresh"),
+            words("paste_special select_matching copy_path")
+        ]
     );
     assert_eq!(labels(&server_menu("Office")), words("open open_in_new_tab server.change server.remove"));
 }
@@ -148,15 +182,19 @@ fn the_recycle_bin_and_home_have_no_rows_that_make_no_sense() {
     let bin = Situation { selected: 1, in_recycle_bin: true, ..Situation::default() };
     let item = [PathBuf::from(r"C:\a")];
     let in_bin = rows(&item, &Place::RecycleBin, &bin, None);
-    assert_eq!(labels(&in_bin), ["restore", "delete_forever"]);
+    assert_eq!(both(&in_bin), [vec!["restore", "delete_forever"], vec![]]);
     assert!(in_bin.all().all(|row| row.blocked.is_none()));
-    assert_eq!(labels(&rows(&[], &Place::RecycleBin, &bin, None)), ["select_all", "refresh", "empty_recycle_bin"]);
+    assert_eq!(
+        labels(&rows(&[], &Place::RecycleBin, &bin, None).first),
+        ["select_all", "refresh", "empty_recycle_bin"]
+    );
     let on_home = rows(&item, &Place::Home, &Situation::default(), None);
     assert_eq!(
-        labels(&on_home),
-        words(
-            "open open_with show_in_folder share send_to copy_path copy_path_as show_in_explorer older_versions check_for_viruses properties"
-        )
+        both(&on_home),
+        [
+            words("open open_with show_in_folder share send_to copy_path properties"),
+            words("older_versions check_for_viruses show_in_explorer copy_path_as")
+        ]
     );
     assert!(on_home.all().all(|row| row.blocked.is_none()));
     assert!(rows(&[], &Place::Home, &Situation::default(), None).is_empty());
@@ -173,8 +211,8 @@ fn check_marks_show_how_the_folder_is_shown() {
     let group = sort_menu(&shown).all().find_map(|row| row.sub.clone()).unwrap();
     assert_eq!(checked(&group), ["sort.date"]);
     assert_eq!(checked(&view_menu(&shown)), ["view.icons"]);
-    let empty = menu(&[], &Place::Folder(r"C:\a".into()), &folder_with(0), &shown, None);
-    assert_eq!(checked(&empty), ["show_hidden"]);
+    let empty = levels(&[], &Place::Folder(r"C:\a".into()), &folder_with(0), &shown, None);
+    assert_eq!(checked(&empty.first), ["show_hidden"]);
     // Turning the order around is choosing the same column again.
     let oldest = &sort_menu(&shown).groups[1][0];
     assert!(matches!(oldest.choice, Choice::Ask(Command::Action(ActionId::SortByDate))));
@@ -194,12 +232,12 @@ fn a_pin_at_the_end_cannot_go_further() {
 fn blocked_rows_say_why() {
     let folder = Place::Folder(r"C:\a".into());
     let empty = rows(&[], &folder, &folder_with(0), None);
-    assert_eq!(find(&empty, "menus.paste").blocked, Some("menus.why.nothing_to_paste"));
-    assert_eq!(find(&empty, "menus.undo").blocked, Some("menus.why.nothing_to_undo"));
+    assert_eq!(find(&empty.first, "menus.paste").blocked, Some("menus.why.nothing_to_paste"));
+    assert_eq!(find(&empty.first, "menus.undo").blocked, Some("menus.why.nothing_to_undo"));
     let can_paste = Situation { can_paste: true, ..folder_with(0) };
-    assert_eq!(find(&rows(&[], &folder, &can_paste, None), "menus.paste").blocked, None);
+    assert_eq!(find(&rows(&[], &folder, &can_paste, None).first, "menus.paste").blocked, None);
     let two = rows(&[r"C:\a\b".into(), r"C:\a\c".into()], &folder, &folder_with(2), None);
-    assert_eq!(find(&two, "menus.rename").blocked, None);
+    assert_eq!(find(&two.first, "menus.rename").blocked, None);
 }
 
 #[test]
@@ -236,14 +274,15 @@ fn every_text_is_in_the_language_file() {
     for place in [Place::Home, Place::RecycleBin, Place::Folder(r"C:\".into())] {
         for folder in [true, false] {
             let kind = Kind { folder, verbs: verbs.clone() };
-            menus.push(rows(&item, &place, &everything, Some(&kind)));
-            menus.push(rows(&[], &place, &everything, None));
+            for levels in [rows(&item, &place, &everything, Some(&kind)), rows(&[], &place, &everything, None)] {
+                menus.extend([levels.first, Menu::new(levels.more)]);
+            }
         }
     }
     let codes =
         ["not_found", "access_denied", "no_app", "clipboard_busy", "nothing_selected", "failed", "new"].map(problem);
     let keys = menus.iter().flat_map(Menu::all).flat_map(|row| [Some(row.label), row.blocked]).flatten();
-    for key in keys.chain(codes).chain(["menus.title"]).filter(|key| !key.is_empty()) {
+    for key in keys.chain(codes).chain(["menus.title", MORE, OTHERS, WAITING, NOTHING]).filter(|key| !key.is_empty()) {
         assert_ne!(t(key), key);
     }
 }
@@ -266,4 +305,18 @@ fn the_view_menu_says_where_the_view_comes_from() {
     assert_eq!((title(&path).as_str(), title(&last(&path)).as_str()), (r"View from D:\Photos", "Remove this rule"));
     assert!(last(&path).blocked.is_none());
     assert_eq!(title(&row(ViewSource::Rule(Applies::Content(FileKind::Video)), None)), "View for Videos");
+}
+
+#[test]
+fn a_list_in_a_list_becomes_a_part_with_a_name() {
+    let row = |label| Row::new("copy", label, Choice::Nothing);
+    let deep =
+        Row::sub("copy", "inner", Menu::new(vec![vec![row("one"), Row::sub("copy", "deeper", Menu::default())]]));
+    let menu = Menu::new(vec![vec![Row::sub("copy", "outer", Menu::new(vec![vec![row("first"), deep, row("last")]]))]]);
+    let menu = menu.one_deep();
+    let groups = &menu.row(0).unwrap().sub.as_ref().unwrap().groups;
+    let labels: Vec<Vec<_>> = groups.iter().map(|group| group.iter().map(|row| row.label).collect()).collect();
+    assert_eq!(labels, [vec!["first"], vec!["inner", "one"], vec!["deeper"], vec!["last"]]);
+    assert!(groups.iter().flatten().all(|row| row.sub.is_none()));
+    assert!(groups[1][0].blocked.is_some());
 }

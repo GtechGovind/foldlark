@@ -205,6 +205,12 @@ Everything here can also be reached from the right-click menu and from the searc
 | Terminal in this folder | Shift+F4 |
 | Undo, redo | Ctrl+Z, Ctrl+Y |
 
+**The right-click menu** shows what most people use daily. **More** has the rest: copy and move to, checksums, older
+versions, the other ways to copy a path, your commands, add-ons and scripts. **Other apps** has what your other programs
+add. A letter goes to the next row that starts with it. **Change this menu**, at the end of More, hides, renames, moves
+or pins rows. "Put on the first level" brings a row up from More or Other apps, and the same command takes it back.
+Folders, the empty space and each type of file have a menu of their own.
+
 **Rename.** The name becomes a text box with the name selected, without its ending. Enter saves and Esc gives up. Tab
 saves and renames the next item, Shift+Tab the one before. A name that Windows does not allow is explained below the
 box.
@@ -682,13 +688,14 @@ no other program, and no files but those it is asked about. New files that it ma
 
 A switch turns each add-on off, and "Remove" deletes it. One that is too slow or stops working three times in a row is
 switched off, and a message names it. Its columns are in lists with enough room, for the files they are made for, and not
-with two sides. In archives and on servers there are no add-ons and scripts. [add-ons.md](add-ons.md) explains how to write one.
+with two sides. In archives and on servers there are no add-ons and scripts. [add-ons.md](add-ons.md) explains how to
+write one.
 
 **Scripts** are your own PowerShell files. "Open the folder" shows where they go. A file such as `Zip it.ps1` is then
-under Scripts in the right-click menu for files and folders, and gets their full paths as its arguments (`$args`). It
-runs without a window, and the menu shows "Stop" for it meanwhile. After an hour it is ended. A script may do everything
-you may do, so only put in what you trust. A script from the internet needs a signature, or has to be unblocked in its
-properties.
+under Scripts, in More of the right-click menu, for files and folders, and gets their full paths as its arguments
+(`$args`). It runs without a window, and the menu shows "Stop" for it meanwhile. After an hour it is ended. A script may
+do everything you may do, so only put in what you trust. A script from the internet needs a signature, or has to be
+unblocked in its properties.
 
 ### Windows
 
@@ -779,7 +786,6 @@ Open in File Explorer, Pin, New file, Restore, Empty Recycle Bin, Undo history, 
 - Windows only, for PCs with an Intel or AMD processor. The app is in English.
 - Zip files and other archives open in File Explorer or in their own app. Foldlark does not look into them.
 - Phones, cameras, the Control Panel and libraries are shown by File Explorer.
-- Items that other programs add to the right-click menu of File Explorer are not shown.
 - A shortcut to a file cannot be made yet. Holding Alt while dragging, and "Make a shortcut here", only show a
   message.
 - Search finds names, not text inside files, and nothing on servers.
