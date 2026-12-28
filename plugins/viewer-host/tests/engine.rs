@@ -25,8 +25,8 @@ impl Folder {
         static COPIED: Mutex<bool> = Mutex::new(false);
         let mut copied = COPIED.lock().unwrap_or_else(PoisonError::into_inner);
         if !*copied {
-            let beside = std::env::current_exe().unwrap().with_file_name("foldlark-viewer-host.exe");
-            fs::copy(env!("CARGO_BIN_EXE_foldlark-viewer-host"), beside).unwrap();
+            let beside = std::env::current_exe().unwrap().with_file_name("undofold-viewer-host.exe");
+            fs::copy(env!("CARGO_BIN_EXE_undofold-viewer-host"), beside).unwrap();
             *copied = true;
         }
         let folder = std::env::temp_dir().join(format!("viewer-engine-test-{}-{name}", std::process::id()));

@@ -1,4 +1,4 @@
-// Added by Foldlark. Not part of the original library.
+// Added by Undofold. Not part of the original library.
 
 use std::{
     sync::{Condvar, Mutex, PoisonError},

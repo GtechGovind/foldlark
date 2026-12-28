@@ -10,7 +10,7 @@ publish.workspace = true
 name = "plugin_git"
 
 [[bin]]
-name = "foldlark-git"
+name = "undofold-git"
 path = "src/main.rs"
 
 [dependencies]

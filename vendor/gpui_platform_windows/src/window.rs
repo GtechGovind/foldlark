@@ -989,7 +989,7 @@ impl PlatformWindow for WindowsWindow {
         self.state.is_fullscreen()
     }
 
-    // Added by Foldlark.
+    // Added by Undofold.
     fn frame_waker(&self) -> Option<Rc<dyn Fn()>> {
         let beat = self.state.draw_coordinator.beat.clone();
         Some(Rc::new(move || beat.wake()))

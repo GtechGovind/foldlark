@@ -110,7 +110,7 @@ fn a_new_user_can_start_with_a_private_copy() {
 fn what_a_crash_left_is_cleaned_up_and_nothing_else() {
     let place = Place::new();
     let temp = place.folder("temp");
-    let crashed = place.file("temp/foldlark-private-1-a/thumbnails/1.thumb", "x");
+    let crashed = place.file("temp/undofold-private-1-a/thumbnails/1.thumb", "x");
     let other = place.file("temp/other/a.txt", "x");
     let running = PrivateFolder::new(&temp).unwrap();
     clean_up(&temp);
@@ -147,9 +147,9 @@ fn passwords_of_a_private_window_go_with_it() {
         assert_eq!(mine.each_ref().map(|server| read(server).unwrap()), ["typed here", "also here"]);
         assert_eq!(read(&known).as_deref(), Some("of the user"));
         if another_crashed {
-            let crashed = temp.join("foldlark-private-1-b");
+            let crashed = temp.join("undofold-private-1-b");
             fs::create_dir(&crashed).unwrap();
-            let left = Server { only_in: Some("foldlark-private-1-b".into()), ..known.clone() };
+            let left = Server { only_in: Some("undofold-private-1-b".into()), ..known.clone() };
             secrets::save(&left.secret(), "left", false).unwrap();
             clean_up(&temp);
             assert_eq!(read(&left), None);

@@ -27,7 +27,7 @@ impl Test {
         let folder = std::env::temp_dir().join(format!("text-index-{name}-{}", std::process::id()));
         fs::create_dir_all(folder.join("files")).unwrap();
         fs::create_dir_all(folder.join("data")).unwrap();
-        let program = env!("CARGO_BIN_EXE_foldlark-text-index").into();
+        let program = env!("CARGO_BIN_EXE_undofold-text-index").into();
         let plugin = Plugin::at(program, vec![folder.join("data").into()]);
         Self { folder, plugin }
     }

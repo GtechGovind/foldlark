@@ -113,7 +113,7 @@ fn a_stop_right_after_the_notes_is_noticed() {
 #[test]
 fn a_missing_part_or_program_is_broken() {
     let root = TestKey::new();
-    let gone = std::env::temp_dir().join(r"no-such-folder-7f3a\Foldlark.exe");
+    let gone = std::env::temp_dir().join(r"no-such-folder-7f3a\Undofold.exe");
     take_over(&root.0, &gone).unwrap();
     assert_eq!(state(&root.0, &gone).unwrap(), Takeover::Broken);
     give_back(&root.0, &gone).unwrap();
@@ -133,7 +133,7 @@ fn the_script_gives_back_without_the_app() {
         assert!(std::process::Command::new(&script).arg(place).status().unwrap().success());
     };
     // The script knows our program by its name.
-    let program = Path::new(r"C:\some folder\Foldlark\Foldlark.exe");
+    let program = Path::new(r"C:\some folder\Undofold\Undofold.exe");
     let root = TestKey::new();
     other_manager(&root);
     root.0.create(OWN).unwrap();
@@ -146,5 +146,5 @@ fn the_script_gives_back_without_the_app() {
     take_over(&root.0, program).unwrap();
     run(&root);
     assert_eq!(state(&root.0, program).unwrap(), Takeover::Off);
-    assert!(!root.all().contains("Foldlark.exe") && !root.all().contains("open"), "{}", root.all());
+    assert!(!root.all().contains("Undofold.exe") && !root.all().contains("open"), "{}", root.all());
 }

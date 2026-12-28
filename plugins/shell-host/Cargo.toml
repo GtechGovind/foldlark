@@ -6,7 +6,7 @@ license.workspace = true
 publish.workspace = true
 
 [[bin]]
-name = "foldlark-shell-host"
+name = "undofold-shell-host"
 path = "src/main.rs"
 
 [dependencies]

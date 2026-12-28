@@ -10,12 +10,12 @@ param([Parameter(Mandatory)] [string] $Setup)
 $ErrorActionPreference = 'Stop'
 if (-not $env:GITHUB_ACTIONS) { throw 'This changes the registry of the user. It runs only on GitHub.' }
 
-$app = "$env:LOCALAPPDATA\Programs\Foldlark"
-$program = "$app\Foldlark.exe"
+$app = "$env:LOCALAPPDATA\Programs\Undofold"
+$program = "$app\Undofold.exe"
 $programs = & "$PSScriptRoot\..\tools\programs.ps1" | ForEach-Object Name
-$data = "$env:LOCALAPPDATA\Foldlark"
+$data = "$env:LOCALAPPDATA\Undofold"
 $classes = 'HKCU:\Software\Classes'
-$before = 'HKCU:\Software\Foldlark\Before'
+$before = 'HKCU:\Software\Undofold\Before'
 $run = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Run'
 
 function Assert([bool] $right, [string] $what) {
@@ -70,7 +70,7 @@ function Set-TakenOver {
     Set-Default $winE "`"$program`""
     Set-ItemProperty $winE DelegateExecute ''
     if (-not (Test-Path $run)) { $null = New-Item -Force $run }
-    Set-ItemProperty $run Foldlark "`"$program`" --background"
+    Set-ItemProperty $run Undofold "`"$program`" --background"
 }
 
 function Assert-GivenBack {
@@ -80,7 +80,7 @@ function Assert-GivenBack {
     $winE = "$classes\CLSID\{52205fd8-5dfb-447d-801a-d0b52f2e83e1}\shell\opennewwindow\command"
     Assert (-not (Get-Default $winE)) 'Win+E belongs to Windows again'
     Assert (-not (Test-Path $before)) 'the notes about it are gone'
-    Assert ($null -eq (Get-Item $run).GetValue('Foldlark')) 'it does not start with Windows any more'
+    Assert ($null -eq (Get-Item $run).GetValue('Undofold')) 'it does not start with Windows any more'
 }
 
 function Start-Hidden {
@@ -93,14 +93,14 @@ function Start-Hidden {
 $foldersBefore = Get-Folders
 Install-App
 Assert-Command $true
-Assert ((& "$app\foldlark.com" --version) -match '^foldlark \d') 'the command works'
-Assert (Test-Path "$env:APPDATA\Microsoft\Windows\Start Menu\Programs\Foldlark.lnk") 'it is in the Start menu'
+Assert ((& "$app\undofold.com" --version) -match '^undofold \d') 'the command works'
+Assert (Test-Path "$env:APPDATA\Microsoft\Windows\Start Menu\Programs\Undofold.lnk") 'it is in the Start menu'
 $copy = Start-Hidden
 # A plugin that a later version does not have any more.
-Copy-Item "$app\foldlark.com" "$app\foldlark-gone.exe"
+Copy-Item "$app\undofold.com" "$app\undofold-gone.exe"
 Install-App '/TASKS='
 Assert $copy.HasExited 'Setup ended the old copy'
-Assert (-not (Test-Path "$app\foldlark-gone.exe")) 'an old plugin is gone'
+Assert (-not (Test-Path "$app\undofold-gone.exe")) 'an old plugin is gone'
 Assert-Command $false
 Install-App '/TASKS=terminal'
 Assert-Command $true
@@ -108,7 +108,7 @@ Assert-Command $true
 # As the app starts it for an update.
 Install-App '/UPDATE'
 Start-Sleep 5
-$opened = Get-Process Foldlark -ErrorAction SilentlyContinue | Where-Object Path -eq $program
+$opened = Get-Process Undofold -ErrorAction SilentlyContinue | Where-Object Path -eq $program
 Assert ([bool] $opened) 'the app opens again after an update'
 $opened | Stop-Process -Force
 Start-Sleep 1

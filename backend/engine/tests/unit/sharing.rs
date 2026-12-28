@@ -1,7 +1,7 @@
 use super::*;
 
 fn missing() -> Sharing {
-    Sharing::with(Plugin::at(r"Z:\nowhere\foldlark-sharing.exe".into(), Vec::new()))
+    Sharing::with(Plugin::at(r"Z:\nowhere\undofold-sharing.exe".into(), Vec::new()))
 }
 
 fn all<T: Send + 'static>(job: io::Result<Running<T>>) -> Vec<T> {

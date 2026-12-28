@@ -63,7 +63,7 @@ pub fn watch_crashes(logs: &Path) -> bool {
 }
 
 fn collect(logs: &Path) -> io::Result<Report> {
-    let mut lines = vec![format!("Foldlark {}", env!("CARGO_PKG_VERSION"))];
+    let mut lines = vec![format!("Undofold {}", env!("CARGO_PKG_VERSION"))];
     let reports = crash::reports(logs)?;
     for path in &reports {
         let mut text = String::new();

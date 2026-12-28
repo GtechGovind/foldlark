@@ -204,11 +204,11 @@ fn one_photo_that_cannot_be_read_does_not_stop_the_others() {
 fn what_a_crash_left_goes_with_the_next_import() {
     let place = Place::new();
     shoot(&place, "a.jpg", "a", 5);
-    place.file("photos/2024/~foldlark-1.part", "half");
+    place.file("photos/2024/~undofold-1.part", "half");
     place.file("photos/2024/other.part", "mine");
     place.run(import(&place));
     let tree = place.tree("photos");
-    assert!(!tree.iter().any(|line| line.contains("~foldlark")) && tree.iter().any(|line| line.contains("other.part")));
+    assert!(!tree.iter().any(|line| line.contains("~undofold")) && tree.iter().any(|line| line.contains("other.part")));
 }
 
 #[test]

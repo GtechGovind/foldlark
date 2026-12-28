@@ -4,10 +4,60 @@ What changed for people who use the app, newest first. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow
 [Semantic Versioning](https://semver.org). Before 1.0.0, a new middle number may change how things work.
 
+## 0.1.1 (beta, 2026-12-29)
+
+The app has a new name: **Undofold**. Version 0.1.0 was called Foldlark, and another app has that name. This is
+the same program as 0.1.0, and still a beta. Its
+[release page](https://github.com/GtechGovind/undofold/releases/tag/v0.1.1) has `Undofold-0.1.1-x64-setup.exe`,
+`Undofold-0.1.1-x64.zip` and `SHA256SUMS.txt`.
+
+### Changed
+
+- **The new name is everywhere:** the program `Undofold.exe`, the command `undofold`, the installer, the folder
+  `Undofold data` of a copy that runs from a folder, and the folder with the settings. Windows sees Undofold as a new
+  app, so it starts with fresh settings.
+- The app does not find this beta when it looks for a newer version, and does not offer it.
+
+### Moving over from Foldlark 0.1.0
+
+1. In Foldlark, open Settings, page "Windows", and turn off "Open folders with this app".
+2. To keep your settings, press **Export** on the same page and save the file.
+3. Uninstall Foldlark. With the zip, type `foldlark --remove-from-path` if you added the command, and delete its
+   folder.
+4. Install Undofold, and press **Import** in its Settings, page "Windows".
+
+### Measured
+
+The speed beside File Explorer is measured now, with [tools/bench](tools/bench/README.md#what-we-measured): medians of
+11 runs on one PC (Intel Core Ultra 9 285H, 31 GB of memory, NVMe drive, Windows 11 26H2), with version 0.1.0, both
+programs already running, until the picture stands still.
+
+| | Undofold | File Explorer |
+|---|---|---|
+| Open a folder with 20 files | 0.37 s | 0.73 s |
+| Open a folder with 10,000 files | 0.37 s | 0.73 s |
+| Open a folder with 100,000 files | 0.39 s | 0.95 s |
+| Find one name among 10,000 files | 0.14 s | 1.42 s |
+| Memory with one window, reserved in all | 340 MB | 125 MB |
+
+- The search is not the same work. Undofold looks in its own list of names, which it made before. File Explorer
+  looks in the folder.
+- Undofold needs more memory, because the list of all file names stays in memory.
+- Started from nothing, the app shows the first picture of its window after 144 ms (median of 46 starts). An open
+  window at rest uses 0.1 % of one processor core.
+- Inside the program, finding "report" among 5,000,000 made-up names takes 8 ms, and sorting 100,000 files by name
+  takes 24 ms.
+
+### Tried
+
+- Sending files to one Android phone with Quick Share works.
+- Not tried yet: receiving from a phone, sharing with many phones, and work as administrator on many PCs.
+
 ## 0.1.0 (beta, 2026-12-28)
 
-The first version, as a beta for trying it out. Everything below is in it, but expect mistakes, and keep a backup
-of important files. [Good to know](#good-to-know) says what else to know about this beta.
+The first version, as a beta for trying it out, under the name Foldlark. Everything below is in it, but expect
+mistakes, and keep a backup of important files. [Good to know](#good-to-know) says what else to know about this
+beta.
 
 ### Added
 
@@ -157,7 +207,7 @@ of important files. [Good to know](#good-to-know) says what else to know about t
 
 **About this beta**
 
-- Its [release page](https://github.com/GtechGovind/foldlark/releases/tag/v0.1.0) has three files:
+- Its [release page](https://github.com/GtechGovind/undofold/releases/tag/v0.1.0) has three files:
   `Foldlark-0.1.0-x64-setup.exe`, `Foldlark-0.1.0-x64.zip` and `SHA256SUMS.txt`.
 - The files have no Windows certificate yet, so Windows may warn before the first start. Compare the checksum first,
   as [SECURITY.md](SECURITY.md#check-what-you-downloaded) shows. GitHub built the files from the tag `v0.1.0`, and

@@ -10,7 +10,7 @@ publish.workspace = true
 name = "plugin_sharing"
 
 [[bin]]
-name = "foldlark-sharing"
+name = "undofold-sharing"
 path = "src/main.rs"
 
 [dependencies]

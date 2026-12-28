@@ -1,19 +1,19 @@
 ; Setup and clean uninstall, for the signed-in user only. Made by package.ps1 with Inno Setup 6.
 ; package.ps1 gives Version, Architecture (x64 or arm64), Files (what to install) and Out (where Setup.exe goes).
 
-#define Name "Foldlark"
-#define Folder "Foldlark"
-#define Program "Foldlark.exe"
-#define Command "foldlark.com"
+#define Name "Undofold"
+#define Folder "Undofold"
+#define Program "Undofold.exe"
+#define Command "undofold.com"
 
 [Setup]
 ; Never change the id: Windows and Setup know the installed app by it.
-AppId={{0B8E5A5E-6B0C-4E0B-9B7E-3C1D5D0F7A21}
+AppId={{66D01143-85E7-4149-A4CA-8CE4E85352AD}
 AppName={#Name}
 AppVersion={#Version}
 AppPublisher={#Name} contributors
-AppPublisherURL=https://github.com/GtechGovind/foldlark
-AppSupportURL=https://github.com/GtechGovind/foldlark/issues
+AppPublisherURL=https://github.com/GtechGovind/undofold
+AppSupportURL=https://github.com/GtechGovind/undofold/issues
 VersionInfoVersion={#Version}
 ; The app itself uses this place too, so there is no choice of folder. See backend/system/src/shell/program.rs.
 DefaultDirName={userpf}\{#Folder}
@@ -44,11 +44,11 @@ OutputBaseFilename={#Folder}-{#Version}-{#Architecture}-setup
 ConfirmUninstall=This closes %1, stops copies that still run, and lets folders open in File Explorer again.%n%nRemove %1 from this PC?
 
 [Tasks]
-Name: terminal; Description: "Open folders from a terminal with the command ""foldlark"""
+Name: terminal; Description: "Open folders from a terminal with the command ""undofold"""
 
 [InstallDelete]
 ; Plugins of an earlier version that this one does not have any more.
-Type: files; Name: "{app}\foldlark-*.exe"
+Type: files; Name: "{app}\undofold-*.exe"
 
 [Files]
 ; The app itself is the last one. When something stops this halfway, the old one still runs and finds the update again.
@@ -72,7 +72,7 @@ Filename: "{app}\{#Program}"; Flags: nowait; Check: IsUpdate
 Type: files; Name: "{app}\old-*"
 Type: files; Name: "{app}\new"
 ; A newer zip version may have added plugins of its own.
-Type: files; Name: "{app}\foldlark-*.exe"
+Type: files; Name: "{app}\undofold-*.exe"
 
 [Code]
 const
@@ -155,7 +155,7 @@ begin
   try
     Locator := CreateOleObject('WbemScripting.SWbemLocator');
     Processes := Locator.ConnectServer('.', 'root\cimv2')
-      .ExecQuery('SELECT * FROM Win32_Process WHERE Name LIKE "foldlark%"');
+      .ExecQuery('SELECT * FROM Win32_Process WHERE Name LIKE "undofold%"');
     for I := 0 to Processes.Count - 1 do
       { Windows does not say where the programs of other users are. }
       if not VarIsNull(Processes.ItemIndex(I).ExecutablePath) then

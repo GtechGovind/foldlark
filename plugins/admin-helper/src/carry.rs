@@ -144,5 +144,5 @@ fn take_place(new: &Held, before: &OsStr, item: &Ready) -> Result<(), Code> {
 /// A name nobody else uses, because the number belongs to this file alone.
 fn other_name(file: &Held, ending: &str) -> Result<OsString, Code> {
     let [_, number, _] = file.id().map_err(code)?;
-    Ok(OsStr::new(&format!("~foldlark-{number:x}.{ending}")).to_owned())
+    Ok(OsStr::new(&format!("~undofold-{number:x}.{ending}")).to_owned())
 }

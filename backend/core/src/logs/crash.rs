@@ -80,7 +80,7 @@ impl fmt::Display for Crash<'_> {
         }
         for place in self.stack {
             match place {
-                Some(place) => writeln!(out, "at: Foldlark+0x{place:X}")?,
+                Some(place) => writeln!(out, "at: Undofold+0x{place:X}")?,
                 None => writeln!(out, "at: outside")?,
             }
         }

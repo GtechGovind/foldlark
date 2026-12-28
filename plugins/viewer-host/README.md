@@ -1,7 +1,7 @@
 # plugins/viewer-host
 
 Opens risky files in a locked-down process: PDF, fonts, icons, 3D models, sound and video. Its program is
-`foldlark-viewer-host`.
+`undofold-viewer-host`.
 
 - It starts when such a file is previewed, and closes itself after a minute without a question.
 - It runs in an app container without rights, one process, 2 GB of memory at most (`Plugin::locked` in

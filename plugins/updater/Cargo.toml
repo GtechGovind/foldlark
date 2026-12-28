@@ -10,7 +10,7 @@ publish.workspace = true
 name = "plugin_updater"
 
 [[bin]]
-name = "foldlark-updater"
+name = "undofold-updater"
 path = "src/main.rs"
 
 [dependencies]

@@ -1,26 +1,26 @@
 # plugins/command-line
 
-Opens and controls the app from a terminal. The command is `foldlark`:
+Opens and controls the app from a terminal. The command is `undofold`:
 
 ```text
-foldlark .                                      this folder
-foldlark --pane "D:\My Photos"                  beside what the window shows now
-foldlark --select notes.txt --run copy_path     one item, and an action on it
-foldlark --actions                              the names of all actions
-foldlark --help                                 everything else
+undofold .                                      this folder
+undofold --pane "D:\My Photos"                  beside what the window shows now
+undofold --select notes.txt --run copy_path     one item, and an action on it
+undofold --actions                              the names of all actions
+undofold --help                                 everything else
 ```
 
-The program is `foldlark.com`, beside `Foldlark.exe`. It is built as `foldlark-command.exe` and gets its name when
-it is packed. PowerShell and the Command Prompt take `.com` first. In Git Bash, type `foldlark.com`. The installer
-asks whether it should be found from every folder. With the zip, type `.\foldlark --add-to-path` once in its folder.
-`foldlark --remove-from-path` undoes both.
+The program is `undofold.com`, beside `Undofold.exe`. It is built as `undofold-command.exe` and gets its name when
+it is packed. PowerShell and the Command Prompt take `.com` first. In Git Bash, type `undofold.com`. The installer
+asks whether it should be found from every folder. With the zip, type `.\undofold --add-to-path` once in its folder.
+`undofold --remove-from-path` undoes both.
 
 **When it starts:** when somebody types it or a script runs it. It ends at once. It is the only plugin that the app
 does not start, so it does not use `plugins/api`.
 
 **How it works:** it asks the running app through the pipe that also joins later starts of the app
 (`backend/system/src/shell/instance.rs`). Only the same user can open that pipe. When no app runs, it starts the
-`foldlark.exe` beside it, or the installed one.
+`undofold.exe` beside it, or the installed one.
 
 **What it may touch:** its own log and, only with `--add-to-path` and `--remove-from-path`, its own folder in the
 user's list of folders for commands. The app does all the work, with the same rules and the same questions as

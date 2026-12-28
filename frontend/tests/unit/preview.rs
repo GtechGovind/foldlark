@@ -97,7 +97,7 @@ pub fn show(preview: &Entity<Preview>, path: &Path, cx: &mut VisualTestContext) 
 /// Puts the program that opens risky files beside the test, where the app looks for it. Everything is silent.
 pub fn use_viewer(preview: &Entity<Preview>, cx: &mut VisualTestContext) {
     static COPIED: Once = Once::new();
-    const NAME: &str = "foldlark-viewer-host.exe";
+    const NAME: &str = "undofold-viewer-host.exe";
     COPIED.call_once(|| {
         let test = std::env::current_exe().unwrap();
         let program = test.ancestors().skip(2).map(|folder| folder.join(NAME)).find(|path| path.exists());

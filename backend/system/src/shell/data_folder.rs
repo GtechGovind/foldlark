@@ -8,7 +8,7 @@ use std::{
 use super::instance::{DATA, NAME};
 
 /// A folder with this name beside the program holds everything, and then nothing in Windows changes.
-const BESIDE: &str = "Foldlark data";
+const BESIDE: &str = "Undofold data";
 /// A longer name would be too long for the pipe between the copies of the app.
 const MOST_LETTERS: usize = 150;
 

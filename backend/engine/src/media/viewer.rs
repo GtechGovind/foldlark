@@ -71,7 +71,7 @@ pub struct Playable {
 
 impl Viewer {
     pub fn new(shared: &Shared) -> Self {
-        let lock = Lock { name: "Foldlark.Locked".into(), memory: MEMORY, draws: true };
+        let lock = Lock { name: "Undofold.Locked".into(), memory: MEMORY, draws: true };
         Self { plugin: Plugin::new("viewer-host", &shared.data).locked(lock), next: AtomicU64::new(1) }
     }
 

@@ -72,7 +72,7 @@ impl Shell {
     /// Prints a text with the app that Windows uses for text files. Sends an error code when that failed.
     pub fn print_text(&self, text: String) -> io::Result<Running<&'static str>> {
         Running::start("print", move |events, _| {
-            let printed = write_for_print(&std::env::temp_dir().join("Foldlark"), &text)
+            let printed = write_for_print(&std::env::temp_dir().join("Undofold"), &text)
                 .map_err(ShellError::from)
                 .and_then(|file| run_verb(&file, Verb::Print));
             if let Err(reason) = printed

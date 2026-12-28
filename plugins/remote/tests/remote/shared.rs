@@ -18,7 +18,7 @@ pub struct Folder(pub FreeFolder);
 
 impl Folder {
     pub fn new() -> Self {
-        Self(free_folder("foldlark-remote"))
+        Self(free_folder("undofold-remote"))
     }
 
     pub fn write(&self, name: &str, bytes: &[u8]) -> PathBuf {

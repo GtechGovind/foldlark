@@ -112,7 +112,7 @@
   "menus.why.on_a_server": "Nicht auf einem Server",
   "menus.problem.changed": "Das andere Programm bietet das nicht mehr an.",
   "menus.problem.not_taken": "Dieser Ort nimmt diese Dateien nicht an.",
-  "menus.problem.no_plugin": "Ein Teil von Foldlark fehlt. Bitte neu installieren.",
+  "menus.problem.no_plugin": "Ein Teil von Undofold fehlt. Bitte neu installieren.",
   "menus.problem.other_program": "Das andere Programm funktioniert nicht mehr.",
   "menus.check_for_viruses": "Auf Viren prüfen",
   "menus.share": "Teilen",

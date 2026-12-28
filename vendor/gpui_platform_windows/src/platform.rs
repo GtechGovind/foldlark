@@ -475,7 +475,7 @@ impl WindowsPlatform {
             .spawn(move || {
                 let vsync_provider = VSyncProvider::new();
                 loop {
-                    // Changed by Foldlark: rests while no window needs a frame.
+                    // Changed by Undofold: rests while no window needs a frame.
                     let needs_frames = beat.wait();
                     let signal_source = if needs_frames {
                         vsync_provider.wait_for_vsync()

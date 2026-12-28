@@ -46,7 +46,7 @@ Copy-Item "$PSScriptRoot\give-back.cmd" "$files\Give folders back to File Explor
 Copy-Item "$root\LICENSE" "$files\LICENSE.txt"
 & "$root\tools\licences.ps1" -Out "$files\LICENCES OF OTHERS.txt" -Target $target
 
-$zip = Join-Path $Out "Foldlark-$version-$Architecture.zip"
+$zip = Join-Path $Out "Undofold-$version-$Architecture.zip"
 if (Test-Path $zip) { Remove-Item $zip }
 Compress-Archive -Path "$files\*" -DestinationPath $zip
 

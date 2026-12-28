@@ -41,9 +41,9 @@ pub use super::{
 };
 
 /// The variable with another data folder, for tests.
-pub const DATA: &str = "FOLDLARK_DATA";
+pub const DATA: &str = "UNDOFOLD_DATA";
 /// The name of the app's folder and of the pipe between its copies.
-pub const NAME: &str = "Foldlark";
+pub const NAME: &str = "Undofold";
 
 /// How long a new copy tries to reach the running one, or waits for it to save its data and end.
 const START_LIMIT: Duration = Duration::from_secs(5);

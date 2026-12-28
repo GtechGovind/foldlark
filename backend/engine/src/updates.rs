@@ -36,7 +36,7 @@ const LOOK_AGAIN: Duration = Duration::from_secs(24 * 60 * 60);
 /// Others may read the setup while it is checked and started, but not change it.
 const SHARE_READ: u32 = 1;
 
-const PAGE: &str = "https://github.com/GtechGovind/foldlark/releases/tag/v";
+const PAGE: &str = "https://github.com/GtechGovind/undofold/releases/tag/v";
 /// How the newest version was described the last time we looked.
 const NEWEST: &str = "newest.txt";
 /// The version whose setup we started. It is gone again once that version runs.

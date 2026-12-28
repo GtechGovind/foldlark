@@ -52,7 +52,7 @@
   "sharing.page.give": "Scan it with the phone's camera to send files to this PC.",
   "sharing.page.until": "Works for one phone, until {}.",
   "sharing.page.safe": "The phone must be on the same Wi-Fi. The files are not encrypted on their way, so use a Wi-Fi you trust.",
-  "sharing.page.help": "If the page does not open, allow Foldlark in the Windows firewall.",
+  "sharing.page.help": "If the page does not open, allow Undofold in the Windows firewall.",
   "sharing.page.firewall": "Firewall",
   "sharing.page.copy": "Copy link",
   "sharing.page.copied": "Link copied. It works once.",

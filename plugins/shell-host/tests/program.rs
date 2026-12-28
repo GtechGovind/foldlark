@@ -21,7 +21,7 @@ struct Temp(PathBuf);
 impl Temp {
     fn new() -> Self {
         static NEXT: AtomicU32 = AtomicU32::new(0);
-        let name = format!("foldlark-shell-program-{}-{}", std::process::id(), NEXT.fetch_add(1, Ordering::Relaxed));
+        let name = format!("undofold-shell-program-{}-{}", std::process::id(), NEXT.fetch_add(1, Ordering::Relaxed));
         let folder = std::env::temp_dir().join(name);
         fs::create_dir(&folder).unwrap();
         Self(folder)
@@ -42,7 +42,7 @@ impl Drop for Temp {
 
 fn plugin() -> Plugin {
     // A file in place of the folder for logs, so there are none.
-    let program = PathBuf::from(env!("CARGO_BIN_EXE_foldlark-shell-host"));
+    let program = PathBuf::from(env!("CARGO_BIN_EXE_undofold-shell-host"));
     Plugin::at(program.clone(), vec![program.into()])
 }
 
@@ -157,7 +157,7 @@ fn a_preview_program_draws_the_file() {
     let folder = Temp::new();
     let plugin = plugin();
     let text = folder.file("a.rtf");
-    fs::write(&text, br"{\rtf1\ansi\fs96 Foldlark}").unwrap();
+    fs::write(&text, br"{\rtf1\ansi\fs96 Undofold}").unwrap();
     let font = folder.0.join("b.ttf");
     fs::copy(r"C:\Windows\Fonts\arial.ttf", &font).unwrap();
     for file in [text, font, folder.file("a.no-such-kind-7f3a"), folder.0.join("gone.rtf")] {

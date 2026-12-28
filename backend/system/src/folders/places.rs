@@ -34,7 +34,7 @@ pub fn places_of_windows() -> io::Result<ProtectedPlaces> {
 
 /// Where only administrators can write: what the admin helper must remember.
 pub fn admin_folder() -> io::Result<PathBuf> {
-    Ok(known_folder(&FOLDERID_ProgramFiles)?.join("Foldlark"))
+    Ok(known_folder(&FOLDERID_ProgramFiles)?.join("Undofold"))
 }
 
 pub(crate) fn known_folder(id: &GUID) -> windows::core::Result<PathBuf> {

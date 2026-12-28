@@ -16,20 +16,20 @@ use super::registry::{Key, Value};
 use crate::folders::known_folder;
 
 const RUN: &str = r"Software\Microsoft\Windows\CurrentVersion\Run";
-const NAME: &str = "Foldlark";
+const NAME: &str = "Undofold";
 /// Not "explorer.exe", so that nobody mistakes it for the one of Windows.
-const FILE: &str = "Foldlark.exe";
+const FILE: &str = "Undofold.exe";
 /// How the programs of plugins begin, in small letters. See plugins/api/src/host.rs.
-const PLUGIN: &str = "foldlark-";
+const PLUGIN: &str = "undofold-";
 /// The plugin that people type in a terminal.
-const COMMAND: &str = "foldlark.com";
+const COMMAND: &str = "undofold.com";
 /// Lies beside the program, for when the app does not start any more.
 const WAY_BACK: &str = "Give folders back to File Explorer.cmd";
 /// What the installer puts beside the program.
 const UNINSTALLER: &str = "unins000.exe";
 const WAY_BACK_SCRIPT: &str = include_str!("../../../../installer/give-back.cmd");
 
-/// Where the copy belongs: `%LOCALAPPDATA%\Programs\Foldlark\Foldlark.exe`.
+/// Where the copy belongs: `%LOCALAPPDATA%\Programs\Undofold\Undofold.exe`.
 pub fn installed_program() -> Result<PathBuf> {
     Ok(known_folder(&FOLDERID_UserProgramFiles)?.join(NAME).join(FILE))
 }

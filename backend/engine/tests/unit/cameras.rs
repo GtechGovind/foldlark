@@ -16,7 +16,7 @@ fn a_look_counts_what_is_new_and_what_is_here() {
     fs::write(to.join("2.jpg"), "old").unwrap();
     let old = std::time::SystemTime::UNIX_EPOCH;
     fs::File::options().write(true).open(to.join("2.jpg")).unwrap().set_modified(old).unwrap();
-    fs::write(to.join("~foldlark-1.part"), "another import").unwrap();
+    fs::write(to.join("~undofold-1.part"), "another import").unwrap();
 
     let import = Import { from: Source::Card(card), what: What::New { undated: "none".into() }, to: to.clone() };
     let running = Cameras.look(import.clone()).unwrap();
@@ -25,7 +25,7 @@ fn a_look_counts_what_is_new_and_what_is_here() {
         last = found.unwrap();
     }
     assert_eq!(last, OnCamera { new: 1, new_size: 5, here: 1, unsure: 1, is_done: true });
-    assert!(to.join("~foldlark-1.part").exists(), "a look removes nothing");
+    assert!(to.join("~undofold-1.part").exists(), "a look removes nothing");
 
     let gone = Import { from: Source::Card(root.join("gone")), ..import };
     assert_eq!(Cameras.look(gone).unwrap().next_blocking(), Some(Err("drive_gone")));

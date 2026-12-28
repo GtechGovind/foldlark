@@ -14,7 +14,7 @@ use std::{
 const COPIED: [&str; 6] =
     ["settings.json", "app.db", "app.db-wal", "session.json", "session.opening", "workspaces.json"];
 /// Copies begin with this name, with the process id behind it.
-const COPY: &str = "Foldlark copy ";
+const COPY: &str = "Undofold copy ";
 /// Held open in a copy while its app runs.
 const IN_USE: &str = "in-use";
 

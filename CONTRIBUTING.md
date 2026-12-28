@@ -1,4 +1,4 @@
-# Contributing to Foldlark
+# Contributing to Undofold
 
 Thank you for helping. A clear bug report is worth as much as code. Please read the
 [code of conduct](CODE_OF_CONDUCT.md) first.
@@ -12,9 +12,9 @@ On this page: [Ways to help](#ways-to-help) Â· [Build and run](#build-and-run) Â
 
 | You want to | Do this |
 |---|---|
-| Report a bug | Use the [bug form](https://github.com/GtechGovind/foldlark/issues/new/choose). Say what you did, what you expected and what happened, with the version of the app and of Windows. |
+| Report a bug | Use the [bug form](https://github.com/GtechGovind/undofold/issues/new/choose). Say what you did, what you expected and what happened, with the version of the app and of Windows. |
 | Propose an idea | Use the idea form. For anything larger than a small fix, open an issue before you write code, so that no work is lost. |
-| Ask a question | Use the [discussions](https://github.com/GtechGovind/foldlark/discussions). |
+| Ask a question | Use the [discussions](https://github.com/GtechGovind/undofold/discussions). |
 | Report a security problem | Do it privately, as [SECURITY.md](SECURITY.md) says. Do not open an issue for it. |
 | Try the app on your devices | See [Good first tasks](#good-first-tasks). This needs no code. |
 | Send a pull request | The rest of this page says how. |
@@ -29,25 +29,25 @@ You need Windows 10 or 11, Git, and:
    "Desktop development with C++".
 
 ```text
-git clone https://github.com/GtechGovind/foldlark
-cd foldlark
+git clone https://github.com/GtechGovind/undofold
+cd undofold
 cargo run -p frontend
 ```
 
 The first build takes some minutes. A release build is `cargo build --release -p frontend` and makes
-`target\release\foldlark.exe`.
+`target\release\undofold.exe`.
 
 `-p frontend` builds the app alone. Archives, servers, sharing, Git marks and the previews of PDF and video are
 plugins, each a program of its own beside the app. `cargo build --workspace --bins` builds them all. Without them
-the app runs, and says what is not available. The command for terminals is built as `foldlark-command.exe`. A
-release gives it to people as `foldlark.com`.
+the app runs, and says what is not available. The command for terminals is built as `undofold-command.exe`. A
+release gives it to people as `undofold.com`.
 
 > [!TIP]
 > A copy that you start this way uses the same data folder as an installed one, and hands over to a copy that is
 > already running. To keep your own settings and your running copy out of it, give the test copy its own folder:
 >
 > ```text
-> $env:FOLDLARK_DATA = "$env:TEMP\foldlark-data"
+> $env:UNDOFOLD_DATA = "$env:TEMP\undofold-data"
 > cargo run -p frontend
 > ```
 
@@ -124,9 +124,9 @@ text that English has. [assets/languages/README.md](assets/languages/README.md) 
 
 ## Good first tasks
 
-- Try a part that few people could try so far: sharing with your phone, a touch screen, a USB drive or a disc. The
-  issues with the label ["needs testing"](https://github.com/GtechGovind/foldlark/labels/needs%20testing) say what
-  to try. This needs no code.
+- Try a part that few people could try so far: receiving files from your phone, a touch screen, a USB drive or a
+  disc. The issues with the label ["needs testing"](https://github.com/GtechGovind/undofold/labels/needs%20testing)
+  say what to try. This needs no code.
 - Try the app with a screen reader, in high contrast, on Windows 10 or on a small screen, and write down what is
   wrong.
 - Run [the speed comparison](tools/bench/README.md) on your PC and share the whole report.

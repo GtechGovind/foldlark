@@ -60,7 +60,7 @@ impl Bar {
         // outlive the calls. The windows are closed in `drop`.
         unsafe {
             let program = GetModuleHandleW(None)?.into();
-            let name = w!("FoldlarkDialogHelper");
+            let name = w!("UndofoldDialogHelper");
             let class =
                 WNDCLASSW { lpfnWndProc: Some(heard), hInstance: program, lpszClassName: name, ..Default::default() };
             // An error means that it is there from the last time.

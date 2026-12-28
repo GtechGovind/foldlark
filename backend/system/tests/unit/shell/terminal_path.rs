@@ -2,7 +2,7 @@ use windows::Win32::System::Registry::{REG_DWORD, REG_EXPAND_SZ, REG_SZ};
 
 use super::{super::registry::tests::TestKey, *};
 
-const OURS: &str = r"C:\Users\a b\Programs\Foldlark";
+const OURS: &str = r"C:\Users\a b\Programs\Undofold";
 
 /// The list after adding our folder, and again after removing it.
 fn added_and_removed(before: Option<Value>) -> [Option<Value>; 2] {
@@ -25,7 +25,7 @@ fn added_and_removed(before: Option<Value>) -> [Option<Value>; 2] {
 
 #[test]
 fn only_our_folder_comes_and_goes() {
-    let text = r"%USERPROFILE%\bin;;C:\Ü;C:\Foldlark Tools;";
+    let text = r"%USERPROFILE%\bin;;C:\Ü;C:\Undofold Tools;";
     for before in [Value::text(text), Value::expandable(text)] {
         let [added, removed] = added_and_removed(Some(before.clone()));
         assert_eq!(added, Some(before.with_text(&format!("{text};{OURS}"))));
@@ -62,7 +62,7 @@ fn what_makes_no_sense_is_left_alone() {
         assert!(remove(&root.0, Path::new(OURS)).is_err());
         assert_eq!(root.0.read(ENVIRONMENT, PATH).unwrap(), Some(odd));
     }
-    for folder in [r"C:\a;b", "Foldlark"] {
+    for folder in [r"C:\a;b", "Undofold"] {
         assert!(add(&root.0, Path::new(folder)).is_err());
     }
 }

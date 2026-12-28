@@ -30,9 +30,9 @@ const WSL: &str = r"System32\wsl.exe";
 /// Where Windows keeps the Linux systems of this user.
 const LINUX: &str = r"Software\Microsoft\Windows\CurrentVersion\Lxss";
 /// Holds the folder for the command prompt, which would read a name in its command as commands.
-const FOLDER: &str = "FOLDLARK_FOLDER";
+const FOLDER: &str = "UNDOFOLD_FOLDER";
 /// It fills in the folder when it runs this. Unlike `cd`, this also works for network folders.
-const GO_THERE: &str = "pushd \"%FOLDLARK_FOLDER%\"";
+const GO_THERE: &str = "pushd \"%UNDOFOLD_FOLDER%\"";
 
 /// Opens a terminal in `folder`. As administrator, Windows first asks the user.
 pub fn open_terminal(folder: &Path, as_admin: bool, which: Terminal) -> Result<(), ShellError> {

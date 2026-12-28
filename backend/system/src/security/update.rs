@@ -78,7 +78,7 @@ impl SignedUpdate {
         }
         let mut words = signed.strip_suffix('\n')?.split(' ');
         let (file, bytes, hash) = (words.next()?, words.next()?, words.next()?);
-        let version = file.strip_prefix("Foldlark-")?.strip_suffix(&format!("-{}-setup.exe", architecture()))?;
+        let version = file.strip_prefix("Undofold-")?.strip_suffix(&format!("-{}-setup.exe", architecture()))?;
         let version = version.parse().ok()?;
         let bytes = bytes.parse().ok().filter(|bytes| *bytes <= MOST_BYTES)?;
         let is_whole = words.next().is_none() && hash.len() == 64 && file == setup_name(version);
@@ -114,7 +114,7 @@ pub fn signed_name() -> String {
 
 /// How the setup program of a version is called, for this kind of PC.
 pub fn setup_name(version: Version) -> String {
-    format!("Foldlark-{version}-{}-setup.exe", architecture())
+    format!("Undofold-{version}-{}-setup.exe", architecture())
 }
 
 fn architecture() -> &'static str {

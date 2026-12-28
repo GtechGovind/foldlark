@@ -16,7 +16,7 @@ use backend_system::{folders::identify, operations::has_recycle_bin};
 use crate::{Cancel, Running, Shared, operations::real, trees};
 
 /// Replaced and deleted files go here when their drive has no Recycle Bin. It lies in the synced folder.
-pub const KEPT: &str = "Foldlark kept files";
+pub const KEPT: &str = "Undofold kept files";
 
 /// Syncs two folders.
 #[derive(Clone)]

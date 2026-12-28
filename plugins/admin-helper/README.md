@@ -22,7 +22,7 @@ first and says what cannot be undone. Then Windows asks. No to either one means 
 
 ## What it may touch
 
-Only what the job names, on drives of this PC, and its notes in `Program Files\Foldlark\rights`. It writes no log. The
+Only what the job names, on drives of this PC, and its notes in `Program Files\Undofold\rights`. It writes no log. The
 app logs `admin.run`, without names.
 
 - Every item is opened and checked before the first one is changed. One difference stops the whole job.
@@ -40,7 +40,7 @@ The attacker is a program that runs as the same user, without admin rights, and 
 
 | Attack | What stops it |
 |---|---|
-| Give the helper a job | It takes a job only from a pipe whose other end is `Foldlark.exe` beside it. It asks Windows for the program of that process |
+| Give the helper a job | It takes a job only from a pipe whose other end is `Undofold.exe` beside it. It asks Windows for the program of that process |
 | Answer in place of the helper | Only administrators may open the pipe. The app also checks that the process is the one that it started |
 | Make a pipe with that name first | The name has 128 random bits, and making it fails when there is one already |
 | Come from another PC | The pipe refuses it. So do paths on a network |
@@ -63,7 +63,7 @@ The attacker is a program that runs as the same user, without admin rights, and 
   but Windows does not show what the job is.
 - Files that others can write to can change between our check and the end of the job. A copied file is locked while it
   is copied, and a folder is compared again afterwards.
-- After an uninstall, notes about ownership stay in `Program Files\Foldlark`. Removing them needs admin rights.
+- After an uninstall, notes about ownership stay in `Program Files\Undofold`. Removing them needs admin rights.
 
 ## Tests
 

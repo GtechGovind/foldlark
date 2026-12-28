@@ -60,14 +60,14 @@ fn a_signed_line_without_sense_is_refused() {
     let signer = Signer::new();
     let hash = "0".repeat(64);
     for signed in [
-        format!("Foldlark-0.2-x64-setup.exe 5 {hash}\n"),
-        format!("Foldlark-0.02.0-x64-setup.exe 5 {hash}\n"),
-        format!("Foldlark-0.2.0-mips-setup.exe 5 {hash}\n"),
-        format!(r"..\Foldlark-0.2.0-x64-setup.exe 5 {hash}{}", "\n"),
-        format!("Foldlark-0.2.0-x64-setup.exe 5000000000 {hash}\n"),
-        format!("Foldlark-0.2.0-x64-setup.exe -5 {hash}\n"),
-        "Foldlark-0.2.0-x64-setup.exe 5 0\n".into(),
-        format!("Foldlark-0.2.0-x64-setup.exe 5 {hash} more\n"),
+        format!("Undofold-0.2-x64-setup.exe 5 {hash}\n"),
+        format!("Undofold-0.02.0-x64-setup.exe 5 {hash}\n"),
+        format!("Undofold-0.2.0-mips-setup.exe 5 {hash}\n"),
+        format!(r"..\Undofold-0.2.0-x64-setup.exe 5 {hash}{}", "\n"),
+        format!("Undofold-0.2.0-x64-setup.exe 5000000000 {hash}\n"),
+        format!("Undofold-0.2.0-x64-setup.exe -5 {hash}\n"),
+        "Undofold-0.2.0-x64-setup.exe 5 0\n".into(),
+        format!("Undofold-0.2.0-x64-setup.exe 5 {hash} more\n"),
         "\n".into(),
     ] {
         assert_eq!(SignedUpdate::read(&signer.sign(&signed), &key(&signer)), None, "{signed}");
@@ -101,12 +101,12 @@ fn only_a_real_key_is_a_key() {
 /// The script of the owner, with a key of this test in a folder of its own.
 #[test]
 fn the_script_signs_what_the_app_reads() {
-    let temp = Temp(std::env::temp_dir().join(format!("foldlark-sign-{}", std::process::id())));
+    let temp = Temp(std::env::temp_dir().join(format!("undofold-sign-{}", std::process::id())));
     fs::create_dir_all(&temp.0).unwrap();
     let at = |name: &str| temp.0.join(name).into_os_string();
     let kept = kept_keys();
     fs::write(at("public.txt"), "# words\n").unwrap();
-    fs::write(at("Foldlark-1.2.3-x64-setup.exe"), SETUP).unwrap();
+    fs::write(at("Undofold-1.2.3-x64-setup.exe"), SETUP).unwrap();
     let script = Path::new(env!("CARGO_MANIFEST_DIR")).join(r"..\..\installer\sign.ps1");
     let run = |more: &[&str], file: &str| {
         let made = Command::new("powershell")
@@ -121,7 +121,7 @@ fn the_script_signs_what_the_app_reads() {
             .unwrap();
         (made.status.success(), String::from_utf8_lossy(&made.stderr).into_owned())
     };
-    let setup = "Foldlark-1.2.3-x64-setup.exe";
+    let setup = "Undofold-1.2.3-x64-setup.exe";
     assert!(!run(&["-Setup"], setup).0, "without a key nothing is signed");
     assert_eq!(run(&["-NewKey", "-Backup"], "backup.txt"), (true, String::new()));
     assert!(!run(&["-NewKey", "-Backup"], "other.txt").0, "a key is never replaced");

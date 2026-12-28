@@ -18,7 +18,7 @@ use backend_system::{
 
 use super::Archives;
 
-const NAME: &str = "~foldlark-";
+const NAME: &str = "~undofold-";
 
 /// Removed with everything in it when dropped.
 pub struct Staging {

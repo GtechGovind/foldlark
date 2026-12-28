@@ -10,7 +10,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     let text = format!("VERSION_TEXT=\"{}\"", var("CARGO_PKG_VERSION")?);
     // Windows gives the first thread 1 MB. A screen with many buttons needs more while it is built, and the app would
     // end without a word. This only sets addresses aside, no memory.
-    println!("cargo:rustc-link-arg-bin=foldlark=/STACK:8388608");
+    println!("cargo:rustc-link-arg-bin=undofold=/STACK:8388608");
     embed_resource::compile("app.rc", [numbers, text]).manifest_optional()?;
     Ok(())
 }

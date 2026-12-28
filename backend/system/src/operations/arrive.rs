@@ -16,7 +16,7 @@ use super::OperationError;
 use crate::folders::long_path;
 
 /// Nobody else gives files such names, so one that is left after a crash can be removed.
-const START: &str = "~foldlark-";
+const START: &str = "~undofold-";
 const END: &str = ".part";
 
 /// Dropping it before the end removes what is there so far.

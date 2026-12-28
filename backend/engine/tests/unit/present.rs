@@ -5,7 +5,7 @@ use crate::free_folder::free_folder;
 
 #[test]
 fn only_a_copy_that_is_alone_cleans_up() {
-    let data = free_folder("foldlark-present");
+    let data = free_folder("undofold-present");
     let (first, second) = (Present::default(), Present::default());
     assert_eq!(first.when_alone(&data, || 1), Some(1));
     assert_eq!(first.when_alone(&data, || 1), Some(1), "it does not see itself");
@@ -22,7 +22,7 @@ fn only_a_copy_that_is_alone_cleans_up() {
 
 #[test]
 fn a_copy_that_comes_meanwhile_waits() {
-    let data = free_folder("foldlark-present");
+    let data = free_folder("undofold-present");
     let (first, second) = (Present::default(), Present::default());
     let (tell, told) = channel();
     thread::scope(|scope| {
@@ -37,7 +37,7 @@ fn a_copy_that_comes_meanwhile_waits() {
 /// A folder that cannot be used says nothing about others.
 #[test]
 fn without_an_answer_nobody_is_alone() {
-    let data = free_folder("foldlark-present");
+    let data = free_folder("undofold-present");
     fs::write(data.join(FOLDER), "a file").unwrap();
     assert_eq!(Present::default().when_alone(&data, || ()), None);
 }

@@ -19,7 +19,7 @@ foreach ($package in ("$json" | ConvertFrom-Json).packages) {
     if ($package.name -ne 'frontend' -and -not $place.StartsWith($plugins, 'OrdinalIgnoreCase')) { continue }
     foreach ($program in $package.targets | Where-Object { $_.kind -contains 'bin' }) {
         $file = "$($program.name).exe"
-        $name = switch ($file) { 'foldlark.exe' { 'Foldlark.exe' } 'foldlark-command.exe' { 'foldlark.com' } default { $file } }
+        $name = switch ($file) { 'undofold.exe' { 'Undofold.exe' } 'undofold-command.exe' { 'undofold.com' } default { $file } }
         [pscustomobject]@{ Package = $package.name; Id = $package.id; File = $file; Name = $name }
     }
 }

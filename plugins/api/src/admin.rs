@@ -1,4 +1,4 @@
-//! One job with admin rights. Unlike other plugins, `foldlark-admin-helper` cannot use our own input and output,
+//! One job with admin rights. Unlike other plugins, `undofold-admin-helper` cannot use our own input and output,
 //! so it comes back through a pipe, where both sides check each other. See its README.
 
 use std::{
@@ -73,7 +73,7 @@ impl AdminHelper {
     pub fn new() -> Self {
         let own = std::env::current_exe().unwrap_or_default();
         Self {
-            program: own.with_file_name("foldlark-admin-helper.exe"),
+            program: own.with_file_name("undofold-admin-helper.exe"),
             guest: Guest::Administrator,
             start: Box::new(start_as_admin),
         }

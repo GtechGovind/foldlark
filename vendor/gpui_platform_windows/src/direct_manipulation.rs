@@ -26,7 +26,7 @@ pub(crate) struct DirectManipulationHandler {
     window: HWND,
     scale_factor: Rc<Cell<f32>>,
     pending_events: Rc<RefCell<Vec<PlatformInput>>>,
-    /// Added by Foldlark: the finger on the touchpad.
+    /// Added by Undofold: the finger on the touchpad.
     contact: Cell<Option<u32>>,
 }
 
@@ -109,7 +109,7 @@ impl DirectManipulationHandler {
         }
     }
 
-    /// Added by Foldlark. Windows forgets the number of a finger that is gone.
+    /// Added by Undofold. Windows forgets the number of a finger that is gone.
     pub fn is_touched(&self) -> bool {
         let mut pointer_type = POINTER_INPUT_TYPE::default();
         let is_there = self

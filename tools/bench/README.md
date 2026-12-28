@@ -17,12 +17,36 @@ runs only some of Open, Idle, Scroll, Copy and Find, such as `-Parts Open,Idle`.
 > PowerShell window, not in the background, and then leave mouse, keyboard and screen alone. Windows flash in front
 > while it runs.
 
-On this page: [What it touches](#what-it-touches) · [How it measures](#how-it-measures) · [Our limits](#our-limits) ·
+On this page: [What we measured](#what-we-measured) · [What it touches](#what-it-touches) ·
+[How it measures](#how-it-measures) · [Our limits](#our-limits) ·
 [What it cannot compare fairly](#what-it-cannot-compare-fairly)
+
+## What we measured
+
+One PC, ours: Intel Core Ultra 9 285H, 31 GB of memory, NVMe drive, Windows 11 26H2. Version 0.1.0, which is the same
+program as 0.1.1 under its old name. Medians of 11 runs, both programs already running, until the picture stands still.
+
+| | Undofold | File Explorer |
+|---|---|---|
+| Folder with 20 files | 0.37 s | 0.73 s |
+| Folder with 10,000 files | 0.37 s | 0.73 s |
+| Folder with 100,000 files | 0.39 s | 0.95 s |
+| Find one name among 10,000 files | 0.14 s | 1.42 s |
+| Memory with one window, reserved in all | 340 MB | 125 MB |
+
+- Find is not the same work: ours looks in its own list of names, made before, and File Explorer looks in the folder.
+- Our app needs more memory, because the list of all file names stays in memory.
+- Started from nothing, our app shows the first picture of its window after 144 ms (median of 46 starts).
+- An open window at rest uses 0.1 % of one processor core.
+- Inside the program, without a window: "report" is found among 5,000,000 made-up names in 8 ms, and 100,000 files
+  are sorted by name in 24 ms.
+
+These numbers are about this PC. [What it cannot compare fairly](#what-it-cannot-compare-fairly) says what to keep in
+mind.
 
 ## What it touches
 
-- It writes only in a new folder `foldlark-bench-…` in your temporary folder, and removes everything but `results`.
+- It writes only in a new folder `undofold-bench-…` in your temporary folder, and removes everything but `results`.
 - It closes only windows that it opened. It never ends File Explorer. Other programs are ended after each run, so one
   that you have open is left out.
 - Our app gets a folder of its own for its data. Your settings and your running copy are not touched.
@@ -72,7 +96,7 @@ Scroll can only say how many pictures of the screen were left out. On a screen w
 ## What it cannot compare fairly
 
 - **File Explorer already runs.** It is a part of the Windows shell, so it never starts from nothing. Compare it with
-  "Foldlark, already running", and compare programs that start from nothing with each other.
+  "Undofold, already running", and compare programs that start from nothing with each other.
 - **Memory and processor of File Explorer.** On some versions of Windows a window has its own process, on others it is
   in the one that also has the desktop and the taskbar. Then the table says "not comparable". A part of the work is
   always done by the shell, so the table also shows what the window added there. That number moves by itself too.

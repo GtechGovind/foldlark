@@ -21,7 +21,7 @@ const LOOK: Duration = Duration::from_millis(10);
 
 /// The folder of this program, and the file that is locked as long as it runs.
 static OURS: LazyLock<(PathBuf, File)> = LazyLock::new(|| {
-    let all = env::temp_dir().join("foldlark-tests");
+    let all = env::temp_dir().join("undofold-tests");
     fs::create_dir_all(&all).unwrap();
     // Without short names such as "ADMINI~1", as the app shows it.
     let long = fs::canonicalize(&all).unwrap();

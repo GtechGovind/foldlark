@@ -35,7 +35,7 @@ This page describes the interface as it is in the code.
 
 ```text
 plugins/<name>/
-├─ Cargo.toml     package plugin-<name>, program foldlark-<name>
+├─ Cargo.toml     package plugin-<name>, program undofold-<name>
 ├─ README.md      what it does, when it starts, what it may touch
 ├─ src/main.rs
 └─ tests/         tests/unit has the same folders as src
@@ -51,9 +51,9 @@ edition.workspace = true
 license.workspace = true
 publish.workspace = true
 
-# The app looks for foldlark-<name>.exe beside its own program file.
+# The app looks for undofold-<name>.exe beside its own program file.
 [[bin]]
-name = "foldlark-lines"
+name = "undofold-lines"
 path = "src/main.rs"
 
 [dependencies]
@@ -173,7 +173,7 @@ connect or listen, and fails for a file that has more of them than calls to `led
 The app holds one `Plugin` for each plugin. Making it starts nothing:
 
 ```rust
-/// The plugin `foldlark-<name>.exe` beside our own program. It writes its logs below `data`.
+/// The plugin `undofold-<name>.exe` beside our own program. It writes its logs below `data`.
 pub fn new(name: &str, data: &Path) -> Plugin
 
 /// Asks one question and waits for the whole answer. `on_part` gets what arrives before the end.
@@ -286,7 +286,7 @@ installed together, so a different version means a broken installation.
 
 `plugins/api/tests/calls.rs` shows the pattern for a test with real processes: the test program starts itself again
 with an argument and is then the plugin. `Plugin::at(program, arguments)` starts any program in place of
-`foldlark-<name>.exe`.
+`undofold-<name>.exe`.
 
 Test at least: a good answer, an answer in parts, a cancel in the middle, and a question that the plugin refuses.
 Keep the rules of the job in functions that a unit test can call without a process.
@@ -294,7 +294,7 @@ Keep the rules of the job in functions that a unit test can call without a proce
 ## Checklist
 
 - [ ] The folder has `Cargo.toml`, `README.md`, `src` and `tests`, and is in the workspace.
-- [ ] The program is named `foldlark-<name>`.
+- [ ] The program is named `undofold-<name>`.
 - [ ] `main` only calls `serve`.
 - [ ] Nothing prints to the standard output.
 - [ ] Long work sends parts and checks for a cancel.

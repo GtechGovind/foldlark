@@ -10,7 +10,7 @@ publish.workspace = true
 name = "plugin_archives"
 
 [[bin]]
-name = "foldlark-archives"
+name = "undofold-archives"
 path = "src/main.rs"
 
 [dependencies]

@@ -14,7 +14,7 @@ impl Test {
     /// `None` when the plugin was not built, which only happens when this package is tested alone.
     fn new(name: &str) -> Option<Self> {
         let own = std::env::current_exe().unwrap();
-        let program = own.ancestors().map(|folder| folder.join("foldlark-text-index.exe")).find(|path| path.exists());
+        let program = own.ancestors().map(|folder| folder.join("undofold-text-index.exe")).find(|path| path.exists());
         let Some(program) = program else {
             println!("skipped, because plugins/text-index is not built");
             return None;

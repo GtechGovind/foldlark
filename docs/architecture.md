@@ -1,6 +1,6 @@
 # Architecture
 
-Foldlark is a file manager for Windows, written in Rust. The window is drawn with [GPUI](https://www.gpui.rs).
+Undofold is a file manager for Windows, written in Rust. The window is drawn with [GPUI](https://www.gpui.rs).
 This page explains the parts of the program, which part may use which, and how the main jobs work. It describes the
 code as it is. Where something is planned but not built, it says so.
 
@@ -138,7 +138,7 @@ order and filter always arrive together in one event, so a row can never point i
 
 ## Plugins
 
-A plugin is a separate program, named `foldlark-<name>.exe`, beside the app's own program file, `Foldlark.exe`. The
+A plugin is a separate program, named `undofold-<name>.exe`, beside the app's own program file, `Undofold.exe`. The
 app holds one `Plugin` value for each and talks to it through `plugins/api`.
 
 Why separate programs:
@@ -171,17 +171,17 @@ a `Cargo.toml` holds only a description. [plugins.md](plugins.md) explains how t
 
 | Program | What it does | Good to know |
 |---|---|---|
-| `foldlark-archives` | Looks into archives, extracts, makes, changes and tests them | Uses the archive library of Windows. Never writes over a file. |
-| `foldlark-viewer-host` | Shows PDF, fonts, icons, 3D models, sound and video | Locked in an app container without rights. Gets only open files. |
-| `foldlark-shell-host` | Runs code of other installed programs: their menu entries, icons and previews | So that such code never runs inside the app |
-| `foldlark-git` | Reads the branch and the changes of a Git repository | Reads Git's files itself. Runs nothing. |
-| `foldlark-remote` | Folders on servers: SFTP, FTP, WebDAV and S3 | Connects only to servers the user added |
-| `foldlark-sharing` | Sends files to devices nearby and receives them | Stays in the local network. With "Always receive" it starts with the first window. |
-| `foldlark-text-index` | Looks for text inside files, and keeps the optional list for it | Documents are read in a second process |
-| `foldlark-updater` | Fetches the signed note about the newest release, and its setup | The app checks the signature, not this program |
-| `foldlark-dialog-helper` | Recent folders in the Open and Save windows of other programs | Runs as long as the app, when the setting is on |
-| `foldlark-admin-helper` | Does one job as administrator, then ends | Started through Windows' own question. Talks through a named pipe, not through `plugins/api`'s messages. |
-| `foldlark.com` (`plugins/command-line`) | Opens and controls the app from a terminal, as the command `foldlark` | Started by the user. Asks the running app through its pipe. Built as `foldlark-command.exe`, because a build folder cannot hold two programs with one name. |
+| `undofold-archives` | Looks into archives, extracts, makes, changes and tests them | Uses the archive library of Windows. Never writes over a file. |
+| `undofold-viewer-host` | Shows PDF, fonts, icons, 3D models, sound and video | Locked in an app container without rights. Gets only open files. |
+| `undofold-shell-host` | Runs code of other installed programs: their menu entries, icons and previews | So that such code never runs inside the app |
+| `undofold-git` | Reads the branch and the changes of a Git repository | Reads Git's files itself. Runs nothing. |
+| `undofold-remote` | Folders on servers: SFTP, FTP, WebDAV and S3 | Connects only to servers the user added |
+| `undofold-sharing` | Sends files to devices nearby and receives them | Stays in the local network. With "Always receive" it starts with the first window. |
+| `undofold-text-index` | Looks for text inside files, and keeps the optional list for it | Documents are read in a second process |
+| `undofold-updater` | Fetches the signed note about the newest release, and its setup | The app checks the signature, not this program |
+| `undofold-dialog-helper` | Recent folders in the Open and Save windows of other programs | Runs as long as the app, when the setting is on |
+| `undofold-admin-helper` | Does one job as administrator, then ends | Started through Windows' own question. Talks through a named pipe, not through `plugins/api`'s messages. |
+| `undofold.com` (`plugins/command-line`) | Opens and controls the app from a terminal, as the command `undofold` | Started by the user. Asks the running app through its pipe. Built as `undofold-command.exe`, because a build folder cannot hold two programs with one name. |
 
 `plugins/extensions` is the example add-on and the tests for add-ons. `plugins/airdrop` and
 `plugins/index-service` hold no program.
@@ -199,7 +199,7 @@ A folder on a server is a path like every other: `\\.\@Office\docs` is the folde
 calls "Office". Windows cannot have such a path, so none is ever handed to it by mistake: `long_path` in
 `backend/system` refuses it. `backend/core/src/navigation` makes these paths and takes them apart.
 
-- `backend/engine/src/remote` keeps the list of servers and asks `foldlark-remote.exe`. Reading a folder, an
+- `backend/engine/src/remote` keeps the list of servers and asks `undofold-remote.exe`. Reading a folder, an
   operation or a preview goes there when the path is on a server, so the frontend has one way for all folders.
 - Signing in is a talk: `connect` answers with the folder, or with what is missing. That is a password, a yes to the key
   of the server, or a reason why it does not work.
@@ -223,7 +223,7 @@ Search by name works on every drive at once because the app keeps a list of all 
 - **How it stays current.** Windows reports changes below the drive's root. A report only says where to look. The
   app then reads that file or folder again, so mixed or lost reports cannot leave the index wrong. When too much
   changed at once, the drive is read again.
-- **What is saved.** One file per drive in `%LOCALAPPDATA%\Foldlark\index`, with a version and a checksum. A file that
+- **What is saved.** One file per drive in `%LOCALAPPDATA%\Undofold\index`, with a version and a checksum. A file that
   does not fit is ignored, and the drive is read again. It is written after the first scan, every six hours while
   there are changes, and when the app ends.
 - **Which drives.** Fixed and removable drives that are ready. Network drives are not indexed. The user can leave out
@@ -242,7 +242,7 @@ returns the best 200 results.
 
 ### Text inside files
 
-Looking inside files is a job of `foldlark-text-index`, asked through `backend/engine/src/text_index.rs`. Without
+Looking inside files is a job of `undofold-text-index`, asked through `backend/engine/src/text_index.rs`. Without
 more, it reads the files of the folder one by one. When the user turns the setting on and adds folders, it keeps a
 SQLite file that says which groups of three letters each file holds. That list only names files that may fit. Each
 one is read again before it is shown, so a result is never out of date. Documents are read by the filters that
@@ -259,7 +259,7 @@ Changes to the user's files go through `backend/engine/src/operations`. It joins
   restore, delete, link, unpack, edit) and touches no file.
 - `backend/system/src/operations` carries out steps with the copy engine of Windows (`IFileOperation`). Windows never
   shows a question of its own. Every conflict is decided before a step is handed over.
-- The undo journal in the database (`%LOCALAPPDATA%\Foldlark\app.db`) records every step.
+- The undo journal in the database (`%LOCALAPPDATA%\Undofold\app.db`) records every step.
 
 The order is always the same:
 
@@ -315,7 +315,7 @@ Rules that follow from this:
 - **Jobs that disturb each other wait.** Two jobs on the same files, or on the same slow drive, run in the order
   the user started them. All others run side by side (`backend/core/src/operations/queue.rs`). A job goes on when
   its window closes, and another window takes over its questions.
-- **Work as administrator is outside the journal.** `foldlark-admin-helper` does it, after the app's question and
+- **Work as administrator is outside the journal.** `undofold-admin-helper` does it, after the app's question and
   the one of Windows. It checks every item again before the first one is changed, and undo does not know this
   work. Its README names who could attack it and what stops that.
 - **What comes from outside never replaces a file.** Files from an archive, from a device nearby or from an add-on
@@ -330,7 +330,7 @@ start, and the user can clear it.
 
 ## Settings and data
 
-- Settings are one JSON file, `%LOCALAPPDATA%\Foldlark\settings.json`. A missing field means its default. Fields the
+- Settings are one JSON file, `%LOCALAPPDATA%\Undofold\settings.json`. A missing field means its default. Fields the
   app does not know are kept, so an older version does not lose what a newer one saved. Saving writes a new file and
   renames it over the old one. The app follows edits made by hand while a window is open. A file with a mistake is
   not used, and a broken one is kept as `settings.json.broken-1`.
@@ -363,7 +363,7 @@ program of the signed-in user. It is not a Windows service and has no extra righ
 - **Ending it.** Settings, page "Windows", "Quit completely". With "Keep ready in the background" turned off, the app
   ends with its last window.
 
-Command line of `Foldlark.exe`:
+Command line of `Undofold.exe`:
 
 | Argument | Effect |
 |---|---|
@@ -378,16 +378,16 @@ Command line of `Foldlark.exe`:
 
 ## In place of File Explorer
 
-This is off until the user turns it on. Then the app copies its program to `%LOCALAPPDATA%\Programs\Foldlark` and
+This is off until the user turns it on. Then the app copies its program to `%LOCALAPPDATA%\Programs\Undofold` and
 registers that copy for the signed-in user, under `HKCU\Software\Classes`, for the verbs `open` and `explore` of
 `Directory` and `Drive`, and for Win+E. No administrator rights are needed.
 
-- The values that were there before are copied to `HKCU\Software\Foldlark\Before` and put back exactly when the user
+- The values that were there before are copied to `HKCU\Software\Undofold\Before` and put back exactly when the user
   switches back.
 - The Control Panel, phones, libraries, zip files and network places are not `Directory` or `Drive` in the registry,
-  so they still open in File Explorer. A place that Foldlark cannot show is passed on to File Explorer.
+  so they still open in File Explorer. A place that Undofold cannot show is passed on to File Explorer.
 - File Explorer itself is never changed or removed. The desktop and the taskbar stay with Windows.
-- There are three ways back: the switch in Settings, `Foldlark.exe --give-back`, and the script
+- There are three ways back: the switch in Settings, `Undofold.exe --give-back`, and the script
   `Give folders back to File Explorer.cmd` beside the program, which works without the app. See
   [installer/README.md](../installer/README.md).
 

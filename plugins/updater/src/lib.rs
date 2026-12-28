@@ -14,7 +14,7 @@ pub use web::Server;
 
 /// Where the releases of the app are.
 pub const GITHUB: Server =
-    Server { host: "github.com", port: 443, is_secure: true, releases: "/GtechGovind/foldlark/releases" };
+    Server { host: "github.com", port: 443, is_secure: true, releases: "/GtechGovind/undofold/releases" };
 
 /// The file that says which version is the newest is only a few lines.
 const MOST_TEXT: u64 = 4096;

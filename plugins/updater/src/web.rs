@@ -97,7 +97,7 @@ fn read(server: &Server, path: &str, to: &SyncSender<Piece>) -> Result<(), &'sta
     // SAFETY: each handle is checked and lives until the end of the function, the ones inside another are closed
     // first. All texts and numbers outlive the calls, and `status` has the size we say.
     let request = unsafe {
-        let session = Handle::new(WinHttpOpen(w!("Foldlark"), WINHTTP_ACCESS_TYPE_AUTOMATIC_PROXY, None, None, 0))?;
+        let session = Handle::new(WinHttpOpen(w!("Undofold"), WINHTTP_ACCESS_TYPE_AUTOMATIC_PROXY, None, None, 0))?;
         WinHttpSetTimeouts(session.0, LIMIT_MS, LIMIT_MS, LIMIT_MS, LIMIT_MS).map_err(code)?;
         let connection = Handle::new(WinHttpConnect(session.0, &host, server.port, 0))?;
         let request =

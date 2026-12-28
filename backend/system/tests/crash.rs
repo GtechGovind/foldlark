@@ -36,8 +36,8 @@ fn crash(how: &str) -> String {
 #[test]
 fn a_panic_and_a_broken_program_leave_a_report() {
     let panic = crash("panic");
-    assert!(panic.contains("version: 9.9.9") && panic.contains("crash.rs:") && panic.contains("at: Foldlark+0x"));
+    assert!(panic.contains("version: 9.9.9") && panic.contains("crash.rs:") && panic.contains("at: Undofold+0x"));
     assert!(!panic.contains("Rome") && !panic.contains("jpg"), "{panic}");
     let broken = crash("broken");
-    assert!(broken.contains("code: 0xC0000005") && broken.contains("at: Foldlark+0x"), "{broken}");
+    assert!(broken.contains("code: 0xC0000005") && broken.contains("at: Undofold+0x"), "{broken}");
 }

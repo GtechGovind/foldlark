@@ -13,7 +13,7 @@ use crate::{cases, ssh_server::SshServer, support::*};
 /// The finished program, asked as the app asks it.
 fn program() -> &'static Plugin {
     static PROGRAM: std::sync::OnceLock<Plugin> = std::sync::OnceLock::new();
-    PROGRAM.get_or_init(|| Plugin::at(env!("CARGO_BIN_EXE_foldlark-remote").into(), Vec::new()))
+    PROGRAM.get_or_init(|| Plugin::at(env!("CARGO_BIN_EXE_undofold-remote").into(), Vec::new()))
 }
 
 pub fn ask_program(

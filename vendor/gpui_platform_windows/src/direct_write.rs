@@ -103,12 +103,12 @@ impl Drop for DirectWriteComponents {
     }
 }
 
-/// Added by Foldlark: how long the list of the fonts of Windows counts as new.
+/// Added by Undofold: how long the list of the fonts of Windows counts as new.
 const FONTS_STAY: Duration = Duration::from_secs(2);
 
 struct DirectWriteState {
     system_font_collection: IDWriteFontCollection1,
-    /// Added by Foldlark.
+    /// Added by Undofold.
     system_fonts_read: Instant,
     custom_font_collection: IDWriteFontCollection1,
     fonts: Vec<FontInfo>,
@@ -284,7 +284,7 @@ impl DirectWriteState {
         };
 
         let mut font_id = select_font(self, font);
-        // Changed by Foldlark: not when they were read a moment ago. A theme asks for several fonts that do
+        // Changed by Undofold: not when they were read a moment ago. A theme asks for several fonts that do
         // not exist while the app starts, and each of them cost 8 to 48 ms.
         if font_id.is_none() && self.system_fonts_read.elapsed() > FONTS_STAY {
             self.system_fonts_read = Instant::now();

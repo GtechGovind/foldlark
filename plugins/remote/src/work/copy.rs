@@ -313,5 +313,5 @@ fn part_name<'a>(from: &Place, item: &Entry, to: &Place<'a>) -> Result<Place<'a>
     };
     let text = format!("{source}\n{target}\n{}\n{:?}", item.size, item.modified);
     let sum = hash(Kind::Sha256, text.as_bytes()).map_err(|_| FAILED)?;
-    Ok(to.beside(&format!(".foldlark-{}.part", hex(&sum[..8]))))
+    Ok(to.beside(&format!(".undofold-{}.part", hex(&sum[..8]))))
 }

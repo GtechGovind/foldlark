@@ -21,7 +21,7 @@ use backend_system::folders::Notice;
 /// How long to wait before looking for a folder that is away.
 const AWAY: Duration = Duration::from_secs(30);
 
-const SHARED_NAME: &str = "foldlark-settings.json";
+const SHARED_NAME: &str = "undofold-settings.json";
 /// Beside `settings.json`: which PC this is, and the version it last saw.
 const SEEN_NAME: &str = "settings-shared.json";
 
@@ -214,7 +214,7 @@ impl SettingsStore {
 fn keep_copy(folder: &Path, text: &[u8]) -> Result<(), SettingsError> {
     let mut number = 1;
     loop {
-        let copy = folder.join(format!("foldlark-settings-copy-{number}.json"));
+        let copy = folder.join(format!("undofold-settings-copy-{number}.json"));
         match fs::File::create_new(copy) {
             Ok(mut file) => return Ok(io::Write::write_all(&mut file, text)?),
             Err(error) if error.kind() == io::ErrorKind::AlreadyExists => number += 1,

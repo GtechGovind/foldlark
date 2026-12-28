@@ -38,7 +38,7 @@ Put `target\release\examples\line-count.exe` and `addon.json` in a zip file, and
 ## The user's own scripts
 
 They are something else: PowerShell files in `<data>\scripts`, started by a click in the menu, with all rights of the
-user. See `backend/system/src/shell/script.rs`. `foldlark --run <action>` and `foldlark --select` control the app from
+user. See `backend/system/src/shell/script.rs`. `undofold --run <action>` and `undofold --select` control the app from
 outside.
 
 May use: nothing of the app. Its tests may use the engine.

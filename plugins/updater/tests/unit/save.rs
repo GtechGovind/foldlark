@@ -5,7 +5,7 @@ struct Temp(std::path::PathBuf);
 
 impl Temp {
     fn new(name: &str) -> Self {
-        let folder = std::env::temp_dir().join(format!("foldlark-save-{name}-{}", std::process::id()));
+        let folder = std::env::temp_dir().join(format!("undofold-save-{name}-{}", std::process::id()));
         fs::create_dir(&folder).unwrap();
         Self(folder)
     }

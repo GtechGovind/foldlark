@@ -4,7 +4,7 @@ use super::*;
 fn a_list_is_made_but_not_put_on_the_taskbar() {
     let folders = vec![r"C:\".into(), r"C:\Users\a b".into(), r"\\server\share\ü".into()];
     let groups = [JumpGroup { title: "Pinned".into(), folders }, JumpGroup { title: "Empty".into(), folders: vec![] }];
-    let (list, removed) = begin("Foldlark.Test", &groups).unwrap();
+    let (list, removed) = begin("Undofold.Test", &groups).unwrap();
     assert!(removed.is_empty());
     // SAFETY: the list was begun above. Leaving out the last step changes nothing on this PC.
     unsafe { list.AbortList() }.unwrap();

@@ -40,7 +40,7 @@ impl SmallServer {
         };
         // Programs lie in a folder around that of the tests.
         let own = std::env::current_exe().unwrap();
-        let program = own.ancestors().map(|above| above.join("foldlark-remote.exe")).find(|program| program.exists());
+        let program = own.ancestors().map(|above| above.join("undofold-remote.exe")).find(|program| program.exists());
         let program = program.expect("build it first: cargo build -p plugin-remote");
         let shared = Shared::new(&here.0.join("data"));
         let settings = SettingsStore::new(&shared);

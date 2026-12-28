@@ -23,7 +23,7 @@ use server::{Page, Server};
 use signer::Signer;
 
 const NEW: &str = "9.0.0";
-const SETUP: &str = "Foldlark-9.0.0-x64-setup.exe";
+const SETUP: &str = "Undofold-9.0.0-x64-setup.exe";
 const SIGNED: &str = "/r/latest/download/update-x64.txt";
 
 type Test = fn(&Place);
@@ -69,7 +69,7 @@ struct Place {
 
 impl Place {
     fn new(name: &str) -> Self {
-        let data = env::temp_dir().join(format!("foldlark-updates-{}-{name}", std::process::id()));
+        let data = env::temp_dir().join(format!("undofold-updates-{}-{name}", std::process::id()));
         fs::create_dir(&data).unwrap();
         Self { data, server: Server::start(), owner: Signer::new() }
     }
@@ -151,7 +151,7 @@ fn found_fetched_and_started(place: &Place) {
     assert_eq!(known(&app), None);
     let found = look(&app).unwrap().unwrap();
     assert_eq!((found.version.as_str(), found.bytes, found.state), (NEW, setup.len() as u64, UpdateState::Found));
-    assert!(found.page.ends_with("/foldlark/releases/tag/v9.0.0"));
+    assert!(found.page.ends_with("/undofold/releases/tag/v9.0.0"));
 
     let operations = Engine::new(&place.data).operations;
     assert_eq!(all(app.install(&operations)), [UpdateNews::Failed("not_fetched")]);
@@ -174,7 +174,7 @@ fn found_fetched_and_started(place: &Place) {
     for asked in place.server.asked() {
         let lines: Vec<_> = asked.lines().skip(1).map(|line| line.split(':').next().unwrap()).collect();
         assert!(lines.iter().all(|name| ["User-Agent", "Host", "Connection"].contains(name)), "{asked}");
-        assert!(asked.contains("User-Agent: Foldlark\n") && !asked.contains("0.1.0"), "{asked}");
+        assert!(asked.contains("User-Agent: Undofold\n") && !asked.contains("0.1.0"), "{asked}");
     }
     let log = fs::read_to_string(place.data.join(r"logs\updater.log")).unwrap_or_default();
     assert!(!log.contains(SETUP));

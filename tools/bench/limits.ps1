@@ -36,7 +36,7 @@ function Add-OwnTimes($program) {
 # it breaks nothing either, because -Parts and -Keyboard choose what is measured.
 function Get-Verdicts {
     foreach ($limit in $limits) {
-        $ours = $numbers | Where-Object { $_.Test -eq $limit.Test -and $_.Program -like 'Foldlark*' }
+        $ours = $numbers | Where-Object { $_.Test -eq $limit.Test -and $_.Program -like 'Undofold*' }
         if (-not $ours) { [pscustomobject]@{ Name = $limit.Test; Limit = $limit; Value = $null; Broken = $false }; continue }
         foreach ($group in $ours | Group-Object Program) {
             $good = [double[]]@($group.Group | Where-Object { $null -ne $_.Value } | ForEach-Object Value | Sort-Object)

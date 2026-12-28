@@ -4,7 +4,7 @@ struct Root(crate::free_folder::FreeFolder);
 
 impl Root {
     fn new(name: &str) -> Self {
-        let root = crate::free_folder::free_folder(&format!("foldlark-staging-{name}"));
+        let root = crate::free_folder::free_folder(&format!("undofold-staging-{name}"));
         Self(root)
     }
 }
@@ -39,7 +39,7 @@ fn a_changed_note_removes_nothing_else() {
     fs::create_dir(&mine).unwrap();
     fs::create_dir_all(archives.notes()).unwrap();
     let bytes: Vec<u8> = mine.as_os_str().encode_wide().flat_map(u16::to_le_bytes).collect();
-    fs::write(archives.notes().join("~foldlark-1-1"), &bytes).unwrap();
+    fs::write(archives.notes().join("~undofold-1-1"), &bytes).unwrap();
     fs::write(archives.notes().join("mine"), &bytes).unwrap();
     archives.remove_unfinished();
     assert!(mine.exists());

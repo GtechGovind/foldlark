@@ -1,7 +1,7 @@
 # plugins/sharing
 
 Sends files to phones and PCs nearby, and receives them. Nothing has to be installed on the other device. The program
-is `foldlark-sharing.exe`.
+is `undofold-sharing.exe`.
 
 It starts when the user opens the Share panel, or with the first window when "Always receive" is on. It ends by itself
 after a minute without work. The app asks it through `backend/engine`; the questions and answers are in

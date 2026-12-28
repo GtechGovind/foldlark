@@ -1,4 +1,4 @@
-//! `foldlark-updater`: looks for a newer version and fetches it, only when the app asks.
+//! `undofold-updater`: looks for a newer version and fetches it, only when the app asks.
 #![windows_subsystem = "windows"]
 
 fn main() -> std::io::Result<()> {

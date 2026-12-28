@@ -20,7 +20,7 @@ use crate::{
     window,
 };
 
-const FILE_NAME: &str = "foldlark-report.txt";
+const FILE_NAME: &str = "undofold-report.txt";
 const HEIGHT: f32 = 280.;
 const LINE: f32 = 20.;
 /// Lines that one press of Page Down goes.

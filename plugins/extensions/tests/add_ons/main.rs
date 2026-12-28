@@ -13,7 +13,7 @@ use std::{fs, process::Command};
 fn main() {
     let program = std::env::current_exe().unwrap();
     match program.file_name().unwrap().to_str().unwrap() {
-        "foldlark-archives.exe" => {
+        "undofold-archives.exe" => {
             return plugin_api::serve("archives", |question, reply| {
                 plugin_archives::answer(question, &|part| reply.part(&part))
             })
@@ -25,9 +25,9 @@ fn main() {
     // Cargo builds them beside the tests, but does not say where.
     let mut above = program.ancestors().map(|folder| folder.join("examples"));
     let examples = above.find(|folder| folder.join("hostile.exe").exists()).expect("run the whole package's tests");
-    let folder = std::env::temp_dir().join(format!("foldlark-add-ons-{}", std::process::id()));
+    let folder = std::env::temp_dir().join(format!("undofold-add-ons-{}", std::process::id()));
     fs::create_dir(&folder).unwrap();
-    for name in ["app.exe", "foldlark-archives.exe"] {
+    for name in ["app.exe", "undofold-archives.exe"] {
         fs::copy(&program, folder.join(name)).unwrap();
     }
     let result = Command::new(folder.join("app.exe")).arg(examples).status().unwrap();

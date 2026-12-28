@@ -25,7 +25,7 @@ fn change_of(from: u8) -> Vec<u8> {
 /// A few bytes on the disk once took all memory of the PC.
 #[test]
 fn objects_that_need_each_other_are_damaged() {
-    let project = std::env::temp_dir().join(format!("foldlark-git-circle-{}", std::process::id()));
+    let project = std::env::temp_dir().join(format!("undofold-git-circle-{}", std::process::id()));
     let packs = project.join(r"objects\pack");
     fs::create_dir_all(&packs).unwrap();
     let (one, two) = (change_of(2), change_of(1));

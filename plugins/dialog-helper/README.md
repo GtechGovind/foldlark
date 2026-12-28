@@ -1,6 +1,6 @@
 # plugins/dialog-helper
 
-Recent folders for the Open and Save windows of other programs. The program is `foldlark-dialog-helper`.
+Recent folders for the Open and Save windows of other programs. The program is `undofold-dialog-helper`.
 
 **When it starts:** when "Recent folders in Open and Save windows" is on in Settings, page "Windows". It is off at
 first. It runs as long as the app does, also when no window of the app is open, and ends with it.

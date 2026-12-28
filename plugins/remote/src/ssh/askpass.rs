@@ -9,9 +9,9 @@ use std::{
 use backend_system::security::secrets;
 
 /// The name of the entry in the store.
-pub const SECRET: &str = "FOLDLARK_SECRET";
+pub const SECRET: &str = "UNDOFOLD_SECRET";
 /// The key that the server must have.
-pub const IDENTITY: &str = "FOLDLARK_IDENTITY";
+pub const IDENTITY: &str = "UNDOFOLD_IDENTITY";
 
 /// Answers when we were started for this. `None` when we were not.
 pub fn run() -> Option<io::Result<()>> {

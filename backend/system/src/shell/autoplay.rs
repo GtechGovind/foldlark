@@ -10,7 +10,7 @@ use super::registry::{Key, Value};
 
 const PLACE: &str = r"Software\Microsoft\Windows\CurrentVersion\Explorer\AutoplayHandlers";
 /// Our choice has one name at every place.
-const NAME: &str = "FoldlarkImport";
+const NAME: &str = "UndofoldImport";
 /// A drive with pictures, a memory card of a camera, and a phone or camera without a letter.
 const EVENTS: [&str; 3] =
     ["ShowPicturesOnArrival", "CameraMemoryOnArrival", r"WPD\Source\{EF2107D5-A52A-4243-A26B-62D4176D7603}"];
@@ -59,7 +59,7 @@ fn values(program: &Path, words: &str) -> [(&'static str, Value); 5] {
         ("InitCmdLine", Value::text(&format!("\"{program}\" --import"))),
         ("ProgID", Value::text("Shell.HWEventHandlerShellExecute")),
         ("Action", Value::text(words)),
-        ("Provider", Value::text("Foldlark")),
+        ("Provider", Value::text("Undofold")),
         ("DefaultIcon", Value::text(&format!("{program},0"))),
     ]
 }

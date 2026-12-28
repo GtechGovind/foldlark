@@ -58,7 +58,7 @@ impl Mark {
     fn set(place: &OsStr) -> Result<Self, ShellError> {
         let mut hash = DefaultHasher::new();
         place.to_string_lossy().to_lowercase().hash(&mut hash);
-        let name = HSTRING::from(format!(r"Local\Foldlark-passed-on-{:x}", hash.finish()));
+        let name = HSTRING::from(format!(r"Local\Undofold-passed-on-{:x}", hash.finish()));
         // SAFETY: the name outlives the call. The error is read before anything else can change it.
         let (mark, exists) = unsafe { (CreateMutexW(None, false, &name)?, GetLastError() == ERROR_ALREADY_EXISTS) };
         let mark = Self(mark);

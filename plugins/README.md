@@ -16,7 +16,7 @@ tests, and `airdrop` and `index-service` hold no program.
 | [updater](updater/README.md) | Fetches the signed note about the newest release, and its setup |
 | [dialog-helper](dialog-helper/README.md) | Recent folders in the Open and Save windows of other programs |
 | [admin-helper](admin-helper/README.md) | Does one job as administrator, then ends |
-| [command-line](command-line/README.md) | The command `foldlark`, which opens and controls the app from a terminal |
+| [command-line](command-line/README.md) | The command `undofold`, which opens and controls the app from a terminal |
 | [extensions](extensions/README.md) | The example add-on, and the tests for add-ons |
 | [airdrop](airdrop/README.md) | No program yet: the place for sharing with Apple devices |
 | [index-service](index-service/README.md) | No program, on purpose, and the reasons why |

@@ -117,7 +117,7 @@
   "search.cut": "There is more. Add a word to see fewer results.",
   "search.passed_over.one": "1 file was passed over: it is too large, has no text, or cannot be read here.",
   "search.passed_over.many": "{} files were passed over: they are too large, have no text, or cannot be read here.",
-  "search.windows_silent": "Windows Search does not answer. Foldlark looked itself.",
+  "search.windows_silent": "Windows Search does not answer. Undofold looked itself.",
   "search.mistake.size": "Type a size like size:>10mb or size:<1gb",
   "search.mistake.date": "Type a date like date:2024, date:2024-05-31 or date:>2024-05",
   "search.mistake.pattern": "This pattern is not complete, or too large",

@@ -69,7 +69,7 @@ impl Server {
             ServerKind::S3 => "s3",
         };
         let window = self.only_in.as_ref().map(|window| format!("{window}:")).unwrap_or_default();
-        format!("{window}Foldlark:{kind}://{}@{}:{}", self.user, self.host.to_lowercase(), self.port())
+        format!("{window}Undofold:{kind}://{}@{}:{}", self.user, self.host.to_lowercase(), self.port())
     }
 
     /// Whether this can be asked at all. What comes from here ends up in requests, so nothing may hide in it.

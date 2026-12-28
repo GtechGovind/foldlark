@@ -12,7 +12,7 @@ function New-Program([string] $name, [string] $start, [hashtable] $more = @{}) {
 # A copy of our app with a name, a folder for its data and settings of its own. It stays without a window.
 function New-Own([string] $file, [string] $name, [string] $settings) {
     $path = "$temp\program\$file.exe"
-    Copy-Item "$temp\program\Foldlark.exe" $path
+    Copy-Item "$temp\program\Undofold.exe" $path
     $data = "$temp\data $file"
     $null = New-Item -ItemType Directory $data
     [IO.File]::WriteAllText("$data\settings.json", $settings)
@@ -23,22 +23,22 @@ function New-Own([string] $file, [string] $name, [string] $settings) {
 
 function Get-Programs {
     # A copy with an old date. A newer one would replace the program that this user has installed.
-    $copy = "$temp\program\Foldlark.exe"
+    $copy = "$temp\program\Undofold.exe"
     $null = New-Item -ItemType Directory (Split-Path $copy)
     Copy-Item $App $copy
     (Get-Item $copy).LastWriteTime = '2000-01-01'
     foreach ($data in 'data from nothing', 'data ready') { $null = New-Item -ItemType Directory "$temp\$data" }
     [IO.File]::WriteAllText("$temp\data from nothing\settings.json", '{"keep_running": false}')
     $ctrlK = 0x11, 0x4B
-    New-Program 'Foldlark, from nothing' $copy @{ Data = "$temp\data from nothing"; Find = $ctrlK }
+    New-Program 'Undofold, from nothing' $copy @{ Data = "$temp\data from nothing"; Find = $ctrlK }
     # The same file under another name, so that the two can be told apart.
-    $ready = "$temp\program\FoldlarkReady.exe"
+    $ready = "$temp\program\UndofoldReady.exe"
     Copy-Item $copy $ready
-    New-Program 'Foldlark, already running' $ready @{ Data = "$temp\data ready"; Stays = $true; Find = $ctrlK }
+    New-Program 'Undofold, already running' $ready @{ Data = "$temp\data ready"; Stays = $true; Find = $ctrlK }
 
     $opens = (Get-Item 'HKCU:\Software\Classes\Directory\shell\open\command' -ErrorAction Ignore)
-    if ($opens -and $opens.GetValue('') -match 'Foldlark') {
-        Write-Warning 'File Explorer is left out, because Foldlark opens folders now. Switch that off in its settings.'
+    if ($opens -and $opens.GetValue('') -match 'Undofold') {
+        Write-Warning 'File Explorer is left out, because Undofold opens folders now. Switch that off in its settings.'
     }
     else {
         $ctrlE = 0x11, 0x45

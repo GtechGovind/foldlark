@@ -40,7 +40,7 @@ fn a_pipe_of_another_program_is_not_trusted() {
     let door = Door::new(Guest::SameUser).unwrap();
     let error = enter(door.name(), Path::new(r"C:\Windows\System32\cmd.exe")).unwrap_err();
     assert_eq!(error.kind(), io::ErrorKind::PermissionDenied);
-    for name in ["", "foldlark-admin-", r"foldlark-admin-..\..\x", &"a".repeat(47), r"\\server\pipe\x"] {
+    for name in ["", "undofold-admin-", r"undofold-admin-..\..\x", &"a".repeat(47), r"\\server\pipe\x"] {
         assert_eq!(enter(name, Path::new("x")).unwrap_err().kind(), io::ErrorKind::InvalidInput, "{name}");
     }
 }

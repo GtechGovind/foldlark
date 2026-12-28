@@ -1,6 +1,6 @@
 <#
 .SYNOPSIS
-Compares Foldlark with File Explorer and other file managers on this PC.
+Compares Undofold with File Explorer and other file managers on this PC.
 
 .DESCRIPTION
 How it measures, and what it cannot compare fairly, is in README.md beside this file. Read it before you share a
@@ -34,7 +34,7 @@ param(
     [string[]] $Also = @()
 )
 $ErrorActionPreference = 'Stop'
-if (-not $App) { $App = "$PSScriptRoot\..\..\target\release\foldlark.exe" }
+if (-not $App) { $App = "$PSScriptRoot\..\..\target\release\undofold.exe" }
 Add-Type -Path "$PSScriptRoot\watch.cs" -ReferencedAssemblies System.Drawing
 Add-Type -AssemblyName System.Windows.Forms
 . "$PSScriptRoot\programs.ps1"
@@ -45,7 +45,7 @@ $quiet = 1000
 $limit = 120000
 $id = Get-Random -Minimum 100000 -Maximum 999999
 # Not from TEMP, which can hold a short form of the name that Windows does not give back.
-$temp = Join-Path "$([Environment]::GetFolderPath('LocalApplicationData'))\Temp" "foldlark-bench-$id"
+$temp = Join-Path "$([Environment]::GetFolderPath('LocalApplicationData'))\Temp" "undofold-bench-$id"
 $results = Join-Path $temp 'results'
 $null = New-Item -ItemType Directory $results
 $numbers = [Collections.Generic.List[object]]::new()
@@ -64,7 +64,7 @@ function New-Files([string] $folder, [int] $count, [int] $bytes) {
 function Open-Folder($program, [string] $folder, [string] $picture) {
     $start = [Diagnostics.ProcessStartInfo]::new($program.Start, ($program.Arguments -f $folder))
     $start.UseShellExecute = $false
-    if ($program.Data) { $start.EnvironmentVariables['FOLDLARK_DATA'] = $program.Data }
+    if ($program.Data) { $start.EnvironmentVariables['UNDOFOLD_DATA'] = $program.Data }
     $title = if ($program.Class) { Split-Path -Leaf $folder }
     $file = if ($picture) { "$results\$picture.png" }
     $seen = [Watch]::Start($start, $program.Path, $program.Class, $title, $quiet, $limit, $file)
@@ -153,7 +153,7 @@ function Test-Idle([string] $folder) {
             Add-Idle $program $seen.Process 'without a window'
         }
     }
-    $program = New-Own 'FoldlarkNoIndex' 'Foldlark, without its index' '{"welcomed": true, "index": false}'
+    $program = New-Own 'UndofoldNoIndex' 'Undofold, without its index' '{"welcomed": true, "index": false}'
     $seen = Open-Folder $program $folder
     if ($seen.Problem) { Add-Number 'Idle without a window and without the index, memory' $program 'MB' $null $seen.Problem }
     Close-Window $program $seen
@@ -176,7 +176,7 @@ function Test-Scroll {
     $folder = "$temp\pictures $id"
     $null = New-Item -ItemType Directory $folder
     [Watch]::MakePictures($folder, $Pictures)
-    $program = New-Own 'FoldlarkPictures' 'Foldlark, with pictures' '{"welcomed": true, "open_as": "icons", "keep_running": false}'
+    $program = New-Own 'UndofoldPictures' 'Undofold, with pictures' '{"welcomed": true, "open_as": "icons", "keep_running": false}'
     $name = 'Scroll through pictures, longest frame'
     # The first time the small pictures are made, and later they are read again.
     foreach ($round in 1..[Math]::Min(3, $Runs)) {

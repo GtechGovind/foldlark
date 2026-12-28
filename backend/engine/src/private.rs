@@ -21,7 +21,7 @@ use crate::{Engine, Running, Shared, last_session::LastSession};
 /// The argument that starts such a copy.
 pub const ARGUMENT: &str = "--private";
 /// Our folders have names that start with this.
-const START: &str = "foldlark-private-";
+const START: &str = "undofold-private-";
 
 /// `FILE_FLAG_DELETE_ON_CLOSE`: Windows deletes the file with the process, also after a crash.
 const DELETE_ON_CLOSE: u32 = 0x0400_0000;

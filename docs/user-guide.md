@@ -1,7 +1,7 @@
 # User guide
 
-Foldlark is a file manager for Windows 10 and 11. This guide describes every screen, shortcut and setting of
-version 0.1.0.
+Undofold is a file manager for Windows 10 and 11. This guide describes every screen, shortcut and setting of
+version 0.1.1.
 
 > [!TIP]
 > In a hurry? Press Ctrl+K in the app and type what you want to do. Every action is there, with its shortcut, and
@@ -18,30 +18,34 @@ version 0.1.0.
 | **Find and organise** | [Search and commands](#search-and-commands) · [Filters](#filters) · [Text inside files](#text-inside-files) · [Saved searches](#saved-searches-and-results-as-a-folder) · [Windows Search](#windows-search) · [What changed](#what-changed) · [Where the space went](#where-the-space-went) · [The list of file names](#the-list-of-file-names) · [Tags and collections](#tags-and-collections) · [Home](#home) · [Photos](#photos) |
 | **Look inside** | [Preview](#preview) · [Archives](#archives) · [Find duplicates](#find-duplicates) · [Compare](#compare) · [Sync folders](#sync-folders) |
 | **Other places** | [Sharing with devices nearby](#sharing-with-devices-nearby) · [Servers and Linux](#servers-and-linux) · [Importing from a camera or phone](#importing-from-a-camera-or-phone) · [Ejecting a drive](#ejecting-a-drive) |
-| **Your way of working** | [Tabs and two sides](#tabs-and-two-sides) · [Workspaces](#workspaces) · [Terminal](#terminal) · [The command foldlark](#the-command-foldlark) · [In place of File Explorer](#in-place-of-file-explorer) |
+| **Your way of working** | [Tabs and two sides](#tabs-and-two-sides) · [Workspaces](#workspaces) · [Terminal](#terminal) · [The command undofold](#the-command-undofold) · [In place of File Explorer](#in-place-of-file-explorer) |
 | **Settings** | [Look](#look) · [Files and folders](#files-and-folders) · [Start and Home](#start-and-home) · [Search](#search) · [Keys and mouse](#keys-and-mouse) · [Own themes](#own-themes) · [Shortcuts](#shortcuts) · [Preview](#preview-1) · [Copy and delete](#copy-and-delete) · [Network](#network) · [Add-ons](#add-ons) · [Windows](#windows) · [Updates](#updates) |
 | **Reference** | [Keyboard shortcuts](#keyboard-shortcuts) · [New and little tried](#new-and-little-tried) · [Coming soon](#coming-soon) · [Known limits](#known-limits) |
 
 ## Install
 
-Foldlark is for Windows 10 (version 1809 or newer) and Windows 11, on PCs with an Intel or AMD processor. Download
-it only from the [releases page](https://github.com/GtechGovind/foldlark/releases) of the project on GitHub.
+Undofold is for Windows 10 (version 1809 or newer) and Windows 11, on PCs with an Intel or AMD processor. Download
+it only from the [releases page](https://github.com/GtechGovind/undofold/releases) of the project on GitHub.
 
 > [!WARNING]
-> Version 0.1.0 is a beta for trying it out. Everything in the [changelog](../CHANGELOG.md) is in it, but expect
+> Version 0.1.1 is a beta for trying it out. Everything in the [changelog](../CHANGELOG.md) is in it, but expect
 > mistakes, and keep a backup of important files.
 >
 > The files have no Windows certificate yet, so Windows may warn before the first start.
 > [SECURITY.md](../SECURITY.md#check-what-you-downloaded) shows how to check a download.
 
+Version 0.1.0 was called Foldlark. Windows sees Undofold as a new app with a new folder for its settings. If you have
+Foldlark: turn off "Open folders with this app" there, press **Export** in its Settings, page "Windows", if you want
+to keep your settings, and uninstall it. Then install Undofold and press **Import** on the same page.
+
 Each release has two files to choose from, and `SHA256SUMS.txt`:
 
 | File | What it is |
 |---|---|
-| `Foldlark-<version>-x64-setup.exe` | Installs the app for the signed-in user. It needs no administrator rights and installs to `%LOCALAPPDATA%\Programs\Foldlark`. It asks whether to open folders from a terminal with the command `foldlark`. |
-| `Foldlark-<version>-x64.zip` | Needs no installation. Unpack it and start `Foldlark.exe`. Keep all files together. For the command, type `.\foldlark --add-to-path` once in that folder, and `foldlark --remove-from-path` before you delete it. |
+| `Undofold-<version>-x64-setup.exe` | Installs the app for the signed-in user. It needs no administrator rights and installs to `%LOCALAPPDATA%\Programs\Undofold`. It asks whether to open folders from a terminal with the command `undofold`. |
+| `Undofold-<version>-x64.zip` | Needs no installation. Unpack it and start `Undofold.exe`. Keep all files together. For the command, type `.\undofold --add-to-path` once in that folder, and `undofold --remove-from-path` before you delete it. |
 
-Both normally keep their data in `%LOCALAPPDATA%\Foldlark`. [privacy.md](privacy.md) lists what is stored there.
+Both normally keep their data in `%LOCALAPPDATA%\Undofold`. [privacy.md](privacy.md) lists what is stored there.
 
 **To remove the zip version,** follow the steps by hand in [privacy.md](privacy.md#remove-everything). It has no
 uninstaller.
@@ -52,18 +56,18 @@ names, your tags, notes, collections, workspaces, scripts and add-ons go too. Yo
 
 ### Run it from a folder
 
-Foldlark can run from a USB stick, or from any folder, without leaving anything on the PC. Unpack the zip version and
-make a folder named `Foldlark data` beside `Foldlark.exe`. From the next start everything is kept in there: settings,
+Undofold can run from a USB stick, or from any folder, without leaving anything on the PC. Unpack the zip version and
+make a folder named `Undofold data` beside `Undofold.exe`. From the next start everything is kept in there: settings,
 workspaces, tabs, pins, the undo history, the list of file names and the logs.
 
 Such a copy writes nothing to Windows' registry. It cannot open folders in place of File Explorer or start with
-Windows, so Settings does not offer that, and it always ends with its last window. `foldlark --add-to-path` changes
+Windows, so Settings does not offer that, and it always ends with its last window. `undofold --add-to-path` changes
 nothing for it either: start the command by its full path. When its folder is read-only, it says so and runs without
 saving anything.
 
 ### The first start
 
-At the first start, one screen asks for the theme, whether folders open in Foldlark, whether your pins and options of
+At the first start, one screen asks for the theme, whether folders open in Undofold, whether your pins and options of
 File Explorer come over, whether it starts with Windows, and whether it looks for a newer version once a day. **Skip**
 changes nothing. All of it is in Settings, too. A copy that runs from a folder does not ask about Windows.
 
@@ -180,7 +184,7 @@ The menu of a drive, and "More" on This PC, open the tools of Windows: clean up,
 Each asks in its own window before it changes anything. For the check, choose the page "Tools" in the window that opens.
 
 A drive that BitLocker has locked says "Locked". "Unlock" in its menu, or on the page that opens, brings up the
-window of Windows that asks for the password. Foldlark never sees it. "Lock" closes the drive again, for which
+window of Windows that asks for the password. Undofold never sees it. "Lock" closes the drive again, for which
 Windows wants an administrator. "Manage BitLocker" opens the page of Windows with everything else.
 
 Drives that open as a folder on another drive are in their own list on This PC, with their space.
@@ -200,7 +204,7 @@ service does the work, so space gets free once everything is online. "From the c
 service itself adds, such as its share link and older versions, in its own words. Listing, sorting, searching,
 thumbnails and the preview never download a file.
 
-Before a copy, a move, opening a file or "Keep on this PC" downloads 100 MB or more, Foldlark says how much and
+Before a copy, a move, opening a file or "Keep on this PC" downloads 100 MB or more, Undofold says how much and
 asks. When a service does not tell the size, it says that too.
 
 ### Share a folder in the network
@@ -268,7 +272,7 @@ mark:
 | Pale name | Ignored by Git |
 
 A folder has the mark of what is inside it. The head also says how many files of the last commit are missing here. The
-marks follow every change by themselves. Foldlark only reads the repository, never changes it, and does not need Git.
+marks follow every change by themselves. Undofold only reads the repository, never changes it, and does not need Git.
 A switch in Settings, page "Files and folders", turns this off.
 
 ### Filter
@@ -412,7 +416,7 @@ freely. Nothing starts until there is one line for each item. One undo brings al
 **The shelf** keeps files from many folders for a while. Put the selected files on it with `Ctrl+Shift+B`, or drop files
 on its row, which appears below the Recycle Bin while you drag. `Ctrl+B` opens it. **Copy here** and **Move here** put
 everything into the open folder, and you can also drag files out of it. A file that was moved or deleted meanwhile is
-marked and skipped. The shelf is empty again after Foldlark has ended.
+marked and skipped. The shelf is empty again after Undofold has ended.
 
 ### Tools for files
 
@@ -440,7 +444,7 @@ as before is not kept.
 **Rules for a folder.** "Rules for this folder" in the right-click menu of the empty space moves files to other folders.
 Say which files a rule is for, such as `*.pdf`, and where they go. The folder can have the year, the month or the
 ending of the file in its name. The first rule that fits decides. The list shows what would happen before anything
-moves. "Sort new files as they arrive" works while Foldlark runs, waits until a file is complete, and leaves the files
+moves. "Sort new files as they arrive" works while Undofold runs, waits until a file is complete, and leaves the files
 that are there already. Undo brings sorted files back.
 
 **List of files.** The right-click menu saves the names, sizes and dates of the selected files, or of all that are
@@ -460,7 +464,7 @@ and for a program Run as administrator and Run as another user.
 
 **Terminal here.** Opens Windows Terminal in the folder, or Windows PowerShell when Windows Terminal is not installed.
 Settings, page "Files and folders", can choose PowerShell, the command prompt or Linux instead.
-"Terminal as administrator" in the menu asks Windows for administrator rights for the terminal only. Foldlark itself
+"Terminal as administrator" in the menu asks Windows for administrator rights for the terminal only. Undofold itself
 never runs as administrator.
 
 **Open in File Explorer** in the right-click menu shows the folder or item there.
@@ -508,16 +512,16 @@ values" for the rest.
 - **Windows properties** opens the window of Windows, with the pages that other programs add to it.
 
 For a drive (right-click it in the sidebar), the window shows its space, how much of its expected life is used, its
-temperature and its **Health** in plain words. Foldlark only repeats what the drive and Windows report. Many USB
+temperature and its **Health** in plain words. Undofold only repeats what the drive and Windows report. Many USB
 drives report nothing, and then it says "Not reported". A drive that sleeps is not woken to ask.
 
 New details are written into a copy of the file, which takes the place of the file only when it is complete.
 
 ### Burning a disc
 
-With a disc in a burner, **Send to** in the right-click menu has **Burn to disc**. Foldlark collects a copy of the
+With a disc in a burner, **Send to** in the right-click menu has **Burn to disc**. Undofold collects a copy of the
 items in the folder where Windows keeps files for a disc, and then the window of Windows opens and writes them. When
-files from earlier still wait there, Foldlark asks before they go on the disc too. **Show them** opens that folder.
+files from earlier still wait there, Undofold asks before they go on the disc too. **Show them** opens that folder.
 
 ### Same name
 
@@ -562,13 +566,13 @@ what runs, how far it is, the speed, the time left, and **Cancel**.
   first.
 - If the app was closed in the middle of a copy or a move, the job is in the panel at the next start, with **Go on**.
   A large file goes on where it stopped.
-- The PC does not go to sleep while a job works. When a job of ten seconds or more ends and no window of Foldlark is
+- The PC does not go to sleep while a job works. When a job of ten seconds or more ends and no window of Undofold is
   in front, Windows shows a message. "Tell me when long work is done" in Settings turns that off.
 
 ### Work as administrator
 
-Foldlark never runs as administrator. When Windows refuses a copy, a move, a rename, a delete or a new item, the
-finished job has the button **As administrator**. Foldlark asks first and says what cannot come back. Then Windows
+Undofold never runs as administrator. When Windows refuses a copy, a move, a rename, a delete or a new item, the
+finished job has the button **As administrator**. Undofold asks first and says what cannot come back. Then Windows
 asks for your permission. A small program then does this one job and ends.
 
 - It works only on drives of this PC, not on servers or in archives.
@@ -607,7 +611,7 @@ Ctrl+K opens the search box. Ctrl+E, F3 and the search field in the title bar do
 - **Text inside files**, if you ask for it
 - **Apps** that are installed
 - **Windows settings** pages, such as Display or Bluetooth
-- **Commands**: every action of Foldlark, with its shortcut
+- **Commands**: every action of Undofold, with its shortcut
 - **Workspaces**, **tags**, **collections** and **saved searches**
 
 A name matches when it contains every word you type, in any order. Capital letters do not matter. The best matches
@@ -678,13 +682,13 @@ the files. It shows up to 5,000 items.
 ### Windows Search
 
 "Search box asks" in Settings, page "Search", can be set to **Windows Search first**. Then a plain search by name
-asks the search of Windows. When that finds nothing or does not answer, Foldlark looks itself and says so.
+asks the search of Windows. When that finds nothing or does not answer, Undofold looks itself and says so.
 
 ### What changed
 
 "What changed" in the search box lists the files and folders that were added, renamed or deleted: today, in the last 7
-or 30 days, or as far back as the app has watched. A click shows the item in its folder. What happened while Foldlark
-was closed is found at the next start and marked "While Foldlark was closed", because its time is not known. The list
+or 30 days, or as far back as the app has watched. A click shows the item in its folder. What happened while Undofold
+was closed is found at the next start and marked "While Undofold was closed", because its time is not known. The list
 keeps the newest 10,000 changes of each drive.
 
 ### Where the space went
@@ -704,7 +708,7 @@ emptied.
 
 ### The list of file names
 
-Search is fast on every drive because Foldlark keeps a list of all file names in memory. It reads your drives in the
+Search is fast on every drive because Undofold keeps a list of all file names in memory. It reads your drives in the
 background after the start and then follows every change. While drives are still being read, the box says so, and
 the results grow.
 
@@ -731,7 +735,7 @@ place. A **note** is a text of your own about one item.
   this list" in the menu removes an item from it. The file itself stays where it is.
 - `tag:` in the search box finds tagged items.
 - Tags, collections and notes are kept in the app's own database, not in your files. They follow an item that you
-  move or rename, in Foldlark and, on drives of this PC, also in other programs. A copy has none. A deleted item
+  move or rename, in Undofold and, on drives of this PC, also in other programs. A copy has none. A deleted item
   gets them back when it is restored.
 - Removing a tag or a collection asks first and never touches a file.
 - They are not for items in archives or on servers.
@@ -795,7 +799,7 @@ In the preview, three more ways to look at a file:
 
 A folder shows how many files and folders are inside, their size, and the newest files.
 
-Thumbnails in the folder views come from the same sources: Foldlark makes them for pictures, and for videos and
+Thumbnails in the folder views come from the same sources: Undofold makes them for pictures, and for videos and
 other files it shows what Windows and your installed programs offer.
 
 ## Archives
@@ -826,7 +830,7 @@ small, a password (zip only; the names stay readable), and whether to cut it int
 4 GB.
 
 **Change an archive.** In a zip, 7z or tar file you can paste and drop files in, make a new file or folder, rename
-and delete. Foldlark writes a new archive, moves the old one to the Recycle Bin and gives the new one its name.
+and delete. Undofold writes a new archive, moves the old one to the Recycle Bin and gives the new one its name.
 Archives of other kinds, in parts or inside another archive can only be read.
 
 **Test the archive** reads everything, writes nothing, and names each damaged file.
@@ -882,7 +886,7 @@ Select two folders, or open them on two sides, and choose "Sync folders".
   deleted file from a new one the next time. The first sync in both ways deletes nothing.
 - When a file changed on both sides, or was deleted on one and changed on the other, the row waits for your choice.
 - When a side is suddenly empty, nothing is changed, and the page asks whether the drive is the right one.
-- Replaced and deleted files go to the Recycle Bin. On a drive without one, they go to a folder `Foldlark kept
+- Replaced and deleted files go to the Recycle Bin. On a drive without one, they go to a folder `Undofold kept
   files` inside the synced folder.
 - When something would be deleted, **Sync now** asks first and says how many items. If files change while it asks,
   nothing is synced and the page shows the new list.
@@ -904,12 +908,12 @@ network. The internet is not used.
 - A QR code works once, for one phone, and for ten minutes. The page also has "Save all as one zip file".
 - Up to 1,000 items go at once. A folder goes as one zip file.
 - With Bluetooth on, more phones notice the PC. It works without.
-- If a phone cannot open the page, allow Foldlark in the firewall of Windows. **Firewall** in the panel opens that
-  page. Foldlark never changes the firewall itself.
+- If a phone cannot open the page, allow Undofold in the firewall of Windows. **Firewall** in the panel opens that
+  page. Undofold never changes the firewall itself.
 
 **Receiving.** Open the panel without files and use a QR code, and the phone's browser can send files to the PC.
 An Android phone can send with Quick Share while the panel is open. With **Always receive** on, nearby devices see
-the PC whenever a window of Foldlark is open. It is off at first. Before anything is saved, the panel shows who
+the PC whenever a window of Undofold is open. It is off at first. Before anything is saved, the panel shows who
 sends, what and how much, with **Accept** and **Decline**. Files are saved in Downloads, never over a file that is
 there, and with the mark of a download. A file from a Windows PC is received by Windows itself.
 
@@ -938,7 +942,7 @@ its parent folder, all files of this type, or this app. A message with **Undo** 
 Settings, page "Start and Home", under "Never on Home", where each can be removed.
 
 Home is built on your PC from two sources: what Windows remembers about recently used files and apps, and what you
-open in Foldlark. [privacy.md](privacy.md) has the details.
+open in Undofold. [privacy.md](privacy.md) has the details.
 
 ## Tabs and two sides
 
@@ -1008,22 +1012,22 @@ that run in it.
 Shift+F4 still opens a terminal in a window of its own. In an archive and on a server, where no other program can work,
 the terminal stays in the folder where it was.
 
-## The command foldlark
+## The command undofold
 
-`foldlark` opens and controls Foldlark from a terminal. The installer asks whether terminals should find it from every
-folder. With the zip version, see [Install](#install). In Git Bash, type `foldlark.com`.
+`undofold` opens and controls Undofold from a terminal. The installer asks whether terminals should find it from every
+folder. With the zip version, see [Install](#install). In Git Bash, type `undofold.com`.
 
 ```text
-foldlark .                                     opens this folder
-foldlark --tab D:\Photos                       in a new tab (--window, --pane: a new window, beside what is shown)
-foldlark --select notes.txt                    shows the file selected in its folder
-foldlark --select notes.txt --run copy_path    runs an action on that item
-foldlark --actions                             lists all actions
-foldlark --help                                everything else
+undofold .                                     opens this folder
+undofold --tab D:\Photos                       in a new tab (--window, --pane: a new window, beside what is shown)
+undofold --select notes.txt                    shows the file selected in its folder
+undofold --select notes.txt --run copy_path    runs an action on that item
+undofold --actions                             lists all actions
+undofold --help                                everything else
 ```
 
 The words of File Explorer work too, such as `/select,C:\a.txt`. An action runs in the window used last and asks
-the same questions as a click. `foldlark` ends with 0 when it worked, 1 when Foldlark did not start or answer, 2 for a
+the same questions as a click. `undofold` ends with 0 when it worked, 1 when Undofold did not start or answer, 2 for a
 wrong option or action, 3 when nothing is at the path, and 4 when the action is not possible now.
 
 ## Servers and Linux
@@ -1101,23 +1105,23 @@ the phone. The page says how many photos are new.
   press **Copy to a folder**.
 - Undo takes the imported photos away again. The folders made for the days stay.
 
-"Offer import when a camera is plugged in" in Settings, page "Windows", adds Foldlark to the choices of Windows'
+"Offer import when a camera is plugged in" in Settings, page "Windows", adds Undofold to the choices of Windows'
 AutoPlay. Windows still decides, or asks, what happens.
 
 ## Ejecting a drive
 
-**Eject** is on Home and in the right-click menu of a drive in the sidebar. Foldlark closes what it has open there
+**Eject** is on Home and in the right-click menu of a drive in the sidebar. Undofold closes what it has open there
 itself. When a copy to or from the drive is running, it waits and says so. When another program has a file open on the
 drive, the message names that program.
 
 ## In place of File Explorer
 
-Foldlark can open folders in place of File Explorer. This is off until you turn it on in Settings, page "Windows",
+Undofold can open folders in place of File Explorer. This is off until you turn it on in Settings, page "Windows",
 with "Open folders with this app".
 
 When it is on:
 
-- Folders and drives that other programs open, and Win+E, open in Foldlark. "From other apps" in Settings decides
+- Folders and drives that other programs open, and Win+E, open in Undofold. "From other apps" in Settings decides
   whether they open in a new tab or a new window.
 - When another program opens the Control Panel, a phone, a library, a zip file or a network place, that still opens in
   File Explorer.
@@ -1130,7 +1134,7 @@ before is kept and put back exactly.
 Ways back:
 
 1. The same switch in Settings.
-2. `Foldlark.exe --give-back` in a terminal.
+2. `Undofold.exe --give-back` in a terminal.
 3. `Give folders back to File Explorer.cmd` beside the program. It works when the app does not start.
 4. Removing the app. The uninstaller gives folders back first.
 
@@ -1145,7 +1149,7 @@ Ctrl+, opens Settings in a tab. "Find a setting" searches all pages. Every chang
 
 | Setting | Choices | Default |
 |---|---|---|
-| Language | Automatic (as Windows), English, Deutsch. The command `foldlark` follows it too | Automatic |
+| Language | Automatic (as Windows), English, Deutsch. The command `undofold` follows it too | Automatic |
 | Theme | Automatic (as Windows), Light, Dark | Automatic |
 | Own theme | None, your theme files, New theme | None |
 | Accent | Blue, Teal, Green, Orange, Red, Purple | Blue |
@@ -1167,7 +1171,7 @@ A small sample on the page follows every slider. Blur and See-through need Windo
 transparency effects turned on, and they show only when the theme is the same as the theme of Windows. With
 Animations on, the app follows the animation setting of Windows.
 
-What you set in Windows under "Accessibility" is followed at once, also while Foldlark runs: a contrast theme with its
+What you set in Windows under "Accessibility" is followed at once, also while Undofold runs: a contrast theme with its
 colours, the text size, and "Animation effects" turned off. A contrast theme comes before your own colours, makes
 everything solid and draws lines in place of shadows.
 
@@ -1251,7 +1255,7 @@ each file holds, and the whole text of documents. **Turn off and delete** remove
 | Typing letters | Jumps to a file, Filters | Jumps to a file |
 | Show or hide this app, from every app | Off, Ctrl+Shift+Space, Alt+Shift+Space, Windows+Shift+E, Ctrl+Shift+F12 | Off |
 
-With such keys, Foldlark comes to the front from any app, and goes away again when it is in front. When another app
+With such keys, Undofold comes to the front from any app, and goes away again when it is in front. When another app
 has the keys already, the page says so.
 
 The page also lists the most important shortcuts.
@@ -1259,9 +1263,9 @@ The page also lists the most important shortcuts.
 ### Own themes
 
 **New theme** makes a file with all the colours you see now, each with its name, and opens it in a text editor. Every
-time you save it, the colours change in Foldlark. Colours are written like `#1A2B3C`, and one you remove is ours
-again. When there is a mistake in the file, the last colours stay and Foldlark says what is wrong. The files are in
-`%LOCALAPPDATA%\Foldlark\themes`.
+time you save it, the colours change in Undofold. Colours are written like `#1A2B3C`, and one you remove is ours
+again. When there is a mistake in the file, the last colours stay and Undofold says what is wrong. The files are in
+`%LOCALAPPDATA%\Undofold\themes`.
 
 ### Shortcuts
 
@@ -1326,10 +1330,10 @@ unblocked in its properties.
 | Setting | What it does |
 |---|---|
 | Open folders with this app | See [In place of File Explorer](#in-place-of-file-explorer). Off by default. |
-| Pins and options of File Explorer | **Bring over** adds the pins of File Explorer and takes over how it shows folders. What you have changed in Foldlark stays, and nothing comes twice. File Explorer itself is not changed. |
-| Offer import when a camera is plugged in | Adds Foldlark to the choices of AutoPlay. See [Photos](#photos). Off by default. |
+| Pins and options of File Explorer | **Bring over** adds the pins of File Explorer and takes over how it shows folders. What you have changed in Undofold stays, and nothing comes twice. File Explorer itself is not changed. |
+| Offer import when a camera is plugged in | Adds Undofold to the choices of AutoPlay. See [Photos](#photos). Off by default. |
 | Receive from nearby devices while a window is open | See [Sharing](#sharing-with-devices-nearby). Off by default. |
-| Recent folders in Open and Save windows | Puts a button below such windows of other apps, while Foldlark runs. It opens a list of the folders you used last, and Ctrl+G does the same. Off by default. |
+| Recent folders in Open and Save windows | Puts a button below such windows of other apps, while Undofold runs. It opens a list of the folders you used last, and Ctrl+G does the same. Off by default. |
 | Quit completely | Ends the app, also the part without a window. |
 | Version | The version of the app, and a button that looks for a newer one. See [Updates](#updates). |
 | Look for a newer version once a day | Asks GitHub once a day and tells you in a short message. It never downloads anything by itself. Off by default. |
@@ -1345,7 +1349,7 @@ good settings stay in use and a message says so.
 
 ### Updates
 
-Foldlark never looks for a new version by itself, unless you turn on "Look for a newer version once a day". The
+Undofold never looks for a new version by itself, unless you turn on "Look for a newer version once a day". The
 button beside **Version** looks when you press it.
 
 - The app reads a small file from the releases page of the project on GitHub. It does not say which version you
@@ -1356,7 +1360,7 @@ button beside **Version** looks when you press it.
   the setup starts, and installs nothing else.
 - If the setup does not work, the old version runs on and says so at the next start.
 - The zip version does not replace itself. **What is new** shows where to download the new one.
-- The app does not find the beta 0.1.0 or offer it. Later versions will have a higher number.
+- The app does not find the beta 0.1.1 or offer it. Later versions will have a higher number.
 - A private window does not look once a day.
 
 ## Keyboard shortcuts
@@ -1454,7 +1458,7 @@ while you type in a text box.
 
 ### Without a shortcut
 
-Many actions have no keys at first. They are in menus and in the search box, and `foldlark --actions` lists them all.
+Many actions have no keys at first. They are in menus and in the search box, and `undofold --actions` lists them all.
 Among them: New private window, the workspaces, Recycle Bin, Photos, Import photos, This PC, Network, Connect a
 network drive, Libraries, Control Panel, What changed, Where the space went, Connect to a server, Copy to and Move to
 a folder, the views and groups, Open with, Open terminal here as administrator, Open in File Explorer, Pin to Home,
@@ -1464,39 +1468,45 @@ Compare, Sync folders, the actions for archives, Restore, Empty Recycle Bin and 
 
 ## New and little tried
 
-Version 0.1.0 is the first one. The code has automatic tests, but some parts depend on devices and on Windows
-itself, and were tried on few PCs so far. Expect rough edges there, and please tell us what you find. Not tried
-yet: sharing with many phones, work as administrator on many PCs, and the speed beside File Explorer. Each line is
-an open issue with what still has to be tried:
+Version 0.1.1 is the second beta: the same program as 0.1.0, with the new name. The code has automatic tests, but
+some parts depend on devices and on Windows itself, and were tried on few PCs so far. Expect rough edges there, and
+please tell us what you find.
 
-- [Sharing with real phones and PCs](https://github.com/GtechGovind/foldlark/issues/8)
-- [Work with administrator rights](https://github.com/GtechGovind/foldlark/issues/9)
-- [Touch screen, touchpad and pen](https://github.com/GtechGovind/foldlark/issues/10)
-- [Drives, discs and disc images](https://github.com/GtechGovind/foldlark/issues/11): ejecting, burning, BitLocker,
+- Tried since 0.1.0: sending files to one Android phone with Quick Share. It works.
+- Not tried yet: receiving from a phone, sharing with many phones, and work as administrator on many PCs.
+- The speed beside File Explorer was measured on one PC. [tools/bench](../tools/bench/README.md#what-we-measured)
+  has the numbers and measures yours.
+
+Each line is an open issue with what still has to be tried:
+
+- [Sharing with real phones and PCs](https://github.com/GtechGovind/undofold/issues/8)
+- [Work with administrator rights](https://github.com/GtechGovind/undofold/issues/9)
+- [Touch screen, touchpad and pen](https://github.com/GtechGovind/undofold/issues/10)
+- [Drives, discs and disc images](https://github.com/GtechGovind/undofold/issues/11): ejecting, burning, BitLocker,
   ISO and VHD files, and the tools of Windows for a drive
-- [Cloud folders, network places and servers](https://github.com/GtechGovind/foldlark/issues/12)
-- [Screen readers, contrast themes and German](https://github.com/GtechGovind/foldlark/issues/13)
-- [Two screens, sleep, and work together with other programs](https://github.com/GtechGovind/foldlark/issues/14)
+- [Cloud folders, network places and servers](https://github.com/GtechGovind/undofold/issues/12)
+- [Screen readers, contrast themes and German](https://github.com/GtechGovind/undofold/issues/13)
+- [Two screens, sleep, and work together with other programs](https://github.com/GtechGovind/undofold/issues/14)
 
 ## Coming soon
 
 None of this exists yet. Each line is an open issue, where you can follow it or help. There are no dates.
 
-- [Send to iPhone, iPad and Mac with nothing to install there](https://github.com/GtechGovind/foldlark/issues/17).
+- [Send to iPhone, iPad and Mac with nothing to install there](https://github.com/GtechGovind/undofold/issues/17).
   This is still research.
-- [Browse phones and cameras inside the app](https://github.com/GtechGovind/foldlark/issues/18)
-- [More languages, also from right to left](https://github.com/GtechGovind/foldlark/issues/19)
-- [A build for Windows on ARM](https://github.com/GtechGovind/foldlark/issues/20)
-- [Install with winget and Scoop](https://github.com/GtechGovind/foldlark/issues/21)
-- [The zip version updates itself](https://github.com/GtechGovind/foldlark/issues/22)
-- [Search with the index of "Everything"](https://github.com/GtechGovind/foldlark/issues/23)
-- [Add-ons can do more: places in the sidebar, columns in every view](https://github.com/GtechGovind/foldlark/issues/24)
-- [Several terminals at once, and the mouse in the terminal](https://github.com/GtechGovind/foldlark/issues/25)
-- [More than 5,000 search results as a folder](https://github.com/GtechGovind/foldlark/issues/26)
-- [More with your fingers: move tabs, pins and columns, and select text](https://github.com/GtechGovind/foldlark/issues/27)
-- [Take ownership of a file or folder from the menu](https://github.com/GtechGovind/foldlark/issues/28)
-- [The templates of other programs under New](https://github.com/GtechGovind/foldlark/issues/29)
-- [Smaller things](https://github.com/GtechGovind/foldlark/issues/31), such as names on network drives in the search
+- [Browse phones and cameras inside the app](https://github.com/GtechGovind/undofold/issues/18)
+- [More languages, also from right to left](https://github.com/GtechGovind/undofold/issues/19)
+- [A build for Windows on ARM](https://github.com/GtechGovind/undofold/issues/20)
+- [Install with winget and Scoop](https://github.com/GtechGovind/undofold/issues/21)
+- [The zip version updates itself](https://github.com/GtechGovind/undofold/issues/22)
+- [Search with the index of "Everything"](https://github.com/GtechGovind/undofold/issues/23)
+- [Add-ons can do more: places in the sidebar, columns in every view](https://github.com/GtechGovind/undofold/issues/24)
+- [Several terminals at once, and the mouse in the terminal](https://github.com/GtechGovind/undofold/issues/25)
+- [More than 5,000 search results as a folder](https://github.com/GtechGovind/undofold/issues/26)
+- [More with your fingers: move tabs, pins and columns, and select text](https://github.com/GtechGovind/undofold/issues/27)
+- [Take ownership of a file or folder from the menu](https://github.com/GtechGovind/undofold/issues/28)
+- [The templates of other programs under New](https://github.com/GtechGovind/undofold/issues/29)
+- [Smaller things](https://github.com/GtechGovind/undofold/issues/31), such as names on network drives in the search
   and a check for viruses with another antivirus
 
 ## Known limits
@@ -1517,5 +1527,5 @@ None of this exists yet. Each line is an open issue, where you can follow it or 
 
 Known mistakes that are not corrected yet:
 
-- [A second name of a file counts twice in folder sizes](https://github.com/GtechGovind/foldlark/issues/16) when it
+- [A second name of a file counts twice in folder sizes](https://github.com/GtechGovind/undofold/issues/16) when it
   was made while the app runs, until the drive is read again.

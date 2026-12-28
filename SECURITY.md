@@ -9,7 +9,7 @@ On this page: [Report a problem](#report-a-problem) · [What counts](#what-count
 ## Report a problem
 
 Please do not open a public issue. Use
-[Report a vulnerability](https://github.com/GtechGovind/foldlark/security/advisories/new) on GitHub. Only you and the
+[Report a vulnerability](https://github.com/GtechGovind/undofold/security/advisories/new) on GitHub. Only you and the
 maintainers can read the report.
 
 Tell us:
@@ -46,7 +46,7 @@ Not a security problem, but welcome as a normal issue:
 
 - A crash that needs a file you made yourself and that only stops the app.
 - Something a program can do anyway when it already runs as you. Such a program can read your files without
-  Foldlark.
+  Undofold.
 - Problems in Windows, in another program that the app starts, or in a codec that Windows uses for pictures. Tell
   us all the same if the app could avoid the problem.
 
@@ -80,7 +80,7 @@ These are the properties we defend. A way around one of them is a vulnerability.
 |---|---|
 | **Untrusted input** | File names, file contents, answers of network drives and plugin replies are checked before they are used. Sizes are checked before memory is reserved. |
 | **Plugins are separate programs** | A plugin is asked through its own standard input and output, which no other program can open. A plugin that crashes or hangs is ended, and Windows ends all plugins with the app. |
-| **Code of other programs stays outside** | The app does not load the menu entries, icons and previews of other programs. A program of its own, `foldlark-shell-host.exe`, loads them. When one of them crashes or hangs, only that program ends. |
+| **Code of other programs stays outside** | The app does not load the menu entries, icons and previews of other programs. A program of its own, `undofold-shell-host.exe`, loads them. When one of them crashes or hangs, only that program ends. |
 | **Risky files are opened without rights** | PDF, fonts, icons, 3D models, sound and video are read by a program in a Windows app container. It cannot open your files, reach the network or start a program. It gets one open file. |
 | **Add-ons are shut in** | An add-on of somebody else runs in the same kind of container, and gets only what you agreed to. [docs/add-ons.md](docs/add-ons.md) says what it can still learn. Your own scripts are different: they have all your rights. |
 | **Archives cannot leave their folder** | Names that lead out of it are refused, links are never made, nothing is written over a file, and an archive that grows suspiciously large needs a yes. |
@@ -89,13 +89,13 @@ These are the properties we defend. A way around one of them is a vulnerability.
 
 ## Check what you downloaded
 
-Download the app only from the releases page of this project on GitHub, `github.com/GtechGovind/foldlark/releases`.
+Download the app only from the releases page of this project on GitHub, `github.com/GtechGovind/undofold/releases`.
 There is no other official place.
 
 Each release has the file `SHA256SUMS.txt`. In PowerShell:
 
 ```text
-Get-FileHash Foldlark-0.1.0-x64.zip -Algorithm SHA256
+Get-FileHash Undofold-0.1.1-x64.zip -Algorithm SHA256
 ```
 
 The result must be the same as the line for that file in `SHA256SUMS.txt`.
@@ -104,9 +104,12 @@ GitHub builds the release files from the tag of the version. The [GitHub command
 prove that GitHub built a file from this code, for the setup and for the zip:
 
 ```text
-gh attestation verify Foldlark-0.1.0-x64-setup.exe --repo GtechGovind/foldlark
+gh attestation verify Undofold-0.1.1-x64-setup.exe --repo GtechGovind/undofold
 ```
 
 > [!WARNING]
-> Version 0.1.0 is a beta. Its files are not signed with a Windows certificate yet, so Windows may warn before the
+> Version 0.1.1 is a beta. Its files are not signed with a Windows certificate yet, so Windows may warn before the
 > first start. Do one of the two checks above before you run a file.
+
+Version 0.1.0 was published under the old name of the app. Its files are `Foldlark-0.1.0-x64-setup.exe` and
+`Foldlark-0.1.0-x64.zip`.

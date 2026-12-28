@@ -11,9 +11,9 @@ BEGIN
     BEGIN
         BLOCK "040904B0"
         BEGIN
-            VALUE "FileDescription", "Foldlark"
-            VALUE "ProductName", "Foldlark"
-            VALUE "OriginalFilename", "Foldlark.exe"
+            VALUE "FileDescription", "Undofold"
+            VALUE "ProductName", "Undofold"
+            VALUE "OriginalFilename", "Undofold.exe"
             VALUE "LegalCopyright", "Licensed under Apache 2.0"
             VALUE "FileVersion", VERSION_TEXT
             VALUE "ProductVersion", VERSION_TEXT

@@ -49,7 +49,7 @@ pub(crate) struct DrawCoordinator {
     /// nest GPUI draws. Nested draws are wasted work whose output is
     /// immediately redrawn, so we defer them instead.
     drawing: Cell<bool>,
-    /// Added by Foldlark: asks for frames.
+    /// Added by Undofold: asks for frames.
     pub(crate) beat: Arc<FrameBeat>,
 }
 
@@ -1400,7 +1400,7 @@ impl WindowsWindowInner {
         self.state.direct_manipulation.update();
 
         let events = self.state.direct_manipulation.drain_events();
-        // Changed by Foldlark: a movement on the touchpad is only read when a frame is drawn.
+        // Changed by Undofold: a movement on the touchpad is only read when a frame is drawn.
         if !events.is_empty() || self.state.direct_manipulation.is_touched() {
             self.state.draw_coordinator.beat.wake();
         }

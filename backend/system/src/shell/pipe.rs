@@ -42,7 +42,7 @@ use windows::{
 use super::user::{User, owner_of};
 
 const PLACE: &str = r"\\.\pipe\";
-const NAME: &str = "foldlark-admin-";
+const NAME: &str = "undofold-admin-";
 /// How often a waiting side looks again.
 const LOOK: Duration = Duration::from_millis(20);
 

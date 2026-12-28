@@ -5,9 +5,9 @@ edition.workspace = true
 license.workspace = true
 publish.workspace = true
 
-# The app looks for foldlark-<name>.exe beside its own program file.
+# The app looks for undofold-<name>.exe beside its own program file.
 [[bin]]
-name = "foldlark-dialog-helper"
+name = "undofold-dialog-helper"
 path = "src/main.rs"
 
 # It starts itself again on a desktop that nobody sees, so it has a main of its own.

@@ -134,7 +134,7 @@ fn a_link_to_a_folder_stays_and_is_named() {
     let temp = Temp::new();
     let keep = temp.file("outside/keep.txt", "keep");
     // The program is on another drive than the temporary folder on some PCs only.
-    let far = std::env::current_exe().unwrap().with_file_name(format!("foldlark-far-{}", std::process::id()));
+    let far = std::env::current_exe().unwrap().with_file_name(format!("undofold-far-{}", std::process::id()));
     let places = [temp.path("new"), far];
     for place in places.iter().filter(|place| place.starts_with(&temp.0) || is_between_drives(&to(&keep, place, false)))
     {

@@ -24,7 +24,7 @@ impl Temp {
 fn a_newer_program_replaces_the_copy_and_an_older_one_does_not() {
     let temp = Temp::new("newer");
     let (old, new) = (temp.file("old.exe", "old", 100), temp.file("new.exe", "new", 50));
-    let to = temp.0.join(r"Programs\Foldlark\Foldlark.exe");
+    let to = temp.0.join(r"Programs\Undofold\Undofold.exe");
     for (from, text) in [(&old, "old"), (&new, "new"), (&old, "new"), (&to, "new")] {
         install(from, &to).unwrap();
         assert_eq!(fs::read_to_string(&to).unwrap(), text);
@@ -44,25 +44,25 @@ fn a_newer_program_replaces_the_copy_and_an_older_one_does_not() {
 #[test]
 fn plugins_come_and_go_with_the_program() {
     let temp = Temp::new("plugins");
-    let to = temp.0.join(r"Programs\Foldlark.exe");
+    let to = temp.0.join(r"Programs\Undofold.exe");
     let names = |folder: &Path| {
         let mut names: Vec<_> =
             fs::read_dir(folder).unwrap().map(|file| file.unwrap().file_name().into_string().unwrap()).collect();
         names.sort();
         names
     };
-    for name in ["foldlark-a.exe", "foldlark.com", "foldlark.pdb", "foldlark-a.pdb", "other.exe", "other.com"] {
+    for name in ["undofold-a.exe", "undofold.com", "undofold.pdb", "undofold-a.pdb", "other.exe", "other.com"] {
         temp.file(name, "1", 100);
     }
-    install(&temp.file("foldlark.exe", "1", 100), &to).unwrap();
+    install(&temp.file("undofold.exe", "1", 100), &to).unwrap();
     let folder = to.parent().unwrap();
-    assert_eq!(names(folder), ["Foldlark.exe", WAY_BACK, "foldlark-a.exe", "foldlark.com"]);
+    assert_eq!(names(folder), [WAY_BACK, "Undofold.exe", "undofold-a.exe", "undofold.com"]);
     // A newer version brings another one.
-    temp.file("foldlark-a.exe", "2", 0);
-    temp.file("foldlark-b.exe", "2", 0);
-    install(&temp.file("foldlark.exe", "2", 0), &to).unwrap();
-    assert_eq!(names(folder), ["Foldlark.exe", WAY_BACK, "foldlark-a.exe", "foldlark-b.exe", "foldlark.com"]);
-    assert_eq!(fs::read_to_string(folder.join("foldlark-a.exe")).unwrap(), "2");
+    temp.file("undofold-a.exe", "2", 0);
+    temp.file("undofold-b.exe", "2", 0);
+    install(&temp.file("undofold.exe", "2", 0), &to).unwrap();
+    assert_eq!(names(folder), [WAY_BACK, "Undofold.exe", "undofold-a.exe", "undofold-b.exe", "undofold.com"]);
+    assert_eq!(fs::read_to_string(folder.join("undofold-a.exe")).unwrap(), "2");
     uninstall(&to);
     assert!(!folder.exists());
 }
@@ -70,24 +70,24 @@ fn plugins_come_and_go_with_the_program() {
 #[test]
 fn when_a_plugin_cannot_be_copied_the_next_time_tries_again() {
     let temp = Temp::new("halfway");
-    let to = temp.0.join(r"Programs\Foldlark.exe");
-    install(&temp.file("foldlark.exe", "1", 100), &to).unwrap();
-    let new = temp.file("foldlark.exe", "2", 50);
+    let to = temp.0.join(r"Programs\Undofold.exe");
+    install(&temp.file("undofold.exe", "1", 100), &to).unwrap();
+    let new = temp.file("undofold.exe", "2", 50);
     // Nothing can be copied from a file that somebody holds alone.
-    let plugin = temp.file("foldlark-a.exe", "2", 50);
+    let plugin = temp.file("undofold-a.exe", "2", 50);
     let held = fs::File::options().read(true).share_mode(0).open(&plugin).unwrap();
     assert!(install(&new, &to).is_err());
     assert_eq!(fs::read_to_string(&to).unwrap(), "1");
     drop(held);
     install(&new, &to).unwrap();
     assert_eq!(fs::read_to_string(&to).unwrap(), "2");
-    assert!(to.with_file_name("foldlark-a.exe").exists());
+    assert!(to.with_file_name("undofold-a.exe").exists());
 }
 
 #[test]
 fn a_program_that_runs_is_replaced_too() {
     let temp = Temp::new("running");
-    let to = temp.0.join(r"app\Foldlark.exe");
+    let to = temp.0.join(r"app\Undofold.exe");
     let system = PathBuf::from(std::env::var_os("SystemRoot").unwrap()).join("System32");
     let small = temp.0.join("small.exe");
     fs::copy(system.join("PING.EXE"), &small).unwrap();
@@ -112,12 +112,12 @@ fn a_program_that_runs_is_replaced_too() {
 #[test]
 fn starting_with_windows_changes_only_our_own_value() {
     let root = TestKey::new();
-    let program = Path::new(r"C:\a b\Foldlark.exe");
+    let program = Path::new(r"C:\a b\Undofold.exe");
     root.0.write(RUN, "Other", Some(&Value::text("other.exe"))).unwrap();
     let before = root.all();
     start_with_windows(&root.0, program, true).unwrap();
     assert!(starts_with_windows(&root.0, program).unwrap());
-    assert_eq!(root.0.read(RUN, NAME).unwrap(), Some(Value::text(r#""C:\a b\Foldlark.exe" --background"#)));
+    assert_eq!(root.0.read(RUN, NAME).unwrap(), Some(Value::text(r#""C:\a b\Undofold.exe" --background"#)));
     start_with_windows(&root.0, program, false).unwrap();
     assert_eq!(root.all(), before);
     // Someone else's value with our name stays.

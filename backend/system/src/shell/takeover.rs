@@ -18,8 +18,8 @@ use super::registry::{Key, Value};
 
 const CLASSES: &str = r"Software\Classes";
 /// A copy of the values we replaced. A key is here only when it existed before.
-const BEFORE: &str = r"Software\Foldlark\Before";
-const OWN: &str = r"Software\Foldlark";
+const BEFORE: &str = r"Software\Undofold\Before";
+const OWN: &str = r"Software\Undofold";
 /// The part of Windows behind Win+E.
 const WIN_E: &str = r"CLSID\{52205fd8-5dfb-447d-801a-d0b52f2e83e1}\shell\opennewwindow\command";
 

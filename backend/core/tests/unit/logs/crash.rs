@@ -29,7 +29,7 @@ fn a_report_says_what_and_where() {
     assert_eq!(
         crash.to_string(),
         "version: 1.2.3\nmessage: index out of bounds: the len is 3 but the index is 5\n\
-         place: gpui-0.3.0\\src\\window.rs:70\nat: Foldlark+0xFF\nat: outside\n"
+         place: gpui-0.3.0\\src\\window.rs:70\nat: Undofold+0xFF\nat: outside\n"
     );
     let crash = Crash { version: "1.2.3", cause: Cause::Windows { code: 0xC000_0005 }, stack: &[] };
     assert_eq!(crash.to_string(), "version: 1.2.3\ncode: 0xC0000005\n");

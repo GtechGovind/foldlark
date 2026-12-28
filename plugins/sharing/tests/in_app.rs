@@ -29,10 +29,10 @@ impl Place {
         static PROGRAM: Once = Once::new();
         // The app looks for its plugins beside itself.
         PROGRAM.call_once(|| {
-            let beside = std::env::current_exe().unwrap().with_file_name("foldlark-sharing.exe");
-            fs::copy(env!("CARGO_BIN_EXE_foldlark-sharing"), beside).unwrap();
+            let beside = std::env::current_exe().unwrap().with_file_name("undofold-sharing.exe");
+            fs::copy(env!("CARGO_BIN_EXE_undofold-sharing"), beside).unwrap();
             // SAFETY: every test comes through here before it starts a thread that reads it.
-            unsafe { std::env::set_var("FOLDLARK_SHARING_TEST", "1") };
+            unsafe { std::env::set_var("UNDOFOLD_SHARING_TEST", "1") };
         });
         let name = format!("sharing-app-{}-{}", std::process::id(), NEXT.fetch_add(1, Ordering::Relaxed));
         let root = std::env::temp_dir().join(name);
@@ -199,7 +199,7 @@ fn a_program_that_ends_loses_no_partial_file_and_comes_back() {
 fn program_of(place: &Place) -> String {
     let folder = place.root.file_name().unwrap().to_str().unwrap();
     let find = format!(
-        "(Get-CimInstance Win32_Process -Filter \"Name='foldlark-sharing.exe'\" | \
+        "(Get-CimInstance Win32_Process -Filter \"Name='undofold-sharing.exe'\" | \
          Where-Object {{ $_.CommandLine -like '*{folder}*' }}).ProcessId"
     );
     let found = Command::new("powershell").args(["-NoProfile", "-Command", &find]).output().unwrap();

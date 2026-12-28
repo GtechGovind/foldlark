@@ -25,13 +25,13 @@ use plugin_api::{
 fn main() {
     let program = std::env::current_exe().unwrap();
     match program.file_name().unwrap().to_str().unwrap() {
-        "foldlark-shell-host.exe" => return plugin_api::serve("test", answer).unwrap(),
+        "undofold-shell-host.exe" => return plugin_api::serve("test", answer).unwrap(),
         "app.exe" => return checks(program.parent().unwrap()),
         _ => {}
     }
-    let folder = std::env::temp_dir().join(format!("foldlark-engine-menus-{}", std::process::id()));
+    let folder = std::env::temp_dir().join(format!("undofold-engine-menus-{}", std::process::id()));
     fs::create_dir(&folder).unwrap();
-    for name in ["app.exe", "foldlark-shell-host.exe"] {
+    for name in ["app.exe", "undofold-shell-host.exe"] {
         fs::copy(&program, folder.join(name)).unwrap();
     }
     let result = Command::new(folder.join("app.exe")).status().unwrap();
@@ -205,7 +205,7 @@ fn checks(folder: &Path) {
 
     // Without the plugin there is only nothing to add.
     drop(engine);
-    fs::rename(folder.join("foldlark-shell-host.exe"), folder.join("gone.exe")).unwrap();
+    fs::rename(folder.join("undofold-shell-host.exe"), folder.join("gone.exe")).unwrap();
     let engine = Engine::new(&folder.join("data2"));
     assert_eq!(labels(&engine, "good"), [""; 0]);
     assert!(all(engine.menus.send_places()).is_empty());

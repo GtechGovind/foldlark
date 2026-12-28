@@ -34,12 +34,12 @@ use crate::operations::shell_path;
 /// Lets go of the folder that PowerShell was started in, so that it can still be renamed and deleted, and says
 /// in the output when it waits for a command.
 const START: &str = "try{[Environment]::CurrentDirectory=$env:SystemRoot}catch{};\
-    $global:FoldlarkPrompt=$function:prompt;\
-    function global:prompt{\\\"$([char]27)]133;A$([char]7)\\\"+(& $global:FoldlarkPrompt)};";
+    $global:UndofoldPrompt=$function:prompt;\
+    function global:prompt{\\\"$([char]27)]133;A$([char]7)\\\"+(& $global:UndofoldPrompt)};";
 /// Lines that begin with a space are our own, so they stay out of the user's history. The rest is as they set it.
-const OWN_LINES: &str = "try{$global:FoldlarkHistory=(Get-PSReadLineOption).AddToHistoryHandler;\
+const OWN_LINES: &str = "try{$global:UndofoldHistory=(Get-PSReadLineOption).AddToHistoryHandler;\
     Set-PSReadLineOption -AddToHistoryHandler{param($line)if($line.StartsWith(' ')){$false}\
-    elseif($global:FoldlarkHistory){$global:FoldlarkHistory.Invoke($line)}else{$true}}}catch{};";
+    elseif($global:UndofoldHistory){$global:UndofoldHistory.Invoke($line)}else{$true}}}catch{};";
 const NO_HISTORY: &str = "try{Set-PSReadLineOption -HistorySaveStyle SaveNothing}catch{};";
 
 /// Whether PowerShell writes the commands down for the next time, as it does in a window of its own.

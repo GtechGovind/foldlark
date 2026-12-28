@@ -1,4 +1,4 @@
-//! Understands what was typed after `foldlark`: its own options, and the words of explorer.exe.
+//! Understands what was typed after `undofold`: its own options, and the words of explorer.exe.
 
 use std::{
     ffi::{OsStr, OsString},

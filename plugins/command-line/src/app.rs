@@ -20,7 +20,7 @@ use windows::Win32::{
 
 use crate::texts::{reason, t, t_with};
 
-const PROGRAM: &str = "foldlark.exe";
+const PROGRAM: &str = "undofold.exe";
 /// How long the app may take to start, and a folder to load, before an action runs in it.
 const READY_LIMIT: Duration = Duration::from_secs(10);
 /// How long something that was just made may take to appear in its folder.

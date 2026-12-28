@@ -1,6 +1,6 @@
 # plugins/updater
 
-Fetches files of our releases from GitHub. The program is `foldlark-updater`.
+Fetches files of our releases from GitHub. The program is `undofold-updater`.
 
 **When it starts:** only after "Look for a newer version" in Settings, page "Windows", or once a day when the user
 has turned that on. It is off at first. It closes itself after a minute without a question.
@@ -9,7 +9,7 @@ has turned that on. It is off at first. It closes itself after a minute without 
 owner of the app signed. If the user wants that version, it saves the setup program of it. It uses Windows for the
 connection, with the proxy and the certificates of the PC, and only `https`.
 
-**What it may touch:** the internet, only for these two files, and one file in `%LOCALAPPDATA%\Foldlark\updates` that
+**What it may touch:** the internet, only for these two files, and one file in `%LOCALAPPDATA%\Undofold\updates` that
 the app names. It sends no version, no cookie and nothing about the user. GitHub sees the IP address, as for every
 download.
 

@@ -116,7 +116,7 @@ impl Extensions {
             return program.clone();
         }
         let path = self.folder_of(manifest).join(&manifest.program);
-        let lock = Lock { name: format!("Foldlark.AddOn.{}", manifest.id), memory: MEMORY, draws: false };
+        let lock = Lock { name: format!("Undofold.AddOn.{}", manifest.id), memory: MEMORY, draws: false };
         let plugin = Plugin::at(path, Vec::new()).locked(lock).speaks(INTERFACE);
         let program = Arc::new(Program { version: manifest.version.clone(), plugin, strikes: Mutex::default() });
         running.insert(manifest.id.clone(), program.clone());

@@ -72,7 +72,7 @@ impl Http {
         // SAFETY: the texts live through the calls.
         unsafe {
             let session = Handle::new(WinHttpOpen(
-                w!("Foldlark"),
+                w!("Undofold"),
                 WINHTTP_ACCESS_TYPE_AUTOMATIC_PROXY,
                 None,
                 None,

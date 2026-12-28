@@ -1,6 +1,6 @@
 # plugins/archives
 
-Looks into archives, unpacks, makes, changes and tests them. The program is `foldlark-archives.exe`.
+Looks into archives, unpacks, makes, changes and tests them. The program is `undofold-archives.exe`.
 
 It starts when the app first needs an archive and ends by itself after a minute without work. The app asks it
 through `backend/engine`; the questions and answers are in `plugins/api/src/archives.rs`.

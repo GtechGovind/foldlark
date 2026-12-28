@@ -92,7 +92,7 @@ impl OpenPhone {
         // SAFETY: COM is ready, and all texts and keys live through the calls.
         unsafe {
             let client: IPortableDeviceValues = CoCreateInstance(&PortableDeviceValues, None, CLSCTX_INPROC_SERVER)?;
-            client.SetStringValue(&WPD_CLIENT_NAME, &HSTRING::from("Foldlark"))?;
+            client.SetStringValue(&WPD_CLIENT_NAME, &HSTRING::from("Undofold"))?;
             client.SetUnsignedIntegerValue(&WPD_CLIENT_MAJOR_VERSION, 1)?;
             client.SetUnsignedIntegerValue(&WPD_CLIENT_MINOR_VERSION, 0)?;
             client.SetUnsignedIntegerValue(&WPD_CLIENT_REVISION, 0)?;

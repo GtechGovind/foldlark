@@ -35,10 +35,10 @@ impl Place {
         static PROGRAM: Once = Once::new();
         // The app looks for its plugins beside itself.
         PROGRAM.call_once(|| {
-            let beside = std::env::current_exe().unwrap().with_file_name("foldlark-archives.exe");
-            fs::copy(env!("CARGO_BIN_EXE_foldlark-archives"), beside).unwrap();
+            let beside = std::env::current_exe().unwrap().with_file_name("undofold-archives.exe");
+            fs::copy(env!("CARGO_BIN_EXE_undofold-archives"), beside).unwrap();
         });
-        let name = format!("foldlark-in-app-{}-{}", std::process::id(), NEXT.fetch_add(1, Ordering::Relaxed));
+        let name = format!("undofold-in-app-{}-{}", std::process::id(), NEXT.fetch_add(1, Ordering::Relaxed));
         let root = std::env::temp_dir().join(name);
         fs::create_dir(&root).unwrap();
         // The temporary folder may be written in the short form.
@@ -142,7 +142,7 @@ impl Place {
     }
 
     fn has_no_leftovers(&self) {
-        let left: Vec<_> = self.tree("").into_iter().filter(|name| name.contains("~foldlark")).collect();
+        let left: Vec<_> = self.tree("").into_iter().filter(|name| name.contains("~undofold")).collect();
         assert!(left.is_empty(), "{left:?}");
     }
 }

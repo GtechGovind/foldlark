@@ -42,6 +42,6 @@ impl Signer {
     /// The small file for the setup program of `version` with this content.
     pub fn release(&self, version: &str, setup: &[u8]) -> String {
         let hash = hex(&hash(Kind::Sha256, setup).unwrap());
-        self.sign(&format!("Foldlark-{version}-x64-setup.exe {} {hash}\n", setup.len()))
+        self.sign(&format!("Undofold-{version}-x64-setup.exe {} {hash}\n", setup.len()))
     }
 }

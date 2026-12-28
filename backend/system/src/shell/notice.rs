@@ -32,7 +32,7 @@ const OUR_ICON: usize = 1;
 ///
 /// Windows decides whether it makes a sound, and keeps quiet when the user wants no messages.
 pub fn show_notice(title: &str, text: &str) -> Result<bool, ShellError> {
-    let class = w!("FoldlarkNotice");
+    let class = w!("UndofoldNotice");
     let mut icon = NOTIFYICONDATAW {
         cbSize: size_of::<NOTIFYICONDATAW>() as u32,
         uID: 1,

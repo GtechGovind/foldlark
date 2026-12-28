@@ -63,7 +63,7 @@ fn main() {
 
 /// Runs this program again where its windows are in front of nobody.
 fn on_a_new_desktop() -> i32 {
-    let name = format!("foldlark-test-{}", std::process::id());
+    let name = format!("undofold-test-{}", std::process::id());
     let mut wide: Vec<u16> = name.encode_utf16().chain([0]).collect();
     let mut line: Vec<u16> =
         format!("\"{}\" unseen", std::env::current_exe().unwrap().display()).encode_utf16().chain([0]).collect();
@@ -125,7 +125,7 @@ struct Place(PathBuf);
 
 impl Place {
     fn new() -> Self {
-        let root = std::env::temp_dir().join(format!("foldlark-dialogs-{}", std::process::id()));
+        let root = std::env::temp_dir().join(format!("undofold-dialogs-{}", std::process::id()));
         for name in ["start", "first", "R&D and more"] {
             fs::create_dir_all(root.join(name)).unwrap();
         }
@@ -157,7 +157,7 @@ struct Helper {
 
 impl Helper {
     fn start(place: &Place) -> Self {
-        let program = env!("CARGO_BIN_EXE_foldlark-dialog-helper").into();
+        let program = env!("CARGO_BIN_EXE_undofold-dialog-helper").into();
         let plugin = Arc::new(Plugin::at(program, vec![place.0.clone().into()]));
         let (stop, folders) = (Arc::new(AtomicBool::new(false)), place.folders());
         let stopped = stop.clone();
@@ -179,7 +179,7 @@ impl Helper {
         });
         // Windows names the window in front only on the desktop of the user. So here it has to hear of each new one.
         // SAFETY: a plain question.
-        until("the helper listens", || unsafe { FindWindowW(w!("FoldlarkDialogHelper"), None).ok() });
+        until("the helper listens", || unsafe { FindWindowW(w!("UndofoldDialogHelper"), None).ok() });
         Self { stop, work: Some(work) }
     }
 
@@ -260,7 +260,7 @@ fn until<T>(what: &str, find: impl Fn() -> Option<T>) -> T {
 fn bar() -> Option<HWND> {
     // SAFETY: plain questions about windows.
     unsafe {
-        let bar = FindWindowW(w!("FoldlarkDialogHelper"), None).ok()?;
+        let bar = FindWindowW(w!("UndofoldDialogHelper"), None).ok()?;
         IsWindowVisible(bar).as_bool().then_some(bar)
     }
 }

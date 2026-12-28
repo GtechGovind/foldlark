@@ -1,6 +1,6 @@
 # plugins/remote
 
-Folders on other computers: SFTP, FTP, WebDAV and S3. The program is `foldlark-remote`.
+Folders on other computers: SFTP, FTP, WebDAV and S3. The program is `undofold-remote`.
 
 It starts when the user opens a server or works with files on one, and closes after a minute without work.
 
@@ -8,9 +8,9 @@ It starts when the user opens a server or works with files on one, and closes af
 
 - Only the servers that the user added, at the address and port they gave. Another address that a server names is
   never followed.
-- The files on this PC that the user copies, and names such as `.foldlark-1a2b3c.part` beside the target until a file
+- The files on this PC that the user copies, and names such as `.undofold-1a2b3c.part` beside the target until a file
   is complete.
-- Its own entries in the Windows store of passwords (`Foldlark:...`), and only to read them.
+- Its own entries in the Windows store of passwords (`Undofold:...`), and only to read them.
 
 Passwords are in no message, log, setting or command line.
 

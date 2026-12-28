@@ -168,9 +168,9 @@ fn change(disk: &Path, all: &All, numbers: &mut Numbers) {
 
 #[test]
 fn thousands_of_random_changes_leave_the_index_equal_to_the_disk() {
-    // The same changes again: set FOLDLARK_SEED to the number that a failure shows.
-    let seed = std::env::var("FOLDLARK_SEED").ok().and_then(|seed| seed.parse().ok()).unwrap_or(11);
-    println!("FOLDLARK_SEED={seed}");
+    // The same changes again: set UNDOFOLD_SEED to the number that a failure shows.
+    let seed = std::env::var("UNDOFOLD_SEED").ok().and_then(|seed| seed.parse().ok()).unwrap_or(11);
+    println!("UNDOFOLD_SEED={seed}");
     let folder = TestFolder::new("random");
     let disk = folder.disk();
     let mut numbers = Numbers(seed);

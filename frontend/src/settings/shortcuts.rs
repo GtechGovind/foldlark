@@ -37,9 +37,9 @@ pub const PAGE: Page = Page {
                         label: "settings.key_set",
                         control: List(&[
                             Pick {
-                                label: "settings.key_set.foldlark",
-                                is_chosen: |now| now.key_set == KeySet::Foldlark,
-                                choose: |new| new.key_set = KeySet::Foldlark,
+                                label: "settings.key_set.undofold",
+                                is_chosen: |now| now.key_set == KeySet::Undofold,
+                                choose: |new| new.key_set = KeySet::Undofold,
                             },
                             Pick {
                                 label: "settings.key_set.file_explorer",

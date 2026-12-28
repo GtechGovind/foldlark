@@ -18,7 +18,7 @@ use crate::{
     window,
 };
 
-const FILE_NAME: &str = "foldlark-settings.json";
+const FILE_NAME: &str = "undofold-settings.json";
 
 impl SettingsView {
     pub(super) fn carry(&self, label: &'static str, cx: &mut Context<Self>) -> AnyElement {

@@ -14,7 +14,7 @@ fn every_service_has_a_name_and_a_full_path_once() {
 
 #[test]
 fn a_missing_list_means_no_service() {
-    assert!(roots_in(r"Software\Foldlark-no-such-key", CLASSES).is_empty());
+    assert!(roots_in(r"Software\Undofold-no-such-key", CLASSES).is_empty());
     assert_eq!(root(r"Software\Classes\CLSID\{00000000-0000-0000-0000-000000000000}"), None);
 }
 

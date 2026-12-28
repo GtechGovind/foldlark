@@ -13,10 +13,10 @@ USB stick, and to -KeyFile, where Windows locks it so that only this user on thi
 -Setup signs a setup program and writes update-<architecture>.txt beside it, which belongs into the same release.
 
 .EXAMPLE
-installer\sign.ps1 -NewKey -Backup E:\foldlark-key.txt
+installer\sign.ps1 -NewKey -Backup E:\undofold-key.txt
 
 .EXAMPLE
-installer\sign.ps1 -Setup Foldlark-0.2.0-x64-setup.exe
+installer\sign.ps1 -Setup Undofold-0.2.0-x64-setup.exe
 #>
 [CmdletBinding(DefaultParameterSetName = 'Sign')]
 param(
@@ -24,7 +24,7 @@ param(
     [Parameter(Mandatory, ParameterSetName = 'New')] [string] $Backup,
     [Parameter(Mandatory, ParameterSetName = 'Restore')] [string] $Restore,
     [Parameter(Mandatory, ParameterSetName = 'Sign')] [string] $Setup,
-    [string] $KeyFile = "$env:APPDATA\Foldlark signing key.txt",
+    [string] $KeyFile = "$env:APPDATA\Undofold signing key.txt",
     [string] $Public
 )
 $ErrorActionPreference = 'Stop'
@@ -77,7 +77,7 @@ elseif ($Restore) {
 else {
     if (-not (Test-Path $KeyFile)) { throw "There is no key in $KeyFile. Use -NewKey or -Restore." }
     $file = Get-Item $Setup
-    if ($file.Name -cnotmatch '^Foldlark-\d+\.\d+\.\d+-(x64|arm64)-setup\.exe$') { throw "$($file.Name) is not a setup program of ours." }
+    if ($file.Name -cnotmatch '^Undofold-\d+\.\d+\.\d+-(x64|arm64)-setup\.exe$') { throw "$($file.Name) is not a setup program of ours." }
     $architecture = $Matches[1]
     $secret = Get-Content $KeyFile | ConvertTo-SecureString
     $key = Read-Key ([Net.NetworkCredential]::new('', $secret).Password)

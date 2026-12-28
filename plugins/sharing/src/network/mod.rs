@@ -36,7 +36,7 @@ pub fn hang_up(stream: &TcpStream) {
 
 /// Tests stay inside this PC and tell nobody outside about it. Only programs for development look at this.
 pub fn is_test() -> bool {
-    cfg!(debug_assertions) && std::env::var_os("FOLDLARK_SHARING_TEST").is_some()
+    cfg!(debug_assertions) && std::env::var_os("UNDOFOLD_SHARING_TEST").is_some()
 }
 
 /// The name that the user gave this PC.

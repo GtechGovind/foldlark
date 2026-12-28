@@ -1,7 +1,7 @@
 # plugins/git
 
 Says how files and folders differ from the last commit of the Git repository around them, which branch is checked
-out, and which files Git ignores. The program is `foldlark-git.exe`.
+out, and which files Git ignores. The program is `undofold-git.exe`.
 
 It starts when a folder inside a repository is opened, or when a search leaves out ignored files, and ends by itself
 after a minute without work. The app asks it through `backend/engine/src/git.rs`. The questions and answers are in

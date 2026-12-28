@@ -4,7 +4,7 @@ use super::*;
 
 #[test]
 fn a_copy_has_one_name_and_never_a_long_one() {
-    assert_eq!(copy_name(Path::new(r"E:\Tools\Foldlark data")), copy_name(Path::new(r"e:\tools\foldlark DATA")));
+    assert_eq!(copy_name(Path::new(r"E:\Tools\Undofold data")), copy_name(Path::new(r"e:\tools\undofold DATA")));
     let long = copy_name(&Path::new(r"E:\").join("ü".repeat(400)).join("one"));
     assert_eq!((long.chars().count(), long.ends_with("-one")), (MOST_LETTERS, true));
 }
@@ -12,7 +12,7 @@ fn a_copy_has_one_name_and_never_a_long_one() {
 #[test]
 fn only_a_folder_beside_the_program_turns_it_on() {
     let folder = crate::free_folder::free_folder("data-folder");
-    let (program, data) = (folder.join("Foldlark.exe"), folder.join(BESIDE));
+    let (program, data) = (folder.join("Undofold.exe"), folder.join(BESIDE));
     assert_eq!(folder_beside(&program), None);
     fs::write(&data, "a file").unwrap();
     let with_file = folder_beside(&program);

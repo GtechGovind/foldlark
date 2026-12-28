@@ -10,7 +10,7 @@ publish.workspace = true
 name = "plugin_remote"
 
 [[bin]]
-name = "foldlark-remote"
+name = "undofold-remote"
 path = "src/main.rs"
 
 [dependencies]

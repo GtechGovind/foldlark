@@ -117,7 +117,7 @@
   "search.cut": "Es gibt mehr. Ein weiteres Wort zeigt weniger Treffer.",
   "search.passed_over.one": "1 Datei wurde ausgelassen: Sie ist zu groß, hat keinen Text oder lässt sich hier nicht lesen.",
   "search.passed_over.many": "{} Dateien wurden ausgelassen: Sie sind zu groß, haben keinen Text oder lassen sich hier nicht lesen.",
-  "search.windows_silent": "Die Windows-Suche antwortet nicht. Foldlark hat selbst gesucht.",
+  "search.windows_silent": "Die Windows-Suche antwortet nicht. Undofold hat selbst gesucht.",
   "search.mistake.size": "Eine Größe eingeben wie size:>10mb oder size:<1gb",
   "search.mistake.date": "Ein Datum eingeben wie date:2024, date:2024-05-31 oder date:>2024-05",
   "search.mistake.pattern": "Dieses Muster ist unvollständig oder zu groß",

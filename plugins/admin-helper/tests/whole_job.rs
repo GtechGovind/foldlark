@@ -24,13 +24,13 @@ use backend_system::{
 use plugin_admin_helper::{Places, run};
 use plugin_api::{AdminHelper, PluginError, Wish, do_one_job};
 
-const ROOT: &str = "FOLDLARK_TEST_ROOT";
+const ROOT: &str = "UNDOFOLD_TEST_ROOT";
 type Check = fn(&Path);
 type Answer = Result<Vec<Option<String>>, PluginError>;
 
 fn main() {
     if let (Some(pipe), Some(root)) =
-        (env::args().nth(1).filter(|name| name.starts_with("foldlark-")), env::var_os(ROOT))
+        (env::args().nth(1).filter(|name| name.starts_with("undofold-")), env::var_os(ROOT))
     {
         let places = places(Path::new(&root));
         return do_one_job(&pipe, &env::current_exe().unwrap(), |work, app| run(work, app, &places)).unwrap();
@@ -352,6 +352,6 @@ fn no_helper(root: &Path) {
     let missing = AdminHelper::without_rights(root.join("none.exe"), start);
     assert_eq!((missing.is_there(), missing.run(work(), &mut |_| Wish::GoOn)), (false, Err(PluginError::Missing)));
     // The app is gone before it said anything.
-    assert!(do_one_job("foldlark-admin-0123456789abcdef0123456789abcdef", &me, |_, _| panic!("no job")).is_err());
+    assert!(do_one_job("undofold-admin-0123456789abcdef0123456789abcdef", &me, |_, _| panic!("no job")).is_err());
     assert!(root.join("file").exists());
 }

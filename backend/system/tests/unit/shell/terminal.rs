@@ -45,7 +45,7 @@ fn every_choice_keeps_the_folder_name_out_of_the_commands() {
     };
     assert_eq!(
         arguments(Terminal::CommandPrompt),
-        r#"-Command "$env:FOLDLARK_FOLDER = 'D:\it''s & calc'; & (Join-Path $env:SystemRoot 'System32\cmd.exe') /k 'pushd \"%FOLDLARK_FOLDER%\"'""#
+        r#"-Command "$env:UNDOFOLD_FOLDER = 'D:\it''s & calc'; & (Join-Path $env:SystemRoot 'System32\cmd.exe') /k 'pushd \"%UNDOFOLD_FOLDER%\"'""#
     );
     assert_eq!(
         arguments(Terminal::Linux),

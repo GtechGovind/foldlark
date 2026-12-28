@@ -21,8 +21,8 @@ static VIEWER: LazyLock<Plugin> = LazyLock::new(|| viewer(MEMORY));
 
 fn viewer(memory: usize) -> Plugin {
     // The first argument is the folder for logs. This one is a file, so there are none.
-    let program = env!("CARGO_BIN_EXE_foldlark-viewer-host");
-    Plugin::at(program.into(), vec![program.into()]).locked(Lock { name: "Foldlark.Test".into(), memory, draws: true })
+    let program = env!("CARGO_BIN_EXE_undofold-viewer-host");
+    Plugin::at(program.into(), vec![program.into()]).locked(Lock { name: "Undofold.Test".into(), memory, draws: true })
 }
 
 struct Shown {

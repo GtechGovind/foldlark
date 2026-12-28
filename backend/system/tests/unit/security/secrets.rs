@@ -3,7 +3,7 @@ use super::*;
 #[test]
 fn an_entry_is_saved_replaced_and_forgotten() {
     // Its own name, so that no other entry of this user is touched.
-    let name = format!("Foldlark-test-{}", std::process::id());
+    let name = format!("Undofold-test-{}", std::process::id());
     assert_eq!(read(&name).unwrap(), None);
     save(&name, "first", false).unwrap();
     save(&name, "pässwörd ☂", false).unwrap();
@@ -18,7 +18,7 @@ fn an_entry_is_saved_replaced_and_forgotten() {
 
 #[test]
 fn all_entries_of_one_start_go() {
-    let name = |end: &str| format!("Foldlark-test-all-{}{end}", std::process::id());
+    let name = |end: &str| format!("Undofold-test-all-{}{end}", std::process::id());
     for end in [":1", ":2", "-other"] {
         save(&name(end), "secret", false).unwrap();
     }

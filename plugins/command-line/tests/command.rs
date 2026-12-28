@@ -73,12 +73,12 @@ struct Place(PathBuf);
 
 impl Place {
     fn new(name: &str) -> Self {
-        let folder = env::temp_dir().join(format!("foldlark-command-test-{}-{name}", std::process::id()));
+        let folder = env::temp_dir().join(format!("undofold-command-test-{}-{name}", std::process::id()));
         fs::create_dir_all(folder.join("a b")).unwrap();
         fs::create_dir_all(folder.join("data")).unwrap();
         fs::write(folder.join(r"a b\file.txt"), "test").unwrap();
-        fs::copy(env!("CARGO_BIN_EXE_foldlark-command"), folder.join("foldlark.com")).unwrap();
-        fs::copy(env::current_exe().unwrap(), folder.join("foldlark.exe")).unwrap();
+        fs::copy(env!("CARGO_BIN_EXE_undofold-command"), folder.join("undofold.com")).unwrap();
+        fs::copy(env::current_exe().unwrap(), folder.join("undofold.exe")).unwrap();
         Self(folder)
     }
 
@@ -89,12 +89,12 @@ impl Place {
     }
 
     /// Runs the command. `slow` is for an app that it starts.
-    fn foldlark(&self, slow: u32, arguments: &[&str]) -> Output {
-        self.program("foldlark.com", slow).args(arguments).output().unwrap()
+    fn undofold(&self, slow: u32, arguments: &[&str]) -> Output {
+        self.program("undofold.com", slow).args(arguments).output().unwrap()
     }
 
     fn start_app(&self) -> Child {
-        let app = self.program("foldlark.exe", 0).spawn().unwrap();
+        let app = self.program("undofold.exe", 0).spawn().unwrap();
         self.until(|heard| heard.starts_with("started"));
         app
     }
@@ -146,43 +146,43 @@ fn asked(path: &Path, kind: &str) -> String {
 }
 
 fn words_need_no_app(place: &Place) {
-    let help = place.foldlark(0, &["--help"]);
+    let help = place.undofold(0, &["--help"]);
     check(&help, 0);
     assert!(String::from_utf8(help.stdout).unwrap().contains("--select"));
-    let actions = String::from_utf8(place.foldlark(0, &["--actions"]).stdout).unwrap();
+    let actions = String::from_utf8(place.undofold(0, &["--actions"]).stdout).unwrap();
     assert!(actions.lines().any(|line| line.starts_with("copy_path ") && line.ends_with("Copy path")), "{actions}");
-    check(&place.foldlark(0, &["--no-such-option"]), 2);
-    check(&place.foldlark(0, &["--run", "no_such_action"]), 2);
-    let gone = place.foldlark(0, &["gone"]);
+    check(&place.undofold(0, &["--no-such-option"]), 2);
+    check(&place.undofold(0, &["--run", "no_such_action"]), 2);
+    let gone = place.undofold(0, &["gone"]);
     check(&gone, 3);
     assert!(String::from_utf8(gone.stderr).unwrap().contains("gone"));
     // Without a window there is nothing to run an action on, and none opens for it.
-    check(&place.foldlark(0, &["--run", "refresh"]), 4);
+    check(&place.undofold(0, &["--run", "refresh"]), 4);
     assert_eq!(place.heard(), "");
 }
 
 fn it_speaks_the_language_of_the_app(place: &Place) {
     let says = |language: &str, words: &str| {
         fs::write(place.path(r"data\settings.json"), format!("{{\"language\": \"{language}\"}}")).unwrap();
-        let help = String::from_utf8(place.foldlark(0, &["--help"]).stdout).unwrap();
+        let help = String::from_utf8(place.undofold(0, &["--help"]).stdout).unwrap();
         assert!(help.contains(words), "{help}");
     };
-    says("german", "Terminal.\n\n  foldlark [Optionen]");
-    says("english", "terminal.\n\n  foldlark [options]");
+    says("german", "Terminal.\n\n  undofold [Optionen]");
+    says("english", "terminal.\n\n  undofold [options]");
     // A mistake in the file harms nothing and stays for the app to tell.
-    says("no such language", "foldlark [");
+    says("no such language", "undofold [");
     assert_eq!(fs::read_dir(place.path("data")).unwrap().count(), 1);
 }
 
 fn the_running_app_gets_the_question(place: &Place) {
     let mut app = place.start_app();
     let (folder, file) = (place.path("a b"), place.path(r"a b\file.txt"));
-    check(&place.foldlark(0, &["a b"]), 0);
+    check(&place.undofold(0, &["a b"]), 0);
     // Not split by quotes, and with the slash that PowerShell adds.
-    check(&place.foldlark(0, &["--pane", "a", "b\\"]), 0);
-    check(&place.foldlark(0, &[r"a b\file.txt"]), 0);
-    check(&place.foldlark(0, &["-w"]), 0);
-    check(&place.foldlark(0, &["-t", r"/select,a b\file.txt", "--run", "go-home"]), 0);
+    check(&place.undofold(0, &["--pane", "a", "b\\"]), 0);
+    check(&place.undofold(0, &[r"a b\file.txt"]), 0);
+    check(&place.undofold(0, &["-w"]), 0);
+    check(&place.undofold(0, &["-t", r"/select,a b\file.txt", "--run", "go-home"]), 0);
     assert!(app.wait().unwrap().success());
     let heard = place.heard();
     let mut lines = heard.lines().skip(1);
@@ -203,7 +203,7 @@ fn the_running_app_gets_the_question(place: &Place) {
 fn the_app_is_started_when_none_runs(place: &Place) {
     let started = Instant::now();
     // This waits until nobody holds the output any more, or 20 seconds if the app got it.
-    check(&place.foldlark(1500, &["--select", r"a b\file.txt"]), 0);
+    check(&place.undofold(1500, &["--select", r"a b\file.txt"]), 0);
     assert!(started.elapsed() < Duration::from_secs(10), "{:?}", started.elapsed());
     place.until(|heard| heard.ends_with('\n'));
     let file = format!("/select,{}", place.path(r"a b\file.txt").display());
@@ -211,14 +211,14 @@ fn the_app_is_started_when_none_runs(place: &Place) {
     let own = place.0.display();
     assert_eq!(place.heard().trim_end(), format!("started {:?} in {own}", [file]));
     // It ends once it is there and has run an action.
-    while !place.foldlark(0, &["--run", "go_home"]).status.success() {
+    while !place.undofold(0, &["--run", "go_home"]).status.success() {
         assert!(started.elapsed() < Duration::from_secs(10));
         thread::sleep(Duration::from_millis(50));
     }
 }
 
 fn an_action_waits_for_the_app_and_runs_once(place: &Place) {
-    check(&place.foldlark(400, &["a b", "--run", "go_home"]), 0);
+    check(&place.undofold(400, &["a b", "--run", "go_home"]), 0);
     let heard = place.heard();
     let runs = heard.lines().filter(|line| line.starts_with("Run")).count();
     assert_eq!(runs, 2, "once refused, then done: {heard}");
@@ -226,15 +226,15 @@ fn an_action_waits_for_the_app_and_runs_once(place: &Place) {
 
 fn what_the_app_refuses_is_said(place: &Place) {
     let mut app = place.start_app();
-    let refused = place.foldlark(0, &["--run", "delete"]);
+    let refused = place.undofold(0, &["--run", "delete"]);
     check(&refused, 4);
     assert_eq!(String::from_utf8(refused.stderr).unwrap().trim_end(), "Select something first.");
-    check(&place.foldlark(0, &["--run", "go_home"]), 0);
+    check(&place.undofold(0, &["--run", "go_home"]), 0);
     assert!(app.wait().unwrap().success());
     assert!(place.log().contains(r#""event":"automation.run.failed""#));
 }
 
 fn without_the_app_nothing_breaks(place: &Place) {
-    fs::write(place.path("foldlark.exe"), "not a program").unwrap();
-    check(&place.foldlark(0, &["a b"]), 1);
+    fs::write(place.path("undofold.exe"), "not a program").unwrap();
+    check(&place.undofold(0, &["a b"]), 1);
 }

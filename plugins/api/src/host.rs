@@ -116,11 +116,11 @@ struct State {
 }
 
 impl Plugin {
-    /// The plugin `foldlark-<name>.exe` beside our own program. It writes its logs below `data`.
+    /// The plugin `undofold-<name>.exe` beside our own program. It writes its logs below `data`.
     /// Nothing starts yet.
     pub fn new(name: &str, data: &Path) -> Self {
         let own = std::env::current_exe().unwrap_or_default();
-        Self::at(own.with_file_name(format!("foldlark-{name}.exe")), vec![data.into()])
+        Self::at(own.with_file_name(format!("undofold-{name}.exe")), vec![data.into()])
     }
 
     /// Any program that calls [`crate::serve`].

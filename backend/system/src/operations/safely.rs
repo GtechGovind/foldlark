@@ -74,8 +74,8 @@ pub(crate) fn clean_up(path: &Path) {
     }
 }
 
-const NEW: &str = ".foldlark-new";
-const OLD: &str = ".foldlark-old";
+const NEW: &str = ".undofold-new";
+const OLD: &str = ".undofold-old";
 
 /// The ending stays, because it tells Windows what kind of file it is.
 fn beside(path: &Path, mark: &str) -> PathBuf {

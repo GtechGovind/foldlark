@@ -37,15 +37,15 @@ use crate::{
 fn has_plugin() -> bool {
     static COPY: Once = Once::new();
     let own = std::env::current_exe().unwrap();
-    let beside = own.with_file_name("foldlark-archives.exe");
-    let built = own.ancestors().skip(2).map(|folder| folder.join("foldlark-archives.exe")).find(|file| file.exists());
+    let beside = own.with_file_name("undofold-archives.exe");
+    let built = own.ancestors().skip(2).map(|folder| folder.join("undofold-archives.exe")).find(|file| file.exists());
     COPY.call_once(|| {
         if let Some(built) = built {
             fs::copy(built, &beside).unwrap();
         }
     });
     if !beside.exists() {
-        println!("not tested, because foldlark-archives.exe is not built");
+        println!("not tested, because undofold-archives.exe is not built");
     }
     beside.exists()
 }

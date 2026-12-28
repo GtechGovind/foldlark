@@ -9,7 +9,7 @@ use super::ActionId::{self, *};
 #[serde(rename_all = "snake_case")]
 pub enum KeySet {
     #[default]
-    Foldlark,
+    Undofold,
     FileExplorer,
     TotalCommander,
     Finder,
@@ -105,11 +105,11 @@ const VIM: &[Line] = &[
 ];
 
 impl KeySet {
-    pub const ALL: [Self; 5] = [Self::Foldlark, Self::FileExplorer, Self::TotalCommander, Self::Finder, Self::Vim];
+    pub const ALL: [Self; 5] = [Self::Undofold, Self::FileExplorer, Self::TotalCommander, Self::Finder, Self::Vim];
 
     fn lines(self) -> &'static [Line] {
         match self {
-            Self::Foldlark => &[],
+            Self::Undofold => &[],
             Self::FileExplorer => FILE_EXPLORER,
             Self::TotalCommander => TOTAL_COMMANDER,
             Self::Finder => FINDER,

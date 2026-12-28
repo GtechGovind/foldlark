@@ -1,6 +1,6 @@
 # plugins/shell-host
 
-Runs code of other installed programs, so that it never runs inside the app. The program is `foldlark-shell-host`.
+Runs code of other installed programs, so that it never runs inside the app. The program is `undofold-shell-host`.
 
 What it does now:
 

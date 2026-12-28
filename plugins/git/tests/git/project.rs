@@ -32,7 +32,7 @@ impl Project {
     pub fn folder() -> Self {
         static NEXT: AtomicU32 = AtomicU32::new(0);
         let number = NEXT.fetch_add(1, Ordering::Relaxed);
-        let path = std::env::temp_dir().join(format!("foldlark-git-{}-{number}", std::process::id()));
+        let path = std::env::temp_dir().join(format!("undofold-git-{}-{number}", std::process::id()));
         fs::create_dir_all(&path).unwrap();
         Self(path)
     }

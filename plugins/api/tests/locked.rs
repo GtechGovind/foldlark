@@ -163,7 +163,7 @@ fn free() -> Plugin {
 }
 
 fn locked() -> Plugin {
-    named("Foldlark.Test", true)
+    named("Undofold.Test", true)
 }
 
 fn named(name: &str, draws: bool) -> Plugin {
@@ -216,7 +216,7 @@ fn reaches_nothing() {
         ("start", &command),
     ]
     .map(|(what, with)| (what, with.to_owned()));
-    let (free, locked, stricter) = (free(), locked(), named("Foldlark.Test", false));
+    let (free, locked, stricter) = (free(), locked(), named("Undofold.Test", false));
     for (what, with) in &tricks {
         assert_eq!(ask(&free, what, with), Ok(1), "{what} does not even work without a lock");
         let _ = fs::remove_file(folder.0.join("new.txt"));
@@ -270,14 +270,14 @@ fn only_reads() {
 }
 
 fn has_no_windows() {
-    assert_eq!(ask(&named("Foldlark.Test", true), "window", ""), Ok(1), "the trick does not even work");
-    let without = named("Foldlark.Test", false);
+    assert_eq!(ask(&named("Undofold.Test", true), "window", ""), Ok(1), "the trick does not even work");
+    let without = named("Undofold.Test", false);
     assert!(ask(&without, "window", "") != Ok(1));
     assert_eq!(ask(&without, "read", "nothing"), Ok(0));
 }
 
 fn never_meet() {
-    let (one, other, same) = (named("Foldlark.One", false), named("Foldlark.Two", false), named("Foldlark.One", false));
+    let (one, other, same) = (named("Undofold.One", false), named("Undofold.Two", false), named("Undofold.One", false));
     let who = |plugin| ask(plugin, "who", "").unwrap();
     assert_eq!(ask(&free(), "who", ""), Ok(0));
     assert_eq!(who(&one), who(&same));
@@ -290,7 +290,7 @@ fn never_meet() {
 }
 
 fn endless_ends() {
-    let plugin = named("Foldlark.Test", false);
+    let plugin = named("Undofold.Test", false);
     let short = Duration::from_millis(300);
     let begun = std::time::Instant::now();
     let answer: Result<u64, _> = plugin.call(&("loop", ""), short, &|| false, &mut |_: u32| ());
@@ -301,7 +301,7 @@ fn endless_ends() {
 }
 
 fn rubbish_ends() {
-    let plugin = named("Foldlark.Test", false);
+    let plugin = named("Undofold.Test", false);
     for (what, with) in [("rubbish", "text"), ("rubbish", "size"), ("rubbish", "zeros"), ("deep", "")] {
         assert_eq!(ask(&plugin, what, with), Err(PluginError::Broken), "{what} {with}");
     }

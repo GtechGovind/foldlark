@@ -52,7 +52,7 @@
   "sharing.page.give": "Mit der Kamera des Handys scannen, um Dateien an diesen PC zu senden.",
   "sharing.page.until": "Gilt für ein Handy, bis {}.",
   "sharing.page.safe": "Das Handy muss im selben WLAN sein. Die Dateien sind unterwegs nicht verschlüsselt, darum nur ein vertrauenswürdiges WLAN benutzen.",
-  "sharing.page.help": "Wenn sich die Seite nicht öffnet, bitte Foldlark in der Windows-Firewall erlauben.",
+  "sharing.page.help": "Wenn sich die Seite nicht öffnet, bitte Undofold in der Windows-Firewall erlauben.",
   "sharing.page.firewall": "Firewall",
   "sharing.page.copy": "Link kopieren",
   "sharing.page.copied": "Link kopiert. Er geht einmal.",

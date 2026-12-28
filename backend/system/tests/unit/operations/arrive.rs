@@ -43,8 +43,8 @@ fn it_never_replaces_and_leaves_nothing_behind() {
 
 #[test]
 fn only_our_own_names_count_as_cut_off() {
-    assert!(Arriving::is_part("~foldlark-123.part"));
-    for name in ["~foldlark-.part", "~foldlark-a.part", "a.part", "~foldlark-1.part.jpg", "~1-2.tmp"] {
+    assert!(Arriving::is_part("~undofold-123.part"));
+    for name in ["~undofold-.part", "~undofold-a.part", "a.part", "~undofold-1.part.jpg", "~1-2.tmp"] {
         assert!(!Arriving::is_part(name), "{name}");
     }
 }

@@ -18,7 +18,7 @@ fn main() -> ExitCode {
     // Needed to see which program made the pipe when another person gave the admin rights. Without it that check fails.
     let _ = security::allow_seeing_programs();
     // The app is the program beside this one. Nobody else gets anything done.
-    let done = do_one_job(&pipe, &own.with_file_name("Foldlark.exe"), |work, app| {
+    let done = do_one_job(&pipe, &own.with_file_name("Undofold.exe"), |work, app| {
         let places = Places::of_windows().map_err(|_| "failed")?;
         if matches!(work, AdminWork::TakeOwnership(_) | AdminWork::GiveBack(_)) {
             // Everything else works only where an administrator may do it anyway.

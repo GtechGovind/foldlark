@@ -7,7 +7,7 @@ pub struct TestKey(pub Key, pub String);
 impl TestKey {
     pub fn new() -> Self {
         static NEXT: AtomicU32 = AtomicU32::new(0);
-        let name = format!(r"Software\FoldlarkTest-{}-{}", std::process::id(), NEXT.fetch_add(1, Ordering::Relaxed));
+        let name = format!(r"Software\UndofoldTest-{}-{}", std::process::id(), NEXT.fetch_add(1, Ordering::Relaxed));
         Self(Key::of_user().create(&name).unwrap(), name)
     }
 
