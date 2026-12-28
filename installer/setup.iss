@@ -147,13 +147,14 @@ end;
 { Ends the copies that run from our folder, also the one without a window, and plugins. A copy from elsewhere goes on. }
 function EndCopies: Boolean;
 var
-  Processes: Variant;
+  Locator, Processes: Variant;
   Path: String;
   I: Integer;
 begin
   Result := True;
   try
-    Processes := CreateOleObject('WbemScripting.SWbemLocator').ConnectServer('.', 'root\cimv2')
+    Locator := CreateOleObject('WbemScripting.SWbemLocator');
+    Processes := Locator.ConnectServer('.', 'root\cimv2')
       .ExecQuery('SELECT * FROM Win32_Process WHERE Name LIKE "foldlark%" OR Name = "{#Command}"');
     for I := 0 to Processes.Count - 1 do
       { Windows does not say where the programs of other users are. }
