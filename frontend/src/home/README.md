@@ -5,6 +5,7 @@ The Home page: cards to continue with, apps, recent files, and drives on the fir
 - `mod.rs`: asks the engine for the page and keeps it.
 - `choices.rs`: what the user hides, pins and brings back.
 - `draw.rs`: the page and its sections. `parts.rs`: one card, app or line.
+- `moment.rs`: what one click opens together again, and new files on drives that were plugged in.
 - `menu.rs`: the right-click menus, also on Shift+F10.
 - `message.rs`: messages at the end of the page, with undo.
 - `words.rs`: names, dates and colours.

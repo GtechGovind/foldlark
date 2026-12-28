@@ -9,7 +9,8 @@ use gpui::{
 use super::{
     MainWindow,
     going::Step,
-    stack::{INSET, Layout, STRIP, TOP, left_out},
+    spring::{Spot, covers, springs},
+    stack::{INSET, Layout, TOP, left_out, strip},
     words,
 };
 use crate::ui::{
@@ -17,11 +18,15 @@ use crate::ui::{
     icons::{folder, icon},
     text::{number, t, t_with},
     theme::{colors, shadow, sizes},
+    touch,
 };
 
 impl MainWindow {
     /// What lies on the front sheet: the head, the panes and the details beside them.
     pub(super) fn front(&self, width: f32, window: &mut Window, cx: &mut Context<Self>) -> AnyElement {
+        if let Some(tool) = self.cover() {
+            return tool.draw();
+        }
         div()
             .relative()
             .size_full()
@@ -29,6 +34,8 @@ impl MainWindow {
             .flex_col()
             .children(self.head(width, cx))
             .child(div().flex_1().min_h_0().flex().child(self.panes(cx)).children(self.details_panel(window, cx)))
+            .children(self.terminal_panel(window, cx))
+            .children(self.touch_bar(cx))
             .children(self.suggestions(cx))
             .into_any_element()
     }
@@ -64,7 +71,7 @@ impl MainWindow {
                 .text_size(px(24.))
                 .font_weight(gpui::FontWeight(680.))
                 .text_color(colors.muted)
-                .child(words::place_name(place, &self.sidebar.drives))
+                .child(self.place_name(place, cx))
         });
         let sheets: Vec<AnyElement> = (0..lines.len())
             .map(|at| {
@@ -102,6 +109,7 @@ impl MainWindow {
                     .when(open > 0., |front| {
                         front.capture_any_mouse_down(cx.listener(|this, _, _, cx| this.close_fan(cx)))
                     })
+                    .map(|front| covers(front, cx))
                     .child(front),
             )
             .into_any_element()
@@ -155,8 +163,8 @@ impl MainWindow {
     fn line(&self, sheet: usize, line: &[ItemPath], room: f32, cx: &mut Context<Self>) -> impl IntoElement + use<> {
         let names: Vec<String> = line.iter().map(|folder| words::folder_name(folder, &self.sidebar.drives)).collect();
         let hidden = left_out(&names, room);
-        let starts_with_drive = line.first().is_some_and(|folder| folder.parent().is_none());
-        let inside = line.last().and_then(|folder| self.fan.lists.get(folder));
+        let root = line.first().filter(|folder| folder.parent().is_none()).map(|root| words::root_icon(root));
+        let inside = self.folders_on(line).and_then(|inside| inside.as_ref().ok());
         let count = inside.map(|inside| match inside.folders.len() {
             1 => t("window.stack.count.one").to_string(),
             many => t_with("window.stack.count.many", number(many)),
@@ -176,12 +184,13 @@ impl MainWindow {
                 parts.push(self.beside_button(at, &name, folder.clone(), cx).into_any_element());
             }
             let place = Place::Folder(folder.clone());
+            let held = place.clone();
             parts.push(
                 pressable(("part", sheet * 100 + at), t_with("window.stack.go", &name), cx)
                     .debug_selector(move || format!("part-{sheet}-{at}"))
                     .px(px(4.))
                     .rounded(px(6.))
-                    .min_w_0()
+                    .min_w(px(touch::target(0.)))
                     .hover(|part| part.text_color(colors.text))
                     .when(is_open && at == last, |part| {
                         part.text_color(colors.text).font_weight(gpui::FontWeight(660.))
@@ -192,17 +201,18 @@ impl MainWindow {
                         this.go_to(Step::To(place.clone()), window, cx);
                         this.focus_pane(window, cx);
                     }))
+                    .map(|part| springs(part, Spot::Place(held), cx))
                     .into_any_element(),
             );
         }
         div()
-            .h(px(STRIP))
+            .h(px(strip()))
             .px(px(20.))
             .flex()
             .items_center()
             .gap(px(4.))
             .font_weight(gpui::FontWeight(560.))
-            .when(starts_with_drive, |row| row.child(icon("drive", px(17.)).text_color(colors.muted)))
+            .children(root.map(|name| icon(name, px(17.)).text_color(colors.muted)))
             .children(parts)
             .children(
                 count
@@ -227,7 +237,24 @@ impl MainWindow {
             Some(Place::Folder(folder)) => Some(folder.clone()),
             _ => None,
         });
-        let list = line.last().and_then(|folder| self.fan.lists.get(folder));
+        let list = self.folders_on(line);
+        let problem = list.and_then(|list| list.as_ref().err()).map(|code| {
+            let why = t(words::not_listed(code));
+            div()
+                .id(("folders-problem", at))
+                .debug_selector(move || format!("fan-problem-{at}"))
+                .role(Role::Status)
+                .aria_label(why)
+                .h(px(sizes(cx).row))
+                .flex()
+                .flex_none()
+                .items_center()
+                .gap(px(14.))
+                .px(px(14.))
+                .child(icon("lock", px(20.)).text_color(colors.muted))
+                .child(div().min_w_0().truncate().child(why))
+        });
+        let list = list.and_then(|list| list.as_ref().ok());
         let rows = list.into_iter().flat_map(|list| &list.folders).enumerate().map(|(row, own)| {
             let is_child = child.as_ref() == Some(own);
             let (name, place) = (words::folder_name(own, &self.sidebar.drives), Place::Folder(own.clone()));
@@ -255,13 +282,14 @@ impl MainWindow {
             .id(("folders", at))
             .role(Role::List)
             .aria_label(t("window.stack.folders"))
-            .h(px((height - STRIP - 4.).max(0.)))
+            .h(px((height - strip() - 4.).max(0.)))
             .px(px(10.))
             .flex()
             .flex_col()
             .overflow_y_scroll()
             .track_scroll(&self.fan.scrolls[at])
             .opacity(open)
+            .children(problem)
             .children(rows)
     }
 }

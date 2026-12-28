@@ -17,7 +17,11 @@ pub struct MenuEdit {
     pub names: BTreeMap<String, String>,
     /// Always at the top, in this order.
     pub pinned: Vec<String>,
-    /// All entries in the user's order. The first part has the buttons at the top. Empty as long as none was moved.
+    /// On the first level, though the app has them in "More" or "Other apps".
+    pub first: Vec<String>,
+    /// In "More", though the app has them on the first level.
+    pub more: Vec<String>,
+    /// The entries of the first level in the user's order. The first part has the buttons at the top. Empty as long as none was moved.
     pub parts: Vec<Vec<String>>,
 }
 
@@ -40,6 +44,15 @@ impl MenuEdit {
 
     pub fn pin(&mut self, id: &str, is_pinned: bool) {
         set(&mut self.pinned, id, is_pinned);
+    }
+
+    /// Puts an entry on the first level or takes it from there. `is_usual` says that the app itself has it there.
+    pub fn raise(&mut self, id: &str, is_first: bool, is_usual: bool) {
+        set(&mut self.first, id, is_first && !is_usual);
+        set(&mut self.more, id, !is_first && is_usual);
+        if !is_first {
+            self.pin(id, false);
+        }
     }
 
     /// An empty name gives the entry its own one back.

@@ -47,7 +47,20 @@ fn a_folder_of_100_000_items_sorts_and_filters_in_time() {
             sort_items(&items, SortOrder { by, ..SortOrder::default() }, &|| false).unwrap();
         });
     }
+    let second =
+        SortOrder { by: SortBy::Type, then: Some(Column { by: SortBy::Size, descending: true }), ..Default::default() };
+    check("sort by type and size", Duration::from_millis(150), || {
+        sort_items(&items, second, &|| false).unwrap();
+    });
     let sorted = sort_items(&items, SortOrder::default(), &|| false).unwrap();
+    let today = Today::new(UNIX_EPOCH + Duration::from_secs(1_800_000_000), 0);
+    for by in [SortBy::Name, SortBy::Date, SortBy::Type, SortBy::Size] {
+        check(&format!("group by {by:?}"), Duration::from_millis(100), || {
+            let mut rows = sorted.clone();
+            let ranks = group_items(&items, &mut rows, by, SortOrder::default(), today);
+            assert!(groups(&items, &rows, by, &ranks, today).len() > 1);
+        });
+    }
     for text in
         ["", "e", "report", "final report 1", "ür 7", "*.jpg", "*report*1?.pdf", r"/\d{3}\.(jpg|png)$/", "/^img.*7/"]
     {

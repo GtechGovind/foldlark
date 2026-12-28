@@ -6,6 +6,7 @@ use backend_core::{
     home::{Never, Reason, When},
     items::{ItemPath, day_of},
 };
+use backend_engine::eject::Condition;
 use backend_engine::home::{Drive, DriveKind, DriveState};
 use gpui::SharedString;
 
@@ -37,6 +38,9 @@ pub fn reason(reason: &Reason, is_app: bool) -> SharedString {
         Reason::FilesUsedInside(count) => t_with("home.inside.many", count).into(),
         Reason::UsedWithThisProject(folder) => t_with("home.with_project", name(folder)).into(),
         Reason::InPinnedFolder => t("home.in_pin").into(),
+        Reason::OftenAtThisTime => t("home.this_time").into(),
+        Reason::InThisProject(folder) => t_with("home.in_project", name(folder)).into(),
+        Reason::OnThisDevice(root) => t_with("home.on_device", name(root)).into(),
     }
 }
 
@@ -50,6 +54,9 @@ pub fn detail(reason: &Reason, is_app: bool) -> &'static str {
         Reason::FilesUsedInside(_) => "home.detail.inside",
         Reason::UsedWithThisProject(_) => "home.detail.with_project",
         Reason::InPinnedFolder => "home.detail.in_pin",
+        Reason::OftenAtThisTime => "home.detail.this_time",
+        Reason::InThisProject(_) => "home.detail.in_project",
+        Reason::OnThisDevice(_) => "home.detail.on_device",
     }
 }
 
@@ -102,6 +109,15 @@ pub fn hidden(rule: &Never) -> SharedString {
     }
 }
 
+/// What to tell the user about the state of a disk. Nothing while it is good.
+pub(crate) fn health_hint(health: Condition) -> Option<&'static str> {
+    match health {
+        Condition::Failing => Some("home.drive.bad"),
+        Condition::WornOut | Condition::Problem => Some("home.drive.warning"),
+        _ => None,
+    }
+}
+
 /// A drive's name and what is known about its space.
 pub fn drive(drive: &Drive) -> (SharedString, SharedString) {
     let own_name = match &drive.state {
@@ -119,6 +135,7 @@ pub fn drive(drive: &Drive) -> (SharedString, SharedString) {
         DriveState::Ready(volume) => t_with("home.drive.free", size(volume.space.free)).into(),
         // A card reader without a card, or a disc drive without a disc.
         DriveState::Unavailable(error) if error.code() == "drive_gone" => t("home.drive.empty").into(),
+        DriveState::Unavailable(error) if error.code() == "locked" => t("home.drive.locked").into(),
         DriveState::Unavailable(_) => t("home.drive.closed").into(),
         DriveState::NotAnswering => t("home.drive.silent").into(),
     };

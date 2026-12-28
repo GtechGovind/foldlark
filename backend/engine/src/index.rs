@@ -15,6 +15,7 @@ use std::{
 };
 
 use backend_core::logs::{Job, events};
+use backend_index::News;
 
 use crate::session::{FindDrives, Session, find_drives, is_reading};
 
@@ -62,6 +63,8 @@ pub struct Indexing {
     find: FindDrives,
     /// Bytes in `folder` while the index is off.
     left: Arc<AtomicU64>,
+    /// Told of every change, also when the index is turned off and on again.
+    pub news: Arc<News>,
 }
 
 #[derive(Default)]
@@ -73,7 +76,13 @@ struct Now {
 
 impl Indexing {
     pub fn new(folder: &Path) -> Self {
-        Self { folder: folder.into(), now: Mutex::default(), find: Arc::new(find_drives), left: Arc::default() }
+        Self {
+            folder: folder.into(),
+            now: Mutex::default(),
+            find: Arc::new(find_drives),
+            left: Arc::default(),
+            news: Arc::default(),
+        }
     }
 
     /// The running index, or `None` when it is off.
@@ -182,7 +191,7 @@ impl Indexing {
     }
 
     fn begin(&self, now: &mut Now, skips: Vec<String>, anew: bool) {
-        let begun = Session::new(&self.folder, skips, self.find.clone()).and_then(|session| {
+        let begun = Session::new(&self.folder, skips, self.find.clone(), self.news.clone()).and_then(|session| {
             let session = Arc::new(session);
             let (worker, folder, left, before) =
                 (session.clone(), self.folder.clone(), self.left.clone(), now.last.take());

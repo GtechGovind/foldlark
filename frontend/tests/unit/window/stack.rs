@@ -21,7 +21,7 @@ fn the_nearest_folder_has_a_sheet_of_its_own() {
 #[test]
 fn a_long_line_keeps_its_first_and_last_two() {
     let names = |many: usize| vec!["Folder".to_string(); many];
-    assert_eq!(left_out(&names(5), 1000.), 0);
+    assert_eq!((left_out(&names(4), 1000.), left_out(&names(5), 1000.)), (0, 2));
     assert_eq!(left_out(&names(9), 1000.), 6);
     assert_eq!(left_out(&names(4), 200.), 1);
     // Two always stay.
@@ -58,6 +58,38 @@ fn the_sheets_slide_apart_show_their_folders_and_lead_there(cx: &mut TestAppCont
     let sheet = cx.debug_bounds("sheet-1").unwrap();
     cx.simulate_click(gpui::point(sheet.right() - px(60.), sheet.top() + px(12.)), Modifiers::default());
     until(cx, |cx| place(&view, cx) == Place::Folder(one.join("two")));
+}
+
+#[gpui::test]
+fn a_key_opens_the_stack_and_escape_closes_it(cx: &mut TestAppContext) {
+    let (folder, view, cx) = start(cx, |folder| Place::Folder(folder.make("one/two/three")));
+    let is_open = |cx: &mut VisualTestContext| view.read_with(cx, |view, _| view.fan.open.end() > 0.);
+    cx.simulate_keystrokes("alt-down");
+    assert!(is_open(cx));
+    // The place stays, and only the sheets close.
+    cx.simulate_keystrokes("escape");
+    assert!(!is_open(cx));
+    assert_eq!(place(&view, cx), Place::Folder(folder.0.join("one/two/three")));
+    cx.simulate_keystrokes("alt-down alt-down");
+    assert!(!is_open(cx), "the same key closes it");
+}
+
+#[gpui::test]
+fn a_sheet_says_why_its_folders_cannot_be_read(cx: &mut TestAppContext) {
+    let (folder, view, cx) = start(cx, |folder| Place::Folder(folder.make("one/two/three")));
+    cx.simulate_resize(size(px(1200.), px(800.)));
+    cx.update(|_, cx| view.update(cx, |view, cx| view.open_fan(cx)));
+    until(cx, |cx| view.read_with(cx, |view, _| view.fan.lists.len() == 2));
+    assert!(cx.debug_bounds("fan-problem-1").is_none());
+    cx.update(|_, cx| {
+        view.update(cx, |view, cx| {
+            view.fan.lists.insert(folder.0.join("one/two"), Err("access_denied"));
+            cx.notify();
+        });
+    });
+    settle(cx);
+    let problem = cx.debug_bounds("fan-problem-1").unwrap();
+    assert!(problem.bottom() <= cx.debug_bounds("front").unwrap().top(), "{problem:?}");
 }
 
 #[gpui::test]

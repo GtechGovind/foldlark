@@ -7,9 +7,10 @@ use backend_core::{
     items::{ItemKind, ItemPath},
     navigation::Place,
 };
+use backend_engine::shelf::Download;
 use gpui::{Context, Entity, KeyDownEvent, Pixels, Point, SharedString, WeakEntity, Window};
 
-use super::{AppCard, HomeView, Item, words};
+use super::{AppCard, HomeView, Item, downloads::filing, moment::Group, words};
 use crate::{
     app::Command,
     menus::{self, Menu, Row},
@@ -21,12 +22,14 @@ use crate::{
 pub(super) enum Target {
     Item(Rc<Item>),
     App(Rc<AppCard>),
+    Group(Rc<Group>),
+    Download(Rc<Download>),
     /// The free room around them.
     Page,
 }
 
 /// Whether a key opens the menu of what has the keyboard.
-pub(super) fn opens_menu(event: &KeyDownEvent) -> bool {
+pub(crate) fn opens_menu(event: &KeyDownEvent) -> bool {
     let key = &event.keystroke;
     key.key == "menu" || key.key == "f10" && key.modifiers.shift
 }
@@ -44,6 +47,8 @@ impl Target {
         let mut groups = match self {
             Self::Item(item) => of_item(item, &view),
             Self::App(app) => of_app(app, &view),
+            Self::Group(group) => of_group(group, &view),
+            Self::Download(download) => of_download(download, &view),
             Self::Page => vec![vec![row("refresh", "home.menu.refresh", &view, |view, _, cx| view.refresh(cx))]],
         };
         // Everything the user hid. Choosing one brings it back.
@@ -115,6 +120,38 @@ fn of_item(item: &Rc<Item>, view: &WeakEntity<HomeView>) -> Vec<Vec<Row>> {
         rules.push(Row { name: Some(label), ..never("home.never.type", rule, name, view) });
     }
     vec![vec![open, also, pin], rules]
+}
+
+fn of_group(group: &Rc<Group>, view: &WeakEntity<HomeView>) -> Vec<Vec<Row>> {
+    let all = group.clone();
+    let open = row("window", "home.together.open", view, move |view, window, cx| view.open_group(&all, window, cx));
+    let Some(folder) = group.project.clone() else { return vec![vec![open], vec![why("home.detail.together", view)]] };
+    let place = Place::Folder(folder.clone());
+    vec![
+        vec![open, Row::ask("folder-open", "home.menu.open_folder", Command::Go(place))],
+        vec![
+            why("home.detail.project", view),
+            never("home.never.folder", Never::Folder(folder), group.name.clone(), view),
+        ],
+    ]
+}
+
+fn of_download(download: &Rc<Download>, view: &WeakEntity<HomeView>) -> Vec<Vec<Row>> {
+    let (path, opened) = (download.path.clone(), download.path.clone());
+    let mut rows = vec![Row::ask("folder-open", "home.menu.reveal", Command::Reveal(path))];
+    if !download.is_running {
+        let open = move |view: &mut HomeView, window: &mut Window, cx: &mut Context<HomeView>| {
+            view.open(&opened, ItemKind::File, window, cx);
+        };
+        rows.insert(0, row("window", "home.menu.open", view, open));
+    }
+    if let Some(name) = filing(download) {
+        let filed = download.clone();
+        let file_away =
+            row("move", "home.download.move", view, move |view, window, cx| view.file_away(&filed, window, cx));
+        rows.push(Row { name: Some(name), ..file_away });
+    }
+    vec![rows]
 }
 
 fn of_app(app: &Rc<AppCard>, view: &WeakEntity<HomeView>) -> Vec<Vec<Row>> {

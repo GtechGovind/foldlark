@@ -5,16 +5,20 @@
 
 use std::{io, path::PathBuf, sync::mpsc, thread, time::Duration};
 
-use backend_core::logs::{Job, events};
+use backend_core::{
+    logs::{Job, events},
+    settings::Terminal,
+};
 use backend_system::{
     apps::downloads_folder,
+    folders::link_target,
     input,
     shell::{self, ShellError},
 };
 
 pub use backend_system::{
-    input::Dragged,
-    shell::{App, Verb},
+    input::{Content, Dragged, is_pen},
+    shell::{App, Template, TemplateContent, Verb},
 };
 
 use crate::{Cancel, Events, Running};
@@ -88,6 +92,18 @@ impl Shell {
         })
     }
 
+    /// The kinds of new files for the "New" menu. Give the chosen one to `Task::NewFrom`. Sends one answer.
+    pub fn templates(&self) -> io::Result<Running<Vec<Template>>> {
+        Running::start("templates", |events, _| {
+            events.send(shell::templates());
+        })
+    }
+
+    /// Where the user puts their own templates, to show that folder.
+    pub fn template_folder(&self) -> Option<PathBuf> {
+        shell::template_folder().ok()
+    }
+
     /// Opens a folder in File Explorer, or shows a file selected in its folder.
     ///
     /// `place` can also be a Windows name such as `shell:ControlPanelFolder`.
@@ -96,8 +112,13 @@ impl Shell {
     }
 
     /// Opens a terminal in `folder`. As administrator, Windows asks the user first.
-    pub fn open_terminal(&self, folder: PathBuf, as_admin: bool) -> io::Result<Running<&'static str>> {
-        once("terminal", move || shell::open_terminal(&folder, as_admin))
+    pub fn open_terminal(&self, folder: PathBuf, as_admin: bool, which: Terminal) -> io::Result<Running<&'static str>> {
+        once("terminal", move || shell::open_terminal(&folder, as_admin, which))
+    }
+
+    /// The user's own folder.
+    pub fn home_folder(&self) -> Option<PathBuf> {
+        std::env::var_os("USERPROFILE").map(PathBuf::from)
     }
 
     /// The user's Downloads folder, also when they moved it to another drive.
@@ -108,6 +129,16 @@ impl Shell {
     /// Puts files on the Windows clipboard, so other apps can paste them too.
     pub fn put_on_clipboard(&self, files: &[PathBuf], cut: bool) -> Result<(), &'static str> {
         input::put_on_clipboard(files, cut).map_err(|reason| reason.code())
+    }
+
+    /// Shows a message in the corner of the screen. Sends once when the user clicks on it.
+    pub fn show_notice(&self, title: String, text: String) -> io::Result<Running<()>> {
+        Running::start("notice", move |events, _| {
+            // Without the message the panel in the window still tells it.
+            if shell::show_notice(&title, &text) == Ok(true) {
+                events.send(());
+            }
+        })
     }
 
     /// Files on the clipboard, and whether they were cut.
@@ -126,9 +157,41 @@ impl Shell {
         input::has_files_on_clipboard()
     }
 
+    /// Whether there is a picture or a text that can become a file. As quick as [`Self::can_paste`].
+    pub fn has_content(&self) -> bool {
+        input::has_content_on_clipboard()
+    }
+
+    /// The copied picture or text. The error is a short code.
+    pub fn content(&self) -> io::Result<Running<Result<Content, &'static str>>> {
+        Running::start("clipboard", |events, _| {
+            events.send(input::content_on_clipboard().map_err(|reason| reason.code()));
+        })
+    }
+
     /// Takes cut files off the clipboard once they were moved, so they cannot be pasted twice.
     pub fn clear_cut_files(&self, moved: Vec<PathBuf>) -> io::Result<Running<()>> {
         Running::start("clipboard", move |_, _| input::clear_cut_files(&moved))
+    }
+
+    /// A place on this PC whose path was copied as text. Sends nothing when the clipboard holds anything else.
+    ///
+    /// The text may be private, so it goes no further than this look.
+    pub fn copied_path(&self) -> io::Result<Running<PathBuf>> {
+        Running::start("copied-path", move |events, _| {
+            if let Some(path) = input::path_on_clipboard().filter(|path| path.exists()) {
+                events.send(path);
+            }
+        })
+    }
+
+    /// Where a link or a shortcut leads. Sends nothing for other items.
+    pub fn link_target(&self, item: PathBuf) -> io::Result<Running<PathBuf>> {
+        Running::start("link-target", move |events, _| {
+            if let Some(target) = link_target(&item) {
+                events.send(target);
+            }
+        })
     }
 
     /// Drags files out of our window until the user lets go. Windows needs this on the window's thread.

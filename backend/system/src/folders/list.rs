@@ -2,9 +2,11 @@
 
 use super::{
     FolderError,
+    far::read_far,
     path::open_folder,
     records::{Buffer, name_at, records, u32_at, u64_at},
 };
+use crate::network::is_far;
 use crate::shell::rules::Drives;
 use backend_core::{
     items::{Item, ItemKind},
@@ -12,6 +14,7 @@ use backend_core::{
 };
 use std::{
     ffi::OsString,
+    fs,
     mem::offset_of,
     os::windows::{ffi::OsStringExt, io::AsRawHandle},
     path::Path,
@@ -36,14 +39,19 @@ const WINDOWS_TO_UNIX: Duration = Duration::from_secs(11_644_473_600);
 
 /// Sends every item of `folder` in batches, a small one first, and returns how many there were.
 ///
-/// Returns `None` when `stopped` ended it early. Logs `folder.open`, so the caller must not.
+/// A folder on another PC may stop answering. While it is silent, empty batches come, so that the caller can do other
+/// work. Returns `None` when `stopped` ended it early. Logs `folder.open`, so the caller must not.
 pub fn list_folder(
     folder: &Path,
     stopped: &dyn Fn() -> bool,
     on_batch: &mut dyn FnMut(Vec<Item>),
 ) -> Result<Option<u64>, FolderError> {
     let job = Job::start(events::FOLDER_OPEN);
-    let result = read(folder, &job, stopped, on_batch);
+    let result = if is_far(folder) {
+        read_far(folder, true, stopped, on_batch)
+    } else {
+        read(folder, &|count| job.step(".first_rows", Some(count)), stopped, on_batch)
+    };
     match &result {
         Ok(Some(count)) => job.done(Some(*count)),
         Ok(None) => drop(job),
@@ -52,9 +60,32 @@ pub fn list_folder(
     result
 }
 
-fn read(
+/// Sends every item of one of many folders. The caller logs all of them together.
+///
+/// Without `follows_links`, a folder that is only a link to another one counts as empty, so nobody goes in circles.
+pub fn list_one_of_many(
     folder: &Path,
-    job: &Job,
+    follows_links: bool,
+    stopped: &dyn Fn() -> bool,
+    on_batch: &mut dyn FnMut(Vec<Item>),
+) -> Result<(), FolderError> {
+    if is_far(folder) {
+        return read_far(folder, follows_links, stopped, on_batch).map(drop);
+    }
+    if !follows_links && is_link(folder) {
+        return Ok(());
+    }
+    read(folder, &|_| {}, stopped, on_batch).map(drop)
+}
+
+pub(super) fn is_link(folder: &Path) -> bool {
+    fs::symlink_metadata(folder).is_ok_and(|found| found.is_symlink())
+}
+
+/// `on_first` hears how many came first.
+pub(super) fn read(
+    folder: &Path,
+    on_first: &dyn Fn(u64),
     stopped: &dyn Fn() -> bool,
     on_batch: &mut dyn FnMut(Vec<Item>),
 ) -> Result<Option<u64>, FolderError> {
@@ -95,9 +126,9 @@ fn read(
             on_batch(std::mem::take(&mut batch));
         }
         if first {
-            job.step(".first_rows", Some(count));
-            first = false;
+            on_first(count);
         }
+        first = false;
         if !more {
             return Ok(Some(count));
         }
@@ -120,7 +151,7 @@ fn item_from_record(record: &[u16]) -> Option<Item> {
 /// Reads one row from its folder's list. The file itself is never opened.
 ///
 /// `NotFound` when it does not exist.
-pub(super) fn read_item(path: &Path) -> Result<Item, FolderError> {
+pub fn read_item(path: &Path) -> Result<Item, FolderError> {
     let mut found = WIN32_FIND_DATAW::default();
     // SAFETY: `found` is the structure this level fills, and the handle is closed right after.
     unsafe {

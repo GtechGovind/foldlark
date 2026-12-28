@@ -18,11 +18,13 @@ use crate::ui::{
     icons::{folder, icon},
     text::{shortcut, t, t_with},
     theme::{colors, shadow, sizes},
+    touch,
 };
 use crate::window::{
     MainWindow,
+    spring::{Spot, springs},
     stack::{Layout, TOP},
-    words::{place_icon, place_name},
+    words::place_icon,
 };
 use crate::{app::Backend, menus};
 
@@ -68,11 +70,10 @@ impl MainWindow {
                 .disabled(is_off)
                 .on_click(cx.listener(move |this, _, window, cx| this.run_action(action, window, cx)))
         };
-        let back = button("back", "window.back", ActionId::GoBack, cx);
-        let forward = button("forward", "window.forward", ActionId::GoForward, cx);
+        let (back, forward) = (self.step_button(false, cx), self.step_button(true, cx));
         let new_tab = button("plus", "window.new_tab", ActionId::NewTab, cx).size(px(34.));
         let maximize = if window.is_maximized() { "window.restore_size" } else { "window.maximize" };
-        let width = px(if is_small { 40. } else { 44. });
+        let width = px(touch::target(if is_small { 40. } else { 44. }));
         div()
             .h(px(TOP))
             .flex_none()
@@ -109,6 +110,8 @@ impl MainWindow {
                     .children(tabs),
             )
             .child(div().ml(px(4.)).flex_none().child(new_tab))
+            .children(self.workspace_name(cx).filter(|_| !is_small))
+            .children(Backend::engine(cx).is_private.then(|| private_mark(is_small, cx)))
             .child(drag_area().min_w(px(24.)))
             .child(if is_small {
                 button("search", "window.find", ActionId::ShowCommands, cx).into_any_element()
@@ -139,7 +142,7 @@ impl MainWindow {
         let is_active = self.tabs.active().is_some_and(|active| active.id() == id);
         let colors = colors(cx);
         let place = &tab.panes.active().current().place;
-        let name: SharedString = place_name(place, &self.sidebar.drives).into();
+        let name: SharedString = self.place_name(place, cx).into();
         let label = if pinned { t_with("window.tab.pinned", &name) } else { name.to_string() };
         let (this, drag_name) = (cx.weak_entity(), name.clone());
         let element = pressable(("tab", at), label, cx)
@@ -186,7 +189,13 @@ impl MainWindow {
                             this.run_action(action, window, cx);
                         });
                     });
-                    menus::open(menus::tab_menu(pinned, heard), event.position, this.run.clone(), window, cx);
+                    menus::open(
+                        menus::tab_menu(pinned, &this.situation(false, cx), heard),
+                        event.position,
+                        this.run.clone(),
+                        window,
+                        cx,
+                    );
                 }),
             )
             .on_mouse_up(
@@ -208,7 +217,7 @@ impl MainWindow {
                 this.tabs.move_to(dragged.0, at);
                 cx.notify();
             }));
-        Some(element.into_any_element())
+        Some(springs(element, Spot::Tab(id), cx).into_any_element())
     }
 
     fn close_button(&self, tab: &Tab, at: usize, cx: &mut Context<Self>) -> impl IntoElement {
@@ -281,4 +290,23 @@ fn window_button(
         .text_color(colors.text)
         .hover(move |style| style.bg(hover))
         .child(icon(name, px(if name == "maximize" { 16. } else { 18. })).text_color(colors.text))
+}
+/// Says that this window remembers nothing.
+fn private_mark(is_small: bool, cx: &App) -> impl IntoElement + use<> {
+    div()
+        .id("private")
+        .debug_selector(|| "private".into())
+        .role(Role::Status)
+        .aria_label(t("window.private"))
+        .ml(px(10.))
+        .h(px(26.))
+        .px(px(10.))
+        .flex_none()
+        .flex()
+        .items_center()
+        .gap(px(6.))
+        .rounded(px(13.))
+        .bg(colors(cx).raised)
+        .child(icon("lock", px(15.)))
+        .when(!is_small, |mark| mark.child(t("window.private")))
 }

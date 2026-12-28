@@ -3,14 +3,14 @@
 use std::rc::Rc;
 
 use backend_core::operations::{danger::Danger, undo::UndoProblem};
-use backend_engine::operations::{DeleteQuestion, Question, Reply};
+use backend_engine::operations::{DeleteQuestion, Question, Reply, Trouble};
 use gpui::{App, IntoElement, WeakEntity, Window, div, prelude::*, px};
 use gpui_component::{WindowExt, button::Button, dialog::DialogId};
 
 use super::{
-    Transfers,
+    Transfers, admin,
     parts::{question, sheet},
-    words::{fill, name},
+    words::{self, failure, fill, name},
 };
 use crate::ui::{
     controls::text_button,
@@ -39,6 +39,18 @@ pub enum Weight {
     Danger,
 }
 
+/// Hears the answer. It closes the dialog too.
+type Heard = Rc<dyn Fn(Reply, &mut Window, &mut App)>;
+
+/// Asks something that no running work waits for. `heard` gets the answer after the dialog has closed.
+pub fn ask_yes(step: Step, heard: impl Fn(Reply, &mut Window, &mut App) + 'static, window: &mut Window, cx: &mut App) {
+    let heard = move |reply, window: &mut Window, cx: &mut App| {
+        window.close_dialog(cx);
+        heard(reply, window, cx);
+    };
+    show(Rc::new(vec![step]), 0, Rc::new(heard), window, cx);
+}
+
 /// Asks all `steps`. One "no" is enough to leave everything as it is.
 pub fn open(view: WeakEntity<Transfers>, id: usize, steps: Vec<Step>, window: &mut Window, cx: &mut App) -> DialogId {
     ask(view, id, Rc::new(steps), 0, window, cx)
@@ -52,19 +64,30 @@ fn ask(
     window: &mut Window,
     cx: &mut App,
 ) -> DialogId {
-    let answer = {
-        let view = view.clone();
-        move |reply, window: &mut Window, cx: &mut App| {
-            // The window may be closing.
-            let _ = view.update(cx, |view, cx| view.answer(id, reply, window, cx));
-        }
+    let all = steps.clone();
+    let heard = move |reply, window: &mut Window, cx: &mut App| {
+        // The window may be closing.
+        let _ = if reply == Reply::Yes && at + 1 < steps.len() {
+            window.close_dialog(cx);
+            let next = ask(view.clone(), id, steps.clone(), at + 1, window, cx);
+            view.update(cx, |view, _| {
+                if let Some(work) = view.work(id) {
+                    work.dialog = Some(next);
+                }
+            })
+        } else {
+            view.update(cx, |view, cx| view.answer(id, reply, window, cx))
+        };
     };
+    show(all, at, Rc::new(heard), window, cx)
+}
+
+fn show(steps: Rc<Vec<Step>>, at: usize, heard: Heard, window: &mut Window, cx: &mut App) -> DialogId {
     let safe = cx.focus_handle();
     let focus = safe.clone();
     let dialog = window.open_dialog(cx, move |dialog, _, cx| {
         let Some(step) = steps.get(at) else { return dialog };
-        let (on_no, on_enter, on_escape, on_yes) = (answer.clone(), answer.clone(), answer.clone(), answer.clone());
-        let (view, steps_left) = (view.clone(), steps.clone());
+        let (on_no, on_enter, on_escape, on_yes) = (heard.clone(), heard.clone(), heard.clone(), heard.clone());
         let colors = colors(cx);
         let no = text_button("transfers-no", t("transfers.cancel"), step.weight == Weight::Danger, cx)
             .track_focus(&safe)
@@ -73,20 +96,7 @@ fn ask(
         let yes = text_button("transfers-yes", step.yes, step.weight == Weight::Little, cx)
             .when(step.weight == Weight::ForGood, |button| button.bg(colors.danger).text_color(colors.on_accent))
             .debug_selector(|| "transfers-yes".into())
-            .on_click(move |_, window, cx| {
-                if at + 1 < steps_left.len() {
-                    window.close_dialog(cx);
-                    let next = ask(view.clone(), id, steps_left.clone(), at + 1, window, cx);
-                    // The window may be closing.
-                    let _ = view.update(cx, |view, _| {
-                        if let Some(work) = view.work(id) {
-                            work.dialog = Some(next);
-                        }
-                    });
-                } else {
-                    on_yes(Reply::Yes, window, cx);
-                }
-            });
+            .on_click(move |_, window, cx| on_yes(Reply::Yes, window, cx));
         let color = if step.weight == Weight::Little { colors.accent_text } else { colors.danger };
         let head = question(step.icon, color, step.title.clone(), step.meaning.clone(), cx);
         sheet(dialog, WIDTH, 24., step.title.clone(), body(head, None::<gpui::Div>, [no, yes]), cx)
@@ -107,7 +117,11 @@ fn ask(
 }
 
 /// A question with its buttons at the right below it.
-pub fn body(head: impl IntoElement, extra: Option<impl IntoElement>, buttons: [Button; 2]) -> impl IntoElement {
+pub fn body<const N: usize>(
+    head: impl IntoElement,
+    extra: Option<impl IntoElement>,
+    buttons: [Button; N],
+) -> impl IntoElement {
     div()
         .flex()
         .flex_col()
@@ -121,12 +135,23 @@ pub fn body(head: impl IntoElement, extra: Option<impl IntoElement>, buttons: [B
 pub fn steps(question: &Question) -> Vec<Step> {
     match question {
         Question::Delete(delete) => delete_steps(delete),
-        Question::EmptyRecycleBin => vec![Step {
+        Question::Admin(question) => admin::steps(question),
+        Question::EmptyRecycleBin(drive) => vec![Step {
             icon: "trash",
-            title: t("transfers.ask.empty_bin").into(),
+            title: match drive {
+                Some(root) => t_with("transfers.ask.empty_drive", root.display().to_string().trim_end_matches('\\')),
+                None => t("transfers.ask.empty_bin").into(),
+            },
             meaning: t("transfers.ask.empty_bin.why").into(),
             yes: t("transfers.ask.empty_bin.yes"),
             weight: Weight::ForGood,
+        }],
+        Question::Download(download) => vec![Step {
+            icon: "download",
+            title: t("transfers.ask.download").into(),
+            meaning: words::download(download),
+            yes: t("transfers.ask.download.yes"),
+            weight: Weight::Little,
         }],
         Question::Undo { problem: UndoProblem::FolderMissing, count, example } => vec![Step {
             icon: "folder-plus",
@@ -142,6 +167,7 @@ pub fn steps(question: &Question) -> Vec<Step> {
             yes: t("transfers.ask.changed.yes"),
             weight: Weight::Danger,
         }],
+        Question::Trouble(trouble) => vec![trouble_step(trouble)],
         Question::LargeArchive { archive } => vec![Step {
             icon: "warning",
             title: t_with("transfers.ask.large", name(archive)),
@@ -151,6 +177,25 @@ pub fn steps(question: &Question) -> Vec<Step> {
         }],
         // They have their own dialogs.
         Question::Conflict { .. } | Question::Password { .. } => Vec::new(),
+    }
+}
+
+/// More names than this would only be a wall of text.
+const NAMED: usize = 3;
+
+fn trouble_step(trouble: &Trouble) -> Step {
+    let room = trouble.room.map(|(needed, free)| fill("transfers.ask.room.why", &[&size(needed), &size(free)]));
+    let named = trouble.items.iter().take(NAMED).map(failure);
+    let more = trouble.items.len().saturating_sub(NAMED);
+    let more = (more > 0).then(|| t_with("transfers.ask.trouble.more", number(more)));
+    let (icon, title) =
+        if room.is_some() { ("drive", "transfers.stopped.full") } else { ("warning", "transfers.ask.trouble") };
+    Step {
+        icon,
+        title: t(title).into(),
+        meaning: room.into_iter().chain(named).chain(more).collect::<Vec<_>>().join("\n"),
+        yes: t("transfers.ask.trouble.yes"),
+        weight: Weight::Little,
     }
 }
 
@@ -180,23 +225,26 @@ fn delete_steps(delete: &DeleteQuestion) -> Vec<Step> {
         ("transfers.ask.delete", "transfers.ask.delete.yes", "trash", Weight::Little)
     };
     let mut steps = vec![Step { icon, title: t_with(title, &what), meaning: lines.join(" "), yes: t(yes), weight }];
-    if !delete.dangers.is_empty() {
-        let reason = |danger: &Danger| {
-            t(match danger {
-                Danger::WholeDrive => "transfers.danger.whole_drive",
-                Danger::SystemFolder => "transfers.danger.system_folder",
-                Danger::ProgramFolder => "transfers.danger.program_folder",
-                Danger::UserFolder => "transfers.danger.user_folder",
-                Danger::ManyItems => "transfers.danger.many_items",
-            })
-        };
-        steps.push(Step {
-            icon: "warning",
-            title: t("transfers.danger").into(),
-            meaning: delete.dangers.iter().map(reason).collect::<Vec<_>>().join(" "),
-            yes: t("transfers.danger.yes"),
-            weight: Weight::Danger,
-        });
-    }
+    steps.extend(danger(&delete.dangers, "transfers.danger.yes"));
     steps
+}
+
+/// The second question, when there is a reason for one.
+pub fn danger(dangers: &[Danger], yes: &'static str) -> Option<Step> {
+    let reason = |danger: &Danger| {
+        t(match danger {
+            Danger::WholeDrive => "transfers.danger.whole_drive",
+            Danger::SystemFolder => "transfers.danger.system_folder",
+            Danger::ProgramFolder => "transfers.danger.program_folder",
+            Danger::UserFolder => "transfers.danger.user_folder",
+            Danger::ManyItems => "transfers.danger.many_items",
+        })
+    };
+    (!dangers.is_empty()).then(|| Step {
+        icon: "warning",
+        title: t("transfers.danger").into(),
+        meaning: dangers.iter().map(reason).collect::<Vec<_>>().join(" "),
+        yes: t(yes),
+        weight: Weight::Danger,
+    })
 }

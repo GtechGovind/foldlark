@@ -1,25 +1,53 @@
 //! How the app and its plugins talk. The app's side is [`Plugin`], the plugin's side is [`serve`].
 
+mod admin;
 pub mod archives;
+pub mod dialogs;
+pub mod extensions;
+pub mod git;
 mod host;
+mod locked;
+pub mod remote;
 mod serve;
+pub mod sharing;
 pub mod shell;
+pub mod updates;
+pub mod viewer;
 
 use std::io::{self, Read, Write};
 
 use serde::{Deserialize, Serialize, de::DeserializeOwned};
 use serde_json::Value;
 
+pub use admin::{AdminHelper, AdminProgress, App, do_one_job};
 pub use host::{Plugin, PluginError};
-pub use serve::{Reply, serve};
+pub use locked::Lock;
+pub use serve::{Reply, serve, serve_as};
 
 /// Changes when an older plugin would not understand the app any more, or the other way round.
-const VERSION: u32 = 1;
+const VERSION: u32 = 2;
 const MAX_MESSAGE: u32 = 16 * 1024 * 1024;
+
+/// What the one who asked wants a running answer to do.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Wish {
+    GoOn,
+    /// Stand still, and go on later from here.
+    Rest,
+    Stop,
+}
+
+impl Wish {
+    /// For work that only ever goes on or stops.
+    pub fn stop_if(is_stopped: bool) -> Self {
+        if is_stopped { Self::Stop } else { Self::GoOn }
+    }
+}
 
 #[derive(Serialize, Deserialize)]
 enum ToPlugin {
     Ask { id: u64, body: Value },
+    Rest { id: u64, rests: bool },
     Cancel { id: u64 },
 }
 

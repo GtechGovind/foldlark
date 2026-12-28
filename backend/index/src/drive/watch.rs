@@ -10,7 +10,10 @@ use std::{
     time::Duration,
 };
 
-use backend_system::signal::{Signal, wait_any};
+use backend_system::{
+    drives::Leaving,
+    signal::{Signal, wait_any},
+};
 
 use windows::Win32::{
     Foundation::{ERROR_NOTIFY_ENUM_DIR, HANDLE},
@@ -29,6 +32,8 @@ const BUFFER: usize = 128 * 1024;
 const PAUSE: Duration = Duration::from_millis(500);
 /// The shortest pause, for when so much changes that Windows' own buffer might run over.
 const SHORT_PAUSE: Duration = Duration::from_millis(20);
+/// How long a drive that someone ejects is left alone. If it is still there after that, it stayed.
+const AWAY: Duration = Duration::from_secs(3);
 
 /// What happened to one path below the watched folder.
 #[derive(Clone, Debug, PartialEq, Eq, Hash)]
@@ -54,38 +59,64 @@ pub enum Heard {
 /// Reports changes below `root` until `stop` is set or `heard` returns false.
 /// An error means that the drive is gone or cannot be watched.
 pub fn watch(root: &Path, stop: &Signal, heard: impl Fn(Heard) -> bool) -> io::Result<()> {
+    while let End::Leaving = watch_open(root, stop, &heard)? {
+        // What changes until it is open again is found by looking at everything.
+        if stop.wait(AWAY) || !heard(Heard::Overflow) {
+            break;
+        }
+    }
+    Ok(())
+}
+
+/// Why watching ended without an error.
+enum End {
+    Stopped,
+    /// Someone ejects the drive, and nothing here is open on it any more.
+    Leaving,
+}
+
+fn watch_open(root: &Path, stop: &Signal, heard: &impl Fn(Heard) -> bool) -> io::Result<End> {
+    // Made after the folder, but dropped after it: whoever ejects the drive waits until the folder is closed.
+    let leaving;
     let folder = OpenOptions::new()
         .access_mode(FILE_LIST_DIRECTORY.0)
         .custom_flags(FILE_FLAG_BACKUP_SEMANTICS.0 | FILE_FLAG_OVERLAPPED.0)
         .open(root)?;
+    leaving = Leaving::of(&folder);
+    let asked = leaving.as_ref().map(Leaving::asked);
     let done = Signal::new()?;
     let mut buffer = vec![0_u32; BUFFER];
     let mut first = true;
     let mut pause = PAUSE;
     loop {
-        let Some(length) = read_changes(&folder, &mut buffer, &done, stop, || !first || heard(Heard::Ready))? else {
-            return Ok(());
+        let Some(length) = read_changes(&folder, &mut buffer, &done, (stop, asked), || !first || heard(Heard::Ready))?
+        else {
+            let leaves = !stop.is_set() && asked.is_some_and(Signal::is_set);
+            return Ok(if leaves { End::Leaving } else { End::Stopped });
         };
         first = false;
         let news = if length == 0 { Heard::Overflow } else { Heard::Changes(changes(&buffer)) };
         if !heard(news) {
-            return Ok(());
+            return Ok(End::Stopped);
         }
         // Fitted to how full it was, so that it never runs over while a lot is written for long.
         let is_filling = length == 0 || length as usize > size_of_val(buffer.as_slice()) / 4;
         pause = if is_filling { pause / 4 } else { pause * 2 }.clamp(SHORT_PAUSE, PAUSE);
-        if stop.wait(pause) {
-            return Ok(());
+        let ends: Vec<HANDLE> = [stop].into_iter().chain(asked).map(Signal::handle).collect();
+        match wait_any(&ends, Some(pause)) {
+            Some(0) => return Ok(End::Stopped),
+            Some(_) => return Ok(End::Leaving),
+            None => {}
         }
     }
 }
 
-/// Waits for the next changes. `None` when told to stop, and zero bytes when there were too many.
+/// Waits for the next changes. `None` when told to stop or to let go of the drive, and zero bytes when there were too many.
 fn read_changes(
     folder: &File,
     buffer: &mut [u32],
     done: &Signal,
-    stop: &Signal,
+    (stop, asked): (&Signal, Option<&Signal>),
     started: impl Fn() -> bool,
 ) -> io::Result<Option<u32>> {
     let handle = HANDLE(folder.as_raw_handle());
@@ -112,7 +143,8 @@ fn read_changes(
             return if error.code() == ERROR_NOTIFY_ENUM_DIR.to_hresult() { Ok(Some(0)) } else { Err(error.into()) };
         }
         let go_on = started();
-        let stopped = !go_on || wait_any(&[stop.handle(), done.handle()], None) == Some(0);
+        let ends: Vec<HANDLE> = [stop, done].into_iter().chain(asked).map(Signal::handle).collect();
+        let stopped = !go_on || wait_any(&ends, None) != Some(1);
         if stopped {
             // Fails only when the request has just finished by itself.
             let _ = CancelIoEx(handle, Some(&raw const request));

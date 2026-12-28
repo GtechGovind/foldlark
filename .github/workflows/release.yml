@@ -44,12 +44,15 @@ jobs:
 
       # No cache here: what we give to people is built only from the tag and Cargo.lock.
       - run: rustup target add $env:TARGET
-      - run: cargo build --release --locked --workspace --bins --target $env:TARGET
+      - name: Build the app and all plugins
+        run: |
+          $packages = ./tools/programs.ps1 | ForEach-Object { '-p', $_.Package }
+          cargo build --release --locked --target $env:TARGET $packages
 
-      # Code signing, once the owner has chosen a way: sign foldlark.exe and foldlark-*.exe
-      # in target/<target>/release here.
+      # Code signing, once the owner has chosen a way: sign the programs of tools/programs.ps1 in
+      # target/<target>/release here.
 
-      - run: ./installer/package.ps1 -Out out -Architecture $env:ARCHITECTURE -Program "target/$env:TARGET/release/foldlark.exe"
+      - run: ./installer/package.ps1 -Out out -Architecture $env:ARCHITECTURE -Programs "target/$env:TARGET/release"
 
       # Then sign out/*-setup.exe here, before its checksum is made. Inno Setup can sign the uninstaller
       # inside it too, with "SignTool" in installer/setup.iss.
@@ -98,4 +101,6 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
+        # The owner signs the setup on their own PC and adds update-x64.txt before publishing. The key for that is
+        # never here. See installer/README.md.
         run: gh release create "$GITHUB_REF_NAME" files/* --draft --verify-tag --title "${GITHUB_REF_NAME#v}" --notes-file notes.md

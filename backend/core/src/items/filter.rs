@@ -105,18 +105,15 @@ impl Filter {
             let regex = regex.strip_suffix('/').ok_or(FilterError::BadRegex)?;
             return Ok(Self(vec![Rule::new(regex)?]));
         }
-        // On Windows "*.*" has always meant every file, also those without a dot.
-        if text == "*.*" {
-            return Ok(Self::default());
-        }
         if text.contains(['*', '?']) {
-            let regex = regex::escape(text).replace(r"\*", ".*").replace(r"\?", ".");
-            let regex = format!("^{regex}$");
-            // "*.jpg" only has to look at the end. That took 5 ms instead of 13 for 100,000 names.
-            let regex = regex.strip_prefix("^.*").unwrap_or(&regex);
-            return Ok(Self(vec![Rule::new(regex.strip_suffix(".*$").unwrap_or(regex))?]));
+            return Ok(Self(vec![Rule::new(&from_wildcards(text))?]));
         }
         text.split_whitespace().map(Rule::word).collect::<Result<_, _>>().map(Self)
+    }
+
+    /// Whether a name fits every rule.
+    pub fn fits(&self, name: &str) -> bool {
+        self.0.iter().all(|rule| rule.fits(name))
     }
 
     /// Goes through `sorted` and keeps the rows to draw. `None` when stopped.
@@ -133,7 +130,7 @@ impl Filter {
                 if !show.allows(item) {
                     continue;
                 }
-                if self.0.iter().all(|rule| rule.fits(&item.name)) {
+                if self.fits(&item.name) {
                     visible.push(position);
                 } else {
                     filtered_out += 1;
@@ -143,6 +140,19 @@ impl Filter {
         job.done(Some(visible.len() as u64));
         Some(Filtered { visible, filtered_out })
     }
+}
+
+/// The regex for a whole name such as `*.jpg`.
+pub fn from_wildcards(text: &str) -> String {
+    // On Windows "*.*" has always meant every file, also those without a dot.
+    if text == "*.*" {
+        return String::new();
+    }
+    let regex = regex::escape(text).replace(r"\*", ".*").replace(r"\?", ".");
+    let regex = format!("^{regex}$");
+    // "*.jpg" only has to look at the end. That took 5 ms instead of 13 for 100,000 names.
+    let regex = regex.strip_prefix("^.*").unwrap_or(&regex);
+    regex.strip_suffix(".*$").unwrap_or(regex).into()
 }
 
 #[cfg(test)]

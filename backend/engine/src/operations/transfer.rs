@@ -7,6 +7,7 @@ use std::{collections::HashSet, path::Path};
 use backend_core::{
     items::{ItemKind, ItemPath},
     logs::{Job, events},
+    navigation::is_remote,
     operations::{
         Step,
         conflicts::{Conflict, Conflicts, Decision},
@@ -19,6 +20,7 @@ use backend_system::operations::OperationError;
 use super::{
     ask::Ask,
     look,
+    seen::Seen,
     work::{Unit, Worker},
 };
 
@@ -70,6 +72,8 @@ pub struct Transfers {
     later: Vec<Pair>,
     /// Folders whose content was moved into an existing one.
     merged: Vec<ItemPath>,
+    /// A second try: files that are complete there came with the first one.
+    again: bool,
     /// One log line pair around everything, once a question is asked: the answers belong to one action.
     job: Option<Job>,
 }
@@ -86,8 +90,14 @@ impl Transfers {
             compare: Vec::new(),
             later: Vec::new(),
             merged: Vec::new(),
+            again: false,
             job: None,
         }
+    }
+
+    pub fn again(mut self) -> Self {
+        self.again = true;
+        self
     }
 
     /// The same questions for items that go another way. "Do the same for the rest" stays.
@@ -157,11 +167,12 @@ impl Transfers {
     fn scan(&mut self, worker: &mut Worker, items: Vec<Pair>) {
         let mut stack = items;
         stack.reverse();
+        let mut seen = Seen::default();
         while let Some((from, to)) = stack.pop() {
             if worker.talk.stopped() {
                 return;
             }
-            let incoming = match look::look(&from).and_then(|item| item.ok_or(OperationError::NotFound)) {
+            let incoming = match seen.look(&from).and_then(|item| item.ok_or(OperationError::NotFound)) {
                 Ok(incoming) => incoming,
                 Err(reason) => {
                     worker.fail(&from, Some(&to), reason.code());
@@ -172,7 +183,7 @@ impl Transfers {
                 self.later.push((from, to));
                 continue;
             }
-            let existing = match look::look(&to) {
+            let existing = match seen.look(&to) {
                 Ok(Some(existing)) => existing,
                 Ok(None) => {
                     self.free.push((from, to));
@@ -186,6 +197,10 @@ impl Transfers {
             // Through a link, another path can lead to the item itself. It must never replace itself.
             let to = if look::is_same_place(&from, &to) { from.clone() } else { to };
             let both_files = incoming.kind == ItemKind::File && existing.kind == ItemKind::File;
+            if both_files && self.again && self.mode == Mode::Copy && incoming == existing && from != to {
+                worker.summary.done += 1;
+                continue;
+            }
             let conflict = Conflict { from, to, incoming, existing };
             if both_files && incoming.size == existing.size && conflict.from != conflict.to {
                 self.compare.push(conflict);
@@ -255,6 +270,7 @@ impl Transfers {
                     // An empty folder inside would look like a part of the shell.
                     self.merged.retain(|shell| !conflict.from.starts_with(shell));
                 }
+                Decision::SkipIdentical if self.again => worker.summary.done += 1,
                 Decision::SkipIdentical => worker.summary.identical += 1,
                 // The answer was about the file on the screen. If that one changed, look again.
                 Decision::Replace if look::look(&conflict.to) != Ok(Some(conflict.existing)) => {
@@ -296,7 +312,7 @@ impl Transfers {
             let step =
                 if recycle { Step::Recycle { path: folder.clone() } } else { Step::Delete { path: folder.clone() } };
             let Some(ids) = worker.plan(std::slice::from_ref(&step)) else { return };
-            let outcome = if recycle {
+            let outcome = if recycle || is_remote(&folder) {
                 worker.perform(std::slice::from_ref(&step), true, &mut || {}).remove(0)
             } else {
                 backend_system::operations::Outcome { now_at: None, failed: look::remove_empty(&folder).err() }

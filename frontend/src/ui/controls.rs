@@ -1,5 +1,7 @@
 //! Small building blocks that several parts of the screen share.
 
+use std::rc::Rc;
+
 use backend_core::actions::ActionId;
 use gpui::{
     App, Div, ElementId, FontWeight, InteractiveElement, Rgba, Role, SharedString, Stateful, Styled, Window, div,
@@ -13,6 +15,7 @@ use gpui_component::{
 use super::{
     text::{self, t},
     theme::colors,
+    touch,
 };
 
 /// A square button with one of our icons. The label is read aloud and shown at the pointer.
@@ -24,6 +27,8 @@ pub fn icon_button(id: impl Into<ElementId>, icon: &str, label: impl Into<Shared
         .with_size(px(26.7))
         .icon(component_icon(icon))
         .size(px(38.))
+        .min_w(px(touch::target(0.)))
+        .min_h(px(touch::target(0.)))
         .rounded(px(10.))
         .accessibility_label(label.clone())
         .tooltip(label)
@@ -45,6 +50,8 @@ pub fn pressable(id: impl Into<ElementId>, label: impl Into<SharedString>, cx: &
         .tab_index(0)
         .flex()
         .items_center()
+        .min_w(px(touch::target(0.)))
+        .min_h(px(touch::target(0.)))
         // Always there, so that nothing moves when it gets its colour.
         .border_1()
         .border_color(gpui::transparent_black())
@@ -61,7 +68,12 @@ pub fn with_shortcut(label: &str, action: ActionId) -> String {
 
 /// A button with a word: the main one of a screen in the accent, the others quiet.
 pub fn text_button(id: impl Into<ElementId>, label: impl Into<SharedString>, is_main: bool, cx: &App) -> Button {
-    let button = Button::new(id).label(label).h(px(38.)).px(px(16.)).rounded(px(11.)).font_weight(FontWeight(600.));
+    let button = Button::new(id)
+        .label(label)
+        .h(px(touch::target(38.)))
+        .px(px(16.))
+        .rounded(px(11.))
+        .font_weight(FontWeight(600.));
     if is_main { button.primary() } else { button.ghost().bg(quiet(cx)) }
 }
 
@@ -71,7 +83,7 @@ pub fn quiet(cx: &App) -> Rgba {
     if colors.dark { colors.raised } else { colors.behind[1] }
 }
 
-/// Whether something is on. Pressing it gives the other value to `change`.
+/// Whether something is on. Pressing it, or with a finger near it, gives the other value to `change`.
 pub fn switch<F: Fn(bool, &mut Window, &mut App) + 'static>(
     name: &'static str,
     is_on: bool,
@@ -79,11 +91,14 @@ pub fn switch<F: Fn(bool, &mut Window, &mut App) + 'static>(
     cx: &App,
 ) -> impl IntoElement + use<F> {
     let colors = colors(cx);
-    pressable(name, t(name), cx)
+    let change = Rc::new(change);
+    let near = change.clone();
+    let switch = pressable(name, t(name), cx)
         .role(Role::Switch)
         .aria_toggled(is_on.into())
         .w(px(46.))
         .h(px(26.))
+        .min_h_0()
         .flex_none()
         .px(px(3.))
         .rounded_full()
@@ -95,7 +110,11 @@ pub fn switch<F: Fn(bool, &mut Window, &mut App) + 'static>(
             (false, false) => colors.line,
         })
         .child(div().size(px(18.)).rounded_full().bg(if is_on { colors.on_accent } else { colors.muted }))
-        .on_click(move |_, window, cx| change(!is_on, window, cx))
+        .on_click(move |_, window, cx| {
+            cx.stop_propagation();
+            change(!is_on, window, cx);
+        });
+    touch::roomy(format!("{name}-room").into(), switch, move |window, cx| near(!is_on, window, cx))
 }
 
 /// One of a few values, all in sight.
@@ -115,6 +134,7 @@ where
         |(value, label)| {
             let change = change.clone();
             pressable(SharedString::from(format!("{name}-{label}")), format!("{}, {}", t(name), t(label)), cx)
+                .debug_selector(move || label.into())
                 .aria_selected(value == now)
                 .h(px(30.))
                 .px(px(13.))

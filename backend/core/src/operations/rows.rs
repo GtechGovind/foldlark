@@ -1,6 +1,6 @@
 //! How a step looks as a row of the journal.
 
-use super::{Stamp, Step};
+use super::{LinkKind, Stamp, Step};
 use crate::items::{ItemKind, ItemPath};
 use rusqlite::Row;
 use std::{
@@ -20,10 +20,28 @@ pub fn step_name(step: &Step) -> &'static str {
         Step::Rename { .. } => "rename",
         Step::New { kind: ItemKind::File, .. } => "new_file",
         Step::New { kind: ItemKind::Folder, .. } => "new_folder",
+        Step::Link { kind, .. } => match kind {
+            LinkKind::Shortcut => "link_shortcut",
+            LinkKind::Symbolic => "link_symbolic",
+            LinkKind::Junction => "link_junction",
+            LinkKind::Hard => "link_hard",
+        },
         Step::Recycle { .. } => "recycle",
         Step::Unpack { .. } => "unpack",
         Step::Restore { .. } => "restore",
         Step::Delete { .. } => "delete",
+        Step::Edit { .. } => "edit",
+    }
+}
+
+/// What the column target holds. An edit has no second path, so its changes are there, as JSON.
+pub fn target_bytes(step: &Step) -> rusqlite::Result<Option<Vec<u8>>> {
+    match step {
+        Step::Edit { edits, .. } => {
+            let bytes = serde_json::to_vec(edits);
+            bytes.map(Some).map_err(|error| rusqlite::Error::ToSqlConversionFailure(error.into()))
+        }
+        step => Ok(step.target().map(to_bytes)),
     }
 }
 
@@ -38,10 +56,19 @@ pub fn read_step(row: &Row, first: usize) -> rusqlite::Result<Step> {
         "rename" => Step::Rename { from: source()?, to: target()? },
         "new_file" => Step::New { path: target()?, kind: ItemKind::File },
         "new_folder" => Step::New { path: target()?, kind: ItemKind::Folder },
+        "link_shortcut" => Step::Link { from: source()?, to: target()?, kind: LinkKind::Shortcut },
+        "link_symbolic" => Step::Link { from: source()?, to: target()?, kind: LinkKind::Symbolic },
+        "link_junction" => Step::Link { from: source()?, to: target()?, kind: LinkKind::Junction },
+        "link_hard" => Step::Link { from: source()?, to: target()?, kind: LinkKind::Hard },
         "recycle" => Step::Recycle { path: source()? },
         "unpack" => Step::Unpack { from: source()?, to: target()? },
         "restore" => Step::Restore { bin: source()?, to: target()? },
         "delete" => Step::Delete { path: source()? },
+        "edit" => {
+            let bytes: Vec<u8> = row.get(first + 2)?;
+            let edits = serde_json::from_slice(&bytes).map_err(|_| rusqlite::Error::InvalidQuery)?;
+            Step::Edit { path: source()?, edits }
+        }
         _ => return Err(rusqlite::Error::InvalidQuery),
     })
 }

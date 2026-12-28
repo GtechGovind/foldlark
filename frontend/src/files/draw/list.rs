@@ -14,29 +14,24 @@ use crate::files::{
     draw::items::Frame,
     lines::Line,
     sizes::{BETWEEN, SIDE},
-    words::age,
+    words::group_name,
 };
-use crate::ui::{
-    text::{number, t},
-    theme::colors,
+use crate::{
+    tools,
+    ui::{
+        icons::icon,
+        text::{number, t},
+        theme::colors,
+    },
 };
 
 impl FolderView {
-    pub(in crate::files) fn list(&self, window: &Window, cx: &mut Context<Self>) -> impl IntoElement + use<> {
+    pub(in crate::files) fn list(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement + use<> {
         let colors = colors(cx);
-        let mut lines = uniform_list(
-            "rows",
-            self.drawn_lines(),
-            cx.processor(|this, lines: Range<usize>, window, cx| this.draw_lines(lines, window, cx)),
-        )
-        .track_scroll(&self.scroll)
-        .size_full()
-        .px(px(self.left()))
-        .pt(px(self.top()));
-        // Fingers that move sideways go back and forward. Without this they would scroll the rows.
-        lines.style().restrict_scroll_to_axis = Some(true);
+        let lines = if self.is_sideways() { self.name_columns(window, cx) } else { self.lines_below(cx) };
         let place = match &self.place {
             Place::Folder(_) => self.place_name(),
+            Place::List(list) => tools::name_of(list, cx),
             _ => t("files.bin").to_owned(),
         };
         // The row with the keyboard has its own frame, so one around the list would only be loud.
@@ -76,11 +71,38 @@ impl FolderView {
                     .border_color(colors.accent)
                     .bg(gpui::Rgba { a: 0.12, ..colors.accent })
             }))
-            .child(Scrollbar::vertical(&self.scroll))
+            .children(self.pen_card(cx))
+            .child(if self.is_sideways() {
+                Scrollbar::horizontal(&self.scroll.0.borrow().base_handle)
+            } else {
+                Scrollbar::vertical(&self.scroll)
+            })
             .when(needs_frame, |list| {
                 let frame = div().absolute().size_full().rounded(px(11.)).border_2().border_color(colors.accent_text);
                 list.child(frame)
             })
+    }
+
+    /// One line below the other.
+    fn lines_below(&self, cx: &mut Context<Self>) -> AnyElement {
+        let mut lines = uniform_list(
+            "rows",
+            self.drawn_lines(),
+            cx.processor(|this, lines: Range<usize>, window, cx| {
+                // Twice in each frame, the list asks for its first line only to learn how high a line is.
+                if lines == (0..1) && this.drawn_lines() > 1 {
+                    return vec![div().w_full().h(px(this.line_height())).into_any_element()];
+                }
+                this.draw_lines(lines, window, cx)
+            }),
+        )
+        .track_scroll(&self.scroll)
+        .size_full()
+        .px(px(self.left()))
+        .pt(px(self.top()));
+        // Fingers that move sideways go back and forward. Without this they would scroll the rows.
+        lines.style().restrict_scroll_to_axis = Some(true);
+        lines.into_any_element()
     }
 
     /// The mouse may leave the list while it draws a box or drags files, so this hears it in the whole window.
@@ -89,11 +111,13 @@ impl FolderView {
         let measured = view.clone();
         canvas(
             move |bounds, _, cx| {
-                let width = f32::from(bounds.size.width);
-                if measured.read(cx).width != width {
+                let size = (f32::from(bounds.size.width), f32::from(bounds.size.height));
+                let now = measured.read(cx);
+                if (now.width, now.height) != size {
                     cx.defer(move |cx| {
                         measured.update(cx, |this, cx| {
-                            this.set_width(width);
+                            this.set_size(size);
+                            this.room_changed(size.0, cx);
                             cx.notify();
                         });
                     });
@@ -113,27 +137,37 @@ impl FolderView {
         }
     }
 
-    fn draw_lines(&mut self, lines: Range<usize>, window: &mut Window, cx: &mut Context<Self>) -> Vec<AnyElement> {
-        let empty = || div().w_full().h(px(self.line_height())).into_any_element();
-        // Twice in each frame, the list asks for its first line only to learn how high a line is.
-        if lines == (0..1) && self.drawn_lines() > 1 {
-            return vec![empty()];
-        }
+    pub(in crate::files) fn draw_lines(
+        &mut self,
+        lines: Range<usize>,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) -> Vec<AnyElement> {
         let (count, top) = (self.line_count(), lines.start);
-        let last = lines.end.min(count).checked_sub(1).map_or(0, |last| self.rows_from(last).end);
+        let last = lines.clone().rev().find_map(|line| match self.line(line) {
+            Some(Line::Items { rows, .. }) => Some(rows.end),
+            _ => None,
+        });
+        let last = last.unwrap_or(0);
         let rows = self.rows_from(top).start..last;
         let rows = if rows.is_empty() { 0..0 } else { rows };
         self.drawn(rows.clone(), window, cx);
+        self.work_out_sums(rows.clone(), cx);
+        self.read_properties(rows.clone(), cx);
+        self.fill_added(rows.clone(), cx);
         let frame = Frame::new(self, rows, window, cx);
         lines
             .map(|at| match self.line(at) {
                 Some(Line::Title(group)) => self.group_title(group, cx),
-                Some(Line::Items { rows, .. }) if self.icons.is_none() => {
+                Some(Line::Items { rows, .. }) if self.is_sideways() => {
+                    self.short_row(rows.start, &frame, window, cx).into_any_element()
+                }
+                Some(Line::Items { rows, .. }) if !self.is_grid() => {
                     self.row(rows.start, &frame, window, cx).into_any_element()
                 }
                 // A row of icons hangs down over its other lines. The one at the top may hang from above.
                 Some(Line::Items { rows, above }) if above == 0 || at == top => {
-                    let tiles: Vec<_> = rows.map(|row| self.tile_of(row, &frame, window, cx)).collect();
+                    let tiles: Vec<_> = rows.map(|row| self.any_tile(row, &frame, window, cx)).collect();
                     let row = div()
                         .absolute()
                         .left_0()
@@ -152,28 +186,33 @@ impl FolderView {
     }
 
     /// Such as "Yesterday 12".
-    fn group_title(&self, group: usize, cx: &Context<Self>) -> AnyElement {
-        let Some(group) = self.rows.groups.get(group) else { return div().into_any_element() };
-        let name = age(group.age);
+    ///
+    /// A click folds the group, and once more unfolds it.
+    fn group_title(&self, at: usize, cx: &mut Context<Self>) -> AnyElement {
+        let Some(group) = self.rows.groups.get(at) else { return div().into_any_element() };
+        let name = group_name(&group.common);
+        let (arrow, common) = (if group.is_folded { "chevron-right" } else { "chevron-down" }, group.common.clone());
         div()
+            .id(("group", at))
+            .role(Role::Heading)
+            .aria_label(name.clone())
+            .aria_expanded(!group.is_folded)
+            .tab_index(0)
+            .cursor_pointer()
+            .hover(|title| title.text_color(colors(cx).text))
+            .focus_visible(|title| title.text_color(colors(cx).accent_text))
+            .on_click(cx.listener(move |this, _, _, cx| this.fold(&common, cx)))
             .w_full()
             .h(px(self.line_height()))
             .flex()
             .items_end()
             .gap(px(8.))
-            .px(px(self.edge() + SIDE - self.left()))
+            .px(px(if self.is_sideways() { SIDE / 2. } else { self.edge() + SIDE - self.left() }))
             .pb(px(6.))
             .text_size(px(self.text - 1.))
             .text_color(colors(cx).muted)
-            .child(
-                div()
-                    .id("group")
-                    .role(Role::Heading)
-                    .aria_label(name.clone())
-                    .truncate()
-                    .font_weight(FontWeight(640.))
-                    .child(name),
-            )
+            .child(icon(arrow, px(self.text + 1.)).mr(px(-3.)))
+            .child(div().truncate().font_weight(FontWeight(640.)).child(name))
             .child(div().font_weight(FontWeight(480.)).child(number(group.items)))
             .into_any_element()
     }

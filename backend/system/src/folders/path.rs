@@ -1,6 +1,6 @@
 //! Opens any folder Windows can hold: long paths, trailing dots and reserved names.
 
-use super::FolderError;
+use super::{FolderError, error::just_now};
 use crate::drives;
 use std::{
     ffi::OsString,
@@ -9,12 +9,23 @@ use std::{
     path::{Component, Path, PathBuf, Prefix},
 };
 use windows::{
-    Win32::Storage::FileSystem::{
-        FILE_ATTRIBUTE_HIDDEN, FILE_FLAG_BACKUP_SEMANTICS, FILE_FLAGS_AND_ATTRIBUTES, FILE_LIST_DIRECTORY,
-        SetFileAttributesW,
+    Win32::{
+        Storage::FileSystem::{
+            FILE_ATTRIBUTE_HIDDEN, FILE_FLAG_BACKUP_SEMANTICS, FILE_FLAGS_AND_ATTRIBUTES, FILE_LIST_DIRECTORY,
+            SetFileAttributesW,
+        },
+        System::Environment::ExpandEnvironmentStringsW,
     },
     core::HSTRING,
 };
+
+/// Puts in what stands between two `%`, as in `%APPDATA%\Notes`.
+pub fn expand(text: &str) -> String {
+    let (text, mut room) = (HSTRING::from(text), vec![0; 32 * 1024]);
+    // SAFETY: the text ends with a zero, and the buffer is passed with its length.
+    let length = unsafe { ExpandEnvironmentStringsW(&text, Some(&mut room)) } as usize;
+    if length == 0 || length > room.len() { text.to_string() } else { String::from_utf16_lossy(&room[..length - 1]) }
+}
 
 /// The `\\?\` form of a full path, which Windows uses exactly as written.
 ///
@@ -71,7 +82,7 @@ pub(super) fn open_folder(folder: &Path, flags: FILE_FLAGS_AND_ATTRIBUTES) -> Re
         .access_mode(FILE_LIST_DIRECTORY.0)
         .custom_flags((FILE_FLAG_BACKUP_SEMANTICS | flags).0)
         .open(&path);
-    opened.map_err(|error| match FolderError::from(error) {
+    opened.map_err(|error| match just_now(error.into()) {
         FolderError::NotFound if is_on_missing_drive(&path) => FolderError::DriveGone,
         reason => reason,
     })

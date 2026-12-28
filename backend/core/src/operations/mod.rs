@@ -2,24 +2,43 @@
 //!
 //! No file is touched here. Work is described as [`Step`]s, which `backend/system` carries out.
 
+pub mod admin;
+pub mod blake3;
+pub mod checksums;
+pub mod compare;
 pub mod conflicts;
 pub mod danger;
+pub mod download;
+pub mod duplicates;
+pub mod edits;
 pub mod journal;
+pub mod journal_many;
 #[cfg(test)]
 #[path = "../../tests/unit/operations/journal.rs"]
 mod journal_tests;
 pub mod names;
-mod paths;
-mod rows;
+pub(crate) mod paths;
+pub mod pictures;
+pub mod queue;
+pub mod received;
+pub mod rename_many;
+pub mod rename_rules;
+pub(crate) mod rows;
+pub mod split;
+pub mod sync;
 #[cfg(test)]
 #[path = "../../tests/unit/operations.rs"]
 mod tests;
 pub mod undo;
 
+pub use paths::is_same;
+pub(crate) use paths::parts;
+
 use crate::{
     items::{ItemKind, ItemPath},
     store::StoreError,
 };
+use edits::Edit;
 use std::{path::Path, time::SystemTime};
 
 /// One change to the disk. Everything the app does to files is a list of these.
@@ -45,6 +64,12 @@ pub enum Step {
         path: ItemPath,
         kind: ItemKind,
     },
+    /// A new item at `to` that leads to the content of `from`.
+    Link {
+        from: ItemPath,
+        to: ItemPath,
+        kind: LinkKind,
+    },
     /// Delete to the Recycle Bin.
     Recycle {
         path: ItemPath,
@@ -63,6 +88,28 @@ pub enum Step {
     Delete {
         path: ItemPath,
     },
+    /// Change what is known about an item. All of the edits are done, or none.
+    Edit {
+        path: ItemPath,
+        edits: Vec<Edit>,
+    },
+}
+
+/// The ways one file or folder can be in two places.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum LinkKind {
+    /// A small file that opens the other one.
+    Shortcut,
+    /// Looks like the other one to every app, on any drive.
+    Symbolic,
+    /// The same for a folder on a drive of this PC, without special rights.
+    Junction,
+    /// A second name for one file. The content stays until both are deleted.
+    Hard,
+}
+
+impl LinkKind {
+    pub const ALL: [Self; 4] = [Self::Shortcut, Self::Symbolic, Self::Junction, Self::Hard];
 }
 
 impl Step {
@@ -77,8 +124,9 @@ impl Step {
             Self::Copy { from, .. }
             | Self::Move { from, .. }
             | Self::Rename { from, .. }
+            | Self::Link { from, .. }
             | Self::Unpack { from, .. } => Some(from),
-            Self::Recycle { path } | Self::Delete { path } => Some(path),
+            Self::Recycle { path } | Self::Delete { path } | Self::Edit { path, .. } => Some(path),
             Self::Restore { bin, .. } => Some(bin),
             Self::New { .. } => None,
         }
@@ -90,10 +138,11 @@ impl Step {
             Self::Copy { to, .. }
             | Self::Move { to, .. }
             | Self::Rename { to, .. }
+            | Self::Link { to, .. }
             | Self::Restore { to, .. }
             | Self::Unpack { to, .. } => Some(to),
             Self::New { path, .. } => Some(path),
-            Self::Recycle { .. } | Self::Delete { .. } => None,
+            Self::Recycle { .. } | Self::Delete { .. } | Self::Edit { .. } => None,
         }
     }
 }
@@ -119,6 +168,8 @@ pub enum OperationError {
     ReservedName,
     EndsWithDotOrSpace,
     NameTooLong,
+    /// A new folder can only be made inside the open one.
+    LeavesFolder,
     NameTaken,
     /// A folder cannot go inside itself.
     IntoItself,
@@ -136,6 +187,7 @@ impl OperationError {
             Self::ReservedName => "reserved_name",
             Self::EndsWithDotOrSpace => "ends_with_dot_or_space",
             Self::NameTooLong => "name_too_long",
+            Self::LeavesFolder => "leaves_folder",
             Self::NameTaken => "name_taken",
             Self::IntoItself => "into_itself",
             Self::NotSettled => "not_settled",

@@ -1,6 +1,6 @@
-//! The page "Search": where Ctrl K looks, and the list of all file names behind it.
+//! The page "Search": where Ctrl K looks, and the indexes behind it.
 
-use backend_core::settings::SearchIn;
+use backend_core::settings::{SearchIn, SearchWith};
 
 use super::options::{Control::*, Group, Page, Part, Pick, Setting};
 
@@ -23,6 +23,10 @@ pub const PAGE: Page = Page {
                     Setting {
                         label: "settings.search_pages",
                         control: Switch(|now| now.search_pages, |new, is_on| new.search_pages = is_on),
+                    },
+                    Setting {
+                        label: "settings.search_ignored",
+                        control: Switch(|now| now.search_ignored, |new, is_on| new.search_ignored = is_on),
                     },
                 ],
             },
@@ -50,10 +54,36 @@ pub const PAGE: Page = Page {
                 title: "settings.index",
                 rows: &[
                     Setting {
+                        label: "settings.search_with",
+                        control: List(&[
+                            Pick {
+                                label: "settings.search_with.own",
+                                is_chosen: |now| now.search_with == SearchWith::Own,
+                                choose: |new| new.search_with = SearchWith::Own,
+                            },
+                            Pick {
+                                label: "settings.search_with.windows",
+                                is_chosen: |now| now.search_with == SearchWith::Windows,
+                                choose: |new| new.search_with = SearchWith::Windows,
+                            },
+                        ]),
+                    },
+                    Setting {
                         label: "settings.index.on",
                         control: Switch(|now| now.index, |new, is_on| new.index = is_on),
                     },
                     Setting { label: "settings.index.names", control: Part(Part::IndexState) },
+                ],
+            },
+            Group {
+                title: "settings.text_index",
+                rows: &[
+                    Setting {
+                        label: "settings.text_index.on",
+                        control: Switch(|now| now.text_index, |new, is_on| new.text_index = is_on),
+                    },
+                    Setting { label: "settings.text_index.folders", control: Part(Part::TextFolders) },
+                    Setting { label: "settings.text_index.stored", control: Part(Part::TextIndex) },
                 ],
             },
             Group {

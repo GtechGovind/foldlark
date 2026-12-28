@@ -9,7 +9,7 @@ use std::{
 
 use backend_core::{
     items::{Item, ItemKind},
-    navigation::Place,
+    navigation::{Place, is_remote},
 };
 use backend_engine::{
     Running,
@@ -20,7 +20,7 @@ use gpui::{
     div, img, px,
 };
 
-use super::pictures::{Found, free, picture_name};
+use super::pictures::{Found, free, picture_key};
 use crate::files::{FolderView, words::Kind};
 use crate::{
     app::Backend,
@@ -33,8 +33,8 @@ const LINKS: [&str; 2] = ["lnk", "url"];
 
 #[derive(Default)]
 pub struct Others {
-    /// By `picture_name`.
-    known: HashMap<String, Known>,
+    /// By `picture_key`.
+    known: HashMap<u64, Known>,
     /// Dropping it stops asking about what scrolled away.
     reader: Option<Task<()>>,
 }
@@ -90,17 +90,15 @@ fn sign(badge: Badge) -> Option<Sign> {
 
 impl Others {
     /// Their picture for this file, if there is one.
-    pub fn found(&self, name: &str) -> Option<Found> {
-        let known = self.known.get(name)?;
+    pub fn found(&self, key: u64) -> Option<Found> {
+        let known = self.known.get(&key)?;
         known.inside.clone().map(Found::Inside).or_else(|| known.icon.clone().map(Found::Picture))
     }
 
     /// Forgets all others, and those that were asked about without an answer yet. Gives the images to free.
-    pub fn keep_only(&mut self, names: &HashSet<&str>) -> Vec<Arc<RenderImage>> {
+    pub fn keep_only(&mut self, keys: &HashSet<u64>) -> Vec<Arc<RenderImage>> {
         self.reader = None;
-        let is_old = |name: &String, known: &mut Known| {
-            !names.contains(name.as_str()) || (!known.is_complete && known.is_empty())
-        };
+        let is_old = |key: &u64, known: &mut Known| !keys.contains(key) || (!known.is_complete && known.is_empty());
         let old: Vec<_> = self.known.extract_if(is_old).collect();
         old.into_iter().flat_map(|(_, known)| known.into_images()).collect()
     }
@@ -113,28 +111,28 @@ impl Others {
 impl FolderView {
     /// Asks other programs about these rows. Without the plugin nothing comes, and our own icons stay.
     pub(super) fn ask_others(&mut self, rows: Range<usize>, edge: u32, window: &mut Window, cx: &mut Context<Self>) {
-        // Other programs cannot look into an archive.
-        if !matches!(self.place, Place::Folder(_)) || self.rows.archive.is_some() {
+        // Other programs cannot look into an archive or at a server.
+        if !matches!(&self.place, Place::Folder(folder) if !is_remote(folder)) || self.rows.archive.is_some() {
             return;
         }
-        let (mut wanted, mut names, mut old) = (Vec::new(), Vec::new(), Vec::new());
+        let (mut wanted, mut keys, mut old) = (Vec::new(), Vec::new(), Vec::new());
         for row in rows {
             let position = self.rows.visible[row];
             let (Some(path), item) = (self.path(position), &self.rows.items[position]) else { continue };
-            let name = picture_name(&self.rows, position);
+            let key = picture_key(&self.rows, position);
             let is_known = self
                 .pictures
                 .others
                 .known
-                .get(name)
+                .get(&key)
                 .is_some_and(|known| (known.size, known.modified, known.edge) == (item.size, item.modified, edge));
             // Reading a file that is only in the cloud would download it.
             if is_known || item.cloud_only {
                 continue;
             }
             let (id, kind) = (wanted.len(), Kind::of(item));
-            // In rows there is no room to read a page, so there the icon of its kind says more.
-            let shows_inside = self.chosen.thumbnails && (self.icons.is_some() || kind.is_picture());
+            // In other views there is no room to read a page, so there the icon of its kind says more.
+            let shows_inside = self.chosen.thumbnails && (self.icons().is_some() || kind.is_picture());
             wanted.push(LookWanted {
                 id,
                 size: item.size,
@@ -143,9 +141,9 @@ impl FolderView {
                 inside: item.kind == ItemKind::File && shows_inside && !is_picture(&path),
                 path,
             });
-            names.push(name.to_owned());
+            keys.push(key);
             let new = Known { size: item.size, modified: item.modified, edge, ..Known::default() };
-            old.extend(self.pictures.others.known.insert(name.to_owned(), new));
+            old.extend(self.pictures.others.known.insert(key, new));
         }
         free(old.into_iter().flat_map(Known::into_images), Some(window), cx);
         if wanted.is_empty() {
@@ -153,15 +151,15 @@ impl FolderView {
         }
         // Without a thread our own icons stay.
         if let Ok(running) = Backend::engine(cx).media.looks(wanted, edge) {
-            self.pictures.others.reader = Some(Self::read_others(running, names, cx));
+            self.pictures.others.reader = Some(Self::read_others(running, keys, cx));
         }
     }
 
-    pub(super) fn read_others(running: Running<(usize, Look)>, names: Vec<String>, cx: &mut Context<Self>) -> Task<()> {
+    pub(super) fn read_others(running: Running<(usize, Look)>, keys: Vec<u64>, cx: &mut Context<Self>) -> Task<()> {
         cx.spawn(async move |this, cx| {
             while let Some((id, look)) = running.next().await {
                 let kept = this.update(cx, |this, cx| {
-                    let known = names.get(id).and_then(|name| this.pictures.others.known.get_mut(name));
+                    let known = keys.get(id).and_then(|key| this.pictures.others.known.get_mut(key));
                     if let Some(known) = known {
                         known.add(look);
                         cx.notify();
@@ -173,8 +171,8 @@ impl FolderView {
             }
             // The pane may be closed by now.
             let _ = this.update(cx, |this, _| {
-                for name in names {
-                    if let Some(known) = this.pictures.others.known.get_mut(&name) {
+                for key in keys {
+                    if let Some(known) = this.pictures.others.known.get_mut(&key) {
                         known.is_complete = true;
                     }
                 }
@@ -184,7 +182,7 @@ impl FolderView {
 
     /// The signs in the lower left corner of an icon. `small` is the size of ours, and `whole` that of the icon.
     pub(super) fn badges(&self, position: usize, small: f32, whole: f32, cx: &App) -> Option<AnyElement> {
-        let known = self.pictures.others.known.get(picture_name(&self.rows, position));
+        let known = self.pictures.others.known.get(&picture_key(&self.rows, position));
         let signs = known.map(|known| &known.signs[..]).unwrap_or_default();
         let mut ours: Vec<_> =
             signs.iter().filter_map(|sign| if let Sign::Ours(name) = sign { Some(*name) } else { None }).collect();

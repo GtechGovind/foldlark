@@ -44,8 +44,17 @@ fn up_selects_the_folder_we_came_from_and_ends_at_home() {
     assert!(history.back());
     assert_eq!(history.current().place, folder(r"C:\"));
 
+    // The page of a tool leads to the folder it is about.
+    let mut tool = History::new(Place::Tool(Tool::Duplicates(r"C:\a".into())));
+    assert!(tool.up());
+    assert_eq!(tool.current().place, folder(r"C:\a"));
+
     let mut share = History::new(folder(r"\\server\share\a"));
     assert!(share.up() && share.up());
+    assert_eq!(share.current().place, folder(r"\\server"));
+    assert!(share.up());
+    assert_eq!(share.current().place, Place::Tool(Tool::Network));
+    assert!(share.up());
     assert_eq!(share.current().place, Place::Home);
 }
 
@@ -63,4 +72,18 @@ fn a_deleted_folder_is_replaced_without_an_empty_step() {
     assert!(!history.can_go_back());
     assert!(history.forward());
     assert_eq!(history.current().place, folder(r"C:\z"));
+}
+
+#[test]
+fn several_steps_at_once_lead_to_the_place_in_the_list() {
+    let mut history = History::new(folder(r"C:\a"));
+    for path in [r"C:\b", r"C:\c", r"C:\d"] {
+        history.go(folder(path));
+    }
+    assert_eq!(history.places(false, 2), [&folder(r"C:\c"), &folder(r"C:\b")]);
+    assert!(history.jump(false, 2) && !history.jump(false, 2) && !history.jump(false, 0));
+    assert_eq!(history.current().place, folder(r"C:\b"));
+    assert_eq!(history.places(true, 9), [&folder(r"C:\c"), &folder(r"C:\d")]);
+    assert!(!history.jump(true, usize::MAX) && history.jump(true, 2));
+    assert_eq!(history.current().place, folder(r"C:\d"));
 }

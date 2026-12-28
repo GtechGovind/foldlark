@@ -7,13 +7,16 @@ use windows::{
         Foundation::{ERROR_FILE_NOT_FOUND, WIN32_ERROR},
         System::Registry::{
             HKEY, HKEY_CLASSES_ROOT, HKEY_CURRENT_USER, HKEY_LOCAL_MACHINE, KEY_READ, KEY_WRITE, REG_DWORD,
-            REG_EXPAND_SZ, REG_OPTION_NON_VOLATILE, REG_SAM_FLAGS, REG_SZ, REG_VALUE_TYPE, RegCloseKey,
-            RegCreateKeyExW, RegDeleteKeyW, RegDeleteTreeW, RegDeleteValueW, RegEnumKeyExW, RegEnumValueW,
-            RegOpenKeyExW, RegQueryInfoKeyW, RegQueryValueExW, RegSetValueExW,
+            REG_EXPAND_SZ, REG_NOTIFY_CHANGE_LAST_SET, REG_NOTIFY_CHANGE_NAME, REG_OPTION_NON_VOLATILE, REG_SAM_FLAGS,
+            REG_SZ, REG_VALUE_TYPE, RRF_RT_REG_SZ, RegCloseKey, RegCreateKeyExW, RegDeleteKeyW, RegDeleteTreeW,
+            RegDeleteValueW, RegEnumKeyExW, RegEnumValueW, RegGetValueW, RegNotifyChangeKeyValue, RegOpenKeyExW,
+            RegQueryInfoKeyW, RegQueryValueExW, RegSetValueExW,
         },
     },
     core::{HSTRING, PWSTR, Result},
 };
+
+use crate::signal::Signal;
 
 /// An open key. Paths are below it.
 pub struct Key(HKEY);
@@ -21,26 +24,47 @@ pub struct Key(HKEY);
 /// A value with its type, kept exactly as Windows stores it.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Value {
-    kind: REG_VALUE_TYPE,
-    data: Vec<u8>,
+    pub(super) kind: REG_VALUE_TYPE,
+    pub(super) data: Vec<u8>,
 }
 
 impl Value {
+    /// `None` for a value that is not a number of 32 bits.
+    pub fn number(&self) -> Option<u32> {
+        let bytes = self.data.as_slice().try_into().ok().filter(|_| self.kind == REG_DWORD)?;
+        Some(u32::from_le_bytes(bytes))
+    }
+
     pub fn text(text: &str) -> Self {
         Self { kind: REG_SZ, data: text.encode_utf16().chain([0]).flat_map(u16::to_le_bytes).collect() }
     }
 
-    /// `None` when it is no number of 32 bits.
-    pub fn as_number(&self) -> Option<u32> {
-        let bytes = <[u8; 4]>::try_from(&self.data[..]).ok()?;
-        (self.kind == REG_DWORD).then(|| u32::from_le_bytes(bytes))
+    /// Text in which Windows fills in names such as `%USERPROFILE%`.
+    pub fn expandable(text: &str) -> Self {
+        Self { kind: REG_EXPAND_SZ, ..Self::text(text) }
     }
 
-    /// `None` when it is no text. Names such as `%SystemRoot%` stay as they are.
+    /// The same kind of text with other words.
+    pub fn with_text(&self, text: &str) -> Self {
+        Self { kind: self.kind, ..Self::text(text) }
+    }
+
+    /// `None` when it is a number or damaged. Names such as `%USERPROFILE%` stay as they are.
     pub fn as_text(&self) -> Option<String> {
-        let units = self.data.as_chunks::<2>().0.iter().copied().map(u16::from_le_bytes);
-        let text: Vec<_> = units.take_while(|unit| *unit != 0).collect();
-        [REG_SZ, REG_EXPAND_SZ].contains(&self.kind).then(|| String::from_utf16_lossy(&text))
+        if ![REG_SZ, REG_EXPAND_SZ].contains(&self.kind) {
+            return None;
+        }
+        let units: Vec<u16> = self.data.as_chunks().0.iter().map(|unit| u16::from_le_bytes(*unit)).collect();
+        String::from_utf16(units.split(|unit| *unit == 0).next()?).ok()
+    }
+
+    pub fn into_bytes(self) -> Vec<u8> {
+        self.data
+    }
+
+    #[cfg(test)]
+    pub fn from_number(number: u32) -> Self {
+        Self { kind: REG_DWORD, data: number.to_le_bytes().into() }
     }
 }
 
@@ -118,7 +142,7 @@ impl Key {
     }
 
     pub fn number(&self, path: &str, name: &str) -> Option<u32> {
-        self.read(path, name).ok()??.as_number()
+        self.read(path, name).ok()??.number()
     }
 
     /// The names of the values of this key.
@@ -147,6 +171,13 @@ impl Key {
             result.is_ok().then(|| String::from_utf16_lossy(&name[..length as usize]))
         };
         (0..).map_while(next).collect()
+    }
+
+    /// Sets `changed` once, when something in this key or below it changes.
+    pub fn tell_changes(&self, changed: &Signal) -> Result<()> {
+        let what = REG_NOTIFY_CHANGE_NAME | REG_NOTIFY_CHANGE_LAST_SET;
+        // SAFETY: the key and the event are open. When either is closed Windows forgets the wish.
+        unsafe { RegNotifyChangeKeyValue(self.0, true, what, Some(changed.handle()), true) }.ok()
     }
 
     /// Writes a value, or removes it for `None`.
@@ -216,6 +247,26 @@ fn found(result: WIN32_ERROR) -> Result<bool> {
     Ok(true)
 }
 
+/// The text that a key has without a name, with its variables such as `%SystemRoot%` filled in.
+pub(crate) fn registry_text(root: HKEY, path: &str) -> Option<String> {
+    let mut text = [0_u16; 1024];
+    let mut size = u32::try_from(size_of_val(&text)).ok()?;
+    // SAFETY: Windows writes at most `size` bytes to `text`, and both outlive the call.
+    let read = unsafe {
+        RegGetValueW(
+            root,
+            &HSTRING::from(path),
+            None,
+            RRF_RT_REG_SZ,
+            None,
+            Some(text.as_mut_ptr().cast()),
+            Some(&mut size),
+        )
+    };
+    let text = String::from_utf16(text.split(|unit| *unit == 0).next()?).ok()?;
+    (read.is_ok() && !text.is_empty()).then_some(text)
+}
+
 #[cfg(test)]
 #[path = "../../tests/unit/shell/registry.rs"]
-pub(super) mod tests;
+pub(crate) mod tests;

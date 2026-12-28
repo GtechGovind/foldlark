@@ -11,8 +11,12 @@ use backend_core::search::small_letter;
 use crate::{
     drive::follow::Worker,
     drive::list::{CLOSED, ListError, long_names, look_at},
+    drive::refresh::Seen,
     drive::watch::Change,
+    lock,
     names::ROOT,
+    names::journal::{Note, What, is_quiet},
+    names::search::now,
     read, write,
 };
 
@@ -26,6 +30,7 @@ impl Worker<'_> {
         let mut folders = Folders::new();
         let mut written = HashSet::new();
         let mut old_name = None;
+        let mut renames = Vec::new();
         for change in changes {
             match change {
                 Change::Written(path) => _ = written.insert(self.long(path)),
@@ -43,17 +48,27 @@ impl Worker<'_> {
                     add_parent(&mut folders, &path);
                     match old_name.take() {
                         Some(old) if self.rename_folder(&old, &path) => {
+                            renames.push((old.clone(), path.clone(), true));
                             move_below(&mut folders, &old, &path);
                             // An earlier refresh may already have seen a newer folder under the old name.
                             // Then the wrong names were moved, so the inside is compared as well.
                             folders.insert(path, true);
                         }
-                        _ => self.forget(&path),
+                        old => {
+                            self.forget(&path);
+                            renames.extend(old.map(|old| (old, path, false)));
+                        }
                     }
                 }
             }
         }
         self.look_at_written(&mut folders, written);
+        self.look_again(folders);
+        self.note_changes(renames, false);
+    }
+
+    /// Brings all these folders up to date.
+    pub(super) fn look_again(&self, folders: Folders) {
         let mut done = HashSet::new();
         for (folder, everything) in folders {
             if self.drive.is_stopping() {
@@ -61,6 +76,49 @@ impl Worker<'_> {
             }
             self.refresh_nearest(&folder, everything, &mut done);
         }
+    }
+
+    /// Writes what came and went to the journal. `renames` has the old and the new path, and whether the
+    /// names have followed already, which only folders do. Those of files show as one gone and one new.
+    pub(super) fn note_changes(&self, renames: Vec<(PathBuf, PathBuf, bool)>, unwatched: bool) {
+        let mut seen = std::mem::take(&mut *lock(&self.seen));
+        let when = now();
+        let note = |seen: Seen, old: Option<PathBuf>| Note {
+            what: seen.what,
+            path: seen.path,
+            old,
+            is_folder: seen.is_folder,
+            when,
+            unwatched,
+        };
+        let mut notes = Vec::new();
+        for (old, new, is_done) in renames {
+            let place = |what, path: &Path| seen.iter().position(|seen| seen.what == what && seen.path == *path);
+            let both = place(What::Deleted, &old).zip(place(What::Added, &new));
+            let is_folder = match both {
+                Some((gone, came)) => {
+                    let is_folder = seen[came].is_folder;
+                    // The later one first, so that the other keeps its place.
+                    seen.remove(gone.max(came));
+                    seen.remove(gone.min(came));
+                    is_folder
+                }
+                None if is_done && !self.is_quiet(&new) => true,
+                None => continue,
+            };
+            notes.push(note(Seen { what: What::Renamed, path: new, is_folder }, Some(old)));
+        }
+        notes.extend(seen.into_iter().map(|seen| note(seen, None)));
+        if !notes.is_empty() {
+            let mut names = write(&self.drive.names);
+            names.changes += 1;
+            notes.into_iter().for_each(|note| names.journal.add(note));
+        }
+    }
+
+    fn is_quiet(&self, path: &Path) -> bool {
+        let names = read(&self.drive.names);
+        names.find(path).is_some_and(|id| id != ROOT && is_quiet(&names, id, b"", 0))
     }
 
     /// Most changes on a drive are programs that write to files which are there already. Looking at
@@ -110,6 +168,9 @@ impl Worker<'_> {
             if let Some(id) = id
                 && self.refresh(id, self.drive.root.join(path), everything && path == folder) != Err(ListError::Missing)
             {
+                // Its own date changes with what is inside, and Windows does not always tell: when a program that opened
+                // the folder by its number closes it, the new date gets into the list above without a message.
+                self.look_at(path);
                 done.insert(path.into());
                 return;
             }
@@ -162,7 +223,7 @@ impl Worker<'_> {
 
 /// Folders to look at again, and for each whether to go into the folders it already has.
 /// In order, so a folder comes before those inside it.
-type Folders = BTreeMap<PathBuf, bool>;
+pub(super) type Folders = BTreeMap<PathBuf, bool>;
 
 fn add_parent(folders: &mut Folders, path: &Path) {
     if let Some(parent) = path.parent() {

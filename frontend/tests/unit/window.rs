@@ -17,10 +17,10 @@ use gpui::{
 use gpui_component::WindowExt;
 use serde_json::Value;
 
-use super::{MainWindow, going::Step, opening};
+use super::{MainWindow, going::Step, opening, pane::Pane};
 use crate::{
     app::{Backend, Command},
-    transfers,
+    sharing, transfers,
     ui::theme,
 };
 
@@ -30,10 +30,15 @@ pub struct Folder(pub PathBuf, TestAppContext);
 impl Folder {
     fn new(cx: &TestAppContext) -> Self {
         static NEXT: AtomicU32 = AtomicU32::new(0);
-        let name = format!("window-test-{}-{}", std::process::id(), NEXT.fetch_add(1, Ordering::Relaxed));
-        let path = std::env::temp_dir().join(name);
-        std::fs::create_dir(&path).unwrap();
-        Self(path, cx.clone())
+        // Windows gives process ids again, so an earlier test program can have left one with this name.
+        loop {
+            let name = format!("window-test-{}-{}", std::process::id(), NEXT.fetch_add(1, Ordering::Relaxed));
+            let path = std::env::temp_dir().join(name);
+            match std::fs::create_dir(&path) {
+                Err(error) if error.kind() == std::io::ErrorKind::AlreadyExists => {}
+                made => break made.map(|()| Self(path, cx.clone())).unwrap(),
+            }
+        }
     }
 
     pub fn make(&self, name: &str) -> PathBuf {
@@ -60,7 +65,10 @@ impl Drop for Folder {
             std::thread::sleep(Duration::from_millis(5));
             self.1.run_until_parked();
         }
-        self.1.update(|cx| drop(cx.remove_global::<Backend>()));
+        self.1.update(|cx| {
+            sharing::stop(cx);
+            drop(cx.remove_global::<Backend>());
+        });
         self.1.run_until_parked();
         // A late worker may still hold the database, or make it again, so the folder must stay away for a while.
         let mut gone = 0;
@@ -104,6 +112,7 @@ pub fn windows(cx: &TestAppContext) -> Vec<(AnyWindowHandle, Entity<MainWindow>)
 }
 
 /// Waits for the engine, which works on real threads.
+#[track_caller]
 pub fn until(cx: &mut VisualTestContext, mut done: impl FnMut(&mut VisualTestContext) -> bool) {
     let start = Instant::now();
     loop {
@@ -119,6 +128,12 @@ pub fn until(cx: &mut VisualTestContext, mut done: impl FnMut(&mut VisualTestCon
 /// Folders of the active tabs' active pane.
 pub fn place(view: &Entity<MainWindow>, cx: &mut VisualTestContext) -> Place {
     view.read_with(cx, |view, _| view.active_panes().unwrap().active().current().place.clone())
+}
+
+/// What is selected in the active pane. Nothing while no folder is shown there.
+pub fn selected(view: &Entity<MainWindow>, cx: &mut VisualTestContext) -> Vec<PathBuf> {
+    let folder = view.read_with(cx, |view, _| view.active_pane().and_then(Pane::shown_folder).cloned());
+    folder.map(|folder| folder.read_with(cx, |folder, _| folder.selected())).unwrap_or_default()
 }
 
 pub fn messages(cx: &mut VisualTestContext) -> usize {
@@ -156,6 +171,29 @@ pub fn spoken(cx: &mut VisualTestContext) -> Vec<Value> {
     let json = cx.update(|window, _| window.debug_a11y_tree_json()).unwrap();
     let tree: Value = serde_json::from_str(&json).unwrap();
     tree["nodes"].as_object().unwrap().values().map(|node| node["aria"].clone()).collect()
+}
+
+/// Fails when a control on the screen has no name or role. Gives the number of controls.
+pub fn all_named(cx: &mut VisualTestContext, screen: &str) -> u64 {
+    let mut checked = 0;
+    for node in spoken(cx) {
+        let role = node["role"].as_str().unwrap();
+        // Only a title of the library itself names this one. Ours is on the group right inside, which is checked where
+        // dialogs are.
+        if role == "Dialog" {
+            continue;
+        }
+        let is_control = !node["on_action"].is_null()
+            || matches!(role, "Button" | "CheckBox" | "Switch" | "Slider" | "Tab" | "TextInput" | "MenuItem");
+        let name = node["label"].as_str().unwrap_or_default();
+        assert!(!is_control || (!name.trim().is_empty() && role != "GenericContainer"), "{screen}: {node}");
+        // A key of the texts, such as "window.home", means that its text is missing.
+        let is_key =
+            ["window.", "settings.", "menus.", "files.", "action."].iter().any(|start| name.starts_with(start));
+        assert!(!is_key, "{screen}: {name} has no text");
+        checked += u64::from(is_control);
+    }
+    checked
 }
 
 #[gpui::test]

@@ -10,11 +10,14 @@ use super::{
     PAGES, SettingsView, controls,
     options::{Control, Group, Part, Setting},
 };
-use crate::ui::{
-    controls::{pressable, quiet},
-    icons::icon,
-    text::t,
-    theme::colors,
+use crate::{
+    app::is_portable,
+    ui::{
+        controls::{pressable, quiet},
+        icons::icon,
+        text::t,
+        theme::colors,
+    },
 };
 
 /// How much fits side by side.
@@ -188,10 +191,13 @@ impl SettingsView {
 
     /// The settings of all pages that match, under the names of their pages.
     fn found(&self, cx: &mut Context<Self>) -> Vec<AnyElement> {
-        let mut found = Vec::new();
+        let (mut found, is_portable) = (Vec::new(), is_portable(cx));
         for page in PAGES {
             let groups = page.columns.into_iter().flatten();
-            let rows: Vec<_> = groups.flat_map(|group| group.rows).filter(|row| row.is_about(&self.wanted)).collect();
+            let rows: Vec<_> = groups
+                .flat_map(|group| group.rows)
+                .filter(|row| row.is_about(&self.wanted) && row.is_offered(is_portable))
+                .collect();
             if !rows.is_empty() {
                 let rows = rows.into_iter().filter_map(|row| self.setting(row, cx)).collect();
                 found.push(titled(t(page.title), rows, cx));
@@ -205,7 +211,13 @@ impl SettingsView {
     }
 
     fn group(&self, group: &'static Group, cx: &mut Context<Self>) -> AnyElement {
-        let rows: Vec<_> = group.rows.iter().filter_map(|row| self.setting(row, cx)).collect();
+        let is_portable = is_portable(cx);
+        let rows: Vec<_> = group
+            .rows
+            .iter()
+            .filter(|row| row.is_offered(is_portable))
+            .filter_map(|row| self.setting(row, cx))
+            .collect();
         if rows.is_empty() {
             return div().into_any_element();
         }
@@ -245,14 +257,20 @@ impl SettingsView {
             Part::Sample => Some(self.sample(cx)),
             Part::Drives => self.index_drives(cx),
             Part::IndexState => Some(self.index_state(cx)),
+            Part::TextFolders => Some(self.text_folders(label, cx)),
+            Part::TextIndex => Some(self.text_index_state(label, cx)),
             Part::Explore => self.explore(cx),
+            Part::Extensions => Some(self.extensions(label, cx)),
+            Part::Scripts => Some(self.scripts(label, cx)),
             Part::AddOns => self.add_on_list(cx),
             Part::Never => Some(self.never_list(label, cx)),
             Part::Summon => Some(self.summon(label, cx)),
             Part::Shortcuts => Some(self.shortcut_list(label, cx)),
+            Part::Connections => Some(self.connection_list(label, cx)),
             Part::Takeover => Some(self.main_app(label, cx)),
             Part::Quit => Some(self.quit(label, cx)),
-            Part::Version => Some(self.version(label)),
+            Part::Version => Some(self.version(label, cx)),
+            Part::DailyLook => self.daily_look(label, cx),
             Part::SettingsFile => Some(self.settings_file(label, cx)),
             Part::Reset => Some(self.reset_all(label, cx)),
         }

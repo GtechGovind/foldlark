@@ -13,7 +13,10 @@ use std::{
 
 use backend_core::logs::events;
 use backend_system::operations::OperationError;
-use plugin_api::archives::{Part, Question};
+use plugin_api::{
+    Wish,
+    archives::{Part, Question},
+};
 
 use super::{Archives, Place, Version, contents::split, lock};
 
@@ -52,7 +55,7 @@ impl Archives {
         place: &Place,
         names: &[String],
         how: Fetch,
-        stopped: &dyn Fn() -> bool,
+        wish: &dyn Fn() -> Wish,
         on_part: &mut dyn FnMut(Part),
     ) -> Result<Vec<PathBuf>, &'static str> {
         let archive = Version::of(&place.file)?;
@@ -75,7 +78,7 @@ impl Archives {
             };
             let mut left_out = None;
             let done = self.logged(events::ARCHIVE_EXTRACT, |archives| {
-                archives.call(&question, stopped, &mut |part| {
+                archives.call(&question, wish, &mut |part| {
                     if let Part::LeftOut { code, .. } = &part {
                         left_out.get_or_insert(super::names::known_code(code));
                     }
@@ -106,7 +109,8 @@ impl Archives {
         stopped: &dyn Fn() -> bool,
     ) -> Result<PathBuf, &'static str> {
         let how = Fetch { read_only, allow_large: false };
-        self.fetch(place, &[name.into()], how, stopped, &mut |_| {}).map(|mut files| files.swap_remove(0))
+        self.fetch(place, &[name.into()], how, &|| Wish::stop_if(stopped()), &mut |_| {})
+            .map(|mut files| files.swap_remove(0))
     }
 
     fn new_folder(&self) -> Result<PathBuf, &'static str> {

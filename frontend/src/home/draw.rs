@@ -4,8 +4,8 @@ use std::path::Path;
 
 use backend_core::{items::ItemKind, navigation::Place};
 use gpui::{
-    ClickEvent, Context, Div, FontWeight, IntoElement, MouseButton, ParentElement, Render, Role, Stateful, Styled,
-    Window, div, prelude::*, px, relative,
+    ClickEvent, Context, Div, FontWeight, IntoElement, MouseButton, ParentElement, Render, Role, SharedString,
+    Stateful, Styled, Window, div, prelude::*, px, relative,
 };
 use gpui_component::scroll::ScrollableElement;
 
@@ -73,21 +73,26 @@ impl HomeView {
     }
 
     fn draw_recent(&self, cx: &Context<Self>) -> impl IntoElement + use<> {
-        section("home.recent").children(self.recent.iter().enumerate().map(|(place, item)| draw_row(item, place, cx)))
+        section("home.recent")
+            .children(self.recent.iter().enumerate().map(|(place, item)| draw_row("home-recent", item, place, cx)))
     }
 
-    fn draw_first_day(&self, cx: &Context<Self>) -> impl IntoElement + use<> {
-        let drives = self.drives.iter().enumerate().map(|(place, row)| draw_drive(row, place, cx));
-        let muted = colors(cx).muted;
+    fn draw_downloads(&self, cx: &Context<Self>) -> impl IntoElement + use<> {
+        let rows = self.downloads.iter().enumerate().map(|(place, download)| self.draw_download(download, place, cx));
+        section("home.downloads").children(rows)
+    }
+
+    fn draw_drives(&self, cx: &Context<Self>) -> impl IntoElement + use<> {
+        let drives = self.drives.iter().enumerate().map(|(place, row)| draw_drive(self, row, place, cx));
+        section("home.drives").child(line_of(16., drives, CARDS, DRIVE).pt(px(12.)))
+    }
+
+    fn draw_first_day(cx: &Context<Self>) -> impl IntoElement + use<> {
         div()
             .debug_selector(|| "home-first".into())
-            .flex()
-            .flex_col()
-            .gap(px(30.))
-            .when(!self.drives.is_empty(), |part| {
-                part.child(section("home.drives").child(line_of(16., drives, CARDS, DRIVE).pt(px(12.))))
-            })
-            .child(div().text_size(px(sizes(cx).text + 1.)).text_color(muted).child(t("home.first")))
+            .text_size(px(sizes(cx).text + 1.))
+            .text_color(colors(cx).muted)
+            .child(t("home.first"))
     }
 
     /// What went wrong, in place of the page.
@@ -147,6 +152,7 @@ impl Render for HomeView {
     fn render(&mut self, _window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         // The settings can change while this page is behind another tab.
         if self.parts != Parts::wanted(cx) {
+            self.follow_parts(cx);
             self.arrange(cx);
         }
         let is_empty = self.files.is_empty() && self.folders.is_empty();
@@ -158,9 +164,13 @@ impl Render for HomeView {
             .flex_col()
             .gap(px(30.))
             .when(!self.cards.is_empty(), |page| page.child(self.draw_cards(cx)))
+            .when(self.parts.devices && self.has_devices(), |page| page.child(self.draw_devices(cx)))
             .when(apps, |page| page.child(self.draw_apps(cx)))
+            .when(self.parts.together && !self.groups.is_empty(), |page| page.child(self.draw_groups(cx)))
+            .when(!self.downloads.is_empty(), |page| page.child(self.draw_downloads(cx)))
             .when(!self.recent.is_empty(), |page| page.child(self.draw_recent(cx)))
-            .when(self.is_first_day(), |page| page.child(self.draw_first_day(cx)))
+            .when(!self.drives.is_empty(), |page| page.child(self.draw_drives(cx)))
+            .when(self.is_first_day(), |page| page.child(Self::draw_first_day(cx)))
             .when(self.is_unreadable, |page| page.child(self.draw_problem(cx)))
             .when(is_empty && self.is_slow && !self.is_complete && !self.is_unreadable, |page| {
                 page.child(self.draw_waiting(self.parts, cx))
@@ -183,22 +193,27 @@ impl Render for HomeView {
 
 /// A titled part of the page.
 fn section(title: &'static str) -> Stateful<Div> {
-    div().id(title).role(Role::Region).aria_label(t(title)).flex().flex_col().child(
+    titled(t(title))
+}
+
+pub(super) fn titled(title: impl Into<SharedString>) -> Stateful<Div> {
+    let title = title.into();
+    div().id(title.clone()).role(Role::Region).aria_label(title.clone()).flex().flex_col().child(
         div()
             .id("title")
             .role(Role::Heading)
-            .aria_label(t(title))
+            .aria_label(title.clone())
             .h(px(30.))
             .flex()
             .items_center()
             .text_size(px(17.))
             .font_weight(FontWeight(660.))
-            .child(t(title)),
+            .child(title),
     )
 }
 
 /// Things of the same width beside each other: `most` of them, or as many as are at least `least` wide.
-fn line_of<E: IntoElement>(gap: f32, things: impl Iterator<Item = E>, most: usize, least: f32) -> Div {
+pub(super) fn line_of<E: IntoElement>(gap: f32, things: impl Iterator<Item = E>, most: usize, least: f32) -> Div {
     // A little less than their share, so that the gaps have room too. They grow into what is left.
     let share = relative(0.9 / most as f32);
     let room = move || div().flex_grow(1.).flex_basis(share).min_w(px(least));

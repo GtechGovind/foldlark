@@ -4,26 +4,53 @@
 //! every item its full target name and a `replace` flag. Danger checks, the queue and undo are in
 //! `backend/core/src/operations`.
 
+mod between;
+mod care;
 mod com;
+mod edits;
 mod error;
+mod exact;
+mod fast;
+mod fast_file;
+mod fast_look;
+mod hash;
 mod items;
+mod links;
 mod listener;
+mod partial;
 mod perform;
 mod prepare;
+mod quick;
 mod recycle_bin;
+mod safely;
+mod signals;
+mod streams;
 #[cfg(test)]
 #[path = "../../tests/unit/operations.rs"]
 mod tests;
 #[cfg(test)]
 #[path = "../../tests/unit/operations/safety.rs"]
 mod tests_safety;
+mod verify;
 
+pub use between::is_between_drives;
+pub use care::Care;
+pub use edits::{apply_edits, clean_up_edits, has_edits, read_field};
 pub use error::OperationError;
+pub use fast::{Copied, Inside};
+pub use hash::{
+    Fingerprint, HashError, Hasher, fingerprint, hash_file, hold, is_quick_enough, open_local, quick_fingerprint,
+};
+pub use links::{Refused, link, link_kinds, save};
+pub use partial::remove_partials;
+pub use quick::rename_quickly;
 pub use recycle_bin::{BinItem, empty_recycle_bin, has_recycle_bin, list_recycle_bin};
+pub use signals::Signals;
 
 pub(crate) use com::on_com_thread;
 pub(crate) use items::item_at;
 pub use items::{shell_path, take_text};
+pub(crate) use safely::change_safely;
 
 use std::{ffi::OsStr, path::Path};
 
@@ -93,14 +120,30 @@ pub fn run(
     stopped: &dyn Fn() -> bool,
     report: &mut dyn FnMut(Progress),
 ) -> Result<Vec<Outcome>, OperationError> {
+    Ok(run_with(work, Care::default(), Signals { stopped, paused: &|| false }, report)?.outcomes)
+}
+
+/// Like [`run`], for work that can also stand still or takes more care. It says which files inside a copied folder
+/// did not work.
+pub fn run_with(
+    work: Work<'_>,
+    care: Care,
+    signals: Signals<'_>,
+    report: &mut dyn FnMut(Progress),
+) -> Result<Copied, OperationError> {
     let job = Job::start(events::OPERATION_RUN);
+    let whole = |outcomes| Copied { outcomes, inside: Vec::new() };
     let result = match work {
-        Work::Copy(list) => run_all(list, Step::Copy, stopped, report),
-        Work::Move(list) => run_all(list, Step::Move, stopped, report),
-        Work::Recycle(list) => run_all(list, |item| Step::Recycle { item }, stopped, report),
-        Work::Delete(list) => run_all(list, |item| Step::Delete { item }, stopped, report),
+        Work::Copy(list) => fast::copy(list, care, false, signals, report),
+        // Windows' engine cannot compare, and forgets who may use a file.
+        Work::Move(list) if (care.verify || care.exact) && list.iter().all(is_between_drives) => {
+            fast::copy(list, care, true, signals, report)
+        }
+        Work::Move(list) => run_all(list, Step::Move, care, signals, report).map(whole),
+        Work::Recycle(list) => run_all(list, |item| Step::Recycle { item }, care, signals, report).map(whole),
+        Work::Delete(list) => run_all(list, |item| Step::Delete { item }, care, signals, report).map(whole),
     };
-    end_job(job, &result);
+    end_job(job, result.as_ref().map(|copied| copied.outcomes.as_slice()).map_err(|reason| *reason));
     result
 }
 
@@ -121,35 +164,38 @@ pub fn create(path: &Path, kind: ItemKind) -> Result<ItemPath, OperationError> {
 /// Never replaces: when the place is taken, that item fails with `AlreadyExists` and stays in the bin.
 pub fn restore(
     items: &[Restore],
-    stopped: &dyn Fn() -> bool,
+    signals: Signals<'_>,
     report: &mut dyn FnMut(Progress),
 ) -> Result<Vec<Outcome>, OperationError> {
     let job = Job::start(events::RECYCLE_RESTORE);
-    let result = run_all(items, |item| Step::Restore { in_bin: &item.in_bin, to: &item.to }, stopped, report);
+    let result =
+        run_all(items, |item| Step::Restore { in_bin: &item.in_bin, to: &item.to }, Care::default(), signals, report);
     for (item, outcome) in items.iter().zip(result.iter().flatten()) {
         if outcome.failed.is_none() {
             remove_note(&item.in_bin);
         }
     }
-    end_job(job, &result);
+    end_job(job, result.as_deref().map_err(|reason| *reason));
     result
 }
 
 fn run_all<'a, T>(
     list: &'a [T],
     step: impl Fn(&'a T) -> Step<'a>,
-    stopped: &dyn Fn() -> bool,
+    care: Care,
+    signals: Signals<'_>,
     report: &mut dyn FnMut(Progress),
 ) -> Result<Vec<Outcome>, OperationError> {
-    let mut runner = Runner::new(list.len(), stopped, report);
+    let mut runner = Runner::new(list.len(), care, signals, report);
     runner.run(&list.iter().map(step).enumerate().collect::<Vec<_>>())?;
     Ok(runner.finish())
 }
 
 /// Runs a single short step that is not worth stopping halfway.
 fn run_one(job: Job, step: Step<'_>) -> Result<ItemPath, OperationError> {
-    let result = run_all(&[step], |step| *step, &|| false, &mut |_| {});
-    end_job(job, &result);
+    let signals = Signals { stopped: &|| false, paused: &|| false };
+    let result = run_all(&[step], |step| *step, Care::default(), signals, &mut |_| {});
+    end_job(job, result.as_deref().map_err(|reason| *reason));
     match result?.pop() {
         Some(Outcome { now_at: Some(path), failed: None }) => Ok(path),
         Some(Outcome { failed: Some(reason), .. }) => Err(reason),
@@ -158,7 +204,7 @@ fn run_one(job: Job, step: Step<'_>) -> Result<ItemPath, OperationError> {
 }
 
 /// Writes how the job ended. A job where something worked is done, and also says how much failed.
-fn end_job(job: Job, result: &Result<Vec<Outcome>, OperationError>) {
+fn end_job(job: Job, result: Result<&[Outcome], OperationError>) {
     let outcomes = match result {
         Ok(outcomes) => outcomes,
         Err(reason) => return job.failed(reason.code()),

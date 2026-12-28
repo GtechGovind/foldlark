@@ -60,6 +60,9 @@ fn every_control_changes_the_field_it_names_and_no_other() {
                 }
             }
             Control::Part(Part::Summon) => check_picks(setting.label, summon::KEYS, &mut of),
+            Control::Part(Part::DailyLook) => {
+                of.entry(setting.label.into()).or_default().push("look_for_updates".into())
+            }
             Control::Accent => of.entry(setting.label.into()).or_default().push("accent".into()),
             Control::Part(_) => {}
         }
@@ -68,13 +71,16 @@ fn every_control_changes_the_field_it_names_and_no_other() {
     let other_names = [
         ("settings.folders", "accent_folders"),
         ("settings.sort", "sort_by sort_descending"),
-        ("settings.group", "group_by_date"),
-        ("settings.open_as", "open_as_icons"),
+        ("settings.group", "group_by"),
+        ("settings.open_as", "open_as"),
         ("settings.details", "show_details"),
         ("settings.free_space", "show_free_space"),
         ("settings.double_click_tab", "double_click_closes_tab"),
         ("settings.index.on", "index"),
+        ("settings.text_index.on", "text_index"),
         ("settings.open_with", "one_click"),
+        // The others of these are chosen in the list itself.
+        ("settings.show_checksums", "columns"),
     ];
     let mut fields = Vec::new();
     for (label, mut names) in of {
@@ -85,9 +91,24 @@ fn every_control_changes_the_field_it_names_and_no_other() {
         assert_eq!(names.join(" "), expected, "{label}");
         fields.extend(names);
     }
-    // No other field is without a control. Drives and add-ons have switches made from what is there, and the window
-    // is moved.
-    fields.extend(["add_ons", "index_skips", "menus", "window"].map(String::from));
+    // No other field is without a control. Drives, folders of text and both kinds of add-ons come from what is there,
+    // rules for views are made in the menu of a folder, servers have a window of their own, the pages of `tools` keep
+    // the rules of folders, own commands and saved renames, the window is moved, and the first screen is shown once.
+    let others = [
+        "add_ons",
+        "extensions",
+        "folder_rules",
+        "index_skips",
+        "menus",
+        "own_commands",
+        "rename_presets",
+        "servers",
+        "text_index_folders",
+        "view_rules",
+        "welcomed",
+        "window",
+    ];
+    fields.extend(others.map(String::from));
     let mut every: Vec<_> = serde_json::to_value(&start).unwrap().as_object().unwrap().keys().cloned().collect();
     every.sort();
     fields.sort();

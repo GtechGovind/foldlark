@@ -2,7 +2,11 @@
 
 use std::{ops::Range, time::SystemTime};
 
-use backend_core::{actions::Needs, search::small_letter};
+use backend_core::{
+    actions::Needs,
+    search::{Mistake, Words, small_letter},
+};
+use gpui::SharedString;
 
 use crate::ui::text::{t, t_with};
 
@@ -26,13 +30,26 @@ pub fn page_name(code: &'static str) -> &'static str {
         "vpn" "wifi"))
 }
 
+/// Explains what cannot be understood in a search.
+pub fn mistake(words: &Words, unknown_tag: Option<&str>) -> Option<SharedString> {
+    Some(match (words.mistake(), unknown_tag) {
+        (Some(Mistake::Size), _) => t("search.mistake.size").into(),
+        (Some(Mistake::Date), _) => t("search.mistake.date").into(),
+        (Some(Mistake::Pattern), _) => t("search.mistake.pattern").into(),
+        (Some(Mistake::Filter(name)), _) => t_with("search.mistake.filter", name).into(),
+        (None, Some(tag)) => t_with("search.mistake.tag", tag).into(),
+        (None, None) => return None,
+    })
+}
+
 /// The text key for why a command cannot run now.
 #[rustfmt::skip]
 pub fn reason_key(needs: Needs) -> &'static str {
     key_for!(needs.code(), "blocked",
-        "nothing_selected" "not_one_selected" "not_in_folder" "not_in_recycle_bin" "nothing_to_paste" "nothing_behind"
-        "nothing_ahead" "at_the_top" "not_split" "not_a_folder" "nothing_to_undo" "nothing_to_redo" "in_archive"
-        "read_only_archive" "no_archive")
+        "nothing_selected" "not_one_selected" "not_in_folder" "not_in_recycle_bin" "not_in_cloud" "nothing_to_paste"
+        "nothing_copied" "nothing_behind" "nothing_ahead" "at_the_top" "not_split" "not_a_folder" "not_two"
+        "nothing_to_undo" "nothing_to_redo" "no_closed_tab" "nothing_to_bring_back" "no_such_pin" "no_workspace"
+        "in_archive" "on_a_server" "read_only_archive" "no_archive" "private_window")
 }
 
 /// Such as "changed 2 hours ago".

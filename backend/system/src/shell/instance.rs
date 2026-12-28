@@ -7,7 +7,6 @@ use std::{
     fs::File,
     io::{self, Read, Write},
     os::windows::fs::MetadataExt,
-    path::PathBuf,
     sync::mpsc::{RecvTimeoutError, SyncSender, sync_channel},
     thread,
     time::{Duration, Instant},
@@ -28,12 +27,15 @@ use windows::{
 };
 
 use super::{
+    handover::{create_pipe, handle, send},
     message::{Answer, MAX_MESSAGE, from_message, to_message},
-    pipe::{create_pipe, handle, send},
     user::User,
 };
 
-pub use super::message::{Ask, Where};
+pub use super::{
+    data_folder::{DataFolder, data_folder},
+    message::{Ask, Where},
+};
 
 /// The variable with another data folder, for tests.
 pub const DATA: &str = "FOLDLARK_DATA";
@@ -131,18 +133,6 @@ fn ask_running(pipe: String, message: Vec<u8>, limit: Duration) -> io::Result<An
         Ok(answer) => Answer::from_bytes(&answer?).ok_or_else(|| io::ErrorKind::InvalidData.into()),
         Err(RecvTimeoutError::Timeout | RecvTimeoutError::Disconnected) => Err(io::ErrorKind::TimedOut.into()),
     }
-}
-
-/// Settings, database, logs and saved pictures live here. Also the name that all copies with this data share.
-///
-/// Speed tests give another folder, so that they touch neither the user's data nor their running copy.
-pub fn data_folder() -> (PathBuf, String) {
-    if let Some(folder) = std::env::var_os(DATA) {
-        let name = folder.to_string_lossy().replace(['\\', '/', ':'], "-");
-        return (folder.into(), name);
-    }
-    let local = std::env::var_os("LOCALAPPDATA").map_or_else(std::env::temp_dir, PathBuf::from);
-    (local.join(NAME), NAME.into())
 }
 
 /// When this program file was made. A copy of the file keeps the date, a newer build has a later one.

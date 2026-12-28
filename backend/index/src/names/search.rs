@@ -6,7 +6,7 @@ use std::{
     ops::Range,
     path::{Path, PathBuf},
     sync::{
-        Arc, Mutex, PoisonError, RwLockReadGuard,
+        Arc, Mutex, MutexGuard, PoisonError, RwLockReadGuard,
         atomic::{AtomicUsize, Ordering},
     },
     time::SystemTime,
@@ -15,15 +15,17 @@ use std::{
 use backend_core::{
     items::Item,
     logs::{Job, events},
-    search::{Words, rank},
+    search::{Words, is_of_system, rank},
 };
 use memchr::memmem::Finder;
 use rayon::prelude::*;
 
-use crate::{drive::Drive, names::Names, names::ROOT, read};
+use crate::{drive::Drive, drive::list::HIDDEN, names::Names, names::ROOT, names::paths::Paths, read};
 
 /// Names that one thread looks through before it asks for more work.
 const PART: usize = 32 * 1024;
+/// The same for a pattern, which may take a thousand times longer for one name. Stopping waits for one part.
+const PATTERN_PART: usize = 1024;
 /// Matches kept for the next letter. With more than this, a full search is as fast.
 const KEEP: usize = 200_000;
 
@@ -58,6 +60,12 @@ pub struct Results {
 #[derive(Default)]
 pub struct Previous(Mutex<Option<Matches>>);
 
+impl Previous {
+    fn lock(&self) -> MutexGuard<'_, Option<Matches>> {
+        self.0.lock().unwrap_or_else(PoisonError::into_inner)
+    }
+}
+
 struct Matches {
     words: Words,
     scope: Scope,
@@ -78,11 +86,17 @@ struct Part {
     total: usize,
     /// The last folder that was checked against the scope, and the answer. Neighbours share a folder.
     folder: Option<(u32, bool)>,
+    /// The same for whether what is in it is aside.
+    aside: Option<(u32, bool)>,
+    /// Room for the path of a folder.
+    path: Vec<u8>,
 }
 
 /// One search over the names of all drives that are connected.
 struct Run<'a> {
     names: Vec<Option<RwLockReadGuard<'a, Names>>>,
+    /// Which folders have what was typed for the path, for each drive. Empty when nothing was.
+    paths: Vec<Paths>,
     words: &'a Words,
     finder: Finder<'a>,
     /// The drive and folder to stay in, and whether folders below it count too.
@@ -116,6 +130,7 @@ pub fn search(
     };
     let changes: Vec<_> = names.iter().map(|names| names.as_ref().map(|names| names.changes)).collect();
     let run = Run {
+        paths: Paths::all(words, drives, &names),
         names,
         words,
         finder: Finder::new(words.longest()),
@@ -125,7 +140,8 @@ pub fn search(
         matches: AtomicUsize::new(0),
     };
 
-    let last = previous.0.lock().unwrap_or_else(PoisonError::into_inner).take();
+    // A look for typing mistakes leaves out what the next letter needs.
+    let last = if words.is_near() { None } else { previous.lock().take() };
     let part = match last {
         Some(last) if last.scope == *scope && last.changes == changes && words.narrows(&last.words) => {
             run.look_again(&last.entries, stopped)
@@ -135,9 +151,9 @@ pub fn search(
     if stopped() {
         return None;
     }
-    if part.entries.len() == part.total {
+    if part.entries.len() == part.total && !words.is_near() {
         let matches = Matches { words: words.clone(), scope: scope.clone(), changes, entries: part.entries };
-        *previous.0.lock().unwrap_or_else(PoisonError::into_inner) = Some(matches);
+        *previous.lock() = Some(matches);
     }
     let best = part.best.into_sorted_vec();
     let found = best.iter().filter_map(|Reverse((rank, Reverse((drive, id))))| {
@@ -159,7 +175,8 @@ impl Run<'_> {
                 continue;
             }
             let count = names.parents.len();
-            parts.extend((0..count).step_by(PART).map(|at| (drive as u32, &**names, at..count.min(at + PART))));
+            let step = if self.words.has_patterns() { PATTERN_PART } else { PART };
+            parts.extend((0..count).step_by(step).map(|at| (drive as u32, &**names, at..count.min(at + step))));
         }
         self.join(parts.into_par_iter().fold(Part::default, |mut part, (drive, names, ids)| {
             if !stopped() {
@@ -218,7 +235,13 @@ impl Run<'_> {
     }
 
     fn check(&self, part: &mut Part, drive: u32, names: &Names, id: u32) {
-        let Some(place) = self.words.place(names.block.small(id)) else { return };
+        let (name, at) = (names.block.small(id), id as usize);
+        // The top folder and erased entries have no name. Only a search without words comes across them.
+        if name.first().is_none_or(|letter| *letter == 0) {
+            return;
+        }
+        let fits = self.words.fits(name, names.is_folder(id), names.size(id), names.modified[at], self.now);
+        let Some(place) = fits else { return };
         // Everything on the drive is below its top folder.
         if let Some((_, folder, below)) = self.within.filter(|within| (within.1, within.2) != (ROOT, true)) {
             let parent = names.parents[id as usize];
@@ -229,17 +252,35 @@ impl Run<'_> {
                 return;
             }
         }
+        if self.words.has_paths() {
+            let paths = &self.paths[drive as usize];
+            if !paths.has(names, names.parents[at], self.words, &mut part.path) {
+                return;
+            }
+        }
         part.total += 1;
         if self.matches.load(Ordering::Relaxed) <= KEEP {
             part.entries.push((drive, id));
         }
-        let at = id as usize;
-        let rank = rank(place, names.modified[at], names.depths[at], self.now);
-        part.offer((rank, Reverse((drive, id))), self.limit);
+        let candidate = |is_aside| {
+            let rank = rank(place, names.modified[at], names.depths[at], self.now, is_aside);
+            (rank, Reverse((drive, id)))
+        };
+        // Going up through the folders takes time, so only for what may get into the list.
+        if part.has_room_for(candidate(false), self.limit) {
+            let parent = names.parents[at];
+            let known = part.aside.filter(|(last, _)| *last == parent);
+            let (_, is_inside_aside) = *part.aside.insert(known.unwrap_or_else(|| (parent, is_aside(names, parent))));
+            part.offer(candidate(is_inside_aside || names.flags[at] & HIDDEN != 0), self.limit);
+        }
     }
 }
 
 impl Part {
+    fn has_room_for(&self, candidate: Candidate, limit: usize) -> bool {
+        self.best.len() < limit || self.best.peek().is_some_and(|worst| candidate > worst.0)
+    }
+
     fn offer(&mut self, candidate: Candidate, limit: usize) {
         if self.best.len() < limit {
             self.best.push(Reverse(candidate));
@@ -249,6 +290,18 @@ impl Part {
             *worst = Reverse(candidate);
         }
     }
+}
+
+/// Whether a folder or one around it is hidden, or belongs to Windows or to programs.
+fn is_aside(names: &Names, mut id: u32) -> bool {
+    while id != ROOT {
+        let parent = names.parents[id as usize];
+        if names.flags[id as usize] & HIDDEN != 0 || parent == ROOT && is_of_system(names.block.small(id)) {
+            return true;
+        }
+        id = parent;
+    }
+    false
 }
 
 /// True when `parent` is the folder to search, or somewhere below it.
@@ -272,3 +325,7 @@ pub fn now() -> u32 {
     let since = SystemTime::now().duration_since(SystemTime::UNIX_EPOCH).unwrap_or_default();
     u32::try_from(since.as_secs()).unwrap_or(u32::MAX)
 }
+
+#[cfg(test)]
+#[path = "../../tests/unit/names/search.rs"]
+mod tests;

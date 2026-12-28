@@ -23,6 +23,8 @@ pub enum Wish {
     Help,
     Version,
     Actions,
+    /// Whether terminals find this command from every folder.
+    Everywhere(bool),
     /// Only File Explorer can show this place.
     Special(OsString),
     Do(Task),
@@ -81,6 +83,8 @@ pub fn read(arguments: impl Iterator<Item = OsString>) -> Result<Wish, Wrong> {
             Some("-h" | "--help") => return Ok(Wish::Help),
             Some("-V" | "--version") => return Ok(Wish::Version),
             Some("--actions") => return Ok(Wish::Actions),
+            Some("--add-to-path") => return Ok(Wish::Everywhere(true)),
+            Some("--remove-from-path") => return Ok(Wish::Everywhere(false)),
             Some("-s" | "--select") => select = true,
             Some("-t" | "--tab") => open_in(Where::Tab)?,
             Some("-w" | "--window") => open_in(Where::Window)?,

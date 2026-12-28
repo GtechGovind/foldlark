@@ -2,9 +2,12 @@
 
 use std::{
     fs::{self, File},
-    os::windows::fs::FileExt,
+    os::windows::fs::{FileExt, OpenOptionsExt},
     path::{Path, PathBuf},
-    sync::{RwLock, atomic::AtomicUsize},
+    sync::{
+        RwLock,
+        atomic::{AtomicUsize, Ordering},
+    },
     time::{Duration, Instant},
 };
 
@@ -12,13 +15,13 @@ use backend_core::search::Words;
 
 use crate::{
     Index,
-    drive::Message,
-    drive::list::{CLOSED, FOLDER, ListError, list_folder},
+    drive::MOST_WAITING,
+    drive::journal::Position,
+    drive::list::{CLOSED, FOLDER, HIDDEN, ListError, list_folder},
     drive::refresh::Refresh,
-    drive::watch::Heard,
     forget,
     live::search_folder,
-    names::snapshot::{self, SnapshotError},
+    names::snapshot::{self, Known, SnapshotError},
     names::{Names, ROOT},
     saved_size,
 };
@@ -46,9 +49,19 @@ impl Drop for TestFolder {
     }
 }
 
+/// For a PC that is busy with other things. Only what never comes takes this long.
+const PATIENCE: Duration = Duration::from_secs(300);
+
 fn scan(root: &Path, names: &RwLock<Names>) {
     let pool = rayon::ThreadPoolBuilder::new().num_threads(4).build().unwrap();
-    let refresh = Refresh { names, pool: Some(&pool), skipped: &AtomicUsize::new(0), stopped: &|| false };
+    let refresh = Refresh {
+        names,
+        pool: Some(&pool),
+        skipped: &AtomicUsize::new(0),
+        stopped: &|| false,
+        seen: None,
+        files: None,
+    };
     refresh.folder(ROOT, root.into(), true).unwrap();
 }
 
@@ -117,27 +130,29 @@ fn a_name_that_was_added_twice_is_corrected() {
 }
 
 #[test]
-fn an_overflow_reads_the_whole_drive_again() {
+fn changes_that_were_lost_are_found_by_another_look() {
     let folder = TestFolder::new("rescan");
     folder.file("disk\\deep\\one.txt");
     let index = Index::new(&folder.0.join("saved"));
     index.add_drive(&folder.0.join("disk")).unwrap();
-    let wait_for_both = || {
+    let wait_for = |right: &dyn Fn() -> bool| {
         let started = Instant::now();
-        while index.status()[0].names != 2 || index.status()[0].scanning {
-            assert!(started.elapsed() < Duration::from_secs(10));
+        while !right() {
+            assert!(started.elapsed() < PATIENCE);
             std::thread::sleep(Duration::from_millis(10));
         }
     };
-    wait_for_both();
+    let has = |names: usize| index.status()[0].names == names && !index.status()[0].scanning;
+    wait_for(&|| has(2));
     let drive = index.drives.read().unwrap()[0].clone();
-    // As if the report of these two had been lost.
-    let deep = drive.names.read().unwrap().find(Path::new("deep")).unwrap();
-    drive.names.write().unwrap().remove(ROOT, &[deep]);
-    assert_eq!(index.status()[0].names, 0);
     drive.want();
-    assert!(drive.send(Message::Heard(Heard::Overflow)));
-    wait_for_both();
+    // As if so much waited already that the reports of these two are dropped.
+    drive.waiting.fetch_add(MOST_WAITING + 1, Ordering::Relaxed);
+    folder.file("disk\\deep\\new\\two.txt");
+    wait_for(&|| has(4));
+    drive.applied(MOST_WAITING + 1);
+    wait_for(&|| !index.is_behind());
+    assert!(has(4));
 }
 
 #[test]
@@ -154,7 +169,7 @@ fn a_file_that_grows_is_looked_at_alone_and_new_folders_are_read_completely() {
     let wait_for = |path: &str, wanted: u64| {
         let started = Instant::now();
         while size(path) != Some(wanted) {
-            assert!(started.elapsed() < Duration::from_secs(10), "{path}: {:?}", size(path));
+            assert!(started.elapsed() < PATIENCE, "{path}: {:?}", size(path));
             std::thread::sleep(Duration::from_millis(10));
         }
     };
@@ -165,7 +180,7 @@ fn a_file_that_grows_is_looked_at_alone_and_new_folders_are_read_completely() {
     fs::write(folder.0.join("disk\\log.txt"), "longer").unwrap();
     let started = Instant::now();
     while !index.is_behind() {
-        assert!(started.elapsed() < Duration::from_secs(10));
+        assert!(started.elapsed() < PATIENCE);
         std::thread::sleep(Duration::from_millis(10));
     }
     std::thread::sleep(Duration::from_secs(1));
@@ -175,7 +190,7 @@ fn a_file_that_grows_is_looked_at_alone_and_new_folders_are_read_completely() {
     // A place that is asked about by hand is counted like any other change.
     index.check(&folder.0.join("disk\\log.txt"));
     while index.is_behind() {
-        assert!(started.elapsed() < Duration::from_secs(10));
+        assert!(started.elapsed() < PATIENCE);
         std::thread::sleep(Duration::from_millis(10));
     }
     fs::write(folder.0.join("disk\\log.txt"), "longer text").unwrap();
@@ -197,7 +212,7 @@ fn closing_ends_the_threads_and_a_drive_that_is_left_out_leaves_nothing_behind()
     index.add_drive(&disk).unwrap();
     let started = Instant::now();
     while index.status()[0].names == 0 || index.status()[0].saved == 0 {
-        assert!(started.elapsed() < Duration::from_secs(10));
+        assert!(started.elapsed() < PATIENCE);
         std::thread::sleep(Duration::from_millis(10));
     }
     let status = &index.status()[0];
@@ -227,7 +242,8 @@ fn links_are_not_entered_and_forbidden_folders_are_counted() {
 
     let (names, skipped) = (RwLock::new(Names::new()), AtomicUsize::new(0));
     let pool = rayon::ThreadPoolBuilder::new().num_threads(1).build().unwrap();
-    let refresh = Refresh { names: &names, pool: Some(&pool), skipped: &skipped, stopped: &|| false };
+    let refresh =
+        Refresh { names: &names, pool: Some(&pool), skipped: &skipped, stopped: &|| false, seen: None, files: None };
     let result = refresh.folder(ROOT, drive.join("System Volume Information"), true);
     assert_eq!((result, skipped.into_inner()), (Err(ListError::Denied), 1));
 }
@@ -248,8 +264,12 @@ fn a_saved_copy_comes_back_and_damage_is_noticed() {
     scan(&folder.0, &names);
     let names = names.into_inner().unwrap();
     let saved = folder.0.join("saved.names");
-    snapshot::save(&names, &saved).unwrap();
-    let loaded = snapshot::load(&saved).unwrap_or_else(|error| panic!("{error:?}"));
+    let known = Known { until: Position { list: 7, next: 1 << 40 }, scanned: 5 };
+    snapshot::save(&names, None, &saved).unwrap();
+    assert_eq!(snapshot::load(&saved).unwrap_or_else(|error| panic!("{error:?}")).1, None);
+    snapshot::save(&names, Some(known), &saved).unwrap();
+    let (loaded, loaded_known) = snapshot::load(&saved).unwrap_or_else(|error| panic!("{error:?}"));
+    assert_eq!(loaded_known, Some(known));
     assert_eq!(paths(&loaded), paths(&names));
 
     let good = fs::read(&saved).unwrap();
@@ -287,6 +307,24 @@ fn a_live_search_finds_the_same_and_can_be_stopped() {
     assert_eq!(total, Some(2));
     assert_eq!(found[0].path, folder.0.join("deep\\er\\REPORT.txt"));
     assert_eq!(found[1].item.name, "Annual Report.txt");
+
+    let only = |typed| {
+        let mut names = Vec::new();
+        let mut add = |batch: Vec<crate::Found>| names.extend(batch.into_iter().map(|found| found.item.name));
+        search_folder(&folder.0, &Words::parse(typed).unwrap(), &|| false, &mut add).unwrap();
+        names.sort();
+        names
+    };
+    assert_eq!(only("report type:folder"), [""; 0]);
+    assert_eq!(only("type:folder"), ["deep", "er"]);
+    assert_eq!(only("type:txt size:<1kb o"), ["Annual Report.txt", "REPORT.txt", "other.txt"]);
+
+    let hidden = folder.0.join("Report of today.txt");
+    File::options().create_new(true).write(true).attributes(u32::from(HIDDEN)).open(&hidden).unwrap();
+    let mut found = Vec::new();
+    search_folder(&folder.0, &Words::parse("repo").unwrap(), &|| false, &mut |batch| found.extend(batch)).unwrap();
+    let last = found.iter().min_by_key(|result| result.rank).unwrap();
+    assert_eq!(last.path, hidden, "what is hidden comes last");
 
     let stopped = search_folder(&folder.0, &words, &|| true, &mut |_| panic!("no results after a stop"));
     assert_eq!(stopped, Ok(None));

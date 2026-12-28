@@ -1,7 +1,7 @@
 use std::{
     cell::RefCell,
     fs,
-    path::PathBuf,
+    path::{Path, PathBuf},
     sync::atomic::{AtomicU32, Ordering},
     thread,
     time::{Duration, Instant},
@@ -10,7 +10,7 @@ use std::{
 use backend_core::{home::When, navigation::Place};
 use backend_engine::{
     Engine,
-    home::{Pin, PinState, SuggestedApp},
+    home::{Drive, DriveKind, DriveState, Pin, PinState, SuggestedApp, SuggestedGroup, Volume},
 };
 use gpui::{AppContext, Entity, KeyUpEvent, Keystroke, Modifiers, TestAppContext, VisualTestContext, point, px};
 use gpui_component::Root;
@@ -28,10 +28,15 @@ struct TestFolder(PathBuf);
 impl TestFolder {
     fn new() -> Self {
         static NEXT: AtomicU32 = AtomicU32::new(0);
-        let name = format!("home-view-test-{}-{}", std::process::id(), NEXT.fetch_add(1, Ordering::Relaxed));
-        let folder = std::env::temp_dir().join(name);
-        fs::create_dir(&folder).unwrap();
-        Self(folder)
+        // Windows gives process ids again, so an earlier test program can have left one with this name.
+        loop {
+            let name = format!("home-view-test-{}-{}", std::process::id(), NEXT.fetch_add(1, Ordering::Relaxed));
+            let folder = std::env::temp_dir().join(name);
+            match fs::create_dir(&folder) {
+                Err(error) if error.kind() == std::io::ErrorKind::AlreadyExists => {}
+                made => break made.map(|()| Self(folder)).unwrap(),
+            }
+        }
     }
 }
 
@@ -108,7 +113,9 @@ fn close(view: &Entity<HomeView>, folder: &TestFolder, cx: &mut VisualTestContex
 impl HomeView {
     fn stop(&mut self) {
         self.page_task = Task::ready(());
-        self.drives_task = Task::ready(());
+        self.drives_task = Some(Task::ready(()));
+        self.downloads_task = Some(Task::ready(()));
+        self.care_task = Task::ready(());
     }
 }
 
@@ -131,6 +138,12 @@ fn page() -> Page {
             },
         ],
         apps: vec![SuggestedApp { id: "App.One".into(), name: "one".into(), reason: Reason::Opened(When::Today) }],
+        together: vec![SuggestedGroup {
+            project: Some(r"C:\private".into()),
+            files: vec![r"C:\private\notes.txt".into(), r"C:\private\list.txt".into()],
+            apps: vec![("App.One".into(), "one".into())],
+            used: SystemTime::now(),
+        }],
         is_complete: true,
     }
 }
@@ -141,7 +154,7 @@ fn show(view: &Entity<HomeView>, page: Page, cx: &mut VisualTestContext) {
 }
 
 fn pin(path: &str, state: PinState) -> Pin {
-    Pin { path: path.into(), kind: ItemKind::Folder, state }
+    Pin { path: path.into(), kind: ItemKind::Folder, state, group: None }
 }
 
 fn names(list: &[Rc<Item>]) -> Vec<&str> {
@@ -279,8 +292,6 @@ fn the_first_day_shows_a_hint_and_only_when_it_is_sure(cx: &mut TestAppContext) 
     assert!(cx.debug_bounds("home-first").is_some());
     show(&view, page(), cx);
     assert!(cx.debug_bounds("home-first").is_none());
-    // The drives are only for the first day. They would keep an eye on every disk for nothing.
-    view.read_with(cx, |view, _| assert!(view.drives.is_empty()));
     close(&view, &folder, cx);
 }
 
@@ -367,7 +378,6 @@ fn a_pinned_item_is_not_suggested_as_well(cx: &mut TestAppContext) {
 
 #[gpui::test]
 fn a_drive_that_answers_later_does_not_move_the_page(cx: &mut TestAppContext) {
-    use backend_engine::home::DriveKind;
     let folder = TestFolder::new();
     let (view, _, cx) = home(&folder, cx);
     let drive = |letter: &str, state| Drive { root: letter.into(), kind: DriveKind::Network, state };
@@ -397,6 +407,93 @@ fn a_drive_that_answers_later_does_not_move_the_page(cx: &mut TestAppContext) {
 }
 
 #[gpui::test]
+fn a_drive_shows_what_is_wrong_and_can_be_ejected(cx: &mut TestAppContext) {
+    use backend_engine::{
+        drives::{Space, Volume},
+        eject::{Care, Condition},
+    };
+    let folder = TestFolder::new();
+    let (view, commands, cx) = home(&folder, cx);
+    show(&view, page(), cx);
+    let volume = Volume { name: "Stick".into(), space: Space { free: 1, total: 4 }, file_system: "NTFS".into() };
+    let drive =
+        |root: &str| Drive { root: root.into(), kind: DriveKind::Removable, state: DriveState::Ready(volume.clone()) };
+    let care = |root: &str, can_eject, health| Care { root: root.into(), can_eject, protection: None, health };
+    view.update(cx, |view, cx| {
+        view.show_drives(vec![drive(r"Y:\"), drive(r"Z:\")], cx);
+        view.care_task = Task::ready(());
+        view.show_care(
+            vec![care(r"Y:\", true, Some(Condition::Failing)), care(r"Z:\", false, Some(Condition::Good))],
+            cx,
+        );
+        let said: Vec<_> = view.drives.iter().map(|row| view.care_of(row)).collect();
+        assert_eq!(said, [(Some("home.drive.bad"), true), (None, false)]);
+    });
+    cx.run_until_parked();
+    assert!(cx.debug_bounds("home-drive-1").is_some());
+    cx.simulate_resize(gpui::size(px(1000.), px(1400.)));
+    cx.run_until_parked();
+    let card = cx.debug_bounds("home-drive-0").unwrap();
+    cx.simulate_click(point(card.right() - px(30.), card.center().y), Modifiers::default());
+    cx.run_until_parked();
+    assert!(matches!(&commands.borrow()[..], [Command::Eject(root)] if root == Path::new(r"Y:\")));
+    view.update(cx, |view, cx| view.show_drives(vec![drive(r"Z:\")], cx));
+    view.read_with(cx, |view, _| assert_eq!(view.drives.len(), 1));
+    close(&view, &folder, cx);
+}
+
+#[gpui::test]
+fn a_download_goes_to_its_folder_in_one_click_but_never_while_it_runs(cx: &mut TestAppContext) {
+    use crate::app::FileWork;
+    use backend_engine::shelf::Download;
+    let folder = TestFolder::new();
+    let (view, commands, cx) = home(&folder, cx);
+    show(&view, page(), cx);
+    let download = |name: &str, is_running| Download {
+        path: PathBuf::from(r"C:\Downloads").join(name),
+        name: name.into(),
+        size: 2048,
+        came: SystemTime::now(),
+        site: Some("site.test".into()),
+        is_running,
+        to: (!is_running).then(|| r"C:\Pictures".into()),
+    };
+    view.update(cx, |view, cx| view.show_downloads(vec![download("a.jpg", false), download("b.jpg", true)], cx));
+    cx.run_until_parked();
+    let (done, running) = (cx.debug_bounds("home-download-0").unwrap(), cx.debug_bounds("home-download-1").unwrap());
+    // Beside the first is its button, and the other one has the whole width.
+    assert!(done.right() + px(60.) < running.right());
+    cx.simulate_click(point(done.right() + px(30.), done.center().y), Modifiers::default());
+    cx.simulate_click(point(running.right() - px(10.), running.center().y), Modifiers::default());
+    cx.run_until_parked();
+    let sent = commands.borrow();
+    assert!(matches!(&sent[0], Command::Work(FileWork::Move { items, to })
+        if items[0].ends_with("a.jpg") && to == Path::new(r"C:\Pictures")));
+    assert!(matches!(&sent[1], Command::Reveal(path) if path.ends_with("b.jpg")));
+    drop(sent);
+    close(&view, &folder, cx);
+}
+
+#[gpui::test]
+fn drives_and_downloads_can_be_switched_off(cx: &mut TestAppContext) {
+    let folder = TestFolder::new();
+    let (view, _, cx) = home(&folder, cx);
+    let mut set = |is_on| {
+        cx.update(|_, cx| {
+            let settings = Backend::engine(cx).settings;
+            settings.change(|settings| (settings.home_downloads, settings.home_drives) = (is_on, is_on))
+        })
+        .unwrap();
+        view.update(cx, |_, cx| cx.notify());
+        cx.run_until_parked();
+        view.read_with(cx, |view, _| (view.drives_task.is_some(), view.downloads_task.is_some()))
+    };
+    assert_eq!(set(false), (false, false));
+    assert_eq!(set(true), (true, true));
+    close(&view, &folder, cx);
+}
+
+#[gpui::test]
 fn everything_fits_a_narrow_pane(cx: &mut TestAppContext) {
     let folder = TestFolder::new();
     let (view, _, cx) = home(&folder, cx);
@@ -419,7 +516,9 @@ fn every_text_used_here_is_in_the_language_file() {
     let source = [
         include_str!("../../src/home/mod.rs"),
         include_str!("../../src/home/choices.rs"),
+        include_str!("../../src/home/downloads.rs"),
         include_str!("../../src/home/draw.rs"),
+        include_str!("../../src/home/drives.rs"),
         include_str!("../../src/home/menu.rs"),
         include_str!("../../src/home/message.rs"),
         include_str!("../../src/home/parts.rs"),
@@ -432,4 +531,60 @@ fn every_text_used_here_is_in_the_language_file() {
     for key in keys {
         assert_ne!(t(key), key, "{key} has no text");
     }
+}
+
+#[gpui::test]
+fn one_click_opens_all_that_was_used_together(cx: &mut TestAppContext) {
+    let folder = TestFolder::new();
+    let (view, commands, cx) = home(&folder, cx);
+    show(&view, page(), cx);
+    let group = cx.debug_bounds("home-group-0").unwrap();
+    cx.simulate_click(group.center(), Default::default());
+    cx.run_until_parked();
+    {
+        let sent = commands.borrow();
+        assert!(matches!(&sent[0], Command::Open(files) if files.len() == 2));
+        assert!(matches!(&sent[1], Command::StartApp(app) if app == "App.One"));
+    }
+    // It goes with a folder that is hidden, and with its switch.
+    let change = |on: bool, cx: &mut VisualTestContext| {
+        cx.update(|_, cx| Backend::engine(cx).settings.change(|now| now.home_together = on)).unwrap();
+        view.update(cx, |_, cx| cx.notify());
+        cx.run_until_parked();
+        cx.debug_bounds("home-group-0").is_some()
+    };
+    assert!(!change(false, cx));
+    assert!(change(true, cx));
+    view.update(cx, |view, cx| {
+        view.never_suggest(Never::App("App.One".into()), "one".into(), cx);
+        assert!(view.groups.is_empty());
+    });
+    close(&view, &folder, cx);
+}
+
+#[gpui::test]
+fn a_plugged_in_drive_shows_what_is_new_on_it_until_it_is_gone(cx: &mut TestAppContext) {
+    let folder = TestFolder::new();
+    let (view, commands, cx) = home(&folder, cx);
+    let root = folder.0.join("card");
+    std::fs::create_dir(&root).unwrap();
+    std::fs::write(root.join("photo.jpg"), "x").unwrap();
+    let drive = |kind| Drive {
+        root: root.clone(),
+        kind,
+        state: DriveState::Ready(Volume { name: "Card".into(), file_system: String::new(), space: Default::default() }),
+    };
+    // A drive that is built in is not news.
+    view.update(cx, |view, cx| view.drives_changed(&[drive(DriveKind::Fixed)], cx));
+    assert!(view.read_with(cx, |view, _| view.devices.is_empty()));
+    view.update(cx, |view, cx| view.drives_changed(&[drive(DriveKind::Removable)], cx));
+    wait(cx, |cx| cx.debug_bounds("home-device-0").is_some());
+    let row = cx.debug_bounds("home-device-0").unwrap();
+    cx.simulate_click(row.center(), Default::default());
+    cx.run_until_parked();
+    assert!(matches!(&commands.borrow()[0], Command::Open(files) if files[0].ends_with("photo.jpg")));
+    view.update(cx, |view, cx| view.drives_changed(&[], cx));
+    cx.run_until_parked();
+    assert!(cx.debug_bounds("home-device-0").is_none());
+    close(&view, &folder, cx);
 }

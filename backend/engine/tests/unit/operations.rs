@@ -16,7 +16,10 @@ fn copy_and_move_keep_everything_and_say_how_it_went() {
     let tree = tree.parent().unwrap().parent().unwrap().to_path_buf();
     let to = place.folder("to");
     let ran = place.run(Task::Copy { items: vec![one.clone(), tree.clone()], to: to.clone() });
-    assert_eq!(ran.summary, Summary { done: 2, ..Summary::default() });
+    assert_eq!(
+        ran.summary,
+        Summary { done: 2, placed: vec![to.join("one.txt"), to.join("tree")], ..Summary::default() }
+    );
     assert_eq!(place.tree("to"), ["one.txt=one", "tree/", "tree/deep/", "tree/deep/two.txt=two"]);
     assert_eq!(place.tree("from"), place.tree("to"));
 
@@ -214,6 +217,31 @@ fn rename_explains_bad_names_and_asks_when_the_name_is_taken() {
 }
 
 #[test]
+fn a_new_folder_can_be_several_and_uses_those_that_are_there() {
+    let place = Place::new();
+    let nest = |names: &[&str]| {
+        let folder = place.folder("in/New folder");
+        place.run(Task::Nest { folder, names: names.iter().map(|name| name.to_string()).collect() })
+    };
+    assert_eq!(nest(&["a", "b", "c"]).summary.done, 1);
+    assert_eq!(place.tree("in"), ["a/", "a/b/", "a/b/c/"]);
+    assert_eq!(nest(&["A", "b", "d", "e"]).summary.done, 1);
+    assert_eq!(place.tree("in"), ["a/", "a/b/", "a/b/c/", "a/b/d/", "a/b/d/e/"]);
+    // The name it has already is one of them.
+    assert_eq!(nest(&["New folder", "x"]).summary.done, 1);
+    assert_eq!(place.tree("in/New folder"), ["x/"]);
+    // Nothing is made when all are there, a file is in the way, or a name leads out.
+    place.file("in/file", "f");
+    let before = place.tree("in");
+    for (names, reason) in
+        [(["a", "b"], "name_taken"), (["file", "b"], "name_taken"), (["..", "b"], "ends_with_dot_or_space")]
+    {
+        assert_eq!(nest(&names).summary.problem, Some(reason));
+        assert_eq!(place.tree("in"), before);
+    }
+}
+
+#[test]
 fn a_permanent_delete_asks_with_count_and_size_and_no_means_no() {
     let place = Place::new();
     place.file("tree/a.txt", "12345");
@@ -255,4 +283,87 @@ fn deleting_what_the_pc_needs_is_asked_as_a_danger() {
     let ran =
         place.run_with(Task::Delete { items: vec![place.path("many")], forever: true, ask: false }, |_| Reply::No);
     assert!(matches!(&ran.questions[0], Question::Delete(asked) if asked.dangers == [Danger::ManyItems]));
+}
+
+#[test]
+fn a_large_download_is_asked_about_before_anything_happens() {
+    let mut place = Place::new();
+    let file = place.file("from/film.mkv", "film");
+    let to = place.folder("to");
+    let copy = Task::Copy { items: vec![file.clone()], to: to.clone() };
+    place.operations.downloads = |_, to, _| {
+        // Only a move has a place to compare with.
+        Download { files: 1, bytes: if to.is_some() { 0 } else { 3 << 30 }, is_partial: false }
+    };
+    let ran = place.run_with(copy.clone(), |_| Reply::No);
+    assert!(matches!(ran.questions[..], [Question::Download(Download { files: 1, .. })]));
+    assert_eq!((ran.summary.done, ran.summary.failed), (0, 0));
+    assert!(!to.join("film.mkv").exists() && place.history().entries.is_empty());
+    assert_eq!(place.run_with(copy, |_| Reply::Yes).summary.done, 1);
+    let ran = place.run(Task::Move { items: vec![file], to: place.folder("other") });
+    assert_eq!((ran.questions.len(), ran.summary.done), (0, 1));
+}
+
+#[test]
+fn a_copy_tells_what_is_new_in_the_folder() {
+    let place = Place::new();
+    let items = vec![place.file("from/a.txt", "a"), place.file("from/Photos/1.jpg", "1").parent().unwrap().into()];
+    place.file("to/a.txt", "other");
+    place.file("to/Photos/2.jpg", "2");
+    let ran = place.run_with(Task::Copy { items, to: place.path("to") }, all(Answer::KeepBoth));
+    // Of a folder that was there already, the user sees the folder.
+    assert_eq!(ran.summary.placed, [place.path("to/Photos"), place.path("to/a (2).txt")]);
+}
+
+#[test]
+fn a_careful_move_to_another_drive_can_be_undone() {
+    let place = Place::new();
+    let file = place.file("from/tree/a.txt", "a");
+    // The build folder is on another drive on some PCs. On the others there is nothing to test here.
+    let far = std::env::current_exe().unwrap().with_file_name(format!("far-{}", std::process::id()));
+    fs::create_dir(&far).unwrap();
+    let care = Care { verify: true, exact: true, quiet: true };
+    let run = |task: Task| {
+        let job = place.operations.start_with(task, care).unwrap();
+        let mut summary = None;
+        while let Some(event) = job.next_blocking() {
+            assert!(!matches!(event, Event::Ask(_) | Event::Failed(_)), "{event:?}");
+            if let Event::Finished(end) = event {
+                summary = Some(end);
+            }
+        }
+        summary.unwrap()
+    };
+    let moved = run(Task::Move { items: vec![file.parent().unwrap().into()], to: far.clone() });
+    let there = fs::read_to_string(far.join("tree/a.txt"));
+    let left = place.tree("from");
+    let undone = run(Task::Undo(None));
+    let emptied = fs::read_dir(&far).unwrap().count();
+    fs::remove_dir_all(&far).unwrap();
+    assert_eq!((moved.done, moved.failed, there.unwrap(), left), (1, 0, "a".into(), Vec::new()));
+    assert_eq!((undone.done, undone.failed, emptied), (1, 0, 0));
+    assert_eq!(place.tree("from"), ["tree/", "tree/a.txt=a"]);
+}
+
+#[test]
+fn a_new_file_from_a_template_can_be_undone() {
+    use backend_system::shell::{Template, TemplateContent};
+    let place = Place::new();
+    let own = place.file("mine/Letter.txt", "Dear");
+    let contents = [
+        (TemplateContent::Nothing, "New.txt", ""),
+        (TemplateContent::CopyOf(own), "New (2).txt", "Dear"),
+        (TemplateContent::Bytes(b"PK".into()), "New (3).txt", "PK"),
+    ];
+    place.folder("to");
+    for (content, name, text) in contents {
+        let template = Template { name: "Text".into(), ending: ".txt".into(), content, is_own: false };
+        let ran = place.run(Task::NewFrom { inside: place.path("to"), name: "New".into(), template });
+        assert_eq!(ran.summary.made, Some(place.path("to").join(name)));
+        assert_eq!(place.read(&format!("to/{name}")), text);
+    }
+    for _ in 0..3 {
+        assert_eq!(place.run(Task::Undo(None)).summary.done, 1);
+    }
+    assert!(place.tree("to").is_empty());
 }

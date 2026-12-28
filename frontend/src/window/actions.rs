@@ -4,21 +4,32 @@ use std::path::Path;
 
 use backend_core::{
     actions::{ActionId, Focus, Needs, Situation},
-    items::{Item, ItemKind, ItemPath},
+    items::{Item, ItemKind, ItemPath, PathStyle},
     logs::{Job, events},
-    navigation::{PaneError, Place, Tabs},
+    navigation::{PaneError, Place, Side, Tabs, Tool, is_remote},
     settings::{NewTab as NewTabShows, OpensIn},
 };
+use backend_engine::cloud::Keep;
 use backend_engine::media::Wanted;
-use gpui::{Anchor, Context, Pixels, Point, Window};
+use gpui::{Anchor, AppContext, Context, Pixels, Point, SharedString, Window};
 use gpui_component::{WindowExt, notification::Notification};
 
-use super::{MainWindow, going::Step, opening, pane::Pane, words::blocked};
+use super::{
+    MainWindow,
+    going::Step,
+    opening,
+    pane::Pane,
+    servers, session,
+    sidebar::rows::OPEN_PIN,
+    words::{self, blocked},
+};
 use crate::{
     app::{self, Backend, Command, FileWork},
+    files::choose_columns,
     menus,
     preview::{self, is_shown_as_picture},
-    settings, transfers,
+    settings, sharing,
+    tools::{self, CoverPage, properties, scan, versions},
     ui::text::t,
 };
 
@@ -45,19 +56,59 @@ impl MainWindow {
             Command::Open(items) => self.open_items(items, false, window, cx),
             Command::OpenWith(item) => self.choose_app(item, window, cx),
             Command::Preview(item) => self.show_preview(item, window, cx),
+            Command::ShowProperties(items) => self.show_properties(items, window, cx),
+            Command::CheckForViruses(items) => {
+                scan::show(items, self.run.clone(), window, cx);
+            }
+            Command::ShowVersions(item) => {
+                versions::show(item, self.run.clone(), window, cx);
+            }
+            Command::Share(items) => sharing::share(items, window, cx),
             Command::CopyPath(item) => menus::copy_paths(&[item], cx),
+            Command::CopyPathsAs(items, style) => self.copy_paths_as(items, style, window, cx),
             Command::OpenTerminal { folder, as_admin } => self.open_terminal(folder, as_admin, window, cx),
+            Command::OpenServer { name, then } => self.open_server(name, then, window, cx),
+            Command::EditServer(name) => servers::form::open(cx.weak_entity(), name.as_deref(), window, cx),
+            Command::RemoveServer(name) => servers::ask::remove(cx.weak_entity(), name, window, cx),
             Command::StartApp(id) => {
                 Backend::engine(cx).home.started(&id);
                 cx.open_url(&format!(r"shell:AppsFolder\{id}"));
             }
             Command::OpenSettingsPage(address) => cx.open_url(address),
             Command::Work(work) => self.work(work, window, cx),
+            Command::Organise(what) => tools::organise(what, self.run.clone(), window, cx),
+            Command::ShowInExplorer(place) => self.show_in_explorer(place, window, cx),
+            Command::OpenAndDownload(files) => self.open_now(files, window, cx),
+            Command::KeepAndDownload(paths) => self.keep_now(paths, Keep::OnThisPc, window, cx),
+            Command::ShareFolder(folder) => {
+                let opened = Backend::engine(cx).network.share(folder);
+                self.tell_failures(opened, |_| "window.share_failed", window, cx);
+            }
+            Command::Mount(image) => self.mount(image, window, cx),
+            Command::UnlockDrive(root) => self.unlock_drive(root, window, cx),
+            Command::LockDrive(root) => self.lock_drive(root, window, cx),
+            Command::DriveTool(root, tool) => self.open_drive_tool(root, tool, window, cx),
+            Command::Disconnect { root, force } => self.disconnect(root, force, window, cx),
+            Command::MapDrive(folder) => self.map_drive(folder, window, cx),
+            Command::Eject(root) => self.eject(root, window, cx),
+            Command::RunOwn(command) => self.run_own(command, window, cx),
+            Command::OpenWorkspace(name) => self.open_workspace(name, window, cx),
             Command::Pin(item) => self.pin(&item, window, cx),
             Command::Unpin(item) => self.unpin(&item, window, cx),
+            Command::ShowColumn(id, is_visible) => {
+                if let Some(folder) = self.active_pane().and_then(Pane::shown_folder).cloned() {
+                    folder.update(cx, |folder, cx| folder.show_column(&id, is_visible, cx));
+                }
+            }
+            Command::ChooseColumns => {
+                if let Some(folder) = self.active_pane().and_then(Pane::shown_folder).cloned() {
+                    choose_columns(folder, window, cx);
+                }
+            }
             Command::ShowMenu(position) => self.show_menu(position, window, cx),
+            Command::CloseCover => self.close_cover(window, cx),
             Command::EditSettingsFile => self.edit_settings(window, cx),
-            Command::QuitFully => transfers::quit(window, cx),
+            Command::QuitFully => app::quit(window, cx),
             Command::Tell(key) => self.tell(key, window, cx),
         }
     }
@@ -65,17 +116,25 @@ impl MainWindow {
     /// Runs an action when it is allowed now. Otherwise it says why not, unless that is plain to see.
     pub fn run_action(&mut self, id: ActionId, window: &mut Window, cx: &mut Context<Self>) {
         let action = id.action();
-        let ask_clipboard = action.needs.contains(&Needs::Clipboard);
+        let ask_clipboard = action.needs.iter().any(|need| matches!(need, Needs::Clipboard | Needs::Content));
         if let Some(needs) = action.blocked_by(&self.situation(ask_clipboard, cx)) {
-            use Needs::{Back, Forward, OneItem, Selection, Up};
-            if !matches!(needs, Selection | OneItem | Back | Forward | Up) {
+            use Needs::{Back, Forward, Selection, Up};
+            if !matches!(needs, Selection | Back | Forward | Up) {
                 self.tell(blocked(needs), window, cx);
             }
             return;
         }
         let job = Job::start(events::ACTION_RUN);
-        if self.window_action(id, window, cx)
-            || self.file_action(id, window, cx)
+        if self.window_action(id, window, cx) || self.workspace_action(id, window, cx) {
+            return job.done(None);
+        }
+        // The files lie under the page, so nothing may happen to them unseen.
+        if self.cover().is_some() {
+            self.tell("tools.busy", window, cx);
+            return job.failed("tool_open");
+        }
+        if self.file_action(id, window, cx)
+            || self.many_action(id, window, cx)
             || self.folder_action(id, window, cx)
             || self.active_pane().is_none_or(|pane| pane.shown_folder().is_none())
         {
@@ -94,11 +153,18 @@ impl MainWindow {
             ShowHelp => settings::show_help(window, cx),
             ShowDetails => app::change_settings(|settings| settings.show_details = !settings.show_details, cx),
             NewWindow => opening::open_tabs(Tabs::new(opening::start_place(cx)), None, None, cx),
+            NewPrivateWindow => open_private(cx),
             NewTab => {
                 let same = Backend::engine(cx).settings.read(|settings| settings.new_tab) == NewTabShows::SameFolder;
-                let here = self.current().map(|(_, place)| place).filter(|place| same && *place != Place::Settings);
+                let here = self
+                    .current()
+                    .map(|(_, place)| place)
+                    .filter(|place| same && !matches!(place, Place::Settings | Place::Tool(_)));
                 self.open_tab(here.unwrap_or(Place::Home), window, cx);
             }
+            ReopenTab => self.reopen_tab(window, cx),
+            // Later, because it may add to this window too.
+            BringBackSession => cx.defer(session::bring_back_last),
             CloseTab => self.with_active_tab(Self::close_tab, window, cx),
             NextTab => self.change_tab(|tabs| tabs.activate_next(), window, cx),
             PreviousTab => self.change_tab(|tabs| tabs.activate_previous(), window, cx),
@@ -109,15 +175,40 @@ impl MainWindow {
             MoveTabToWindow => {
                 self.with_active_tab(|this, tab, window, cx| this.pull_out(tab, None, window, cx), window, cx)
             }
+            ShowTerminal => self.toggle_terminal(window, cx),
             SplitPanes => self.toggle_split(window, cx),
+            SplitDown => self.toggle_split_down(window, cx),
             SwitchPane => self.switch_side(window, cx),
+            SwapPanes => self.swap_sides(window, cx),
             GoBack => self.go_to(Step::Back, window, cx),
             GoForward => self.go_to(Step::Forward, window, cx),
             GoUp => self.go_to(Step::Up, window, cx),
             GoHome => self.go_to(Step::To(Place::Home), window, cx),
+            OpenStack => self.toggle_fan(window, cx),
             OpenRecycleBin => self.go_to(Step::To(Place::RecycleBin), window, cx),
+            ShowThisPc => self.go_to(Step::To(Place::Tool(Tool::ThisPc)), window, cx),
+            ShowNetwork => self.go_to(Step::To(Place::Tool(Tool::Network)), window, cx),
+            MapDrive => self.map_drive(None, window, cx),
+            ShowLibraries => self.go_to(Step::To(Place::Tool(Tool::Libraries)), window, cx),
+            ShowControlPanel => self.go_to(Step::To(Place::Tool(Tool::ControlPanel)), window, cx),
+            ShowChanges => self.go_to(Step::To(Place::Tool(Tool::Changes)), window, cx),
+            ShowSpace => self.go_to(Step::To(Place::Tool(Tool::Space(None))), window, cx),
             EditAddress => self.edit_address(window, cx),
+            Compare => self.compare(window, cx),
+            SyncFolders => self.sync_folders(window, cx),
+            FindDuplicates => {
+                if let Some((_, Place::Folder(folder))) = self.current() {
+                    self.go_to(Step::To(Place::Tool(Tool::Duplicates(folder))), window, cx);
+                }
+            }
+            FindVisited => self.find_visited(window, cx),
+            OpenPin1 | OpenPin2 | OpenPin3 | OpenPin4 | OpenPin5 | OpenPin6 | OpenPin7 | OpenPin8 | OpenPin9 => {
+                let at = OPEN_PIN.iter().position(|open| *open == id);
+                self.open_pin(at.unwrap_or_default(), window, cx);
+            }
+            ConnectToServer => self.run(Command::EditServer(None), window, cx),
             ShowUndoHistory => self.transfers.update(cx, |transfers, cx| transfers.show_history(window, cx)),
+            ShowShelf => self.toggle_shelf(window, cx),
             _ => return false,
         }
         true
@@ -133,6 +224,12 @@ impl MainWindow {
         // Reading the selection can be long work, so only for the actions that need it.
         let items = |this: &Self, cx: &Context<Self>| this.selected(cx);
         match (id, folder) {
+            (Open | OpenInNewTab, _) if let Some(folder) = self.far_folder(cx) => {
+                let is_here = id == Open;
+                self.run(if is_here { Command::Go(folder) } else { Command::GoInNewTab(folder) }, window, cx);
+            }
+            (KeepOnThisPc, _) => self.keep_selected(Keep::OnThisPc, window, cx),
+            (FreeUpSpace, _) => self.keep_selected(Keep::Online, window, cx),
             (Open, _) => self.open_items(items(self, cx), false, window, cx),
             (OpenInNewTab, _) => self.open_items(items(self, cx), true, window, cx),
             (OpenWith, _) => {
@@ -143,9 +240,20 @@ impl MainWindow {
             (OpenTerminal | OpenTerminalAsAdmin, Some(folder)) => {
                 self.open_terminal(folder, id == OpenTerminalAsAdmin, window, cx);
             }
-            (ShowInExplorer, Some(folder)) => {
-                let place = items(self, cx).into_iter().next().unwrap_or(folder);
-                self.show_in_explorer(place, window, cx);
+            (ShowInExplorer, folder) => {
+                if let Some(place) = items(self, cx).into_iter().next().or(folder) {
+                    self.show_in_explorer(place, window, cx);
+                }
+            }
+            (Share, _) => {
+                // What is in the Recycle Bin has another name there, and what is on a server is not on this PC.
+                let is_elsewhere = |place: &Place| match place {
+                    Place::Folder(folder) => is_remote(folder),
+                    other => *other == Place::RecycleBin,
+                };
+                let is_elsewhere = self.current().is_some_and(|(_, place)| is_elsewhere(&place));
+                let items = if is_elsewhere { Vec::new() } else { items(self, cx) };
+                sharing::share(items, window, cx);
             }
             (Preview, _) => self.toggle_preview(window, cx),
             (Pin, _) => {
@@ -154,12 +262,34 @@ impl MainWindow {
                 }
             }
             (Cut | Copy, _) => self.put_on_clipboard(id == Cut, window, cx),
+            (GoToTarget, _) => self.go_to_target(window, cx),
             (CopyPath, _) => menus::copy_paths(&items(self, cx), cx),
-            (ShowProperties, Some(folder)) => {
-                let item = items(self, cx).into_iter().next().unwrap_or(folder);
-                menus::show_properties(item, self.run.clone(), window, cx);
+            (CopyName | CopyPathQuoted | CopyPathRelative | CopyPathNetwork | CopyPathLinux | CopyPathWeb, _) => {
+                if let Some(style) = menus::path_style(id) {
+                    self.copy_paths_as(items(self, cx), style, window, cx);
+                }
+            }
+            (ShowProperties, folder) => {
+                let chosen = chosen_or(items(self, cx), folder);
+                if !chosen.is_empty() {
+                    self.show_properties(chosen, window, cx);
+                }
+            }
+            (CheckForViruses, folder) => {
+                let chosen = chosen_or(items(self, cx), folder);
+                if !chosen.is_empty() {
+                    scan::show(chosen, self.run.clone(), window, cx);
+                }
+            }
+            (OlderVersions, folder) => {
+                if let Some(item) = chosen_or(items(self, cx), folder).into_iter().next() {
+                    versions::show(item, self.run.clone(), window, cx);
+                }
             }
             (Paste, Some(to)) => self.paste(to, window, cx),
+            (PasteSpecial, Some(to)) => self.paste_special(to, window, cx),
+            (MakeLink, Some(to)) => self.choose_link(items(self, cx), to, window, cx),
+            (FolderFromSelection, _) => self.work(FileWork::Gather(items(self, cx)), window, cx),
             (Delete | DeleteForever, _) => {
                 let work = FileWork::Delete { items: items(self, cx), forever: id == DeleteForever };
                 self.work(work, window, cx);
@@ -167,14 +297,73 @@ impl MainWindow {
             (NewFolder, Some(inside)) => self.work(FileWork::NewFolder { inside }, window, cx),
             (NewFile, Some(inside)) => self.work(FileWork::NewFile { inside }, window, cx),
             (RestoreFromBin, _) => self.work(FileWork::Restore(items(self, cx)), window, cx),
-            (EmptyRecycleBin, _) => self.work(FileWork::EmptyRecycleBin, window, cx),
+            (EmptyRecycleBin, _) => self.work(FileWork::EmptyRecycleBin(None), window, cx),
             (Undo, _) => self.work(FileWork::Undo, window, cx),
             (Redo, _) => self.work(FileWork::Redo, window, cx),
+            (Rename, _) if self.situation(false, cx).selected > 1 => self.show_batch_rename(window, cx),
+            (Checksums, _) => {
+                let (items, run) = (items(self, cx), self.run.clone());
+                let page = cx.new(|cx| tools::Checksums::new(items, run, window, cx));
+                self.show_cover(CoverPage::Checksums(page), window, cx);
+            }
+            (PutOnShelf, _) => self.put_on_shelf(items(self, cx), window, cx),
             (CopyToOtherPane | MoveToOtherPane, _) => self.send_across(id == MoveToOtherPane, window, cx),
+            (CopyTo | MoveTo, _) => {
+                let items = items(self, cx);
+                self.transfers.update(cx, |transfers, cx| transfers.pick(items, id == MoveTo, window, cx));
+            }
             (id, Some(folder)) => return self.archive_action(id, folder, window, cx),
             _ => return false,
         }
         true
+    }
+
+    /// The two selected items, otherwise the folders of both sides.
+    fn compare(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        let selected = self.active_pane().and_then(Pane::shown_folder).and_then(|view| view.read(cx).two_selected());
+        let tool = match selected {
+            Some([(left, ItemKind::File), (right, ItemKind::File)]) => Tool::Files(left, right),
+            Some([(left, ItemKind::Folder), (right, ItemKind::Folder)]) => Tool::Compare(left, right),
+            Some(_) => return self.tell("window.not_alike", window, cx),
+            None => match self.both_folders(cx) {
+                Ok([left, right]) => Tool::Compare(left, right),
+                Err(needs) => return self.tell(blocked(needs), window, cx),
+            },
+        };
+        self.go_to(Step::To(Place::Tool(tool)), window, cx);
+    }
+
+    fn sync_folders(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        let selected = self.active_pane().and_then(Pane::shown_folder).and_then(|view| view.read(cx).two_selected());
+        let folders = match selected {
+            Some([(left, ItemKind::Folder), (right, ItemKind::Folder)]) => Ok([left, right]),
+            Some(_) => return self.tell("window.not_folders", window, cx),
+            None => self.both_folders(cx),
+        };
+        match folders {
+            Ok([left, right]) => self.go_to(Step::To(Place::Tool(Tool::Sync(left, right))), window, cx),
+            Err(needs) => self.tell(blocked(needs), window, cx),
+        }
+    }
+
+    /// The folders of both sides, the left one first. The action itself only asks about the active side.
+    fn both_folders(&self, cx: &Context<Self>) -> Result<[ItemPath; 2], Needs> {
+        let (id, _) = self.active_key().ok_or(Needs::Two)?;
+        let folder = |side| {
+            let shown = self.active_panes().and_then(|panes| panes.side(side)).ok_or(Needs::Two)?;
+            let Place::Folder(folder) = &shown.current().place else { return Err(Needs::Two) };
+            let view = self.panes.get(&(id, side)).and_then(Pane::shown_folder);
+            match view.is_some_and(|view| view.read(cx).archive().is_some()) {
+                true => Err(Needs::OnDisk),
+                false if is_remote(folder) => Err(Needs::OnThisPc),
+                false => Ok(folder.clone()),
+            }
+        };
+        Ok([folder(Side::Left)?, folder(Side::Right)?])
+    }
+
+    fn show_properties(&mut self, items: Vec<ItemPath>, window: &mut Window, cx: &mut Context<Self>) {
+        properties::show(items, self.run.clone(), window, cx);
     }
 
     pub(super) fn send_across(&mut self, moving: bool, window: &mut Window, cx: &mut Context<Self>) {
@@ -189,7 +378,14 @@ impl MainWindow {
         }
     }
 
+    /// With two panes, a relative path starts in the other one.
+    fn copy_paths_as(&self, items: Vec<ItemPath>, style: PathStyle, window: &mut Window, cx: &mut Context<Self>) {
+        let from = self.active_panes().and_then(|panes| panes.copy_target().ok()).cloned();
+        menus::copy_paths_as(items, style, from, self.run.clone(), window, cx);
+    }
+
     pub(super) fn work(&mut self, work: FileWork, window: &mut Window, cx: &mut Context<Self>) {
+        self.remember_paste(&work, cx);
         self.transfers.update(cx, |transfers, cx| transfers.start(work, window, cx));
     }
 
@@ -227,7 +423,8 @@ impl MainWindow {
 
     pub(super) fn show_palette(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         let folder = match self.active_panes().map(|panes| &panes.active().current().place) {
-            Some(Place::Folder(folder)) => Some(folder.clone()),
+            // Nothing looks through all folders of a server.
+            Some(Place::Folder(folder)) if !is_remote(folder) => Some(folder.clone()),
             _ => None,
         };
         let now = self.situation(true, cx);
@@ -238,19 +435,29 @@ impl MainWindow {
         let Some(place) = self.active_panes().map(|panes| panes.active().current().place.clone()) else { return };
         let (items, now) = (self.selected(cx), self.situation(true, cx));
         let (shown, run) = (self.shown(cx), self.run.clone());
-        menus::show(menus::Request { items, place, now, shown, position, run }, window, cx);
+        let one = self.active_pane().and_then(|pane| pane.shown_folder()?.read(cx).only_selected());
+        let is_folder = one.is_some_and(|(_, item)| item.kind == ItemKind::Folder);
+        menus::show(menus::Request { items: items.into(), is_folder, place, now, shown, position, run }, window, cx);
     }
 
     /// How the active folder is shown, for the check marks of the menus.
     pub(super) fn shown(&self, cx: &Context<Self>) -> menus::Shown {
-        let view = self.active_pane().and_then(|pane| pane.shown_folder()).map(|folder| folder.read(cx).view());
+        let view = self.active_pane().and_then(|pane| pane.shown_folder()).map(|folder| folder.read(cx).view(cx));
         let (hidden, details) =
             Backend::engine(cx).settings.read(|settings| (settings.show_hidden, settings.show_details));
+        let bin_drives = self.active_pane().and_then(|pane| pane.shown_folder()).map(|bin| bin.read(cx).bin_drives());
+        let named = |root: ItemPath| (words::folder_name(&root, &self.sidebar.drives).into(), root);
+        let bin_drives = bin_drives.unwrap_or_default().into_iter().map(named).collect();
         view.map_or_else(Default::default, |view| menus::Shown {
-            icons: view.icons,
+            bin_drives,
+            view_as: view.view_as,
+            is_flat: view.is_flat,
             order: view.order,
-            is_grouped: view.is_grouped,
+            group: view.group,
+            source: view.source,
+            content: view.content,
             hidden,
+            columns: view.columns,
             details,
         })
     }
@@ -267,13 +474,19 @@ impl MainWindow {
         let history = panes.active();
         let place = &history.current().place;
         let transfers = self.transfers.read(cx);
+        let can_paste = ask_clipboard && Backend::engine(cx).shell.can_paste();
+        let (can_reopen, can_bring_back) = session::can_bring_back(cx);
         let archive = self.open_archive(cx);
         let facts = pane.facts(cx);
         Situation {
             selected: facts.selected,
+            in_cloud: facts.is_in_cloud,
             in_folder: matches!(place, Place::Folder(_)),
+            in_list: matches!(place, Place::List(_)),
+            on_server: matches!(place, Place::Folder(folder) if is_remote(folder)),
             in_recycle_bin: *place == Place::RecycleBin,
-            can_paste: ask_clipboard && Backend::engine(cx).shell.can_paste(),
+            can_paste,
+            can_paste_special: can_paste || ask_clipboard && Backend::engine(cx).shell.has_content(),
             can_go_back: history.can_go_back(),
             can_go_forward: history.can_go_forward(),
             can_go_up: history.can_go_up(),
@@ -281,15 +494,21 @@ impl MainWindow {
             other_in_folder: panes.copy_target().is_ok(),
             can_undo: transfers.can_undo(),
             can_redo: transfers.can_redo(),
+            can_reopen,
+            can_bring_back,
+            pins: self.sidebar.pins.len(),
+            in_workspace: self.workspace.is_some(),
             is_read_only: archive.as_ref().is_some_and(|archive| !archive.can_change),
             in_archive: archive.is_some(),
             only_archives: facts.only_archives,
+            two_folders: facts.two_folders,
+            is_private: Backend::engine(cx).is_private,
         }
     }
 
     /// What has the keyboard now.
     pub(super) fn focus_now(&self, window: &mut Window, cx: &mut Context<Self>) -> Focus {
-        if window.has_focused_input(cx) {
+        if window.has_focused_input(cx) || self.is_in_terminal(window, cx) {
             return Focus::TextBox;
         }
         let in_files = self
@@ -298,9 +517,43 @@ impl MainWindow {
         if in_files { Focus::Files } else { Focus::Other }
     }
 
-    /// A short message at the bottom. `key` is from `assets/languages`.
-    pub(super) fn tell(&mut self, key: &'static str, window: &mut Window, cx: &mut Context<Self>) {
-        let message = Notification::new().id1::<Message>(key).message(t(key)).placement(Anchor::BottomCenter);
+    /// Shows `text` at the bottom, in place of the last one with the same `key`.
+    pub(super) fn say(
+        &mut self,
+        key: &'static str,
+        text: impl Into<SharedString>,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        let message = Notification::new().id1::<Message>(key).message(text).placement(Anchor::BottomCenter);
         window.push_notification(message, cx);
     }
+
+    /// A short message at the bottom. `key` is from `assets/languages`.
+    pub(super) fn tell(&mut self, key: &'static str, window: &mut Window, cx: &mut Context<Self>) {
+        self.say(key, t(key), window, cx);
+    }
+}
+
+/// What is selected, or else the open folder.
+fn chosen_or(mut chosen: Vec<ItemPath>, folder: Option<ItemPath>) -> Vec<ItemPath> {
+    if chosen.is_empty() {
+        chosen.extend(folder);
+    }
+    chosen
+}
+
+/// A private window belongs to a copy of the app of its own.
+fn open_private(cx: &mut gpui::App) {
+    let started = Backend::engine(cx).open_private();
+    cx.spawn(async move |cx| {
+        let is_open = match started {
+            Ok(started) => started.next().await == Some(true),
+            Err(_) => false,
+        };
+        if !is_open {
+            cx.update(|cx| super::tell("window.private_failed", cx));
+        }
+    })
+    .detach();
 }

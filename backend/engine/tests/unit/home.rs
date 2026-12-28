@@ -279,6 +279,7 @@ fn hides_agrees_with_the_ranking() {
                 pins: &[],
                 apps: &[],
                 never: &never,
+                fits: None,
                 now,
                 today_started: now,
             };
@@ -289,6 +290,26 @@ fn hides_agrees_with_the_ranking() {
 }
 
 #[test]
+fn a_plugged_in_drive_shows_its_newest_files_and_what_was_used_together_is_offered() {
+    let folder = TestFolder::new();
+    let (one, two) = (folder.file("work/one.txt"), folder.file("work/two.txt"));
+    folder.file("card/DCIM/photo.jpg");
+    folder.file("card/hidden/secret.txt");
+    let (home, card) = (folder.home(), folder.0.join("card"));
+    remember(&home, &[opened(&one, 9), opened(&two, 5), opened(&card.join("DCIM/photo.jpg"), 60 * 24 * 9)]);
+    assert_eq!(home.never_suggest(Never::Folder(card.join("hidden"))).unwrap().next_blocking(), None);
+    home.plugged_in(vec![card.clone()]);
+    let page = pages(&home).remove(1);
+    let group = page.together.iter().find(|group| group.project.is_some()).unwrap();
+    assert_eq!((group.project.as_deref(), &group.files), (one.parent(), &vec![two, one.clone()]));
+    let photo = page.files.iter().find(|file| file.path.ends_with("photo.jpg")).unwrap();
+    assert_eq!(photo.reason, Reason::OnThisDevice(card.clone()));
+    // What the user hid is not shown, however new it is.
+    let newest = home.newest_on(card).unwrap().next_blocking().unwrap();
+    assert_eq!(newest.iter().map(|file| file.path.file_name().unwrap()).collect::<Vec<_>>(), ["photo.jpg"]);
+}
+
+#[test]
 fn the_real_windows_lists_make_a_page_and_stopping_works() {
     // Only numbers, because the names are the user's own.
     let folder = TestFolder::new();
@@ -296,4 +317,51 @@ fn the_real_windows_lists_make_a_page_and_stopping_works() {
     let count = std::iter::from_fn(|| running.next_blocking()).count();
     assert_eq!(count, 2);
     drop(folder.home().page().unwrap());
+}
+
+#[test]
+fn pins_stay_together_in_their_groups() {
+    let folder = TestFolder::new();
+    let paths = ["a", "b", "c", "d"].map(|name| folder.file(name));
+    let home = folder.home();
+    for path in &paths {
+        finish(home.pin(path));
+    }
+    let shown = |home: &Home| -> Vec<String> {
+        let name = |pin: &Pin| pin.path.file_name().unwrap().to_string_lossy().into_owned();
+        home.pins().iter().map(|pin| format!("{}{}", pin.group.as_deref().unwrap_or(""), name(pin))).collect()
+    };
+    finish(home.group_pin(&paths[0], Some("W-".into())));
+    finish(home.group_pin(&paths[2], Some("W-".into())));
+    assert_eq!(shown(&home), ["b", "d", "W-a", "W-c"]);
+    // A pin joins the group it is dropped in, and leaves it the same way.
+    finish(home.move_pin(&paths[1], 3));
+    assert_eq!(shown(&home), ["d", "W-a", "W-c", "W-b"]);
+    finish(home.move_pin(&paths[0], 0));
+    assert_eq!(shown(&home), ["a", "d", "W-c", "W-b"]);
+    finish(home.rename_group("W-", Some("X-".into())));
+    // It survives a restart.
+    let again = folder.home();
+    again.watch_pins().recv_blocking().unwrap();
+    assert_eq!(shown(&again), ["a", "d", "X-c", "X-b"]);
+    finish(again.rename_group("X-", None));
+    finish(again.group_pin(&paths[0], Some("  ".into())));
+    assert_eq!(shown(&again), ["d", "c", "b", "a"]);
+}
+
+#[test]
+fn recent_folders_are_the_newest_ones_that_may_be_shown() {
+    let place = TestFolder::new();
+    let home = place.home();
+    let (old, new, hidden) = (place.file("old/a.txt"), place.file("new/b.txt"), place.file("hidden/c.txt"));
+    let folder = |file: &Path| file.parent().unwrap().to_owned();
+    let gone = place.0.join("gone").join("d.txt");
+    remember(&home, &[opened(&old, 9), opened(&new, 5), opened(&old, 7), opened(&hidden, 1), opened(&gone, 2)]);
+    finish(home.never_suggest(Never::Folder(folder(&hidden))));
+    let pinned = place.0.join("pinned");
+    fs::create_dir(&pinned).unwrap();
+    finish(home.pin(&pinned));
+    finish(home.pin(&folder(&new)));
+    assert_eq!(home.recent_folders(9), [folder(&new), folder(&old), pinned]);
+    assert_eq!(home.recent_folders(1), [folder(&new)]);
 }

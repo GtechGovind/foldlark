@@ -15,14 +15,12 @@ use super::{
 };
 use crate::{
     app::Command,
-    ui::{
-        text::{t, t_with},
-        theme::colors,
-    },
+    ui::{text::t, theme::colors},
     window,
 };
 
-type Work = io::Result<Running<Result<(), &'static str>>>;
+/// A change of what Windows starts.
+pub(super) type Work = io::Result<Running<Result<(), &'static str>>>;
 
 /// Whether folders open here. `None` while we ask Windows.
 #[derive(Default)]
@@ -107,6 +105,10 @@ impl SettingsView {
 
     /// Tells Windows about the setting. When it says no, the setting goes back as well.
     pub(super) fn start_with_windows(&mut self, is_on: bool, cx: &mut Context<Self>) {
+        // Such as after all settings were set back.
+        if crate::app::is_portable(cx) {
+            return;
+        }
         let asked = explorer::start_with_windows(is_on);
         cx.spawn(async move |view, cx| {
             let done = match asked {
@@ -131,10 +133,6 @@ impl SettingsView {
             (view.run.clone())(Command::QuitFully, window, cx);
         }));
         row(t(label), quit).into_any_element()
-    }
-
-    pub(super) fn version(&self, label: &'static str) -> AnyElement {
-        row(t_with(label, env!("CARGO_PKG_VERSION")), div()).into_any_element()
     }
 
     pub(super) fn settings_file(&self, label: &'static str, cx: &mut Context<Self>) -> AnyElement {

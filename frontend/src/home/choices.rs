@@ -2,7 +2,7 @@
 
 use std::io;
 
-use backend_core::home::Never;
+use backend_core::{home::Never, items::ItemKind};
 use backend_engine::{
     Running,
     home::{Pin, hides},
@@ -19,8 +19,13 @@ impl HomeView {
         for list in [&mut self.files, &mut self.folders] {
             list.retain(|item| !hides(&rule, &item.path, item.kind));
         }
+        self.groups.retain(|group| !group.files.iter().any(|file| hides(&rule, file, ItemKind::File)));
+        for device in &mut self.devices {
+            device.files.retain(|item| !hides(&rule, &item.path, item.kind));
+        }
         if let Never::App(id) = &rule {
             self.apps.retain(|app| app.id != *id);
+            self.groups.retain(|group| !group.apps.contains(id));
         }
         self.arrange(cx);
         self.message = Some(Message { text: t_with("home.never.done", what).into(), undo: Some(rule) });

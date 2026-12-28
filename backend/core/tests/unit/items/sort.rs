@@ -3,7 +3,7 @@ use super::*;
 use std::{cell::Cell, time::Duration};
 
 fn sorted(items: &[Item], by: SortBy, descending: bool) -> Vec<&str> {
-    let rows = sort_items(items, SortOrder { by, descending, folders_first: true }, &|| false).unwrap();
+    let rows = sort_items(items, SortOrder { by, descending, ..SortOrder::default() }, &|| false).unwrap();
     rows.into_iter().map(|row| items[row].name.as_str()).collect()
 }
 
@@ -49,10 +49,46 @@ fn other_columns_fall_back_to_the_name() {
 }
 
 #[test]
+fn a_second_column_decides_between_equal_items() {
+    let sized = |name: &str, size| Item { size, ..file(name) };
+    let items =
+        [sized("a.txt", 1), sized("file10.jpg", 9), sized("b.txt", 5), sized("file2.jpg", 9), sized("c.jpg", 2)];
+    let show = |by, descending| {
+        let order = SortOrder { by: SortBy::Type, then: Some(Column { by, descending }), ..SortOrder::default() };
+        let rows = sort_items(&items, order, &|| false).unwrap();
+        rows.into_iter().map(|row| items[row].name.as_str()).collect::<Vec<_>>()
+    };
+    assert_eq!(show(SortBy::Size, true), ["file2.jpg", "file10.jpg", "c.jpg", "b.txt", "a.txt"]);
+    assert_eq!(show(SortBy::Size, false), ["c.jpg", "file2.jpg", "file10.jpg", "a.txt", "b.txt"]);
+    assert_eq!(show(SortBy::Name, true), ["file10.jpg", "file2.jpg", "c.jpg", "b.txt", "a.txt"]);
+    // The first column again changes nothing.
+    assert_eq!(show(SortBy::Type, true), sorted(&items, SortBy::Type, false));
+}
+
+#[test]
+fn equal_values_keep_their_order_however_the_items_arrive() {
+    let mut items: Vec<Item> =
+        (0..200).map(|number| Item { size: number % 3, ..file(&format!("{number}.txt")) }).collect();
+    let order = |then| SortOrder { by: SortBy::Size, then, ..SortOrder::default() };
+    let second = Some(Column { by: SortBy::Date, descending: true });
+    for order in [order(None), order(second)] {
+        let names = |items: &[Item]| {
+            let rows = sort_items(items, order, &|| false).unwrap();
+            rows.into_iter().map(|row| items[row].name.clone()).collect::<Vec<_>>()
+        };
+        let before = names(&items);
+        items.reverse();
+        assert_eq!(names(&items), before);
+        items.rotate_left(77);
+        assert_eq!(names(&items), before);
+    }
+}
+
+#[test]
 fn folders_can_be_sorted_among_the_files() {
     let items = [file("c.txt"), folder("b"), file("a.txt"), folder("d")];
     for (descending, expected) in [(false, ["a.txt", "b", "c.txt", "d"]), (true, ["d", "c.txt", "b", "a.txt"])] {
-        let order = SortOrder { by: SortBy::Name, descending, folders_first: false };
+        let order = SortOrder { by: SortBy::Name, descending, folders_first: false, ..SortOrder::default() };
         let rows = sort_items(&items, order, &|| false).unwrap();
         assert_eq!(rows.iter().map(|&row| items[row].name.as_str()).collect::<Vec<_>>(), expected);
     }

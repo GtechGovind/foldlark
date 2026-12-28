@@ -1,6 +1,6 @@
 //! The tabs of one window.
 
-use super::{Panes, Place};
+use super::{Panes, Place, SavedTab};
 use crate::logs::{Job, events};
 use std::sync::atomic::{AtomicU64, Ordering};
 
@@ -21,6 +21,16 @@ pub struct Tab {
 impl Tab {
     fn new(panes: Panes) -> Self {
         Self { id: TabId(NEXT_TAB.fetch_add(1, Ordering::Relaxed)), pinned: false, panes }
+    }
+
+    /// A tab that was saved. `None` when there is nothing to show in it.
+    pub fn restore(saved: SavedTab) -> Option<Self> {
+        Some(Self { pinned: saved.pinned, ..Self::new(Panes::restore(saved.panes, saved.active)?) })
+    }
+
+    /// What to write down, to bring it back later.
+    pub fn save(&self) -> SavedTab {
+        SavedTab { pinned: self.pinned, panes: self.panes.save(), active: self.panes.active_number() }
     }
 
     /// The name of this tab.
@@ -52,6 +62,23 @@ impl Tabs {
     /// A new window around a tab that was pulled out of another one.
     pub fn from_tab(tab: Tab) -> Self {
         Self { tabs: vec![tab], active: 0 }
+    }
+
+    /// The tabs of a saved window. `None` when none of them can be shown.
+    pub fn restore(saved: Vec<SavedTab>, active: usize) -> Option<Self> {
+        let mut tabs = Self { tabs: Vec::new(), active: 0 };
+        let mut front = None;
+        for (at, tab) in saved.into_iter().enumerate() {
+            let Some(tab) = Tab::restore(tab) else { continue };
+            if at == active {
+                front = Some(tab.id);
+            }
+            tabs.insert(tab, usize::MAX);
+        }
+        if let Some(front) = front {
+            tabs.activate(front);
+        }
+        (!tabs.is_empty()).then_some(tabs)
     }
 
     /// Opens a tab at the end. A middle-click opens it without making it active.

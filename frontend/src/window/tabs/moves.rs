@@ -1,6 +1,6 @@
 //! Opens, closes and moves tabs, also between windows.
 
-use backend_core::navigation::{Place, Side, Tab, TabId, Tabs};
+use backend_core::navigation::{Place, Tab, TabId, Tabs};
 use gpui::{Context, Pixels, Point, Window};
 
 use crate::app::Backend;
@@ -67,6 +67,9 @@ impl MainWindow {
 
     /// Dropping the views cancels what they still load. After the last tab the window closes.
     pub(in crate::window) fn close_tab(&mut self, id: TabId, window: &mut Window, cx: &mut Context<Self>) {
+        if let Some(tab) = self.tabs.get(id) {
+            self.keep_closed(tab, cx);
+        }
         self.take_tab(id, window, cx);
     }
 
@@ -77,9 +80,7 @@ impl MainWindow {
         cx: &mut Context<Self>,
     ) -> Option<Tab> {
         let tab = self.tabs.take(id)?;
-        for side in [Side::Left, Side::Right] {
-            self.panes.remove(&(id, side));
-        }
+        self.panes.retain(|(of, _), _| *of != id);
         self.end_going(cx);
         if self.tabs.is_empty() {
             window.remove_window();

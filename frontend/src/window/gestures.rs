@@ -4,7 +4,7 @@
 use backend_core::actions::ActionId;
 use gpui::{
     App, Context, Entity, MouseButton, MouseDownEvent, NavigationDirection, Pixels, Point, ScrollDelta, ScrollEvent,
-    TouchPhase, Window, point,
+    ScrollSource, TouchPhase, Window, point,
 };
 use gpui_component::WindowExt;
 
@@ -32,8 +32,13 @@ pub enum Gesture {
 }
 
 impl MainWindow {
+    pub(super) fn watch(view: Entity<Self>, window: &mut Window) {
+        Self::watch_touch(view.clone(), window);
+        Self::watch_mouse(view, window);
+    }
+
     /// Looks at each scroll, and at the side buttons of the mouse, before anything under the pointer does.
-    pub(super) fn watch_mouse(view: Entity<Self>, window: &mut Window) {
+    fn watch_mouse(view: Entity<Self>, window: &mut Window) {
         let pressed = view.clone();
         window.on_mouse_event(move |event: &MouseDownEvent, phase, window: &mut Window, cx: &mut App| {
             if !phase.capture() {
@@ -49,6 +54,8 @@ impl MainWindow {
                 let is_on = Backend::engine(cx).settings.read(|settings| settings.side_buttons);
                 if is_on && !this.is_covered(window, cx) {
                     this.run_action(action, window, cx);
+                    // What lay under the pointer is leaving, so it must not take the keyboard.
+                    cx.stop_propagation();
                 }
             });
         });
@@ -113,12 +120,20 @@ impl MainWindow {
             (self.gesture, self.fingers) = (Gesture::Undecided, Point::default());
         }
         if matches!(event.touch_phase, TouchPhase::Ended | TouchPhase::Cancelled) {
-            return self.fingers_gone(cx);
+            let is_for_sheets = self.fingers_gone(cx);
+            // What a finger sets in motion glides on. The sheets do not.
+            if is_for_sheets && event.source == ScrollSource::Touch {
+                self.gesture = Gesture::Done;
+            }
+            return is_for_sheets;
         }
         self.fingers += point(f32::from(moved.x), f32::from(moved.y));
         let Point { x, y } = self.fingers;
         if self.gesture == Gesture::Undecided && x.abs().max(y.abs()) >= DECIDES {
             let swipes = Backend::engine(cx).settings.read(|settings| settings.swipe);
+            // A list of names goes sideways itself, as long as there is more.
+            let list = self.active_pane().and_then(|pane| pane.shown_folder());
+            let swipes = swipes && !list.is_some_and(|list| list.read(cx).can_scroll_sideways(x));
             self.gesture =
                 if x.abs() > 1.5 * y.abs() && swipes && Layout::of(window, cx).sheets.contains(&event.position) {
                     Gesture::Sheet

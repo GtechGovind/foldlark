@@ -17,6 +17,7 @@ use super::{
 use crate::{
     app::Command,
     files::file_icon,
+    tools,
     ui::{
         controls::pressable,
         icons::{self, icon},
@@ -30,11 +31,11 @@ impl Palette {
     pub fn details(&self, cx: &Context<Self>) -> Option<impl IntoElement + use<>> {
         let (choice, colors) = (self.selected()?, colors(cx));
         let about = match choice {
-            Choice::Command(_, Some(needs)) => t(reason_key(*needs)).into(),
+            Choice::Command(_, Some(needs)) | Choice::Own(_, Some(needs)) => t(reason_key(*needs)).into(),
             Choice::File(found) => about_file(found),
             _ => choice.kind_name().into(),
         };
-        let is_command = matches!(choice, Choice::Command(..));
+        let is_command = matches!(choice, Choice::Command(..) | Choice::Own(..));
         let open = t(if is_command { "search.run" } else { "search.open" });
         let look = match (choice, &self.cover) {
             (Choice::File(_), Some(cover)) => cover.clone().into_any_element(),
@@ -129,7 +130,17 @@ impl Palette {
             Choice::Command(action, needs) => {
                 line(sign_of(action.id), if needs.is_some() { colors.muted } else { colors.text })
             }
+            Choice::Own(_, needs) => line("code", if needs.is_some() { colors.muted } else { colors.text }),
             Choice::Page(_) => line("gear", colors.text),
+            Choice::List(list) => div()
+                .size(size)
+                .flex_none()
+                .flex()
+                .items_center()
+                .justify_center()
+                .child(tools::sign(list, f32::from(size) * (22. / 28.), cx))
+                .into_any_element(),
+            Choice::Workspace(_) => line("tab", colors.text),
             Choice::Words(_) => line("history", colors.text),
             Choice::App(app) => match self.icons.get(&app.launch_id) {
                 Some(Some(icon)) => img(icon.clone()).size(size).flex_none().into_any_element(),
@@ -174,30 +185,69 @@ fn sign_of(action: ActionId) -> &'static str {
         ActionId::OpenSettings => "gear",
         ActionId::ShowHelp => "help",
         ActionId::GoHome => "home",
+        ActionId::ConnectToServer => "network",
         ActionId::GoBack => "back",
         ActionId::GoForward => "forward",
         ActionId::GoUp => "up",
+        ActionId::OpenStack => "down",
         ActionId::Refresh => "refresh",
         ActionId::NewWindow => "window",
+        ActionId::NewPrivateWindow => "lock",
         ActionId::NewTab => "plus",
+        ActionId::NextTab | ActionId::MoveTabRight | ActionId::Redo => "forward",
+        ActionId::PreviousTab | ActionId::MoveTabLeft => "back",
+        ActionId::MoveTabToWindow | ActionId::OpenInNewTab => "window",
+        ActionId::SwitchPane | ActionId::ShowDetails => "panel",
         ActionId::CloseTab => "close",
         ActionId::SplitPanes => "split",
+        ActionId::SplitDown => "split-down",
+        ActionId::ShowTerminal => "terminal",
+        ActionId::SaveWorkspace | ActionId::RenameWorkspace | ActionId::RemoveWorkspace => "tab",
         ActionId::OpenRecycleBin | ActionId::EmptyRecycleBin | ActionId::Delete => "trash",
         ActionId::DeleteForever => "shredder",
-        ActionId::ViewDetails => "list",
-        ActionId::ViewIcons => "grid",
-        ActionId::SortByName | ActionId::SortByDate | ActionId::SortByType | ActionId::SortBySize => "sort",
+        ActionId::ViewDetails | ActionId::ViewBelow => "list",
+        ActionId::ViewIcons | ActionId::ViewTiles => "grid",
+        ActionId::ViewNames | ActionId::ViewColumns | ActionId::FitColumns => "columns",
+        ActionId::ViewSameContent => "copy",
+        ActionId::ViewEverywhere => "monitor",
+        ActionId::ViewFlat | ActionId::FoldersFirst => "folder",
+        ActionId::ResetView => "refresh",
+        ActionId::LargerIcons => "zoom-in",
+        ActionId::SmallerIcons => "zoom-out",
+        ActionId::SortByName | ActionId::GroupByName => "sort-name",
+        ActionId::SortByDate | ActionId::GroupByDate => "calendar",
+        ActionId::SortByType | ActionId::GroupByType => "shapes",
+        ActionId::SortBySize | ActionId::GroupBySize => "ruler",
+        ActionId::FoldGroups => "chevron-down",
+        ActionId::FilterFolder => "filter",
+        ActionId::ShowEndings => "tag",
+        ActionId::ShowChecksums => "qr",
+        ActionId::SelectAll | ActionId::InvertSelection => "check-circle",
+        ActionId::ClearSelection => "close",
+        ActionId::Open | ActionId::ShowInExplorer => "folder-open",
+        ActionId::GoToTarget | ActionId::CopyPath => "link",
+        ActionId::CheckForViruses | ActionId::OpenTerminalAsAdmin => "shield",
+        ActionId::OlderVersions => "history",
+        ActionId::ShowProperties => "info",
+        ActionId::ExtractHere | ActionId::ExtractToFolder | ActionId::ExtractSmart | ActionId::ExtractTo => "zip",
+        ActionId::MakeArchive | ActionId::TestArchive => "zip",
+        ActionId::Share => "share",
         ActionId::Preview | ActionId::ShowHidden | ActionId::ShowSystem => "eye",
         ActionId::Pin | ActionId::PinTab => "pin",
         ActionId::Cut => "cut",
-        ActionId::Copy | ActionId::CopyToOtherPane => "copy",
-        ActionId::MoveToOtherPane => "move",
+        ActionId::PasteSpecial | ActionId::MakeLink => "link",
+        ActionId::FolderFromSelection => "folder-plus",
+        ActionId::Copy | ActionId::CopyTo | ActionId::CopyToOtherPane | ActionId::DuplicateTab => "copy",
+        ActionId::MoveTo | ActionId::MoveToOtherPane => "move",
         ActionId::Paste => "paste",
-        ActionId::Rename => "edit",
+        ActionId::Rename | ActionId::EditAddress => "edit",
         ActionId::NewFolder => "folder-plus",
         ActionId::NewFile => "file-plus",
         ActionId::Undo | ActionId::RestoreFromBin => "undo",
         ActionId::ShowUndoHistory => "history",
+        ActionId::FindDuplicates => "copy",
+        ActionId::Compare => "split",
+        ActionId::SyncFolders => "refresh",
         _ => "terminal",
     }
 }

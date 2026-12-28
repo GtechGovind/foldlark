@@ -10,6 +10,7 @@ fn knows_archives_by_their_name() {
     }
     assert!(may_be_inside(Path::new(r"C:\x\a.zip\b\c.txt")));
     assert!(!may_be_inside(Path::new(r"C:\x\b\c.txt")));
+    assert!(!may_be_inside(Path::new(r"\\.\@Office\a.zip\b")), "a server has its own folders");
 }
 
 #[test]

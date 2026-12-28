@@ -4,15 +4,16 @@
 
 use std::time::Duration;
 
+use backend_core::settings::{ColumnId, ViewAs};
 use gpui::{
     Animation, AnimationExt, AnyElement, App, Context, FontWeight, InteractiveElement, IntoElement, ParentElement,
-    Role, StatefulInteractiveElement, Styled, UniformList, div, prelude::FluentBuilder, px, relative,
+    Role, StatefulInteractiveElement, Styled, div, prelude::FluentBuilder, px, relative,
 };
 
 use crate::files::{
     FolderView,
     draw::states::State,
-    sizes::{BETWEEN, GAP, ROW_ICON, SIDE},
+    sizes::{BETWEEN, GAP, ROW_ICON, SIDE, TILE_SIDE},
 };
 use crate::ui::{
     controls::{quiet, text_button},
@@ -20,7 +21,6 @@ use crate::ui::{
     text::{t, t_with},
     theme::colors,
 };
-use backend_core::items::SortBy;
 
 /// Seconds until a place counts as slow and can be stopped.
 const SLOW: u64 = 5;
@@ -28,7 +28,6 @@ const SLOW: u64 = 5;
 const NAMES: [f32; 9] = [0.46, 0.3, 0.38, 0.55, 0.33, 0.42, 0.5, 0.46, 0.3];
 /// Rows of icons that are drawn as placeholders.
 const ICON_ROWS: usize = 3;
-const RISE: Duration = Duration::from_millis(180);
 
 impl FolderView {
     /// Seconds since the placeholders came. `None` when there are none.
@@ -42,27 +41,27 @@ impl FolderView {
 
     /// Placeholders below the items that are here already.
     pub(in crate::files) fn waiting_rows(&self) -> usize {
-        match (self.waited(), self.icons) {
+        match (self.waited(), self.is_grid()) {
             (None, _) => 0,
-            (Some(_), None) => NAMES.len(),
-            (Some(_), Some(_)) => ICON_ROWS,
+            _ if self.rows.is_last_known => 0,
+            (Some(_), false) => NAMES.len(),
+            (Some(_), true) => ICON_ROWS,
         }
     }
 
     pub(in crate::files) fn waiting_row(&self, at: usize, cx: &App) -> AnyElement {
         let color = colors(cx).line;
         let bar = |width: f32| div().w(px(width)).h(px(11.)).rounded(px(6.)).bg(color);
-        if let Some(icons) = self.icons {
-            let tile = self.tile(icons);
+        if let Some(tile) = self.grid() {
+            let is_beside = self.view_as == ViewAs::Tiles;
             let (width, height) = tile.thumbnail;
             let tiles = (0..self.in_a_row()).map(|_| {
                 div()
                     .w(px(tile.width))
                     .h(px(tile.height))
                     .flex_none()
-                    .pt(px(14.))
                     .flex()
-                    .flex_col()
+                    .map(|place| if is_beside { place.px(px(TILE_SIDE)) } else { place.pt(px(14.)).flex_col() })
                     .items_center()
                     .gap(px(17.))
                     .child(div().w(px(width)).h(px(height)).rounded(px(8.)).bg(quiet(cx)))
@@ -74,28 +73,25 @@ impl FolderView {
             return row.child(motion::waiting(tiles, ("waiting", at))).into_any_element();
         }
         let name = NAMES[at % NAMES.len()];
-        let cell = |by, width| {
-            self.column_width(by).map(|column| {
-                div()
-                    .w(px(column))
-                    .flex_none()
-                    .flex()
-                    .when(by == SortBy::Size, |cell| cell.justify_end())
-                    .child(bar(width))
-            })
+        let cell = |(id, width): (&ColumnId, f32)| {
+            let text = if matches!(id, ColumnId::Date | ColumnId::Size) { 44. } else { 70. };
+            div()
+                .w(px(width))
+                .flex_none()
+                .flex()
+                .when(*id == ColumnId::Size, |cell| cell.justify_end())
+                .child(bar(text))
         };
         let row = div()
             .w_full()
-            .h(px(self.row))
+            .h(px(self.line_height()))
             .flex()
             .items_center()
             .gap(px(GAP))
             .px(px(SIDE))
             .child(div().w(px(ROW_ICON)).flex_none().child(div().w(px(28.)).h(px(26.)).rounded(px(7.)).bg(color)))
             .child(div().flex_1().child(bar(0.).w(relative(name))))
-            .children(cell(SortBy::Type, 70.))
-            .children(cell(SortBy::Date, 44.))
-            .children(cell(SortBy::Size, 44.));
+            .children(self.columns_shown().map(cell));
         motion::waiting(row, ("waiting", at)).into_any_element()
     }
 
@@ -123,11 +119,11 @@ impl FolderView {
     }
 
     /// The first rows after placeholders come up a little. Later ones and scrolled ones never move.
-    pub(in crate::files) fn first_rise(&self, rows: UniformList, cx: &App) -> AnyElement {
+    pub(in crate::files) fn first_rise(&self, rows: AnyElement, cx: &App) -> AnyElement {
         if !self.rises {
-            return rows.into_any_element();
+            return rows;
         }
-        let rise = Animation::new(motion::time(RISE, cx)).with_easing(motion::slower_at_the_end);
+        let rise = motion::once(motion::LONGEST, cx);
         div()
             .relative()
             .size_full()
@@ -160,7 +156,7 @@ impl FolderView {
 
     /// Below the rows when a place sent some and takes long for the rest.
     pub(in crate::files) fn slow_note(&self, cx: &mut Context<Self>) -> Option<AnyElement> {
-        if !self.is_slow() || self.rows.items.is_empty() {
+        if !self.is_slow() || self.rows.items.is_empty() || self.rows.is_last_known {
             return None;
         }
         let note = div()
@@ -178,7 +174,7 @@ impl FolderView {
         Some(note.into_any_element())
     }
 
-    fn slow_buttons(&self, cx: &mut Context<Self>) -> impl IntoElement + use<> {
+    pub(in crate::files) fn slow_buttons(&self, cx: &mut Context<Self>) -> impl IntoElement + use<> {
         let stop = text_button("stop", t("files.slow.stop"), true, cx);
         let wait = text_button("wait", t("files.slow.wait"), false, cx);
         div().flex().gap(px(10.)).child(stop.on_click(cx.listener(|this, _, window, cx| this.stop(window, cx)))).child(

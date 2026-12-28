@@ -45,7 +45,7 @@ fn answer(ask: Ask, reply: &Reply) -> Result<(), &'static str> {
         Ask::Menu { target, skip, one_by_one } => {
             let behaves = target.folder.file_name().unwrap().to_str().unwrap().to_owned();
             for id in ["first", "bad", "last"].into_iter().filter(|id| !skip.iter().any(|skip| skip == id)) {
-                let add_on = AddOn { id: id.into(), name: format!("The {id} one") };
+                let add_on = AddOn { id: id.into(), name: format!("The {id} one"), is_cloud: false };
                 if one_by_one {
                     reply.part(&MenuPart::Begins(add_on.clone()));
                 }
@@ -196,7 +196,7 @@ fn checks(folder: &Path) {
     assert!(started.elapsed() < Duration::from_secs(4));
 
     let pages = |name: &str| {
-        let pages = all(engine.media.page(Path::new("C:/").join(name), 30, 20));
+        let pages = all(engine.media.page_by_others(Path::new("C:/").join(name), 30, 20));
         pages.into_iter().map(|page| page.map(|page| (page.width, page.height))).collect::<Vec<_>>()
     };
     assert_eq!(pages("a.doc"), [Ok((30, 20)); 2]);

@@ -1,57 +1,95 @@
 //! Every menu that opens with the right mouse button or from a button.
 //!
-//! [`show`] is the big one for files and folders. The small ones come from the functions of `parts`
+//! [`show`] is the big one for files and folders. The small ones come from the functions of `parts` and `drive`,
 //! and open with [`open`]. What other programs add comes later, from the engine, and goes
-//! below our own rows.
+//! into "Other apps".
 
+mod add_ons;
 mod draw;
+mod drive;
 mod edit;
 mod editor;
 mod items;
 mod keys;
 mod layer;
+mod levels;
+mod more;
+mod naming;
 mod open;
 mod others;
+mod own;
 mod parts;
+mod paths;
+mod picture;
 mod place;
 mod rows;
 #[cfg(test)]
 #[path = "../../tests/unit/menus/rows.rs"]
 mod rows_tests;
+mod scripts;
 #[cfg(test)]
 #[path = "../../tests/unit/menus.rs"]
 mod tests;
+mod views;
 mod work;
 
-use backend_core::{actions::Situation, items::ItemPath, items::SortOrder, navigation::Place};
+use std::sync::Arc;
+
+use backend_core::{
+    actions::Situation,
+    items::{ItemPath, Kind, SortBy, SortOrder},
+    navigation::Place,
+    settings::{ViewAs, ViewSource},
+};
 use backend_engine::{archives::may_be_inside, menus::Target};
-use gpui::{App, Pixels, Point, Window};
+use gpui::{App, Pixels, Point, SharedString, Window};
 
-use crate::app::{Backend, Run};
+use crate::{
+    app::{Backend, Run},
+    files::ShownColumn,
+};
+pub(crate) use levels::Levels;
 
+pub use drive::{Leaves, Tools, drive_menu};
 pub use layer::{MenuLayer, layer};
 pub use parts::{
-    Dropped, Heard, arrange_menu, drive_menu, drop_menu, new_menu, pin_menu, sort_menu, tab_menu, view_menu,
+    Dropped, Grouping, Heard, arrange_menu, column_menu, drop_menu, groups, new_menu, pin_group_menu, pin_menu,
+    server_menu, sort_menu, tab_menu, view_menu, workspace_menu,
 };
+pub use paths::{copy_paths_as, path_style};
 pub use rows::{Choice, Menu, Row};
-pub use work::{choose_app, copy_paths, give, problem, show_properties};
+pub use scripts::open_folder as open_scripts_folder;
+pub use work::{choose_app, copy_paths, give, problem, show_windows_properties};
 
 /// How the folder is shown now, for the check marks.
-#[derive(Clone, Copy, Debug, Default)]
+#[derive(Clone, Debug, Default)]
 pub struct Shown {
-    pub icons: bool,
+    pub view_as: ViewAs,
+    /// Everything below the folder is shown too.
+    pub is_flat: bool,
     pub order: SortOrder,
-    pub is_grouped: bool,
+    /// Divided by this column.
+    pub group: Option<SortBy>,
+    /// Where the view of this folder comes from.
+    pub source: ViewSource,
+    /// What most files in it are.
+    pub content: Option<Kind>,
     /// Hidden files are shown.
     pub hidden: bool,
+    /// The columns beside the names, also the hidden ones.
+    pub columns: Vec<ShownColumn>,
+    /// The names and roots of the drives that have something in the open Recycle Bin.
+    pub bin_drives: Vec<(SharedString, ItemPath)>,
     /// The details panel is open.
     pub details: bool,
 }
 
 /// What a right-click was on.
 pub struct Request {
-    /// Empty for the folder itself.
-    pub items: Vec<ItemPath>,
+    /// Empty for the folder itself. Shared, because there may be very many.
+    pub items: Arc<[ItemPath]>,
+    /// Whether the only item is a folder, as the list shows it.
+    pub is_folder: bool,
     pub place: Place,
     pub now: Situation,
     pub shown: Shown,
@@ -81,11 +119,11 @@ pub fn show_drop(request: DropRequest, heard: Heard<Dropped>, window: &mut Windo
     let DropRequest { files, is_packed, to, position, run } = request;
     layer::with(window, cx, |layer, window, cx| {
         let into_archive = may_be_inside(&to);
-        layer.open(drop_menu(heard, !is_packed, !is_packed && !into_archive), position, run, window, cx);
+        let menu = drop_menu(heard, !is_packed, !is_packed && !into_archive);
         // Other programs cannot look into an archive.
-        if !is_packed && !into_archive {
-            layer.ask_others(Target { folder: to, items: files, is_drop: true }, cx);
-        }
+        let target = (!is_packed && !into_archive).then_some(Target { folder: to, items: files, is_drop: true });
+        layer.close(window, cx);
+        layer.start(String::new(), Levels { first: menu, ..Levels::default() }, target, position, run, window, cx);
     });
 }
 

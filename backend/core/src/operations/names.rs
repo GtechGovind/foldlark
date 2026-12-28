@@ -27,6 +27,28 @@ pub fn check_name(name: &str) -> Result<(), OperationError> {
     Ok(())
 }
 
+/// Whether Windows takes both for one name in a folder.
+pub fn is_same_name(a: &str, b: &str) -> bool {
+    a.eq_ignore_ascii_case(b) || !(a.is_ascii() || b.is_ascii()) && fold(a) == fold(b)
+}
+
+/// The folders in a new folder's name, so that `a\b\c` makes all three.
+///
+/// Refuses what would lead out of the open folder, such as `..` or a drive.
+pub fn nested_names(name: &str) -> Result<Vec<String>, OperationError> {
+    let within = name.strip_suffix(['\\', '/']).unwrap_or(name);
+    if within.starts_with(['\\', '/']) || within.as_bytes().get(1) == Some(&b':') {
+        return Err(OperationError::LeavesFolder);
+    }
+    let parts = within.split(['\\', '/']).map(str::trim_start);
+    parts
+        .map(|part| match part {
+            "." | ".." => Err(OperationError::LeavesFolder),
+            part => check_name(part).map(|()| part.to_owned()),
+        })
+        .collect()
+}
+
 /// Splits a name into the part F2 selects and its ending with the dot. Folders have no ending.
 pub fn split_ending(name: &str, kind: ItemKind) -> (&str, &str) {
     match name.rfind('.') {
@@ -36,23 +58,32 @@ pub fn split_ending(name: &str, kind: ItemKind) -> (&str, &str) {
     }
 }
 
-/// A free name for "keep both", such as "photo (2).jpg". `taken` says whether a name is in use.
-pub fn keep_both_name(name: &str, kind: ItemKind, taken: &dyn Fn(&str) -> bool) -> String {
-    // An ending longer than half a name is not a real one, and would leave no room for the number.
-    let (start, ending) = match split_ending(name, kind) {
+/// The name for an older copy, such as "letter (2026-12-01 10.00).txt". `when` must fit into a name.
+pub fn version_name(name: &str, kind: ItemKind, when: &str) -> String {
+    with_note(name, kind, when)
+}
+
+/// Puts `note` in brackets before the ending. A long name gets shorter for it.
+fn with_note(name: &str, kind: ItemKind, note: &str) -> String {
+    // An ending longer than half a name is not a real one, and would leave no room for the note.
+    let (mut start, ending) = match split_ending(name, kind) {
         (_, ending) if length(ending) > MAX_LENGTH / 2 => (name, ""),
         parts => parts,
     };
+    let tail = format!(" ({note}){ending}");
+    while length(start) + length(&tail) > MAX_LENGTH && !start.is_empty() {
+        let mut letters = start.chars();
+        letters.next_back();
+        start = letters.as_str();
+    }
+    format!("{start}{tail}")
+}
+
+/// A free name for "keep both", such as "photo (2).jpg". `taken` says whether a name is in use.
+pub fn keep_both_name(name: &str, kind: ItemKind, taken: &dyn Fn(&str) -> bool) -> String {
     let mut number: u64 = 2;
     loop {
-        let tail = format!(" ({number}){ending}");
-        let mut start = start;
-        while length(start) + length(&tail) > MAX_LENGTH && !start.is_empty() {
-            let mut letters = start.chars();
-            letters.next_back();
-            start = letters.as_str();
-        }
-        let free = format!("{start}{tail}");
+        let free = with_note(name, kind, &number.to_string());
         if !taken(&free) {
             return free;
         }

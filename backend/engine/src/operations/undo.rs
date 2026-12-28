@@ -1,13 +1,13 @@
 //! Takes finished operations back, and does them again.
 
-use std::{collections::HashSet, fs, path::Path};
+use std::{collections::HashSet, path::Path};
 
 use backend_core::{
     items::ItemPath,
     logs::{Job, events},
     operations::{
         Step,
-        journal::{self, Direction, HistoryEntry, OperationId},
+        journal::{self, Direction, HistoryEntry, OperationId, OperationKind},
         undo::{ReverseStep, UndoProblem, check},
     },
     store::Store,
@@ -16,8 +16,10 @@ use backend_system::operations::OperationError;
 
 use super::{
     Question, Reply,
+    edit::is_edited_again,
     journal::{Journal, Reverses},
     look,
+    seen::Seen,
     transfer::{Mode, Transfers},
     work::{Unit, Worker},
 };
@@ -33,7 +35,8 @@ pub fn next_undo(entries: &[HistoryEntry]) -> Option<OperationId> {
 /// What Redo does again next: the last one undone, unless something newer was done since.
 pub fn next_redo(entries: &[HistoryEntry]) -> Option<OperationId> {
     let newest_done = entries.iter().position(|entry| entry.can_undo).map_or(entries.len(), |at| at + 1);
-    entries[..newest_done].iter().rev().find(|entry| entry.can_redo).map(|entry| entry.id)
+    let undone = entries[..newest_done].iter().filter(|entry| entry.can_redo);
+    undone.max_by_key(|entry| entry.undone).map(|entry| entry.id)
 }
 
 /// Steps of one kind, sorted by what must happen first.
@@ -73,16 +76,25 @@ impl Worker<'_> {
             Direction::Undo => journal::undo_plan(store, operation),
             Direction::Redo => journal::redo_plan(store, operation),
         })?;
+        if self.store(|store| journal::kind(store, operation))? == Some(OperationKind::Sync) {
+            // Otherwise a file that Undo took away would look deleted by the user, and go on the other side too.
+            self.store(|store| Ok(store.forget_synced()?))?;
+        }
         self.summary.cannot_undo = plan.cannot;
         self.summary.reversed = Some(operation);
         let mut transfers = Transfers::new(Mode::Move);
         let mut left = plan.steps;
         let mut stuck = HashSet::new();
+        let only_renames = left.len() > 1 && left.iter().all(|step| matches!(step.step, Step::Rename { .. }));
         while let Some(first) = left.first().filter(|_| !self.talk.stopped() && self.summary.problem.is_none()) {
             let kind = std::mem::discriminant(&first.step);
             let end = left.iter().position(|step| std::mem::discriminant(&step.step) != kind).unwrap_or(left.len());
             let group: Vec<_> = left.drain(..end).collect();
-            self.reverse_group(direction, operation, group.clone(), &mut transfers);
+            let single =
+                if only_renames { self.reverse_renames(direction, operation, group.clone()) } else { group.clone() };
+            if !single.is_empty() {
+                self.reverse_group(direction, operation, single, &mut transfers);
+            }
             let not_done = group.iter().filter(|step| is_not_done(direction, &step.step));
             stuck.extend(not_done.flat_map(|step| paths(&step.step)).map(Path::to_owned));
             leave_out(&mut left, &mut stuck);
@@ -123,8 +135,7 @@ impl Worker<'_> {
                 Some(Reply::Yes) => {
                     folders_made = true;
                     for folder in asked.iter().filter_map(|step| step.step.target()?.parent()) {
-                        // When it fails, the step fails with the reason below.
-                        let _ = fs::create_dir_all(folder);
+                        self.make_folders(folder);
                     }
                 }
                 Some(_) => {
@@ -192,7 +203,7 @@ impl Worker<'_> {
     }
 
     /// Tells about items that no longer exist, and closes their steps. Undo would try them forever otherwise.
-    fn close_gone(&mut self, direction: Direction, operation: OperationId, gone: Vec<ReverseStep>) {
+    pub fn close_gone(&mut self, direction: Direction, operation: OperationId, gone: Vec<ReverseStep>) {
         let mut closing = Vec::new();
         for mut step in gone {
             let Some(path) = step.step.source().map(Path::to_owned) else { continue };
@@ -243,13 +254,15 @@ fn leave_out(left: &mut Vec<ReverseStep>, stuck: &mut HashSet<ItemPath>) {
 }
 
 fn sort(steps: &[ReverseStep], changed_is_fine: bool, folders_made: bool) -> Sorted {
-    let mut sorted = Sorted::default();
+    let (mut sorted, mut seen) = (Sorted::default(), Seen::default());
     for step in steps {
-        let list = match look::facts(&step.step).map(|facts| check(step, &facts)) {
+        let list = match look::facts(&step.step, &mut seen).map(|facts| check(step, &facts)) {
             Err(reason) => {
                 sorted.failed.push((step.clone(), reason));
                 continue;
             }
+            // Someone else changed the same value since.
+            Ok(None) if !changed_is_fine && is_edited_again(&step.step) => &mut sorted.changed,
             Ok(None) => &mut sorted.ready,
             Ok(Some(UndoProblem::Changed)) if changed_is_fine => &mut sorted.ready,
             Ok(Some(UndoProblem::Changed)) => &mut sorted.changed,

@@ -5,7 +5,7 @@ use std::{path::Path, sync::Arc};
 use backend_core::{
     items::{ItemKind, ItemPath},
     logs::{Job, events},
-    navigation::Place,
+    navigation::{Place, address_parts, is_remote},
     operations::check_target,
 };
 use backend_engine::{
@@ -19,10 +19,11 @@ use gpui::{
 };
 
 use crate::files::{
-    FolderView, draw::icons::kind_icon, draw::states::State, input::inner_drag::InnerDrag, words::Kind,
+    FolderView, draw::icons::kind_icon, draw::pictures::key_in, draw::states::State, input::inner_drag::InnerDrag,
+    words::Kind,
 };
 use crate::{
-    app::{Backend, Command, FileWork},
+    app::{Backend, Command, FileWork, Run},
     menus,
     ui::{
         text::{number, t, t_with},
@@ -77,26 +78,38 @@ pub struct Over {
     picture: Option<Arc<RenderImage>>,
 }
 
+/// Hands files to Windows until the user lets go.
+pub fn drag_files(files: Vec<ItemPath>, run: Run, window: &Window, cx: &mut App) {
+    let shell = Backend::engine(cx).shell;
+    // Not inside an event: Windows runs its own loop here, and the window has to keep drawing.
+    let dragging = window.spawn(cx, async move |cx| {
+        let dragged = drag(shell, &files, None, cx);
+        if dragged == Dragged::WantsMove {
+            // To the Recycle Bin, in case the other app's copy is not complete after all. A closed window has
+            // nobody to ask, and then the files stay.
+            let _ = cx.update(|window, cx| {
+                run(Command::Work(FileWork::Delete { items: files, forever: false }), window, cx);
+            });
+        }
+    });
+    dragging.detach();
+}
+
 impl FolderView {
     /// Hands the selected files to Windows until the user lets go.
     pub(in crate::files) fn drag_out(&mut self, window: &Window, cx: &mut Context<Self>) {
         let files = self.selected();
-        if files.is_empty() || !matches!(self.place, Place::Folder(_)) {
+        if files.is_empty() || !matches!(self.place, Place::Folder(_) | Place::List(_)) {
             return;
         }
-        let shell = Backend::engine(cx).shell;
-        // Not inside an event: Windows runs its own loop here, and the window has to keep drawing.
-        cx.spawn_in(window, async move |this, cx| {
-            let dragged = drag(shell, &files, None, cx);
-            // The pane may have closed during the drag.
-            let _ = this.update_in(cx, |this, window, cx| {
-                if dragged == Dragged::WantsMove {
-                    // To the Recycle Bin, in case the other app's copy is not complete after all.
-                    this.ask(Command::Work(FileWork::Delete { items: files, forever: false }), window, cx);
-                }
-            });
-        })
-        .detach();
+        drag_files(files, self.run.clone(), window, cx);
+    }
+
+    /// Files are held over something that lies on this pane.
+    pub fn files_elsewhere(&mut self, cx: &mut Context<Self>) {
+        if self.pointer.over.take().is_some() {
+            cx.notify();
+        }
     }
 
     pub(in crate::files) fn files_over(
@@ -150,9 +163,13 @@ impl FolderView {
             None => Err("files.drop.not_here"),
         };
         let first = files.first().map_or("".as_ref(), |file| file.as_path());
-        let is_here = matches!(&self.place, Place::Folder(here) if first.parent() == Some(here));
-        let first = name_of(first);
-        let picture = if is_here { self.pictures.get(&first).image() } else { None };
+        let within = match &self.place {
+            Place::Folder(here) => first.parent().and_then(|folder| folder.strip_prefix(&**here).ok()),
+            _ => None,
+        };
+        let name = name_of(first);
+        let picture = within.and_then(|folder| self.pictures.get(key_in(folder, &name)).image());
+        let first = name;
         Over { at, folder, how, count: files.len(), first, picture }
     }
 
@@ -171,10 +188,15 @@ impl FolderView {
     pub(in crate::files) fn target(&self, folder: Option<usize>) -> Option<ItemPath> {
         match (&self.place, folder) {
             _ if matches!(self.state, State::Failed { .. }) => None,
-            (Place::Folder(_), Some(item)) => self.path(item),
+            (Place::Folder(_) | Place::List(_), Some(item)) => self.path(item),
             (Place::Folder(here), None) => Some(here.clone()),
             _ => None,
         }
+    }
+
+    /// The folder row that files are held over.
+    pub fn held_folder(&self) -> Option<ItemPath> {
+        self.path(self.pointer.over.as_ref()?.folder?)
     }
 
     pub(in crate::files) fn is_drop_target(&self, item: usize) -> bool {
@@ -284,7 +306,8 @@ impl FolderView {
 }
 
 fn name_of(folder: &Path) -> String {
-    folder.file_name().unwrap_or(folder.as_os_str()).to_string_lossy().into_owned()
+    let whole = || address_parts(folder).pop().map(|part| part.name).unwrap_or_default();
+    folder.file_name().map_or_else(whole, |name| name.to_string_lossy().into_owned())
 }
 
 /// Drags `files` until the user lets go. `packed` are their places in an archive.
@@ -321,6 +344,12 @@ fn named(files: &ExternalPaths, cx: &App) -> Vec<ItemPath> {
     packed.unwrap_or_else(|| files.paths().to_vec())
 }
 
+/// The dropped files, or `None` when they come out of an archive and are on the disk only for a while.
+pub fn dropped_on_disk(files: &ExternalPaths, cx: &App) -> Option<Vec<ItemPath>> {
+    let is_packed = cx.try_global::<OwnDrag>().is_some_and(|drag| drag.0.is_some());
+    (!is_packed).then(|| files.paths().to_vec())
+}
+
 /// Where dragged files come from.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum Origin {
@@ -340,6 +369,9 @@ fn how(files: &[ItemPath], to: &Path, keys: Modifiers, origin: Origin) -> Result
     }
     let drive = |path: &Path| path.components().next().map(|drive| drive.as_os_str().to_ascii_uppercase());
     let how = if keys.alt {
+        if is_remote(to) || may_be_inside(to) || files.iter().any(|file| is_remote(file)) {
+            return Err("files.drop.no_link");
+        }
         How::Link
     } else if keys.control {
         How::Copy

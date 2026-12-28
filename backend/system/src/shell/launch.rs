@@ -27,13 +27,20 @@ pub enum Verb {
     SetAsWallpaper,
     /// Pins a folder to File Explorer's Home.
     PinToHome,
+    /// Shows a disk image as a drive. Windows asks for an administrator when it needs one.
+    Mount,
+    /// Starts a program with admin rights, after Windows asked.
+    RunAsAdmin,
+    /// Starts a program as somebody else. Windows asks for the name and password, and we never see them.
+    RunAsUser,
     /// Windows' own page about a file, folder or drive. There for all of them, so nobody has to ask.
     Properties,
 }
 
 impl Verb {
     /// What only some kinds of files have.
-    const ALL: [Self; 5] = [Self::Edit, Self::Print, Self::Play, Self::SetAsWallpaper, Self::PinToHome];
+    const ALL: [Self; 7] =
+        [Self::Edit, Self::Print, Self::Play, Self::SetAsWallpaper, Self::PinToHome, Self::RunAsAdmin, Self::RunAsUser];
 
     /// Windows' own name for it, which is the same in every language.
     pub fn name(self) -> &'static str {
@@ -43,12 +50,15 @@ impl Verb {
             Self::Play => "play",
             Self::SetAsWallpaper => "setdesktopwallpaper",
             Self::PinToHome => "pintohome",
+            Self::Mount => "mount",
+            Self::RunAsAdmin => "runas",
+            Self::RunAsUser => "runasuser",
             Self::Properties => "properties",
         }
     }
 
     pub fn named(name: &str) -> Option<Self> {
-        Self::ALL.into_iter().chain([Self::Properties]).find(|verb| verb.name() == name)
+        Self::ALL.into_iter().chain([Self::Mount, Self::Properties]).find(|verb| verb.name() == name)
     }
 }
 
@@ -76,8 +86,8 @@ pub fn open_as_text(path: &Path) -> Result<(), ShellError> {
     logged(|| on_com_thread(|| execute(path, None, w!(".txt")))?)
 }
 
-/// Runs a verb that [`offered_verbs`] returned for this path, or [`Verb::Properties`]. The windows it opens belong to
-/// this thread.
+/// Runs a verb that [`offered_verbs`] returned for this path, [`Verb::Properties`], or [`Verb::Mount`] for an
+/// image. The windows it opens belong to this thread.
 ///
 /// Windows loads parts of other programs for it, so only `plugins/shell-host` may call this.
 pub fn run_verb(path: &Path, verb: Verb) -> Result<(), ShellError> {

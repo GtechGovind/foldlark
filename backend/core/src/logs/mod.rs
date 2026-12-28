@@ -5,6 +5,7 @@
 
 pub mod events;
 mod file;
+pub mod ledger;
 mod time;
 
 use std::{
@@ -50,7 +51,6 @@ pub fn start_logging(folder: &Path, program: &str) -> io::Result<()> {
     let (sender, lines) = sync_channel(WAITING_LINES);
     if LOG.set(sender).is_ok() {
         thread::Builder::new().name("logs".into()).spawn(move || write_lines(&mut file, &lines))?;
-        note(events::APP_LOG_READY);
     }
     Ok(())
 }
@@ -64,7 +64,7 @@ pub fn flush(limit: Duration) {
     }
 }
 
-/// Logs a single moment that is not a job, such as "app.ready".
+/// Logs a single moment that is not a job, such as "app.background".
 pub fn note(event: &'static str) {
     send(Line { event, ..Line::new() });
 }
@@ -93,6 +93,11 @@ impl Job {
         };
         send(Line { event, ending: ".start", job: Some(job.id), ..Line::new() });
         job
+    }
+
+    /// Starts another job whose time counts from the start of this one.
+    pub fn first_part(&self, event: &'static str) -> Self {
+        Self { started: self.started, ..Self::start(event) }
     }
 
     /// Logs a named moment inside the job, such as ".first_rows".

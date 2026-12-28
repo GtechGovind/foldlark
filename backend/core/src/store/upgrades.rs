@@ -40,6 +40,49 @@ pub const ALL: &[&str] = &[
     CREATE TABLE home_apps (id TEXT PRIMARY KEY, name TEXT NOT NULL, used INTEGER) STRICT;
     CREATE TABLE home_pins (path BLOB NOT NULL, folder INTEGER NOT NULL) STRICT;
     CREATE TABLE home_never (kind TEXT NOT NULL, what BLOB NOT NULL) STRICT;",
+    // 3: how each folder was left, as JSON. The folder is written in one form, so it is found again.
+    "CREATE TABLE folder_views (id INTEGER PRIMARY KEY, folder TEXT NOT NULL UNIQUE, view TEXT NOT NULL) STRICT;",
+    // 4: pins in groups. Without a name a pin is in none.
+    "ALTER TABLE home_pins ADD COLUMN in_group TEXT;",
+    // 5: tags, collections and notes. `place` is the path in the form we compare, `volume` and `number` find the
+    // item again under another name, and `gone` marks one that waits to come back.
+    "CREATE TABLE lists (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        kind TEXT NOT NULL,
+        name TEXT NOT NULL,
+        color INTEGER NOT NULL,
+        shape INTEGER NOT NULL,
+        words TEXT,
+        folder BLOB
+    ) STRICT;
+    CREATE TABLE marked (
+        id INTEGER PRIMARY KEY,
+        path BLOB NOT NULL,
+        place TEXT NOT NULL,
+        folder INTEGER NOT NULL,
+        volume BLOB,
+        number BLOB,
+        gone INTEGER NOT NULL DEFAULT 0,
+        note TEXT NOT NULL DEFAULT ''
+    ) STRICT;
+    CREATE INDEX marked_by_place ON marked (place);
+    CREATE TABLE listed (
+        list INTEGER NOT NULL REFERENCES lists (id),
+        item INTEGER NOT NULL REFERENCES marked (id),
+        PRIMARY KEY (list, item)
+    ) STRICT, WITHOUT ROWID;",
+    // 6: how two folders looked when they were the same. `numbers` tells one drive at a letter from another one.
+    "CREATE TABLE syncs (id INTEGER PRIMARY KEY, place TEXT NOT NULL UNIQUE, numbers BLOB NOT NULL) STRICT;
+    CREATE TABLE synced (
+        pair INTEGER NOT NULL REFERENCES syncs (id),
+        path BLOB NOT NULL,
+        folder INTEGER NOT NULL,
+        left_size INTEGER NOT NULL,
+        left_modified INTEGER,
+        right_size INTEGER NOT NULL,
+        right_modified INTEGER,
+        PRIMARY KEY (pair, path)
+    ) STRICT, WITHOUT ROWID;",
 ];
 
 /// Brings the database to the newest version. All missing upgrades are saved together, or none.

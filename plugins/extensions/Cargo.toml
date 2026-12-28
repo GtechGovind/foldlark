@@ -1,0 +1,33 @@
+[package]
+name = "plugin-extensions"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+autobins = false
+
+# The add-on that authors begin with. Not a program of the app, so it is never packed with it.
+[[example]]
+name = "line-count"
+path = "src/main.rs"
+
+# The opposite of a good one, for the test. A program of its own, because add-ons get no windows, and the test
+# itself holds the engine, which cannot start without them.
+[[example]]
+name = "hostile"
+path = "tests/add_ons/hostile.rs"
+
+[dev-dependencies]
+backend-core.workspace = true
+backend-engine.workspace = true
+plugin-api.workspace = true
+plugin-archives = { path = "../archives" }
+serde_json.workspace = true
+
+[[test]]
+name = "add_ons"
+# This test starts itself again as the app and as each add-on, so it needs its own main function.
+harness = false
+
+[lints]
+workspace = true

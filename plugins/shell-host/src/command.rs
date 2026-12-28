@@ -115,3 +115,7 @@ fn text(text: PWSTR) -> Option<String> {
     let text = backend_system::operations::take_text(text);
     (!text.is_empty()).then(|| text.to_string_lossy().into_owned())
 }
+
+#[cfg(test)]
+#[path = "../tests/unit/command.rs"]
+mod tests;

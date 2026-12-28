@@ -445,8 +445,13 @@ dependencies = [
  "backend-core",
  "backend-index",
  "backend-system",
+ "memchr",
+ "plugin-admin-helper",
  "plugin-api",
+ "plugin-updater",
+ "serde",
  "serde_json",
+ "windows 0.62.2",
 ]
 
 [[package]]
@@ -466,6 +471,7 @@ version = "0.1.0"
 dependencies = [
  "backend-core",
  "windows 0.62.2",
+ "windows-collections 0.3.2",
  "windows-core 0.62.2",
 ]
 
@@ -1626,6 +1632,7 @@ dependencies = [
  "gpui_platform",
  "image",
  "plugin-api",
+ "raw-window-handle",
  "serde_json",
 ]
 
@@ -4385,10 +4392,21 @@ dependencies = [
 ]
 
 [[package]]
+name = "plugin-admin-helper"
+version = "0.1.0"
+dependencies = [
+ "backend-core",
+ "backend-system",
+ "plugin-api",
+ "serde_json",
+]
+
+[[package]]
 name = "plugin-api"
 version = "0.1.0"
 dependencies = [
  "backend-core",
+ "backend-system",
  "serde",
  "serde_json",
  "windows 0.62.2",
@@ -4416,6 +4434,60 @@ dependencies = [
 ]
 
 [[package]]
+name = "plugin-dialog-helper"
+version = "0.1.0"
+dependencies = [
+ "backend-core",
+ "plugin-api",
+ "windows 0.62.2",
+]
+
+[[package]]
+name = "plugin-extensions"
+version = "0.1.0"
+dependencies = [
+ "backend-core",
+ "backend-engine",
+ "plugin-api",
+ "plugin-archives",
+ "serde_json",
+]
+
+[[package]]
+name = "plugin-git"
+version = "0.1.0"
+dependencies = [
+ "backend-system",
+ "miniz_oxide 0.9.1",
+ "plugin-api",
+ "rayon",
+ "windows 0.62.2",
+]
+
+[[package]]
+name = "plugin-remote"
+version = "0.1.0"
+dependencies = [
+ "backend-core",
+ "backend-system",
+ "plugin-api",
+ "windows 0.62.2",
+]
+
+[[package]]
+name = "plugin-sharing"
+version = "0.1.0"
+dependencies = [
+ "backend-core",
+ "backend-engine",
+ "backend-system",
+ "plugin-api",
+ "serde",
+ "serde_json",
+ "windows 0.62.2",
+]
+
+[[package]]
 name = "plugin-shell-host"
 version = "0.1.0"
 dependencies = [
@@ -4424,6 +4496,45 @@ dependencies = [
  "plugin-api",
  "windows 0.62.2",
  "windows-core 0.62.2",
+]
+
+[[package]]
+name = "plugin-text-index"
+version = "0.1.0"
+dependencies = [
+ "backend-core",
+ "backend-index",
+ "backend-system",
+ "memchr",
+ "plugin-api",
+ "regex",
+ "rusqlite",
+ "serde",
+ "windows 0.62.2",
+]
+
+[[package]]
+name = "plugin-updater"
+version = "0.1.0"
+dependencies = [
+ "backend-core",
+ "plugin-api",
+ "windows 0.62.2",
+]
+
+[[package]]
+name = "plugin-viewer-host"
+version = "0.1.0"
+dependencies = [
+ "backend-engine",
+ "backend-system",
+ "memchr",
+ "miniz_oxide 0.9.1",
+ "plugin-api",
+ "serde_json",
+ "windows 0.62.2",
+ "windows-core 0.62.2",
+ "windows-numerics 0.3.1",
 ]
 
 [[package]]

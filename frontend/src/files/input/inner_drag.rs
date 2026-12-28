@@ -24,6 +24,14 @@ pub struct InnerDrag {
 
 impl Global for InnerDrag {}
 
+impl InnerDrag {
+    /// Whether files are dragged this way now, and over this window. `None` when they are not.
+    pub fn is_over(event: &MouseMoveEvent, window: &Window, cx: &App) -> Option<bool> {
+        let drag = cx.try_global::<Self>().filter(|drag| event.pressed_button == Some(drag.button))?;
+        Some(drag.button != MouseButton::Left || is_in_window(event.position, window, cx))
+    }
+}
+
 /// Whether the pointer is over our window, and not over another app.
 #[cfg(not(test))]
 fn is_in_window(_: Point<Pixels>, _: &Window, cx: &App) -> bool {
@@ -39,7 +47,7 @@ fn is_in_window(at: Point<Pixels>, window: &Window, _: &App) -> bool {
 impl FolderView {
     pub(in crate::files) fn start_inner_drag(&mut self, button: MouseButton, cx: &mut Context<Self>) {
         let files = self.selected();
-        if !files.is_empty() && matches!(self.place, Place::Folder(_)) {
+        if !files.is_empty() && matches!(self.place, Place::Folder(_) | Place::List(_)) {
             cx.set_global(InnerDrag { files, button, is_packed: self.rows.archive.is_some(), is_asked: false });
         }
     }

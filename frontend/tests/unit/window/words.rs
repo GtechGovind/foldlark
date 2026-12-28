@@ -16,6 +16,10 @@ fn drives_and_folders_have_plain_names() {
     assert_eq!(folder_name(Path::new(r"F:\"), &drives), "F:");
     assert_eq!(folder_name(Path::new(r"D:\Plans"), &drives), "Plans");
     assert_eq!(folder_name(Path::new(r"\\server\share"), &drives), r"\\server\share");
+    // A server is called as the user calls it, and a Linux system by its name.
+    let (server, linux) = (Path::new(r"\\.\@Office\"), Path::new(r"\\wsl.localhost\Ubuntu\"));
+    assert_eq!([server, linux].map(|root| folder_name(root, &drives)), ["Office", "Ubuntu"]);
+    assert_eq!([server, linux, Path::new(r"D:\")].map(root_icon), ["network", "terminal", "drive"]);
 }
 
 #[test]
@@ -23,7 +27,7 @@ fn every_reason_has_words() {
     for needs in ACTIONS.iter().flat_map(|action| action.needs) {
         assert_ne!(t(blocked(*needs)), blocked(*needs));
     }
-    for code in ["not_found", "access_denied", "no_app", "failed", "drive_gone", "other"] {
+    for code in ["not_found", "access_denied", "no_app", "failed", "drive_gone", "wrong_password", "other"] {
         assert_ne!(t(not_opened(code)), not_opened(code));
         assert_ne!(t(not_listed(code)), not_listed(code));
     }
@@ -46,7 +50,8 @@ fn every_text_of_these_folders_is_in_the_language_file() {
         }
         let text = std::fs::read_to_string(path).unwrap();
         for key in text.split('"').filter(|part| {
-            part.strip_prefix("window.").is_some_and(|rest| !rest.is_empty()) && !part.contains(char::is_whitespace)
+            let rest = part.strip_prefix("window.").or_else(|| part.strip_prefix("servers."));
+            rest.is_some_and(|rest| !rest.is_empty() && rest != "error.") && !part.contains(char::is_whitespace)
         }) {
             let key: &'static str = key.to_string().leak();
             assert_ne!(t(key), key, "{key} has no text");

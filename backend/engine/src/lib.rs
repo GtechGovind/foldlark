@@ -3,24 +3,77 @@
 //! Each area is one field of [`Engine`] and one file or folder here. Methods return at once,
 //! and results arrive through the events of a [`Running`] job.
 
+mod answers;
 pub mod archives;
+pub mod bitlocker;
+pub mod burning;
+pub mod checksums;
+pub mod cloud;
+pub mod compare;
+pub mod connections;
+pub mod dialogs;
+pub mod drive_tools;
 pub mod drives;
+pub mod duplicates;
+pub mod eject;
 pub mod explorer;
+pub mod extensions;
+mod far;
 pub mod files;
+pub mod git;
 pub mod home;
 pub mod hotkey;
 mod index;
+mod inside;
+pub mod inspect;
+pub mod last_session;
+pub mod leftovers;
+mod marked;
 pub mod media;
 pub mod menus;
+mod names;
+pub mod network;
+mod newest;
 pub mod operations;
+pub mod organise;
+mod own;
+mod path_text;
+pub mod places;
+pub mod portable;
+pub mod private;
+pub mod properties;
+pub mod remote;
+pub mod rules;
 mod running;
+mod saved;
+pub mod scripts;
 pub mod search;
+pub mod security;
 mod session;
 pub mod settings;
 mod shared;
+pub mod sharing;
+pub mod shelf;
 pub mod shell;
+pub mod sizes;
+pub mod space;
+pub mod sync;
+pub mod terminal;
+mod text_index;
+mod text_session;
+pub mod touch;
+mod trees;
+mod unignored;
+pub mod updates;
+pub mod versions;
+pub mod views;
+mod windows_places;
+pub mod workspaces;
 
-use std::path::Path;
+use std::{io, path::Path};
+
+use backend_core::navigation::Place;
+use files::OpenFolder;
 
 pub use backend_system::shell::instance;
 pub use running::{Cancel, Events, Running};
@@ -29,33 +82,107 @@ pub(crate) use shared::Shared;
 /// Everything the window may ask for. Cheap to clone.
 #[derive(Clone)]
 pub struct Engine {
+    pub cloud: cloud::Cloud,
+    pub compare: compare::Compare,
+    pub connections: connections::Connections,
+    pub dialogs: dialogs::Dialogs,
     pub drives: drives::Drives,
+    pub duplicates: duplicates::Duplicates,
+    pub extensions: extensions::Extensions,
     pub files: files::Files,
+    pub git: git::Git,
     pub home: home::Home,
+    pub inspect: inspect::Inspect,
+    pub last_session: last_session::LastSession,
     pub media: media::Media,
+    pub network: network::Network,
     pub menus: menus::Menus,
     pub operations: operations::Operations,
+    pub organise: organise::Organise,
+    pub rules: rules::Rules,
+    pub places: places::Places,
+    pub properties: properties::Properties,
+    pub remote: remote::Remote,
+    pub scripts: scripts::Scripts,
     pub search: search::Search,
+    pub security: security::Security,
     pub settings: settings::SettingsStore,
+    pub sharing: sharing::Sharing,
     pub shell: shell::Shell,
+    pub sync: sync::Sync,
+    shared: Shared,
+    pub updates: updates::Updates,
+    pub versions: versions::Versions,
+    /// This copy of the app remembers nothing after it ends.
+    pub is_private: bool,
+    pub views: views::Views,
+    pub workspaces: workspaces::Workspaces,
 }
 
 impl Engine {
     /// `data` is the app's own folder. Nothing slow happens here: files open when first needed.
     pub fn new(data: &Path) -> Self {
-        let shared = Shared::new(data);
-        let archives = archives::Archives::new(data);
-        let settings = settings::SettingsStore::new(&shared);
+        Self::with(&Shared::new(data))
+    }
+
+    fn with(shared: &Shared) -> Self {
+        let archives = archives::Archives::new(&shared.data);
+        let git = git::Git::new(&shared.data);
+        let settings = settings::SettingsStore::new(shared);
+        let extensions = extensions::Extensions::new(shared, &archives, &settings);
+        let search = search::Search::new(shared, git.clone());
+        let home = home::Home::new(shared);
+        let operations = operations::Operations::new(shared, &archives);
         Self {
+            cloud: cloud::Cloud,
+            compare: compare::Compare,
+            connections: connections::Connections::new(shared),
+            dialogs: dialogs::Dialogs::new(shared, &home),
             drives: drives::Drives::new(&archives),
-            files: files::Files::new(&archives),
-            home: home::Home::new(&shared),
-            media: media::Media::new(&shared, &archives),
-            menus: menus::Menus::new(&shared, &settings),
-            operations: operations::Operations::new(&shared, &archives),
-            search: search::Search::new(&shared),
-            settings,
+            duplicates: duplicates::Duplicates,
+            extensions: extensions.clone(),
+            files: files::Files::new(&search, &archives),
+            git,
+            home,
+            inspect: inspect::Inspect,
+            last_session: last_session::LastSession::new(shared),
+            media: media::Media::new(shared, &archives, &extensions),
+            menus: menus::Menus::new(shared, &settings),
+            network: network::Network,
+            rules: rules::Rules::new(&operations),
+            operations,
+            organise: organise::Organise::new(shared),
+            places: places::Places::new(shared, &archives),
+            properties: properties::Properties,
+            remote: remote::Remote::new(shared, &settings),
+            scripts: scripts::Scripts::new(shared, &archives),
+            search,
+            security: security::Security,
+            sharing: sharing::Sharing::new(shared),
+            sync: sync::Sync::new(shared),
             shell: shell::Shell,
+            shared: shared.clone(),
+            updates: updates::Updates::new(shared),
+            versions: versions::Versions,
+            is_private: false,
+            views: views::Views::new(shared, &settings),
+            workspaces: workspaces::Workspaces::new(shared),
+            settings,
         }
+    }
+
+    /// Opens a folder, the Recycle Bin or a list, and keeps sending rows until one of the two is dropped.
+    /// Each opens with the view it was left with, and `look` only says which items are shown.
+    pub fn open(&self, place: &Place, look: files::Look) -> io::Result<(Running<files::FolderEvent>, OpenFolder)> {
+        let views = Some(self.views.clone());
+        match place {
+            Place::List(list) => self.organise.open(list.clone(), look, views, &self.files, &self.search),
+            _ => self.files.open(place, look, views),
+        }
+    }
+
+    /// Lets go of the database, for the end of the app.
+    pub fn close(&self) {
+        self.shared.close();
     }
 }

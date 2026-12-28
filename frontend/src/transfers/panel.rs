@@ -12,8 +12,9 @@ use gpui_component::{button::Button, scroll::ScrollableElement};
 
 use super::{
     Panel, Transfers, Work,
-    parts::{bar, part, text, word},
+    parts::{bar, part, row, small_button, text, word},
     words,
+    work::CUT_OFF,
 };
 use crate::ui::{
     controls::{component_icon, icon_button, pressable, quiet, text_button},
@@ -27,9 +28,6 @@ const WIDTH: f32 = 540.;
 /// To the right of the sidebar, and above the lower edge of the window.
 const LEFT: f32 = 24.;
 const BOTTOM: f32 = 26.;
-/// The card of a small window, beside the narrow sidebar.
-const SMALL_LEFT: f32 = 64.;
-const CARD: f32 = 210.;
 /// Failed items shown at once. The others are reached by scrolling.
 const FAILURES: usize = 4;
 const FAILURE_HEIGHT: f32 = 24.;
@@ -164,13 +162,10 @@ impl Transfers {
         Some(card.into_any_element())
     }
 
-    /// The card for a small window, where the sidebar is too narrow for it.
+    /// The card for a small window, which lies over the files.
     pub fn floating_card(&self, cx: &App) -> Option<AnyElement> {
         // The panel says the same.
-        let card = self.card(cx).filter(|_| self.panel == Panel::Closed)?;
-        let floating = div().absolute().left(px(SMALL_LEFT)).bottom(px(BOTTOM)).w(px(CARD));
-        let sheet = div().occlude().rounded(px(12.)).bg(colors(cx).panel).shadow(shadow(true, cx)).child(card);
-        Some(floating.child(sheet).into_any_element())
+        self.card(cx).filter(|_| self.panel == Panel::Closed)
     }
 
     fn draw_notice(&self, at: usize, cx: &Context<Self>) -> impl IntoElement + use<> {
@@ -204,7 +199,7 @@ impl Transfers {
             (_, true) => icon("alert", px(22.)).text_color(colors.danger),
             _ => icon("check-circle", px(22.)).text_color(colors.success),
         };
-        let speed = (runs && work.progress.speed > 0).then(|| words::speed(work.progress.speed));
+        let speed = (runs && !work.paused && work.progress.speed > 0).then(|| words::speed(work.progress.speed));
         let heard = [Some(format!("{title}. {detail}")), speed.clone()].into_iter().flatten().collect::<Vec<_>>();
         row(sign, (!runs && failed).then_some(Rgba { a: 0.12, ..colors.danger }))
             .id(("transfers-work", id))
@@ -215,7 +210,7 @@ impl Transfers {
                 div()
                     .flex_1()
                     .min_w_0()
-                    .child(div().truncate().font_weight(FontWeight(600.)).child(title))
+                    .child(div().truncate().font_weight(FontWeight(600.)).child(title.clone()))
                     .when(runs, |words| {
                         words.child(div().pt(px(8.)).pb(px(6.)).child(bar(part(&work.progress), 6., cx)))
                     })
@@ -228,9 +223,11 @@ impl Transfers {
                             .child(div().flex_1().min_w_0().child(detail))
                             .children(speed),
                     )
-                    .when(work.failures.len() > 1, |words| words.child(self.draw_failures(work, cx))),
+                    .when(work.failures.len() > 1, |words| words.child(self.draw_failures(work, cx)))
+                    .children(self.draw_holders(work, cx)),
             )
             .children(self.draw_actions(work, cx))
+            .children(self.draw_queue(work, &title, cx))
             .child(close)
     }
 
@@ -243,14 +240,17 @@ impl Transfers {
                 .debug_selector(move || name.into())
                 .on_click(cx.listener(move |this, _, _, cx| this.instead(id, (*task).clone(), cx)))
         };
-        let again = |task| button("transfers-retry", "transfers.retry", task).icon(component_icon("refresh"));
+        let retry = if work.summary.problem == Some(CUT_OFF) { "transfers.go_on" } else { "transfers.retry" };
+        let again = |task| button("transfers-retry", retry, task).icon(component_icon("refresh"));
         let for_good = |task| button("transfers-for-good", "transfers.delete_for_good", task);
+        let as_admin = |task| button("transfers-as-admin", "transfers.as_admin", task).icon(component_icon("shield"));
         let answer = work.has_hidden_question().then(|| {
             text_button(("transfers-answer", id), t("transfers.answer"), true, cx)
                 .debug_selector(|| "transfers-answer".into())
                 .on_click(cx.listener(move |this, _, window, cx| this.show_conflict(id, window, cx)))
         });
-        let ways = work.again.iter().map(again).chain(work.for_good.iter().map(for_good));
+        let ways = work.again.iter().map(again);
+        let ways = ways.chain(work.for_good.iter().map(for_good)).chain(work.as_admin.iter().map(as_admin));
         answer.into_iter().chain(ways).collect()
     }
 
@@ -301,22 +301,4 @@ impl Transfers {
             )
             .child(undo)
     }
-}
-
-fn row(sign: impl IntoElement, behind: Option<Rgba>) -> gpui::Div {
-    div()
-        .flex()
-        .flex_none()
-        .items_center()
-        .gap(px(13.))
-        .py(px(11.))
-        .pl(px(12.))
-        .pr(px(8.))
-        .rounded(px(12.))
-        .when_some(behind, |row, color| row.bg(color))
-        .child(sign)
-}
-
-fn small_button(id: impl Into<gpui::ElementId>, icon: &str, label: impl Into<gpui::SharedString>) -> Button {
-    icon_button(id, icon, label).size(px(34.)).flex_none()
 }

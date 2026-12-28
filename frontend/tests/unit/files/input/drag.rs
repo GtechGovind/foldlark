@@ -10,9 +10,18 @@ fn keys_and_drives_choose_what_a_drop_does() {
     assert_eq!(drop(r"c:\two", none, true), Ok(How::Move));
     assert_eq!(drop(r"D:\two", none, true), Ok(How::Copy));
     assert_eq!(drop(r"C:\two", none, false), Ok(How::Copy));
+    // A server is another drive.
+    assert_eq!(drop(r"\\.\@Office\two", none, true), Ok(How::Copy));
+    let there = [ItemPath::from(r"\\.\@Office\one\a.txt")];
+    assert_eq!(how(&there, Path::new(r"\\.\@Office\two"), none, Origin::Ours), Ok(How::Move));
+    assert_eq!(how(&there, Path::new(r"\\.\@Home\two"), none, Origin::Ours), Ok(How::Copy));
     assert_eq!(drop(r"C:\two", Modifiers::control(), true), Ok(How::Copy));
     assert_eq!(drop(r"D:\two", Modifiers::shift(), true), Ok(How::Move));
     assert_eq!(drop(r"C:\two", Modifiers::alt(), true), Ok(How::Link));
+    for to in [r"\\.\@Office\two", r"C:\old.zip"] {
+        assert_eq!(drop(to, Modifiers::alt(), true), Err("files.drop.no_link"));
+    }
+    assert_eq!(how(&there, Path::new(r"C:\two"), Modifiers::alt(), Origin::Ours), Err("files.drop.no_link"));
 }
 
 #[test]

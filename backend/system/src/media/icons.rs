@@ -23,6 +23,8 @@ pub enum IconOf<'a> {
     Type(&'a str),
     /// A program or icon file with its own icon.
     Program(&'a Path),
+    /// One of the icons in a file, by its number there.
+    Numbered(&'a Path, i32),
 }
 
 /// The icon as pixels, at most `size` on each side. A program without an icon gives its type's.
@@ -42,6 +44,10 @@ pub fn load_icon(of: IconOf, size: u32) -> Result<Pixels, MediaError> {
                     system_icon(&format!(".{ending}"), FILE_ATTRIBUTE_NORMAL, size)
                 }
             }
+        }
+        IconOf::Numbered(path, number) => {
+            open_shared(path)?;
+            from_icon(icon_inside(path, number, size).ok_or(MediaError::Windows)?.0, size)
         }
     }
 }

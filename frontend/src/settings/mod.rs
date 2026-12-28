@@ -4,26 +4,32 @@ mod add_ons;
 mod controls;
 mod draw;
 mod explore;
+mod extensions;
 mod files;
+mod first_run;
 mod help;
 mod home;
 mod index;
 mod keys;
 mod look;
+mod network;
 mod never;
 mod options;
 mod preview;
+mod repair;
 mod sample;
 mod search;
 mod summon;
 mod takeover;
+mod text_index;
+mod updates;
 mod windows;
 mod work;
 
 use std::collections::HashMap;
 
 use backend_core::settings::Settings;
-use gpui::{AppContext, Context, Entity, Subscription, Window};
+use gpui::{AppContext, Context, Entity, Subscription, Task, Window};
 use gpui_component::{
     input::{InputEvent, InputState},
     slider::{SliderEvent, SliderState, SliderValue, ValueMapping},
@@ -31,6 +37,7 @@ use gpui_component::{
 
 use self::{
     index::IndexPage,
+    network::ConnectionList,
     never::NeverList,
     options::{Control, Page, Range},
     takeover::MainApp,
@@ -40,11 +47,23 @@ use crate::{
     ui::{motion, text::t, theme},
 };
 
+pub use first_run::show_first_run;
 pub use help::show_help;
+pub use repair::check_takeover;
 
 /// In the order of the list at the left.
-static PAGES: [&Page; 8] =
-    [&look::PAGE, &files::PAGE, &home::PAGE, &search::PAGE, &work::PAGE, &keys::PAGE, &preview::PAGE, &windows::PAGE];
+static PAGES: [&Page; 10] = [
+    &look::PAGE,
+    &files::PAGE,
+    &home::PAGE,
+    &search::PAGE,
+    &work::PAGE,
+    &keys::PAGE,
+    &preview::PAGE,
+    &network::PAGE,
+    &extensions::PAGE,
+    &windows::PAGE,
+];
 
 pub struct SettingsView {
     run: Run,
@@ -62,6 +81,9 @@ pub struct SettingsView {
     index: IndexPage,
     never: NeverList,
     main_app: MainApp,
+    connections: ConnectionList,
+    /// Checks, installs or removes an add-on.
+    extension_work: Option<Task<()>>,
     /// The user pressed "Reset" and is asked once more.
     asks_reset: bool,
     room: draw::Room,
@@ -100,6 +122,8 @@ impl SettingsView {
             index: IndexPage::default(),
             never: NeverList::default(),
             main_app: MainApp::default(),
+            connections: ConnectionList::default(),
+            extension_work: None,
             asks_reset: false,
             room: draw::Room::of(window.viewport_size().width),
             _subscriptions: subscriptions,
@@ -123,6 +147,7 @@ impl SettingsView {
             "settings.files" => self.read_add_ons(cx),
             "settings.home" => self.read_never(cx),
             "settings.search" => self.open_index(cx),
+            "settings.network" => self.read_connections(cx),
             "settings.windows" => self.read_main_app(cx),
             _ => {}
         }
@@ -169,7 +194,9 @@ impl SettingsView {
             return;
         }
         let new = settings.read(Settings::clone);
-        if (new.index, &new.index_skips) != (self.saved.index, &self.saved.index_skips) {
+        let indexes =
+            |now: &Settings| (now.index, now.index_skips.clone(), now.text_index, now.text_index_folders.clone());
+        if indexes(&new) != indexes(&self.saved) {
             self.read_index(cx);
         }
         self.saved = new.clone();
@@ -187,9 +214,11 @@ impl SettingsView {
         self.asks_reset = false;
         self.change(
             |settings| {
-                // Fields that this version does not know belong to another one.
-                let other = std::mem::take(&mut settings.other);
-                *settings = Settings { other, ..Settings::default() };
+                // Fields that this version does not know belong to another one, and servers and add-ons are no setting.
+                let (other, servers) = (std::mem::take(&mut settings.other), std::mem::take(&mut settings.servers));
+                let extensions = std::mem::take(&mut settings.extensions);
+                let welcomed = settings.welcomed;
+                *settings = Settings { other, servers, extensions, welcomed, ..Settings::default() };
             },
             cx,
         );

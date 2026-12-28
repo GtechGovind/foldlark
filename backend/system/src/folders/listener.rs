@@ -6,6 +6,7 @@ use super::{
     path::open_folder,
     records::{Buffer, name_at, records, u32_at},
 };
+use crate::drives::Leaving;
 use std::{
     fs::File,
     mem::offset_of,
@@ -35,6 +36,8 @@ pub struct Listener {
     request: Box<OVERLAPPED>,
     changes: Buffer,
     waiting: bool,
+    /// Hears about folders inside this one too.
+    below: bool,
     /// Signalled when changes arrive. Kept open for `request`.
     arrived: OwnedHandle,
     place: Buffer,
@@ -42,7 +45,8 @@ pub struct Listener {
 }
 
 impl Listener {
-    pub fn open(folder: &Path) -> Result<Self, FolderError> {
+    /// With `below`, folders inside this one are heard too, at any depth.
+    pub fn open(folder: &Path, below: bool) -> Result<Self, FolderError> {
         let folder = open_folder(folder, FILE_FLAG_OVERLAPPED)?;
         // SAFETY: a new event without a name. Nothing else owns the handle.
         let arrived = unsafe { OwnedHandle::from_raw_handle(CreateEventW(None, true, false, PCWSTR::null())?.0) };
@@ -51,6 +55,7 @@ impl Listener {
             request: Box::new(OVERLAPPED { hEvent: HANDLE(arrived.as_raw_handle()), ..Default::default() }),
             changes: Buffer::new(CHANGES_SIZE),
             waiting: false,
+            below,
             arrived,
             place: Buffer::new(PLACE_SIZE),
             first_place: Vec::new(),
@@ -58,6 +63,11 @@ impl Listener {
         listener.first_place = listener.current_place().to_vec();
         listener.ask()?;
         Ok(listener)
+    }
+
+    /// Hears that the drive is about to be ejected. Drop this listener before it.
+    pub fn leaving(&self) -> Option<Leaving> {
+        Leaving::of(&self.folder)
     }
 
     /// Is set when changes have arrived and can be taken.
@@ -121,7 +131,16 @@ impl Listener {
         let (pointer, size) = (self.changes.pointer(), self.changes.size());
         // SAFETY: both pieces of memory live on the heap until the request ends. `drop` waits for that.
         unsafe {
-            ReadDirectoryChangesW(self.handle(), pointer, size, false, what, None, Some(&raw mut *self.request), None)?;
+            ReadDirectoryChangesW(
+                self.handle(),
+                pointer,
+                size,
+                self.below,
+                what,
+                None,
+                Some(&raw mut *self.request),
+                None,
+            )?;
         }
         self.waiting = true;
         Ok(())

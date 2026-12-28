@@ -6,10 +6,19 @@ members = [
     "backend/index",
     "backend/system",
     "frontend",
+    "plugins/admin-helper",
     "plugins/api",
     "plugins/archives",
     "plugins/command-line",
+    "plugins/dialog-helper",
+    "plugins/extensions",
+    "plugins/git",
+    "plugins/remote",
+    "plugins/sharing",
     "plugins/shell-host",
+    "plugins/text-index",
+    "plugins/updater",
+    "plugins/viewer-host",
     "tests",
     "tools/logcheck",
 ]
@@ -36,12 +45,19 @@ image = { version = "0.25", default-features = false }
 
 # These versions and libraries are the ones GPUI already brings, so they add almost nothing.
 async-channel = "2"
+# GPUI uses it too, so it adds nothing new.
+raw-window-handle = "0.6"
 memchr = "2"
 rayon = "1"
 regex = { version = "1", default-features = false, features = ["std", "perf", "unicode-case", "unicode-perl"] }
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 windows = "0.62"
+# Lists for `windows`. It is a part of it, and always the same version that `windows` uses.
+windows-collections = "0.3"
+
+# Undoes the compression of Git's objects. GPUI brings it already.
+miniz_oxide = { version = "0.9", default-features = false, features = ["with-alloc"] }
 
 # The database. SQLite is compiled in, because the library cannot use the copy inside Windows.
 rusqlite = { version = "0.44", default-features = false, features = ["bundled"] }

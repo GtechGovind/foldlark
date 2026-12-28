@@ -2,7 +2,7 @@
 
 use std::time::{Duration, Instant};
 
-use backend_engine::search::{Explore, IndexInfo, IndexState};
+use backend_engine::search::{Explore, IndexInfo, IndexState, TextIndexInfo, TextIndexState};
 use gpui::{AnyElement, Context, IntoElement, ParentElement, StatefulInteractiveElement, Styled, Task, div, px};
 
 use super::{
@@ -26,6 +26,10 @@ const REFRESH: Duration = Duration::from_secs(1);
 #[derive(Default)]
 pub struct IndexPage {
     info: Option<IndexInfo>,
+    /// The same for the index of text.
+    pub text: Option<TextIndexInfo>,
+    /// Until the disk has done it, the old size would stay on the screen.
+    pub is_deleting_text: bool,
     read_at: Option<Instant>,
     /// Set each time the page is drawn, so that nothing is read for a hidden tab.
     is_shown: bool,
@@ -44,8 +48,13 @@ impl SettingsView {
 
     pub(super) fn read_index(&mut self, cx: &mut Context<Self>) {
         let info = Backend::engine(cx).search.info();
-        let is_reading = matches!(info.state, IndexState::Starting | IndexState::Reading);
+        let text = Backend::engine(cx).search.text_index_info();
+        self.index.is_deleting_text &= text.disk > 0;
+        let is_reading = self.index.is_deleting_text
+            || matches!(info.state, IndexState::Starting | IndexState::Reading)
+            || !matches!(text.state, TextIndexState::Off | TextIndexState::Ready | TextIndexState::Unavailable);
         self.index.info = Some(info);
+        self.index.text = Some(text);
         self.index.read_at = Some(Instant::now());
         self.index.refresh = is_reading.then(|| {
             self.index.is_shown = false;

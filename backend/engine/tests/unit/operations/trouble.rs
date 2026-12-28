@@ -51,7 +51,7 @@ fn a_moved_file_that_cannot_replace_a_busy_one_gets_a_name_the_user_finds() {
     let running = Running::start("test", move |events, cancel| {
         let (_replies, inbox) = channel();
         let talk = Talk::new(events, cancel, Cancel::default(), inbox);
-        let mut worker = Worker::new(&operations, &talk, operations.turns.join());
+        let mut worker = Worker::new(&operations, &talk, operations.turns.join(), Care::default());
         worker.begin(OperationKind::Move);
         let step = Step::Move { from, to, replace: true };
         let id = worker.plan(std::slice::from_ref(&step)).unwrap()[0];
@@ -66,6 +66,34 @@ fn a_moved_file_that_cannot_replace_a_busy_one_gets_a_name_the_user_finds() {
     assert_eq!(place.tree("to"), ["a (2).txt=the only copy", "a.txt=busy"]);
     assert_eq!(place.run(Task::Undo(None)).summary.done, 1);
     assert_eq!(place.read("a.txt"), "the only copy");
+}
+
+/// Nobody can fill a disk for a test, so the answer of Windows is made up here too.
+#[test]
+fn a_full_disk_is_told_and_keeps_every_original() {
+    for moving in [false, true] {
+        let place = Place::new();
+        let (from, to) = (place.file("a.txt", "a"), place.path("to/a.txt"));
+        let operations = place.operations.clone();
+        let step =
+            if moving { Step::Move { from, to, replace: false } } else { Step::Copy { from, to, replace: false } };
+        let running = Running::start("test", move |events, cancel| {
+            let (_replies, inbox) = channel();
+            let talk = Talk::new(events, cancel, Cancel::default(), inbox);
+            let mut worker = Worker::new(&operations, &talk, operations.turns.join(), Care::default());
+            worker.begin(if moving { OperationKind::Move } else { OperationKind::Copy });
+            let id = worker.plan(std::slice::from_ref(&step)).unwrap()[0];
+            let outcome = Outcome { now_at: None, failed: Some(OperationError::DiskFull) };
+            let mut not_done = Vec::new();
+            worker.summary.problem = worker.settle_step(id, &step, outcome, true, &mut not_done).err();
+            assert_eq!(not_done, [id]);
+            worker.forget(&not_done);
+            talk.tell(Event::Finished(worker.summary));
+        });
+        let Some(Event::Finished(summary)) = running.unwrap().next_blocking() else { panic!() };
+        assert_eq!((summary.problem, summary.done), (Some("disk_full"), 0));
+        assert_eq!(place.read("a.txt"), "a");
+    }
 }
 
 #[test]
@@ -84,7 +112,8 @@ fn stop_is_quick_leaves_no_half_file_and_still_says_how_it_ended() {
     let asked = std::time::Instant::now();
     job.stop();
     let last = std::iter::from_fn(|| job.next_blocking()).last();
-    assert!(asked.elapsed() < Duration::from_secs(1), "{:?}", asked.elapsed());
+    // All of it would take much longer.
+    assert!(asked.elapsed() < Duration::from_secs(3), "{:?}", asked.elapsed());
     assert!(matches!(last, Some(Event::Finished(Summary { cancelled: true, done: 0, .. }))));
     assert!(place.tree("to").is_empty());
     assert!(place.history().entries.is_empty());

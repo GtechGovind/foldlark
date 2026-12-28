@@ -18,14 +18,15 @@ use crate::{
     files::file_icon,
     preview::Cover,
     ui::{
-        controls::{pressable, quiet},
+        controls::{icon_button, pressable, quiet},
         icons::{self, icon},
+        text::{t, t_with},
         theme::{colors, shadow, sizes},
     },
 };
 
 /// The part of the page that opens something, with its menu on a right-click or Shift+F10.
-fn press(
+pub(super) fn press(
     id: impl Into<ElementId>,
     label: String,
     target: Target,
@@ -124,7 +125,12 @@ pub(super) fn draw_app(
     })
 }
 
-pub(super) fn draw_row(item: &Rc<Item>, place: usize, cx: &Context<HomeView>) -> impl IntoElement + use<> {
+pub(super) fn draw_row(
+    id: &'static str,
+    item: &Rc<Item>,
+    place: usize,
+    cx: &Context<HomeView>,
+) -> impl IntoElement + use<> {
     let colors = colors(cx);
     let (path, kind) = (item.path.clone(), item.kind);
     let sign = match kind {
@@ -133,7 +139,7 @@ pub(super) fn draw_row(item: &Rc<Item>, place: usize, cx: &Context<HomeView>) ->
     };
     let label = format!("{}, {}, {}, {}", item.name, item.reason, item.place, item.when);
     let muted = |text: &SharedString| div().text_color(colors.muted).child(text.clone());
-    press(("home-recent", place), label, Target::Item(item.clone()), cx, |row| {
+    press((id, place), label, Target::Item(item.clone()), cx, |row| {
         row.h(px(44.))
             .w_full()
             .gap(px(14.))
@@ -154,33 +160,54 @@ pub(super) fn draw_row(item: &Rc<Item>, place: usize, cx: &Context<HomeView>) ->
     })
 }
 
-pub(super) fn draw_drive(row: &DriveRow, place: usize, cx: &Context<HomeView>) -> impl IntoElement + use<> {
+pub(super) fn draw_drive(
+    view: &HomeView,
+    row: &DriveRow,
+    place: usize,
+    cx: &Context<HomeView>,
+) -> impl IntoElement + use<> {
     let colors = colors(cx);
+    let (hint, can_eject) = view.care_of(row);
+    let hint = hint.map(t);
+    let label = [Some(row.name.as_ref()), Some(row.space.as_ref()), hint].into_iter().flatten().collect::<Vec<_>>();
+    let (label, ejected) = (label.join(", "), row.drive.root.clone());
+    let eject = can_eject.then(|| {
+        icon_button(("home-eject", place), "eject", t_with("home.drive.eject", &row.name))
+            .on_click(cx.listener(move |view, _, window, cx| view.send(Command::Eject(ejected.clone()), window, cx)))
+    });
     let root = row.drive.root.clone();
     let sign = if row.is_usb { "usb" } else { "drive" };
-    pressable(("home-drive", place), format!("{}, {}", row.name, row.space), cx)
-        .debug_selector(|| format!("home-drive-{place}"))
-        .w_full()
-        .gap(px(16.))
-        .p(px(18.))
-        .rounded(px(14.))
-        .cursor_pointer()
-        .bg(quiet(cx))
-        .child(icon(sign, px(28.)).text_color(colors.text))
-        .child(
-            div()
-                .flex_1()
-                .min_w_0()
-                .child(div().truncate().font_weight(FontWeight(620.)).child(row.name.clone()))
-                .child(div().text_size(px(sizes(cx).text - 1.)).text_color(colors.muted).child(row.space.clone()))
-                // The empty bar keeps its place, so the page does not move when the drive answers.
-                .child(
-                    div().mt(px(9.)).h(px(5.)).rounded(px(3.)).bg(colors.line).overflow_hidden().children(
+    let card =
+        pressable(("home-drive", place), label, cx)
+            .debug_selector(|| format!("home-drive-{place}"))
+            .w_full()
+            .gap(px(16.))
+            .p(px(18.))
+            // Room for the button above it.
+            .when(can_eject, |card| card.pr(px(60.)))
+            .rounded(px(14.))
+            .cursor_pointer()
+            .bg(quiet(cx))
+            .child(icon(sign, px(28.)).text_color(colors.text))
+            .child(
+                div()
+                    .flex_1()
+                    .min_w_0()
+                    .child(div().truncate().font_weight(FontWeight(620.)).child(row.name.clone()))
+                    .child(div().text_size(px(sizes(cx).text - 1.)).text_color(colors.muted).child(row.space.clone()))
+                    .children(
+                        hint.map(|hint| div().text_size(px(sizes(cx).text - 1.)).text_color(colors.danger).child(hint)),
+                    )
+                    // The empty bar keeps its place, so the page does not move when the drive answers.
+                    .child(div().mt(px(9.)).h(px(5.)).rounded(px(3.)).bg(colors.line).overflow_hidden().children(
                         row.used.map(|used| div().h_full().w(relative(used)).rounded(px(3.)).bg(colors.accent)),
-                    ),
-                ),
-        )
-        .on_click(cx.listener(move |view, event, window, cx| {
-            view.click(&root, ItemKind::Folder, event, window, cx);
-        }))
+                    )),
+            )
+            .on_click(cx.listener(move |view, event, window, cx| {
+                view.click(&root, ItemKind::Folder, event, window, cx);
+            }));
+    // Beside the card and not inside it, so that each can be reached and named by itself.
+    let eject = eject
+        .map(|eject| div().occlude().absolute().top_0().bottom_0().right(px(12.)).flex().items_center().child(eject));
+    div().relative().child(card).children(eject)
 }

@@ -10,7 +10,7 @@ use backend_engine::{
     menus::{Choice as OtherChoice, Target},
     shell::{App as OtherApp, Verb},
 };
-use gpui::{App, RenderImage, SharedString, Window};
+use gpui::{App, RenderImage, Rgba, SharedString, Window};
 
 use crate::app::Command;
 
@@ -36,6 +36,8 @@ pub struct Row {
     /// Why it cannot be chosen now.
     pub blocked: Option<&'static str>,
     pub danger: bool,
+    /// Of the icon. `None` is the colour of the text.
+    pub color: Option<Rgba>,
     /// `None` when it is not something that is on or off.
     pub checked: Option<bool>,
     /// Opens beside the row.
@@ -99,6 +101,14 @@ impl Menu {
         }
     }
 
+    /// Only one menu fits beside another, so a list inside one that opens beside becomes a part with its name on top.
+    pub fn one_deep(mut self) -> Self {
+        for menu in self.all_mut().filter_map(|row| row.sub.as_mut()) {
+            menu.groups = parts(std::mem::take(&mut menu.groups));
+        }
+        self
+    }
+
     /// The icons of other programs, also in the menus beside.
     pub fn take_pictures(&mut self) -> Vec<Arc<RenderImage>> {
         self.all_mut()
@@ -108,6 +118,30 @@ impl Menu {
             })
             .collect()
     }
+}
+
+fn parts(groups: Vec<Vec<Row>>) -> Vec<Vec<Row>> {
+    let mut all = Vec::new();
+    for group in groups {
+        let mut plain = Vec::new();
+        for mut row in group {
+            let Some(menu) = row.sub.take() else {
+                plain.push(row);
+                continue;
+            };
+            all.push(std::mem::take(&mut plain));
+            let mut inside = parts(menu.groups);
+            let title = Row { name: row.name, ..Row::note(row.label) };
+            match inside.first_mut() {
+                Some(first) => first.insert(0, title),
+                None => inside.push(vec![title]),
+            }
+            all.extend(inside);
+        }
+        all.push(plain);
+    }
+    all.retain(|group| !group.is_empty());
+    all
 }
 
 impl Row {
@@ -121,6 +155,7 @@ impl Row {
             shortcut: None,
             blocked: None,
             danger: false,
+            color: None,
             checked: None,
             sub: None,
             choice,
@@ -169,14 +204,18 @@ impl Row {
     }
 }
 
-fn reason(need: Needs) -> &'static str {
+pub fn reason(need: Needs) -> &'static str {
     match need {
         Needs::Selection => "menus.why.nothing_selected",
         Needs::OneItem => "menus.why.not_one_selected",
-        Needs::Folder => "menus.why.not_in_folder",
+        Needs::Folder | Needs::FilesHere => "menus.why.not_in_folder",
+        Needs::OnThisPc => "menus.why.on_a_server",
         Needs::Clipboard => "menus.why.nothing_to_paste",
+        Needs::Content => "menus.why.nothing_copied",
         Needs::OtherPane | Needs::OtherFolder => "menus.why.other_pane",
+        Needs::Two => "menus.why.not_two",
         Needs::Undo => "menus.why.nothing_to_undo",
+        Needs::ClosedTab => "menus.why.no_closed_tab",
         Needs::OnDisk => "menus.why.in_archive",
         Needs::CanChange => "menus.why.read_only",
         _ => "menus.why.not_here",

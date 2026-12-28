@@ -2,7 +2,7 @@
 
 use backend_core::{
     items::ItemPath,
-    navigation::{Place, address_parts},
+    navigation::{Place, address_parts, remote_path},
 };
 use backend_engine::drives::Inside;
 use gpui::{
@@ -94,7 +94,12 @@ impl MainWindow {
         let Some(parent) = folder.parent().map(ToOwned::to_owned) else {
             let drives = &self.sidebar.drives;
             let lines = drives.iter().map(|drive| (words::drive_name(drive), drive.root.clone(), drive.root == folder));
-            let lines = lines.collect();
+            let servers = Backend::engine(cx).remote.servers().into_iter().map(|server| {
+                let root = remote_path(&server.name, "");
+                let is_here = root == folder;
+                (server.name, root, is_here)
+            });
+            let lines = lines.chain(servers).collect();
             return self.open_place_menu(lines, 0., false, at, window, cx);
         };
         let engine = Backend::engine(cx);

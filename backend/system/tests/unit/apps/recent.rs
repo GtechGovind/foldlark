@@ -1,3 +1,11 @@
+use windows::{
+    Win32::{
+        System::Com::{CLSCTX_INPROC_SERVER, CoCreateInstance, IPersistFile},
+        UI::Shell::{IShellLinkW, ShellLink},
+    },
+    core::Interface,
+};
+
 use super::*;
 use crate::folders::test_folder::TestFolder;
 
@@ -99,4 +107,16 @@ fn a_dead_network_folder_is_not_waited_for() {
         assert!(!matches!(look(path), Look::There { .. }));
     }
     assert!(started.elapsed() < Duration::from_secs(3));
+}
+
+#[test]
+fn a_shortcut_says_where_it_leads_also_when_that_is_gone() {
+    let test = TestFolder::new();
+    let plain = PathBuf::from(test.0.to_str().unwrap().trim_start_matches(r"\\?\"));
+    let (folder, link) = (plain.join("target"), plain.join("to it.lnk"));
+    fs::create_dir(&folder).unwrap();
+    shortcut(&link, &folder);
+    assert!(crate::folders::link_target(&link).unwrap().ends_with("target"));
+    fs::remove_dir(&folder).unwrap();
+    assert!(crate::folders::link_target(&link).unwrap().ends_with("target"));
 }

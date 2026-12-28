@@ -1,20 +1,20 @@
 //! How the panel beside the files looks.
 
-use std::time::{Duration, SystemTime, UNIX_EPOCH};
+use std::time::{SystemTime, UNIX_EPOCH};
 
 use backend_core::{
     actions::ActionId,
     items::{Item, ItemKind, calendar, day_of},
 };
+use backend_engine::drives::Permissions;
 use gpui::{
-    Animation, AnimationExt, AnyElement, Context, Div, FontWeight, IntoElement, ObjectFit, ParentElement, Role,
-    SharedString, Stateful, Styled, StyledImage, Window, div, img, prelude::*, px, relative,
+    AnimationExt, AnyElement, Context, Div, FontWeight, IntoElement, ObjectFit, ParentElement, Role, SharedString,
+    Stateful, Styled, StyledImage, Window, div, img, prelude::*, px, relative,
 };
 
 use super::{
     MainWindow,
     details::{Inside, is_empty_yet},
-    words::place_name,
 };
 use crate::{
     app::Backend,
@@ -22,6 +22,7 @@ use crate::{
         kind_icon,
         words::{Kind, size_of, type_of},
     },
+    tools,
     ui::{
         controls::pressable,
         icons, motion,
@@ -35,7 +36,6 @@ const PADDING: f32 = 16.;
 /// How high a picture is, and how high a page.
 const PICTURE: f32 = 164.;
 const PAPER: f32 = 280.;
-const FADE: Duration = Duration::from_millis(160);
 
 impl MainWindow {
     pub(super) fn details_panel(&self, window: &Window, cx: &mut Context<Self>) -> Option<AnyElement> {
@@ -65,15 +65,15 @@ impl MainWindow {
         if is_empty_yet(facts) {
             return Some(panel.when(self.details.is_slow, |panel| panel.child(waiting_page(cx))).into_any_element());
         }
-        let Some((_, item)) = folder.only_selected() else {
+        let Some((path, item)) = folder.only_selected() else {
             let (name, lines) = if facts.selected > 1 {
                 let name = t_with("window.selected", number(facts.selected));
-                // Folders have no size here, so nothing is better than "0 bytes".
+                // Folders may have no size, so nothing is better than "0 bytes".
                 let bytes = if facts.selected_size > 0 { size(facts.selected_size) } else { String::new() };
                 (name, vec![("window.details.size", bytes)])
             } else {
                 let place = &self.active_panes()?.active().current().place;
-                (place_name(place, &self.sidebar.drives), vec![("window.details.items", number(facts.shown))])
+                (self.place_name(place, cx), vec![("window.details.items", number(facts.shown))])
             };
             let sign = frame(PICTURE).child(icons::folder(px(76.), cx));
             return Some(panel.child(sign).child(self.facts(name, lines, cx)).into_any_element());
@@ -81,9 +81,14 @@ impl MainWindow {
         let offset = Backend::engine(cx).files.clock_offset();
         let now = SystemTime::now();
         let picture = self.details.picture;
+        let rights = self.details.rights.as_ref();
         let lines = vec![
             ("window.details.type", type_of(&item)),
-            ("window.details.size", size_of(&item)),
+            (
+                "window.details.target",
+                self.details.target.as_ref().map(|it| it.display().to_string()).unwrap_or_default(),
+            ),
+            ("window.details.size", size_of(&item, folder.total_of_selected())),
             ("window.details.pixels", picture.map(|it| format!("{} x {}", it.width, it.height)).unwrap_or_default()),
             match picture.and_then(|picture| picture.taken) {
                 Some(taken) => ("window.details.taken", when(taken, now, offset)),
@@ -91,13 +96,21 @@ impl MainWindow {
                     ("window.details.changed", item.modified.map(|date| when(date, now, offset)).unwrap_or_default())
                 }
             },
+            ("window.details.rights", rights.map(|rights| mode_words(rights.mode)).unwrap_or_default()),
+            ("window.details.owner", rights.map(owner_words).unwrap_or_default()),
         ];
         Some(
             panel
                 .child(self.look(&item, cx))
                 .child(self.facts(item.name.clone(), lines, cx))
+                .children(tools::about(&path, self.run.clone(), cx))
                 .child(div().flex_1())
-                .when(item.kind == ItemKind::File, |panel| panel.child(preview_button(cx)))
+                .when(self.details.target.is_some(), |panel| {
+                    panel.child(wide_button("forward", t("window.link.go"), ActionId::GoToTarget, cx))
+                })
+                .when(item.kind == ItemKind::File, |panel| {
+                    panel.child(wide_button("eye", t("action.preview"), ActionId::Preview, cx))
+                })
                 .into_any_element(),
         )
     }
@@ -165,7 +178,7 @@ impl MainWindow {
             ),
         };
         let of = self.details.of.as_ref().map(|(path, _)| path.to_string_lossy().into_owned()).unwrap_or_default();
-        let fade = Animation::new(motion::time(FADE, cx)).with_easing(motion::slower_at_the_end);
+        let fade = motion::once(motion::LONGEST, cx);
         inside.with_animation(SharedString::from(of), fade, |frame, done| frame.opacity(done)).into_any_element()
     }
 
@@ -212,9 +225,14 @@ fn waiting_page(cx: &Context<MainWindow>) -> impl IntoElement + use<> {
     motion::waiting(bars, "waiting")
 }
 
-fn preview_button(cx: &Context<MainWindow>) -> impl IntoElement + use<> {
-    let (colors, label) = (colors(cx), t("action.preview"));
-    pressable("preview", label, cx)
+fn wide_button(
+    sign: &'static str,
+    label: &'static str,
+    action: ActionId,
+    cx: &Context<MainWindow>,
+) -> impl IntoElement + use<> {
+    let colors = colors(cx);
+    pressable(label, label, cx)
         .h(px(38.))
         .flex_none()
         .justify_center()
@@ -224,9 +242,20 @@ fn preview_button(cx: &Context<MainWindow>) -> impl IntoElement + use<> {
         .bg(colors.behind[1])
         .hover(|button| button.bg(colors.line))
         .font_weight(FontWeight(620.))
-        .child(icons::icon("eye", px(18.)).text_color(colors.text))
+        .child(icons::icon(sign, px(18.)).text_color(colors.text))
         .child(label)
-        .on_click(cx.listener(|this, _, window, cx| this.run_action(ActionId::Preview, window, cx)))
+        .on_click(cx.listener(move |this, _, window, cx| this.run_action(action, window, cx)))
+}
+
+/// As every tool for Linux writes it, such as "rwxr-xr--": for the owner, the group and everybody else.
+fn mode_words(mode: u32) -> String {
+    let letter = |at: u32| if mode & (1 << (8 - at)) == 0 { '-' } else { ['r', 'w', 'x'][at as usize % 3] };
+    (0..9).map(letter).collect()
+}
+
+/// Such as "anna, users". Not every server says it.
+fn owner_words(rights: &Permissions) -> String {
+    [&rights.owner, &rights.group].into_iter().flatten().map(String::as_str).collect::<Vec<_>>().join(", ")
 }
 
 const MONTHS: [&str; 12] = [
@@ -245,7 +274,7 @@ const MONTHS: [&str; 12] = [
 ];
 
 /// Such as "Today, 18:22" or "2 Dec, 09:15". `offset` is what the user's clock adds to world time, in seconds.
-fn when(date: SystemTime, now: SystemTime, offset: i64) -> String {
+pub fn when(date: SystemTime, now: SystemTime, offset: i64) -> String {
     let (day, today) = (day_of(date, offset), day_of(now, offset));
     let ((year, month, of_month), (this_year, ..)) = (calendar(day), calendar(today));
     let name = match today - day {

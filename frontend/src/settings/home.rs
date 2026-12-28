@@ -19,6 +19,11 @@ pub const PAGE: Page = Page {
                         label: "settings.start_in",
                         control: List(&[
                             Pick {
+                                label: "settings.last_tabs",
+                                is_chosen: |now| now.start_in == StartIn::LastTime,
+                                choose: |new| new.start_in = StartIn::LastTime,
+                            },
+                            Pick {
                                 label: "settings.home_place",
                                 is_chosen: |now| now.start_in == StartIn::Home,
                                 choose: |new| new.start_in = StartIn::Home,
@@ -42,8 +47,20 @@ pub const PAGE: Page = Page {
                         control: Switch(|now| now.home_continue, |new, is_on| new.home_continue = is_on),
                     },
                     Setting {
+                        label: "settings.home_together",
+                        control: Switch(|now| now.home_together, |new, is_on| new.home_together = is_on),
+                    },
+                    Setting {
+                        label: "settings.home_devices",
+                        control: Switch(|now| now.home_devices, |new, is_on| new.home_devices = is_on),
+                    },
+                    Setting {
                         label: "settings.home_apps",
                         control: Switch(|now| now.home_apps, |new, is_on| new.home_apps = is_on),
+                    },
+                    Setting {
+                        label: "settings.home_downloads",
+                        control: Switch(|now| now.home_downloads, |new, is_on| new.home_downloads = is_on),
                     },
                     Setting {
                         label: "settings.home_recent",
@@ -60,6 +77,10 @@ pub const PAGE: Page = Page {
                             write: |new, value| new.recent_files = value,
                             words: Words::Number,
                         }),
+                    },
+                    Setting {
+                        label: "settings.home_drives",
+                        control: Switch(|now| now.home_drives, |new, is_on| new.home_drives = is_on),
                     },
                 ],
             },

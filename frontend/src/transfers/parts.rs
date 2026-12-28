@@ -2,12 +2,16 @@
 
 use backend_engine::operations::Progress;
 use gpui::{
-    App, Div, ElementId, FontWeight, IntoElement, Rgba, Role, SharedString, Stateful, div, prelude::*, px, relative,
+    App, Div, ElementId, FontWeight, IntoElement, KeyDownEvent, Rgba, Role, SharedString, Stateful, Window, div,
+    prelude::*, px, relative,
 };
-use gpui_component::dialog::{Dialog, DialogEntrance};
+use gpui_component::{
+    button::Button,
+    dialog::{Dialog, DialogEntrance},
+};
 
 use crate::ui::{
-    controls::pressable,
+    controls::{icon_button, pressable},
     icons::icon,
     theme::{colors, shadow, sizes},
 };
@@ -70,7 +74,14 @@ pub fn sheet(
         .shadow(shadow(true, cx))
         .text_color(colors.text)
         .text_size(px(sizes(cx).text))
-        .child(div().id("sheet").role(Role::Group).aria_label(name).child(inside))
+        .child(div().id("sheet").role(Role::Group).aria_label(name).on_key_down(keep_enter).child(inside))
+}
+
+/// Enter presses the control with the focus. Without this it would also give the answer of the whole dialog.
+fn keep_enter(event: &KeyDownEvent, _: &mut Window, cx: &mut App) {
+    if event.keystroke.key == "enter" {
+        cx.stop_propagation();
+    }
 }
 
 /// The top of a question: its icon, the question itself and what it means.
@@ -92,4 +103,23 @@ pub fn question(name: &'static str, color: Rgba, title: String, meaning: String,
                 )
             }),
     )
+}
+
+/// One line of the panel, with its sign in front.
+pub fn row(sign: impl IntoElement, behind: Option<Rgba>) -> Div {
+    div()
+        .flex()
+        .flex_none()
+        .items_center()
+        .gap(px(13.))
+        .py(px(11.))
+        .pl(px(12.))
+        .pr(px(8.))
+        .rounded(px(12.))
+        .when_some(behind, |row, color| row.bg(color))
+        .child(sign)
+}
+
+pub fn small_button(id: impl Into<ElementId>, icon: &str, label: impl Into<SharedString>) -> Button {
+    icon_button(id, icon, label).size(px(34.)).flex_none()
 }

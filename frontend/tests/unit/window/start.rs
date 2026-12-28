@@ -24,7 +24,7 @@ use crate::{
 };
 
 fn open(folder: PathBuf, item: Option<PathBuf>, place: Option<Where>, cx: &mut gpui::App) {
-    open_from_outside(folder, item, place, Job::start(events::APP), cx);
+    open_from_outside(folder, item, place, Job::start(events::APP_WINDOW), cx);
 }
 
 fn folder_of(item: &Path) -> PathBuf {
@@ -117,7 +117,7 @@ fn folders_open_here_and_more_of_them_in_tabs(cx: &mut TestAppContext) {
 #[gpui::test]
 fn the_first_frame_ends_the_start_job(cx: &mut TestAppContext) {
     let (_folder, _view, cx) = start(cx, |_| Place::Home);
-    cx.update(|_, cx| cx.defer(|cx| super::open(Place::Home, Job::start(events::APP), cx)));
+    cx.update(|_, cx| cx.defer(|cx| super::open(Place::Home, Job::start(events::APP_WINDOW), cx).detach()));
     cx.run_until_parked();
     let all = windows(cx);
     assert_eq!(all.len(), 2);
@@ -242,4 +242,21 @@ fn the_first_window_opens_on_the_screen_in_use(cx: &mut TestAppContext) {
         Backend::engine(cx).settings.try_out(|settings| settings.window = Some(WindowPlace { left: 0, ..last }));
         assert_eq!(remember::corner_on(display.id().into(), cx), None, "it opens there anyway");
     });
+}
+
+#[gpui::test]
+fn only_a_private_window_says_that_it_is_one(cx: &mut TestAppContext) {
+    let (_folder, _view, cx) = start(cx, |_| Place::Home);
+    let is_marked = |cx: &mut gpui::VisualTestContext| {
+        cx.update(|window, _| window.refresh());
+        cx.run_until_parked();
+        cx.debug_bounds("private").is_some()
+    };
+    assert!(!is_marked(cx));
+    cx.update(|_, cx| {
+        let mut engine = Backend::engine(cx);
+        engine.is_private = true;
+        Backend::install(engine, cx);
+    });
+    assert!(is_marked(cx));
 }

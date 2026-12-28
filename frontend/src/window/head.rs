@@ -1,40 +1,43 @@
 //! The head of the open sheet: its name, what is in it, and what is done most, one click away.
 
-use backend_core::{actions::ActionId, navigation::Place};
+use backend_core::{actions::ActionId, navigation::Place, settings::ViewAs};
 use gpui::{
     AnyElement, ClickEvent, Context, InteractiveElement, IntoElement, ParentElement, Role, StatefulInteractiveElement,
     Styled, div, prelude::FluentBuilder, px,
 };
-use gpui_component::{Disableable, button::Button};
+use gpui_component::{Disableable, button::Button, tooltip::Tooltip};
 
 use super::{MainWindow, words};
 use crate::{
-    files::FolderFacts,
+    files::{Branch, FolderFacts},
     menus::{self, Menu, Row},
     ui::{
         controls::{component_icon, icon_button, pressable, text_button, with_shortcut},
+        icons::icon,
         text::{number, size, t, t_with},
-        theme::{colors, sizes},
+        theme::{Colors, colors, sizes},
+        touch,
     },
 };
 
 const HEIGHT: f32 = 68.;
 /// Below this width most tools move into the menu with the three dots.
-const ROOM: f32 = 760.;
+const ROOM: f32 = 800.;
 
-type Tool = (&'static str, &'static str, ActionId);
+pub(super) type Tool = (&'static str, &'static str, ActionId);
 
-const EDIT: [Tool; 5] = [
+pub(super) const EDIT: [Tool; 5] = [
     ("cut", "action.cut", ActionId::Cut),
     ("copy", "action.copy", ActionId::Copy),
     ("paste", "action.paste", ActionId::Paste),
     ("edit", "action.rename", ActionId::Rename),
     ("trash", "action.delete", ActionId::Delete),
 ];
-const VIEW: [Tool; 4] = [
+const VIEW: [Tool; 5] = [
     ("list", "window.view_details", ActionId::ViewDetails),
     ("grid", "window.view_icons", ActionId::ViewIcons),
     ("split", "window.split", ActionId::SplitPanes),
+    ("split-down", "window.split_down", ActionId::SplitDown),
     ("terminal", "action.open_terminal", ActionId::OpenTerminal),
 ];
 
@@ -42,8 +45,9 @@ impl MainWindow {
     /// `None` on Home and in Settings, which have heads of their own.
     pub(super) fn head(&self, width: f32, cx: &mut Context<Self>) -> Option<AnyElement> {
         let panes = self.active_panes()?;
-        let (place, is_split) = (&panes.active().current().place, panes.is_split());
-        let shown = self.active_pane()?.shown_folder().map(|folder| folder.read(cx).view());
+        let place = &panes.active().current().place;
+        let (is_split, is_split_down) = (panes.has_two_columns(), panes.is_split_down());
+        let shown = self.active_pane()?.shown_folder().map(|folder| folder.read(cx).view(cx));
         let bar = div()
             .id("head")
             .role(Role::Toolbar)
@@ -67,20 +71,23 @@ impl MainWindow {
                 .child(gap(8.))
                 .child(self.labelled("trash", "window.tool.empty", ActionId::EmptyRecycleBin, false, cx))
         } else if width < ROOM {
-            bar.child(button(EDIT[1], cx))
-                .child(button(EDIT[4], cx))
+            // For fingers these are in the bar at the bottom.
+            let edit = if touch::is_on() { &[][..] } else { &[EDIT[1], EDIT[4]][..] };
+            bar.children(edit.iter().map(|tool| button(*tool, cx)))
                 .child(self.more_button(cx))
                 .child(gap(4.))
                 .child(self.new_button(cx))
         } else {
             let selected = colors(cx).selected;
             let is_on = |action| match action {
-                ActionId::ViewDetails => !shown.icons,
-                ActionId::ViewIcons => shown.icons,
+                ActionId::ViewDetails => shown.view_as == ViewAs::Rows,
+                ActionId::ViewIcons => shown.view_as == ViewAs::Icons,
                 ActionId::SplitPanes => is_split,
+                ActionId::SplitDown => is_split_down,
                 _ => false,
             };
-            bar.children(EDIT.map(|tool| button(tool, cx)))
+            let edit = if touch::is_on() { &[][..] } else { &EDIT[..] };
+            bar.children(edit.iter().map(|tool| button(*tool, cx)))
                 .child(gap(10.))
                 .child(self.arrange_button(cx))
                 .children(VIEW.map(|tool| {
@@ -98,18 +105,21 @@ impl MainWindow {
     /// The name, which turns into the path when it is clicked, and the counts.
     fn title(&self, place: &Place, cx: &mut Context<Self>) -> impl IntoElement + use<> {
         let colors = colors(cx);
-        let name = words::place_name(place, &self.sidebar.drives);
+        let name = self.place_name(place, cx);
+        let folder = if let Place::Folder(folder) = place { Some(folder) } else { None };
         let texts = folder_texts(self.active_pane().map(|pane| pane.facts(cx)).unwrap_or_default()).join(", ");
+        let branch = self.active_pane().and_then(|pane| pane.shown_folder()?.read(cx).branch());
         div()
             .flex_1()
             .min_w_0()
             .flex()
             .items_center()
             .gap(px(8.))
+            .children(folder.map(|folder| self.folder_sign(folder, cx)))
             .child(
                 pressable("name", with_shortcut(t("window.address.type"), ActionId::EditAddress), cx)
                     .debug_selector(|| "name".into())
-                    .min_w_0()
+                    .min_w(px(touch::target(0.)))
                     .px(px(4.))
                     .rounded(px(8.))
                     .cursor_text()
@@ -131,6 +141,7 @@ impl MainWindow {
                     .text_color(colors.muted)
                     .child(texts),
             )
+            .children(branch.map(|branch| branch_sign(branch, &colors)))
     }
 
     /// A button for one action. When it cannot run now, it is grey and says why.
@@ -175,7 +186,7 @@ impl MainWindow {
     /// How the folder is sorted and divided.
     fn arrange_button(&self, cx: &mut Context<Self>) -> Button {
         let button = icon_button("arrange", "sort", t("window.tool.arrange"));
-        opens(button, cx, |this, cx| menus::arrange_menu(this.shown(cx)))
+        opens(button, cx, |this, cx| menus::arrange_menu(&this.shown(cx)))
     }
 
     /// Every tool that a narrow window has no room for.
@@ -184,11 +195,34 @@ impl MainWindow {
             let now = this.situation(true, cx);
             let row = |(icon, label, action): Tool| Row::action(action, icon, label, &now);
             let edit = [EDIT[0], EDIT[2], EDIT[3]].map(row).into();
-            let view = [VIEW[2], VIEW[3]].map(row).into();
-            let sort = Row::sub("sort", "window.tool.arrange", menus::arrange_menu(this.shown(cx)));
+            let view = [VIEW[2], VIEW[3], VIEW[4]].map(row).into();
+            let sort = Row::sub("sort", "window.tool.arrange", menus::arrange_menu(&this.shown(cx)));
             Menu::new(vec![edit, view, vec![sort]])
         })
     }
+}
+
+/// The branch of the repository around the folder, and how many files it lacks.
+fn branch_sign(branch: Branch, colors: &Colors) -> impl IntoElement + use<> {
+    let Branch { name, words, gone } = branch;
+    let label = [Some(words.clone()), gone.clone()].into_iter().flatten().collect::<Vec<_>>().join(", ");
+    div()
+        .id("branch")
+        .debug_selector(|| "branch".into())
+        .role(Role::Status)
+        .aria_label(label)
+        .min_w_0()
+        .max_w(px(260.))
+        .pt(px(5.))
+        .pl(px(6.))
+        .flex()
+        .items_center()
+        .gap(px(5.))
+        .text_color(colors.muted)
+        .child(icon("git", px(14.)).text_color(colors.muted))
+        .child(div().min_w_0().truncate().child(name))
+        .children(gone.map(|gone| div().flex_none().whitespace_nowrap().child(format!("({gone})"))))
+        .tooltip(move |window, cx| Tooltip::new(words.clone()).build(window, cx))
 }
 
 /// Makes this a button that opens a menu.
@@ -214,7 +248,7 @@ fn folder_texts(facts: FolderFacts) -> Vec<String> {
     let shown = if facts.selected > 0 {
         let selected = t_with("window.selected_of", number(facts.selected));
         let selected = selected.replacen("{all}", &number(facts.shown), 1);
-        // Folders have no size here, so nothing is better than "0 bytes".
+        // Folders may have no size, so nothing is better than "0 bytes".
         if facts.selected_size > 0 { format!("{selected}, {}", size(facts.selected_size)) } else { selected }
     } else if facts.bin_size > 0 {
         format!("{}, {}", count(facts.shown), size(facts.bin_size))

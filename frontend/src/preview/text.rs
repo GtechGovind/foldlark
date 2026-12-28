@@ -3,8 +3,8 @@
 use backend_core::preview::Encoding;
 use backend_engine::media::{OpenText, Row, Rows, RowsWanted};
 use gpui::{
-    App, Context, IntoElement, Pixels, Render, Role, ScrollEvent, SharedString, Task, Window, div, font, prelude::*,
-    px, text,
+    App, Axis, Context, IntoElement, Pixels, Render, Role, ScrollEvent, SharedString, Task, Window, div, font,
+    prelude::*, px, text,
 };
 use gpui_component::scroll::Scrollbar;
 
@@ -84,7 +84,7 @@ impl TextView {
             letter,
             row,
             known: (0, 1),
-            bar: Bar::default(),
+            bar: Bar::new(Axis::Vertical),
             reading: None,
             next: None,
             problem: None,

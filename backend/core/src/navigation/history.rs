@@ -1,22 +1,80 @@
 //! Back, Forward and Up for one pane.
 
-use crate::items::{ItemPath, SavedSelection};
+use serde::{Deserialize, Serialize};
+use std::path::{Component, Path, Prefix};
+
+use super::{SavedPane, saved, server_name};
+use crate::{
+    items::{ItemPath, SavedSelection},
+    organise::Listed,
+};
 
 /// Something a pane can show.
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
 pub enum Place {
     Home,
     Settings,
     RecycleBin,
+    #[serde(with = "saved::path")]
     Folder(ItemPath),
+    /// Files and folders from many places.
+    List(Listed),
+    /// A page of its own.
+    Tool(Tool),
+}
+
+/// Such a page, and what it is about.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum Tool {
+    /// All drives with their space.
+    ThisPc,
+    Network,
+    Libraries,
+    ControlPanel,
+    /// Files and folders that came, went or got a new name.
+    Changes,
+    /// What fills a drive, by its letter. Without one, the drive Windows runs from.
+    Space(Option<char>),
+    /// Files with the same content, in this folder and everything below it.
+    Duplicates(#[serde(with = "saved::path")] ItemPath),
+    /// Two folders beside each other.
+    Compare(#[serde(with = "saved::path")] ItemPath, #[serde(with = "saved::path")] ItemPath),
+    /// Two folders that should hold the same.
+    Sync(#[serde(with = "saved::path")] ItemPath, #[serde(with = "saved::path")] ItemPath),
+    /// Two files side by side.
+    Files(#[serde(with = "saved::path")] ItemPath, #[serde(with = "saved::path")] ItemPath),
+}
+
+impl Tool {
+    /// The folder it was opened from, if it is about files.
+    pub fn folder(&self) -> Option<&Path> {
+        match self {
+            Self::Duplicates(folder) | Self::Compare(folder, _) | Self::Sync(folder, _) => Some(folder),
+            Self::Files(file, _) => Some(file.parent().unwrap_or(file)),
+            Self::ThisPc | Self::Network | Self::Libraries | Self::ControlPanel | Self::Changes | Self::Space(_) => {
+                None
+            }
+        }
+    }
+}
+
+impl Place {
+    /// Whether each row has a path of its own, because its items come from many folders.
+    pub fn is_gathered(&self) -> bool {
+        matches!(self, Self::RecycleBin | Self::List(_))
+    }
 }
 
 /// A visited place and how the user left it.
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct Visit {
     pub place: Place,
     /// How far down the list was, in pixels that do not depend on the screen.
+    #[serde(default)]
     pub scroll: f32,
+    #[serde(default)]
     pub selection: SavedSelection,
 }
 
@@ -40,6 +98,17 @@ impl History {
     /// A history that starts at `place`.
     pub fn new(place: Place) -> Self {
         Self { visits: vec![Visit::new(place)], current: 0 }
+    }
+
+    /// The history of a pane that was saved. `None` when nothing in it can be shown.
+    pub fn restore(saved: SavedPane) -> Option<Self> {
+        let last = saved.visits.len().checked_sub(1)?;
+        Some(Self { current: saved.current.min(last), visits: saved.visits })
+    }
+
+    /// The nearest places, to save them.
+    pub fn save(&self) -> SavedPane {
+        SavedPane::around(&self.visits, self.current)
     }
 
     /// The visit on screen, with the scroll and selection to restore.
@@ -102,13 +171,31 @@ impl History {
         }
     }
 
-    /// Whether Back does something.
     /// Where Back or Forward would lead.
     pub fn beside(&self, forward: bool) -> Option<&Place> {
         let at = if forward { self.current + 1 } else { self.current.checked_sub(1)? };
         self.visits.get(at).map(|visit| &visit.place)
     }
 
+    /// Up to `most` places before the current one, or after it, the nearest first.
+    pub fn places(&self, forward: bool, most: usize) -> Vec<&Place> {
+        let (before, rest) = self.visits.split_at(self.current);
+        if forward {
+            rest.iter().skip(1).take(most).map(|visit| &visit.place).collect()
+        } else {
+            before.iter().rev().take(most).map(|visit| &visit.place).collect()
+        }
+    }
+
+    /// Goes several steps back or forward at once. False when there are not that many.
+    pub fn jump(&mut self, forward: bool, steps: usize) -> bool {
+        let to = if forward { self.current.checked_add(steps) } else { self.current.checked_sub(steps) };
+        let to = to.filter(|to| steps > 0 && *to < self.visits.len());
+        self.current = to.unwrap_or(self.current);
+        to.is_some()
+    }
+
+    /// Whether Back does something.
     pub fn can_go_back(&self) -> bool {
         self.current > 0
     }
@@ -124,11 +211,25 @@ impl History {
     }
 }
 
+fn above_root(root: Prefix) -> Place {
+    match root {
+        Prefix::UNC(server, _) => Place::Folder(format!(r"\\{}", server.to_string_lossy()).into()),
+        _ => Place::Home,
+    }
+}
+
 fn above(place: &Place) -> Option<Place> {
     match place {
         Place::Home => None,
-        Place::RecycleBin | Place::Settings => Some(Place::Home),
-        Place::Folder(folder) => Some(folder.parent().map_or(Place::Home, |parent| Place::Folder(parent.to_owned()))),
+        Place::RecycleBin | Place::Settings | Place::List(_) => Some(Place::Home),
+        Place::Tool(tool) => Some(tool.folder().map_or(Place::Home, |folder| Place::Folder(folder.to_owned()))),
+        // A share is on a PC, and that is in the network. Above a drive there is Home.
+        Place::Folder(folder) if server_name(folder).is_some() => Some(Place::Tool(Tool::Network)),
+        Place::Folder(folder) => Some(match (folder.parent(), folder.components().next()) {
+            (Some(parent), _) => Place::Folder(parent.to_owned()),
+            (None, Some(Component::Prefix(prefix))) => above_root(prefix.kind()),
+            (None, _) => Place::Home,
+        }),
     }
 }
 

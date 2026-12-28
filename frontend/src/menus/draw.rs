@@ -8,7 +8,8 @@ use gpui::{
 
 use super::{
     layer::MenuLayer,
-    place::{LINE, PADDING, ROW, TILE, TILE_GAP},
+    open::USUAL,
+    place::{LINE, PADDING, TILE, TILE_GAP, row as row_height},
     rows::{Choice, Menu, Row},
 };
 use crate::ui::{
@@ -30,8 +31,9 @@ struct Part<'a> {
 
 impl Render for MenuLayer {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
-        let Some(open) = &self.open else { return div().children(self.naming_box(cx)) };
-        let (area, area_beside) = open.areas(window);
+        let usual = self.usual_others.unwrap_or(USUAL);
+        let Some(open) = &mut self.open else { return div().children(self.naming_box(cx)) };
+        let (area, area_beside) = open.areas(usual, window);
         let in_first = open.beside.as_ref().is_none_or(|beside| !beside.has_keyboard);
         let first = Part {
             menu: &open.menu,
@@ -168,7 +170,7 @@ fn line_of(row: &Row, at: usize, part: Part, cx: &mut Context<MenuLayer>) -> imp
     let has_icons = part.menu.all().any(|row| row.icon.is_some() || row.picture.is_some());
     let hint = hint(row);
     part_of(row, at, part, cx)
-        .h(ROW)
+        .h(row_height())
         .gap(px(13.))
         .px(px(12.))
         .rounded(px(10.))
@@ -202,7 +204,7 @@ fn mark(row: &Row, has_icons: bool, colors: &Colors) -> AnyElement {
         return img(picture.clone()).size(px(19.)).flex_none().object_fit(ObjectFit::ScaleDown).into_any_element();
     }
     match row.icon {
-        Some(name) => icon(name, px(19.)).text_color(text_color(row, colors)).into_any_element(),
+        Some(name) => icon(name, px(19.)).text_color(row.color.unwrap_or(text_color(row, colors))).into_any_element(),
         // Lines up with the texts below and above.
         None if has_icons => div().w(px(19.)).flex_none().into_any_element(),
         None => div().into_any_element(),
@@ -217,7 +219,7 @@ fn text_color(row: &Row, colors: &Colors) -> Rgba {
     }
 }
 
-fn name(row: &Row) -> SharedString {
+pub fn name(row: &Row) -> SharedString {
     row.name.clone().unwrap_or_else(|| t(row.label).into())
 }
 

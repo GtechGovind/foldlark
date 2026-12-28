@@ -2,6 +2,7 @@
 
 mod changes;
 pub(crate) mod follow;
+pub(crate) mod journal;
 pub(crate) mod list;
 pub(crate) mod refresh;
 pub(crate) mod watch;
@@ -9,7 +10,7 @@ pub(crate) mod watch;
 use std::{
     path::PathBuf,
     sync::{
-        Mutex, PoisonError, RwLock,
+        Arc, Mutex, PoisonError, RwLock,
         atomic::{AtomicBool, AtomicU32, AtomicU64, AtomicUsize, Ordering},
         mpsc::Sender,
     },
@@ -17,10 +18,10 @@ use std::{
 
 use backend_system::signal::Signal;
 
-use crate::{drive::watch::Heard, names::Names, names::search::now};
+use crate::{drive::watch::Heard, names::Names, names::search::now, news::News};
 
 /// Changes that may wait while the drive is read. With more, reading it once again is less work.
-const MOST_WAITING: usize = 100_000;
+pub const MOST_WAITING: usize = 100_000;
 
 /// Seconds after a search in which changes are followed at once.
 const WANTED: u32 = 60;
@@ -48,7 +49,9 @@ pub struct Drive {
     /// When the names were last known to be right, in seconds since 1970. Zero for never.
     pub updated: AtomicU32,
     /// Changes that were heard and are not in `names` yet.
-    waiting: AtomicUsize,
+    pub waiting: AtomicUsize,
+    /// Some changes were lost, and the look at everything that finds them is still to come.
+    lost: AtomicBool,
     /// When someone searched last, in seconds since 1970.
     wanted: AtomicU32,
     /// Ends the watcher.
@@ -57,6 +60,8 @@ pub struct Drive {
     pub messages: Mutex<Sender<Message>>,
     /// The last [`Self::size`], for when the names are being changed.
     size: Mutex<(usize, usize)>,
+    /// Told whenever the names are others.
+    pub news: Arc<News>,
 }
 
 impl Drive {
@@ -70,11 +75,13 @@ impl Drive {
             saved: AtomicU64::new(0),
             updated: AtomicU32::new(0),
             waiting: AtomicUsize::new(0),
+            lost: AtomicBool::new(false),
             wanted: AtomicU32::new(0),
             stop,
             stopping: AtomicBool::new(false),
             messages: Mutex::new(messages),
             size: Mutex::default(),
+            news: Arc::default(),
         }
     }
 
@@ -86,7 +93,9 @@ impl Drive {
     /// Passes on what the watcher heard, but never more than fits in a sensible amount of memory.
     pub fn hear(&self, heard: Heard) -> bool {
         let count = if let Heard::Changes(changes) = &heard { changes.len() } else { 0 };
-        if count > 0 && self.waiting.load(Ordering::Relaxed) > MOST_WAITING {
+        let is_too_much = count > 0 && self.waiting.load(Ordering::Relaxed) > MOST_WAITING;
+        if is_too_much || matches!(heard, Heard::Overflow) {
+            self.lost.store(true, Ordering::Release);
             return self.send(Message::Heard(Heard::Overflow));
         }
         self.waiting.fetch_add(count, Ordering::Relaxed);
@@ -108,7 +117,13 @@ impl Drive {
 
     /// Something changed that a search does not see yet.
     pub fn is_behind(&self) -> bool {
-        self.waiting.load(Ordering::Relaxed) > 0
+        self.waiting.load(Ordering::Relaxed) > 0 || self.lost.load(Ordering::Acquire)
+    }
+
+    /// Everything is looked at from now on. What gets lost during that needs another look.
+    pub fn look_begins(&self) {
+        self.scanning.store(true, Ordering::Release);
+        self.lost.store(false, Ordering::Release);
     }
 
     /// `count` changes are in the names now.
@@ -131,6 +146,11 @@ impl Drive {
 
     pub fn is_online(&self) -> bool {
         self.online.load(Ordering::Acquire)
+    }
+
+    /// Whether every name was known at some time. Before that, sums would be far too small.
+    pub fn is_known(&self) -> bool {
+        self.is_online() && self.updated.load(Ordering::Relaxed) != 0
     }
 
     pub fn is_right_now(&self) {

@@ -4,24 +4,35 @@
 //! Anything that does not fit is refused, and the caller scans again.
 
 use std::{
-    ffi::OsString,
     fs::{self, File},
     io::{self, Write},
-    os::windows::{
-        ffi::{OsStrExt, OsStringExt},
-        fs::FileExt,
-    },
+    os::windows::{ffi::OsStrExt, fs::FileExt},
     path::Path,
 };
 
-use crate::names::Names;
+use crate::{
+    drive::journal::Position,
+    names::{
+        Names,
+        journal::{Journal, number, text},
+    },
+};
 
 const MAGIC: u64 = u64::from_le_bytes(*b"NAMEIDX\0");
 /// Change this number whenever the lists or the way names are written change.
-const VERSION: u64 = 1;
-const HEAD: usize = 7;
+const VERSION: u64 = 3;
+const HEAD: usize = 10;
 /// Read and checked in pieces of this size, so that each is still in the processor's cache.
 const PIECE: usize = 4 << 20;
+
+/// Up to where the names are known to be right.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Known {
+    /// Every change before this place in Windows' list is in the names.
+    pub until: Position,
+    /// When the whole drive was read last, in seconds since 1970.
+    pub scanned: u32,
+}
 
 /// Why a saved copy could not be used.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -53,12 +64,14 @@ pub fn file_name(root: &Path) -> String {
 }
 
 /// Writes next to the old copy and then swaps, so a crash leaves one good copy. Returns its size.
-pub fn save(names: &Names, path: &Path) -> io::Result<u64> {
+pub fn save(names: &Names, known: Option<Known>, path: &Path) -> io::Result<u64> {
     if let Some(folder) = path.parent() {
         fs::create_dir_all(folder)?;
     }
     let extra = extra(names);
     let lists = lists(names);
+    let (list, next, scanned) =
+        known.map_or((0, 0, 0), |known| (known.until.list, known.until.next.cast_unsigned(), known.scanned.into()));
     let mut head = [
         MAGIC,
         VERSION,
@@ -66,6 +79,9 @@ pub fn save(names: &Names, path: &Path) -> io::Result<u64> {
         names.block.text.len() as u64,
         extra.len() as u64,
         names.removed as u64,
+        list,
+        next,
+        scanned,
         0,
     ];
     let all = || lists.iter().copied().chain([extra.as_slice()]);
@@ -87,7 +103,7 @@ pub fn save(names: &Names, path: &Path) -> io::Result<u64> {
 }
 
 /// Loads a saved copy, or says why it must be thrown away.
-pub fn load(path: &Path) -> Result<Names, SnapshotError> {
+pub fn load(path: &Path) -> Result<(Names, Option<Known>), SnapshotError> {
     let file = File::open(path)?;
     let length = file.metadata()?.len();
     let mut head = [0_u64; HEAD];
@@ -95,7 +111,7 @@ pub fn load(path: &Path) -> Result<Names, SnapshotError> {
         return Err(SnapshotError::Damaged);
     }
     read_exact(&file, bytes_mut(&mut head), 0)?;
-    let [magic, version, count, text, extra_length, removed, wanted] = head;
+    let [magic, version, count, text, extra_length, removed, list, next, scanned, wanted] = head;
     if magic != MAGIC {
         return Err(SnapshotError::Damaged);
     }
@@ -138,7 +154,9 @@ pub fn load(path: &Path) -> Result<Names, SnapshotError> {
     if total(&head, sums) != wanted || add_extra(&mut names, &extra).is_none() {
         return Err(SnapshotError::Damaged);
     }
-    Ok(names)
+    let scanned = u32::try_from(scanned).unwrap_or(0);
+    let until = Position { list, next: next.cast_signed() };
+    Ok((names, (scanned != 0).then_some(Known { until, scanned })))
 }
 
 fn lists(names: &Names) -> [&[u8]; 9] {
@@ -172,41 +190,39 @@ fn lists_mut(names: &mut Names) -> [&mut [u8]; 9] {
     ]
 }
 
-/// The few large sizes and odd names: how many, then each one with its number.
+/// The few large sizes, links and odd names: how many, then each one with its number. Then the journal.
 fn extra(names: &Names) -> Vec<u8> {
-    let mut out = (names.large_sizes.len() as u32).to_le_bytes().to_vec();
-    for (id, size) in &names.large_sizes {
-        out.extend(id.to_le_bytes());
-        out.extend(size.to_le_bytes());
+    let mut out = Vec::new();
+    for numbers in [&names.large_sizes, &names.links] {
+        out.extend((numbers.len() as u32).to_le_bytes());
+        for (id, number) in numbers {
+            out.extend(id.to_le_bytes());
+            out.extend(number.to_le_bytes());
+        }
     }
+    out.extend((names.block.odd.len() as u32).to_le_bytes());
     for (id, name) in &names.block.odd {
         let units: Vec<u16> = name.encode_wide().collect();
         out.extend(id.to_le_bytes());
         out.extend((units.len() as u32).to_le_bytes());
         out.extend(units.iter().flat_map(|unit| unit.to_le_bytes()));
     }
+    names.journal.write(&mut out);
     out
 }
 
 fn add_extra(names: &mut Names, mut rest: &[u8]) -> Option<()> {
+    for numbers in [&mut names.large_sizes, &mut names.links] {
+        for _ in 0..number(&mut rest)? {
+            let (id, low, high) = (number(&mut rest)?, number(&mut rest)?, number(&mut rest)?);
+            numbers.insert(id, u64::from(high) << 32 | u64::from(low));
+        }
+    }
     for _ in 0..number(&mut rest)? {
-        let (id, low, high) = (number(&mut rest)?, number(&mut rest)?, number(&mut rest)?);
-        names.large_sizes.insert(id, u64::from(high) << 32 | u64::from(low));
+        names.block.odd.insert(number(&mut rest)?, text(&mut rest)?);
     }
-    while !rest.is_empty() {
-        let (id, length) = (number(&mut rest)?, number(&mut rest)?);
-        let (name, after) = rest.split_at_checked(length as usize * 2)?;
-        let units: Vec<u16> = name.as_chunks().0.iter().map(|two| u16::from_le_bytes(*two)).collect();
-        names.block.odd.insert(id, OsString::from_wide(&units));
-        rest = after;
-    }
-    Some(())
-}
-
-fn number(rest: &mut &[u8]) -> Option<u32> {
-    let (first, after) = rest.split_first_chunk()?;
-    *rest = after;
-    Some(u32::from_le_bytes(*first))
+    names.journal = Journal::read(&mut rest)?;
+    rest.is_empty().then_some(())
 }
 
 fn total(head: &[u64; HEAD], mut sums: Vec<u64>) -> u64 {

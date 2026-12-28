@@ -58,3 +58,9 @@ fn a_name_that_is_not_valid_text_still_opens() {
     let path = OsString::from_wide(&[0x43, 0x3A, 0x5C, 0xD800]);
     assert_eq!(read([path.clone()].into_iter()), Wish::App(Ask::Folder(path.into())));
 }
+
+#[test]
+fn a_private_window_is_asked_for_by_one_word() {
+    assert_eq!(wish(&["--private"]), Wish::Private);
+    assert_eq!(wish(&[r"C:\--private"]), folder(r"C:\--private"));
+}

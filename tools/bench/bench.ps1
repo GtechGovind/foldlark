@@ -6,6 +6,8 @@ Compares Foldlark with File Explorer and other file managers on this PC.
 How it measures, and what it cannot compare fairly, is in README.md beside this file. Read it before you share a
 number. Close other programs, leave mouse and keyboard alone, and keep the screen on.
 
+It ends with 1 when our app breaks one of its limits, which are in limits.ps1.
+
 It writes only below its own temporary folder, closes only windows it opened, and stops only programs it started.
 
 .EXAMPLE
@@ -23,8 +25,9 @@ param(
     [int[]] $Folders = (10000, 100000),
     [int] $CopyFiles = 5000,
     [int] $IdleSeconds = 60,
+    [int] $Pictures = 10000,
     # Which parts to run. Copy and Find also need -Keyboard.
-    [ValidateSet('Open', 'Idle', 'Copy', 'Find')] [string[]] $Parts = ('Open', 'Idle', 'Copy', 'Find'),
+    [ValidateSet('Open', 'Idle', 'Scroll', 'Copy', 'Find')] [string[]] $Parts = ('Open', 'Idle', 'Scroll', 'Copy', 'Find'),
     # Lets the script press keys in its own windows and use the clipboard. What is in the clipboard is lost.
     [switch] $Keyboard,
     # Other file managers that open the folder named as their only argument.
@@ -35,6 +38,7 @@ Add-Type -Path "$PSScriptRoot\watch.cs" -ReferencedAssemblies System.Drawing
 Add-Type -AssemblyName System.Windows.Forms
 . "$PSScriptRoot\programs.ps1"
 . "$PSScriptRoot\report.ps1"
+. "$PSScriptRoot\limits.ps1"
 
 $quiet = 1000
 $limit = 120000
@@ -110,6 +114,14 @@ function Test-Open([string] $name, [string] $folder) {
     }
 }
 
+# Processor and memory of a program that nobody touches. State is where its window is.
+function Add-Idle($program, [int] $process, [string] $state, [string] $note = '') {
+    $idle = Measure-Idle $process $IdleSeconds
+    Add-Number "Idle $state, processor" $program '% of one core' $idle.Processor $note
+    Add-Number "Idle $state, memory" $program 'MB' $idle.Memory $note
+    Add-Number "Idle $state, memory with what Windows moved out" $program 'MB' $idle.Reserved $note
+}
+
 function Test-Idle([string] $folder) {
     foreach ($program in $programs | Where-Object { -not $_.Failed }) {
         $shell = Get-ShellProcess
@@ -117,25 +129,61 @@ function Test-Idle([string] $folder) {
         $seen = Open-Folder $program $folder
         if (-not $seen.Problem) {
             Wait-Rest $seen.Process
-            $idle = Measure-Idle $seen.Process $IdleSeconds
             # File Explorer may show its windows in the process that also has the desktop and the taskbar.
             $note = if ($seen.Process -eq $shell) { 'with desktop and taskbar, not comparable' }
-            Add-Number 'Idle with a window, processor' $program '% of one core' $idle.Processor $note
-            Add-Number 'Idle with a window, memory' $program 'MB' $idle.Memory $note
-            Add-Number 'Idle with a window, memory with what Windows moved out' $program 'MB' $idle.Reserved $note
+            $null = [Watch]::BringToFront($seen.Window)
+            Add-Idle $program $seen.Process 'in front' $note
             if ($program.Class) {
                 Add-Number 'Idle, memory the window added to the shell' $program 'MB' ((Get-Memory $shell) - $before)
             }
+            $cover = Show-Cover
+            [Watch]::SendToBack($seen.Window)
+            Wait-Rest $seen.Process
+            Add-Idle $program $seen.Process 'behind another window' $note
+            $cover.Dispose()
+            [Watch]::Minimise($seen.Window)
+            Wait-Rest $seen.Process
+            Add-Idle $program $seen.Process 'minimised' $note
         }
         Close-Window $program $seen
         if ($program.Data -and $program.Stays -and -not $seen.Problem) {
             # The app gives memory back a minute after its last window.
             Start-Sleep 70
-            $idle = Measure-Idle $seen.Process $IdleSeconds
-            Add-Number 'Idle without a window, processor' $program '% of one core' $idle.Processor
-            Add-Number 'Idle without a window, memory' $program 'MB' $idle.Memory
-            Add-Number 'Idle without a window, memory with what Windows moved out' $program 'MB' $idle.Reserved
+            Add-Idle $program $seen.Process 'without a window'
         }
+    }
+    $program = New-Own 'FoldlarkNoIndex' 'Foldlark, without its index' '{"welcomed": true, "index": false}'
+    $seen = Open-Folder $program $folder
+    if ($seen.Problem) { Add-Number 'Idle without a window and without the index, memory' $program 'MB' $null $seen.Problem }
+    Close-Window $program $seen
+    if (-not $seen.Problem) {
+        Start-Sleep 70
+        Add-Idle $program $seen.Process 'without a window and without the index'
+    }
+}
+
+# A window over the whole screen, so that nothing behind it is seen.
+function Show-Cover {
+    $cover = [Windows.Forms.Form]@{ FormBorderStyle = 'None'; WindowState = 'Maximized'; TopMost = $true; ShowInTaskbar = $false }
+    $cover.Show()
+    $cover.Refresh()
+    $cover
+}
+
+# Only for our app: the wheel of others may belong to a part of their window that the script does not know.
+function Test-Scroll {
+    $folder = "$temp\pictures $id"
+    $null = New-Item -ItemType Directory $folder
+    [Watch]::MakePictures($folder, $Pictures)
+    $program = New-Own 'FoldlarkPictures' 'Foldlark, with pictures' '{"welcomed": true, "open_as": "icons", "keep_running": false}'
+    $name = 'Scroll through pictures, longest frame'
+    # The first time the small pictures are made, and later they are read again.
+    foreach ($round in 1..[Math]::Min(3, $Runs)) {
+        $seen = Open-Folder $program $folder $(if ($round -eq 1) { "Scroll - $($program.Name)" })
+        $frame = if (-not $seen.Problem) { [Watch]::Scroll($seen.Window, 10000) }
+        $problem = if ($seen.Problem) { $seen.Problem } elseif ($frame -lt 0) { 'did not scroll, or was covered' }
+        Add-Number $name $program 'ms' $(if (-not $problem) { $frame }) $problem
+        Close-Window $program $seen
     }
 }
 
@@ -213,6 +261,8 @@ function Test-Find {
     }
 }
 
+# Copies of our app with other settings. They are not compared with other programs.
+$own = [Collections.Generic.List[object]]::new()
 $programs = [Collections.Generic.List[object]]::new()
 Get-Programs | ForEach-Object { $programs.Add($_) }
 try {
@@ -237,12 +287,20 @@ try {
         foreach ($count in $Folders) { Test-Open "Start with $count files" "$temp\many $count $id" }
     }
     if ($Parts -contains 'Idle') { Test-Idle "$temp\few $id" }
+    if ($Parts -contains 'Scroll') { Test-Scroll }
     if ($Keyboard -and $Parts -contains 'Copy') { Test-Copy }
     if ($Keyboard -and $Parts -contains 'Find') { Test-Find }
-    Write-Report $pc
+    foreach ($program in @($programs) + $own | Where-Object Data) { Add-OwnTimes $program }
+    $verdicts = @(Get-Verdicts)
+    Write-Report $pc $verdicts
 }
 finally {
-    foreach ($program in $programs) { Stop-Started $program }
+    foreach ($program in @($programs) + $own) { Stop-Started $program }
     # Only our own folder, and in it everything but the results.
     Get-ChildItem $temp | Where-Object Name -ne 'results' | Remove-Item -Recurse -Force
+}
+$broken = @($verdicts | Where-Object Broken)
+if ($broken) {
+    Write-Warning "$($broken.Count) of our limits are broken: $(($broken | ForEach-Object Name) -join '; ')"
+    exit 1
 }

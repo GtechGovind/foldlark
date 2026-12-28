@@ -7,12 +7,16 @@ use std::{
 
 use backend_core::{
     items::{Item, ItemPath},
-    navigation::Place,
+    navigation::{Place, is_remote},
+    settings::ViewAs,
 };
-use backend_engine::media::{Media, Picture, PictureFacts, Preview, Row, Wanted};
+use backend_engine::{
+    drives::{Permissions, linux_path},
+    media::{Media, Picture, PictureFacts, Preview, Row, Wanted},
+};
 use gpui::{Context, RenderImage, SharedString, Task, Window};
 
-use super::MainWindow;
+use super::{MainWindow, links::target_of};
 use crate::{
     app::Backend,
     files::{FolderFacts, words::Kind},
@@ -28,6 +32,9 @@ const ROWS: usize = 14;
 const EDGE: u32 = 512;
 /// What takes longer gets a placeholder.
 const SLOW: Duration = Duration::from_millis(100);
+
+/// A larger file on a server is not loaded only because it was selected.
+const FROM_SERVER: u64 = 2 << 20;
 
 /// What to show of a file.
 #[derive(Default)]
@@ -47,6 +54,11 @@ pub struct Details {
     pub(super) of: Option<(ItemPath, Option<SystemTime>)>,
     pub(super) inside: Inside,
     pub(super) picture: Option<PictureFacts>,
+    /// Who may do what, for what is on a server or in a Linux system.
+    pub(super) rights: Option<Permissions>,
+    /// Where a link leads.
+    pub(super) target: Option<ItemPath>,
+    following: Option<Task<()>>,
     pub(super) is_slow: bool,
     /// Dropping them stops the loading.
     jobs: Vec<Task<()>>,
@@ -56,10 +68,16 @@ impl MainWindow {
     /// Two folders side by side and the Recycle Bin need all the room.
     pub(super) fn details_fit(&self, window: &Window, cx: &Context<Self>) -> bool {
         f32::from(window.viewport_size().width) >= WINDOW
-            && self
-                .active_panes()
-                .is_some_and(|panes| !panes.is_split() && matches!(panes.active().current().place, Place::Folder(_)))
-            && Backend::engine(cx).settings.read(|settings| settings.show_details)
+            && self.active_panes().is_some_and(|panes| {
+                !panes.is_split() && matches!(panes.active().current().place, Place::Folder(_) | Place::List(_))
+            })
+            && (self.is_in_columns(cx) || Backend::engine(cx).settings.read(|settings| settings.show_details))
+    }
+
+    /// Columns always end with a preview.
+    fn is_in_columns(&self, cx: &Context<Self>) -> bool {
+        let folder = self.active_pane().and_then(|pane| pane.shown_folder());
+        folder.is_some_and(|folder| folder.read(cx).view(cx).view_as == ViewAs::Columns)
     }
 
     /// Looks into the file when another one is selected.
@@ -82,6 +100,15 @@ impl MainWindow {
         }
         let has_job = of.is_some();
         self.details.of = of;
+        if let Some((path, _)) = &selected {
+            self.read_rights(path, cx);
+        }
+        // Looking into a shortcut that is only in the cloud would download it, and others are not on the disk.
+        if let Some((path, _)) =
+            selected.as_ref().filter(|(path, item)| !item.cloud_only && !is_packed && !is_remote(path))
+        {
+            self.read_target(path.clone(), cx);
+        }
         match selected {
             // Reading a file that is only in the cloud would download it.
             // One in an archive would have to be unpacked for it, and an archive only has a list.
@@ -90,6 +117,8 @@ impl MainWindow {
             {
                 self.details.inside = Inside::Closed;
             }
+            // All of it would have to come from the server, only for a first look.
+            Some((path, item)) if is_remote(&path) && item.size > FROM_SERVER => self.details.inside = Inside::Closed,
             Some((path, item)) => self.read_details(path, &item, cx),
             None => {}
         }
@@ -103,6 +132,34 @@ impl MainWindow {
                 });
             }));
         }
+    }
+
+    /// Files of Windows have none of these.
+    fn read_rights(&mut self, path: &ItemPath, cx: &mut Context<Self>) {
+        if !is_remote(path) && linux_path(path).is_none() {
+            return;
+        }
+        // Without a thread the panel leaves them out.
+        let Ok(rights) = Backend::engine(cx).drives.permissions(path.clone()) else { return };
+        self.details.jobs.push(cx.spawn(async move |this, cx| {
+            let rights = rights.next().await;
+            let _ = this.update(cx, |this, cx| {
+                this.details.rights = rights;
+                cx.notify();
+            });
+        }));
+    }
+
+    fn read_target(&mut self, path: ItemPath, cx: &mut Context<Self>) {
+        let engine = Backend::engine(cx).clone();
+        self.details.following = Some(cx.spawn(async move |this, cx| {
+            let Some(target) = target_of(&engine, path).await else { return };
+            // The window may be closed by now.
+            let _ = this.update(cx, |this, cx| {
+                this.details.target = Some(target);
+                cx.notify();
+            });
+        }));
     }
 
     fn read_details(&mut self, path: ItemPath, item: &Item, cx: &mut Context<Self>) {
@@ -158,7 +215,7 @@ async fn look_inside(media: &Media, file: Wanted, kind: Kind) -> Option<Found> {
     {
         return Some(Found::Picture(picture));
     }
-    match media.preview(path, EDGE, COLUMNS).ok()?.next().await? {
+    match media.first_look(path, EDGE, COLUMNS).ok()?.next().await? {
         Preview::Small(picture) | Preview::Sharp(picture) => Some(Found::Picture(picture)),
         Preview::Drawing(svg) => Some(Found::Drawing(svg)),
         Preview::Text(_, rows) if !rows.rows.is_empty() => Some(Found::Text(rows.rows)),

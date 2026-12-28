@@ -13,9 +13,11 @@ use backend_system::signal::Signal;
 
 use crate::{
     drive::Drive,
-    drive::list::{Entry, FOLDER},
+    drive::journal::{Position, changed_since, position},
+    drive::list::{Entry, FOLDER, list_folder},
     names::search::{Previous, Results, Scope, now, search},
     names::snapshot,
+    names::totals::total,
     names::{Names, ROOT},
 };
 
@@ -80,7 +82,7 @@ fn made_up_names() -> Names {
         }
         let flags = if folder { FOLDER } else { 0 };
         let modified = now - numbers.below(100_000_000) as u32;
-        let entry = Entry { name: name.into(), size: numbers.below(1 << 30) as u64, modified, flags };
+        let entry = Entry { name: name.into(), size: numbers.below(1 << 30) as u64, modified, flags, file: 0 };
         let id = names.add(parent, &entry).unwrap();
         if folder {
             folders.push(id);
@@ -104,7 +106,7 @@ fn speed_of_search_and_snapshot() {
 
     let file = std::env::temp_dir().join(format!("index-speed-{}.names", std::process::id()));
     let started = Instant::now();
-    snapshot::save(&names, &file).unwrap();
+    snapshot::save(&names, None, &file).unwrap();
     println!("save {:?}, {} MB", started.elapsed(), fs::metadata(&file).unwrap().len() >> 20);
     let mut loads: Vec<Duration> = (0..5)
         .map(|_| {
@@ -136,6 +138,9 @@ fn speed_of_search_and_snapshot() {
         ("report final 77", Scope::Everywhere),
         ("e t 1", Scope::Everywhere),
         ("nothing like this", Scope::Everywhere),
+        ("e type:photo", Scope::Everywhere),
+        ("type:photo", Scope::Everywhere),
+        ("changed:week", Scope::Everywhere),
         ("e", Scope::Below("R:\\".into())),
         ("e", Scope::Below(folder)),
     ] {
@@ -146,6 +151,24 @@ fn speed_of_search_and_snapshot() {
         }
         println!("{typed:20} middle {:?}, slowest {:?}", times[7], times[14]);
     }
+    let mut slowest_look = Duration::ZERO;
+    // These look at every name, so they may take a little longer.
+    for typed in ["*.docx", r"regex:_\w+ \d{4}\.", "path:report invoice", "path:report", "reprot", "presentatoin fnial"]
+    {
+        let words = Words::parse(typed).unwrap();
+        let words = words.nearly().unwrap_or(words);
+        let mut times: Vec<_> = (0..15)
+            .map(|_| {
+                let started = Instant::now();
+                let found =
+                    eight.install(|| search(&drives, &Previous::default(), &words, &Scope::Everywhere, 200, &|| false));
+                (started.elapsed(), found.unwrap().total)
+            })
+            .collect();
+        times.sort();
+        println!("{typed:20} middle {:?}, slowest {:?}, {} matches", times[7].0, times[14].0, times[7].1);
+        slowest_look = slowest_look.max(times[7].0);
+    }
     let previous = Previous::default();
     for typed in ["r", "re", "rep", "repo", "report 1", "report 12", "report 123", "report 1234"] {
         let (time, narrowed) = run(&previous, typed, &Scope::Everywhere);
@@ -154,7 +177,31 @@ fn speed_of_search_and_snapshot() {
         println!("typing {typed:12} {time:?}, {} matches", full.total);
     }
     assert!(slowest <= Duration::from_millis(30), "{slowest:?}");
+    assert!(slowest_look <= Duration::from_millis(200), "{slowest_look:?}");
     assert!(loads[2] <= Duration::from_millis(500), "{loads:?}");
+}
+
+/// Adding up a whole drive, and one file in a hundred with two names.
+#[test]
+#[ignore = "needs a release build and a few hundred MB of memory"]
+fn speed_of_folder_sizes() {
+    let mut names = made_up_names();
+    let ids: Vec<u32> = (1..NAMES as u32).filter(|id| !names.is_folder(*id)).step_by(100).collect();
+    names.set_links(ids.iter().enumerate().map(|(at, id)| (at as u64 / 2, *id)).collect());
+    // A table keeps an eighth free, and one more byte for each place.
+    let places = (names.links.capacity() * 8 / 7).next_power_of_two();
+    let more = places * (size_of::<(u32, u64)>() + 1);
+    println!("{} names of shared files take {} KB, or {} bytes each", ids.len(), more >> 10, more / ids.len());
+    let mut times: Vec<Duration> = (0..9)
+        .map(|_| {
+            let started = Instant::now();
+            assert!(total(&names, ROOT, false, &|| false).unwrap().bytes > 0);
+            started.elapsed()
+        })
+        .collect();
+    times.sort();
+    println!("whole drive, middle {:?}, slowest {:?}", times[4], times[8]);
+    assert!(times[4] <= Duration::from_secs(1), "{times:?}");
 }
 
 /// Set INDEX_SCAN_ROOTS to drives with `;` between them. Only totals are printed.
@@ -184,4 +231,28 @@ fn scan_of_real_drives() {
     }
     drop(index);
     fs::remove_dir_all(&folder).unwrap();
+}
+
+/// How long the next start takes after the app was closed for a while. Set INDEX_SCAN_ROOTS as above.
+#[test]
+#[ignore = "reads what changed on whole drives"]
+fn speed_of_catching_up_on_real_drives() {
+    let Ok(roots) = std::env::var("INDEX_SCAN_ROOTS") else { return };
+    for root in roots.split(';').map(Path::new) {
+        let now = position(root).unwrap();
+        for megabytes in [1, 4, 16, 28] {
+            let since = Position { next: (now.next - (megabytes << 20)) & !4095, ..now };
+            let started = Instant::now();
+            let folders = changed_since(root, since, &|| false).map(|(folders, _)| folders);
+            let found = started.elapsed();
+            for folder in folders.iter().flat_map(|folders| folders.keys()) {
+                let _ = list_folder(&root.join(folder));
+            }
+            let count = folders.map(|folders| folders.len());
+            println!(
+                "{megabytes} MB of the list: {count:?} folders, found {found:?}, all read {:?}",
+                started.elapsed()
+            );
+        }
+    }
 }

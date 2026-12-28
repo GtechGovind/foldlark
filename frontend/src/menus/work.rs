@@ -33,8 +33,8 @@ pub fn copy_paths(items: &[ItemPath], cx: &mut App) {
     cx.write_to_clipboard(ClipboardItem::new_string(lines.join("\r\n")));
 }
 
-/// Shows Windows' own page about one item.
-pub fn show_properties(item: ItemPath, run: Run, window: &mut Window, cx: &mut App) {
+/// Shows Windows' own pages about one item, with those of other programs.
+pub fn show_windows_properties(item: ItemPath, run: Run, window: &mut Window, cx: &mut App) {
     follow(Backend::engine(cx).menus.run_verb(item, Verb::Properties), run, window, cx);
 }
 
@@ -55,17 +55,27 @@ pub fn problem(code: &str) -> &'static str {
         "access_denied" => "menus.problem.access_denied",
         "no_app" => "menus.problem.no_app",
         "clipboard_busy" => "menus.problem.clipboard_busy",
+        "no_network_path" => "menus.problem.no_network_path",
+        "no_linux_path" => "menus.problem.no_linux_path",
+        "no_web_path" => "menus.problem.no_web_path",
+        "no_relative_path" => "menus.problem.no_relative_path",
         "changed" | "no_add_on" => "menus.problem.changed",
         "not_taken" => "menus.problem.not_taken",
         "plugin_missing" | "plugin_other_version" => "menus.problem.no_plugin",
         "plugin_broken" | "plugin_gave_up" | "plugin_too_slow" => "menus.problem.other_program",
         "nothing_selected" => "menus.problem.nothing_selected",
+        "script_failed" => "menus.problem.script",
+        "script_too_long" => "menus.problem.script_too_long",
+        "script_too_many" => "menus.problem.script_too_many",
+        "script_not_started" => "menus.problem.script_not_started",
+        "in_archive" => "transfers.error.in_archive",
+        "not_local" => "transfers.error.not_local",
         _ => "menus.problem.failed",
     }
 }
 
 /// Tells the user what went wrong. The work goes on when the menu is gone.
-fn follow(job: io::Result<Running<&'static str>>, run: Run, window: &mut Window, cx: &mut App) {
+pub(super) fn follow(job: io::Result<Running<&'static str>>, run: Run, window: &mut Window, cx: &mut App) {
     window
         .spawn(cx, async move |cx| {
             let mut tell = |code: &str| {

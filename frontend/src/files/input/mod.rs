@@ -4,5 +4,6 @@ pub(in crate::files) mod drag;
 pub(in crate::files) mod inner_drag;
 pub(in crate::files) mod keys;
 pub(in crate::files) mod mouse;
+pub(in crate::files) mod pen;
 pub(in crate::files) mod rename;
 pub(in crate::files) mod select_box;

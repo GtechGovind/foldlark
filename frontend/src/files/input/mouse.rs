@@ -1,15 +1,18 @@
 //! The mouse in the list: clicks, the selection box, and when a drag starts.
 
 use gpui::{
-    Bounds, Context, Entity, Modifiers, MouseButton, MouseDownEvent, MouseMoveEvent, MouseUpEvent, Pixels, Point,
-    ScrollEvent, Window, point, px,
+    Bounds, Context, Entity, Modifiers, MouseButton, MouseDownEvent, MouseMoveEvent, MouseUpEvent, PinchEvent, Pixels,
+    Point, ScrollEvent, Window, point, px,
 };
 
 use crate::app::Command;
 use crate::files::{
-    FolderView, draw::header::Resize, input::drag::Over, input::select_box::SelectionBox, lines::Line, sizes::SIDE,
+    FolderView, draw::header::Resize, input::drag::Over, input::pen::Pen, input::select_box::SelectionBox, lines::Line,
+    sizes::SIDE,
 };
+use crate::ui::touch;
 use backend_core::{actions::ActionId, navigation::Place};
+use backend_engine::shell::is_pen;
 
 /// A press that moves less than this is still a click.
 const DRAG_FROM: f32 = 5.;
@@ -24,6 +27,7 @@ pub struct Pointer {
     pub resize: Option<Resize>,
     /// Files held over this pane.
     pub over: Option<Over>,
+    pub pen: Pen,
 }
 
 pub struct Press {
@@ -43,9 +47,15 @@ impl FolderView {
         self.scroll.0.borrow().base_handle.bounds()
     }
 
+    /// How far the content has gone to the left and up.
+    pub(in crate::files) fn offset(&self) -> Point<Pixels> {
+        let scrolled = px(self.scrolled());
+        if self.is_sideways() { point(scrolled, px(0.)) } else { point(px(0.), scrolled) }
+    }
+
     /// From a point in the window to a point in the whole content.
     pub(in crate::files) fn in_content(&self, at: Point<Pixels>) -> Point<Pixels> {
-        at - self.list_bounds().origin - point(px(self.left()), px(self.top())) + point(px(0.), px(self.scrolled()))
+        at - self.list_bounds().origin - point(px(self.left()), px(self.top())) + self.offset()
     }
 
     /// The row at a point in the window, and whether it is on its name or icon.
@@ -54,28 +64,28 @@ impl FolderView {
         if !bounds.contains(&at) || self.rows.visible.is_empty() {
             return None;
         }
-        let at = self.in_content(at);
-        let (x, y) = (f32::from(at.x), f32::from(at.y));
+        let place = self.in_content(at);
+        let (x, y) = (f32::from(place.x), f32::from(place.y));
         if x < 0. || y < 0. {
             return None;
         }
         let height = self.line_height();
-        let Some(Line::Items { rows, above }) = self.line((y / height) as usize) else { return None };
-        let column = if self.icons.is_some() { (x / self.tile_step()) as usize } else { 0 };
+        let Some(Line::Items { rows, above }) = self.line(self.line_at(place)?) else { return None };
+        let column = if self.is_grid() { (x / self.tile_step()) as usize } else { 0 };
         let row = rows.start + column;
         if row >= rows.end {
             return None;
         }
-        if let Some(icons) = self.icons {
+        if let Some(tile) = self.grid() {
             // Between the tiles is empty space.
-            let tile = self.tile(icons);
             let is_on_it = x % self.tile_step() < tile.width && y % height + above as f32 * height < tile.height;
             return is_on_it.then_some((row, true));
         }
-        Some((row, x < SIDE + self.name_width()))
+        Some((row, self.is_sideways() || x < SIDE + self.name_width()))
     }
 
     pub(in crate::files) fn mouse_down(&mut self, event: &MouseDownEvent, window: &mut Window, cx: &mut Context<Self>) {
+        self.pen_left(cx);
         match event.button {
             MouseButton::Left | MouseButton::Right => {}
             MouseButton::Middle => return self.open_aside(event.position, window, cx),
@@ -85,8 +95,10 @@ impl FolderView {
         self.focus(window, cx);
         self.restore = None;
         self.awaited = None;
-        let keys = event.modifiers;
         let is_left = event.button == MouseButton::Left;
+        let mut keys = event.modifiers;
+        // A finger has no Ctrl key.
+        keys.control |= is_left && touch::selects_several();
         let mut press = Press {
             at: event.position,
             button: event.button,
@@ -99,6 +111,9 @@ impl FolderView {
             if !keys.control && !keys.shift {
                 self.selection.clear();
                 self.selection_changed(cx);
+            }
+            if self.chosen.empty_goes_up && is_left && event.click_count == 2 && !keys.modified() {
+                return self.ask(Command::Action(ActionId::GoUp), window, cx);
             }
             self.pointer.press = Some(press);
             return;
@@ -133,7 +148,7 @@ impl FolderView {
     fn open_aside(&self, at: Point<Pixels>, window: &Window, cx: &mut Context<Self>) {
         let item = self.row_at(at).map(|(row, _)| self.rows.visible[row]);
         if let Some(item) = item.filter(|&item| self.is_folder(item) || self.is_archive(item))
-            && matches!(self.place, Place::Folder(_))
+            && matches!(self.place, Place::Folder(_) | Place::List(_))
             && let Some(folder) = self.path(item)
         {
             self.ask(Command::GoAside(Place::Folder(folder)), window, cx);
@@ -151,7 +166,7 @@ impl FolderView {
 
     /// Hears the mouse in the whole window, but only does something for this pane.
     pub(in crate::files) fn follow_mouse(view: &Entity<Self>, window: &mut Window) {
-        let (moved, let_go, zoomed) = (view.clone(), view.clone(), view.clone());
+        let (moved, let_go, zoomed, pinched) = (view.clone(), view.clone(), view.clone(), view.clone());
         window.on_mouse_event(move |event: &MouseMoveEvent, phase, window, cx| {
             if phase.bubble() {
                 moved.update(cx, |this, cx| this.mouse_moved(event, window, cx));
@@ -162,26 +177,34 @@ impl FolderView {
                 let_go.update(cx, |this, cx| this.mouse_up(event, window, cx));
             }
         });
+        window.on_mouse_event(move |event: &PinchEvent, phase, _, cx| {
+            let this = pinched.read(cx);
+            if phase.capture() && this.icons().is_some() && this.is_over_list(event.position) && event.delta != 0. {
+                // The icons grow as much as the fingers move apart.
+                pinched.update(cx, |this, cx| this.zoom((1. + event.delta).max(0.1), cx));
+                cx.stop_propagation();
+            }
+        });
         // Before the rows see it, or they would scroll as well.
         window.on_mouse_event(move |event: &ScrollEvent, phase, _, cx| {
             let this = zoomed.read(cx);
             if !phase.capture() || !this.is_over_list(event.position) {
                 return;
             }
-            let is_zoom = event.modifiers.control && this.icons.is_some();
+            let is_zoom = event.modifiers.control && this.icons().is_some();
             if this.restore.is_some() {
                 // The user has moved on from the old place.
                 zoomed.update(cx, |this, _| this.restore = None);
             }
             if is_zoom {
-                let notches = f32::from(event.delta.pixel_delta(px(20.)).y) / 60.;
-                zoomed.update(cx, |this, cx| this.zoom(NOTCH.powf(notches), cx));
+                zoomed.update(cx, |this, cx| this.zoom(touch::zoom_of(event, NOTCH), cx));
                 cx.stop_propagation();
             }
         });
     }
 
     fn mouse_moved(&mut self, event: &MouseMoveEvent, window: &mut Window, cx: &mut Context<Self>) {
+        self.pen_moved(event.position, event.pressed_button.is_none() && is_pen(), cx);
         if self.pointer.resize.is_some() {
             return match event.pressed_button {
                 Some(_) => self.resize_column(event.position.x, cx),
