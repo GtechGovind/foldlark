@@ -109,9 +109,15 @@ impl FolderView {
         let is_ruled_anew =
             (settings.remember_views, &settings.view_rules) != (self.seen.remember_views, &self.seen.view_rules);
         self.seen = settings;
+        let is_other_look = (look.order, look.show) != (self.look.order, self.look.show);
         if look != self.look {
             self.look = look;
             self.look_again(cx);
+        }
+        if is_other_look {
+            self.parents_again(cx)
+        } else {
+            self.parents_follow(cx)
         }
         if is_ruled_anew {
             self.find_view_again();
@@ -207,6 +213,7 @@ impl FolderView {
         // With the endings only the drawn names change, not the rows.
         if action != ActionId::ShowEndings {
             self.look_again(cx);
+            self.parents_again(cx);
         }
     }
 
@@ -217,6 +224,7 @@ impl FolderView {
         });
         self.pictures.rows_changed();
         self.close_in_place(cx);
+        self.parents_follow(cx);
         self.view_changed(move |settings| settings.open_as = view_as, cx);
         cx.notify();
     }

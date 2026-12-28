@@ -10,6 +10,7 @@ mod filter;
 mod input;
 mod lines;
 mod nested;
+mod parents;
 mod rows;
 mod scroll;
 mod settings;
@@ -32,6 +33,9 @@ mod tests_names;
 #[cfg(test)]
 #[path = "../../tests/unit/files/nested.rs"]
 mod tests_nested;
+#[cfg(test)]
+#[path = "../../tests/unit/files/parents.rs"]
+mod tests_parents;
 #[cfg(test)]
 #[path = "../../tests/unit/files/select.rs"]
 mod tests_select;
@@ -69,7 +73,7 @@ use crate::{
     app::{Backend, Command, Run},
     files::{
         draw::header::Columns, draw::pictures::Pictures, draw::states::State, filter::FilterBar, input::mouse::Pointer,
-        input::rename::Renaming, settings::Chosen, sizes::TEXT_LINE, views::Origin,
+        input::rename::Renaming, parents::Parents, settings::Chosen, sizes::TEXT_LINE, views::Origin,
     },
     ui::theme::sizes,
 };
@@ -142,6 +146,7 @@ pub struct FolderView {
     pointer: Pointer,
     /// Where the view of the open folder comes from.
     origin: Origin,
+    parents: Parents,
     _release: Subscription,
 }
 
@@ -194,6 +199,7 @@ impl FolderView {
             renaming: None,
             pointer: Pointer::default(),
             origin: Origin::default(),
+            parents: Parents::default(),
             _release: cx.on_release(|this, cx| {
                 this.save_now(cx);
                 this.pictures.clear(None, cx);
@@ -212,6 +218,7 @@ impl FolderView {
         self.look.filter.clear();
         self.look.open.clear();
         self.look.is_flat = false;
+        self.parents.stays = self.view_as == ViewAs::Columns;
         self.filter = None;
         self.renaming = None;
         self.pointer = Pointer::default();
@@ -245,6 +252,7 @@ impl FolderView {
     pub fn set_split(&mut self, is_split: bool, cx: &mut Context<Self>) {
         if self.is_split != is_split {
             self.keep_first_row(|this| this.is_split = is_split);
+            self.parents_follow(cx);
             cx.notify();
         }
     }
@@ -315,6 +323,8 @@ impl Focusable for FolderView {
 
 impl Render for FolderView {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        let list = self.list(window, cx).into_any_element();
+        let list = self.with_parents(list, cx);
         div()
             .size_full()
             .relative()
@@ -324,7 +334,7 @@ impl Render for FolderView {
             .line_height(relative(TEXT_LINE))
             .children(self.filter.as_ref().map(|bar| self.filter_bar(bar, cx)))
             .children(self.has_header().then(|| self.header(cx)))
-            .child(self.list(window, cx))
+            .child(list)
             .children(self.slow_note(cx))
             .children(self.below_note(cx))
             .children(self.not_watched.then(|| self.note("files.not_watched", cx)))

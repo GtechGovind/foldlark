@@ -8,11 +8,12 @@ use std::{
 use backend_core::{
     items::{Item, ItemKind, ItemPath},
     navigation::Place,
+    settings::ViewAs,
 };
 use backend_engine::media::{Media, Picture, PictureFacts, Preview, Row, Wanted};
 use gpui::{Context, RenderImage, SharedString, Task, Window};
 
-use super::MainWindow;
+use super::{MainWindow, links::target_of};
 use crate::{
     app::Backend,
     files::{FolderFacts, words::Kind},
@@ -47,6 +48,9 @@ pub struct Details {
     pub(super) of: Option<(ItemPath, Option<SystemTime>)>,
     pub(super) inside: Inside,
     pub(super) picture: Option<PictureFacts>,
+    /// Where a link leads.
+    pub(super) target: Option<ItemPath>,
+    following: Option<Task<()>>,
     pub(super) is_slow: bool,
     /// Dropping them stops the loading.
     jobs: Vec<Task<()>>,
@@ -59,7 +63,13 @@ impl MainWindow {
             && self
                 .active_panes()
                 .is_some_and(|panes| !panes.is_split() && matches!(panes.active().current().place, Place::Folder(_)))
-            && Backend::engine(cx).settings.read(|settings| settings.show_details)
+            && (self.is_in_columns(cx) || Backend::engine(cx).settings.read(|settings| settings.show_details))
+    }
+
+    /// Columns always end with a preview.
+    fn is_in_columns(&self, cx: &Context<Self>) -> bool {
+        let folder = self.active_pane().and_then(|pane| pane.shown_folder());
+        folder.is_some_and(|folder| folder.read(cx).view().view_as == ViewAs::Columns)
     }
 
     /// Looks into the file when another one is selected.
@@ -81,6 +91,10 @@ impl MainWindow {
         }
         let has_job = of.is_some();
         self.details.of = of;
+        // Looking into a shortcut that is only in the cloud would download it.
+        if let Some((path, _)) = selected.as_ref().filter(|(_, item)| !item.cloud_only) {
+            self.read_target(path.clone(), cx);
+        }
         match selected {
             // Reading a file that is only in the cloud would download it.
             Some((_, item)) if item.cloud_only || item.kind == ItemKind::Folder => self.details.inside = Inside::Closed,
@@ -97,6 +111,18 @@ impl MainWindow {
                 });
             }));
         }
+    }
+
+    fn read_target(&mut self, path: ItemPath, cx: &mut Context<Self>) {
+        let engine = Backend::engine(cx).clone();
+        self.details.following = Some(cx.spawn(async move |this, cx| {
+            let Some(target) = target_of(&engine, path).await else { return };
+            // The window may be closed by now.
+            let _ = this.update(cx, |this, cx| {
+                this.details.target = Some(target);
+                cx.notify();
+            });
+        }));
     }
 
     fn read_details(&mut self, path: ItemPath, item: &Item, cx: &mut Context<Self>) {

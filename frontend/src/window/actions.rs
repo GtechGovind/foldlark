@@ -154,6 +154,7 @@ impl MainWindow {
                 }
             }
             (Cut | Copy, _) => self.put_on_clipboard(id == Cut, window, cx),
+            (GoToTarget, _) => self.go_to_target(window, cx),
             (CopyPath, _) => menus::copy_paths(&items(self, cx), cx),
             (ShowProperties, Some(folder)) => {
                 let item = items(self, cx).into_iter().next().unwrap_or(folder);

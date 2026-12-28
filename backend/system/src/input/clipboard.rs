@@ -82,8 +82,12 @@ fn read(_: &Open) -> Option<(Vec<PathBuf>, bool)> {
 
 /// Whether there is something to paste. This is quick and never waits.
 pub fn has_files_on_clipboard() -> bool {
+    has_format(FILES)
+}
+
+pub(super) fn has_format(format: u32) -> bool {
     // SAFETY: takes a plain number.
-    unsafe { IsClipboardFormatAvailable(FILES) }.is_ok()
+    unsafe { IsClipboardFormatAvailable(format) }.is_ok()
 }
 
 /// Takes cut files off the clipboard after they were moved, so that they cannot be pasted twice.
@@ -112,16 +116,16 @@ fn give(format: u32, memory: Owned<HGLOBAL>) -> Result<(), ClipboardError> {
 }
 
 /// What the clipboard holds in one format. It stays with the clipboard, so use it only while it is open.
-fn data(format: u32) -> Option<HGLOBAL> {
+pub(super) fn data(format: u32) -> Option<HGLOBAL> {
     // SAFETY: the callers have the clipboard open.
     unsafe { GetClipboardData(format) }.ok().map(|handle| HGLOBAL(handle.0))
 }
 
 /// The clipboard, open for this thread. Closed again when dropped.
-struct Open;
+pub(super) struct Open;
 
 impl Open {
-    fn new() -> Option<Self> {
+    pub fn new() -> Option<Self> {
         for number in 0..TRIES {
             if number > 0 {
                 thread::sleep(BETWEEN_TRIES);

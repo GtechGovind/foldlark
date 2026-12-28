@@ -83,6 +83,7 @@ pub fn view_menu(shown: &Shown) -> Menu {
             act(ActionId::ViewNames, "columns", "menus.view.names").checked(shown.view_as == ViewAs::Names),
             act(ActionId::ViewIcons, "grid", "menus.view.icons").checked(shown.view_as == ViewAs::Icons),
             act(ActionId::ViewTiles, "storage", "menus.view.tiles").checked(shown.view_as == ViewAs::Tiles),
+            act(ActionId::ViewColumns, "panel", "menus.view.columns").checked(shown.view_as == ViewAs::Columns),
         ],
         vec![act(ActionId::ViewFlat, "folder-open", "menus.view.flat").checked(shown.is_flat)],
         vec![

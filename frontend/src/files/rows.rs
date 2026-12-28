@@ -33,6 +33,7 @@ impl FolderView {
         (self.bin_size, self.has_focused_row) = (0, false);
         self.loads += 1;
         self.origin = Origin::default();
+        self.parents_follow(cx);
         cx.notify();
         if matches!(self.place, Place::Home | Place::Settings) {
             self.reader = Task::ready(());

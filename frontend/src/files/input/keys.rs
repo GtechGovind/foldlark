@@ -22,6 +22,7 @@ impl FolderView {
             ActionId::ViewDetails => self.show_as(ViewAs::Rows, cx),
             ActionId::ViewIcons => self.show_as(ViewAs::Icons, cx),
             ActionId::ViewTiles => self.show_as(ViewAs::Tiles, cx),
+            ActionId::ViewColumns => self.show_as(ViewAs::Columns, cx),
             ActionId::ViewFlat => self.toggle_flat(cx),
             ActionId::ViewNames => self.show_as(ViewAs::Names, cx),
             ActionId::LargerIcons => self.zoom(ZOOM, cx),
@@ -80,8 +81,8 @@ impl FolderView {
             if let Some(row) = self.selection.focused_row(&self.rows.visible) {
                 self.selection.toggle(&self.rows.visible, row);
             }
-        } else if !keys.modified() && self.key_in_place(key, cx) {
-            // A folder opened or closed in the list.
+        } else if !keys.modified() && (self.key_in_place(key, cx) || self.key_in_columns(key, window, cx)) {
+            // A folder opened or closed, in the list or in the next column.
         } else if let Some(row) = self.row_for(key) {
             self.go_to(row, keys);
         } else {

@@ -54,7 +54,7 @@ impl FolderView {
     /// The tile of the views that have several items beside each other.
     pub(super) fn grid(&self) -> Option<Tile> {
         match self.view_as {
-            ViewAs::Rows | ViewAs::Names => None,
+            ViewAs::Rows | ViewAs::Names | ViewAs::Columns => None,
             ViewAs::Icons => Some(self.tile(self.icon_size)),
             ViewAs::Tiles => Some(self.fact_tile()),
         }
@@ -103,7 +103,7 @@ impl FolderView {
     /// How large the names are in the view of now.
     pub(super) fn name_text(&self) -> f32 {
         match self.view_as {
-            ViewAs::Rows => self.text + 0.5,
+            ViewAs::Rows | ViewAs::Columns => self.text + 0.5,
             ViewAs::Names => self.text,
             ViewAs::Icons | ViewAs::Tiles => self.tile_text(),
         }
@@ -147,7 +147,7 @@ impl FolderView {
     /// From one row to the next, or from one row of icons to the next.
     pub(super) fn row_step(&self) -> f32 {
         match self.view_as {
-            ViewAs::Rows => self.row,
+            ViewAs::Rows | ViewAs::Columns => self.row,
             ViewAs::Names => (self.row * NAMES_LINE).round(),
             ViewAs::Icons => self.tile(self.icon_size).height + BETWEEN,
             ViewAs::Tiles => self.fact_tile().height + BETWEEN,

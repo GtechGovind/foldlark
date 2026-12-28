@@ -77,6 +77,7 @@
   "settings.as_list": "List",
   "settings.as_names": "Only names",
   "settings.as_tiles": "Tiles",
+  "settings.as_columns": "Columns",
   "settings.as_icons": "Icons",
   "settings.icon_size": "Icon size",
   "settings.details": "Details panel",

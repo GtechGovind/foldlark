@@ -112,6 +112,7 @@ impl FolderView {
                     cx.defer(move |cx| {
                         measured.update(cx, |this, cx| {
                             this.set_size(size);
+                            this.room_changed(size.0, cx);
                             cx.notify();
                         });
                     });

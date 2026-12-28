@@ -83,6 +83,10 @@ impl MainWindow {
         let picture = self.details.picture;
         let lines = vec![
             ("window.details.type", type_of(&item)),
+            (
+                "window.details.target",
+                self.details.target.as_ref().map(|it| it.display().to_string()).unwrap_or_default(),
+            ),
             ("window.details.size", size_of(&item)),
             ("window.details.pixels", picture.map(|it| format!("{} x {}", it.width, it.height)).unwrap_or_default()),
             match picture.and_then(|picture| picture.taken) {
@@ -97,7 +101,12 @@ impl MainWindow {
                 .child(self.look(&item, cx))
                 .child(self.facts(item.name.clone(), lines, cx))
                 .child(div().flex_1())
-                .when(item.kind == ItemKind::File, |panel| panel.child(preview_button(cx)))
+                .when(self.details.target.is_some(), |panel| {
+                    panel.child(wide_button("forward", t("window.link.go"), ActionId::GoToTarget, cx))
+                })
+                .when(item.kind == ItemKind::File, |panel| {
+                    panel.child(wide_button("eye", t("action.preview"), ActionId::Preview, cx))
+                })
                 .into_any_element(),
         )
     }
@@ -212,9 +221,14 @@ fn waiting_page(cx: &Context<MainWindow>) -> impl IntoElement + use<> {
     motion::waiting(bars, "waiting")
 }
 
-fn preview_button(cx: &Context<MainWindow>) -> impl IntoElement + use<> {
-    let (colors, label) = (colors(cx), t("action.preview"));
-    pressable("preview", label, cx)
+fn wide_button(
+    sign: &'static str,
+    label: &'static str,
+    action: ActionId,
+    cx: &Context<MainWindow>,
+) -> impl IntoElement + use<> {
+    let colors = colors(cx);
+    pressable(label, label, cx)
         .h(px(38.))
         .flex_none()
         .justify_center()
@@ -224,9 +238,9 @@ fn preview_button(cx: &Context<MainWindow>) -> impl IntoElement + use<> {
         .bg(colors.behind[1])
         .hover(|button| button.bg(colors.line))
         .font_weight(FontWeight(620.))
-        .child(icons::icon("eye", px(18.)).text_color(colors.text))
+        .child(icons::icon(sign, px(18.)).text_color(colors.text))
         .child(label)
-        .on_click(cx.listener(|this, _, window, cx| this.run_action(ActionId::Preview, window, cx)))
+        .on_click(cx.listener(move |this, _, window, cx| this.run_action(action, window, cx)))
 }
 
 const MONTHS: [&str; 12] = [

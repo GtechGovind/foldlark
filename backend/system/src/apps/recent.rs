@@ -5,7 +5,7 @@
 use super::AppsError;
 use crate::{
     drives::{has_letter, hide_no_disk_window},
-    folders::long_path,
+    folders::{long_path, shortcut_target},
     media::use_com,
 };
 use backend_core::items::{ItemKind, ItemPath};
@@ -21,19 +21,15 @@ use std::{
 };
 use windows::{
     Win32::{
-        Foundation::{ERROR_MORE_DATA, ERROR_SUCCESS, FILETIME, MAX_PATH},
-        Storage::FileSystem::{
-            FILE_ATTRIBUTE_DIRECTORY, FileTimeToLocalFileTime, GetDriveTypeW, LocalFileTimeToFileTime, WIN32_FIND_DATAW,
-        },
+        Foundation::{ERROR_MORE_DATA, ERROR_SUCCESS, FILETIME},
+        Storage::FileSystem::{FileTimeToLocalFileTime, GetDriveTypeW, LocalFileTimeToFileTime},
         System::{
-            Com::{CLSCTX_INPROC_SERVER, CoCreateInstance, CoTaskMemFree, IPersistFile, STGM_READ},
+            Com::CoTaskMemFree,
             Registry::{HKEY, HKEY_CURRENT_USER, KEY_READ, RegCloseKey, RegEnumValueW, RegOpenKeyExW},
         },
-        UI::Shell::{
-            FOLDERID_Downloads, FOLDERID_Recent, IShellLinkW, KF_FLAG_DEFAULT, SHGetKnownFolderPath, ShellLink,
-        },
+        UI::Shell::{FOLDERID_Downloads, FOLDERID_Recent, KF_FLAG_DEFAULT, SHGetKnownFolderPath},
     },
-    core::{HSTRING, Interface, PWSTR},
+    core::{HSTRING, PWSTR},
 };
 
 /// Windows keeps about 150. The newest are enough.
@@ -93,27 +89,11 @@ fn read_shortcuts(folder: &Path, stopped: &dyn Fn() -> bool) -> Result<Vec<Recen
             break;
         }
         // A shortcut without a file behind it, such as a Settings page, is left out.
-        if let Ok(Some((path, kind))) = target(&link) {
+        if let Ok(Some((path, kind))) = shortcut_target(&link) {
             items.push(RecentItem { path, kind, opened });
         }
     }
     Ok(items)
-}
-
-/// Where a shortcut leads, as it says itself. Nothing is searched or repaired.
-fn target(link: &Path) -> Result<Option<(ItemPath, ItemKind)>, windows::core::Error> {
-    let mut path = [0; MAX_PATH as usize];
-    let mut about = WIN32_FIND_DATAW::default();
-    // SAFETY: the texts and buffers outlive the calls, and `path` is passed with its length.
-    unsafe {
-        let shortcut: IShellLinkW = CoCreateInstance(&ShellLink, None, CLSCTX_INPROC_SERVER)?;
-        shortcut.cast::<IPersistFile>()?.Load(&HSTRING::from(link), STGM_READ)?;
-        shortcut.GetPath(&mut path, &mut about, 0)?;
-    }
-    let length = path.iter().position(|unit| *unit == 0).unwrap_or(path.len());
-    let is_folder = about.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY.0 != 0;
-    let kind = if is_folder { ItemKind::Folder } else { ItemKind::File };
-    Ok((length > 0).then(|| (OsString::from_wide(&path[..length]).into(), kind)))
 }
 
 /// When apps were last started, by launch id or by the file name of their shortcut, in small letters.

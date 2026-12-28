@@ -79,6 +79,8 @@ from memory, and **Delete** on the same page removes the saved files.
   the log.
 - The clipboard holds what you copy: files, or a path as text. Other programs can read the clipboard, as always in
   Windows.
+- When you open the box for typing a path, the app looks once whether the text on the clipboard is a path on this PC,
+  to offer it. Any other text is not looked at further. Nothing of it is kept, logged or sent.
 
 ## Logs
 

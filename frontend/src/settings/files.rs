@@ -148,6 +148,11 @@ pub const PAGE: Page = Page {
                             is_chosen: |now| now.open_as == ViewAs::Tiles,
                             choose: |new| new.open_as = ViewAs::Tiles,
                         },
+                        Pick {
+                            label: "settings.as_columns",
+                            is_chosen: |now| now.open_as == ViewAs::Columns,
+                            choose: |new| new.open_as = ViewAs::Columns,
+                        },
                     ]),
                 },
                 Setting {

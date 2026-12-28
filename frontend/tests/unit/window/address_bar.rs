@@ -32,3 +32,26 @@ fn typing_offers_folders_and_goes_to_the_chosen_one(cx: &mut TestAppContext) {
     cx.simulate_keystrokes("ctrl-l escape");
     assert!(cx.debug_bounds("address").is_none());
 }
+
+#[gpui::test]
+fn a_copied_path_is_one_key_press_away_until_something_is_typed(cx: &mut TestAppContext) {
+    let (folder, view, cx) = start(cx, |folder| Place::Folder(folder.make("here")));
+    let copied = folder.make("copied");
+    let offer = |cx: &mut VisualTestContext| {
+        cx.simulate_keystrokes("ctrl-l");
+        view.update(cx, |view, cx| view.offer(copied.clone(), cx));
+        cx.run_until_parked();
+    };
+    offer(cx);
+    assert!(cx.debug_bounds("suggestion-0").is_some());
+    // Typing means another place.
+    cx.simulate_input("x");
+    assert!(view.read_with(cx, |view, _| view.address.copied.is_none()));
+    cx.simulate_keystrokes("escape");
+    offer(cx);
+    cx.simulate_keystrokes("enter");
+    until(cx, |cx| place(&view, cx) == Place::Folder(copied.clone()));
+    // Nobody needs an offer to stay, and nothing is kept once the box is gone.
+    offer(cx);
+    assert!(view.read_with(cx, |view, _| view.address.copied.is_none()));
+}

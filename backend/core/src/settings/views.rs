@@ -25,6 +25,8 @@ pub enum ViewAs {
     Icons,
     /// A small picture with what matters most beside it.
     Tiles,
+    /// Names, with the folders above in columns of their own on the left.
+    Columns,
 }
 
 /// Everything about how one folder is shown. A missing field means its default.

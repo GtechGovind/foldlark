@@ -26,6 +26,8 @@
   "action.view_icons": "Show as icons",
   "action.view_names": "Show only names",
   "action.view_tiles": "Show as tiles",
+  "action.view_columns": "Show in columns",
+  "action.go_to_target": "Go to where the link leads",
   "action.view_flat": "Show everything in the folders below",
   "action.view_below": "Use this view here and in all folders below",
   "action.view_same_content": "Use this view for all folders with the same kind of files",

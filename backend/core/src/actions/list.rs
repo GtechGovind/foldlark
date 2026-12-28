@@ -92,6 +92,7 @@ actions! {
     ViewIcons         "action.view_icons"          Window ctrl("2"), [];
     ViewNames         "action.view_names"          Window ctrl("3"), [];
     ViewTiles         "action.view_tiles"          Window ctrl("4"), [];
+    ViewColumns       "action.view_columns"        Window ctrl("5"), [];
     ViewFlat          "action.view_flat"           Window None, [Folder];
     ViewBelow         "action.view_below"          Window None, [Folder];
     ViewSameContent   "action.view_same_content"   Window None, [Folder];
@@ -132,6 +133,7 @@ actions! {
     Pin               "action.pin"                 Files None, [Selection];
     Cut               "action.cut"                 Files ctrl("x"), [Selection, Folder];
     Copy              "action.copy"                Files ctrl("c"), [Selection, Folder];
+    GoToTarget        "action.go_to_target"        Files None, [OneItem, Folder];
     CopyPath          "action.copy_path"           Files ctrl_shift("c"), [Selection];
     Paste             "action.paste"               Files ctrl("v"), [Clipboard, Folder];
     Rename            "action.rename"              Files key("f2"), [OneItem, Folder];

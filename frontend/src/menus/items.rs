@@ -85,7 +85,9 @@ fn in_folder(folder: &ItemPath, items: &[ItemPath], now: &Situation, kind: Optio
         Vec::new()
     };
     let copy_path = Row::action(ActionId::CopyPath, "link", "menus.copy_path", now);
-    let more = [verbs(items, kind), vec![copy_path]].concat();
+    let is_shortcut = matches!(items, [item] if item.extension().is_some_and(|it| it.eq_ignore_ascii_case("lnk")));
+    let target = is_shortcut.then(|| Row::action(ActionId::GoToTarget, "forward", "menus.go_to_target", now));
+    let more = [verbs(items, kind), target.into_iter().collect(), vec![copy_path]].concat();
     // In a selected folder, otherwise in the open one like the shortcut.
     let terminal = match items {
         [inner] if is_folder(items, kind) => terminals(inner, None),

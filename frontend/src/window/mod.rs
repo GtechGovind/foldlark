@@ -8,6 +8,7 @@ mod details_panel;
 mod gestures;
 mod going;
 mod head;
+mod links;
 mod opening;
 mod outside;
 mod pane;

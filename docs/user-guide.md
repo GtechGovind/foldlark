@@ -68,6 +68,9 @@ Press Alt+D, Ctrl+L or F4, or click the name in the head. Type a full path, such
 to eight folders that fit are offered: the arrow keys choose one, Tab writes it into the box, Enter goes there, and
 Esc ends typing. If nothing is at the path, the box stays open so that you can correct it.
 
+When you have copied a path as text elsewhere, it is offered as soon as the box opens, and Enter goes there. Typing
+anything else takes the offer away. Paths on other PCs are not offered.
+
 ## Folders
 
 ### Going places
@@ -101,6 +104,10 @@ gone, the nearest folder above it that still exists is offered.
   size. A long name takes up to three lines.
 - **Only names** (Ctrl+3) shows many columns of names, which scroll sideways.
 - **Tiles** (Ctrl+4) show a small picture and beside it the name, the type, the size and the date.
+- **Columns** (Ctrl+5) show the folders above the open one in columns to its left. The Right key or a double click goes
+  into a folder, which opens as the next column. The Left key goes back. The panel on the right shows what is inside
+  the selected file, also when the details panel is off. Going on to other folders keeps the columns, until you
+  choose another view.
 - In the list, a folder opens in place: click the arrow before it, or press the Right key. Right again goes into it.
   Left closes it, or goes to the folder around the item. In other views, open folders close.
 - **Everything below** in the **View** menu lists all files and folders at any depth in one list. It fills in while it
@@ -113,6 +120,8 @@ gone, the nearest folder above it that still exists is offered.
 - A name that is too long loses its middle, never its ending. The pointer shows it whole.
 - In the settings under **Files and folders** you can have dates in full, as Windows writes them. You can also mark
   what changed today, files over 1 GB, and each type of file. Every mark is a sign with a colour.
+- The details panel says where a link or a shortcut leads, and **Go there** goes to that place. Opening a link to a
+  folder stays on the way through the link. A shortcut to a folder opens in this window.
 - Ctrl+H shows or hides hidden files, Ctrl+Shift+H protected Windows files, and Ctrl+Shift+E the endings of file
   names.
 
@@ -534,8 +543,8 @@ be changed in this version.
 | Alt+Home | Home |
 | Alt+D, Ctrl+L, F4 | Type a folder path |
 | F5 | Refresh |
-| Ctrl+1, Ctrl+2, Ctrl+3, Ctrl+4 | Show as list, as icons, only names, as tiles |
-| Right, Left | In the list, open or close a folder in place |
+| Ctrl+1, Ctrl+2, Ctrl+3, Ctrl+4, Ctrl+5 | Show as list, as icons, only names, as tiles, in columns |
+| Right, Left | Open or close a folder in place in the list, or go to the next or last column |
 | Ctrl+F | Filter this folder |
 | Ctrl+G | Group by last change |
 | Alt+P | Show or hide details |

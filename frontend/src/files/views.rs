@@ -6,7 +6,7 @@ use backend_core::{
     actions::ActionId,
     items::Kind,
     navigation::Place,
-    settings::{Applies, Settings, View, ViewRule, ViewSource},
+    settings::{Applies, Settings, View, ViewAs, ViewRule, ViewSource},
 };
 use backend_engine::views::Found;
 use gpui::{App, Context};
@@ -46,12 +46,15 @@ impl FolderView {
             !self.rows.visible.is_empty() && (self.look.order, self.look.group) != (order, view.group_by);
         self.look.order = order;
         (self.look.group, self.look.folded) = (view.group_by, view.folded);
+        let stays = std::mem::take(&mut self.parents.stays);
+        let view_as = if stays { ViewAs::Columns } else { view.view_as };
         self.keep_first_row(|this| {
-            (this.view_as, this.icon_size) = (view.view_as, clamp_icons(view.icon_size));
+            (this.view_as, this.icon_size) = (view_as, clamp_icons(view.icon_size));
             this.columns = view.columns.map_or_else(Columns::default, Columns::from_saved);
             this.measure_names(cx);
         });
         self.pictures.rows_changed();
+        self.parents_follow(cx);
         if self.origin.has_asked
             && let Some(folder) = &self.folder
         {

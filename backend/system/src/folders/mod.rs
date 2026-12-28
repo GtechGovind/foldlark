@@ -4,6 +4,7 @@
 
 mod error;
 mod joined;
+mod link;
 mod list;
 mod listener;
 mod notice;
@@ -15,6 +16,8 @@ pub(crate) mod test_folder;
 mod watch;
 
 pub use error::FolderError;
+pub use link::link_target;
+pub(crate) use link::shortcut_target;
 pub use list::{list_folder, list_one_of_many};
 pub use notice::{Notice, Woken};
 pub use path::long_path;
