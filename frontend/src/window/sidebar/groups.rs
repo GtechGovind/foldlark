@@ -65,7 +65,7 @@ impl MainWindow {
             .child(group.clone());
         let title = right_click(title, cx, move |_, cx| {
             let (this, group) = (cx.weak_entity(), group.clone());
-            menus::group_menu(Rc::new(move |wants, window, cx| {
+            menus::pin_group_menu(Rc::new(move |wants, window, cx| {
                 let (this, group) = (this.clone(), group.clone());
                 match wants {
                     Grouping::Name => {

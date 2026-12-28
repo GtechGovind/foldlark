@@ -18,6 +18,22 @@ impl Drop for Folder {
     }
 }
 
+struct Test {
+    archives: Archives,
+    places: Places,
+}
+
+impl Test {
+    fn new(data: &Path) -> Self {
+        let archives = Archives::new(data);
+        Self { places: Places::new(&Shared::new(data), &archives), archives }
+    }
+
+    fn go(&self, text: &str, here: Option<&Path>) -> Target {
+        target(text, here, &|path| find(path, &self.archives, &Cancel::default()))
+    }
+}
+
 fn names(offered: Vec<Offered>) -> Vec<String> {
     offered.into_iter().map(|one| one.name).collect()
 }
@@ -27,13 +43,14 @@ fn a_typed_text_leads_to_a_place() {
     let folder = Folder::new("find");
     fs::create_dir(folder.0.join("sub")).unwrap();
     fs::write(folder.0.join("cmd"), "x").unwrap();
-    let go = |text: &str| target(text, Some(&folder.0));
+    let test = Test::new(&folder.0);
+    let go = |text: &str| test.go(text, Some(&folder.0));
     assert_eq!(go(&format!("\"{}\"", folder.0.display())), Target::Folder(folder.0.clone()));
     assert_eq!(go("sub"), Target::Folder(folder.0.join("sub")));
     assert_eq!(go(r"sub\..\cmd"), Target::File(folder.0.join("cmd")));
     assert_eq!(go("nothing"), Target::Gone);
     assert_eq!(go(""), Target::NotAPlace);
-    assert_eq!(target("sub", None), Target::NotAPlace);
+    assert_eq!(test.go("sub", None), Target::NotAPlace);
     let windows = PathBuf::from(env::var("SystemRoot").unwrap());
     assert_eq!(go("%systemroot%"), Target::Folder(windows.clone()));
     assert_eq!(go(r"%SystemRoot%\System32"), Target::Folder(windows.join("System32")));
@@ -48,9 +65,10 @@ fn the_open_folder_offers_folders_before_files() {
     let folder = Folder::new("here");
     fs::create_dir(folder.0.join("zoo")).unwrap();
     fs::write(folder.0.join("a.txt"), "x").unwrap();
-    let running = Places::new(&Shared::new(&folder.0)).suggest(List::Here(folder.0.clone()), false).unwrap();
+    let running = Test::new(&folder.0).places.suggest(List::Here(folder.0.clone()), false).unwrap();
     assert_eq!(names(running.next_blocking().unwrap()), ["zoo", "a.txt"]);
-    assert!(names_in(&folder.0.join("gone"), false, &|| false).is_empty());
+    let running = Test::new(&folder.0).places.suggest(List::Here(folder.0.join("gone")), false).unwrap();
+    assert!(running.next_blocking().unwrap().is_empty());
 }
 
 #[test]
@@ -99,7 +117,7 @@ fn visited_folders_come_most_used_first_without_the_hidden_ones() {
             store.save_home_choices(&[], &never).unwrap();
         })
         .unwrap();
-    let running = Places::new(&shared).visited().unwrap();
+    let running = Places::new(&shared, &Archives::new(&folder.0)).visited().unwrap();
     assert_eq!(running.next_blocking().unwrap(), [PathBuf::from(r"C:\often"), PathBuf::from(r"C:\once")]);
 }
 

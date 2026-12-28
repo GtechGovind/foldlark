@@ -12,6 +12,8 @@ use backend_core::store::{Store, StoreError};
 #[derive(Clone)]
 pub struct Shared {
     pub data: Arc<Path>,
+    /// Where icons are kept that folders of the user point to, so they must stay.
+    pub icons: Arc<Path>,
     store: Arc<Mutex<Opened>>,
 }
 
@@ -23,7 +25,14 @@ struct Opened {
 
 impl Shared {
     pub fn new(data: &Path) -> Self {
-        Self { data: data.into(), store: Arc::default() }
+        Self { data: data.into(), icons: data.join("folder-icons").into(), store: Arc::default() }
+    }
+
+    /// Nothing gets into the user's own `data`, except pictures for folders that the user gives a colour.
+    pub fn in_memory(own: &Path, data: &Path) -> Result<Self, StoreError> {
+        let opened = Opened { store: Some(Store::in_memory()?), damaged_copy: None };
+        let store = Arc::new(Mutex::new(opened));
+        Ok(Self { data: own.into(), icons: data.join("folder-icons").into(), store })
     }
 
     /// Runs `work` with the database, opening it the first time. Only from a worker thread.

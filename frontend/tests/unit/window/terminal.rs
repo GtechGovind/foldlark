@@ -1,5 +1,6 @@
 //! With a real PowerShell, but never with its history: that file belongs to the user of this PC.
 
+use backend_core::navigation::Place;
 use gpui::{Entity, Modifiers, MouseButton, TestAppContext, VisualTestContext, point, size};
 
 use super::*;

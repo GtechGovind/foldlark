@@ -2,7 +2,13 @@ use super::*;
 
 impl FolderView {
     pub(in crate::files) fn loaded_pictures(&self) -> Vec<&str> {
-        let mut names: Vec<_> = self.pictures.loaded.keys().map(String::as_str).collect();
+        let mut names: Vec<_> = (0..self.rows.items.len())
+            .filter(|&item| self.pictures.loaded.contains_key(&picture_key(&self.rows, item)))
+            .map(|item| match self.rows.bin.get(item) {
+                Some(place) => place.path.to_str().unwrap(),
+                None => self.rows.items[item].name.as_str(),
+            })
+            .collect();
         names.sort_unstable();
         names
     }

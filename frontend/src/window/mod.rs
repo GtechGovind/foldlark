@@ -3,15 +3,21 @@
 
 mod actions;
 mod address_bar;
+mod archives;
 mod details;
 mod details_panel;
+mod ended;
+mod from_outside;
 mod gestures;
 mod going;
 mod head;
+mod links;
 mod opening;
 mod outside;
 mod pane;
+mod panes;
 mod remember;
+mod servers;
 mod session;
 mod sheets;
 mod sidebar;
@@ -21,6 +27,9 @@ mod terminal;
 #[cfg(test)]
 #[path = "../../tests/unit/window.rs"]
 mod tests;
+#[cfg(test)]
+#[path = "../../tests/unit/window/archives.rs"]
+mod tests_archives;
 #[cfg(test)]
 #[path = "../../tests/unit/window/moves.rs"]
 mod tests_moves;
@@ -49,25 +58,28 @@ use backend_core::{
     actions::{ActionId, Focus},
     items::ItemPath,
     logs::Job,
-    navigation::{Panes, Place, Side, Tab, TabId, Tabs},
+    navigation::{Panes, Place, Side, Tab, TabId, Tabs, is_remote},
     settings::{Backspace, WindowPlace},
 };
-use backend_engine::operations::Task;
+use backend_engine::archives::may_be_inside;
 use gpui::{
     AppContext, Context, Entity, FocusHandle, IntoElement, ParentElement, Point, Render, ScrollHandle, Styled,
     Subscription, Window, canvas, div, prelude::*, px,
 };
 
-pub use opening::{open, open_from_outside, select_from_outside, settings_changed, start_place, tell};
+pub use details_panel::when;
+pub use from_outside::{can_run_from_outside, open_from_outside, run_from_outside, select_from_outside};
+pub use opening::{in_front, open, open_on, settings_changed, start_place, tell};
 pub use session::{open_first, open_waiting, quit};
-pub use words::settings_problem;
+pub use words::{settings_problem, view_problem};
 
 use crate::{
     app::{self, Backend, Run},
     menus,
     preview::{Preview, PreviewEvent},
     search::Palette,
-    transfers::{Ended, Transfers},
+    sharing::Sharing,
+    transfers::Transfers,
     ui::{
         motion::Slide,
         theme::{self, colors, sizes},
@@ -112,6 +124,8 @@ pub struct MainWindow {
     previewed: Option<ItemPath>,
     palette: Entity<Palette>,
     transfers: Entity<Transfers>,
+    sharing: Entity<Sharing>,
+    connecting: servers::Connecting,
     details: details::Details,
     terminal: terminal::TerminalPanel,
     _remembered: [Subscription; 3],
@@ -132,6 +146,7 @@ impl MainWindow {
         });
         let transfers = cx.new(|cx| Transfers::new(run.clone(), window, cx));
         let preview = cx.new(|cx| Preview::new(run.clone(), window, cx));
+        let sharing = Sharing::join(run.clone(), window, cx);
         let mut main = Self {
             start,
             focus: cx.focus_handle(),
@@ -154,6 +169,7 @@ impl MainWindow {
             _remembered: remember::follow(window, cx),
             _subscriptions: vec![
                 cx.observe(&transfers, |_, _, cx| cx.notify()),
+                cx.observe(&sharing, |_, _, cx| cx.notify()),
                 cx.subscribe(&preview, Self::preview_beside),
                 cx.subscribe_in(&transfers, window, Self::work_ended),
                 cx.observe_window_activation(window, |_, window, cx| {
@@ -176,6 +192,8 @@ impl MainWindow {
                 cx.on_focus_lost(window, Self::focus_pane),
             ],
             transfers,
+            sharing,
+            connecting: servers::Connecting::default(),
             details: details::Details::default(),
             terminal: terminal::TerminalPanel::default(),
             preview,
@@ -194,8 +212,36 @@ impl MainWindow {
         self.tabs.active().map(|tab| &tab.panes)
     }
 
+    /// The folder on screen. `None` for Home and other pages.
+    fn open_folder(&self) -> Option<ItemPath> {
+        match &self.active_panes()?.active().current().place {
+            Place::Folder(folder) => Some(folder.clone()),
+            _ => None,
+        }
+    }
+
+    /// The folder on screen when Windows and other programs can work in it: not in an archive, not on a server.
+    fn folder_on_disk(&self, cx: &Context<Self>) -> Option<ItemPath> {
+        let folder = self.open_folder().filter(|folder| !is_remote(folder))?;
+        let view = self.active_pane()?.shown_folder()?.read(cx);
+        let facts = view.facts();
+        // Only the list of an archive says that it is one, so without a list the name must do.
+        let is_unknown = facts.is_loading || facts.shown + facts.filtered_out == 0;
+        let is_packed = view.archive().is_some() || is_unknown && may_be_inside(&folder);
+        (!is_packed).then_some(folder)
+    }
+
     fn active_pane(&self) -> Option<&Pane> {
         self.panes.get(&self.active_key()?)
+    }
+
+    /// The cards of a small window, where the sidebar is too narrow for them.
+    fn floating_cards(&self, cx: &Context<Self>) -> impl IntoElement + use<> {
+        let cards = [self.sharing.read(cx).card(cx), self.transfers.read(cx).floating_card(cx)];
+        let card =
+            |card| div().occlude().rounded(px(12.)).bg(colors(cx).panel).shadow(theme::shadow(true, cx)).child(card);
+        let place = div().absolute().left(px(64.)).bottom(px(26.)).w(px(210.)).flex().flex_col().gap(px(8.));
+        place.children(cards.into_iter().flatten().map(card).collect::<Vec<_>>())
     }
 
     fn active_key(&self) -> Option<(TabId, Side)> {
@@ -206,54 +252,6 @@ impl MainWindow {
     fn current(&self) -> Option<((TabId, Side), Place)> {
         let key = self.active_key()?;
         Some((key, self.place_of(key)?.clone()))
-    }
-
-    /// Shows the result of file work where the user is looking. It never takes them to another place.
-    fn work_ended(&mut self, _: &Entity<Transfers>, ended: &Ended, window: &mut Window, cx: &mut Context<Self>) {
-        self.read_tree_again(cx);
-        match &ended.task {
-            // Ready to type a better name.
-            Task::New { .. } => {
-                if let Some(made) = &ended.made {
-                    self.select_here(made, true, cx);
-                }
-            }
-            Task::Rename { item, name } if ended.all_done => self.select_here(&item.with_file_name(name), false, cx),
-            Task::Nest { folder, names } if ended.all_done => {
-                if let Some(first) = names.first() {
-                    self.select_here(&folder.with_file_name(first), false, cx);
-                }
-            }
-            // Pasting files again that were cut and have moved would only fail.
-            Task::Move { items, .. } if ended.all_done => {
-                if let Ok(clearing) = Backend::engine(cx).shell.clear_cut_files(items.clone()) {
-                    cx.background_spawn(async move { while clearing.next().await.is_some() {} }).detach();
-                }
-            }
-            _ => {}
-        }
-        // Windows does not tell when something in the Recycle Bin changes.
-        let bins: Vec<_> = self
-            .panes
-            .iter()
-            .filter_map(|(key, pane)| {
-                (*self.place_of(*key)? == Place::RecycleBin).then(|| pane.shown_folder().cloned())?
-            })
-            .collect();
-        for bin in bins {
-            bin.update(cx, |bin, cx| bin.action(ActionId::Refresh, window, cx));
-        }
-    }
-
-    fn select_here(&self, item: &ItemPath, rename: bool, cx: &mut Context<Self>) {
-        let shown = self.current().is_some_and(
-            |(_, place)| matches!(&place, Place::Folder(folder) if Some(folder.as_path()) == item.parent()),
-        );
-        if let (true, Some(name), Some(view)) =
-            (shown, item.file_name(), self.active_pane().and_then(Pane::shown_folder).cloned())
-        {
-            view.update(cx, |view, cx| view.select_name(name.to_string_lossy().into_owned(), rename, cx));
-        }
     }
 
     /// The arrows of the preview move the selection, and the preview follows the selection.
@@ -310,8 +308,9 @@ impl Render for MainWindow {
         let side = if layout.is_small {
             side.left(px(10.)).bottom(px(12.)).child(self.rail(cx))
         } else {
-            let card = self.transfers.read(cx).card(cx);
-            side.left(px(12.)).bottom(px(14.)).child(self.sidebar(card, cx))
+            let cards = [self.sharing.read(cx).card(cx), self.transfers.read(cx).card(cx)];
+            let cards = cards.into_iter().flatten().collect();
+            side.left(px(12.)).bottom(px(14.)).child(self.sidebar(cards, cx))
         };
         let (this, colors) = (cx.entity(), colors(cx));
         div()
@@ -329,8 +328,9 @@ impl Render for MainWindow {
             .child(self.title_bar(&layout, window, cx))
             // Below the title bar, so that popups of the stack do not lie under it.
             .child(div().absolute().top(px(TOP)).left_0().right_0().bottom_0().child(side).child(stack))
-            .children(layout.is_small.then(|| self.transfers.read(cx).floating_card(cx)).flatten())
+            .children(layout.is_small.then(|| self.floating_cards(cx)))
             .child(self.transfers.clone())
+            .child(self.sharing.clone())
             .child(self.preview.clone())
             .child(self.palette.clone())
             .children(self.address.places.as_ref().and_then(|places| places.element()))

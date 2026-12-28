@@ -5,7 +5,7 @@
 use std::path::Path;
 
 use super::typed_path;
-use crate::items::ItemPath;
+use crate::{items::ItemPath, settings::Terminal};
 
 /// Where the suggestions for a typed text come from. The same list serves many letters.
 #[derive(Clone, Debug, PartialEq, Eq, Hash)]
@@ -34,22 +34,15 @@ pub struct Typed {
     pub start: String,
 }
 
-/// A terminal that can be opened by typing its name.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum Terminal {
-    CommandPrompt,
-    PowerShell,
-    WindowsTerminal,
-}
-
 impl Terminal {
-    /// The one this text names, and nothing more than its name.
+    /// The one that somebody types the name of in the address bar, and nothing more than its name.
     pub fn named(text: &str) -> Option<Self> {
         let name = text.trim().to_lowercase();
         match name.strip_suffix(".exe").unwrap_or(&name) {
             "cmd" => Some(Self::CommandPrompt),
             "powershell" => Some(Self::PowerShell),
-            "wt" => Some(Self::WindowsTerminal),
+            "wt" => Some(Self::Automatic),
+            "wsl" => Some(Self::Linux),
             _ => None,
         }
     }

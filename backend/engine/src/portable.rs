@@ -1,6 +1,6 @@
 //! Running from a folder: everything the app keeps lies beside the program, and nothing in Windows changes.
 //!
-//! A folder named `Foldlark data` beside the program turns this on. When nothing can be written there, such as
+//! `instance::data_folder` finds out whether it does. When nothing can be written there, such as
 //! on a locked USB stick, the app works on a copy in the temporary folder, which is gone after it ends.
 
 use std::{
@@ -10,8 +10,6 @@ use std::{
     path::{Path, PathBuf},
 };
 
-/// The folder that turns it on.
-const FOLDER: &str = "Foldlark data";
 /// What the copy needs to look the same. The rest is made again when it is needed.
 const COPIED: [&str; 6] =
     ["settings.json", "app.db", "app.db-wal", "session.json", "session.opening", "workspaces.json"];
@@ -19,11 +17,6 @@ const COPIED: [&str; 6] =
 const COPY: &str = "Foldlark copy ";
 /// Held open in a copy while its app runs.
 const IN_USE: &str = "in-use";
-
-/// Where a program that runs from a folder keeps its things.
-pub fn folder_beside(program: &Path) -> Option<PathBuf> {
-    program.parent().map(|parent| parent.join(FOLDER)).filter(|folder| folder.is_dir())
-}
 
 /// A copy of the data for a folder that cannot be written to. Dropping it removes the copy.
 pub struct ReadOnlyCopy {

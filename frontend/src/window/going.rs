@@ -159,7 +159,7 @@ impl MainWindow {
             (Found::Folder, _) => return,
             (Found::Gone { nearest: None }, Missing::Restored) => return,
             // The app was started with a file: show where it is.
-            (Found::File, _) => {
+            (Found::File | Found::Packed, _) => {
                 let name = folder.file_name().map(|name| name.to_string_lossy().into_owned());
                 (folder.parent().map(|parent| Place::Folder(parent.to_owned())), name, None)
             }

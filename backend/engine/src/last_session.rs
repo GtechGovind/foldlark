@@ -35,6 +35,8 @@ pub struct LastSession {
     memory: Arc<(Mutex<Memory>, Condvar)>,
     /// Held while the file is written, so that an older session never comes last.
     writing: Arc<Mutex<()>>,
+    /// Off in a private copy, which leaves nothing behind.
+    is_kept: bool,
 }
 
 #[derive(Default)]
@@ -68,11 +70,19 @@ pub enum LastTime {
 
 impl LastSession {
     pub(crate) fn new(shared: &Shared) -> Self {
-        Self { folder: shared.data.clone(), memory: Arc::default(), writing: Arc::default() }
+        Self { folder: shared.data.clone(), memory: Arc::default(), writing: Arc::default(), is_kept: true }
+    }
+
+    /// Neither reads nor writes anything.
+    pub(crate) fn none(shared: &Shared) -> Self {
+        Self { is_kept: false, ..Self::new(shared) }
     }
 
     /// Begins to read the file, away from the window. Call it as early as possible.
     pub fn prepare(&self) {
+        if !self.is_kept {
+            return;
+        }
         let mut memory = self.memory();
         if matches!(memory.reading, Reading::NotBegun) {
             memory.reading = Reading::Begun;
@@ -101,6 +111,9 @@ impl LastSession {
 
     /// Saves this session on another thread, unless it is the one that was saved last.
     pub fn save(&self, session: SavedSession) {
+        if !self.is_kept {
+            return;
+        }
         let mut memory = self.memory();
         if memory.waiting.as_ref().or(memory.written.as_ref()) == Some(&session) {
             return;

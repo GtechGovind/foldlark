@@ -120,6 +120,10 @@ pub const PAGE: Page = Page {
                 ],
             },
             Group {
+                title: "settings.everywhere_keys",
+                rows: &[Setting { label: "settings.summon", control: Part(Part::Summon) }],
+            },
+            Group {
                 title: "settings.shortcuts",
                 rows: &[Setting { label: "settings.all_shortcuts", control: Part(Part::Shortcuts) }],
             },

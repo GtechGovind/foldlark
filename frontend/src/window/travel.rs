@@ -78,8 +78,8 @@ impl MainWindow {
 
     /// Stands for the open folder itself: dragged, it takes the folder to another place or app.
     pub(super) fn folder_sign(&self, path: &ItemPath, cx: &mut Context<Self>) -> impl IntoElement + use<> {
-        // Windows would only make a link of a whole drive.
-        let can_move = path.parent().is_some();
+        // Windows would only make a link of a whole drive. In an archive and on a server it has no folder to take.
+        let can_move = path.parent().is_some() && self.folder_on_disk(cx).is_some();
         let (path, run) = (path.clone(), self.run.clone());
         let name = place_name(&Place::Folder(path.clone()), &self.sidebar.drives);
         div()

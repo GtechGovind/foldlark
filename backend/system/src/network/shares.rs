@@ -15,7 +15,7 @@ use crate::shell::registry::Key;
 /// The PCs that have a network drive here, such as `nas`. Asks only what Windows noted, not the network.
 pub fn mapped_computers() -> Vec<String> {
     let user = Key::of_user();
-    let letters = user.names("Network").unwrap_or_default();
+    let letters = user.open("Network").ok().flatten().map(|key| key.names()).unwrap_or_default();
     let share = |letter: &String| user.read(&format!(r"Network\{letter}"), "RemotePath").ok()??.as_text();
     let mut computers: Vec<String> =
         letters.iter().filter_map(share).filter_map(|share| computer(&share).map(Into::into)).collect();

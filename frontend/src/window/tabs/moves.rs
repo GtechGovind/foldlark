@@ -103,7 +103,7 @@ impl MainWindow {
         }
         self.remember_positions(id, cx);
         if let Some(tab) = self.take_tab(id, window, cx) {
-            opening::open_tabs(Tabs::from_tab(tab), at, cx);
+            opening::open_tabs(Tabs::from_tab(tab), None, at, cx);
         }
     }
 

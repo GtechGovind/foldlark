@@ -109,6 +109,7 @@ impl MainWindow {
             )
             .child(div().ml(px(4.)).flex_none().child(new_tab))
             .children(self.workspace_name(cx).filter(|_| !is_small))
+            .children(Backend::engine(cx).is_private.then(|| private_mark(is_small, cx)))
             .child(drag_area().min_w(px(24.)))
             .child(if is_small {
                 button("search", "window.find", ActionId::ShowCommands, cx).into_any_element()
@@ -287,4 +288,23 @@ fn window_button(
         .text_color(colors.text)
         .hover(move |style| style.bg(hover))
         .child(icon(name, px(if name == "maximize" { 16. } else { 18. })).text_color(colors.text))
+}
+/// Says that this window remembers nothing.
+fn private_mark(is_small: bool, cx: &App) -> impl IntoElement + use<> {
+    div()
+        .id("private")
+        .debug_selector(|| "private".into())
+        .role(Role::Status)
+        .aria_label(t("window.private"))
+        .ml(px(10.))
+        .h(px(26.))
+        .px(px(10.))
+        .flex_none()
+        .flex()
+        .items_center()
+        .gap(px(6.))
+        .rounded(px(13.))
+        .bg(colors(cx).raised)
+        .child(icon("lock", px(15.)))
+        .when(!is_small, |mark| mark.child(t("window.private")))
 }

@@ -12,7 +12,7 @@ use gpui::{
 use gpui_component::Root;
 
 use super::*;
-use crate::ui::theme;
+use crate::ui::{text::t_with, theme};
 
 /// A folder of our own with a few files, and one more for the engine's data.
 struct TestFolder(PathBuf);
@@ -216,9 +216,14 @@ fn enter_waits_for_the_best_file_and_not_the_first_one(cx: &mut TestAppContext) 
         test.palette.update(cx, |this, cx| {
             this.search(window, cx);
             let job = Running::start("test", move |events, _| {
-                events.send(Ok(Answer { found: vec![weak.clone()], total: 1, state: State::ReadingFolders }));
+                events.send(Ok(Answer {
+                    found: vec![weak.clone()],
+                    total: 1,
+                    state: State::ReadingFolders,
+                    inside: None,
+                }));
                 std::thread::sleep(Duration::from_millis(50));
-                events.send(Ok(Answer { found: vec![good, weak], total: 2, state: State::Complete }));
+                events.send(Ok(Answer { found: vec![good, weak], total: 2, state: State::Complete, inside: None }));
             });
             this.follow(job.unwrap(), window, cx);
             this.enter(false, window, cx);
@@ -338,8 +343,7 @@ fn apps_are_listed_with_icons_and_start_by_their_id(cx: &mut TestAppContext) {
     test.wait(|this| !this.apps.is_empty());
     test.cx.update(|window, cx| {
         test.palette.update(cx, |this, cx| {
-            this.only = Some(Kind::Apps);
-            this.search(window, cx);
+            this.show_only(Some(Kind::Apps), window, cx);
         });
     });
     test.wait(|this| this.icons.values().any(Option::is_some));
@@ -438,7 +442,7 @@ fn placeholders_come_when_it_takes_a_while_and_stop_ends_it(cx: &mut TestAppCont
         test.palette.update(cx, |this, cx| {
             this.search(window, cx);
             let job = Running::start("test", move |events, cancel| {
-                events.send(Ok(Answer { found: Vec::new(), total: 0, state: State::ReadingFolders }));
+                events.send(Ok(Answer { found: Vec::new(), total: 0, state: State::ReadingFolders, inside: None }));
                 while !cancel.is_stopped() {
                     std::thread::sleep(Duration::from_millis(1));
                 }
@@ -469,6 +473,107 @@ fn the_settings_decide_where_to_look_and_what_to_list(cx: &mut TestAppContext) {
     test.cx.simulate_input("i");
     test.wait(|this| this.files_state == Some(State::Complete));
     assert!(test.read(|this| this.rows.is_empty()));
+}
+
+#[gpui::test]
+fn chips_and_typed_words_are_the_same_search(cx: &mut TestAppContext) {
+    let mut test = open("chips", cx);
+    let text = |test: &Test| test.read(|this| this.text.to_string());
+    let shown = |test: &mut Test| test.cx.read(|cx| test.palette.read(cx).input.read(cx).value().to_string());
+    let press = |test: &mut Test, kind| {
+        test.cx.update(|window, cx| test.palette.update(cx, |this, cx| this.show_only(kind, window, cx)));
+        test.wait(|this| this.files_state == Some(State::Complete) || this.search_job.is_none());
+    };
+    test.type_and_wait("zq");
+    press(&mut test, Some(Kind::Files));
+    assert_eq!((text(&test), shown(&mut test)), ("type:file zq".into(), "type:file zq".into()));
+    assert_eq!(test.files().len(), 4);
+    // Typing goes on at the end.
+    test.type_and_wait("zebra");
+    assert_eq!(test.files(), ["zqzebra.png"]);
+    press(&mut test, None);
+    assert_eq!(text(&test), "zqzebra");
+
+    // The same, typed.
+    test.cx.simulate_keystrokes("ctrl-a");
+    test.type_and_wait("type:photo zq");
+    assert_eq!(test.files(), ["zqzebra.png"]);
+    assert!(test.read(|this| this.rows.iter().all(|row| !matches!(row, Row::Title(Kind::Commands | Kind::Pages, _)))));
+    press(&mut test, Some(Kind::Folders));
+    assert_eq!((text(&test).as_str(), test.files().len()), ("type:folder zq", 0));
+}
+
+#[gpui::test]
+fn the_chip_for_inside_and_the_menu_change_the_text(cx: &mut TestAppContext) {
+    let mut test = open("inside-chip", cx);
+    let text = |test: &Test| test.read(|this| this.text.to_string());
+    test.type_and_wait("zq");
+    let click = |test: &mut Test, name: &'static str| {
+        let area = test.cx.debug_bounds(name).unwrap();
+        test.cx.simulate_click(area.center(), Modifiers::default());
+        test.cx.run_until_parked();
+    };
+    click(&mut test, "search-inside");
+    assert_eq!(text(&test), "text:zq");
+    // This test has no program for it, and names still work.
+    test.wait(|this| this.message == Some("search.error.inside"));
+    click(&mut test, "search-inside");
+    test.wait(|this| this.files_state == Some(State::Complete));
+    assert_eq!((text(&test).as_str(), test.files().len()), ("zq", 4));
+
+    let menu = test.cx.update(|_, cx| chips::filter_menu(&test.palette, cx));
+    let labels: Vec<_> = menu.all().map(|row| row.label).collect();
+    let all = ["search.filter.type", "search.filter.changed", "search.filter.size", "search.filter.details"];
+    assert_eq!(labels, all);
+    let photos = menu.row(0).unwrap().sub.as_ref().unwrap().row(1).unwrap().clone();
+    let crate::menus::Choice::Do(work) = photos.choice else { panic!() };
+    test.cx.update(|window, cx| work(window, cx));
+    assert_eq!((text(&test).as_str(), photos.checked), ("type:photo zq", Some(false)));
+    let menu = test.cx.update(|_, cx| chips::filter_menu(&test.palette, cx));
+    assert_eq!(menu.row(0).unwrap().sub.as_ref().unwrap().row(1).unwrap().checked, Some(true));
+    for row in menu.all().chain(menu.all().filter_map(|row| row.sub.as_ref()).flat_map(|menu| menu.all())) {
+        assert_ne!(t(row.label), row.label);
+    }
+}
+
+#[gpui::test]
+fn a_file_with_the_words_inside_shows_its_line(cx: &mut TestAppContext) {
+    let mut test = open("line", cx);
+    test.type_and_wait("zqreport");
+    let found = test.read(|this| this.files.clone());
+    let line = MatchLine { number: Some(7), text: "the größe zq 報".repeat(30), marks: vec![(4, 11)] };
+    let looked = backend_core::search::Looked { read: 9, skipped: 2 };
+    let inside = InsideFiles { lines: [(found[0].path.clone(), line)].into(), looked, is_cut: false };
+    test.cx.simulate_keystrokes("ctrl-a");
+    test.cx.simulate_input("text:zq");
+    test.cx.update(|window, cx| {
+        test.palette.update(cx, |this, cx| {
+            this.search(window, cx);
+            let job = Running::start("test", move |events, _| {
+                let answer = Answer { found, total: 3, state: State::ReadingFiles, inside: Some(inside) };
+                events.send(Ok(answer.clone()));
+                events.send(Ok(Answer { state: State::Complete, ..answer }));
+            });
+            this.follow(job.unwrap(), window, cx);
+        });
+    });
+    test.wait(|this| this.files_state == Some(State::Complete));
+    let heights = test.read(|this| this.heights.iter().map(|size| size.height).collect::<Vec<_>>());
+    assert_eq!(heights, [row::TITLE, row::height(true), row::height(false), row::height(false)]);
+    assert_eq!(test.read(Palette::passed_over).unwrap(), t_with("search.passed_over.many", 2));
+    for (width, height) in [(1440., 900.), (320., 240.)] {
+        test.cx.simulate_resize(size(px(width), px(height)));
+        test.cx.run_until_parked();
+    }
+    assert_eq!(test.cx.update(|_, cx| test.palette.update(cx, |this, cx| this.look_in(cx))), LookIn::Below);
+}
+
+#[gpui::test]
+fn nothing_inside_yet_is_told_and_asks_for_no_program(cx: &mut TestAppContext) {
+    let mut test = open("empty-inside", cx);
+    test.type_and_wait("text:");
+    assert!(test.read(|this| this.message.is_none() && this.files.is_empty()));
+    assert!(test.cx.debug_bounds("search-nothing").is_some());
 }
 
 #[gpui::test]

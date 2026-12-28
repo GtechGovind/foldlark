@@ -20,6 +20,9 @@ impl Worker<'_> {
     pub fn delete(&mut self, items: Vec<ItemPath>, forever: bool, ask: bool) {
         let items = look::without_nested(items);
         let Some(example) = items.first().cloned() else { return };
+        if self.operations.archives.is_inside(&example) {
+            return self.delete_packed(&items, ask || forever);
+        }
         let to_bin = self.can_recycle(&items);
         let has_bin = !to_bin.contains(&false);
         let real = look::all_real(&items);

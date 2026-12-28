@@ -1,8 +1,9 @@
 //! Drives and other places in the sidebar, and quick questions about places.
 
+mod folders;
+
 use std::{
     fs, io,
-    os::windows::fs::MetadataExt,
     path::{Path, PathBuf},
     sync::{
         Mutex, PoisonError,
@@ -12,49 +13,45 @@ use std::{
 };
 
 use backend_core::{
-    items::{Item, ItemKind, SortOrder, sort_items},
+    items::ItemKind,
     logs::{Job, events},
-    navigation::nearest_folder,
+    navigation::{is_remote, nearest_folder},
 };
 use backend_system::{
-    drives::{list_drives, space, watch_drives},
-    folders::{FolderError, long_path},
+    drives::{linux_permissions, list_drives, space, watch_drives, watch_linux_systems},
+    folders::long_path,
 };
 
-pub use backend_system::drives::{Drive, DriveKind, DriveState, Space, Volume};
+pub use backend_system::drives::{Drive, DriveKind, DriveState, Permissions, Space, Volume, linux_path, linux_root};
 
-use crate::{Cancel, Events, Running};
-
-/// A menu with more folders than this is of no use to anyone.
-const MOST_FOLDERS: usize = 200;
-const HIDDEN: u32 = 0x2;
-/// Also set on links to folders, which `is_dir` leaves out.
-const DIRECTORY: u32 = 0x10;
+use crate::{Cancel, Events, Running, archives::Archives, remote::places};
+pub use folders::Inside;
+pub(crate) use folders::first_folders_in;
+use folders::folders_in;
 
 /// The drives of this PC.
-#[derive(Clone, Copy)]
-pub struct Drives;
+#[derive(Clone)]
+pub struct Drives(Archives);
 
 /// What is at a path.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Found {
+    /// Also an archive, and a folder in one.
     Folder,
     File,
+    /// A file in an archive. Other apps cannot open it before it is taken out.
+    Packed,
     /// Nothing. `nearest` is the closest folder above it that is still there.
     Gone {
         nearest: Option<PathBuf>,
     },
 }
 
-/// The folders inside a folder, sorted by name.
-#[derive(Clone, Debug, Default, PartialEq, Eq)]
-pub struct Inside {
-    pub folders: Vec<PathBuf>,
-    /// There are more than the ones here.
-    pub has_more: bool,
-}
-
 impl Drives {
+    pub(crate) fn new(archives: &Archives) -> Self {
+        Self(archives.clone())
+    }
+
     /// Sends all drives by letter, and again each time one answers, comes or goes.
     pub fn watch(&self) -> io::Result<Running<Vec<Drive>>> {
         Running::start("drives", |events, cancel| {
@@ -77,6 +74,24 @@ impl Drives {
         })
     }
 
+    /// Sends the names of the Linux systems on this PC, and again when one comes or goes. None is started for this.
+    pub fn watch_linux(&self) -> io::Result<Running<Vec<String>>> {
+        Running::start("linux systems", |events, cancel| {
+            if let Ok(stop) = cancel.signal() {
+                watch_linux_systems(&stop, &mut |systems| _ = events.send(systems));
+            }
+        })
+    }
+
+    /// Who may do what with an item on a server or in a Linux system. Sends nothing for all others.
+    pub fn permissions(&self, path: PathBuf) -> io::Result<Running<Permissions>> {
+        Running::start("permissions", move |events, _| {
+            if let Some(permissions) = permissions(&path) {
+                events.send(permissions);
+            }
+        })
+    }
+
     /// The space on the drive that holds `folder`. Sends nothing when it cannot be read.
     pub fn space(&self, folder: PathBuf) -> io::Result<Running<Space>> {
         Running::start("space", move |events, _| {
@@ -88,9 +103,10 @@ impl Drives {
 
     /// Says what is at each path, in the same order.
     pub fn look(&self, paths: Vec<PathBuf>) -> io::Result<Running<(PathBuf, Found)>> {
+        let archives = self.0.clone();
         Running::start("look", move |events, cancel| {
             for path in paths {
-                let found = find(&path);
+                let found = find(&path, &archives, cancel);
                 if cancel.is_stopped() || !events.send((path, found)) {
                     return;
                 }
@@ -100,37 +116,46 @@ impl Drives {
 
     /// The folders inside `folder`, for the menus of the address bar. The error is a short code.
     pub fn folders_in(&self, folder: PathBuf, show_hidden: bool) -> io::Result<Running<Result<Inside, &'static str>>> {
+        let archives = self.0.clone();
         Running::start("folders in", move |events, cancel| {
-            if let Some(answer) = folders_in(&folder, show_hidden, cancel).transpose() {
-                events.send(answer.map_err(|error| error.code()));
+            if let Some(answer) = first_folders_in(&folder, show_hidden, &archives, cancel).transpose() {
+                events.send(answer);
             }
         })
     }
-}
 
-impl Drives {
     /// All folders inside `folder`, for the tree. The error is a short code.
     pub fn all_folders_in(
         &self,
         folder: PathBuf,
         show_hidden: bool,
     ) -> io::Result<Running<Result<Vec<PathBuf>, &'static str>>> {
+        let archives = self.0.clone();
         Running::start("tree", move |events, cancel| {
             let job = Job::start(events::TREE_EXPAND);
-            match folders_up_to(usize::MAX, &folder, show_hidden, cancel) {
+            match folders_in(usize::MAX, &folder, show_hidden, &archives, cancel) {
                 Ok(Some(inside)) => {
                     job.done(Some(inside.folders.len() as u64));
                     events.send(Ok(inside.folders));
                 }
                 // Cancelled, so nobody waits for an answer.
                 Ok(None) => {}
-                Err(error) => {
-                    job.failed(error.code());
-                    events.send(Err(error.code()));
+                Err(code) => {
+                    job.failed(code);
+                    events.send(Err(code));
                 }
             }
         })
     }
+}
+
+/// Who may do what with an item, when it is on a server or in a Linux system that says so.
+fn permissions(path: &Path) -> Option<Permissions> {
+    if is_remote(path) {
+        let mode = places::look(path).ok()??.mode?;
+        return Some(Permissions { mode, owner: None, group: None });
+    }
+    linux_permissions(path).ok()?
 }
 
 fn send_drives(known: &Mutex<Vec<Drive>>, events: &Events<Vec<Drive>>, stopped: &dyn Fn() -> bool) {
@@ -169,7 +194,32 @@ fn merge(drives: &mut Vec<Drive>, news: Drive) {
     }
 }
 
-pub(crate) fn find(path: &Path) -> Found {
+pub(crate) fn find(path: &Path, archives: &Archives, cancel: &Cancel) -> Found {
+    if is_remote(path) {
+        return match places::look(path) {
+            Ok(Some(entry)) if entry.kind == ItemKind::File => Found::File,
+            Ok(None) => Found::Gone { nearest: nearest_folder(path, places::is_folder) },
+            _ => Found::Folder,
+        };
+    }
+    let stopped = || cancel.is_stopped();
+    if let Some(place) = archives.split(path) {
+        // The archive itself counts as a folder also when it is damaged. Opening it tells the user the reason.
+        if place.inside.is_empty() || archives.is_folder(path, &stopped) {
+            return Found::Folder;
+        }
+        let packed = archives
+            .locate(path, false, &stopped)
+            .and_then(|place| Ok(archives.contents(&place.file, &stopped)?.item(&place.inside).is_some()));
+        match packed {
+            Ok(true) => return Found::Packed,
+            Ok(false) => {
+                let is_folder = |folder: &Path| folder.is_dir() || archives.is_folder(folder, &stopped);
+                return Found::Gone { nearest: nearest_folder(path, is_folder) };
+            }
+            Err(_) => return Found::Folder,
+        }
+    }
     let Ok(long) = long_path(path) else { return Found::Gone { nearest: None } };
     match fs::metadata(&long) {
         Ok(data) if data.is_dir() => Found::Folder,
@@ -181,48 +231,6 @@ pub(crate) fn find(path: &Path) -> Found {
         // It may well be there, such as without permission. Opening it tells the user the reason.
         Err(_) => Found::Folder,
     }
-}
-
-fn folders_in(folder: &Path, show_hidden: bool, cancel: &Cancel) -> Result<Option<Inside>, FolderError> {
-    folders_up_to(MOST_FOLDERS, folder, show_hidden, cancel)
-}
-
-/// `None` when it was cancelled.
-fn folders_up_to(
-    most: usize,
-    folder: &Path,
-    show_hidden: bool,
-    cancel: &Cancel,
-) -> Result<Option<Inside>, FolderError> {
-    let mut items = Vec::new();
-    let mut paths = Vec::new();
-    for entry in fs::read_dir(long_path(folder)?)? {
-        if cancel.is_stopped() {
-            return Ok(None);
-        }
-        let entry = entry?;
-        // Windows gives these together with the name, so no other call to the disk is made.
-        let Ok(data) = entry.metadata() else { continue };
-        let hidden = data.file_attributes() & HIDDEN != 0;
-        if data.file_attributes() & DIRECTORY != 0 && (show_hidden || !hidden) {
-            let name = entry.file_name();
-            paths.push(folder.join(&name));
-            items.push(Item {
-                name: name.to_string_lossy().into_owned(),
-                kind: ItemKind::Folder,
-                size: 0,
-                modified: None,
-                hidden,
-                system: false,
-                cloud_only: false,
-            });
-        }
-    }
-    let sorted = sort_items(&items, SortOrder::default(), &|| cancel.is_stopped());
-    Ok(sorted.map(|sorted| Inside {
-        folders: sorted.iter().take(most).map(|at| paths[*at].clone()).collect(),
-        has_more: sorted.len() > most,
-    }))
 }
 
 #[cfg(test)]

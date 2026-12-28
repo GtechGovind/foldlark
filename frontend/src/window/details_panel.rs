@@ -6,6 +6,7 @@ use backend_core::{
     actions::ActionId,
     items::{Item, ItemKind, calendar, day_of},
 };
+use backend_engine::drives::Permissions;
 use gpui::{
     Animation, AnimationExt, AnyElement, Context, Div, FontWeight, IntoElement, ObjectFit, ParentElement, Role,
     SharedString, Stateful, Styled, StyledImage, Window, div, img, prelude::*, px, relative,
@@ -81,8 +82,13 @@ impl MainWindow {
         let offset = Backend::engine(cx).files.clock_offset();
         let now = SystemTime::now();
         let picture = self.details.picture;
+        let rights = self.details.rights.as_ref();
         let lines = vec![
             ("window.details.type", type_of(&item)),
+            (
+                "window.details.target",
+                self.details.target.as_ref().map(|it| it.display().to_string()).unwrap_or_default(),
+            ),
             ("window.details.size", size_of(&item)),
             ("window.details.pixels", picture.map(|it| format!("{} x {}", it.width, it.height)).unwrap_or_default()),
             match picture.and_then(|picture| picture.taken) {
@@ -91,13 +97,20 @@ impl MainWindow {
                     ("window.details.changed", item.modified.map(|date| when(date, now, offset)).unwrap_or_default())
                 }
             },
+            ("window.details.rights", rights.map(|rights| mode_words(rights.mode)).unwrap_or_default()),
+            ("window.details.owner", rights.map(owner_words).unwrap_or_default()),
         ];
         Some(
             panel
                 .child(self.look(&item, cx))
                 .child(self.facts(item.name.clone(), lines, cx))
                 .child(div().flex_1())
-                .when(item.kind == ItemKind::File, |panel| panel.child(preview_button(cx)))
+                .when(self.details.target.is_some(), |panel| {
+                    panel.child(wide_button("forward", t("window.link.go"), ActionId::GoToTarget, cx))
+                })
+                .when(item.kind == ItemKind::File, |panel| {
+                    panel.child(wide_button("eye", t("action.preview"), ActionId::Preview, cx))
+                })
                 .into_any_element(),
         )
     }
@@ -212,9 +225,14 @@ fn waiting_page(cx: &Context<MainWindow>) -> impl IntoElement + use<> {
     motion::waiting(bars, "waiting")
 }
 
-fn preview_button(cx: &Context<MainWindow>) -> impl IntoElement + use<> {
-    let (colors, label) = (colors(cx), t("action.preview"));
-    pressable("preview", label, cx)
+fn wide_button(
+    sign: &'static str,
+    label: &'static str,
+    action: ActionId,
+    cx: &Context<MainWindow>,
+) -> impl IntoElement + use<> {
+    let colors = colors(cx);
+    pressable(label, label, cx)
         .h(px(38.))
         .flex_none()
         .justify_center()
@@ -224,9 +242,20 @@ fn preview_button(cx: &Context<MainWindow>) -> impl IntoElement + use<> {
         .bg(colors.behind[1])
         .hover(|button| button.bg(colors.line))
         .font_weight(FontWeight(620.))
-        .child(icons::icon("eye", px(18.)).text_color(colors.text))
+        .child(icons::icon(sign, px(18.)).text_color(colors.text))
         .child(label)
-        .on_click(cx.listener(|this, _, window, cx| this.run_action(ActionId::Preview, window, cx)))
+        .on_click(cx.listener(move |this, _, window, cx| this.run_action(action, window, cx)))
+}
+
+/// As every tool for Linux writes it, such as "rwxr-xr--": for the owner, the group and everybody else.
+fn mode_words(mode: u32) -> String {
+    let letter = |at: u32| if mode & (1 << (8 - at)) == 0 { '-' } else { ['r', 'w', 'x'][at as usize % 3] };
+    (0..9).map(letter).collect()
+}
+
+/// Such as "anna, users". Not every server says it.
+fn owner_words(rights: &Permissions) -> String {
+    [&rights.owner, &rights.group].into_iter().flatten().map(String::as_str).collect::<Vec<_>>().join(", ")
 }
 
 const MONTHS: [&str; 12] = [
@@ -245,7 +274,7 @@ const MONTHS: [&str; 12] = [
 ];
 
 /// Such as "Today, 18:22" or "2 Dec, 09:15". `offset` is what the user's clock adds to world time, in seconds.
-fn when(date: SystemTime, now: SystemTime, offset: i64) -> String {
+pub fn when(date: SystemTime, now: SystemTime, offset: i64) -> String {
     let (day, today) = (day_of(date, offset), day_of(now, offset));
     let ((year, month, of_month), (this_year, ..)) = (calendar(day), calendar(today));
     let name = match today - day {

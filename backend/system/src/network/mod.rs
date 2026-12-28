@@ -1,7 +1,9 @@
-//! PCs in the network, their shared folders, and the Linux systems on this PC.
+//! What Windows does in the network: PCs, their shared folders, and sharing with devices near by.
 
-mod linux;
 mod shares;
+mod sheet;
+mod windows_sharing;
 
-pub use linux::{linux_path, linux_systems};
 pub use shares::{mapped_computers, shares_of};
+pub use sheet::{Shareable, show_sheet};
+pub use windows_sharing::{Receiving, receiving};

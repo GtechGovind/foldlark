@@ -134,8 +134,11 @@ impl Palette {
         self.scroll.scroll_to_item(0, ScrollStrategy::Top);
         let words = Words::parse(&self.text);
         // Files that still match stay until the answer comes, so the list does not blink.
-        self.files.retain(|found| words.as_ref().is_some_and(|words| place(words, &found.item.name).is_some()));
-        if let (Some(words), true) = (words, Kind::is_on_disk(self.only)) {
+        // What is inside them or how large they are is not known here, so such a search begins empty.
+        let names_tell = words.as_ref().filter(|words| words.filter().is_none() && !words.needs_files());
+        self.files.retain(|found| names_tell.is_some_and(|words| place(words, &found.item.name).is_some()));
+        self.inside_files = None;
+        if let (true, Some(words)) = (Kind::is_on_disk(words.as_ref()), words) {
             match Backend::engine(cx).search.files(words, self.scope(cx)) {
                 Ok(job) => self.follow(job, window, cx),
                 Err(_) => {
@@ -156,7 +159,7 @@ impl Palette {
                 let shown = this.update_in(cx, |this, window, cx| {
                     this.answer(answer, cx);
                     // Without the index, the first names are not the best ones yet.
-                    if this.files_state != Some(State::ReadingFolders) {
+                    if !matches!(this.files_state, Some(State::ReadingFolders | State::ReadingFiles)) {
                         this.enter_waited(window, cx);
                     }
                 });
@@ -198,10 +201,14 @@ impl Palette {
         match answer {
             Ok(answer) => {
                 (self.files, self.total, self.files_state) = (answer.found, answer.total, Some(answer.state));
+                self.inside_files = answer.inside;
             }
             Err(code) => {
                 (self.files, self.total, self.files_state) = (Vec::new(), 0, Some(State::Complete));
+                self.inside_files = None;
                 self.message = Some(match code {
+                    "bad_pattern" => "search.error.pattern",
+                    code if code.starts_with("plugin_") => "search.error.inside",
                     "access_denied" => "search.error.denied",
                     "missing" | "not_found" | "drive_gone" => "search.error.missing",
                     _ => "search.error.files",

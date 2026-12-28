@@ -3,6 +3,8 @@
 //! Only the tab in front of the first window is read before that window shows. The other windows follow
 //! after its first frame, and the other tabs when they are chosen.
 
+mod closed;
+
 use std::time::Duration;
 
 use backend_core::{
@@ -19,6 +21,8 @@ use crate::{
     app::Backend,
     ui::{controls::text_button, text::t},
 };
+use closed::add_closed;
+pub(super) use closed::add_closed_tabs;
 
 /// Many changes in a row are saved together.
 const REST: Duration = Duration::from_secs(2);
@@ -147,7 +151,10 @@ fn open_saved(saved: SavedWindow, start: Option<Job>, cx: &mut App) -> Task<bool
     let bounds = saved.place.and_then(|place| remember::place_of(place, cx));
     // The session was read with a check, so there is always a tab.
     let Some(tabs) = Tabs::restore(saved.tabs, saved.active) else { return Task::ready(false) };
-    opening::open_window(opening::New { tabs, start, bounds, is_restored: true, workspace: saved.workspace }, cx)
+    opening::open_window(
+        opening::New { tabs, start, bounds, item: None, is_restored: true, workspace: saved.workspace },
+        cx,
+    )
 }
 
 /// Opens the other windows of the session behind the first one. Called once that is on screen.
@@ -250,20 +257,6 @@ pub(super) fn window_closed(this: &MainWindow, cx: &mut App) {
     }
 }
 
-/// Makes closed tabs of these windows, newer than all others.
-fn add_closed(windows: Vec<SavedWindow>, kept: &mut SavedSession) {
-    let mut closed = own_session(windows);
-    closed.close_all();
-    for ClosedTab { tab, at } in closed.closed {
-        kept.add_closed(tab, at);
-    }
-}
-
-/// The tabs of a window that shows something else now.
-pub(super) fn add_closed_tabs(window: SavedWindow, cx: &mut App) {
-    add_closed(vec![window], &mut cx.default_global::<Kept>().session);
-}
-
 /// A window opens for something else than the last time, such as a folder that another program asks for.
 pub(super) fn opens_anew(cx: &mut App) {
     let kept = cx.default_global::<Kept>();
@@ -294,23 +287,6 @@ impl MainWindow {
             }
         }
         saved
-    }
-
-    /// Keeps a tab that is about to close.
-    pub(super) fn keep_closed(&self, tab: &Tab, cx: &mut App) {
-        let at = self.tabs.all().iter().position(|other| other.id() == tab.id()).unwrap_or_default();
-        let saved = self.saved_tab(tab, cx);
-        cx.default_global::<Kept>().session.add_closed(saved, at);
-        changed(cx);
-    }
-
-    /// Opens the tab that was closed last, where it was.
-    pub(super) fn reopen_tab(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        let Some(ClosedTab { tab, at }) = cx.default_global::<Kept>().session.closed.pop() else { return };
-        let Some(tab) = Tab::restore(tab) else { return };
-        self.unchecked.insert(tab.id());
-        self.tabs.insert(tab, at);
-        self.show_tab(window, cx);
     }
 
     /// The folders of a tab that comes back may be gone since. They are looked at when it is first shown.

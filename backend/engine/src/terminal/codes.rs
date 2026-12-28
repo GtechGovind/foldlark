@@ -2,7 +2,10 @@
 //!
 //! Codes that are not known are left out without a trace, as every terminal does.
 
-use super::screen::{Clear, Color, Look, Screen};
+use super::{
+    cells::{Color, Look},
+    screen::{Clear, Screen},
+};
 
 /// More numbers than this in one code mean nothing.
 const MOST_NUMBERS: usize = 32;

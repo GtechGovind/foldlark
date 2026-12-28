@@ -1,6 +1,7 @@
 use backend_core::{
     actions::ActionId,
-    navigation::{Place, Terminal},
+    navigation::{Place, remote_path},
+    settings::Terminal,
 };
 use gpui::{TestAppContext, VisualTestContext};
 
@@ -105,4 +106,46 @@ fn a_visited_folder_is_found_by_pieces_of_its_name(cx: &mut TestAppContext) {
     cx.simulate_keystrokes("enter");
     assert_eq!(messages(cx), 1);
     assert!(view.read_with(cx, |view, _| view.address.is_typing()));
+}
+
+#[gpui::test]
+fn a_copied_path_is_one_key_press_away_until_something_is_typed(cx: &mut TestAppContext) {
+    let (folder, view, cx) = start(cx, |folder| Place::Folder(folder.make("here")));
+    let copied = folder.make("copied");
+    let offer = |cx: &mut VisualTestContext| {
+        cx.simulate_keystrokes("ctrl-l");
+        view.update(cx, |view, cx| view.offer(copied.clone(), cx));
+        cx.run_until_parked();
+    };
+    offer(cx);
+    assert!(cx.debug_bounds("suggestion-0").is_some());
+    // Typing means another place.
+    cx.simulate_input("x");
+    assert!(view.read_with(cx, |view, _| view.address.offers.copied.is_none()));
+    cx.simulate_keystrokes("escape");
+    offer(cx);
+    cx.simulate_keystrokes("enter");
+    until(cx, |cx| place(&view, cx) == Place::Folder(copied.clone()));
+    // Nobody needs an offer to stay, and nothing is kept once the box is gone.
+    offer(cx);
+    assert!(view.read_with(cx, |view, _| view.address.offers.copied.is_none()));
+}
+
+#[gpui::test]
+fn no_terminal_is_offered_where_other_programs_cannot_work(cx: &mut TestAppContext) {
+    let (folder, view, cx) = start(cx, |folder| Place::Folder(folder.make("one")));
+    let on_disk = |cx: &mut VisualTestContext| view.update(cx, |view, cx| view.folder_on_disk(cx));
+    until(cx, |cx| on_disk(cx) == Some(folder.0.join("one")));
+    std::fs::write(folder.0.join("two.zip"), "not really").unwrap();
+    for place in [remote_path("Nobody", "docs"), folder.0.join("two.zip")] {
+        run(&view, Command::Go(Place::Folder(place)), cx);
+        assert_eq!(on_disk(cx), None);
+        cx.run_until_parked();
+        assert_eq!(on_disk(cx), None);
+        cx.simulate_keystrokes("ctrl-l");
+        cx.simulate_input("cmd");
+        cx.run_until_parked();
+        assert!(!shown(&view, cx).contains(&"cmd".to_owned()));
+        cx.simulate_keystrokes("escape");
+    }
 }

@@ -7,12 +7,13 @@ needed, asks it questions, and ends it when it misbehaves. This page shows how t
 
 ## State of this version
 
-`plugins/api` (package `plugin-api`) is complete and has tests with real processes. The other folders under
-`plugins` hold a `README.md` with the job each plugin will have. No plugin program is built yet, and
-`backend-engine` does not call one yet. This page describes the interface as it is in the code.
+`plugins/api` (package `plugin-api`) is complete and has tests with real processes. Each folder under `plugins` has a
+`README.md` with its job. A folder without a `Cargo.toml` is not built yet. `plugins/git` is a small complete example.
+This page describes the interface as it is in the code.
 
 Plugins are part of this repository and are built with the app. There is no way to load a plugin from another
-place.
+place. [plugins/extensions](../plugins/extensions/README.md) has the design for add-ons of other people, and says why they
+are not built yet.
 
 ## What a plugin may use
 
@@ -149,6 +150,12 @@ The app passes its data folder as the first argument. `serve` then starts the lo
 `<data>\logs\<program>.log`. Use `backend_core::logs::Job` as the app does. A log line can hold only numbers and text
 from the source code, so a plugin cannot log a file name by mistake either. Without the argument the plugin works
 without logs.
+
+### Connections
+
+Whoever uses the app can see every connection in Settings, page "Network". Call `backend_core::logs::ledger::connect` with
+the name of the other computer right before connecting, keep what it gives as long as the connection, and tell it how
+many bytes went each way. `tests/structure.rs` fails for code that connects without it.
 
 ## The app's side
 

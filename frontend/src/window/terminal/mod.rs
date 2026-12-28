@@ -8,7 +8,6 @@ mod mouse;
 
 use std::ops::Range;
 
-use backend_core::{items::ItemPath, navigation::Place};
 use backend_engine::terminal::{self, Cursor, History, News, Terminal};
 use gpui::{
     AnyElement, AppContext, Bounds, ClipboardItem, Context, Entity, FocusHandle, IntoElement, ParentElement, Pixels,
@@ -216,7 +215,7 @@ impl MainWindow {
 
     /// Whether there is one now.
     fn start_terminal(&mut self, window: &mut Window, cx: &mut Context<Self>) -> bool {
-        let folder = self.terminal_folder().or_else(|| Backend::engine(cx).shell.home_folder());
+        let folder = self.folder_on_disk(cx).or_else(|| Backend::engine(cx).shell.home_folder());
         // An app that runs from a folder leaves nothing on this PC.
         let history = if app::is_portable(cx) { History::NotKept } else { History::Kept };
         let opened = folder.and_then(|folder| terminal::open(&folder, FIRST_SIZE, history).ok());
@@ -252,7 +251,7 @@ impl MainWindow {
 
     /// The window shows another folder. The terminal goes there as soon as it can.
     pub(super) fn follow_in_terminal(&self, cx: &Context<Self>) {
-        if let (Some((view, _)), Some(folder)) = (&self.terminal.view, self.terminal_folder()) {
+        if let (Some((view, _)), Some(folder)) = (&self.terminal.view, self.folder_on_disk(cx)) {
             view.read(cx).terminal.follow(&folder);
         }
     }
@@ -260,13 +259,6 @@ impl MainWindow {
     /// Whether the keyboard is in the terminal.
     pub(super) fn is_in_terminal(&self, window: &Window, cx: &Context<Self>) -> bool {
         self.terminal.view.as_ref().is_some_and(|(view, _)| view.read(cx).focus.is_focused(window))
-    }
-
-    fn terminal_folder(&self) -> Option<ItemPath> {
-        match &self.active_panes()?.active().current().place {
-            Place::Folder(folder) => Some(folder.clone()),
-            _ => None,
-        }
     }
 
     /// Below the files, as high as the user set but never more than half of the sheet.

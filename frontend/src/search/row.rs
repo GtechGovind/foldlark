@@ -2,6 +2,7 @@
 
 use std::{ops::Range, path::Path, time::SystemTime};
 
+use backend_core::search::{MatchLine, Words};
 use gpui::{
     AnyElement, App, ClickEvent, Context, FontWeight, HighlightStyle, IntoElement, ParentElement, Pixels, Role,
     SharedString, Styled, StyledText, Window, div, prelude::*, px, relative,
@@ -25,16 +26,24 @@ use crate::{
 
 pub const TITLE: Pixels = px(37.);
 pub const ROW: Pixels = px(44.);
+/// With a line of the file below its name.
+const TALL: Pixels = px(62.);
 /// Narrower lists have no room for the place of a file.
 const ROOMY: Pixels = px(620.);
+
+pub fn height(has_line: bool) -> Pixels {
+    if has_line { TALL } else { ROW }
+}
 
 impl Palette {
     pub fn draw_rows(&self, on_screen: Range<usize>, window: &Window, cx: &Context<Self>) -> Vec<AnyElement> {
         let is_roomy = window.viewport_size().width >= ROOMY;
         let now = SystemTime::now();
+        let words = Words::parse(&self.text);
+        let typed = words.as_ref().map_or("", Words::text);
         let draw = |at: usize| match self.rows.get(at)? {
             Row::Title(kind, all) => Some(self.draw_title(*kind, *all, cx)),
-            Row::Choice(choice) => Some(self.draw_choice(at == self.selected, choice, is_roomy, now, cx)),
+            Row::Choice(choice) => Some(self.draw_choice(at == self.selected, choice, typed, is_roomy, now, cx)),
             Row::Waiting(at) => Some(draw_waiting(*at, cx)),
         };
         on_screen.filter_map(draw).collect()
@@ -73,6 +82,7 @@ impl Palette {
         &self,
         is_selected: bool,
         choice: &Choice,
+        typed: &str,
         is_roomy: bool,
         now: SystemTime,
         cx: &Context<Self>,
@@ -80,7 +90,7 @@ impl Palette {
         let colors = colors(cx);
         let mark = HighlightStyle { font_weight: Some(FontWeight(770.)), ..HighlightStyle::default() };
         let name: SharedString = choice.name().to_owned().into();
-        let marked = marks(&name, &self.text).into_iter().map(|part| (part, mark));
+        let marked = marks(&name, typed).into_iter().map(|part| (part, mark));
         let (about, end): (SharedString, SharedString) = match choice {
             Choice::Command(action, needs) => (
                 needs.map(|needs| t(reason_key(needs)).into()).unwrap_or_default(),
@@ -109,6 +119,11 @@ impl Palette {
             Choice::File(found) => found.path.parent().map(|folder| folder.to_string_lossy().into_owned().into()),
             _ => (!about.is_empty()).then(|| about.clone()),
         };
+        let line = self.line_in(choice);
+        let whole = match line {
+            Some(line) => Some([whole.unwrap_or_default(), line_text(line).0].join(", ").into()),
+            None => whole,
+        };
         let is_command = matches!(choice, Choice::Command(..));
         let (clicked, is_blocked) = (choice.clone(), choice.is_blocked());
         let quiet = if is_selected { colors.text } else { colors.muted };
@@ -121,7 +136,7 @@ impl Palette {
             .when_some(whole, |row, whole| row.aria_description(whole))
             .when(is_command && !end.is_empty(), |row| row.aria_keyshortcuts(end.clone()))
             .w_full()
-            .h(ROW)
+            .h(height(line.is_some()))
             .flex()
             .items_center()
             .gap(px(14.))
@@ -137,10 +152,19 @@ impl Palette {
                 div()
                     .flex_1()
                     .min_w_0()
-                    .truncate()
-                    .text_size(px(sizes(cx).text + 1.))
-                    .when(is_blocked, |name| name.text_color(colors.muted))
-                    .child(StyledText::new(name).with_highlights(marked)),
+                    .child(
+                        div()
+                            .truncate()
+                            .text_size(px(sizes(cx).text + 1.))
+                            .when(is_blocked, |name| name.text_color(colors.muted))
+                            .child(StyledText::new(name).with_highlights(marked)),
+                    )
+                    .children(line.map(|line| {
+                        let (text, marks) = line_text(line);
+                        let mark = HighlightStyle { color: Some(colors.text.into()), ..mark };
+                        let marked = marks.into_iter().map(|part| (part, mark));
+                        div().truncate().text_color(quiet).child(StyledText::new(text).with_highlights(marked))
+                    })),
             )
             .when(is_roomy && !about.is_empty(), |row| {
                 row.child(div().w(px(136.)).flex_none().truncate().text_color(quiet).child(about))
@@ -150,6 +174,13 @@ impl Palette {
             })
             .into_any_element()
     }
+}
+
+/// Such as "12: the line itself", and the parts that match.
+fn line_text(line: &MatchLine) -> (SharedString, Vec<Range<usize>>) {
+    let start = line.number.map(|number| format!("{number}: ")).unwrap_or_default();
+    let marks = line.marks.iter().map(|(from, to)| start.len() + from..start.len() + to).collect();
+    (format!("{start}{}", line.text).into(), marks)
 }
 
 /// Soft shapes where a result will be.

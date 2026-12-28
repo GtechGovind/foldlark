@@ -2,10 +2,14 @@
 
 use std::io;
 
-use backend_core::{items::ItemPath, navigation::Place};
-use backend_engine::{Running, drives::Found};
+use backend_core::{
+    items::ItemPath,
+    navigation::{Place, is_remote},
+};
+use backend_engine::{Running, drives::Found, operations::Fetched};
 use gpui::{Context, Window};
 
+use super::links::folder_behind;
 use super::{
     MainWindow,
     going::Step,
@@ -34,13 +38,21 @@ impl MainWindow {
         let Ok(look) = Backend::engine(cx).drives.look(items) else {
             return self.tell("window.busy", window, cx);
         };
-        let asked_from = self.current();
+        let (asked_from, engine) = (self.current(), Backend::engine(cx).clone());
         // Not kept, because opening one thing must not cancel another.
         cx.spawn_in(window, async move |this, cx| {
-            let (mut folders, mut files) = (Vec::new(), Vec::new());
+            let (mut folders, mut files, mut packed) = (Vec::new(), Vec::new(), Vec::new());
             while let Some((path, found)) = look.next().await {
-                // What is gone fails to open like a file, with the right message.
-                if found == Found::Folder { folders.push(path) } else { files.push(path) }
+                match found {
+                    Found::Folder => folders.push(path),
+                    Found::Packed => packed.push(path),
+                    Found::File if !is_remote(&path) => match folder_behind(&engine, &path).await {
+                        Some(folder) => folders.push(folder),
+                        None => files.push(path),
+                    },
+                    // What is gone fails to open like a file, with the right message.
+                    Found::File | Found::Gone { .. } => files.push(path),
+                }
             }
             // The window may be closed by now.
             let _ = this.update_in(cx, |this, window, cx| {
@@ -54,6 +66,7 @@ impl MainWindow {
                 }
                 folders.for_each(|place| this.open_behind(place, cx));
                 this.open_files(files, window, cx);
+                this.open_packed(packed, window, cx);
                 cx.notify();
             });
         })
@@ -61,11 +74,16 @@ impl MainWindow {
     }
 
     fn open_files(&mut self, files: Vec<ItemPath>, window: &mut Window, cx: &mut Context<Self>) {
+        let engine = Backend::engine(cx);
+        files.iter().for_each(|file| engine.home.opened(file, false));
+        // Other apps cannot read a server, so they get a copy.
+        let (on_servers, files): (Vec<_>, Vec<_>) = files.into_iter().partition(|file| is_remote(file));
+        if !on_servers.is_empty() {
+            self.work(FileWork::Open(on_servers), window, cx);
+        }
         if files.is_empty() {
             return;
         }
-        let engine = Backend::engine(cx);
-        files.iter().for_each(|file| engine.home.opened(file, false));
         self.tell_failures(engine.shell.open(files), not_opened, window, cx);
     }
 
@@ -81,6 +99,20 @@ impl MainWindow {
 
     pub(super) fn put_on_clipboard(&mut self, cut: bool, window: &mut Window, cx: &mut Context<Self>) {
         let files = self.selected(cx);
+        if self.open_archive(cx).is_some() {
+            // Other apps can only paste files that are on the disk.
+            return self.work(FileWork::Fetch { items: files, reason: Fetched::Clipboard }, window, cx);
+        }
+        self.put_files_on_clipboard(files, cut, window, cx);
+    }
+
+    pub(super) fn put_files_on_clipboard(
+        &mut self,
+        files: Vec<ItemPath>,
+        cut: bool,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
         if Backend::engine(cx).shell.put_on_clipboard(&files, cut).is_err() {
             return self.tell("window.clipboard_failed", window, cx);
         }
@@ -136,7 +168,9 @@ impl MainWindow {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
-        let opened = Backend::engine(cx).shell.open_terminal(folder, as_admin);
+        let engine = Backend::engine(cx);
+        let which = engine.settings.read(|settings| settings.terminal);
+        let opened = engine.shell.open_terminal(folder, as_admin, which);
         self.tell_failures(opened, no_terminal, window, cx);
     }
 

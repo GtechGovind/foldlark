@@ -2,7 +2,8 @@
 
 use backend_core::{
     items::ItemPath,
-    navigation::{List, Terminal, Typed, fits, pieces, read_typed},
+    navigation::{List, Typed, fits, pieces, read_typed},
+    settings::Terminal,
 };
 use backend_engine::places::{Offered, Places};
 use gpui::{
@@ -31,6 +32,10 @@ pub(super) struct Offers {
     all: Vec<Offered>,
     visited: Vec<ItemPath>,
     pub chosen: Option<usize>,
+    /// A path that was copied elsewhere. Gone with the first typed letter.
+    pub copied: Option<ItemPath>,
+    /// Looks at the clipboard once each time the box opens.
+    pub copying: Option<Task<()>>,
     reading: Option<Task<()>>,
 }
 
@@ -40,6 +45,7 @@ pub(super) enum Row {
     Terminal(Terminal),
     Name(Offered),
     Visited(ItemPath),
+    Copied(ItemPath),
 }
 
 impl Row {
@@ -48,8 +54,11 @@ impl Row {
         match self {
             Self::Terminal(Terminal::CommandPrompt) => "cmd".into(),
             Self::Terminal(Terminal::PowerShell) => "powershell".into(),
-            Self::Terminal(Terminal::WindowsTerminal) => "wt".into(),
+            Self::Terminal(Terminal::Automatic) => "wt".into(),
+            Self::Terminal(Terminal::Linux) => "wsl".into(),
             Self::Name(offered) => offered.text.clone(),
+            // It may be a file, which has nothing behind it.
+            Self::Copied(path) => path.to_string_lossy().into_owned(),
             Self::Visited(folder) => format!(r"{}\", folder.to_string_lossy().trim_end_matches('\\')),
         }
     }
@@ -64,7 +73,8 @@ impl MainWindow {
     /// dropped with its task, so typing never waits.
     pub(super) fn suggest(&mut self, cx: &mut Context<Self>) {
         cx.notify();
-        self.address.offers.chosen = None;
+        let offers = &mut self.address.offers;
+        (offers.chosen, offers.copied, offers.copying) = (None, None, None);
         if self.address.typing() == Some(Typing::Visited) {
             return;
         }
@@ -110,9 +120,12 @@ impl MainWindow {
                 visited.filter(|folder| here.as_ref() != Some(folder)).take(MOST).cloned().map(Row::Visited).collect()
             }
             Some(Typing::Path) => {
+                if let Some(copied) = &offers.copied {
+                    return vec![Row::Copied(copied.clone())];
+                }
                 let text = self.address.input.read(cx).value();
                 // It needs a folder to open in.
-                let terminal = Terminal::named(&text).filter(|_| self.open_folder().is_some()).map(Row::Terminal);
+                let terminal = Terminal::named(&text).filter(|_| self.folder_on_disk(cx).is_some()).map(Row::Terminal);
                 let Some(Typed { list, start }) = self.typed(cx) else { return Vec::new() };
                 let fits = |offered: &&Offered| {
                     let name = offered.name.to_lowercase();
@@ -127,13 +140,15 @@ impl MainWindow {
     pub(super) fn choose_offer(&mut self, row: Row, window: &mut Window, cx: &mut Context<Self>) {
         match row {
             Row::Terminal(terminal) => {
-                let Some(folder) = self.open_folder() else { return };
-                let opened = Backend::engine(cx).shell.open_named_terminal(folder, terminal);
+                let Some(folder) = self.folder_on_disk(cx) else { return };
+                let opened = Backend::engine(cx).shell.open_terminal(folder, false, terminal);
                 self.tell_failures(opened, words::no_terminal, window, cx);
                 self.stop_typing(window, cx);
             }
             Row::Name(offered) => self.go_to_typed(offered.text, window, cx),
-            Row::Visited(folder) => self.go_to_typed(folder.to_string_lossy().into_owned(), window, cx),
+            Row::Visited(folder) | Row::Copied(folder) => {
+                self.go_to_typed(folder.to_string_lossy().into_owned(), window, cx)
+            }
         }
     }
 
@@ -151,6 +166,7 @@ impl MainWindow {
             let (name, detail) = self.offer_words(&row);
             let picture = match &row {
                 Row::Terminal(_) => icon("terminal", px(20.)).text_color(colors.muted).into_any_element(),
+                Row::Copied(_) => icon("paste", px(20.)).text_color(colors.muted).into_any_element(),
                 Row::Name(offered) if !offered.is_folder => {
                     icon("file", px(20.)).text_color(colors.muted).into_any_element()
                 }
@@ -171,7 +187,11 @@ impl MainWindow {
                 .font_weight(FontWeight(500.))
                 .map(|row| if is_chosen { row.bg(colors.selected) } else { row.hover(|row| row.bg(colors.raised)) })
                 .child(picture)
-                .child(div().flex_none().max_w(px(300.)).truncate().child(name))
+                .child(match &row {
+                    // The place counts here, and both ends of it say more than the middle.
+                    Row::Copied(_) => div().flex_1().min_w_0().truncate().text_ellipsis_middle().child(name),
+                    _ => div().flex_none().max_w(px(300.)).truncate().child(name),
+                })
                 .child(div().min_w_0().truncate().text_size(px(12.5)).text_color(colors.muted).child(detail))
                 // Before the click outside the box ends the typing.
                 .on_mouse_down(
@@ -209,11 +229,13 @@ impl MainWindow {
                 let name = match terminal {
                     Terminal::CommandPrompt => "window.address.open_cmd",
                     Terminal::PowerShell => "window.address.open_powershell",
-                    Terminal::WindowsTerminal => "window.address.open_terminal",
+                    Terminal::Automatic => "window.address.open_terminal",
+                    Terminal::Linux => "window.address.open_linux",
                 };
                 (t(name).into(), String::new())
             }
             Row::Name(offered) => (offered.name.clone(), String::new()),
+            Row::Copied(path) => (path.display().to_string(), t("window.address.copied").into()),
             Row::Visited(path) => {
                 let above = path.parent().map(|above| above.to_string_lossy().into_owned());
                 (words::folder_name(path, &self.sidebar.drives), above.unwrap_or_default())

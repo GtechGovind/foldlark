@@ -1,0 +1,30 @@
+[package]
+name = "plugin-remote"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[lib]
+# Without this the program and the library would want the same file name on the disk.
+name = "plugin_remote"
+
+[[bin]]
+name = "foldlark-remote"
+path = "src/main.rs"
+
+[dependencies]
+backend-core.workspace = true
+backend-system.workspace = true
+plugin-api.workspace = true
+windows = { workspace = true, features = [
+    "Win32_Networking_WinHttp",
+    "Win32_Storage_FileSystem",
+    "Win32_System_Threading",
+] }
+
+[dev-dependencies]
+windows = { workspace = true, features = ["Win32_Security_Cryptography"] }
+
+[lints]
+workspace = true

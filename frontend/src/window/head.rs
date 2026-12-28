@@ -1,20 +1,21 @@
 //! The head of the open sheet: its name, what is in it, and what is done most, one click away.
 
-use backend_core::{actions::ActionId, navigation::Place};
+use backend_core::{actions::ActionId, navigation::Place, settings::ViewAs};
 use gpui::{
     AnyElement, ClickEvent, Context, InteractiveElement, IntoElement, ParentElement, Role, StatefulInteractiveElement,
     Styled, div, prelude::FluentBuilder, px,
 };
-use gpui_component::{Disableable, button::Button};
+use gpui_component::{Disableable, button::Button, tooltip::Tooltip};
 
 use super::{MainWindow, words};
 use crate::{
-    files::FolderFacts,
+    files::{Branch, FolderFacts},
     menus::{self, Menu, Row},
     ui::{
         controls::{component_icon, icon_button, pressable, text_button, with_shortcut},
+        icons::icon,
         text::{number, size, t, t_with},
-        theme::{colors, sizes},
+        theme::{Colors, colors, sizes},
     },
 };
 
@@ -77,8 +78,8 @@ impl MainWindow {
         } else {
             let selected = colors(cx).selected;
             let is_on = |action| match action {
-                ActionId::ViewDetails => !shown.icons,
-                ActionId::ViewIcons => shown.icons,
+                ActionId::ViewDetails => shown.view_as == ViewAs::Rows,
+                ActionId::ViewIcons => shown.view_as == ViewAs::Icons,
                 ActionId::SplitPanes => is_split,
                 ActionId::SplitDown => is_split_down,
                 _ => false,
@@ -104,6 +105,7 @@ impl MainWindow {
         let name = words::place_name(place, &self.sidebar.drives);
         let folder = if let Place::Folder(folder) = place { Some(folder) } else { None };
         let texts = folder_texts(self.active_pane().map(|pane| pane.facts(cx)).unwrap_or_default()).join(", ");
+        let branch = self.active_pane().and_then(|pane| pane.shown_folder()?.read(cx).branch());
         div()
             .flex_1()
             .min_w_0()
@@ -136,6 +138,7 @@ impl MainWindow {
                     .text_color(colors.muted)
                     .child(texts),
             )
+            .children(branch.map(|branch| branch_sign(branch, &colors)))
     }
 
     /// A button for one action. When it cannot run now, it is grey and says why.
@@ -180,7 +183,7 @@ impl MainWindow {
     /// How the folder is sorted and divided.
     fn arrange_button(&self, cx: &mut Context<Self>) -> Button {
         let button = icon_button("arrange", "sort", t("window.tool.arrange"));
-        opens(button, cx, |this, cx| menus::arrange_menu(this.shown(cx)))
+        opens(button, cx, |this, cx| menus::arrange_menu(&this.shown(cx)))
     }
 
     /// Every tool that a narrow window has no room for.
@@ -190,10 +193,33 @@ impl MainWindow {
             let row = |(icon, label, action): Tool| Row::action(action, icon, label, &now);
             let edit = [EDIT[0], EDIT[2], EDIT[3]].map(row).into();
             let view = [VIEW[2], VIEW[3], VIEW[4]].map(row).into();
-            let sort = Row::sub("sort", "window.tool.arrange", menus::arrange_menu(this.shown(cx)));
+            let sort = Row::sub("sort", "window.tool.arrange", menus::arrange_menu(&this.shown(cx)));
             Menu::new(vec![edit, view, vec![sort]])
         })
     }
+}
+
+/// The branch of the repository around the folder, and how many files it lacks.
+fn branch_sign(branch: Branch, colors: &Colors) -> impl IntoElement + use<> {
+    let Branch { name, words, gone } = branch;
+    let label = [Some(words.clone()), gone.clone()].into_iter().flatten().collect::<Vec<_>>().join(", ");
+    div()
+        .id("branch")
+        .debug_selector(|| "branch".into())
+        .role(Role::Status)
+        .aria_label(label)
+        .min_w_0()
+        .max_w(px(260.))
+        .pt(px(5.))
+        .pl(px(6.))
+        .flex()
+        .items_center()
+        .gap(px(5.))
+        .text_color(colors.muted)
+        .child(icon("git", px(14.)).text_color(colors.muted))
+        .child(div().min_w_0().truncate().child(name))
+        .children(gone.map(|gone| div().flex_none().whitespace_nowrap().child(format!("({gone})"))))
+        .tooltip(move |window, cx| Tooltip::new(words.clone()).build(window, cx))
 }
 
 /// Makes this a button that opens a menu.

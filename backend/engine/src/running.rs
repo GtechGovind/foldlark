@@ -83,6 +83,11 @@ impl<T: Send + 'static> Running<T> {
         self.events.recv().await.ok()
     }
 
+    /// Whether a result is here that nobody has taken yet.
+    pub fn is_waiting(&self) -> bool {
+        !self.events.is_empty()
+    }
+
     /// Like [`Self::next`], for tests and plugins that may wait. Never call it from the window.
     pub fn next_blocking(&self) -> Option<T> {
         self.events.recv_blocking().ok()

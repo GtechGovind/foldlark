@@ -6,6 +6,9 @@ fn only_verbs_windows_has_are_offered() {
     assert!(offered_verbs(Path::new("picture.jpg")).contains(&Verb::SetAsWallpaper));
     assert!(offered_verbs(&std::env::temp_dir()).contains(&Verb::PinToHome));
     assert!(!offered_verbs(Path::new("notes.txt")).contains(&Verb::SetAsWallpaper));
+    let of_programs = offered_verbs(Path::new("program.exe"));
+    assert!(of_programs.contains(&Verb::RunAsAdmin) && of_programs.contains(&Verb::RunAsUser));
+    assert!(!offered_verbs(Path::new("notes.txt")).contains(&Verb::RunAsAdmin));
     assert_eq!(offered_verbs(Path::new("a.no-such-type-7f3a")), []);
     assert_eq!(offered_verbs(Path::new("no ending")), []);
 }

@@ -1,5 +1,7 @@
 //! The drive is gone or full, so the whole work had to stop: what is done, and a way to go on.
 
+use backend_core::navigation::is_remote;
+use backend_engine::operations::Task;
 use gpui::{App, WeakEntity, Window, div, prelude::*};
 use gpui_component::{WindowExt, dialog::DialogId};
 
@@ -23,7 +25,10 @@ const STORAGE_PAGE: &str = "ms-settings:storagesense";
 
 /// Whether the end of `work` needs more than a line in the panel.
 pub fn needs_dialog(work: &Work) -> bool {
+    let is_on_server = matches!(&work.task, Task::Copy { to, .. } | Task::Move { to, .. } if is_remote(to));
+    // Windows cannot make room on a server.
     matches!(work.summary.problem, Some("drive_gone" | "disk_full"))
+        && !is_on_server
         && work.again.is_some()
         && work.progress.items_total > 0
 }

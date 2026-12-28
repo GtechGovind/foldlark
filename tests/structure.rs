@@ -61,7 +61,7 @@ fn no_test_sits_between_the_code() {
 }
 
 /// What opens a connection, or lets others open one to us.
-const CONNECTS: [&str; 12] = [
+const CONNECTS: [&str; 13] = [
     "TcpStream::connect(",
     "TcpStream::connect_timeout(",
     "TcpListener::bind(",
@@ -74,6 +74,8 @@ const CONNECTS: [&str; 12] = [
     "HttpClient::new(",
     "StreamSocket::new(",
     "DatagramSocket::new(",
+    // Windows' own program connects for us.
+    r"OpenSSH\ssh.exe",
 ];
 
 /// Connections in this code beyond those that the user can see in the list of connections.

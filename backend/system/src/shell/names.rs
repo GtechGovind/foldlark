@@ -19,8 +19,16 @@ const PLACE: &str = r"SOFTWARE\Microsoft\Windows\CurrentVersion\Explorer\FolderD
 pub fn special_names() -> Vec<String> {
     let machine = Key::of_machine();
     let name = |id: &String| machine.read(&format!(r"{PLACE}\{id}"), "Name").ok()??.as_text();
-    let mut names: Vec<String> =
-        machine.names(PLACE).unwrap_or_default().iter().filter_map(name).map(|name| format!("shell:{name}")).collect();
+    let mut names: Vec<String> = machine
+        .open(PLACE)
+        .ok()
+        .flatten()
+        .map(|key| key.names())
+        .unwrap_or_default()
+        .iter()
+        .filter_map(name)
+        .map(|name| format!("shell:{name}"))
+        .collect();
     names.sort_by_key(|name| name.to_lowercase());
     names.dedup();
     names

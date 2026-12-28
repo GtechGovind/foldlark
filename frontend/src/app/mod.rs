@@ -3,36 +3,37 @@
 mod background;
 mod command_line;
 mod commands;
+mod dialogs;
 mod keys;
 mod look;
 pub(crate) mod portable;
 mod start;
+mod summon;
+pub mod updates;
 
-use std::{path::PathBuf, time::Duration};
+use std::{path::Path, time::Duration};
 
 use backend_core::logs::{self, events};
 use backend_engine::{
     Engine, explorer,
-    instance::{self, Ask, Start},
+    instance::{self, Ask, Listener, NAME, Start},
+    portable::ReadOnlyCopy,
+    private::PrivateFolder,
 };
 use gpui::{App, Global, QuitMode, WindowingRequest};
 
 pub use background::window_closed;
-pub use commands::{Command, FileWork, Run};
+pub use commands::{Arrive, Command, FileWork, Run};
 pub use keys::action_for_key;
 pub use look::{apply_look, change_settings};
 pub use portable::is_portable;
 pub use start::after_first_frame;
 #[cfg(test)]
 pub use start::follow_settings;
+pub use summon::is_taken as summon_is_taken;
 
 use crate::ui;
 use command_line::Wish;
-
-/// The variable with another data folder, for tests.
-const DATA: &str = "FOLDLARK_DATA";
-/// The name of the app's folder and of the pipe between its copies.
-const NAME: &str = "Foldlark";
 
 /// The one engine, for every screen: `Backend::engine(cx)`.
 pub struct Backend(Engine);
@@ -55,6 +56,7 @@ impl Backend {
 pub fn run() {
     let ask = match command_line::read(std::env::args_os().skip(1)) {
         Wish::App(ask) => ask,
+        Wish::Private => return run_private(),
         // Nobody is there to read an error of these two. Windows itself says what is wrong with a place.
         Wish::Special(place) => {
             let _ = explorer::show_special(&place);
@@ -62,7 +64,7 @@ pub fn run() {
         }
         Wish::GiveBack => std::process::exit(i32::from(explorer::give_back_now().is_err())),
     };
-    let (data, name, is_portable) = data_folder();
+    let instance::DataFolder { path: data, name, is_portable } = instance::data_folder();
     let listener = match instance::start_or_hand_over(&name, &ask) {
         Start::First(listener) => Some(listener),
         // Without a window, nobody could reach this copy.
@@ -70,13 +72,40 @@ pub fn run() {
         Start::NoAnswer => None,
         Start::HandedOver => return,
     };
-    let mut copy = is_portable.then(|| portable::copy_when_read_only(&data)).flatten();
-    let is_read_only = copy.is_some();
+    let copy = is_portable.then(|| portable::copy_when_read_only(&data)).flatten();
     let data = copy.as_ref().map_or(data, |copy| copy.data.clone());
+    let own = Own { read_only: copy, _private: None };
+    run_with(Engine::new(&data), &data, ask, listener, is_portable, own);
+}
+
+/// Next to the copy that runs already. All it keeps is in a folder that is gone at the end.
+fn run_private() {
+    let data = instance::data_folder();
+    let folder = match PrivateFolder::new(&std::env::temp_dir()) {
+        Ok(folder) => folder,
+        // Without a folder of its own it could leave traces. Nobody is there to read why.
+        Err(_) => std::process::exit(1),
+    };
+    let Ok(engine) = Engine::private(&data.path, &folder) else { std::process::exit(1) };
+    let path = folder.path.clone();
+    let own = Own { read_only: None, _private: Some(folder) };
+    run_with(engine, &path, Ask::Window, None, data.is_portable, own);
+}
+
+/// Folders that this copy of the app deletes when it ends.
+struct Own {
+    read_only: Option<ReadOnlyCopy>,
+    /// Only kept until then.
+    _private: Option<PrivateFolder>,
+}
+
+fn run_with(engine: Engine, data: &Path, ask: Ask, listener: Option<Listener>, is_portable: bool, own: Own) {
+    let is_read_only = own.read_only.is_some();
     let start = start::start_logs(data.join("logs"));
-    logs::ledger::keep(&data, "app");
-    let engine = Engine::new(&data);
+    logs::ledger::keep(data, "app");
     engine.last_session.prepare();
+    // Taken at the end, which can only come once.
+    let mut own = Some(own);
     let mut app = gpui_platform::application().with_assets(ui::icons::Icons).with_quit_mode(QuitMode::Explicit);
     if ask == Ask::Ready {
         app = app.with_windowing(WindowingRequest::Headless);
@@ -95,7 +124,7 @@ pub fn run() {
         cx.set_global(start::LaterStarts(listener));
         cx.on_window_closed(|cx, _| background::window_closed(cx)).detach();
         cx.on_app_quit(move |cx| {
-            let copy = copy.take();
+            let own = own.take();
             crate::window::quit(cx);
             let engine = Backend::engine(cx);
             cx.background_executor().spawn(async move {
@@ -107,8 +136,8 @@ pub fn run() {
                 engine.close();
                 logs::note(events::APP_STOP);
                 logs::flush(Duration::from_millis(500));
-                // The last, because everything above still writes to it.
-                drop(copy);
+                // Last, so that nothing is written after it.
+                drop(own);
             })
         })
         .detach();
@@ -121,20 +150,4 @@ pub fn run() {
             start::open_window(ask, job, cx);
         }
     });
-}
-
-/// Settings, database, logs and saved pictures live here. Also the name that all copies with this data
-/// share, and whether the app runs from a folder with everything beside it.
-///
-/// Speed tests give another folder, so that they touch neither the user's data nor their running copy.
-fn data_folder() -> (PathBuf, String, bool) {
-    if let Some(folder) = std::env::var_os(DATA) {
-        let name = folder.to_string_lossy().replace(['\\', '/', ':'], "-");
-        return (folder.into(), name, false);
-    }
-    if let Some((folder, name)) = portable::folder() {
-        return (folder, name, true);
-    }
-    let local = std::env::var_os("LOCALAPPDATA").map_or_else(std::env::temp_dir, PathBuf::from);
-    (local.join(NAME), NAME.into(), false)
 }

@@ -9,6 +9,8 @@ pub enum Needs {
     OneItem,
     /// A real folder on screen, not Home or the Recycle Bin.
     Folder,
+    /// Not a folder on a server, which other programs cannot see.
+    OnThisPc,
     RecycleBin,
     /// Files on the clipboard.
     Clipboard,
@@ -28,6 +30,16 @@ pub enum Needs {
     LastSession,
     /// The window shows a workspace.
     Workspace,
+    /// Not in an archive, because Windows and other apps cannot look in there.
+    OnDisk,
+    /// The open folder is not in an archive that can only be read.
+    CanChange,
+    /// Only archives are selected, or an open one with nothing selected.
+    Archives,
+    /// Archives, or something in an open one.
+    Packed,
+    /// Not a private window, which remembers nothing.
+    Kept,
 }
 
 /// What is true in the active pane right now.
@@ -35,6 +47,7 @@ pub enum Needs {
 pub struct Situation {
     pub selected: usize,
     pub in_folder: bool,
+    pub on_server: bool,
     pub in_recycle_bin: bool,
     pub can_paste: bool,
     pub can_go_back: bool,
@@ -49,6 +62,14 @@ pub struct Situation {
     pub pins: usize,
     pub can_bring_back: bool,
     pub in_workspace: bool,
+    /// The open folder is an archive, or in one.
+    pub in_archive: bool,
+    /// That archive cannot be changed.
+    pub is_read_only: bool,
+    /// Every selected item is an archive.
+    pub only_archives: bool,
+    /// The window is a private one.
+    pub is_private: bool,
 }
 
 impl Needs {
@@ -58,6 +79,7 @@ impl Needs {
             Self::Selection => now.selected > 0,
             Self::OneItem => now.selected == 1,
             Self::Folder => now.in_folder,
+            Self::OnThisPc => !now.on_server,
             Self::RecycleBin => now.in_recycle_bin,
             Self::Clipboard => now.can_paste,
             Self::Back => now.can_go_back,
@@ -71,6 +93,12 @@ impl Needs {
             Self::ClosedTab => now.can_reopen,
             Self::LastSession => now.can_bring_back,
             Self::Workspace => now.in_workspace,
+            Self::OnDisk => !now.in_archive,
+            Self::CanChange => !now.is_read_only,
+            Self::Archives if now.selected == 0 => now.in_archive,
+            Self::Archives => now.only_archives,
+            Self::Packed => now.in_archive || (now.selected > 0 && now.only_archives),
+            Self::Kept => !now.is_private,
         }
     }
 
@@ -80,6 +108,7 @@ impl Needs {
             Self::Selection => "nothing_selected",
             Self::OneItem => "not_one_selected",
             Self::Folder => "not_in_folder",
+            Self::OnThisPc => "on_a_server",
             Self::RecycleBin => "not_in_recycle_bin",
             Self::Clipboard => "nothing_to_paste",
             Self::Back => "nothing_behind",
@@ -93,6 +122,10 @@ impl Needs {
             Self::ClosedTab => "no_closed_tab",
             Self::LastSession => "nothing_to_bring_back",
             Self::Workspace => "no_workspace",
+            Self::OnDisk => "in_archive",
+            Self::CanChange => "read_only_archive",
+            Self::Archives | Self::Packed => "no_archive",
+            Self::Kept => "private_window",
         }
     }
 }

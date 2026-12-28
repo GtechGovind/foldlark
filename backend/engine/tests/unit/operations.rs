@@ -281,3 +281,26 @@ fn deleting_what_the_pc_needs_is_asked_as_a_danger() {
         place.run_with(Task::Delete { items: vec![place.path("many")], forever: true, ask: false }, |_| Reply::No);
     assert!(matches!(&ran.questions[0], Question::Delete(asked) if asked.dangers == [Danger::ManyItems]));
 }
+
+#[test]
+fn a_new_file_from_a_template_can_be_undone() {
+    use backend_system::shell::{Template, TemplateContent};
+    let place = Place::new();
+    let own = place.file("mine/Letter.txt", "Dear");
+    let contents = [
+        (TemplateContent::Nothing, "New.txt", ""),
+        (TemplateContent::CopyOf(own), "New (2).txt", "Dear"),
+        (TemplateContent::Bytes(b"PK".into()), "New (3).txt", "PK"),
+    ];
+    place.folder("to");
+    for (content, name, text) in contents {
+        let template = Template { name: "Text".into(), ending: ".txt".into(), content, is_own: false };
+        let ran = place.run(Task::NewFrom { inside: place.path("to"), name: "New".into(), template });
+        assert_eq!(ran.summary.made, Some(place.path("to").join(name)));
+        assert_eq!(place.read(&format!("to/{name}")), text);
+    }
+    for _ in 0..3 {
+        assert_eq!(place.run(Task::Undo(None)).summary.done, 1);
+    }
+    assert!(place.tree("to").is_empty());
+}

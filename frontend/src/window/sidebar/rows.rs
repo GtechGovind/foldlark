@@ -188,7 +188,7 @@ impl MainWindow {
         self.active_panes().is_some_and(|panes| panes.active().current().place == *place)
     }
 
-    fn row(
+    pub(super) fn row(
         &self,
         id: impl Into<gpui::ElementId>,
         label: SharedString,
@@ -232,6 +232,9 @@ pub(super) fn right_click(
         cx.listener(move |this, event: &MouseDownEvent, window, cx| {
             // The empty part of the sidebar has a menu of its own.
             cx.stop_propagation();
+            if !Backend::engine(cx).menus.are_allowed() {
+                return;
+            }
             menus::open(menu(this, cx), event.position, this.run.clone(), window, cx);
         }),
     )
@@ -253,17 +256,17 @@ pub(super) fn opens(row: Stateful<Div>, place: Place, cx: &mut Context<MainWindo
 }
 
 /// The icon in front of a row.
-fn sign(name: &'static str, is_here: bool, cx: &Context<MainWindow>) -> Svg {
+pub(super) fn sign(name: &'static str, is_here: bool, cx: &Context<MainWindow>) -> Svg {
     let colors = colors(cx);
     icon(name, px(20.)).text_color(if is_here { colors.accent_text } else { colors.text })
 }
 
-fn row_name(name: SharedString) -> Div {
+pub(super) fn row_name(name: SharedString) -> Div {
     div().flex_1().min_w_0().truncate().child(name)
 }
 
 /// A few letters at the end of a row, such as the free space.
-fn note(text: SharedString, cx: &Context<MainWindow>) -> Div {
+pub(super) fn note(text: SharedString, cx: &Context<MainWindow>) -> Div {
     div()
         .flex_none()
         .text_size(px(sizes(cx).text - 2.))

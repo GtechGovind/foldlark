@@ -1,5 +1,6 @@
 //! A PowerShell inside the window. It goes along with the folder on screen while it waits for a command.
 
+mod cells;
 mod codes;
 mod screen;
 
@@ -23,8 +24,9 @@ use backend_system::{
 
 use crate::{Cancel, Events, Running};
 pub use backend_system::shell::History;
+pub use cells::{Cell, Color, Line, Look};
 use codes::{Reader, Said};
-pub use screen::{Cell, Color, Cursor, Line, Look, Screen};
+pub use screen::{Cursor, Screen};
 
 /// A console takes what follows the escape sign at once as a part of the same key.
 const AFTER_ESCAPE: Duration = Duration::from_millis(50);

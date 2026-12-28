@@ -8,7 +8,13 @@ use std::{
     os::windows::{ffi::OsStrExt, fs::OpenOptionsExt},
     path::{Component, Path, PathBuf, Prefix},
 };
-use windows::Win32::Storage::FileSystem::{FILE_FLAG_BACKUP_SEMANTICS, FILE_FLAGS_AND_ATTRIBUTES, FILE_LIST_DIRECTORY};
+use windows::{
+    Win32::Storage::FileSystem::{
+        FILE_ATTRIBUTE_HIDDEN, FILE_FLAG_BACKUP_SEMANTICS, FILE_FLAGS_AND_ATTRIBUTES, FILE_LIST_DIRECTORY,
+        SetFileAttributesW,
+    },
+    core::HSTRING,
+};
 
 /// The `\\?\` form of a full path, which Windows uses exactly as written.
 ///
@@ -46,6 +52,13 @@ pub fn long_path(path: &Path) -> Result<PathBuf, FolderError> {
         }
     }
     Ok(long)
+}
+
+/// Shows `folder` only to those who want to see hidden files.
+pub fn hide(folder: &Path) -> Result<(), FolderError> {
+    let folder = HSTRING::from(long_path(folder)?.as_path());
+    // SAFETY: the path lives through the call.
+    Ok(unsafe { SetFileAttributesW(&folder, FILE_ATTRIBUTE_HIDDEN) }?)
 }
 
 /// Opens a folder for listing or watching. Others may still rename or delete it.

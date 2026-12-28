@@ -5,7 +5,7 @@ use std::time::Duration;
 use backend_core::{
     actions::ActionId,
     logs::{Job, events},
-    navigation::Place,
+    navigation::{Place, remote_path},
     settings::StartIn,
 };
 use backend_engine::Engine;
@@ -121,6 +121,26 @@ fn a_folder_that_is_gone_leads_to_the_nearest_and_a_missing_drive_stays(cx: &mut
     assert_eq!(place(&view, cx), missing);
     cx.simulate_keystrokes("ctrl-tab");
     until(cx, |cx| place(&view, cx) == Place::Folder(folder.0.clone()));
+}
+
+#[gpui::test]
+fn a_server_is_not_asked_before_its_tab_is_in_front(cx: &mut TestAppContext) {
+    let (folder, view, cx) = start(cx, |folder| Place::Folder(folder.make("one")));
+    let server = Place::Folder(remote_path("Nobody", "docs"));
+    run(&view, Command::GoInNewTab(server.clone()), cx);
+    save(cx);
+    start_again(&folder, cx);
+    let (window, view) = windows(cx).remove(0);
+    let cx = &mut VisualTestContext::from_window(window, cx);
+    assert_eq!(places(cx, 0), [Place::Folder(folder.0.join("one")), server.clone()]);
+    // Without a pane, nobody has asked for the folder.
+    let is_read = |cx: &VisualTestContext| {
+        view.read_with(cx, |view, _| view.panes.keys().any(|(tab, _)| *tab == view.tabs.all()[1].id()))
+    };
+    assert!(!is_read(cx));
+    cx.simulate_keystrokes("ctrl-tab");
+    assert!(is_read(cx));
+    assert_eq!(place(&view, cx), server);
 }
 
 #[gpui::test]

@@ -1,4 +1,4 @@
-use super::*;
+use super::{folders::MOST_FOLDERS, *};
 
 /// A folder of its own under the system temp folder, removed at the end.
 struct Folder(PathBuf);
@@ -17,13 +17,17 @@ impl Drop for Folder {
     }
 }
 
+fn drives() -> Drives {
+    Drives::new(&Archives::new(&std::env::temp_dir().join("no data")))
+}
+
 #[test]
 fn a_look_tells_folders_files_and_the_nearest_folder_of_what_is_gone() {
     let folder = Folder::new("look");
     let file = folder.0.join("file.txt");
     fs::write(&file, "test").unwrap();
     let gone = folder.0.join(r"gone\deeper");
-    let running = Drives.look(vec![folder.0.clone(), file, gone, "not a full path".into()]).unwrap();
+    let running = drives().look(vec![folder.0.clone(), file, gone, "not a full path".into()]).unwrap();
     let found: Vec<Found> = std::iter::from_fn(|| running.next_blocking()).map(|(_, found)| found).collect();
     let nearest = Some(folder.0.clone());
     assert_eq!(found, [Found::Folder, Found::File, Found::Gone { nearest }, Found::Gone { nearest: None }]);
@@ -36,10 +40,10 @@ fn folders_are_sorted_and_files_left_out() {
         fs::create_dir(folder.0.join(name)).unwrap();
     }
     fs::write(folder.0.join("file"), "test").unwrap();
-    let inside = Drives.folders_in(folder.0.clone(), false).unwrap().next_blocking().unwrap().unwrap();
+    let inside = drives().folders_in(folder.0.clone(), false).unwrap().next_blocking().unwrap().unwrap();
     assert_eq!(inside.folders, ["a", "B2", "b10"].map(|name| folder.0.join(name)));
     assert!(!inside.has_more);
-    let gone = Drives.folders_in(folder.0.join("gone"), false).unwrap().next_blocking();
+    let gone = drives().folders_in(folder.0.join("gone"), false).unwrap().next_blocking();
     assert_eq!(gone, Some(Err("not_found")));
 }
 
@@ -49,10 +53,11 @@ fn a_long_list_of_folders_is_cut() {
     for number in 0..=MOST_FOLDERS {
         fs::create_dir(folder.0.join(number.to_string())).unwrap();
     }
-    let inside = folders_in(&folder.0, false, &Cancel::default()).unwrap().unwrap();
+    let Drives(archives) = drives();
+    let inside = first_folders_in(&folder.0, false, &archives, &Cancel::default()).unwrap().unwrap();
     assert_eq!((inside.folders.len(), inside.has_more), (MOST_FOLDERS, true));
     assert_eq!(
-        folders_in(&folder.0, false, &{
+        first_folders_in(&folder.0, false, &archives, &{
             let cancel = Cancel::default();
             cancel.stop();
             cancel
@@ -76,7 +81,7 @@ fn a_drive_keeps_its_name_while_it_is_asked_again() {
 
 #[test]
 fn the_drives_of_this_pc_arrive_and_the_watch_ends_when_dropped() {
-    let running = Drives.watch().unwrap();
+    let running = drives().watch().unwrap();
     let system = PathBuf::from(format!(r"{}\", std::env::var("SystemDrive").unwrap()));
     loop {
         let drives = running.next_blocking().unwrap();
@@ -84,6 +89,6 @@ fn the_drives_of_this_pc_arrive_and_the_watch_ends_when_dropped() {
             break;
         }
     }
-    let space = Drives.space(system).unwrap().next_blocking().unwrap();
+    let space = drives().space(system).unwrap().next_blocking().unwrap();
     assert!(space.free > 0 && space.free < space.total);
 }

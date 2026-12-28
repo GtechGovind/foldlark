@@ -1,7 +1,8 @@
 //! A new window opens where the last one was.
 
 use backend_core::settings::WindowPlace;
-use gpui::{App, Bounds, Context, DisplayId, Pixels, Point, Window, WindowBounds, point, px, size};
+use backend_engine::hotkey::Screen;
+use gpui::{App, Bounds, Context, DisplayId, Pixels, Point, Size, Window, WindowBounds, point, px, size};
 
 use super::{MainWindow, session};
 use crate::app::Backend;
@@ -50,10 +51,26 @@ pub fn place_of(place: WindowPlace, cx: &App) -> Option<(WindowBounds, Option<Di
     Some((bounds, Some(display.id())))
 }
 
+/// The corner of a new window in the middle of this screen. `None` when it opens there anyway.
+pub fn corner_on(screen: Screen, cx: &App) -> Option<Point<Pixels>> {
+    if place(None, cx).and_then(|(_, display)| display).is_some_and(|display| u64::from(display) == screen) {
+        return None;
+    }
+    let last = Backend::engine(cx).settings.read(|settings| settings.window);
+    let display = cx.displays().into_iter().find(|display| u64::from(display.id()) == screen)?;
+    let free = display.visible_bounds();
+    let middle = Bounds::centered_at(free.center(), last_size(last));
+    // The head of a window that is too large must stay in reach.
+    Some(point(middle.left().max(free.left()), middle.top().max(free.top())))
+}
+
+fn last_size(last: Option<WindowPlace>) -> Size<Pixels> {
+    last.map_or(size(px(1100.), px(720.)), |last| size(px(last.width.into()), px(last.height.into())))
+}
+
 /// Where a new window opens, or `None` for a place that Windows chooses.
 pub fn place(at: Option<Point<Pixels>>, cx: &App) -> Option<(WindowBounds, Option<DisplayId>)> {
     let last = Backend::engine(cx).settings.read(|settings| settings.window);
-    let last_size = last.map_or(size(px(1100.), px(720.)), |last| size(px(last.width.into()), px(last.height.into())));
     let others = cx.windows().len();
     let corner = match (at, last) {
         (Some(at), _) => at,
@@ -63,7 +80,7 @@ pub fn place(at: Option<Point<Pixels>>, cx: &App) -> Option<(WindowBounds, Optio
         }
         (None, None) => return None,
     };
-    let bounds = Bounds::new(corner, last_size);
+    let bounds = Bounds::new(corner, last_size(last));
     let display = cx.displays().into_iter().find(|display| display.bounds().contains(&bounds.center()));
     if at.is_none() && display.is_none() {
         // The monitor is gone since.

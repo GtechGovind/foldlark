@@ -65,7 +65,7 @@ fn values_replace_only_names_that_are_known() {
 #[test]
 fn a_terminal_is_named_by_its_name_alone() {
     assert_eq!(Terminal::named(" CMD "), Some(Terminal::CommandPrompt));
-    assert_eq!(Terminal::named("wt.exe"), Some(Terminal::WindowsTerminal));
+    assert_eq!(Terminal::named("wt.exe"), Some(Terminal::Automatic));
     assert_eq!(Terminal::named("PowerShell"), Some(Terminal::PowerShell));
     for text in ["cmd /c del", "cmd.txt", r"C:\cmd", "", "c md"] {
         assert_eq!(Terminal::named(text), None, "{text}");

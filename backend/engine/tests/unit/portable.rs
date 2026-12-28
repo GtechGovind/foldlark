@@ -19,18 +19,6 @@ impl Drop for Folder {
 }
 
 #[test]
-fn only_a_folder_beside_the_program_turns_it_on() {
-    let folder = Folder::new("beside");
-    let program = folder.0.join("Foldlark.exe");
-    assert_eq!(folder_beside(&program), None);
-    fs::write(folder.0.join(FOLDER), "a file").unwrap();
-    assert_eq!(folder_beside(&program), None);
-    fs::remove_file(folder.0.join(FOLDER)).unwrap();
-    fs::create_dir(folder.0.join(FOLDER)).unwrap();
-    assert_eq!(folder_beside(&program), Some(folder.0.join(FOLDER)));
-}
-
-#[test]
 fn a_folder_that_can_be_written_to_is_used_itself() {
     let folder = Folder::new("writable");
     assert!(ReadOnlyCopy::when_needed(&folder.0, &folder.0).unwrap().is_none());

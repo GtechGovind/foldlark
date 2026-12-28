@@ -1,9 +1,11 @@
 //! The Settings page and the list of shortcuts. A change shows at once and is saved behind it.
 
+mod add_ons;
 mod controls;
 mod draw;
 mod explore;
 mod files;
+mod first_run;
 mod help;
 mod home;
 mod index;
@@ -15,7 +17,10 @@ mod options;
 mod preview;
 mod sample;
 mod search;
+mod summon;
 mod takeover;
+mod text_index;
+mod updates;
 mod windows;
 mod work;
 
@@ -40,6 +45,7 @@ use crate::{
     ui::{motion, text::t, theme},
 };
 
+pub use first_run::show_first_run;
 pub use help::show_help;
 
 /// In the order of the list at the left.
@@ -131,6 +137,7 @@ impl SettingsView {
 
     fn load_parts(&mut self, cx: &mut Context<Self>) {
         match PAGES[self.page].title {
+            "settings.files" => self.read_add_ons(cx),
             "settings.home" => self.read_never(cx),
             "settings.search" => self.open_index(cx),
             "settings.network" => self.read_connections(cx),
@@ -180,7 +187,9 @@ impl SettingsView {
             return;
         }
         let new = settings.read(Settings::clone);
-        if (new.index, &new.index_skips) != (self.saved.index, &self.saved.index_skips) {
+        let indexes =
+            |now: &Settings| (now.index, now.index_skips.clone(), now.text_index, now.text_index_folders.clone());
+        if indexes(&new) != indexes(&self.saved) {
             self.read_index(cx);
         }
         self.saved = new.clone();
@@ -198,9 +207,9 @@ impl SettingsView {
         self.asks_reset = false;
         self.change(
             |settings| {
-                // Fields that this version does not know belong to another one.
-                let other = std::mem::take(&mut settings.other);
-                *settings = Settings { other, ..Settings::default() };
+                // Fields that this version does not know belong to another one, and servers are no setting.
+                let (other, servers) = (std::mem::take(&mut settings.other), std::mem::take(&mut settings.servers));
+                *settings = Settings { other, servers, welcomed: settings.welcomed, ..Settings::default() };
             },
             cx,
         );

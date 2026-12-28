@@ -1,9 +1,10 @@
 //! Typing a path. The box takes the place of the head, and offers the folders that fit.
 
-pub(in crate::window) mod menu;
+pub(in crate::window) mod copied;
+mod menu;
 mod offers;
 
-use backend_core::{items::ItemPath, navigation::Place};
+use backend_core::navigation::Place;
 use backend_engine::places::Target;
 use gpui::{
     AnyElement, AppContext, Context, Entity, Focusable, InteractiveElement, IntoElement, KeyDownEvent, ParentElement,
@@ -113,15 +114,10 @@ impl MainWindow {
             input.focus(window, cx);
             input.select_all(window, cx);
         });
-        cx.notify();
-    }
-
-    /// The folder on screen. `None` for Home and other pages.
-    pub(super) fn open_folder(&self) -> Option<ItemPath> {
-        match &self.active_panes()?.active().current().place {
-            Place::Folder(folder) => Some(folder.clone()),
-            _ => None,
+        if typing == Typing::Path {
+            self.look_for_copied(cx);
         }
+        cx.notify();
     }
 
     pub(super) fn go_to_typed(&mut self, text: String, window: &mut Window, cx: &mut Context<Self>) {

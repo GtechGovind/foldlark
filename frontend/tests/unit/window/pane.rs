@@ -1,4 +1,4 @@
-use gpui::{TestAppContext, VisualTestContext, size};
+use gpui::{TestAppContext, VisualTestContext, px, size};
 
 use super::*;
 use crate::{

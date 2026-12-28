@@ -1,25 +1,27 @@
 //! The order in which the app starts, and what waits until the first frame is on screen.
 
 use std::{
-    path::PathBuf,
+    path::{Path, PathBuf},
     sync::mpsc::{Receiver, sync_channel},
     thread,
     time::Duration,
 };
 
 use backend_core::{
+    actions::{Action, action_named},
     logs::{self, Job, events},
-    navigation::Place,
 };
 use backend_engine::{
     Running, explorer,
-    instance::{Ask, Listener, Request},
+    hotkey::Screen,
+    instance::{self, Ask, Listener, Request},
+    private,
     settings::SettingsNews,
 };
-use gpui::{App, Global, Task};
+use gpui::{App, AppContext, Global, Task};
 
-use super::{Backend, background};
-use crate::{transfers, window};
+use super::{Backend, background, dialogs, summon, updates};
+use crate::{settings, sharing, transfers, window};
 
 /// The window waits no longer than this for the log file. The app also works without logs.
 const LOG_LIMIT: Duration = Duration::from_millis(50);
@@ -65,10 +67,14 @@ pub fn after_first_frame(cx: &mut App) {
     }
     background::follow(cx);
     window::open_waiting(cx);
+    sharing::follow(cx);
     if let Some(code) = std::mem::take(&mut cx.global_mut::<Working>().problem) {
         window::tell(window::settings_problem(code), cx);
     }
     super::portable::tell_read_only(cx);
+    summon::say_if_taken(cx);
+    updates::window_opened(cx);
+    settings::show_first_run(cx);
 }
 
 /// What the app does besides drawing: the index, and listening for later starts. Done once.
@@ -77,10 +83,12 @@ pub fn start_work(cx: &mut App) {
     let engine = Backend::engine(cx);
     cx.set_global(Working { problem: engine.settings.problem() });
     engine.search.start(&engine.settings);
-    // A copy for a test or in a folder must not replace the program of the user.
-    if std::env::var_os(super::DATA).is_none() && !super::is_portable(cx) {
+    // A copy for a test, a private one or one in a folder must not replace the program of the user.
+    if std::env::var_os(instance::DATA).is_none() && !engine.is_private && !super::is_portable(cx) {
         explorer::refresh_program();
     }
+    // Another thread deletes, and without one the next start does.
+    cx.background_spawn(async { private::clean_up(&std::env::temp_dir()) }).detach();
     if let Some(listener) = listener {
         follow_later_starts(listener, cx);
     }
@@ -97,6 +105,8 @@ pub fn follow_settings(cx: &mut App) -> Task<()> {
                 SettingsNews::Changed => {
                     super::apply_look(cx);
                     window::settings_changed(cx);
+                    summon::follow(cx);
+                    dialogs::follow(cx);
                 }
                 SettingsNews::NotUsed(_) => window::tell("window.settings.edit_not_used", cx),
                 SettingsNews::DatabaseReplaced => window::tell("window.database_replaced", cx),
@@ -113,56 +123,92 @@ fn follow_later_starts(listener: Listener, cx: &mut App) {
     // Without a thread, a later start opens its own window after a second.
     let Ok(requests) = listen else { return };
     background::set_reachable(true, cx);
+    summon::follow(cx);
+    dialogs::follow(cx);
     cx.spawn(async move |cx| {
         while let Some(request) = requests.next().await {
             cx.update(|cx| started_again(request, cx));
         }
-        cx.update(|cx| background::set_reachable(false, cx));
+        cx.update(|cx| {
+            background::set_reachable(false, cx);
+            summon::follow(cx);
+            dialogs::follow(cx);
+        });
     })
     .detach();
 }
 
 /// Answers first: opening a window can take longer than the other copy waits.
 fn started_again(request: Request, cx: &mut App) {
-    if request.newer && cx.windows().is_empty() && !transfers::is_working(cx) {
+    if request.newer && cx.windows().is_empty() && !transfers::is_working(cx) && !sharing::is_working(cx) {
         request.leave();
         return cx.quit();
     }
+    if let Ask::Run { action, on } = &request.ask {
+        return run_action(&request, action_named(action), on.as_deref(), cx);
+    }
+    // One that waits no longer opens its own window, but a second one does no harm.
     request.accept();
     if request.ask != Ask::Ready {
         open_window(request.ask, Job::start(events::APP), cx);
     }
 }
 
-/// A folder opens in the window used last. Without a folder, as from the Start menu, a new window opens.
-pub fn open_window(ask: Ask, job: Job, cx: &mut App) {
-    background::wake(cx);
-    let (folder, item) = match ask {
-        Ask::Window | Ask::Ready => (None, None),
-        Ask::Folder(folder) => (Some(folder), None),
-        Ask::Select(item) => (Some(item.parent().unwrap_or(&item).to_owned()), Some(item)),
-    };
-    match folder {
-        Some(folder) if !cx.windows().is_empty() => {
-            window::open_from_outside(folder, cx);
-            if let Some(item) = item {
-                window::select_from_outside(&item, cx);
+/// Does what the action does in the window used last, or says why it cannot.
+fn run_action(request: &Request, action: Option<&'static Action>, on: Option<&Path>, cx: &mut App) {
+    let checked = action.ok_or("unknown_action").and_then(|action| {
+        window::can_run_from_outside(action.id, on, cx)?;
+        Ok(action.id)
+    });
+    match checked {
+        // Never after the other side gave up: it says then that nothing was done.
+        Ok(action) => {
+            if request.accept() {
+                window::run_from_outside(action, cx);
             }
         }
-        Some(folder) => {
-            let opened = window::open(Place::Folder(folder), job, cx);
-            cx.spawn(async move |cx| {
-                // The item can be selected only once there is a window.
-                if opened.await
-                    && let Some(item) = item
-                {
-                    cx.update(|cx| window::select_from_outside(&item, cx));
-                }
-            })
-            .detach();
-        }
-        None if cx.windows().is_empty() => window::open_first(job, cx),
-        None => window::open(window::start_place(cx), job, cx).detach(),
+        Err(code) => request.refuse(code),
     }
+}
+
+/// A folder opens in the window used last, unless the user or the one who asks wants another place.
+/// Without a folder, as from the Start menu, a new window opens.
+pub fn open_window(ask: Ask, job: Job, cx: &mut App) {
+    background::wake(cx);
+    let (path, select, place) = match ask {
+        Ask::Window | Ask::Ready | Ask::Run { .. } if cx.windows().is_empty() => return window::open_first(job, cx),
+        Ask::Window | Ask::Ready | Ask::Run { .. } => return window::open(window::start_place(cx), job, cx).detach(),
+        Ask::Folder(folder) => (folder, false, None),
+        Ask::Select(item) => (item, true, None),
+        Ask::OpenIn { path, select, place } => (path, select, Some(place)),
+    };
+    let folder = if select { path.parent().unwrap_or(&path).to_owned() } else { path.clone() };
+    // Nobody named a file yet. A copy for a test must not get on Windows' list of open folders.
+    if !select && place.is_none() && std::env::var_os(instance::DATA).is_none() {
+        select_later(folder.clone(), cx);
+    }
+    window::open_from_outside(folder, select.then_some(path), place, job, cx);
     cx.activate(true);
+}
+
+/// Opens the first window on this screen, after the keys for it were pressed.
+pub fn open_window_on(screen: Screen, cx: &mut App) {
+    background::wake(cx);
+    window::open_on(screen, cx);
+    cx.activate(true);
+}
+
+/// Windows says only after the folder is open which file "Show in folder" of another program means.
+fn select_later(folder: PathBuf, cx: &App) {
+    // Without a thread the folder opens without a selected file.
+    let Ok(selection) = explorer::selection_in(folder) else { return };
+    cx.spawn(async move |cx| {
+        if let Some(item) = selection.next().await {
+            cx.update(|cx| {
+                window::select_from_outside(&item, cx);
+                cx.activate(true);
+            });
+        }
+    })
+    .detach();
 }

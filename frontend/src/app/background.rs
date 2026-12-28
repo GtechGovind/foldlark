@@ -10,7 +10,7 @@ use backend_engine::explorer::trim_memory;
 use gpui::{App, AppContext, Global, GraphicalEnvironment, Task, WindowingRequest};
 
 use super::{Backend, start::follow_settings};
-use crate::transfers;
+use crate::{sharing, transfers};
 
 /// People often open the next window soon after closing one. That one needs no new start of the graphics.
 const REST_AFTER: Duration = Duration::from_secs(5);
@@ -28,6 +28,11 @@ struct Background {
 }
 
 impl Global for Background {}
+
+/// Whether later starts reach this copy, so that it is the one for the whole PC.
+pub fn is_reachable(cx: &App) -> bool {
+    cx.try_global::<Background>().is_some_and(|background| background.reachable)
+}
 
 pub fn set_reachable(reachable: bool, cx: &mut App) {
     cx.default_global::<Background>().reachable = reachable;
@@ -57,7 +62,8 @@ pub fn follow(cx: &mut App) {
 /// deletes are finished first.
 pub fn window_closed(cx: &mut App) {
     let reachable = cx.default_global::<Background>().reachable;
-    let works = transfers::window_closed(reachable, cx);
+    let shares = sharing::window_closed(cx);
+    let works = transfers::window_closed(reachable, cx) || shares;
     if !cx.windows().is_empty() {
         return;
     }

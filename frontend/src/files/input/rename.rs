@@ -2,7 +2,7 @@
 
 use backend_core::{
     items::ItemKind,
-    navigation::Place,
+    navigation::{Place, is_remote},
     operations::{
         OperationError,
         names::{self, check_name, split_ending},
@@ -44,7 +44,7 @@ impl FolderView {
     /// Puts the text box on a row, with the name selected but not its ending.
     pub(in crate::files) fn start_rename(&mut self, row: usize, window: &mut Window, cx: &mut Context<Self>) {
         let Some(&item) = self.rows.visible.get(row) else { return };
-        if !matches!(self.place, Place::Folder(_)) {
+        if !matches!(self.place, Place::Folder(_)) || self.is_read_only() {
             return;
         }
         let (name, kind) = (self.rows.items[item].name.clone(), self.rows.items[item].kind);
@@ -89,8 +89,12 @@ impl FolderView {
 
     /// The item being renamed was just made, for this.
     pub(in crate::files) fn name_new(&mut self) {
+        // Several folders at once are only made on the disk.
+        let on_disk = self.rows.archive.is_none();
+        let Some(item) = self.renaming.as_ref().map(|renaming| renaming.item) else { return };
+        let on_disk = on_disk && self.path(item).is_some_and(|path| !is_remote(&path));
         if let Some(renaming) = &mut self.renaming {
-            renaming.is_new = self.rows.items[renaming.item].kind == ItemKind::Folder;
+            renaming.is_new = on_disk && self.rows.items[item].kind == ItemKind::Folder;
         }
     }
 
@@ -146,7 +150,9 @@ impl FolderView {
         let Some(renaming) = &mut self.renaming else { return };
         let name = renaming.input.read(cx).value();
         let is_taken = |(position, item): (usize, &backend_core::items::Item)| {
-            position != renaming.item && item.name.eq_ignore_ascii_case(&name)
+            position != renaming.item
+                && item.name.eq_ignore_ascii_case(&name)
+                && self.rows.below.folder(position) == self.rows.below.folder(renaming.item)
         };
         let checked = match renaming.is_new && is_nested(&name) {
             true => names::nested_names(&name).map(|_| ()),
@@ -219,7 +225,7 @@ impl FolderView {
                     .appearance(false)
                     .h(px(28.))
                     .px_0()
-                    .text_size(px(if self.icons.is_some() { self.tile_text() } else { self.text + 0.5 })),
+                    .text_size(px(if self.is_grid() { self.tile_text() } else { self.text + 0.5 })),
             )
             .children(problem);
         Some(boxed.into_any_element())
