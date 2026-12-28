@@ -5,6 +5,7 @@
 
 pub(crate) mod block;
 pub(crate) mod explore;
+mod paths;
 pub(crate) mod search;
 pub(crate) mod snapshot;
 

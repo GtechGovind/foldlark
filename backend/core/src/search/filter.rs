@@ -1,5 +1,7 @@
 //! What else was typed besides names, such as `type:photo changed:week size:>10mb artist:abba`.
 
+use super::dates::{days, is_unfinished};
+
 const DAY: u32 = 86_400;
 
 /// Kinds of files that belong together, by the ending of their names.
@@ -49,6 +51,17 @@ pub enum Wanted {
     Ending(String),
 }
 
+/// What cannot be understood in a search, so that the box can explain it.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum Mistake {
+    Size,
+    Date,
+    /// Not complete, or too large.
+    Pattern,
+    /// There is no filter with this name.
+    Filter(String),
+}
+
 /// Something a photo, a song or a document says about itself.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub enum Detail {
@@ -84,27 +97,66 @@ impl Detail {
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct Filter {
     pub wanted: Option<Wanted>,
+    /// Typed for itself, so that it goes together with a kind.
+    ending: Option<String>,
     /// Bytes.
     more_than: Option<u64>,
     less_than: Option<u64>,
     /// Changed at most this many seconds ago.
     within: Option<u32>,
+    /// Changed on this day or later, and before that one. Days are counted from 1970.
+    first_day: Option<i64>,
+    end_day: Option<i64>,
+    /// What the clock of the user adds to world time, in seconds.
+    pub(super) clock: i64,
 }
 
 impl Filter {
-    /// Uses `key:value`. False when the key is none of ours. A value that makes no sense yet changes nothing.
-    pub fn take(&mut self, key: &str, value: &str) -> bool {
+    /// Uses `key:value`. False when the key is none of ours. A value that is not finished yet changes nothing.
+    pub fn take(&mut self, key: &str, value: &str) -> Result<bool, Mistake> {
         match key {
             "type" => self.wanted = wanted(value).or(self.wanted.take()),
-            "changed" => self.within = within(value).or(self.within),
-            "size" => match (value.strip_prefix('>').and_then(bytes), value.strip_prefix('<').and_then(bytes)) {
-                (Some(size), _) => self.more_than = Some(size),
-                (_, Some(size)) => self.less_than = Some(size),
-                _ => {}
-            },
-            _ => return false,
+            "ext" => self.ending = ending(value).or(self.ending.take()),
+            "changed" => self.take_date(value)?,
+            "size" => self.take_size(value)?,
+            _ => return Ok(false),
         }
-        true
+        Ok(true)
+    }
+
+    fn take_size(&mut self, value: &str) -> Result<(), Mistake> {
+        if value.is_empty() || value == ">" || value == "<" {
+            return Ok(());
+        }
+        let size = |sign| value.strip_prefix(sign).and_then(bytes);
+        match (size('>'), size('<')) {
+            (Some(size), _) => self.more_than = Some(size),
+            (_, Some(size)) => self.less_than = Some(size),
+            _ => return Err(Mistake::Size),
+        }
+        Ok(())
+    }
+
+    fn take_date(&mut self, value: &str) -> Result<(), Mistake> {
+        if let Some(seconds) = within(value) {
+            self.within = Some(seconds);
+            return Ok(());
+        }
+        let (sign, date) = match value.chars().next() {
+            Some(sign @ ('>' | '<')) => (Some(sign), &value[1..]),
+            _ => (None, value),
+        };
+        let Some((first, end)) = days(date) else {
+            let is_begun = sign.is_none() && AGES.iter().any(|(age, _)| age.starts_with(value));
+            return if is_begun || is_unfinished(date) { Ok(()) } else { Err(Mistake::Date) };
+        };
+        match sign {
+            // After a month means after its last day.
+            Some('>') => self.first_day = Some(end),
+            Some(_) => self.end_day = Some(first),
+            None => (self.first_day, self.end_day) = (Some(first), Some(end)),
+        }
+        Ok(())
     }
 
     /// Whether a file or folder may be shown. `name` is in small letters, and the times are seconds since 1970.
@@ -121,12 +173,19 @@ impl Filter {
                 !is_folder && endings.into_iter().any(|ending| has_ending(ending))
             }
         };
+        let has_date = self.first_day.is_some() || self.end_day.is_some();
+        let day = (i64::from(modified) + self.clock).div_euclid(DAY.into());
         let has_size = self.more_than.is_some() || self.less_than.is_some();
         is_wanted
+            && self.ending.as_ref().is_none_or(|ending| !is_folder && has_ending(ending))
             && !(has_size && is_folder)
             && self.more_than.is_none_or(|least| size > least)
             && self.less_than.is_none_or(|most| size < most)
             && self.within.is_none_or(|within| now.saturating_sub(modified) <= within)
+            // Zero stands for a date that nobody knows.
+            && !(has_date && modified == 0)
+            && self.first_day.is_none_or(|first| day >= first)
+            && self.end_day.is_none_or(|end| day < end)
     }
 }
 
@@ -140,18 +199,19 @@ fn wanted(value: &str) -> Option<Wanted> {
         "music" => Wanted::Media(Media::Music),
         "video" => Wanted::Media(Media::Video),
         "document" => Wanted::Media(Media::Document),
-        other => Wanted::Ending(Some(other.trim_start_matches('.')).filter(|ending| !ending.is_empty())?.into()),
+        other => Wanted::Ending(ending(other)?),
     })
 }
 
+fn ending(value: &str) -> Option<String> {
+    Some(value.trim_start_matches(['*', '.'])).filter(|ending| !ending.is_empty()).map(String::from)
+}
+
+const AGES: [(&str, u32); 5] =
+    [("day", DAY), ("today", DAY), ("week", 7 * DAY), ("month", 30 * DAY), ("year", 365 * DAY)];
+
 fn within(value: &str) -> Option<u32> {
-    match value {
-        "day" | "today" => Some(DAY),
-        "week" => Some(7 * DAY),
-        "month" => Some(30 * DAY),
-        "year" => Some(365 * DAY),
-        _ => None,
-    }
+    AGES.iter().find(|(age, _)| *age == value).map(|(_, seconds)| *seconds)
 }
 
 /// From "10mb" to bytes.
@@ -159,10 +219,10 @@ fn bytes(value: &str) -> Option<u64> {
     let digits = value.find(|letter: char| !letter.is_ascii_digit()).unwrap_or(value.len());
     let steps = match &value[digits..] {
         "" | "b" => 0,
-        "kb" => 1,
-        "mb" => 2,
-        "gb" => 3,
-        "tb" => 4,
+        "k" | "kb" => 1,
+        "m" | "mb" => 2,
+        "g" | "gb" => 3,
+        "t" | "tb" => 4,
         _ => return None,
     };
     value[..digits].parse::<u64>().ok()?.checked_mul(1 << (10 * steps))

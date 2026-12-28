@@ -3,6 +3,7 @@
 //! Each area is one field of [`Engine`] and one file or folder here. Methods return at once,
 //! and results arrive through the events of a [`Running`] job.
 
+mod answers;
 pub mod archives;
 pub mod compare;
 pub mod dialogs;
@@ -16,8 +17,10 @@ pub mod hotkey;
 mod index;
 mod inside;
 pub mod inspect;
+mod marked;
 pub mod media;
 pub mod menus;
+mod names;
 mod newest;
 pub mod operations;
 pub mod organise;
@@ -125,7 +128,7 @@ impl Engine {
     pub fn open(&self, place: &Place, look: files::Look) -> io::Result<(Running<files::FolderEvent>, OpenFolder)> {
         let views = Some(self.views.clone());
         match place {
-            Place::List(list) => self.organise.open(*list, look, views, &self.files, &self.search),
+            Place::List(list) => self.organise.open(list.clone(), look, views, &self.files, &self.search),
             _ => self.files.open(place, look, views),
         }
     }

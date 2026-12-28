@@ -87,9 +87,8 @@ impl FolderView {
         if self.place == Place::RecycleBin {
             return card("trash", t("files.empty.bin"), cx).into_any_element();
         }
-        if let Place::List(id) = self.place {
-            let kind = tools::now(cx).list(id).map(|list| list.kind);
-            return card("tag", t(tools::empty(kind)), cx).into_any_element();
+        if let Place::List(list) = &self.place {
+            return card(tools::icon_of_listed(list), t(tools::empty(list, cx)), cx).into_any_element();
         }
         if self.is_read_only() {
             return card("zip", t("files.empty.archive"), cx).into_any_element();

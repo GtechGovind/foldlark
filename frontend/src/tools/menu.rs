@@ -6,7 +6,7 @@ use backend_core::{
     actions::Situation,
     items::ItemPath,
     navigation::{Place, is_remote},
-    organise::{List, ListKind},
+    organise::{List, ListKind, Listed},
 };
 use backend_engine::organise::all_have;
 use gpui::App;
@@ -21,7 +21,7 @@ use crate::{
 };
 
 /// Adds the rows to the menu for `items`, before the last group, which is about the item itself.
-pub fn add_to_menu(menu: &mut Menu, items: &[ItemPath], place: &Place, now: &Situation, cx: &App) {
+pub fn add_to_menu(menu: &mut Menu, items: &Arc<[ItemPath]>, place: &Place, now: &Situation, cx: &App) {
     if items.is_empty() || !matches!(place, Place::Folder(_) | Place::List(_) | Place::Home) {
         return;
     }
@@ -37,19 +37,17 @@ pub fn add_to_menu(menu: &mut Menu, items: &[ItemPath], place: &Place, now: &Sit
         let rows = vec![row("tag", "tools.menu.tags"), row("shelf", "tools.menu.collections")];
         return menu.groups.insert(menu.groups.len().saturating_sub(1), rows);
     }
-    // Copied once, because there may be very many.
-    let shared: Arc<[ItemPath]> = items.into();
     let mut rows = vec![
-        Row::sub("tag", "tools.menu.tags", lists_menu(ListKind::Tag, &shared, cx)),
-        Row::sub("shelf", "tools.menu.collections", lists_menu(ListKind::Collection, &shared, cx)),
+        Row::sub("tag", "tools.menu.tags", lists_menu(ListKind::Tag, items, cx)),
+        Row::sub("shelf", "tools.menu.collections", lists_menu(ListKind::Collection, items, cx)),
     ];
-    if let [item] = items {
+    if let [item] = &items[..] {
         rows.push(ask("note", "tools.menu.note", Organising::Note(item.clone())));
     }
-    if let Place::List(id) = place
+    if let Place::List(Listed::Saved(id)) = place
         && tags_now(cx).list(*id).is_some_and(|list| list.kind != ListKind::Search)
     {
-        let out = Organising::Mark { items: shared, list: *id, on: false };
+        let out = Organising::Mark { items: items.clone(), list: *id, on: false };
         rows.push(ask("close", "tools.menu.take_out", out));
     }
     menu.groups.insert(menu.groups.len().saturating_sub(1), rows);
@@ -76,7 +74,7 @@ fn lists_menu(kind: ListKind, items: &Arc<[ItemPath]>, cx: &App) -> Menu {
 
 /// The menu of a tag or a collection in the sidebar.
 pub fn list_menu(list: &List) -> Menu {
-    let place = Place::List(list.id);
+    let place = Place::List(Listed::Saved(list.id));
     Menu::new(vec![
         vec![
             Row::ask("folder-open", "menus.open", Command::Go(place.clone())),

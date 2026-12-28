@@ -35,10 +35,15 @@ pub(super) fn split(typed: &str) -> Parts<'_> {
     Parts { parts, inside: None }
 }
 
-/// The key in small letters and the value of `key:value`, without quotes.
+/// The key in small letters and the value of `key:value`, without quotes. Two keys have a second name.
 pub(super) fn key_and_value(part: &str) -> Option<(String, &str)> {
     let (key, value) = part.split_once(':')?;
-    Some((key.to_ascii_lowercase(), value.trim_matches('"')))
+    let key = match key.to_ascii_lowercase() {
+        key if key == "kind" => "type".into(),
+        key if key == "date" => "changed".into(),
+        key => key,
+    };
+    Some((key, value.trim_matches('"')))
 }
 
 /// The value of `key` in `typed`.

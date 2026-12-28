@@ -11,6 +11,7 @@ Pages and questions that work on chosen files.
 - `duplicates.rs`: finds files with the same content and deletes the copies.
 - `compare.rs`: two folders and what differs. `side.rs`: two texts or pictures beside each other.
 - `sync.rs`: keeps two folders the same, and shows every change before it happens.
+- `duplicates_draw.rs`, `compare_draw.rs`, `sync_draw.rs`: how these three pages look.
 - `archive.rs`: the dialog that makes an archive.
 - `versions.rs`: older copies that Windows kept, to look at and to restore.
 - `scan.rs`: lets the antivirus look at files, and shows what it says.

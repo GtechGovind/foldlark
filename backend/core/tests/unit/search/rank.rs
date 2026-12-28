@@ -14,6 +14,10 @@ fn own_files_then_place_then_age_then_depth_then_time() {
         rank(Place::Inside, now, 1, now, false),
         rank(Place::Inside, 0, 1, now, false),
         rank(Place::NameStart, now, 1, now, true),
+        rank(Place::Inside, 0, 9, now, true),
+        rank(Place::Near, now, 1, now, false),
+        rank(Place::Near, now, 1, now, true),
     ];
     assert!(order.is_sorted_by(|better, worse| better > worse), "{order:?}");
+    assert_eq!(order.map(is_near).iter().filter(|near| **near).count(), 2);
 }

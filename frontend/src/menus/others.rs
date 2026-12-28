@@ -47,7 +47,7 @@ pub fn target(request: &Request) -> Option<Target> {
     if is_remote(&folder) {
         return None;
     }
-    (request.items.len() <= MOST_ITEMS).then(|| Target { folder, items: request.items.clone(), is_drop: false })
+    (request.items.len() <= MOST_ITEMS).then(|| Target { folder, items: request.items.to_vec(), is_drop: false })
 }
 
 /// Our row for "Send to", before its places are known.

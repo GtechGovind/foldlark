@@ -67,7 +67,15 @@ impl Test {
 
     fn direct(&self, typed: &str) -> Find {
         let places = vec![self.files()];
-        Find { typed: typed.into(), places, below: true, index: false, known: Vec::new(), changed: Vec::new() }
+        Find {
+            typed: typed.into(),
+            clock: 0,
+            places,
+            below: true,
+            index: false,
+            known: Vec::new(),
+            changed: Vec::new(),
+        }
     }
 
     fn short(&self, hits: Vec<Hit>) -> Vec<(String, Option<u32>, String)> {
@@ -123,6 +131,9 @@ fn text_is_found_with_its_line_and_filters_narrow_it() {
     assert_eq!(test.find("type:md text:budget"), [hit("deep/er/b.md", 1, "budget")]);
     assert_eq!(test.find("a text:budget"), [hit("a.txt", 2, "two Budgets")]);
     assert_eq!(test.find(r"pattern:t\w+ b"), [hit("a.txt", 2, "two Budgets")]);
+    assert_eq!(test.find("path:deep *.md date:today text:budget"), [hit("deep/er/b.md", 1, "budget")]);
+    assert_eq!(test.find("ext:txt regex:^. text:budget"), [hit("a.txt", 2, "two Budgets")]);
+    assert_eq!(test.find("path:other text:budget"), []);
     let only_here = Find { below: false, ..test.direct("text:budget") };
     assert_eq!(test.short(test.ask(only_here).unwrap().0), [hit("a.txt", 2, "two Budgets")]);
     // Two places that overlap give each file once.

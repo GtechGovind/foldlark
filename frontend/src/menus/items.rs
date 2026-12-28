@@ -4,6 +4,7 @@ use backend_core::{
     actions::{ActionId, Shortcut, Situation},
     items::ItemPath,
     navigation::{Place, is_remote},
+    organise::{Listed, LookFor},
 };
 use backend_engine::{
     archives::{is_archive, stem},
@@ -18,7 +19,10 @@ use super::{
     rows::{Choice, Menu, Row},
     work::copy_paths,
 };
-use crate::{app::Command, ui::text::t_with};
+use crate::{
+    app::{Command, Organising},
+    ui::text::t_with,
+};
 
 /// More would only be hard to choose from. Windows' own chooser has the rest.
 const MOST_APPS: usize = 6;
@@ -35,12 +39,19 @@ pub fn menu(items: &[ItemPath], place: &Place, now: &Situation, shown: &Shown, k
     match (place, items) {
         (Place::Folder(folder), []) => empty_space(folder, now, shown),
         (Place::Folder(folder), [first, ..]) => in_folder(Some(folder), first, items, now, kind),
-        (Place::List(_), []) => Menu::new(vec![vec![
-            Row::action(ActionId::SelectAll, "check", "menus.select_all", now),
-            Row::sub("sort", "menus.sort", sort_menu(shown)),
-            Row::sub("grid", "menus.view", view_menu(shown)),
-            Row::action(ActionId::Refresh, "refresh", "menus.refresh", now),
-        ]]),
+        (Place::List(list), []) => {
+            let save = |search: &LookFor| {
+                let save = Command::Organise(Organising::SaveSearch(search.clone()));
+                vec![Row::ask("pin", "search.save", save)]
+            };
+            let own = vec![
+                Row::action(ActionId::SelectAll, "check", "menus.select_all", now),
+                Row::sub("sort", "menus.sort", sort_menu(shown)),
+                Row::sub("grid", "menus.view", view_menu(shown)),
+                Row::action(ActionId::Refresh, "refresh", "menus.refresh", now),
+            ];
+            Menu::new(vec![own, if let Listed::Found(search) = list { save(search) } else { Vec::new() }])
+        }
         (Place::List(_), [first, ..]) => in_folder(None, first, items, now, kind),
         (Place::RecycleBin, []) => Menu::new(vec![
             vec![

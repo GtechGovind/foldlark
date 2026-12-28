@@ -5,7 +5,7 @@
 use std::{
     collections::HashMap,
     io,
-    path::{Path, PathBuf},
+    path::PathBuf,
     sync::{Arc, MutexGuard, PoisonError},
     thread,
 };
@@ -13,16 +13,18 @@ use std::{
 use async_channel::{Receiver, Sender};
 use backend_core::{
     logs::{Job, events},
-    navigation::{Place, is_remote},
-    organise::{Identity, List, ListId, MarkId, Marked, Organised, check_name, check_note},
-    store::{Store, StoreError, ToMark},
+    navigation::Place,
+    organise::{Identity, List, ListId, Listed, MarkId, Marked, Organised, check_name, check_note},
+    search::Words,
+    store::{Store, StoreError},
 };
-use backend_system::folders::{Known, Whereabouts, find_by_identity, identify, read_item};
+use backend_system::folders::read_item;
 
 use crate::{
     Events, Running, Shared,
     files::{Files, FolderEvent, Gather, InBin, Look, OpenFolder, Refresher},
-    operations::drive_is_there,
+    marked::{locate, to_mark},
+    names,
     saved::Saved,
     search::Search,
     views::Views,
@@ -57,6 +59,17 @@ impl Organise {
     /// Everything as it is now. Empty until it was read, see [`Self::watch`].
     pub fn now(&self) -> Arc<Organised> {
         self.memory().now.clone()
+    }
+
+    /// The same, but reads it first when nobody has. This waits for the disk.
+    pub(crate) fn all(&self) -> Result<Arc<Organised>, StoreError> {
+        self.load()?;
+        Ok(self.now())
+    }
+
+    /// The first tag in `words` that does not exist.
+    pub fn unknown_tag<'a>(&self, words: &'a Words) -> Option<&'a str> {
+        names::unknown_tag(&self.now(), words)
     }
 
     /// Sends everything once it is read, and again after every change.
@@ -123,7 +136,7 @@ impl Organise {
     /// Opens a list like a folder. It changes by itself when something is added to it or taken out.
     pub(crate) fn open(
         &self,
-        list: ListId,
+        list: Listed,
         look: Look,
         views: Option<Views>,
         files: &Files,
@@ -132,9 +145,13 @@ impl Organise {
         let this = self.clone();
         let saved = Saved::new(search.clone());
         let found = saved.clone();
+        let place = Place::List(list.clone());
         let gather: Gather = Box::new(move |cancel, on_batch| {
-            this.load().map_err(|error| error.code())?;
-            let now = this.now();
+            let list = match &list {
+                Listed::Saved(list) => *list,
+                Listed::Found(search) => return found.gather(search, cancel, on_batch),
+            };
+            let now = this.all().map_err(|error| error.code())?;
             let open = now.list(list).ok_or("list_removed")?;
             if let Some(search) = &open.search {
                 return found.gather(search, cancel, on_batch);
@@ -157,21 +174,25 @@ impl Organise {
             on_batch(items, places);
             Ok(())
         });
-        let (running, folder) = files.open_with(&Place::List(list), look, views, Some(gather))?;
+        let (running, folder) = files.open_with(&place, look, views, Some(gather))?;
         // It was made just now, so nothing is in it yet.
         let _ = saved.refresher.set(folder.refresher());
         self.memory().open.push(folder.refresher());
         Ok((running, folder))
     }
 
-    /// File work of our own has ended, and the journal may have moved marks along.
+    /// File work of our own has ended. The journal may have moved marks along, and open lists may have other items.
     pub(crate) fn work_ended(&self) {
-        let memory = self.memory();
-        if memory.is_loaded && !memory.now.marked.is_empty() {
-            drop(memory);
+        let has_marks = {
+            let memory = self.memory();
+            memory.is_loaded && !memory.now.marked.is_empty()
+        };
+        if has_marks {
             // It is logged by the store, and the next change reads it again.
             let _ = if self.shared.follows_marks() { self.reload() } else { self.find_moved() };
         }
+        // Without the index nobody else tells a search what changed.
+        self.memory().open.retain(Refresher::refresh);
     }
 
     /// Changes the database, then tells everyone. The answer comes after they were told.
@@ -258,49 +279,6 @@ impl From<StoreError> for Problem {
 impl From<&'static str> for Problem {
     fn from(code: &'static str) -> Self {
         Self(code)
-    }
-}
-
-/// Items that are gone meanwhile are left out. Nobody could find those of a server or an archive again, so they
-/// cannot be marked.
-fn to_mark(items: Vec<PathBuf>) -> Result<Vec<ToMark>, &'static str> {
-    let mut known = Vec::with_capacity(items.len());
-    for path in items {
-        if is_remote(&path) {
-            return Err("on_a_server");
-        }
-        match identify(&path) {
-            Ok(found) => known.push((path, found.kind, found.identity)),
-            Err(_) if path.ancestors().skip(1).any(Path::is_file) => return Err("in_archive"),
-            Err(_) => {}
-        }
-    }
-    Ok(known)
-}
-
-/// Where a marked item is now. `owners` are the numbers of all marked items.
-fn locate(one: &Marked, owners: &HashMap<Identity, MarkId>) -> Marked {
-    let here = identify(&one.path).ok().filter(|here| here.kind == one.kind);
-    let is_it = |here: &Known| here.identity.is_some() && here.identity == one.identity;
-    if here.as_ref().is_some_and(is_it) {
-        return Marked { is_gone: false, ..one.clone() };
-    }
-    if here.is_none() && !drive_is_there(&one.path) {
-        return one.clone();
-    }
-    match one.identity.map_or(Whereabouts::Unknown, |identity| find_by_identity(identity, &one.path)) {
-        Whereabouts::At(path) => return Marked { path, is_gone: false, ..one.clone() },
-        Whereabouts::InRecycleBin => return Marked { is_gone: true, ..one.clone() },
-        Whereabouts::Unknown => {}
-    }
-    match here {
-        // Many programs save by writing a new file and giving it the old name. An item that has marks itself is not it.
-        Some(Known { identity, .. })
-            if identity.is_none_or(|number| owners.get(&number).is_none_or(|owner| *owner == one.id)) =>
-        {
-            Marked { identity, is_gone: false, ..one.clone() }
-        }
-        _ => Marked { is_gone: true, ..one.clone() },
     }
 }
 

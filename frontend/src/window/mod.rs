@@ -33,6 +33,9 @@ mod tests_compare;
 #[path = "../../tests/unit/window/duplicates.rs"]
 mod tests_duplicates;
 #[cfg(test)]
+#[path = "../../tests/unit/window/found.rs"]
+mod tests_found;
+#[cfg(test)]
 #[path = "../../tests/unit/window/moves.rs"]
 mod tests_moves;
 #[cfg(test)]

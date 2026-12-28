@@ -2,7 +2,9 @@
 
 mod archive;
 mod compare;
+mod compare_draw;
 mod duplicates;
+mod duplicates_draw;
 mod list_dialog;
 mod menu;
 mod note_dialog;
@@ -12,6 +14,7 @@ mod rows;
 pub mod scan;
 mod side;
 mod sync;
+mod sync_draw;
 mod tags;
 #[cfg(test)]
 #[path = "../../tests/unit/tools/tags.rs"]
@@ -21,7 +24,7 @@ mod view;
 
 use std::{io, sync::Arc};
 
-use backend_core::organise::{LONGEST_NAME, List, ListId, ListKind, Organised, next_look};
+use backend_core::organise::{LONGEST_NAME, List, ListId, ListKind, Listed, Organised, next_look};
 use backend_engine::Running;
 use gpui::{App, Global, Task, Window, div, prelude::*};
 use gpui_component::WindowExt;
@@ -175,8 +178,27 @@ pub fn count(items: usize) -> String {
     }
 }
 
+/// The name of what a pane lists. A search that is not saved is called by its words.
+pub fn name_of(list: &Listed, cx: &App) -> String {
+    match list {
+        Listed::Saved(id) => now(cx).list(*id).map_or_else(|| t("tools.list").into(), |list| list.name.clone()),
+        Listed::Found(search) => search.words.clone(),
+    }
+}
+
+pub fn icon_of_listed(list: &Listed) -> &'static str {
+    match list {
+        Listed::Saved(_) => "tag",
+        Listed::Found(_) => "search",
+    }
+}
+
 /// What a list without items says.
-pub fn empty(kind: Option<ListKind>) -> &'static str {
+pub fn empty(list: &Listed, cx: &App) -> &'static str {
+    let kind = match list {
+        Listed::Saved(id) => now(cx).list(*id).map(|list| list.kind),
+        Listed::Found(_) => Some(ListKind::Search),
+    };
     match kind {
         Some(ListKind::Collection) => "tools.empty.collection",
         Some(ListKind::Search) => "tools.empty.search",

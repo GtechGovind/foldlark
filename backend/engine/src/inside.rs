@@ -2,13 +2,14 @@
 
 use std::{
     cmp::Reverse,
-    collections::HashMap,
+    collections::{HashMap, HashSet},
     path::{Component, PathBuf},
     time::{Duration, UNIX_EPOCH},
 };
 
 use backend_core::{
     items::{Item, ItemKind},
+    organise::place_key,
     search::{Find, Hit, Inside, Looked, MatchLine, TextAsk, TextDone, TextPart, Words, is_within},
 };
 use backend_index::{Found, Scope};
@@ -16,6 +17,7 @@ use plugin_api::{Plugin, PluginError};
 
 use crate::{
     Cancel,
+    files::clock_offset,
     search::{Answer, Send, State},
     session::find_drives,
     text_index::TextIndex,
@@ -44,6 +46,8 @@ pub struct Reader<'a> {
     pub plugin: &'a Plugin,
     pub index: &'a TextIndex,
     pub limit: usize,
+    /// Nothing but these files, when that is known already.
+    pub only: Option<Vec<PathBuf>>,
 }
 
 /// Sends what is found as it comes. The last answer is `Complete`.
@@ -57,7 +61,7 @@ pub fn find(reader: &Reader, words: &Words, scope: &Scope, unignored: &mut Unign
 
 /// The same for whoever wants to hear of it in another way.
 pub fn each(
-    Reader { plugin, index, limit }: &Reader,
+    Reader { plugin, index, limit, only }: &Reader,
     words: &Words,
     scope: &Scope,
     unignored: &mut Unignored,
@@ -73,11 +77,16 @@ pub fn each(
         return Ok(());
     }
     let is_stopped = || cancel.is_stopped();
-    let places = places(scope, &is_stopped);
-    let below = !matches!(scope, Scope::Folder(_));
+    let places = match only {
+        Some(files) => folders_of(files),
+        None => places(scope, &is_stopped),
+    };
+    let below = only.is_none() && !matches!(scope, Scope::Folder(_));
+    let only: Option<HashSet<_>> = only.as_ref().map(|files| files.iter().map(|file| place_key(file)).collect());
     let (known, changed) = index.known();
     let ask = TextAsk::Find(Find {
         typed: words.typed().into(),
+        clock: clock_offset(),
         places: places.clone(),
         below,
         index: !known.is_empty(),
@@ -87,7 +96,10 @@ pub fn each(
     let mut on_part = |part| {
         match part {
             TextPart::Hits(hits) => {
-                let is_ours = |found: &Found| places.iter().any(|place| is_within(&found.path, place));
+                let is_ours = |found: &Found| match &only {
+                    Some(only) => only.contains(&place_key(&found.path)),
+                    None => places.iter().any(|place| is_within(&found.path, place)),
+                };
                 let hits = hits.into_iter().filter_map(checked).filter(|(found, _)| is_ours(found));
                 let (found, lines): (Vec<_>, Vec<_>) = hits.unzip();
                 let mut lines: HashMap<_, _> = found.iter().map(|found| found.path.clone()).zip(lines).collect();
@@ -136,6 +148,14 @@ impl Answer {
             (inside.looked, inside.is_cut) = (looked, is_cut);
         }
     }
+}
+
+/// Each folder that one of `files` is in.
+fn folders_of(files: &[PathBuf]) -> Vec<PathBuf> {
+    let mut folders: Vec<PathBuf> = files.iter().filter_map(|file| Some(file.parent()?.into())).collect();
+    folders.sort_unstable();
+    folders.dedup();
+    folders
 }
 
 /// The folders to look through. The user's own files come first, and everything else on the drives after them.

@@ -1,7 +1,6 @@
 //! Search over all drives, apps and Settings pages.
 
 use std::{
-    cmp::Reverse,
     fs, io,
     path::{Path, PathBuf},
     sync::{
@@ -9,19 +8,13 @@ use std::{
         atomic::{AtomicBool, Ordering},
     },
     thread,
-    time::{Duration, SystemTime},
 };
 
-use backend_core::{
-    items::{Item, ItemKind},
-    logs::{Job, events},
-    search::{Filter, Words, rank, small_letter},
-    settings::SearchWith,
-};
-use backend_index::search_folder;
+use backend_core::{search::Words, settings::SearchWith};
+use backend_index::Results;
 use backend_system::{
-    apps::{Area, ask_windows_search, list_apps, load_app_icon},
-    folders::{list_folder, long_path, read_item},
+    apps::{list_apps, load_app_icon},
+    folders::long_path,
 };
 use plugin_api::Plugin;
 
@@ -37,11 +30,14 @@ pub use backend_system::{
 };
 
 use crate::{
-    Cancel, Events, Running, Shared,
+    Cancel, Events, Running, Shared, answers,
+    files::clock_offset,
     git::Git,
     index::Indexing,
     inside::{self, Reader},
-    session::{Session, find_drives},
+    names,
+    organise::Organise,
+    session::Session,
     settings::SettingsStore,
     text_index::TextIndex,
     unignored::Unignored,
@@ -49,10 +45,6 @@ use crate::{
 
 /// More than anyone reads. One more letter finds the rest.
 pub(crate) const LIMIT: usize = 200;
-/// While drives are being read, new names are looked for this often.
-const LOOK_AGAIN: Duration = Duration::from_secs(1);
-/// The same before the first names are there, which takes a moment when the saved ones are loaded.
-const LOOK_SOON: Duration = Duration::from_millis(50);
 
 /// The Ctrl K box.
 #[derive(Clone)]
@@ -70,6 +62,8 @@ struct Inner {
     plugin: Arc<Plugin>,
     text_index: TextIndex,
     git: Git,
+    /// Knows what has a tag.
+    organise: Organise,
     /// Files that Git ignores are found too.
     finds_ignored: AtomicBool,
 }
@@ -86,6 +80,12 @@ pub struct Answer {
     pub state: State,
     /// Only when files were opened to look inside them.
     pub inside: Option<InsideFiles>,
+}
+
+impl Answer {
+    pub(crate) fn complete(Results { found, total }: Results) -> Self {
+        Self { found, total, state: State::Complete, inside: None }
+    }
 }
 
 /// Whether more may come.
@@ -118,6 +118,7 @@ impl Search {
             text_index: TextIndex::new(plugin.clone(), shared.data.clone()),
             plugin,
             git,
+            organise: Organise::new(shared),
             finds_ignored: AtomicBool::new(true),
         }))
     }
@@ -207,21 +208,44 @@ impl Search {
     pub fn files(&self, words: Words, scope: Scope) -> io::Result<Running<Result<Answer, &'static str>>> {
         let inner = self.0.clone();
         Running::start("search", move |events, cancel| {
+            let words = words.on_clock(clock_offset());
             let mut unignored = inner.unignored(cancel);
             if words.needs_files() {
-                return inside::find(&inner.reader(LIMIT), &words, &scope, &mut unignored, events, cancel);
+                let reader = match inner.reader(LIMIT, &words, &scope) {
+                    Ok(reader) => reader,
+                    Err(code) => {
+                        events.send(Err(code));
+                        return;
+                    }
+                };
+                return inside::find(&reader, &words, &scope, &mut unignored, events, cancel);
+            }
+            if !words.tags().is_empty() {
+                let found = inner
+                    .organise
+                    .all()
+                    .map(|now| names::with_tags(&now, &words, &scope, LIMIT, &mut unignored, cancel));
+                if let Some(found) = found.map_err(|error| error.code()).transpose() {
+                    events.send(found.map(Answer::complete));
+                }
+                return;
             }
             if inner.asks_windows.load(Ordering::Relaxed) && words.is_plain() {
-                let answered = search_windows(&words, &scope, &mut unignored, events, cancel);
+                let answered = names::in_windows(&words, &scope, LIMIT, &mut unignored, cancel);
                 inner.is_windows_silent.store(answered.is_err(), Ordering::Relaxed);
-                // Where it knows nothing or does not answer, our own search goes on.
-                if answered == Ok(true) {
-                    return;
+                match answered {
+                    _ if cancel.is_stopped() => return,
+                    Ok(results) if !results.found.is_empty() => {
+                        events.send(Ok(Answer::complete(results)));
+                        return;
+                    }
+                    // Where it knows nothing or does not answer, our own search goes on.
+                    _ => {}
                 }
             }
             match inner.index_for(&scope) {
-                Some(session) => search_index(&session, &words, &scope, &mut unignored, events, cancel),
-                None => search_live(&words, &scope, &mut unignored, events, cancel),
+                Some(session) => answers::from_index(&session, &words, &scope, &mut unignored, events, cancel),
+                None => answers::from_folders(&words, &scope, &mut unignored, events, cancel),
             }
         })
     }
@@ -229,17 +253,6 @@ impl Search {
     /// The index when it can answer for `scope`.
     pub(crate) fn index_for(&self, scope: &Scope) -> Option<Arc<Session>> {
         self.0.index_for(scope)
-    }
-
-    /// Reads the folders themselves and gives out everything that matches.
-    pub(crate) fn live(
-        &self,
-        words: &Words,
-        scope: &Scope,
-        stopped: &dyn Fn() -> bool,
-        found: &mut dyn FnMut(Vec<Found>),
-    ) -> Result<(), &'static str> {
-        read_folders(words, scope, stopped, found)
     }
 
     /// Looks inside files and tells the best `limit` so far, again and again.
@@ -251,12 +264,25 @@ impl Search {
         cancel: &Cancel,
         tell: &mut dyn FnMut(&Answer),
     ) -> Result<(), &'static str> {
-        inside::each(&self.0.reader(limit), words, scope, &mut self.unignored(cancel), cancel, tell)
+        let reader = self.0.reader(limit, words, scope)?;
+        inside::each(&reader, words, scope, &mut self.unignored(cancel), cancel, tell)
     }
 
     /// Leaves out what Git ignores, when the user wants that.
     pub(crate) fn unignored<'a>(&self, cancel: &'a Cancel) -> Unignored<'a> {
         self.0.unignored(cancel)
+    }
+
+    /// Items with the tags in `words`, best first.
+    pub(crate) fn with_tags(
+        &self,
+        words: &Words,
+        scope: &Scope,
+        limit: usize,
+        cancel: &Cancel,
+    ) -> Result<Option<Results>, &'static str> {
+        let now = self.0.organise.all().map_err(|error| error.code())?;
+        Ok(names::with_tags(&now, words, scope, limit, &mut self.unignored(cancel), cancel))
     }
 
     /// The user wants Windows Search to answer, and it did not the last time.
@@ -312,8 +338,15 @@ impl Search {
 }
 
 impl Inner {
-    fn reader(&self, limit: usize) -> Reader<'_> {
-        Reader { plugin: &self.plugin, index: &self.text_index, limit }
+    fn reader(&self, limit: usize, words: &Words, scope: &Scope) -> Result<Reader<'_>, &'static str> {
+        let only = match words.tags() {
+            [] => None,
+            _ => {
+                let now = self.organise.all().map_err(|error| error.code())?;
+                Some(names::tagged(&now, words, scope))
+            }
+        };
+        Ok(Reader { plugin: &self.plugin, index: &self.text_index, limit, only })
     }
 
     fn unignored<'a>(&self, cancel: &'a Cancel) -> Unignored<'a> {
@@ -353,168 +386,6 @@ impl Inner {
 fn is_link(folder: &Path) -> bool {
     let found = long_path(folder).ok().and_then(|path| fs::symlink_metadata(path).ok());
     found.is_some_and(|found| found.file_type().is_symlink())
-}
-
-fn search_index(
-    session: &Session,
-    words: &Words,
-    scope: &Scope,
-    unignored: &mut Unignored,
-    events: Send,
-    cancel: &Cancel,
-) {
-    let Ok(stop) = cancel.signal() else { return };
-    let mut looks_again = true;
-    loop {
-        // Asked before the search, so the last answer has every name.
-        let reading = session.is_reading();
-        // While nobody searches, the index lets changes wait. It catches up now, and then a second look finds them.
-        let is_behind = looks_again && !reading && session.index.is_behind();
-        looks_again &= !is_behind;
-        let has_names = session.index.status().iter().any(|drive| drive.online);
-        let search = |limit| session.index.search(words, scope, limit, &|| cancel.is_stopped());
-        let Some(results) = unignored.best(LIMIT, search) else { return };
-        let state = if reading { State::ReadingDrives } else { State::Complete };
-        let answer = Answer { found: results.found, total: results.total, state, inside: None };
-        if !events.send(Ok(answer))
-            || !(reading || is_behind)
-            || stop.wait(if has_names { LOOK_AGAIN } else { LOOK_SOON })
-        {
-            return;
-        }
-    }
-}
-
-/// Reads the folders themselves: with the index off, and on drives it does not cover.
-fn search_live(words: &Words, scope: &Scope, unignored: &mut Unignored, events: Send, cancel: &Cancel) {
-    let stopped = || cancel.is_stopped();
-    let mut answer = Answer { found: Vec::new(), total: 0, state: State::ReadingFolders, inside: None };
-    let mut add = |batch: Vec<Found>| {
-        let batch = unignored.only(batch);
-        if batch.is_empty() {
-            return;
-        }
-        answer.total += batch.len();
-        answer.found.extend(batch);
-        answer.found.sort_unstable_by_key(|found| Reverse(found.rank));
-        answer.found.truncate(LIMIT);
-        // When nobody listens any more, `cancel` is set as well.
-        events.send(Ok(answer.clone()));
-    };
-    let result = read_folders(words, scope, &stopped, &mut add);
-    if !stopped() {
-        answer.state = State::Complete;
-        events.send(result.map(|()| answer));
-    }
-}
-
-fn read_folders(
-    words: &Words,
-    scope: &Scope,
-    stopped: &dyn Fn() -> bool,
-    add: &mut dyn FnMut(Vec<Found>),
-) -> Result<(), &'static str> {
-    match scope {
-        Scope::Folder(folder) => search_inside(folder, words, stopped, add),
-        Scope::Below(folder) => search_folder(folder, words, stopped, add).map(drop).map_err(|error| error.code()),
-        Scope::Everywhere => {
-            let mut drives = Vec::new();
-            find_drives(stopped, &mut |drive| drives.push(drive));
-            for drive in drives {
-                // One drive that cannot be read must not hide the others. It is logged there.
-                let _ = search_folder(&drive, words, stopped, add);
-            }
-            Ok(())
-        }
-    }
-}
-
-/// Asks Windows Search. False when it knows nothing here, and an error when it does not answer.
-fn search_windows(
-    words: &Words,
-    scope: &Scope,
-    unignored: &mut Unignored,
-    events: Send,
-    cancel: &Cancel,
-) -> Result<bool, &'static str> {
-    let area = match scope {
-        Scope::Everywhere => Area::Everywhere,
-        Scope::Folder(folder) => Area::Folder(folder),
-        Scope::Below(folder) => Area::Below(folder),
-    };
-    let job = Job::start(events::SEARCH_RUN);
-    let paths = match ask_windows_search(&words.each().collect::<Vec<_>>(), area, LIMIT) {
-        Ok(paths) => paths,
-        Err(code) => {
-            job.failed(code);
-            return Err(code);
-        }
-    };
-    let now = seconds(Some(SystemTime::now()));
-    let mut found = Vec::new();
-    for path in paths {
-        if cancel.is_stopped() {
-            return Ok(true);
-        }
-        // Its list can be behind, so each file is looked at. That also tells its size and date.
-        let Ok(item) = read_item(&path) else { continue };
-        found.extend(rank_of(words, &item, now).map(|rank| Found { path, item, rank }));
-    }
-    let mut found = unignored.only(found);
-    found.sort_unstable_by_key(|found| Reverse(found.rank));
-    job.done(Some(found.len() as u64));
-    let is_known = !found.is_empty();
-    if is_known {
-        events.send(Ok(Answer { total: found.len(), found, state: State::Complete, inside: None }));
-    }
-    Ok(is_known)
-}
-
-/// The rank of an item directly inside the searched folder. `None` when it is not what was asked for.
-fn rank_of(words: &Words, item: &Item, now: u32) -> Option<u64> {
-    let small: String = item.name.chars().map(small_letter).collect();
-    let (place, modified) = (words.place(small.as_bytes())?, seconds(item.modified));
-    let is_folder = item.kind == ItemKind::Folder;
-    let fits = |filter: &Filter| filter.fits(small.as_bytes(), is_folder, item.size, modified, now);
-    words.filter().is_none_or(fits).then(|| rank(place, modified, 1, now, item.hidden))
-}
-
-/// Since 1970.
-fn seconds(time: Option<SystemTime>) -> u32 {
-    let since = time.and_then(|time| time.duration_since(SystemTime::UNIX_EPOCH).ok());
-    since.map_or(0, |since| u32::try_from(since.as_secs()).unwrap_or(u32::MAX))
-}
-
-/// Searches only the items directly inside `folder`.
-fn search_inside(
-    folder: &Path,
-    words: &Words,
-    stopped: &dyn Fn() -> bool,
-    found: &mut dyn FnMut(Vec<Found>),
-) -> Result<(), &'static str> {
-    let (job, now) = (Job::start(events::SEARCH_RUN), seconds(Some(SystemTime::now())));
-    let mut total = 0;
-    let result = list_folder(folder, stopped, &mut |items| {
-        let matches = items.into_iter().filter_map(|item| {
-            let rank = rank_of(words, &item, now)?;
-            Some(Found { path: folder.join(&item.name), item, rank })
-        });
-        let matches: Vec<Found> = matches.collect();
-        total += matches.len() as u64;
-        if !matches.is_empty() {
-            found(matches);
-        }
-    });
-    match result {
-        Ok(Some(_)) => job.done(Some(total)),
-        // Dropping the job logs that it was cancelled.
-        Ok(None) => {}
-        Err(error) => {
-            job.failed(error.code());
-            return Err(error.code());
-        }
-    }
-    Ok(())
 }
 
 #[cfg(test)]

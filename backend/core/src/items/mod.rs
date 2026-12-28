@@ -20,7 +20,7 @@ mod sort;
 mod speed;
 
 pub use disguise::{Disguise, disguise};
-pub use filter::{Filter, FilterError, Filtered, Show};
+pub use filter::{Filter, FilterError, Filtered, Show, from_wildcards};
 pub use groups::{Age, Common, Group, SizeStep, Today, calendar, day_of, fold, group_items, groups};
 pub use jump::Jump;
 pub use kinds::Kind;

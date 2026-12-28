@@ -3,7 +3,7 @@
 use rusqlite::{OptionalExtension, params};
 
 use super::{Store, StoreError};
-use crate::{navigation::Place, operations::paths::parts, settings::View};
+use crate::{navigation::Place, operations::paths::parts, organise::Listed, settings::View};
 
 /// The folders seen last keep their view. Nobody misses the one of a folder from long ago.
 const MOST: u32 = 5000;
@@ -15,8 +15,9 @@ fn key(place: &Place) -> Option<String> {
         // No path is like this, because it has no drive.
         Place::RecycleBin => Some("recycle bin".to_owned()),
         // The id of a list that was removed never comes again.
-        Place::List(list) => Some(format!("list {}", list.0)),
-        Place::Home | Place::Settings | Place::Tool(_) => None,
+        Place::List(Listed::Saved(list)) => Some(format!("list {}", list.0)),
+        // Nobody asked to keep these words.
+        Place::List(Listed::Found(_)) | Place::Home | Place::Settings | Place::Tool(_) => None,
     }
 }
 

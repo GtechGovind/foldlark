@@ -10,6 +10,6 @@ mod marks;
 mod tests;
 
 pub use list::{
-    COLORS, LONGEST_NAME, List, ListId, ListKind, ListProblem, LookFor, SHAPES, TagLook, check_name, next_look,
+    COLORS, LONGEST_NAME, List, ListId, ListKind, ListProblem, Listed, LookFor, SHAPES, TagLook, check_name, next_look,
 };
 pub use marks::{Identity, MarkId, Marked, Marks, NoteTooLong, Organised, check_note, place_key};

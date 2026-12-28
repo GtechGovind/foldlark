@@ -16,7 +16,7 @@ use gpui_component::{
 
 use super::{LookIn, Palette, results::Kind};
 use crate::{
-    app::Command,
+    app::{Backend, Command},
     ui::{
         controls::{component_icon, pressable, text_button},
         icons::icon,
@@ -138,6 +138,9 @@ impl Palette {
         if key == "s" && held.control && !held.shift && !held.alt {
             return self.key(cx, |this, cx| this.save_search(window, cx));
         }
+        if key == "enter" && held.alt && !held.control && !held.shift {
+            return self.key(cx, |this, cx| this.open_as_folder(window, cx));
+        }
         let command = match key.as_str() {
             "space" if self.moved && !held.modified() && !event.is_held && self.has_text_focus(window, cx) => {
                 Command::Preview
@@ -178,6 +181,7 @@ impl Palette {
                     .font_weight(FontWeight(560.))
                     .aria_label(t("search.label")),
             )
+            .children(self.whole_search(cx))
             .child(
                 pressable("close", t("search.esc"), cx)
                     .px(px(6.))
@@ -212,10 +216,11 @@ impl Palette {
         if words.is_some() && self.is_searching() {
             return None;
         }
-        let title: SharedString = match (self.message, &words) {
-            (Some(message), _) => t(message).into(),
-            (None, Some(words)) => nothing_like(words, self.text.trim()),
-            (None, None) => t("search.type").into(),
+        let title: SharedString = match (self.message, &self.mistake, &words) {
+            (Some(message), ..) => t(message).into(),
+            (None, Some(mistake), _) => mistake.clone(),
+            (None, None, Some(words)) => nothing_like(words, self.text.trim()),
+            (None, None, None) => t("search.type").into(),
         };
         let everywhere = cx.listener(|this, _, window, cx| this.look_at(LookIn::Everywhere, window, cx));
         let is_begun = words.as_ref().is_some_and(|words| !is_empty_inside(words));
@@ -229,7 +234,7 @@ impl Palette {
             .pt(px(48.))
             .px(px(20.))
             .child(icon("search-x", px(34.)).text_color(muted))
-            .child(div().max_w_full().truncate().text_size(px(17.)).font_weight(FontWeight(660.)).child(title))
+            .child(div().max_w_full().text_center().text_size(px(17.)).font_weight(FontWeight(660.)).child(title))
             .when(can_widen, |block| {
                 let button = text_button("everywhere", t("search.look_everywhere"), false, cx);
                 block.child(button.mt(px(8.)).icon(component_icon("drive")).on_click(everywhere))
@@ -240,10 +245,11 @@ impl Palette {
     /// Below the list while it is not complete, or when something has to be told.
     fn foot(&self, cx: &Context<Self>) -> Option<AnyElement> {
         // With no result, the message stands in the middle.
-        let message = self.message.filter(|_| !self.rows.is_empty()).map(t);
+        let has_rows = !self.rows.is_empty();
+        let message = self.message.map(|message| t(message).into()).or(self.mistake.clone()).filter(|_| has_rows);
         let reading = (self.is_searching() && self.is_slow).then(|| self.reading()).flatten();
         let is_reading = reading.is_some();
-        let text = message.map(SharedString::from).or(reading).or_else(|| self.passed_over())?;
+        let text = message.or(reading).or_else(|| self.passed_over()).or_else(|| self.windows_is_silent(cx))?;
         let colors = colors(cx);
         let stop = pressable("stop", t("search.stop"), cx)
             .px(px(8.))
@@ -292,10 +298,17 @@ impl Palette {
         }
     }
 
+    /// The user chose Windows Search, and it does not answer.
+    fn windows_is_silent(&self, cx: &Context<Self>) -> Option<SharedString> {
+        let is_silent = !self.text.is_empty() && Backend::engine(cx).search.is_windows_silent();
+        is_silent.then(|| t("search.windows_silent").into())
+    }
+
     /// What a screen reader is told when it changes.
     fn status(&self) -> SharedString {
         match (self.message, self.reading(), self.total) {
             (Some(message), ..) => t(message).into(),
+            _ if self.mistake.is_some() => self.mistake.clone().unwrap_or_default(),
             (_, Some(reading), _) => reading,
             (.., 0) => SharedString::default(),
             (.., 1) => t("search.found.one").into(),
@@ -317,7 +330,7 @@ fn nothing_like(words: &Words, typed: &str) -> SharedString {
     match words.inside() {
         Some(Inside::Words(inside)) if !inside.is_empty() => t_with("search.nothing_inside", inside.join(" ")).into(),
         Some(Inside::Pattern(pattern)) if !pattern.is_empty() => t_with("search.nothing_inside", pattern).into(),
-        _ if words.filter().is_some() || words.needs_files() => t("search.nothing_fits").into(),
+        _ if !words.is_plain() => t("search.nothing_fits").into(),
         _ => t_with("search.nothing", typed).into(),
     }
 }

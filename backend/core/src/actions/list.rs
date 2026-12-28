@@ -107,13 +107,13 @@ actions! {
     SortByType        "action.sort_by_type"        Window None, [];
     SortBySize        "action.sort_by_size"        Window None, [];
     FilterFolder      "action.filter_folder"       Window ctrl("f"), [];
-    GroupByDate       "action.group_by_date"       Window ctrl("g"), [Folder];
-    GroupByType       "action.group_by_type"       Window None, [Folder];
-    GroupBySize       "action.group_by_size"       Window None, [Folder];
-    GroupByName       "action.group_by_name"       Window None, [Folder];
+    GroupByDate       "action.group_by_date"       Window ctrl("g"), [FilesHere];
+    GroupByType       "action.group_by_type"       Window None, [FilesHere];
+    GroupBySize       "action.group_by_size"       Window None, [FilesHere];
+    GroupByName       "action.group_by_name"       Window None, [FilesHere];
     FoldersFirst      "action.folders_first"       Window None, [];
     FitColumns        "action.fit_columns"         Window None, [];
-    FoldGroups        "action.fold_groups"         Window None, [Folder];
+    FoldGroups        "action.fold_groups"         Window None, [FilesHere];
     ShowDetails       "action.show_details"        Window alt("p"), [];
     ShowHidden        "action.show_hidden"         Window ctrl("h"), [];
     ShowSystem        "action.show_system"         Window ctrl_shift("h"), [];

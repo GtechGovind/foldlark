@@ -19,9 +19,10 @@ use crate::{
 impl MainWindow {
     /// The name of a place for tabs, titles and the address bar.
     pub(super) fn place_name(&self, place: &Place, cx: &App) -> String {
-        let list =
-            if let Place::List(id) = place { tools::now(cx).list(*id).map(|list| list.name.clone()) } else { None };
-        list.unwrap_or_else(|| place_name(place, &self.sidebar.drives))
+        match place {
+            Place::List(list) => tools::name_of(list, cx),
+            _ => place_name(place, &self.sidebar.drives),
+        }
     }
 }
 
@@ -32,7 +33,7 @@ pub fn place_name(place: &Place, drives: &[Drive]) -> String {
         Place::Settings => t("settings.title").into(),
         Place::RecycleBin => t("window.recycle_bin").into(),
         Place::Folder(folder) => folder_name(folder, drives),
-        // `MainWindow::place_name` knows the names of lists. This is for one that was removed.
+        // `MainWindow::place_name` knows the names of lists.
         Place::List(_) => t("tools.list").into(),
         Place::Tool(tool) => tools::title(tool).into(),
     }
@@ -70,7 +71,7 @@ pub fn place_icon(place: &Place) -> Option<&'static str> {
         Place::Home => Some("home"),
         Place::Settings => Some("gear"),
         Place::RecycleBin => Some("trash"),
-        Place::List(_) => Some("tag"),
+        Place::List(list) => Some(tools::icon_of_listed(list)),
         Place::Tool(tool) => Some(tools::tool_icon(tool)),
         Place::Folder(folder) if folder.parent().is_none() => Some(root_icon(folder)),
         Place::Folder(_) => None,

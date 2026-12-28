@@ -4,7 +4,7 @@ use std::path::Path;
 
 use backend_core::{
     items::ItemPath,
-    organise::{COLORS, List, ListKind, Marks, Organised, SHAPES, TagLook},
+    organise::{COLORS, List, ListKind, Listed, Marks, Organised, SHAPES, TagLook},
 };
 use gpui::{AnyElement, App, Div, FontWeight, Rgba, SharedString, Svg, div, prelude::*, px, relative};
 
@@ -87,7 +87,7 @@ pub fn about(item: &Path, run: Run, cx: &App) -> Option<AnyElement> {
     let (all, colors) = (now(cx), colors(cx));
     let marks = all.of(item)?;
     let lists = marks.lists.iter().filter_map(|id| all.list(*id)).map(|list| {
-        let (run, place) = (run.clone(), backend_core::navigation::Place::List(list.id));
+        let (run, place) = (run.clone(), backend_core::navigation::Place::List(Listed::Saved(list.id)));
         pressable(("about-list", list.id.0 as usize), t_with("tools.open_list", &list.name), cx)
             .h(px(28.))
             .max_w_full()

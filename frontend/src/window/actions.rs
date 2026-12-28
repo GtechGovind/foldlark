@@ -340,7 +340,7 @@ impl MainWindow {
         let (shown, run) = (self.shown(cx), self.run.clone());
         let one = self.active_pane().and_then(|pane| pane.shown_folder()?.read(cx).only_selected());
         let is_folder = one.is_some_and(|(_, item)| item.kind == ItemKind::Folder);
-        menus::show(menus::Request { items, is_folder, place, now, shown, position, run }, window, cx);
+        menus::show(menus::Request { items: items.into(), is_folder, place, now, shown, position, run }, window, cx);
     }
 
     /// How the active folder is shown, for the check marks of the menus.

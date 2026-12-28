@@ -7,7 +7,7 @@ use std::{
 
 use backend_core::{
     navigation::Place,
-    organise::{ListId, ListKind},
+    organise::{ListId, ListKind, Listed},
 };
 use gpui::{Entity, Modifiers, TestAppContext, VisualTestContext};
 use gpui_component::WindowExt;
@@ -84,9 +84,9 @@ fn a_tag_shows_beside_the_name_in_the_sidebar_and_in_search_and_follows_a_rename
     cx.simulate_input("urgent");
     cx.run_until_parked();
     cx.simulate_keystrokes("enter");
-    until(cx, |cx| place(&view, cx) == Place::List(urgent));
+    until(cx, |cx| place(&view, cx) == Place::List(Listed::Saved(urgent)));
     until(cx, |cx| names(&view, cx) == 2);
-    assert_eq!(view.read_with(cx, |view, cx| view.place_name(&Place::List(urgent), cx)), "Urgent");
+    assert_eq!(view.read_with(cx, |view, cx| view.place_name(&Place::List(Listed::Saved(urgent)), cx)), "Urgent");
     let out = Organising::Mark { items: [b].into(), list: urgent, on: false };
     ask(&view, out, cx);
     until(cx, |cx| names(&view, cx) == 1);
@@ -164,7 +164,7 @@ fn a_search_is_saved_from_the_box_and_opens_like_a_folder(cx: &mut TestAppContex
     let list = cx.read(saved).unwrap();
     assert_eq!(list.kind, ListKind::Search);
     assert_eq!(list.search.unwrap().folder, Some(inside));
-    run(&view, Command::Go(Place::List(list.id)), cx);
+    run(&view, Command::Go(Place::List(Listed::Saved(list.id))), cx);
     until(cx, |cx| names(&view, cx) == 1);
     assert!(hears("report.txt", cx));
 }

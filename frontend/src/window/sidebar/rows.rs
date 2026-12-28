@@ -6,7 +6,7 @@ use backend_core::{
     actions::ActionId,
     items::{ItemKind, ItemPath},
     navigation::Place,
-    organise::List,
+    organise::{List, Listed},
 };
 use backend_engine::{
     drives::{Drive, DriveKind, DriveState},
@@ -149,7 +149,7 @@ impl MainWindow {
 
     /// A tag, a collection or a saved search.
     pub(in crate::window) fn list_row(&self, list: &List, cx: &mut Context<Self>) -> AnyElement {
-        let place = Place::List(list.id);
+        let place = Place::List(Listed::Saved(list.id));
         let is_here = self.is_here(&place);
         let name = SharedString::from(list.name.clone());
         let count = tools::now(cx).items_of(list.id).count();

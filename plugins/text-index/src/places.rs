@@ -26,11 +26,8 @@ pub fn now() -> u32 {
 /// The item as a result, when its name, kind, size and date fit.
 pub fn as_found(folder: &Path, item: Item, words: &Words, now: u32) -> Option<Found> {
     let small: String = item.name.chars().map(small_letter).collect();
-    let (place, modified) = (words.place(small.as_bytes())?, seconds(item.modified));
-    let is_folder = item.kind == ItemKind::Folder;
-    if words.filter().is_some_and(|filter| !filter.fits(small.as_bytes(), is_folder, item.size, modified, now)) {
-        return None;
-    }
+    let (modified, is_folder) = (seconds(item.modified), item.kind == ItemKind::Folder);
+    let place = words.fits(small.as_bytes(), is_folder, item.size, modified, now).filter(|_| words.is_in(folder))?;
     let is_aside = item.hidden || is_of_windows(folder);
     let depth = u8::try_from(folder.components().count()).unwrap_or(u8::MAX);
     Some(Found { path: folder.join(&item.name), item, rank: rank(place, modified, depth, now, is_aside) })

@@ -188,7 +188,7 @@ pub fn rows(from: &From) -> Vec<Row> {
     let place = |name: &str| words.map_or(Some(Place::Inside), |words| place(words, name));
     let only = words.and_then(Kind::only);
     // Only files and folders have a size and a date.
-    let is_filtered = only.is_none() && words.is_some_and(|words| words.filter().is_some());
+    let is_filtered = only.is_none() && words.is_some_and(|words| !words.is_plain());
     let wanted = |kind| match only {
         Some(only) => only == kind,
         None => !is_filtered || matches!(kind, Kind::Files | Kind::Folders),

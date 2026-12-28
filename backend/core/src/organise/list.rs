@@ -53,6 +53,15 @@ pub struct LookFor {
     pub folder: Option<ItemPath>,
 }
 
+/// What a pane lists.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum Listed {
+    /// A tag, a collection or a saved search.
+    Saved(ListId),
+    /// What a search finds, without saving it.
+    Found(LookFor),
+}
+
 /// Why a name cannot be used.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum ListProblem {

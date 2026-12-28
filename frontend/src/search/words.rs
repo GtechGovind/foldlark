@@ -2,7 +2,11 @@
 
 use std::{ops::Range, time::SystemTime};
 
-use backend_core::{actions::Needs, search::small_letter};
+use backend_core::{
+    actions::Needs,
+    search::{Mistake, Words, small_letter},
+};
+use gpui::SharedString;
 
 use crate::ui::text::{t, t_with};
 
@@ -24,6 +28,18 @@ pub fn page_name(code: &'static str) -> &'static str {
         "display" "ethernet" "keyboard" "language" "lock_screen" "microphone_privacy" "mouse" "network" "night_light"
         "notifications" "power" "printers" "sign_in" "sound" "startup_apps" "storage" "taskbar" "themes" "update"
         "vpn" "wifi"))
+}
+
+/// Explains what cannot be understood in a search.
+pub fn mistake(words: &Words, unknown_tag: Option<&str>) -> Option<SharedString> {
+    Some(match (words.mistake(), unknown_tag) {
+        (Some(Mistake::Size), _) => t("search.mistake.size").into(),
+        (Some(Mistake::Date), _) => t("search.mistake.date").into(),
+        (Some(Mistake::Pattern), _) => t("search.mistake.pattern").into(),
+        (Some(Mistake::Filter(name)), _) => t_with("search.mistake.filter", name).into(),
+        (None, Some(tag)) => t_with("search.mistake.tag", tag).into(),
+        (None, None) => return None,
+    })
 }
 
 /// The text key for why a command cannot run now.

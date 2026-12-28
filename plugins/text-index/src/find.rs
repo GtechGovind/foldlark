@@ -77,7 +77,7 @@ struct Started {
 }
 
 fn start(ask: Find, data: &Path) -> Result<Started, &'static str> {
-    let words = Words::parse(&ask.typed).filter(Words::needs_files).ok_or("nothing_to_find")?;
+    let words = Words::parse(&ask.typed).filter(Words::needs_files).ok_or("nothing_to_find")?.on_clock(ask.clock);
     let inside = words.inside().filter(|inside| !inside.is_empty()).map(Wanted::new).transpose()?;
     if inside.is_none() && words.details().is_empty() {
         return Err("nothing_to_find");

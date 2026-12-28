@@ -65,6 +65,8 @@ pub enum TextAsk {
 pub struct Find {
     /// The whole text of the search box, so both sides read it in the same way.
     pub typed: String,
+    /// What the clock of the user adds to world time, in seconds.
+    pub clock: i64,
     /// Looked through in this order.
     pub places: Vec<PathBuf>,
     /// Folders below them too.

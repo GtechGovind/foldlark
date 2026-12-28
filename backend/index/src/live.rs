@@ -7,7 +7,7 @@ use std::{
 
 use backend_core::{
     logs::{Job, events},
-    search::{Filter, Words, is_of_system, rank, small_letter},
+    search::{Words, is_of_system, rank, small_letter},
 };
 
 use crate::{
@@ -45,13 +45,14 @@ pub fn search_folder(
             }
             Err(_) => continue,
         };
+        let is_wanted = words.is_in(&path);
         for entry in entries {
             let small: String = entry.name.to_string_lossy().chars().map(small_letter).collect();
             let is_aside =
                 is_aside || entry.flags & HIDDEN != 0 || is_drive && depth == 1 && is_of_system(small.as_bytes());
             let is_folder = entry.flags & FOLDER != 0;
-            let fits = |filter: &Filter| filter.fits(small.as_bytes(), is_folder, entry.size, entry.modified, now);
-            let place = words.place(small.as_bytes()).filter(|_| words.filter().is_none_or(fits));
+            let fits = || words.fits(small.as_bytes(), is_folder, entry.size, entry.modified, now);
+            let place = is_wanted.then(fits).flatten();
             if entry.flags & (FOLDER | CLOSED) == FOLDER {
                 waiting.push((path.join(&entry.name), depth.saturating_add(1), is_aside));
             }

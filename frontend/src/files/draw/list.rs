@@ -31,7 +31,7 @@ impl FolderView {
         let lines = if self.is_sideways() { self.name_columns(window, cx) } else { self.lines_below(cx) };
         let place = match &self.place {
             Place::Folder(_) => self.place_name(),
-            Place::List(id) => tools::now(cx).list(*id).map(|list| list.name.clone()).unwrap_or_default(),
+            Place::List(list) => tools::name_of(list, cx),
             _ => t("files.bin").to_owned(),
         };
         // The row with the keyboard has its own frame, so one around the list would only be loud.

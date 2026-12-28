@@ -4,7 +4,7 @@ use std::path::Path;
 
 use crate::{
     items::{ItemPath, SavedSelection},
-    organise::ListId,
+    organise::Listed,
 };
 
 /// Something a pane can show.
@@ -14,8 +14,8 @@ pub enum Place {
     Settings,
     RecycleBin,
     Folder(ItemPath),
-    /// A tag, a collection or a saved search.
-    List(ListId),
+    /// Files and folders from many places.
+    List(Listed),
     /// A page that works on many files at once.
     Tool(Tool),
 }
