@@ -7,11 +7,11 @@ use std::{
 
 use backend_core::{
     logs::{Job, events},
-    search::{Filter, Words, rank, small_letter},
+    search::{Filter, Words, is_of_system, rank, small_letter},
 };
 
 use crate::{
-    drive::list::{CLOSED, FOLDER, ListError, item, list_folder},
+    drive::list::{CLOSED, FOLDER, HIDDEN, ListError, item, list_folder},
     names::search::{Found, now},
 };
 
@@ -31,8 +31,9 @@ pub fn search_folder(
     let job = Job::start(events::SEARCH_RUN);
     let now = now();
     let (mut batch, mut total, mut sent) = (Vec::new(), 0, Instant::now());
-    let mut waiting = vec![(folder.to_path_buf(), 1_u8)];
-    while let Some((path, depth)) = waiting.pop() {
+    let is_drive = folder.parent().is_none();
+    let mut waiting = vec![(folder.to_path_buf(), 1_u8, false)];
+    while let Some((path, depth, is_aside)) = waiting.pop() {
         if stopped() {
             return Ok(None);
         }
@@ -46,17 +47,19 @@ pub fn search_folder(
         };
         for entry in entries {
             let small: String = entry.name.to_string_lossy().chars().map(small_letter).collect();
+            let is_aside =
+                is_aside || entry.flags & HIDDEN != 0 || is_drive && depth == 1 && is_of_system(small.as_bytes());
             let is_folder = entry.flags & FOLDER != 0;
             let fits = |filter: &Filter| filter.fits(small.as_bytes(), is_folder, entry.size, entry.modified, now);
             let place = words.place(small.as_bytes()).filter(|_| words.filter().is_none_or(fits));
             if entry.flags & (FOLDER | CLOSED) == FOLDER {
-                waiting.push((path.join(&entry.name), depth.saturating_add(1)));
+                waiting.push((path.join(&entry.name), depth.saturating_add(1), is_aside));
             }
             if let Some(place) = place {
                 total += 1;
                 batch.push(Found {
                     path: path.join(&entry.name),
-                    rank: rank(place, entry.modified, depth, now),
+                    rank: rank(place, entry.modified, depth, now, is_aside),
                     item: item(entry.name, entry.size, entry.modified, entry.flags),
                 });
             }

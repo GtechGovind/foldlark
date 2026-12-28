@@ -15,6 +15,6 @@ pub use inside::{
     is_within,
 };
 pub use letters::small_letter;
-pub use rank::rank;
+pub use rank::{is_of_system, rank};
 pub use typed::{filter_value, with_filter, with_inside};
 pub use words::{Place, Words};

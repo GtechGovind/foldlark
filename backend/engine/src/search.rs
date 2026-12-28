@@ -374,7 +374,7 @@ fn search_inside(
             let is_folder = item.kind == ItemKind::Folder;
             let fits = |filter: &Filter| filter.fits(small.as_bytes(), is_folder, item.size, modified, now);
             words.filter().is_none_or(fits).then_some(())?;
-            let rank = rank(place, modified, 1, now);
+            let rank = rank(place, modified, 1, now, item.hidden);
             Some(Found { path: folder.join(&item.name), item, rank })
         });
         let matches: Vec<Found> = matches.collect();
