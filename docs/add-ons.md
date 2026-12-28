@@ -16,9 +16,19 @@ start programs, show windows or see other add-ons. It gets what the user agreed 
 | `read` | Each file, already open, only for reading |
 | `write` | New files that it makes are saved beside the items, after a question to the user |
 
-Three things it can still find out: the path behind an open file, the path of its own program, which has the name of the
-Windows user in it, and what Windows itself lets every app container read, such as its own system files. Without a
-network it can send none of that away, but an answer to the app can hold it. An honest add-on uses none of it.
+### What an add-on can still learn
+
+The sandbox does not hide everything. An add-on can find out three things that it was not given:
+
+- **The path behind a file.** With the want `read` it gets an open file, and Windows tells the path of an open
+  file to whoever holds it. So it can learn the folder, although `names` never gives one.
+- **The path of its own program.** It is installed in the user's profile, so this path has the name of the Windows
+  user in it.
+- **What Windows lets every app container read,** such as the system files of Windows, its fonts and codecs.
+
+Without a network it can send none of that away. But an answer to the app can hold it: a message, a column text or
+a new file that the user then saves or shares. The user sees each of these. An honest add-on uses none of it, and
+users should install only add-ons from people they trust.
 
 It cannot change, move or delete what is there. It cannot add places to the sidebar, because it has nothing of its own
 to show there.
@@ -53,8 +63,9 @@ The user installs a zip file under Settings, Add-ons. It holds the program and `
 | `columns` | At most 3. Needs `names` or `read` |
 | `viewers` | At most 10. Needs `read`. Asked only for files that Foldlark itself would show as plain text or not at all |
 
-`endings` are in small letters, without a dot. At least one action, column or viewer is needed. A field that is not
-listed here is refused. The zip may hold 100 files and 64 MB, unpacked.
+`endings` are in small letters, without a dot: at most 50, with 16 letters each. At least one action, column or
+viewer is needed. A field that is not listed here is refused. The zip may hold 100 files in 20 folders and 64 MB,
+unpacked, and `addon.json` 64 KB.
 
 An update that wants nothing new is installed at once. One that wants more is a question to the user again, and until
 the yes the old version stays.
@@ -117,7 +128,7 @@ Both fields can be left out. `tell` is shown to the user under your name, at mos
 { "Picture": { "width": 2, "height": 1, "base64": "/wAA/wAA//8=" } }
 ```
 
-A table begins with the names of its columns. A picture has four bytes for each pixel, line by line from the top: red,
+A table begins with the names of its columns, and has at most 50,000 rows. A picture has four bytes for each pixel, line by line from the top: red,
 green, blue, alpha. No side is longer than 4096.
 
 ## Limits

@@ -16,6 +16,9 @@ use super::{
 };
 use crate::{app::Command, files::words::Kind};
 
+/// Nobody reads more files at once in an editor, and to look at the names of very many would hold up the menu.
+const MOST_IN_EDITOR: usize = 100;
+
 /// For what is selected in a folder, or for the folder itself. Without a `folder`, the items are of a list.
 pub fn in_folder(folder: Option<&ItemPath>, items: &[ItemPath], now: &Situation, is_folder: bool) -> Vec<Vec<Row>> {
     let mut groups = match folder {
@@ -87,7 +90,7 @@ fn selected(folder: Option<&ItemPath>, items: &[ItemPath], now: &Situation, is_f
     }
     checks.push(Row::action(ActionId::CheckForViruses, "shield", "menus.check_for_viruses", now));
     let mut places = drive_rows(items, is_folder);
-    if is_folder || items.iter().all(is_text) {
+    if is_folder || (items.len() <= MOST_IN_EDITOR && items.iter().all(is_text)) {
         places.push(editor(now));
     }
     if now.in_cloud {

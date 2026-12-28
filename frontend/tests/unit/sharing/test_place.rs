@@ -2,9 +2,6 @@
 
 use std::{
     cell::RefCell,
-    fs,
-    path::PathBuf,
-    sync::atomic::{AtomicU32, Ordering},
     time::{Duration, Instant},
 };
 
@@ -26,7 +23,7 @@ impl gpui::Render for Host {
 }
 
 pub struct Test<'a> {
-    pub root: PathBuf,
+    pub root: crate::free_folder::FreeFolder,
     pub view: Entity<Sharing>,
     /// What the panel asked the window for.
     pub asked: Rc<RefCell<Vec<Command>>>,
@@ -35,10 +32,7 @@ pub struct Test<'a> {
 
 impl<'a> Test<'a> {
     pub fn new(cx: &'a mut TestAppContext) -> Self {
-        static NEXT: AtomicU32 = AtomicU32::new(0);
-        let name = format!("sharing-view-{}-{}", std::process::id(), NEXT.fetch_add(1, Ordering::Relaxed));
-        let root = std::env::temp_dir().join(name);
-        fs::create_dir_all(&root).unwrap();
+        let root = crate::free_folder::free_folder("sharing-view");
         cx.executor().allow_parking();
         cx.update(|cx| {
             gpui_component::init(cx);
@@ -145,12 +139,5 @@ impl Drop for Test<'_> {
             Backend::install(Engine::new(std::path::Path::new("")), cx);
         });
         self.cx.run_until_parked();
-        // The engine may still close its database.
-        for _ in 0..100 {
-            if fs::remove_dir_all(&self.root).is_ok() || !self.root.exists() {
-                return;
-            }
-            std::thread::sleep(Duration::from_millis(20));
-        }
     }
 }

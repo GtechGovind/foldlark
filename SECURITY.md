@@ -31,6 +31,9 @@ We want to hear about:
 - A way to make the app gain administrator rights.
 - Private data in the logs. They must never hold names, paths or search words.
 - The app sending anything over the network by itself.
+- A way for an add-on to reach a file, the network or a program that it was not given.
+- A way for a device nearby to save, replace or run something on the PC without a yes.
+- An archive that writes outside the folder it is extracted to.
 - A problem in the installer, the uninstaller or the release files.
 
 Not a security problem, but welcome as a normal issue:
@@ -49,9 +52,13 @@ These are the properties we defend. A way around one of them is a vulnerability.
   small program do this one job as administrator, after our question and the one of Windows. It does only jobs from a
   fixed list, and it ends with the job. [Its README](plugins/admin-helper/README.md) says who could attack it.
 - **Only your own account.** Changes to the registry are under `HKEY_CURRENT_USER`. The program and its data are in
-  your profile.
+  your profile. Only the small program for administrator work can write outside it, in the one job you allowed.
 - **Nothing is sent.** No account and no telemetry. The app looks for updates only when the user wants it. See
   [docs/privacy.md](docs/privacy.md).
+- **Sharing stays near and asks first.** It uses only the local network, and listens only while the Share panel is
+  open or "Always receive" is on. Nothing is saved before you accept, nothing is replaced, and a received file keeps
+  the mark of a download. The page behind a QR code has a long secret in its address, works for one phone and closes
+  after ten minutes. It is not encrypted, and the panel says so.
 - **Updates are signed.** The app starts the setup of an update only when the owner of the project signed exactly
   this file. The key for that is not on GitHub. See [installer/README.md](installer/README.md).
 - **One user.** A second start of the app talks to the running copy through a named pipe that only the same user
@@ -68,7 +75,16 @@ These are the properties we defend. A way around one of them is a vulnerability.
 - **Names cannot become commands.** A terminal starts in a folder as its working folder. Where the folder name must
   be part of a command line, for the terminal as administrator, it is quoted so that no sign in it can start a
   command. The terminal is started from its full path, so that no other program with the same name runs.
-- **Code of other programs stays outside.** The app does not load the right-click extensions of other programs.
+- **Code of other programs stays outside.** The app does not load the menu entries, icons and previews of other
+  programs. A program of its own, `foldlark-shell-host.exe`, loads them. When one of them crashes or hangs, only
+  that program ends.
+- **Risky files are opened without rights.** PDF, fonts, icons, 3D models, sound and video are read by a program in
+  a Windows app container. It cannot open your files, reach the network or start a program. It gets one open file.
+- **Add-ons are shut in.** An add-on of somebody else runs in the same kind of container, and gets only what you
+  agreed to. [docs/add-ons.md](docs/add-ons.md) says what it can still learn. Your own scripts are different: they
+  have all your rights.
+- **Archives cannot leave their folder.** Names that lead out of it are refused, links are never made, nothing is
+  written over a file, and an archive that grows suspiciously large needs a yes.
 - **No downloads by accident.** Files that are only online are not read for previews or thumbnails. An SVG drawing
   cannot make the app load another file.
 - **Libraries are pinned.** `Cargo.lock` fixes every version, releases are built with `--locked`, and `cargo deny`
@@ -76,10 +92,10 @@ These are the properties we defend. A way around one of them is a vulnerability.
 
 ## Check what you downloaded
 
-The release files are not signed with a certificate yet, so Windows may warn before the first start. Check the file
-before you run it.
+The first release is being prepared. Its files will not be signed with a certificate yet, so Windows may warn
+before the first start. Check the file before you run it.
 
-Each release has the file `SHA256SUMS.txt`. In PowerShell:
+Each release will have the file `SHA256SUMS.txt`. In PowerShell:
 
 ```text
 Get-FileHash Foldlark-0.1.0-x64-setup.exe -Algorithm SHA256
@@ -94,4 +110,5 @@ code:
 gh attestation verify Foldlark-0.1.0-x64-setup.exe --repo GtechGovind/foldlark
 ```
 
-Download the app only from the [releases page](https://github.com/GtechGovind/foldlark/releases) of this project.
+Download the app only from the releases page of this project on GitHub, `github.com/GtechGovind/foldlark/releases`.
+There is no other official place.
