@@ -40,6 +40,7 @@ pub mod shell;
 pub mod terminal;
 mod text_index;
 mod text_session;
+pub mod touch;
 mod unignored;
 pub mod updates;
 pub mod versions;

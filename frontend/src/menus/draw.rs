@@ -8,7 +8,7 @@ use gpui::{
 
 use super::{
     layer::MenuLayer,
-    place::{LINE, PADDING, ROW, TILE, TILE_GAP},
+    place::{LINE, PADDING, TILE, TILE_GAP, row as row_height},
     rows::{Choice, Menu, Row},
 };
 use crate::ui::{
@@ -168,7 +168,7 @@ fn line_of(row: &Row, at: usize, part: Part, cx: &mut Context<MenuLayer>) -> imp
     let has_icons = part.menu.all().any(|row| row.icon.is_some() || row.picture.is_some());
     let hint = hint(row);
     part_of(row, at, part, cx)
-        .h(ROW)
+        .h(row_height())
         .gap(px(13.))
         .px(px(12.))
         .rounded(px(10.))

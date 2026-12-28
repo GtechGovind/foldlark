@@ -18,7 +18,6 @@ use crate::{
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Chosen {
     pub endings: bool,
-    pub checksums: bool,
     pub thumbnails: bool,
     pub one_click: bool,
     pub empty_goes_up: bool,
@@ -33,7 +32,6 @@ impl Chosen {
     pub fn read(settings: &Settings) -> Self {
         Self {
             endings: settings.show_endings,
-            checksums: settings.show_checksums,
             thumbnails: settings.thumbnails,
             one_click: settings.one_click,
             empty_goes_up: settings.empty_goes_up,
@@ -89,6 +87,9 @@ impl FolderView {
                 (this.row, this.text, this.view_as, this.icon_size) = now;
                 this.measure_names(cx);
             });
+        }
+        if is_usual && self.saver.is_none() && settings.columns != self.seen.columns {
+            self.columns.clone_from(&settings.columns);
         }
         let chosen = Chosen::read(&settings);
         if chosen.thumbnails != self.chosen.thumbnails {
@@ -206,7 +207,6 @@ impl FolderView {
         let value = match action {
             ActionId::ShowHidden => &mut show.hidden,
             ActionId::ShowSystem => &mut show.system,
-            ActionId::ShowChecksums => &mut self.chosen.checksums,
             _ => &mut self.chosen.endings,
         };
         *value = !*value;
@@ -214,11 +214,10 @@ impl FolderView {
         match action {
             ActionId::ShowHidden => change_settings(move |settings| settings.show_hidden = value, cx),
             ActionId::ShowSystem => change_settings(move |settings| settings.show_protected = value, cx),
-            ActionId::ShowChecksums => change_settings(move |settings| settings.show_checksums = value, cx),
             _ => change_settings(move |settings| settings.show_endings = value, cx),
         }
-        // With the endings and checksums only the drawn names change, not the rows.
-        if !matches!(action, ActionId::ShowEndings | ActionId::ShowChecksums) {
+        // With the endings only the drawn names change, not the rows.
+        if action != ActionId::ShowEndings {
             self.look_again(cx);
             self.parents_again(cx);
         }

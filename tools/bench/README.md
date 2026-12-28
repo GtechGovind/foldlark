@@ -8,7 +8,7 @@ Set-ExecutionPolicy -Scope Process Bypass
 tools\bench\bench.ps1
 ```
 
-This takes about half an hour. With `-Keyboard` it also copies files and searches, which needs the keyboard and the
+This takes about an hour. With `-Keyboard` it also copies files and searches, which needs the keyboard and the
 clipboard for some minutes. A quick look: `tools\bench\bench.ps1 -Runs 3 -Folders 1000 -IdleSeconds 10`.
 
 Before you start: restart the PC, wait some minutes, plug it in, and close everything else. Start it in
@@ -27,7 +27,7 @@ while it runs.
 
 **One end point for all: the screen.** The script starts a program with a folder and looks at its window on the screen
 again and again. The result is the time of the last visible change. It counts once the window stays the same for a
-second and the program has nothing left to do, or after ten seconds without a change. No program can report its own time, and none is asked to help.
+second and the program has nothing left to do, or after ten seconds without a change. No program can report its own time here, and none is asked to help.
 
 - *Window shows* is the first moment a window is on screen, even an empty one. *Ready* is the last visible change.
   Compare *ready*.
@@ -42,7 +42,8 @@ another one, and the table shows the median, the middle half and the lowest and 
 |---|---|
 | Start | The program is started with a folder of 20 files |
 | Many files | The same with 10,000 and with 100,000 files, all empty and with the same ending |
-| Idle | A window with 20 files is open and at rest. Processor time and private memory over one minute. For our app also without a window |
+| Idle | A window with 20 files is open and at rest: in front, behind another window and minimised. Processor time and private memory over one minute. For our app also without a window, and once more with its index off |
+| Scroll | Only for our app: the wheel turns for ten seconds over 10,000 pictures. The longest time without a new picture on the screen counts |
 | Copy | 5,000 files of 4 KB are in the clipboard, and Ctrl+V is pressed in an empty folder. Ends when every file is there in full. `robocopy` runs as a reference |
 | Copy of 20,000 | `cargo test --release -p backend-system --lib -- many_small --ignored --nocapture` copies 20,000 small files with our own way and with the one of Windows, three times each, without any window |
 | Find | The name of one file among 10,000 is typed in the search box. Ends with the last visible change |
@@ -50,6 +51,15 @@ another one, and the table shows the median, the middle half and the lowest and 
 `results` holds the table, every number, and a picture of each program after its first run. Look at the pictures: they
 show whether every program really showed the same folder. They also show your name and your sidebar, so check them before
 you share them.
+
+## Our limits
+
+At the end the report compares our app with its own limits, which are in `limits.ps1`. The script ends with 1 when one is
+broken. Some moments, such as the first rows of a folder, cannot be told apart from outside, so for these the script
+reads the log of our app. They are never compared with other programs. A limit says "not measured" when its part did not
+run: search needs `-Keyboard`, and menus and previews are only in the log when somebody opened them.
+
+Scroll can only say how many pictures of the screen were left out. On a screen with 60 Hz the best is 16.7 ms.
 
 ## What it cannot compare fairly
 

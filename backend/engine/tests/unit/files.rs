@@ -193,6 +193,29 @@ fn closing_the_folder_ends_its_thread() {
 }
 
 #[test]
+fn leaving_a_large_folder_while_it_is_read_stops_the_work() {
+    let names: Vec<_> = (0..4000).map(|number| format!("{number}.txt")).collect();
+    let folder = TestFolder::new(&names.iter().map(String::as_str).collect::<Vec<_>>());
+    // At the start, soon after it, and with the first rows on the screen.
+    for wait in [0, 2, 10] {
+        let leave = || {
+            let (running, open) = folder.open(Look::default());
+            std::thread::sleep(Duration::from_millis(wait));
+            let started = Instant::now();
+            drop(running);
+            // Its end of this goes away with the thread.
+            while open.0.send(Message::StopReading).is_ok() {
+                std::thread::sleep(Duration::from_millis(1));
+            }
+            started.elapsed()
+        };
+        // On a busy PC a thread may wait for its turn, so one good try of a few is enough.
+        let best = (0..8).map(|_| leave()).min().unwrap();
+        assert!(best < Duration::from_millis(50), "{best:?} after {wait} ms");
+    }
+}
+
+#[test]
 fn deleted_items_with_the_same_name_stay_apart() {
     let item = |size| Item {
         name: "same.txt".into(),

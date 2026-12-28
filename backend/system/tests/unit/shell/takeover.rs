@@ -91,6 +91,26 @@ fn what_another_program_changed_after_us_stays() {
 }
 
 #[test]
+fn another_program_that_takes_everything_is_noticed_and_keeps_it() {
+    let root = TestKey::new();
+    take_over(&root.0, &program()).unwrap();
+    for way in ways(&program()) {
+        class(&root, &way.0[0].0, "", "other.exe");
+    }
+    assert_eq!(state(&root.0, &program()).unwrap(), Takeover::Broken);
+    give_back(&root.0, &program()).unwrap();
+    assert_eq!(state(&root.0, &program()).unwrap(), Takeover::Off);
+    assert_eq!(read(&root, WIN_E, ""), Some(Value::text("other.exe")));
+}
+
+#[test]
+fn a_stop_right_after_the_notes_is_noticed() {
+    let root = TestKey::new();
+    save(&root.0, &ways(&program())).unwrap();
+    assert_eq!(state(&root.0, &program()).unwrap(), Takeover::Broken);
+}
+
+#[test]
 fn a_missing_part_or_program_is_broken() {
     let root = TestKey::new();
     let gone = std::env::temp_dir().join(r"no-such-folder-7f3a\Foldlark.exe");

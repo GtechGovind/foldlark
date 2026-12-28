@@ -175,6 +175,14 @@ impl<'a> Test<'a> {
         self.draw();
     }
 
+    /// The names of all elements with one of these roles.
+    pub fn names_of(&mut self, roles: &[&str]) -> Vec<String> {
+        let tree: serde_json::Value = serde_json::from_str(&self.heard()).unwrap();
+        let nodes = tree["nodes"].as_object().unwrap().values().map(|node| &node["aria"]);
+        let named = nodes.filter(|node| roles.contains(&node["role"].as_str().unwrap_or_default()));
+        named.filter_map(|node| node["label"].as_str()).map(str::to_owned).collect()
+    }
+
     /// Everything a screen reader hears.
     pub fn heard(&mut self) -> String {
         self.draw();

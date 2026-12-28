@@ -3,14 +3,17 @@
 //! A job adds its own ending: `folder.open` writes `folder.open.start`, then
 //! exactly one of `.done`, `.failed` or `.cancelled`.
 
+/// Comes after `app.start`, because lines from before the file is open have to wait.
 pub const APP_LOG_READY: &str = "app.log.ready";
 /// No window is open any more, but the app stays ready.
 pub const APP_BACKGROUND: &str = "app.background";
-pub const APP_READY: &str = "app.ready";
-pub const APP_STOP: &str = "app.stop";
 
 // Jobs.
+/// The whole life of the app: `.start`, `.ready` once everything runs, `.stop` when it ends, then `.done`.
+/// Without an ending it was killed or crashed.
 pub const APP: &str = "app";
+/// A window that opens, until its first frame. For the first one the time counts from the start of the app.
+pub const APP_WINDOW: &str = "app.window";
 pub const A11Y_CHECK: &str = "a11y.check";
 /// One job with admin rights.
 pub const ADMIN_RUN: &str = "admin.run";
@@ -88,6 +91,7 @@ pub const TEXT_INDEX_BUILD: &str = "text_index.build";
 pub const THEME_CHANGE: &str = "theme.change";
 pub const THUMBS_LOAD: &str = "thumbs.load";
 pub const TREE_EXPAND: &str = "tree.expand";
+pub const TOUCH_MODE: &str = "touch.mode";
 pub const UNDO_RUN: &str = "undo.run";
 pub const WORKSPACE_OPEN: &str = "workspace.open";
 pub const WORKSPACE_SAVE: &str = "workspace.save";

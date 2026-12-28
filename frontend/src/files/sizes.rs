@@ -3,6 +3,7 @@
 use backend_core::settings::ViewAs;
 
 use super::FolderView;
+use crate::ui::touch;
 
 /// Between the sheet and the rows.
 const EDGE: f32 = 10.;
@@ -148,7 +149,7 @@ impl FolderView {
     pub(super) fn row_step(&self) -> f32 {
         match self.view_as {
             ViewAs::Rows | ViewAs::Columns => self.row,
-            ViewAs::Names => (self.row * NAMES_LINE).round(),
+            ViewAs::Names => touch::target((self.row * NAMES_LINE).round()),
             ViewAs::Icons => self.tile(self.icon_size).height + BETWEEN,
             ViewAs::Tiles => self.fact_tile().height + BETWEEN,
         }

@@ -7,6 +7,7 @@ use backend_core::{
     items::{ItemPath, PathStyle},
     navigation::Place,
     operations::{edits::Field, pictures::PictureChange},
+    settings::ColumnId,
 };
 use backend_engine::{
     archives::How,
@@ -72,6 +73,10 @@ pub enum Command {
     OpenWorkspace(String),
     Pin(ItemPath),
     Unpin(ItemPath),
+    /// Shows or hides a column of the active folder.
+    ShowColumn(ColumnId, bool),
+    /// The list of everything Windows can show in a column.
+    ChooseColumns,
     /// The right-click menu for what is selected in the active pane.
     ShowMenu(Point<Pixels>),
     /// Takes the page of `tools` away that lies over the open folder.
@@ -174,7 +179,8 @@ pub enum FileWork {
     },
     /// Items of the Recycle Bin, by their file inside the bin.
     Restore(Vec<ItemPath>),
-    EmptyRecycleBin,
+    /// Of one drive, or of all.
+    EmptyRecycleBin(Option<ItemPath>),
     /// Unpacks each archive into the folder `to`.
     Extract {
         archives: Vec<ItemPath>,

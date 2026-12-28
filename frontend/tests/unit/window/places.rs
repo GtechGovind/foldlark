@@ -22,7 +22,7 @@ use gpui_component::WindowExt;
 use super::{
     MainWindow,
     sidebar::sections::{Section, Sections},
-    tests::{go, messages, place, run, spoken, start, until},
+    tests::{all_named, go, messages, place, run, spoken, start, until},
 };
 use crate::app::{Backend, Command};
 
@@ -240,15 +240,7 @@ fn every_control_has_a_role_and_a_name(cx: &mut TestAppContext) {
     let mut checked = 0u64;
     for keys in ["f5", "ctrl-shift-p", "ctrl-t", "alt-d"] {
         cx.simulate_keystrokes(keys);
-        for node in spoken(cx) {
-            let role = node["role"].as_str().unwrap();
-            let is_control =
-                !node["on_action"].is_null() || matches!(role, "Button" | "Tab" | "TextInput" | "MenuItem");
-            let name = node["label"].as_str().unwrap_or_default();
-            assert!(!is_control || (!name.trim().is_empty() && role != "GenericContainer"), "after {keys}: {node}");
-            assert!(!name.starts_with("window."), "{name} has no text");
-            checked += u64::from(is_control);
-        }
+        checked += all_named(cx, keys);
     }
     assert!(checked > 60);
     job.done(Some(checked));
@@ -313,7 +305,7 @@ fn two_folders_side_by_side_are_sorted_each_for_itself(cx: &mut TestAppContext) 
     let sorted_by_size = |side, cx: &mut VisualTestContext| {
         view.read_with(cx, |view, cx| {
             let pane = &view.panes[&(view.tabs.active().unwrap().id(), side)];
-            pane.shown_folder().unwrap().read(cx).view().order.by == SortBy::Size
+            pane.shown_folder().unwrap().read(cx).view(cx).order.by == SortBy::Size
         })
     };
     run(&view, Command::Action(ActionId::SplitPanes), cx);

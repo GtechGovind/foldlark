@@ -79,6 +79,7 @@ the three dots.
 
 - Scroll up over the sheets behind to slide them apart. Each then shows its folders, and a click opens one. Scroll
   down to close them. Alt with the wheel does the same anywhere in the window.
+- Alt+Down opens and closes them too, and Escape closes them. A sheet that cannot be read says why.
 - Each sheet behind shows its path as a line of names. Click a name to go to that folder.
 - Click the arrow in front of a name to see the folders beside it.
 - A long path shows its first folder and its last two. The three dots open a menu with the folders between.
@@ -139,6 +140,9 @@ gone, the nearest folder above it that still exists is offered.
   to turn the order around. Shift+click another column name, or press Shift+Enter on it, to sort equal items by that
   one too. Drag the edge of a column name to change its width, or double-click the edge to fit the longest text. With
   the keyboard, move to a column name and press Shift+Left or Shift+Right.
+  - Right-click a column name, or press the Menu key on it, to show or hide a column. "More columns…" lists every
+    detail that Windows knows, such as artist or date taken.
+  - Drag a column name to another place, or press Ctrl+Left or Ctrl+Right on it. The name of the items stays first.
 - **Icons** (Ctrl+2) shows tiles. Pictures show a small copy of themselves. Ctrl with the mouse wheel, or pinching
   on a touchpad, changes the size. A long name takes up to three lines.
 - **Only names** (Ctrl+3) shows many columns of names, which scroll sideways.
@@ -219,6 +223,24 @@ The Menu key or Shift+F10 opens the right-click menu for the selection.
 
 Hold the pen still just above a file, and a card shows its picture or its first lines. Touch the file with the button of
 the pen pressed to open its menu.
+
+### With fingers
+
+| To do | On a touch screen |
+| --- | --- |
+| Select | Tap |
+| Open | Tap twice, or once if one click opens |
+| Open the menu | Hold still, then lift |
+| Move or copy items | Hold still, then drag them to a folder. A menu asks what to do |
+| Scroll | Swipe. The list glides on |
+| Back, forward | Swipe sideways |
+| Larger or smaller icons, and zoom in the preview | Two fingers apart or together |
+| Show the sheets behind, and close them | Two fingers down, and up |
+
+A moment after the first touch, buttons and rows become large enough for fingers, and a bar at the bottom of the sheet
+holds what is done most with files. **Select several** in that bar lets each tap add an item or take it away. Moving the
+mouse brings the usual sizes back. In Settings, page "Look", **Large targets for fingers** is always on, always off, or
+automatic.
 
 ## Working with files
 
@@ -620,7 +642,8 @@ The Recycle Bin in the sidebar lists your deleted items, with the folder each on
 
 - **Restore** puts the selected items back. An item has to be restored before it can be opened.
 - **Delete forever** removes the selected items for good, after a question.
-- **Empty Recycle Bin** removes everything in it, after a question.
+- **Empty Recycle Bin** removes everything in it, after a question. With deleted items of more than one drive, the
+  right-click menu can also empty the bin of only one of them.
 
 ## In place of File Explorer
 
@@ -646,7 +669,7 @@ Ways back:
 4. Removing the app. The uninstaller gives folders back first.
 
 If the page says "Needs a repair", only a part of the change is in place. **Repair** completes it, and **Back to File
-Explorer** takes it back.
+Explorer** takes it back. The app looks for this when it starts, and asks you then.
 
 ## Settings
 
@@ -667,6 +690,7 @@ Ctrl+, opens Settings in a tab. "Find a setting" searches all pages. Every chang
 | Movement | 0 to 100% | 50% |
 | Text size | 12 to 20 px | 14 px |
 | Row height | 28 to 60 px | 40 px |
+| Large targets for fingers | Automatic, On, Off | Automatic |
 | Corners | 0 to 28 px | 20 px |
 | Sidebar width | 180 to 360 px | 220 px |
 
@@ -800,6 +824,7 @@ be changed in this version.
 | Alt+Left, Alt+Right | Back, forward |
 | Backspace | Back, or up if set so |
 | Alt+Up | Up one folder |
+| Alt+Down | Show the folders above |
 | Alt+Home | Home |
 | Alt+D, Ctrl+L, F4 | Type a folder path |
 | Ctrl+G | Go to a visited folder |

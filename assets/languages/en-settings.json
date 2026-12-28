@@ -317,5 +317,9 @@
   "updates.trouble.other": "That did not work. Try again later.",
   "first_run.title": "Welcome to Foldlark",
   "first_run.start": "Start",
-  "first_run.skip": "Skip"
+  "first_run.skip": "Skip",
+  "settings.on": "On",
+  "settings.touch": "Large targets for fingers",
+  "settings.takeover.changed": "Something changed how folders open",
+  "settings.takeover.changed.why": "You chose this app for folders. Another program, an update or a sudden stop changed a part of that."
 }

@@ -19,7 +19,10 @@ use super::{
     tests::folder_with,
     view_menu,
 };
-use crate::{app::Command, ui::text::t};
+use crate::{
+    app::{Command, FileWork},
+    ui::text::t,
+};
 
 fn labels(menu: &Menu) -> Vec<&'static str> {
     menu.all().map(|row| row.label.trim_start_matches("menus.")).collect()
@@ -147,6 +150,22 @@ fn what_is_on_a_server_has_no_rows_of_other_programs() {
         words("new_folder new_file paste paste_special undo sort view select_matching show_hidden refresh copy_path")
     );
     assert_eq!(labels(&server_menu("Office")), words("open open_in_new_tab server.change server.remove"));
+}
+
+#[test]
+fn the_bin_of_one_drive_can_be_emptied_when_there_are_several() {
+    let bin = Situation { in_recycle_bin: true, ..Situation::default() };
+    let drive = |name: &str, root: &str| (name.to_owned().into(), PathBuf::from(root));
+    let shown = |bin_drives| Shown { bin_drives, ..Shown::default() };
+    let one = menu(&[], &Place::RecycleBin, &bin, &shown(vec![drive("Windows (C:)", r"C:\")]), None);
+    assert_eq!(labels(&one), ["select_all", "refresh", "empty_recycle_bin"]);
+    let both = shown(vec![drive("Windows (C:)", r"C:\"), drive("Work (D:)", r"D:\")]);
+    let both = menu(&[], &Place::RecycleBin, &bin, &both, None);
+    let row = both.row(3).unwrap();
+    assert_eq!(row.name.as_ref().unwrap(), "Empty only Work (D:)");
+    let Choice::Ask(Command::Work(FileWork::EmptyRecycleBin(Some(root)))) = &row.choice else { panic!() };
+    assert_eq!(root, &PathBuf::from(r"D:\"));
+    assert_eq!(labels(&both)[2..], ["empty_drive", "empty_drive", "empty_recycle_bin"]);
 }
 
 #[test]

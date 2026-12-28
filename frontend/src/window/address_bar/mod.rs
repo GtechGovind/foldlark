@@ -15,7 +15,7 @@ use gpui_component::input::{Input, InputEvent, InputState};
 use crate::window::{MainWindow, address_bar::menu::PlaceMenu, going::Step};
 use crate::{
     app::Backend,
-    ui::{icons::icon, text::t, theme::colors},
+    ui::{icons::icon, text::t, theme::colors, touch},
 };
 use offers::{Offers, Row};
 
@@ -189,7 +189,7 @@ impl MainWindow {
         div()
             .debug_selector(|| "address".into())
             .flex_1()
-            .h(px(42.))
+            .h(px(touch::target(42.)))
             .flex()
             .items_center()
             .gap(px(10.))

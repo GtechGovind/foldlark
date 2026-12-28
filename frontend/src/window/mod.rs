@@ -8,6 +8,7 @@ mod burning;
 mod details;
 mod details_panel;
 mod ended;
+mod fingers;
 mod from_outside;
 mod gestures;
 mod going;
@@ -46,12 +47,17 @@ mod tests_places;
 #[path = "../../tests/unit/window/portable.rs"]
 mod tests_portable;
 #[cfg(test)]
+#[path = "../../tests/unit/window/screens.rs"]
+mod tests_screens;
+#[cfg(test)]
 #[path = "../../tests/unit/window/session.rs"]
 mod tests_session;
 #[cfg(test)]
 #[path = "../../tests/unit/window/start.rs"]
 mod tests_start;
 mod tool;
+mod touch;
+mod touch_bar;
 mod travel;
 mod words;
 mod workspaces;
@@ -100,7 +106,7 @@ use sidebar::Sidebar;
 use stack::{Fan, Layout, TOP};
 
 pub struct MainWindow {
-    /// The start-up job, until the first frame.
+    /// The job of opening it, until the first frame.
     start: Option<Job>,
     run: Run,
     focus: FocusHandle,
@@ -134,6 +140,8 @@ pub struct MainWindow {
     sharing: Entity<Sharing>,
     connecting: servers::Connecting,
     details: details::Details,
+    touch: touch::Touching,
+    _touch: gpui::Task<()>,
     pasted: Option<pasted::Pasted>,
     /// Opens what files are held over.
     spring: spring::Spring,
@@ -209,6 +217,8 @@ impl MainWindow {
             sharing,
             connecting: servers::Connecting::default(),
             details: details::Details::default(),
+            touch: touch::Touching::default(),
+            _touch: touch::follow(window, cx),
             pasted: None,
             spring: spring::Spring::default(),
             tool: None,
@@ -288,7 +298,10 @@ impl MainWindow {
 
     /// The file list moves with Page Up and other keys, so the window's own shortcuts come before it.
     fn on_key_first(&mut self, event: &gpui::KeyDownEvent, window: &mut Window, cx: &mut Context<Self>) {
-        if app::action_for_key(event, Focus::Other).is_some() && self.focus_now(window, cx) == Focus::Files {
+        let focus = self.focus_now(window, cx);
+        if self.escapes_fan(&event.keystroke.key, focus, cx) {
+            cx.stop_propagation();
+        } else if app::action_for_key(event, Focus::Other).is_some() && focus == Focus::Files {
             self.on_key(event, window, cx);
         }
     }
@@ -314,7 +327,7 @@ impl Render for MainWindow {
         if let Some(start) = self.start.take() {
             // By then this one is on the screen.
             window.on_next_frame(|_, cx| {
-                start.step(".window.first_frame", None);
+                start.step(".first_frame", None);
                 start.done(None);
                 app::after_first_frame(cx);
             });
@@ -345,7 +358,7 @@ impl Render for MainWindow {
             .text_size(px(sizes(cx).text))
             .font_family(theme::FONT)
             // The first of all, so that it sees every scroll before the lists do.
-            .child(canvas(|_, _, _| {}, move |_, (), window, _| Self::watch_mouse(this, window)).absolute())
+            .child(canvas(|_, _, _| {}, move |_, (), window, _| Self::watch(this, window)).absolute())
             .child(canvas(|_, _, _| {}, move |_, (), window, _| Self::watch_files(files, window)).absolute())
             .child(self.title_bar(&layout, window, cx))
             // Below the title bar, so that popups of the stack do not lie under it.

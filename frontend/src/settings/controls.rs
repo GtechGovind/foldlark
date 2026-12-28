@@ -7,8 +7,8 @@ use backend_core::{
     settings::{Accent, Settings},
 };
 use gpui::{
-    App, Bounds, Context, Div, FontWeight, InteractiveElement, IntoElement, ParentElement, Pixels, Role, SharedString,
-    Stateful, StatefulInteractiveElement, Styled, Window, div, prelude::FluentBuilder, px,
+    App, Bounds, Context, Div, FontWeight, InteractiveElement, ParentElement, Pixels, Role, SharedString, Stateful,
+    StatefulInteractiveElement, Styled, Window, div, prelude::FluentBuilder, px,
 };
 use gpui_component::{ElementExt, slider::Slider};
 
@@ -22,7 +22,8 @@ use crate::{
         controls::{pressable, quiet},
         icons::icon,
         text::{shortcut, t},
-        theme::{accent_color, colors},
+        theme::{ON_STRONG_ACCENT, accent_color, colors},
+        touch,
     },
 };
 
@@ -43,12 +44,16 @@ pub fn switch(
     cx: &App,
 ) -> Stateful<Div> {
     let (colors, label) = (colors(cx), label.into());
-    pressable(label.clone(), label.clone(), cx)
+    let change = Rc::new(change);
+    let near = change.clone();
+    let room = SharedString::from(format!("{label}-room"));
+    let switch = pressable(label.clone(), label.clone(), cx)
         .debug_selector(|| format!("switch-{label}"))
         .role(Role::Switch)
         .aria_toggled(is_on.into())
         .w(px(46.))
         .h(px(26.))
+        .min_h_0()
         .flex_none()
         .px(px(3.))
         .rounded_full()
@@ -60,7 +65,11 @@ pub fn switch(
             (false, false) => colors.line,
         })
         .child(div().size(px(18.)).rounded_full().bg(if is_on { colors.on_accent } else { colors.muted }))
-        .on_click(move |_, window, cx| change(!is_on, window, cx))
+        .on_click(move |_, window, cx| {
+            cx.stop_propagation();
+            change(!is_on, window, cx);
+        });
+    touch::roomy(room, switch, move |window, cx| near(!is_on, window, cx))
 }
 
 /// Something from a short list that is all in sight.
@@ -130,7 +139,7 @@ pub fn list(
 pub fn slider(view: &SettingsView, label: &'static str, range: &'static Range, cx: &App) -> Div {
     let accent = colors(cx).accent;
     let slider = view.sliders.get(label).map(|(slider, _)| {
-        Slider::new(slider).accessibility_label(t(label)).bg(accent).text_color(accent).into_any_element()
+        touch::draggable(Slider::new(slider).accessibility_label(t(label)).bg(accent).text_color(accent))
     });
     div()
         .flex()
@@ -139,7 +148,14 @@ pub fn slider(view: &SettingsView, label: &'static str, range: &'static Range, c
         .gap(px(12.))
         .flex_1()
         .min_w(px(150.))
-        .child(div().debug_selector(|| format!("slider-{label}")).flex_1().max_w(px(210.)).h(px(24.)).children(slider))
+        .child(
+            div()
+                .debug_selector(|| format!("slider-{label}"))
+                .flex_1()
+                .max_w(px(210.))
+                .h(px(touch::target(24.)))
+                .children(slider),
+        )
         .child(
             div()
                 .w(px(62.))
@@ -163,7 +179,7 @@ pub fn dots(now: Accent, cx: &mut Context<SettingsView>) -> Div {
             .rounded_full()
             .cursor_pointer()
             .bg(accent_color(accent, false))
-            .when(accent == now, |dot| dot.child(icon("check", px(16.)).text_color(gpui::white())))
+            .when(accent == now, |dot| dot.child(icon("check", px(16.)).text_color(gpui::rgb(ON_STRONG_ACCENT))))
             .on_click(cx.listener(move |view, _, _, cx| view.change(move |new| new.accent = accent, cx)))
     }))
 }

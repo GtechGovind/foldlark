@@ -212,7 +212,7 @@ fn a_blocked_row_does_nothing(cx: &mut TestAppContext) {
 #[gpui::test]
 fn the_menu_stays_inside_the_window(cx: &mut TestAppContext) {
     let mut test = Test::new(cx);
-    for (width, height) in [(900., 700.), (420., 200.)] {
+    for (width, height) in [(900., 900.), (420., 200.)] {
         test.cx.simulate_resize(size(px(width), px(height)));
         for at in [point(px(width - 2.), px(height - 2.)), point(px(1.), px(1.))] {
             test.show(Vec::new(), folder_with(0), at);

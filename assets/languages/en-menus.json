@@ -120,7 +120,6 @@
   "menus.edit.pin": "Keep at the top",
   "menus.edit.rename": "Other name",
   "menus.edit.rename.hint": "Enter saves, Esc goes back. Empty gives the old name back.",
-  "menus.view.checksums": "Checksums",
   "menus.drop.link": "Make a shortcut here",
   "menus.extract": "Extract",
   "menus.extract.here": "Extract here",
@@ -190,5 +189,10 @@
   "menus.workspace.switch": "Switch workspace",
   "menus.workspace.rename": "Rename",
   "menus.workspace.remove": "Remove",
-  "menus.tab.reopen": "Reopen closed tab"
+  "menus.tab.reopen": "Reopen closed tab",
+  "menus.view.beside": "Columns in the list",
+  "menus.view.more_columns": "More columns…",
+  "menus.view.fit_columns": "Fit the columns",
+  "menus.why.only_list": "Only in a list",
+  "menus.empty_drive": "Empty only {}"
 }

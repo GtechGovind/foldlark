@@ -8,7 +8,7 @@ use gpui::{
 use gpui_component::{Sizable, tooltip::Tooltip};
 
 use super::{MainWindow, words::place_name};
-use crate::ui::{controls::icon_button, icons::icon, motion, text::t, theme::colors};
+use crate::ui::{controls::icon_button, icons::icon, motion, text::t, theme::colors, touch};
 
 impl MainWindow {
     pub(super) fn panes(&self, cx: &mut Context<Self>) -> impl IntoElement {
@@ -88,7 +88,7 @@ impl MainWindow {
         let panes = self.active_panes().filter(|panes| panes.count() > 2);
         let is_target = panes.is_some_and(|panes| panes.other_side() == side);
         div()
-            .h(px(40.))
+            .h(px(touch::target(40.)))
             .mb(px(4.))
             .flex_none()
             .flex()

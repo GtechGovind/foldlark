@@ -18,6 +18,7 @@ use crate::ui::{
     icons::{folder, icon},
     text::{shortcut, t, t_with},
     theme::{colors, shadow, sizes},
+    touch,
 };
 use crate::window::{
     MainWindow,
@@ -72,7 +73,7 @@ impl MainWindow {
         let (back, forward) = (self.step_button(false, cx), self.step_button(true, cx));
         let new_tab = button("plus", "window.new_tab", ActionId::NewTab, cx).size(px(34.));
         let maximize = if window.is_maximized() { "window.restore_size" } else { "window.maximize" };
-        let width = px(if is_small { 40. } else { 44. });
+        let width = px(touch::target(if is_small { 40. } else { 44. }));
         div()
             .h(px(TOP))
             .flex_none()

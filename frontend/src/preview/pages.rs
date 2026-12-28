@@ -21,7 +21,7 @@ use super::{
 };
 use crate::{
     app::Run,
-    ui::{text::t, theme::colors},
+    ui::{text::t, theme::colors, touch::zoom_of},
 };
 
 /// How wide the widest page is at first, if the panel has the room.
@@ -193,7 +193,7 @@ impl PagesView {
         let by = event.delta.pixel_delta(LINE);
         if event.modifiers.control {
             let at = event.position - panel::body(Kind::Wide, window).origin;
-            self.zoom_to(self.zoom * ZOOM_STEP.powf(f32::from(by.y) / f32::from(LINE * 3.)), at, cx);
+            self.zoom_to(self.zoom * zoom_of(event, ZOOM_STEP), at, cx);
         } else {
             self.scroll_by(-f64::from(by.x), -f64::from(by.y), cx);
         }
