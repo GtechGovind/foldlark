@@ -15,6 +15,7 @@ mod newest;
 pub mod operations;
 pub mod organise;
 mod running;
+mod saved;
 pub mod search;
 mod session;
 pub mod settings;
@@ -69,7 +70,7 @@ impl Engine {
     /// Opens a folder, the Recycle Bin or a list, and keeps sending rows until one of the two is dropped.
     pub fn open(&self, place: &Place, look: files::Look) -> io::Result<(Running<files::FolderEvent>, OpenFolder)> {
         match place {
-            Place::List(list) => self.organise.open(*list, look),
+            Place::List(list) => self.organise.open(*list, look, &self.search),
             _ => self.files.open(place, look),
         }
     }

@@ -21,7 +21,7 @@ use crate::{
     app::Command,
     menus::{self, Menu, Row},
     ui::{
-        controls::{component_icon, pressable, quiet, text_button},
+        controls::{component_icon, icon_button, pressable, quiet, text_button},
         icons::icon,
         motion,
         text::{number, t, t_with},
@@ -140,6 +140,9 @@ impl Palette {
     /// Keys that do something with the selected file. Space belongs to the text until the arrows were used.
     fn file_key(&mut self, event: &KeyDownEvent, window: &mut Window, cx: &mut Context<Self>) {
         let (key, held) = (&event.keystroke.key, event.keystroke.modifiers);
+        if key == "s" && held.control && !held.shift && !held.alt {
+            return self.key(cx, |this, cx| this.save_search(window, cx));
+        }
         let command = match key.as_str() {
             "space" if self.moved && !held.modified() && !event.is_held && self.has_text_focus(window, cx) => {
                 Command::Preview
@@ -216,6 +219,13 @@ impl Palette {
             .px(px(26.))
             .pb(px(6.))
             .child(div().flex().flex_1().min_w_0().overflow_hidden().gap(px(8.)).children(kinds))
+            .when(self.to_save(cx).is_some(), |line| {
+                let save = icon_button("search-save", "pin", t("search.save"));
+                line.child(
+                    save.debug_selector(|| "search-save".into())
+                        .on_click(cx.listener(|this, _, window, cx| this.save_search(window, cx))),
+                )
+            })
             .children(place)
     }
 

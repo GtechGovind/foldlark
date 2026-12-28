@@ -13,13 +13,15 @@ use std::{
 };
 
 use backend_core::{
+    items::Item,
     logs::{Job, events},
-    search::{Words, rank, small_letter},
+    search::{Place, Words, rank, small_letter},
+    settings::SearchWith,
 };
 use backend_index::search_folder;
 use backend_system::{
-    apps::{list_apps, load_app_icon},
-    folders::{list_folder, long_path},
+    apps::{Area, ask_windows_search, list_apps, load_app_icon},
+    folders::{list_folder, long_path, read_item},
 };
 
 pub use crate::index::{IndexDrive, IndexInfo, IndexState};
@@ -51,6 +53,8 @@ struct Inner {
     started: AtomicBool,
     index: Indexing,
     apps: Mutex<Apps>,
+    /// The user wants Windows Search to be asked first.
+    asks_windows: AtomicBool,
 }
 
 /// The installed apps, in order of name.
@@ -83,6 +87,7 @@ impl Search {
             started: AtomicBool::new(false),
             index: Indexing::new(&shared.data.join("index")),
             apps: Mutex::default(),
+            asks_windows: AtomicBool::new(false),
         }))
     }
 
@@ -102,9 +107,11 @@ impl Search {
         }
     }
 
-    /// Brings the index in line with the settings `index` and `index_skips`. Call it when they change.
+    /// Brings the search in line with the settings `index`, `index_skips` and `search_with`. Call it when they change.
     /// Turning it off frees its memory and ends its threads. Returns at once. Does nothing before [`Self::start`].
     pub fn follow(&self, settings: &SettingsStore) {
+        let asks_windows = settings.read(|settings| settings.search_with == SearchWith::Windows);
+        self.0.asks_windows.store(asks_windows, Ordering::Relaxed);
         if !self.0.started.load(Ordering::Relaxed) {
             return;
         }
@@ -154,10 +161,36 @@ impl Search {
     /// Finds files and folders. Drop the job when the words change.
     pub fn files(&self, words: Words, scope: Scope) -> io::Result<Running<Result<Answer, &'static str>>> {
         let inner = self.0.clone();
-        Running::start("search", move |events, cancel| match inner.index_for(&scope) {
-            Some(session) => search_index(&session, &words, &scope, events, cancel),
-            None => search_live(&words, &scope, events, cancel),
+        Running::start("search", move |events, cancel| {
+            if inner.asks_windows.load(Ordering::Relaxed) && search_windows(&words, &scope, events, cancel) {
+                return;
+            }
+            match inner.index_for(&scope) {
+                Some(session) => search_index(&session, &words, &scope, events, cancel),
+                None => search_live(&words, &scope, events, cancel),
+            }
         })
+    }
+
+    /// The index when it can answer for `scope`.
+    pub(crate) fn index_for(&self, scope: &Scope) -> Option<Arc<Session>> {
+        self.0.index_for(scope)
+    }
+
+    /// Reads the folders themselves and gives out everything that matches.
+    pub(crate) fn live(
+        &self,
+        words: &Words,
+        scope: &Scope,
+        stopped: &dyn Fn() -> bool,
+        found: &mut dyn FnMut(Vec<Found>),
+    ) -> Result<(), &'static str> {
+        read_folders(words, scope, stopped, found)
+    }
+
+    #[cfg(test)]
+    pub(crate) fn index(&self) -> &Indexing {
+        &self.0.index
     }
 
     /// The apps known so far.
@@ -271,25 +304,78 @@ fn search_live(words: &Words, scope: &Scope, events: Send, cancel: &Cancel) {
         // When nobody listens any more, `cancel` is set as well.
         events.send(Ok(answer.clone()));
     };
-    let result = match scope {
-        Scope::Folder(folder) => search_inside(folder, words, &stopped, &mut add),
-        Scope::Below(folder) => {
-            search_folder(folder, words, &stopped, &mut add).map(drop).map_err(|error| error.code())
-        }
-        Scope::Everywhere => {
-            let mut drives = Vec::new();
-            find_drives(&stopped, &mut |drive| drives.push(drive));
-            for drive in drives {
-                // One drive that cannot be read must not hide the others. It is logged there.
-                let _ = search_folder(&drive, words, &stopped, &mut add);
-            }
-            Ok(())
-        }
-    };
+    let result = read_folders(words, scope, &stopped, &mut add);
     if !stopped() {
         answer.state = State::Complete;
         events.send(result.map(|()| answer));
     }
+}
+
+fn read_folders(
+    words: &Words,
+    scope: &Scope,
+    stopped: &dyn Fn() -> bool,
+    add: &mut dyn FnMut(Vec<Found>),
+) -> Result<(), &'static str> {
+    match scope {
+        Scope::Folder(folder) => search_inside(folder, words, stopped, add),
+        Scope::Below(folder) => search_folder(folder, words, stopped, add).map(drop).map_err(|error| error.code()),
+        Scope::Everywhere => {
+            let mut drives = Vec::new();
+            find_drives(stopped, &mut |drive| drives.push(drive));
+            for drive in drives {
+                // One drive that cannot be read must not hide the others. It is logged there.
+                let _ = search_folder(&drive, words, stopped, add);
+            }
+            Ok(())
+        }
+    }
+}
+
+/// Asks Windows Search. False when it does not run or knows nothing here, so that our own search goes on.
+fn search_windows(words: &Words, scope: &Scope, events: Send, cancel: &Cancel) -> bool {
+    let area = match scope {
+        Scope::Everywhere => Area::Everywhere,
+        Scope::Folder(folder) => Area::Folder(folder),
+        Scope::Below(folder) => Area::Below(folder),
+    };
+    let job = Job::start(events::SEARCH_RUN);
+    let paths = match ask_windows_search(&words.each().collect::<Vec<_>>(), area, LIMIT) {
+        Ok(paths) => paths,
+        Err(code) => {
+            job.failed(code);
+            return false;
+        }
+    };
+    let now = seconds(Some(SystemTime::now()));
+    let mut found = Vec::new();
+    for path in paths {
+        if cancel.is_stopped() {
+            return true;
+        }
+        // Its list can be behind, so each file is looked at. That also tells its size and date.
+        let Ok(item) = read_item(&path) else { continue };
+        let rank = place_of(words, &item).map(|place| rank(place, seconds(item.modified), 1, now));
+        found.extend(rank.map(|rank| Found { path, item, rank }));
+    }
+    found.sort_unstable_by_key(|found| Reverse(found.rank));
+    job.done(Some(found.len() as u64));
+    let is_known = !found.is_empty();
+    if is_known {
+        events.send(Ok(Answer { total: found.len(), found, state: State::Complete }));
+    }
+    is_known
+}
+
+fn place_of(words: &Words, item: &Item) -> Option<Place> {
+    let small: String = item.name.chars().map(small_letter).collect();
+    words.place(small.as_bytes())
+}
+
+/// Since 1970.
+fn seconds(time: Option<SystemTime>) -> u32 {
+    let since = time.and_then(|time| time.duration_since(SystemTime::UNIX_EPOCH).ok());
+    since.map_or(0, |since| u32::try_from(since.as_secs()).unwrap_or(u32::MAX))
 }
 
 /// Searches only the items directly inside `folder`.
@@ -299,16 +385,11 @@ fn search_inside(
     stopped: &dyn Fn() -> bool,
     found: &mut dyn FnMut(Vec<Found>),
 ) -> Result<(), &'static str> {
-    let seconds = |time: Option<SystemTime>| {
-        let since = time.and_then(|time| time.duration_since(SystemTime::UNIX_EPOCH).ok());
-        since.map_or(0, |since| u32::try_from(since.as_secs()).unwrap_or(u32::MAX))
-    };
     let (job, now) = (Job::start(events::SEARCH_RUN), seconds(Some(SystemTime::now())));
     let mut total = 0;
     let result = list_folder(folder, stopped, &mut |items| {
         let matches = items.into_iter().filter_map(|item| {
-            let small: String = item.name.chars().map(small_letter).collect();
-            let rank = rank(words.place(small.as_bytes())?, seconds(item.modified), 1, now);
+            let rank = rank(place_of(words, &item)?, seconds(item.modified), 1, now);
             Some(Found { path: folder.join(&item.name), item, rank })
         });
         let matches: Vec<Found> = matches.collect();

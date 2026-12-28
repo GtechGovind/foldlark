@@ -6,7 +6,7 @@ use crate::items::ItemPath;
 pub const COLORS: u8 = 7;
 pub const SHAPES: u8 = 5;
 /// Longer names do not fit anywhere.
-const LONGEST_NAME: usize = 60;
+pub const LONGEST_NAME: usize = 60;
 
 /// Names one list for as long as it exists.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord)]

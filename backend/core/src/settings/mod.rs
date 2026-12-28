@@ -101,6 +101,8 @@ pub struct Settings {
 
     /// Where Ctrl K looks at first.
     pub search_in: SearchIn,
+    /// Whose list of names Ctrl K asks.
+    pub search_with: SearchWith,
     /// Installed apps among the results of Ctrl K.
     pub search_apps: bool,
     /// Pages of Windows' own settings among the results of Ctrl K.
@@ -171,6 +173,7 @@ impl Default for Settings {
             same_name: SameName::default(),
             code_text_size: 14,
             search_in: SearchIn::default(),
+            search_with: SearchWith::default(),
             search_apps: true,
             search_pages: true,
             index: true,
@@ -299,6 +302,16 @@ pub enum SameName {
     /// Replace it when the new one is newer, otherwise skip.
     NewerOnly,
     Replace,
+}
+
+/// Whose list of names the search box asks.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum SearchWith {
+    #[default]
+    Own,
+    /// Windows Search. When it does not run or knows nothing, our own takes over.
+    Windows,
 }
 
 /// Where the search box looks when it opens.

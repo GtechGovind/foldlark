@@ -193,7 +193,8 @@ fn a_list_opens_like_a_folder_and_stays_current() {
     fs::create_dir(test.root.join("in")).unwrap();
     let (a, b) = (test.file("a.txt"), test.file(r"in\a.txt"));
     let red = test.tag("red", &[&a]);
-    let (rows, _folder) = test.organise.open(red, Look::default()).unwrap();
+    let (rows, _folder) =
+        test.organise.open(red, Look::default(), &Search::new(&Shared::new(&test.root.join("data")))).unwrap();
     let next = |wanted: usize| loop {
         match rows.next_blocking().unwrap() {
             FolderEvent::Rows(rows) if !rows.is_loading && rows.items.len() == wanted => return rows,

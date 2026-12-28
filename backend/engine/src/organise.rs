@@ -23,6 +23,8 @@ use crate::{
     Events, Running, Shared,
     files::{Files, FolderEvent, Gather, InBin, Look, OpenFolder, Refresher},
     operations::drive_is_there,
+    saved::Saved,
+    search::Search,
 };
 
 /// Items of a list that are shown together.
@@ -117,12 +119,22 @@ impl Organise {
     }
 
     /// Opens a list like a folder. It changes by itself when something is added to it or taken out.
-    pub(crate) fn open(&self, list: ListId, look: Look) -> io::Result<(Running<FolderEvent>, OpenFolder)> {
+    pub(crate) fn open(
+        &self,
+        list: ListId,
+        look: Look,
+        search: &Search,
+    ) -> io::Result<(Running<FolderEvent>, OpenFolder)> {
         let this = self.clone();
+        let saved = Saved::new(search.clone());
+        let found = saved.clone();
         let gather: Gather = Box::new(move |cancel, on_batch| {
             this.load().map_err(|error| error.code())?;
             let now = this.now();
-            now.list(list).ok_or("list_removed")?;
+            let open = now.list(list).ok_or("list_removed")?;
+            if let Some(search) = &open.search {
+                return found.gather(search, cancel, on_batch);
+            }
             let mut items = Vec::new();
             let mut places = Vec::new();
             for one in now.items_of(list) {
@@ -142,6 +154,8 @@ impl Organise {
             Ok(())
         });
         let (running, folder) = Files.open_with(&Place::List(list), look, Some(gather))?;
+        // It was made just now, so nothing is in it yet.
+        let _ = saved.refresher.set(folder.refresher());
         self.memory().open.push(folder.refresher());
         Ok((running, folder))
     }

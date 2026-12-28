@@ -9,5 +9,7 @@ mod marks;
 #[path = "../../tests/unit/organise.rs"]
 mod tests;
 
-pub use list::{COLORS, List, ListId, ListKind, ListProblem, LookFor, SHAPES, TagLook, check_name, next_look};
+pub use list::{
+    COLORS, LONGEST_NAME, List, ListId, ListKind, ListProblem, LookFor, SHAPES, TagLook, check_name, next_look,
+};
 pub use marks::{Identity, MarkId, Marked, Marks, NoteTooLong, Organised, check_note, place_key};

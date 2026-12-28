@@ -110,7 +110,7 @@ enum Message {
 
 /// Reads all items of a list and gives them out in parts, each with its place.
 pub(crate) type Gather = Box<dyn Fn(&Cancel, OnBatch) -> Result<(), &'static str> + Send>;
-type OnBatch<'a> = &'a mut dyn FnMut(Vec<Item>, Vec<InBin>);
+pub(crate) type OnBatch<'a> = &'a mut dyn FnMut(Vec<Item>, Vec<InBin>);
 
 impl Files {
     /// Lists a folder or the Recycle Bin and keeps sending rows until one of the two is dropped.

@@ -137,3 +137,31 @@ fn a_note_is_kept_and_can_be_removed(cx: &mut TestAppContext) {
     click("tools-save", cx);
     until(cx, |cx| cx.read(|cx| tools::now(cx).marked.is_empty()));
 }
+
+#[gpui::test]
+fn a_search_is_saved_from_the_box_and_opens_like_a_folder(cx: &mut TestAppContext) {
+    let (folder, view, cx) = start(cx, |_| Place::Home);
+    let inside = folder.make("in");
+    std::fs::create_dir(inside.join("deep")).unwrap();
+    std::fs::write(inside.join(r"deep\report.txt"), "a").unwrap();
+    std::fs::write(inside.join("other.txt"), "b").unwrap();
+    go(&view, &inside, cx);
+    cx.simulate_keystrokes("ctrl-k");
+    // Without words there is nothing to save.
+    assert!(cx.debug_bounds("search-save").is_none());
+    cx.simulate_input("repo");
+    until(cx, |cx| cx.debug_bounds("search-save").is_some());
+    cx.simulate_keystrokes("ctrl-s");
+    // The words are the name, until another one is typed.
+    until(cx, has_dialog);
+    cx.simulate_keystrokes("enter");
+    until(cx, |cx| !has_dialog(cx));
+    let saved = |cx: &gpui::App| tools::now(cx).lists.iter().find(|list| list.name == "repo").cloned();
+    until(cx, |cx| cx.read(saved).is_some());
+    let list = cx.read(saved).unwrap();
+    assert_eq!(list.kind, ListKind::Search);
+    assert_eq!(list.search.unwrap().folder, Some(inside));
+    run(&view, Command::Go(Place::List(list.id)), cx);
+    until(cx, |cx| names(&view, cx) == 1);
+    assert!(hears("report.txt", cx));
+}

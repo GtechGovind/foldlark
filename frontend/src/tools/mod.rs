@@ -16,7 +16,7 @@ mod view;
 
 use std::{io, sync::Arc};
 
-use backend_core::organise::{List, ListId, ListKind, Organised, next_look};
+use backend_core::organise::{LONGEST_NAME, List, ListId, ListKind, Organised, next_look};
 use backend_engine::Running;
 use gpui::{App, Global, Task, Window, div, prelude::*};
 use gpui_component::WindowExt;
@@ -78,6 +78,12 @@ pub fn organise(what: Organising, run: Run, window: &mut Window, cx: &mut App) {
             let look = next_look(&now.lists);
             let list = List { id: ListId::NEW, kind, name: String::new(), look, search: None };
             list_dialog::open(list, items, window, cx);
+        }
+        Organising::SaveSearch(search) => {
+            let name = search.words.chars().take(LONGEST_NAME).collect();
+            let (kind, look) = (ListKind::Search, Default::default());
+            let list = List { id: ListId::NEW, kind, name, look, search: Some(search) };
+            list_dialog::open(list, Vec::new(), window, cx);
         }
         Organising::Change(list) => {
             if let Some(list) = now.list(list) {

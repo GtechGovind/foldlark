@@ -45,6 +45,8 @@ pub const PLUGIN_CALL: &str = "plugin.call";
 pub const PREVIEW_OPEN: &str = "preview.open";
 pub const RECYCLE_RESTORE: &str = "recycle.restore";
 pub const SEARCH_RUN: &str = "search.run";
+/// Lists what a saved search finds.
+pub const SEARCH_SAVED: &str = "search.saved";
 pub const SELECTION_CHANGE: &str = "selection.change";
 pub const STORE_OPEN: &str = "store.open";
 pub const STORE_UPGRADE: &str = "store.upgrade";

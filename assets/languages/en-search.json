@@ -6,6 +6,7 @@
   "search.all": "All",
   "search.show_all": "Show all {}",
   "search.where": "Where to look",
+  "search.save": "Save this search",
   "search.kind.command": "Command",
   "search.kind.app": "App",
   "search.kind.page": "Windows Settings",

@@ -20,6 +20,7 @@ use backend_core::{
     items::{ItemKind, ItemPath},
     logs::{Job, events},
     navigation::Place,
+    organise::LookFor,
     search::Words,
     settings::SearchIn,
 };
@@ -34,7 +35,7 @@ use gpui_component::{
 };
 
 use crate::{
-    app::{Backend, Command, Run},
+    app::{Backend, Command, Organising, Run},
     preview::Cover,
     tools,
     ui::text::t,
@@ -365,6 +366,25 @@ impl Palette {
                 self.text = words;
                 self.search(window, cx);
             }
+        }
+    }
+
+    /// What would be saved now. Only files can be found again, not apps or commands.
+    fn to_save(&self, cx: &Context<Self>) -> Option<LookFor> {
+        let words = self.text.trim();
+        if words.is_empty() || !Kind::is_on_disk(self.only) {
+            return None;
+        }
+        let folder = match self.scope(cx) {
+            Scope::Everywhere => None,
+            Scope::Folder(folder) | Scope::Below(folder) => Some(folder),
+        };
+        Some(LookFor { words: words.to_owned(), folder })
+    }
+
+    fn save_search(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        if let Some(search) = self.to_save(cx) {
+            self.finish(Command::Organise(Organising::SaveSearch(search)), window, cx);
         }
     }
 

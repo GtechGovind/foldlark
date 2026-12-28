@@ -30,6 +30,11 @@ impl Words {
         (!words.is_empty()).then(|| Self { text: words.join(" "), words })
     }
 
+    /// Each word, in small letters.
+    pub fn each(&self) -> impl Iterator<Item = &str> {
+        self.words.iter().map(String::as_str)
+    }
+
     /// The longest word. Fewest names contain it, so it is the one to look for first.
     pub fn longest(&self) -> &str {
         self.words.iter().max_by_key(|word| word.len()).map_or("", String::as_str)

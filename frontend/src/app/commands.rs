@@ -6,7 +6,7 @@ use backend_core::{
     actions::ActionId,
     items::ItemPath,
     navigation::Place,
-    organise::{ListId, ListKind},
+    organise::{ListId, ListKind, LookFor},
 };
 use gpui::{App, Pixels, Point, Window};
 
@@ -70,6 +70,8 @@ pub enum Organising {
         kind: ListKind,
         items: Vec<ItemPath>,
     },
+    /// Asks for a name, and keeps these words as a list that finds them again.
+    SaveSearch(LookFor),
     /// Asks for another name or look.
     Change(ListId),
     Remove(ListId),

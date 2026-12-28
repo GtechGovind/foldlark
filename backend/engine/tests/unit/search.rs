@@ -121,3 +121,13 @@ fn a_removed_app_leaves_the_list() {
     assert!(apps.is_sorted_by_key(|app| app.name.to_lowercase()));
     assert_eq!(engine.search.apps().len(), apps.len());
 }
+
+#[test]
+fn what_windows_search_does_not_know_is_found_by_ours() {
+    let (folder, engine) = TestFolder::new("windows");
+    // Windows Search leaves out the folder for temporary files, or it is turned off. Ours takes over in both cases.
+    engine.settings.change(|settings| settings.search_with = SearchWith::Windows).unwrap();
+    engine.search.follow(&engine.settings);
+    let below = last(&engine, Scope::Below(folder.disk())).unwrap();
+    assert_eq!(below, ["report.txt", "report 2.txt", "old report.txt"]);
+}
