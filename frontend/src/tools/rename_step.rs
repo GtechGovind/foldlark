@@ -41,7 +41,7 @@ impl StepBox {
         let mut events = Vec::new();
         let inputs = texts(&step).into_iter().enumerate().map(|(at, (label, text))| {
             let input = cx.new(|cx| {
-                let input = InputState::new(window, cx).default_value(text).placeholder(t(label));
+                let input = InputState::new(window, cx).default_value(text);
                 if is_number { input.validate(|text, _| text.len() < 10 && is_digits(text)) } else { input }
             });
             events.push(cx.subscribe(&input, move |page, input, event: &InputEvent, cx| {

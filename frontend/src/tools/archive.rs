@@ -274,8 +274,9 @@ impl Render for Form {
             ))
             .child(row("tools.archive.level", div().flex().child(level).into_any_element(), None))
             .when(is_zip, |form| {
-                let note = t("tools.archive.password.why");
-                form.child(row("tools.archive.password", password.into_any_element(), Some(note.into())))
+                let has_one = !self.password.read(cx).value().is_empty();
+                let note = has_one.then(|| t("tools.archive.password.why").into());
+                form.child(row("tools.archive.password", password.into_any_element(), note))
             })
             .child(row(
                 "tools.archive.parts",

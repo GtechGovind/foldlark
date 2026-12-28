@@ -174,7 +174,7 @@ impl Checksums {
             .pr(px(10.))
             .rounded(px(11.))
             .when(at == self.row, |row| row.bg(colors.raised))
-            .child(div().flex_1().min_w_0().truncate().child(name))
+            .child(div().flex_1().min_w(px(140.)).truncate().child(name))
             .children(sign.map(|(sign, color, verdict)| {
                 div()
                     .flex()
@@ -187,8 +187,8 @@ impl Checksums {
                     .child(verdict)
             }))
             .child(
+                // As wide as it is long, because half a checksum is of no use.
                 div()
-                    .flex_1()
                     .min_w_0()
                     .truncate()
                     .when(is_hash, |text| text.font_family(MONO).text_size(letters(12.5, cx)))

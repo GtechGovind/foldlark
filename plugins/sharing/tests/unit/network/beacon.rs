@@ -1,6 +1,6 @@
 use super::*;
 
-/// Does not start it: that would call the phones of everybody near by.
+/// Does not start it: that would call the phones of everybody nearby.
 #[test]
 fn the_call_has_the_form_that_phones_know() {
     let content = content([9; 10]);

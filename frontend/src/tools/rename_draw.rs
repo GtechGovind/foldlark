@@ -103,7 +103,7 @@ impl BatchRename {
             None => page.edit_as_text(window, cx),
         }));
         let presets = text_button("rename-presets", t("tools.rename.presets"), false, cx)
-            .icon(component_icon("tag"))
+            .icon(component_icon("list"))
             .on_click(cx.listener(|page, event: &ClickEvent, window, cx| {
                 menus::open(page.presets_menu(cx), event.position(), page.run.clone(), window, cx);
             }));
@@ -249,7 +249,7 @@ impl BatchRename {
         if let Some(note) = note {
             spoken = format!("{spoken}. {note}");
         }
-        let half = || div().flex_1().min_w_0().truncate();
+        let half = || div().flex_1().min_w_0().truncate().text_ellipsis_middle();
         // All rows are equally high, so a clash makes room below every name.
         let is_high = self.names.problems > 0;
         let names = div()

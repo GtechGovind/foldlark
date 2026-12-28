@@ -16,7 +16,7 @@ use super::{FolderView, words::Kind};
 use crate::{
     menus::{self, Menu, Row},
     ui::{
-        controls::{component_icon, icon_button, text_button},
+        controls::{icon_button, text_button},
         icons::icon,
         text::{number, t, t_with},
         theme::colors,
@@ -248,25 +248,23 @@ impl FolderView {
         cx: &mut Context<Self>,
     ) -> Div {
         let (this, run) = (cx.weak_entity(), self.run.clone());
-        let button = text_button(id, t(now), false, cx).small().icon(component_icon("chevron-down")).on_click(
-            move |_, window, cx| {
-                let row = |(value, label): (T, &'static str)| {
-                    let this = this.clone();
-                    let choose = move |_: &mut Window, cx: &mut App| {
-                        // The pane may be closed by now.
-                        let _ = this.update(cx, |this, cx| {
-                            if let Some(bar) = &mut this.pick {
-                                set(bar, value);
-                            }
-                            this.pick_again(cx);
-                        });
-                    };
-                    Row { icon: None, ..Row::run("", label, choose) }.checked(label == now)
+        let button = text_button(id, t(now), false, cx).small().dropdown_caret(true).on_click(move |_, window, cx| {
+            let row = |(value, label): (T, &'static str)| {
+                let this = this.clone();
+                let choose = move |_: &mut Window, cx: &mut App| {
+                    // The pane may be closed by now.
+                    let _ = this.update(cx, |this, cx| {
+                        if let Some(bar) = &mut this.pick {
+                            set(bar, value);
+                        }
+                        this.pick_again(cx);
+                    });
                 };
-                let menu = Menu::new(vec![values.map(row).into()]);
-                menus::open(menu, window.mouse_position(), run.clone(), window, cx);
-            },
-        );
+                Row { icon: None, ..Row::run("", label, choose) }.checked(label == now)
+            };
+            let menu = Menu::new(vec![values.map(row).into()]);
+            menus::open(menu, window.mouse_position(), run.clone(), window, cx);
+        });
         div().flex_none().child(button)
     }
 }
