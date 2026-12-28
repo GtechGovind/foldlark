@@ -31,13 +31,14 @@ if (Test-Path $files) { Remove-Item -Recurse $files }
 $null = New-Item -ItemType Directory $files
 
 # The same names as in backend/system/src/shell/program.rs.
-foreach ($name in & "$root\tools\programs.ps1" | ForEach-Object File) {
+foreach ($one in & "$root\tools\programs.ps1") {
+    $name = $one.File
     $program = Join-Path $Programs $name
     if (-not (Test-Path $program)) { throw "$name is not in $Programs. Build all programs first." }
     if ([Text.Encoding]::ASCII.GetString([IO.File]::ReadAllBytes($program)).Contains('VCRUNTIME140')) {
         throw "$name needs a file that a new Windows does not have. See .cargo/config.toml."
     }
-    Copy-Item $program "$files\$($name -replace '^foldlark\.exe$', 'Foldlark.exe')"
+    Copy-Item $program "$files\$($one.Name)"
 }
 Copy-Item "$PSScriptRoot\give-back.cmd" "$files\Give folders back to File Explorer.cmd"
 Copy-Item "$root\LICENSE" "$files\LICENSE.txt"

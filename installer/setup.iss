@@ -4,7 +4,7 @@
 #define Name "Foldlark"
 #define Folder "Foldlark"
 #define Program "Foldlark.exe"
-#define Command "lark.exe"
+#define Command "foldlark.com"
 
 [Setup]
 ; Never change the id: Windows and Setup know the installed app by it.
@@ -44,7 +44,7 @@ OutputBaseFilename={#Folder}-{#Version}-{#Architecture}-setup
 ConfirmUninstall=This closes %1, stops copies that still run, and lets folders open in File Explorer again.%n%nRemove %1 from this PC?
 
 [Tasks]
-Name: terminal; Description: "Open folders from a terminal with the command ""lark"""
+Name: terminal; Description: "Open folders from a terminal with the command ""foldlark"""
 
 [InstallDelete]
 ; Plugins of an earlier version that this one does not have any more.
@@ -155,7 +155,7 @@ begin
   try
     Locator := CreateOleObject('WbemScripting.SWbemLocator');
     Processes := Locator.ConnectServer('.', 'root\cimv2')
-      .ExecQuery('SELECT * FROM Win32_Process WHERE Name LIKE "foldlark%" OR Name = "{#Command}"');
+      .ExecQuery('SELECT * FROM Win32_Process WHERE Name LIKE "foldlark%"');
     for I := 0 to Processes.Count - 1 do
       { Windows does not say where the programs of other users are. }
       if not VarIsNull(Processes.ItemIndex(I).ExecutablePath) then

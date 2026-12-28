@@ -22,7 +22,7 @@ const FILE: &str = "Foldlark.exe";
 /// How the programs of plugins begin, in small letters. See plugins/api/src/host.rs.
 const PLUGIN: &str = "foldlark-";
 /// The plugin that people type in a terminal.
-const COMMAND: &str = "lark.exe";
+const COMMAND: &str = "foldlark.com";
 /// Lies beside the program, for when the app does not start any more.
 const WAY_BACK: &str = "Give folders back to File Explorer.cmd";
 /// What the installer puts beside the program.

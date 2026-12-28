@@ -51,17 +51,17 @@ fn plugins_come_and_go_with_the_program() {
         names.sort();
         names
     };
-    for name in ["foldlark-a.exe", "Lark.exe", "foldlark.pdb", "foldlark-a.pdb", "other.exe", "larks.exe"] {
+    for name in ["foldlark-a.exe", "foldlark.com", "foldlark.pdb", "foldlark-a.pdb", "other.exe", "other.com"] {
         temp.file(name, "1", 100);
     }
     install(&temp.file("foldlark.exe", "1", 100), &to).unwrap();
     let folder = to.parent().unwrap();
-    assert_eq!(names(folder), ["Foldlark.exe", WAY_BACK, "Lark.exe", "foldlark-a.exe"]);
+    assert_eq!(names(folder), ["Foldlark.exe", WAY_BACK, "foldlark-a.exe", "foldlark.com"]);
     // A newer version brings another one.
     temp.file("foldlark-a.exe", "2", 0);
     temp.file("foldlark-b.exe", "2", 0);
     install(&temp.file("foldlark.exe", "2", 0), &to).unwrap();
-    assert_eq!(names(folder), ["Foldlark.exe", WAY_BACK, "Lark.exe", "foldlark-a.exe", "foldlark-b.exe"]);
+    assert_eq!(names(folder), ["Foldlark.exe", WAY_BACK, "foldlark-a.exe", "foldlark-b.exe", "foldlark.com"]);
     assert_eq!(fs::read_to_string(folder.join("foldlark-a.exe")).unwrap(), "2");
     uninstall(&to);
     assert!(!folder.exists());
