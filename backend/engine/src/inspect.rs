@@ -82,7 +82,7 @@ impl Inspect {
 
 fn text(bytes: &[u8]) -> Option<String> {
     let text = if let Some(wide) = bytes.strip_prefix(&[0xFF, 0xFE]) {
-        let units: Vec<u16> = wide.chunks_exact(2).map(|pair| u16::from_le_bytes([pair[0], pair[1]])).collect();
+        let units: Vec<u16> = wide.as_chunks().0.iter().map(|pair| u16::from_le_bytes(*pair)).collect();
         String::from_utf16_lossy(&units)
     } else {
         String::from_utf8_lossy(bytes).into_owned()

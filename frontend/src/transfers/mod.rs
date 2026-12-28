@@ -119,6 +119,7 @@ impl Transfers {
                 Task::Delete { items, forever: forever || !use_bin, ask }
             }
             FileWork::Edit { items, changes, inside } => Task::Edit { items, changes, inside },
+            FileWork::RestoreVersion { version, to } => Task::Again { items: vec![(version, to)], moving: false },
             FileWork::Restore(items) => Task::Restore(items),
             FileWork::EmptyRecycleBin => Task::EmptyRecycleBin(None),
             FileWork::Undo => Task::Undo(None),

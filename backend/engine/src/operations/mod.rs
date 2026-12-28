@@ -26,7 +26,7 @@ mod settle_tests;
 mod talk;
 #[cfg(test)]
 #[path = "../../tests/unit/operations/test_place.rs"]
-mod test_place;
+pub(crate) mod test_place;
 #[cfg(test)]
 #[path = "../../tests/unit/operations.rs"]
 mod tests;

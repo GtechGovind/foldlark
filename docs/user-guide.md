@@ -175,6 +175,13 @@ never runs as administrator.
 **Check for viruses** lets Microsoft Defender look at the selected files and folders, and shows what it says. Nothing
 is removed: a button leads to Windows Security for that. With another antivirus, use the one you have.
 
+**Older versions.** Right-click a file or folder and choose "Older versions". The list shows the copies that Windows
+kept with restore points, backups and File History. **Look** shows a file or opens a folder. **Restore** puts the
+copy next to the current one, with its date in the name. When Windows keeps none, the list is empty.
+
+**Private window.** "New private window" in the search box opens a window that remembers nothing after it closes: no
+history, nothing on Home, no pins, no changed settings. Undo works until it closes. What you do to files stays done.
+
 **Checksums.** Menu "View" > "Checksums" adds a column with the start of the SHA-256 checksum of each file. It fills
 in by itself, first for the files on screen. Hold the pointer over one to see all of it. Files that are only online
 are not read.

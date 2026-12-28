@@ -28,6 +28,8 @@ pub enum Command {
     ShowProperties(Vec<ItemPath>),
     /// Let the antivirus look at these items.
     CheckForViruses(Vec<ItemPath>),
+    /// Older copies of this item that Windows kept.
+    ShowVersions(ItemPath),
     /// Its path as text on the clipboard.
     CopyPath(ItemPath),
     /// A terminal in this folder.
@@ -87,6 +89,11 @@ pub enum FileWork {
         items: Vec<ItemPath>,
         changes: Vec<(Field, Option<String>)>,
         inside: bool,
+    },
+    /// Copies an older version to a new full path.
+    RestoreVersion {
+        version: ItemPath,
+        to: ItemPath,
     },
     /// Items of the Recycle Bin, by their file inside the bin.
     Restore(Vec<ItemPath>),

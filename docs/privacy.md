@@ -39,12 +39,19 @@ cannot read it unless they are administrators. Nothing in it is encrypted by the
 | `settings.json` | Your settings, the size and place of the last window, and the order of the sidebar sections. Readable text. | One small file |
 | `app.db` | The undo history, what Home remembers, your pins and your "never suggest" rules. See below. | Grows with the undo history |
 | `index\*.names` | One file per drive with the name, size, date and folder of every file on it. No file contents. | Grows with the number of files |
+| `folder-icons\*.ico` | Icons for folders that you gave a colour. No names. | One small file per colour |
 | `thumbnails\*.thumb` | Small copies of your pictures, about 256 pixels on the longest side. The file names are numbers, not the names of your pictures. | 256 MB, oldest removed first |
 | `logs\app.log` | What the app did and how long it took, without names. See [Logs](#logs). | 5 files of 10 MB |
 
 Beside these there can be short-lived or rescue files: `settings.json.new` while saving, `settings.json.broken-1`
 when a hand-edited file could not be read, `app.db-wal` and `app.db-shm` from the database, and `app.db.damaged-1`
 when the database was damaged and replaced.
+
+**A private window** uses none of these. It reads your settings, keeps its database only in memory, and keeps
+everything else in a folder in your temporary folder, which is deleted when it closes, or after a crash at the next
+start of the app (`backend/engine/src/private.rs`). Only icons for folders that you give a colour go to
+`folder-icons`, because the folder needs them later. Windows and other programs still remember what they did: an app
+may list a file that you opened with it.
 
 ### The database
 

@@ -213,6 +213,18 @@ pub fn deleted(date: Option<SystemTime>, now: SystemTime, offset: i64) -> String
     if is_today { format!("{} {text}", t("files.group.today")) } else { text }
 }
 
+/// Such as "2 Dec 2025, 09:15".
+pub fn moment(date: SystemTime, offset: i64) -> String {
+    let (year, month, day) = calendar(day_of(date, offset));
+    format!("{day} {} {year}, {}", t(MONTHS[month - 1]), clock(date, offset))
+}
+
+/// The same for names of files, such as "2025-12-02 09.15", which sort by date.
+pub fn moment_in_names(date: SystemTime, offset: i64) -> String {
+    let (year, month, day) = calendar(day_of(date, offset));
+    format!("{year}-{month:02}-{day:02} {}", clock(date, offset).replace(':', "."))
+}
+
 /// Such as "09:15".
 fn clock(date: SystemTime, offset: i64) -> String {
     let seconds = match date.duration_since(UNIX_EPOCH) {

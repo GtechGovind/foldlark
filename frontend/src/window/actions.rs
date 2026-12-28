@@ -19,7 +19,7 @@ use crate::{
     menus,
     preview::{self, is_shown_as_picture},
     settings,
-    tools::{properties, scan},
+    tools::{properties, scan, versions},
     transfers,
     ui::text::t,
 };
@@ -50,6 +50,9 @@ impl MainWindow {
             Command::ShowProperties(items) => self.show_properties(items, window, cx),
             Command::CheckForViruses(items) => {
                 scan::show(items, self.run.clone(), window, cx);
+            }
+            Command::ShowVersions(item) => {
+                versions::show(item, self.run.clone(), window, cx);
             }
             Command::CopyPath(item) => menus::copy_paths(&[item], cx),
             Command::OpenTerminal { folder, as_admin } => self.open_terminal(folder, as_admin, window, cx),
@@ -100,6 +103,7 @@ impl MainWindow {
             ShowHelp => settings::show_help(window, cx),
             ShowDetails => app::change_settings(|settings| settings.show_details = !settings.show_details, cx),
             NewWindow => opening::open_tabs(Tabs::new(opening::start_place(cx)), None, None, cx),
+            NewPrivateWindow => open_private(cx),
             NewTab => {
                 let same = Backend::engine(cx).settings.read(|settings| settings.new_tab) == NewTabShows::SameFolder;
                 let here = self.current().map(|(_, place)| place).filter(|place| same && *place != Place::Settings);
@@ -174,6 +178,10 @@ impl MainWindow {
                     chosen.push(folder);
                 }
                 scan::show(chosen, self.run.clone(), window, cx);
+            }
+            (OlderVersions, Some(folder)) => {
+                let item = items(self, cx).into_iter().next().unwrap_or(folder);
+                versions::show(item, self.run.clone(), window, cx);
             }
             (Paste, Some(to)) => self.paste(to, window, cx),
             (Delete | DeleteForever, _) => {
@@ -319,4 +327,19 @@ impl MainWindow {
         let message = Notification::new().id1::<Message>(key).message(t(key)).placement(Anchor::BottomCenter);
         window.push_notification(message, cx);
     }
+}
+
+/// A private window belongs to a copy of the app of its own.
+fn open_private(cx: &mut gpui::App) {
+    let started = Backend::engine(cx).open_private();
+    cx.spawn(async move |cx| {
+        let is_open = match started {
+            Ok(started) => started.next().await == Some(true),
+            Err(_) => false,
+        };
+        if !is_open {
+            cx.update(|cx| super::tell("window.private_failed", cx));
+        }
+    })
+    .detach();
 }

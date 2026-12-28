@@ -11,6 +11,8 @@
   "window.close": "Close",
   "window.back": "Back",
   "window.forward": "Forward",
+  "window.private": "Private",
+  "window.private_failed": "The private window did not open.",
   "window.find": "Search",
   "window.view_details": "Details view",
   "window.view_icons": "Grid view",

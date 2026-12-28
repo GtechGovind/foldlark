@@ -140,7 +140,7 @@ impl Media {
     }
 
     fn icon_store(&self) -> PathBuf {
-        self.0.shared.data.join("folder-icons")
+        self.0.shared.icons.to_path_buf()
     }
 
     /// A picture again with more pixels, for zooming in. An error is a short fixed reason.

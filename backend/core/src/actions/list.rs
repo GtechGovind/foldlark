@@ -62,6 +62,7 @@ actions! {
     ShowCommands      "action.show_commands"       Window ctrl("k"), [];
     OpenSettings      "action.open_settings"       Window ctrl(","), [];
     NewWindow         "action.new_window"          Window ctrl("n"), [];
+    NewPrivateWindow  "action.new_private_window"  Window None, [];
     NewTab            "action.new_tab"             Window ctrl("t"), [];
     CloseTab          "action.close_tab"           Window ctrl("w"), [];
     NextTab           "action.next_tab"            Window ctrl("tab"), [];
@@ -126,6 +127,7 @@ actions! {
     Delete            "action.delete"              Files key("delete"), [Selection, Folder];
     DeleteForever     "action.delete_forever"      Files shift("delete"), [Selection];
     CheckForViruses   "action.check_for_viruses"   Files None, [Folder];
+    OlderVersions     "action.older_versions"      Files None, [Folder];
     ShowProperties    "action.show_properties"     Files alt("enter"), [Folder];
     NewFolder         "action.new_folder"          Files ctrl_shift("n"), [Folder];
     NewFile           "action.new_file"            Files None, [Folder];

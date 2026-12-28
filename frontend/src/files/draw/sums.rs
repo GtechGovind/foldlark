@@ -28,10 +28,13 @@ const SHOWN: usize = 12;
 /// Scrolling asks at most this often.
 const WAIT: Duration = Duration::from_millis(80);
 
+/// A checksum, with the size and date the file had. An error is a file that could not be read.
+type Known = (u64, Option<SystemTime>, Result<SharedString, ()>);
+
 #[derive(Default)]
 pub struct Sums {
-    /// By name, with the size and date the file had.
-    known: HashMap<String, (u64, Option<SystemTime>, Result<SharedString, ()>)>,
+    /// By name.
+    known: HashMap<String, Known>,
     /// What was asked for first. Scrolling to others puts those first instead.
     first: HashSet<String>,
     /// Everything was asked for since the rows changed.

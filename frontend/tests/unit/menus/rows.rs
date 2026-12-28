@@ -52,7 +52,7 @@ fn each_kind_of_item_has_its_own_rows() {
         labels(&rows(&one, &folder, &now, Some(&file))),
         words(
             "cut copy rename delete open open_with preview verb.edit verb.print copy_path open_terminal
-            open_terminal_as_admin show_in_explorer
+            open_terminal_as_admin show_in_explorer older_versions
             check_for_viruses properties"
         )
     );
@@ -60,7 +60,7 @@ fn each_kind_of_item_has_its_own_rows() {
         labels(&rows(&one, &folder, &now, Some(&inner))),
         words(
             "cut copy rename delete open open_in_new_tab preview pin copy_path open_terminal
-            open_terminal_as_admin show_in_explorer check_for_viruses properties"
+            open_terminal_as_admin show_in_explorer older_versions check_for_viruses properties"
         )
     );
     assert_eq!(
@@ -97,7 +97,7 @@ fn the_recycle_bin_and_home_have_no_rows_that_make_no_sense() {
     let on_home = rows(&item, &Place::Home, &Situation::default(), None);
     assert_eq!(
         labels(&on_home),
-        words("open open_with show_in_folder copy_path show_in_explorer check_for_viruses properties")
+        words("open open_with show_in_folder copy_path show_in_explorer older_versions check_for_viruses properties")
     );
     assert!(on_home.all().all(|row| row.blocked.is_none()));
     assert!(rows(&[], &Place::Home, &Situation::default(), None).is_empty());

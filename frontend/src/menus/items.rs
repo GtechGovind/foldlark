@@ -195,6 +195,7 @@ fn about(items: &[ItemPath]) -> Vec<Row> {
     let mut rows = Vec::new();
     if let [item] = items {
         rows.push(show_in_explorer(item));
+        rows.push(Row::ask("history", "menus.older_versions", Command::ShowVersions(item.clone())));
     }
     rows.push(Row::ask("shield", "menus.check_for_viruses", Command::CheckForViruses(items.to_vec())));
     rows.push(properties(items));
