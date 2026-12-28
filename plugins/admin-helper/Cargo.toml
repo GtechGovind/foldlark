@@ -1,0 +1,24 @@
+[package]
+name = "plugin-admin-helper"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[[bin]]
+name = "foldlark-admin-helper"
+path = "src/main.rs"
+
+[dependencies]
+backend-core.workspace = true
+backend-system.workspace = true
+plugin-api.workspace = true
+serde_json.workspace = true
+
+[[test]]
+name = "whole_job"
+# This test starts itself again as the helper, so it needs its own main function.
+harness = false
+
+[lints]
+workspace = true

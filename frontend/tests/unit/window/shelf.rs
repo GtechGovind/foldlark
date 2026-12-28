@@ -1,12 +1,15 @@
 use std::fs;
 
-use backend_core::actions::ActionId;
-use gpui::{Entity, ExternalPaths, FileDropEvent, TestAppContext, VisualTestContext};
+use backend_core::{actions::ActionId, navigation::remote_path};
+use gpui::{Entity, ExternalPaths, FileDropEvent, Modifiers, MouseButton, TestAppContext, VisualTestContext};
 
 use super::*;
 use crate::{
     app::Command,
-    window::tests::{Folder, go, messages, run, start, until},
+    window::{
+        spring::tests::{drag_ours, folder_and_below},
+        tests::{Folder, go, messages, run, start, until},
+    },
 };
 
 fn paths(cx: &mut VisualTestContext) -> Vec<String> {
@@ -88,4 +91,27 @@ fn dropped_files_stay_on_the_shelf_and_the_folder_below_does_not_get_them(cx: &m
     assert!(view.read_with(cx, |view, _| view.shelf.is_open));
     cx.simulate_keystrokes("escape");
     assert!(!view.read_with(cx, |view, _| view.shelf.is_open));
+}
+
+#[gpui::test]
+fn what_windows_does_not_drag_is_kept_or_refused(cx: &mut TestAppContext) {
+    let (folder, view, cx) = start(cx, |_| Place::Home);
+    let inside = folder.make("in");
+    folder.make(r"in\sub");
+    fs::write(inside.join("a.txt"), "a").unwrap();
+    go(&view, &inside, cx);
+    let (row, file) = folder_and_below(&view, cx);
+    drag_ours(MouseButton::Right, file, row, cx);
+    let shelf = cx.debug_bounds("shelf").unwrap().center();
+    cx.simulate_mouse_move(shelf, MouseButton::Right, Modifiers::default());
+    cx.run_until_parked();
+    cx.simulate_mouse_up(shelf, MouseButton::Right, Modifiers::default());
+    cx.run_until_parked();
+    assert_eq!(paths(cx), ["a.txt"]);
+
+    // A server is not on this PC, however the files come here.
+    let before = messages(cx);
+    let far = remote_path("Server", "a.txt");
+    cx.update(|window, cx| view.update(cx, |view, cx| view.put_on_shelf(vec![far], window, cx)));
+    assert_eq!((paths(cx), messages(cx)), (vec!["a.txt".into()], before + 1));
 }

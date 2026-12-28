@@ -2,7 +2,7 @@
 
 use std::ops::Range;
 
-use backend_core::operations::rename_rules::RenameStep;
+use backend_core::{items::ItemKind, operations::rename_rules::RenameStep};
 use gpui::{
     AnyElement, App, ClickEvent, Context, Div, FontWeight, InteractiveElement, IntoElement, ParentElement, Render,
     Role, StatefulInteractiveElement, Styled, Window, div, prelude::FluentBuilder, px, uniform_list,
@@ -11,8 +11,9 @@ use gpui_component::{Disableable, input::Input, live_region::LiveRegion, scroll:
 
 use super::{BatchRename, head, labelled, list_box, part_title, rename::State, rename_step::KINDS, row_for, text_box};
 use crate::{
+    files::words::pretends,
     menus::{self, Menu, Row},
-    transfers::problem_text,
+    transfers,
     ui::{
         controls::{component_icon, icon_button, pressable, switch, text_button},
         icons::icon,
@@ -222,15 +223,20 @@ impl BatchRename {
 
     fn row(&self, at: usize, cx: &App) -> AnyElement {
         let colors = colors(cx);
-        let old = self.list.items()[at].path.file_name().unwrap_or_default().to_string_lossy().into_owned();
+        let item = &self.list.items()[at];
+        let old = item.path.file_name().unwrap_or_default().to_string_lossy().into_owned();
         let line = self.names.lines.get(at);
         let new = line.and_then(|line| line.name.clone()).filter(|new| *new != old);
         let note = match line {
             Some(line) if line.name.is_none() => Some(t("tools.rename.no_detail")),
-            Some(line) => line.problem.map(problem_text),
+            Some(line) => line.problem.map(transfers::error),
             None => None,
         };
-        let is_bad = line.is_some_and(|line| line.problem.is_some());
+        // A name that pretends can be given, but the user should see it here as in the folder.
+        let is_file = item.kind == ItemKind::File;
+        let warning = is_file.then(|| pretends(new.as_ref().unwrap_or(&old))).flatten();
+        let is_bad = line.is_some_and(|line| line.problem.is_some()) || (note.is_none() && warning.is_some());
+        let note = note.or(warning);
         let mut spoken = match &new {
             Some(new) => t_with("tools.rename.becomes", &old).replacen("{}", new, 1),
             None => t_with("tools.rename.stays", &old),

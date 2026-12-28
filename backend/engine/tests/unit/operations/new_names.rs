@@ -10,7 +10,8 @@ fn list(paths: impl IntoIterator<Item = ItemPath>) -> RenameList {
         let changed = fs::metadata(&path).unwrap().modified().ok();
         ToRename { path, kind: ItemKind::File, changed }
     };
-    RenameList::new(paths.into_iter().map(item).collect())
+    let operations = super::super::test_place::operations_in(std::path::Path::new(""), false);
+    operations.rename_list(paths.into_iter().map(item).collect())
 }
 
 fn names(list: &RenameList, steps: Vec<RenameStep>) -> NewNames {

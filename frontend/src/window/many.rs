@@ -1,14 +1,14 @@
 //! What is done to many files at once: changing pictures, the user's own commands, and lists of files.
 
 use backend_core::{
-    actions::{ActionId, own::OwnCommand},
-    items::{ItemPath, ListForm, ListRow, write_items},
+    actions::{ActionId, Needs, own::OwnCommand},
+    items::{ListForm, ListRow, write_items},
     navigation::Place,
 };
 use backend_engine::media::is_picture;
 use gpui::{AppContext, Context, Window};
 
-use super::{MainWindow, pane::Pane};
+use super::{MainWindow, pane::Pane, words::blocked};
 use crate::{
     app::{Backend, FileWork},
     files::words::type_of,
@@ -40,7 +40,7 @@ impl MainWindow {
             // Many USB drives take no file of 4 GB or more.
             ActionId::SplitInto4Gb => self.split(4095 * MB, window, cx),
             ActionId::JoinParts => {
-                if let Some(first) = self.only_one(window, cx) {
+                if let Some(first) = self.selected(cx).pop() {
                     self.work(FileWork::Join(first), window, cx);
                 }
             }
@@ -65,19 +65,9 @@ impl MainWindow {
     }
 
     fn split(&mut self, size: u64, window: &mut Window, cx: &mut Context<Self>) {
-        if let Some(item) = self.only_one(window, cx) {
+        if let Some(item) = self.selected(cx).pop() {
             self.work(FileWork::Split { item, size }, window, cx);
         }
-    }
-
-    /// The selected item, when there is no other. Otherwise the user hears that one is needed.
-    fn only_one(&mut self, window: &mut Window, cx: &mut Context<Self>) -> Option<ItemPath> {
-        let mut items = self.selected(cx);
-        let one = items.pop().filter(|_| items.is_empty());
-        if one.is_none() {
-            self.tell("tools.split.one", window, cx);
-        }
-        one
     }
 
     /// Runs a command of the user on what is selected.
@@ -85,6 +75,11 @@ impl MainWindow {
         let Some((_, Place::Folder(folder))) = self.current() else {
             return self.tell("window.blocked.not_in_folder", window, cx);
         };
+        // Other programs see neither a server nor what is in an archive.
+        let now = self.situation(false, cx);
+        if now.on_server || now.in_archive {
+            return self.tell(blocked(if now.on_server { Needs::OnThisPc } else { Needs::OnDisk }), window, cx);
+        }
         // The files lie under the page, so nothing may happen to them unseen.
         if self.tool().is_some() {
             return self.tell("tools.busy", window, cx);

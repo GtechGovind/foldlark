@@ -13,7 +13,12 @@ impl Global for Following {}
 
 /// Call it at the start and after each change of the settings. The same rules go on undisturbed.
 pub fn follow_rules(cx: &mut App) {
-    let rules = Backend::engine(cx).settings.read(|settings| settings.folder_rules.clone());
+    let engine = Backend::engine(cx);
+    if engine.is_private {
+        // The user's own copy of the app does it, and nothing may move because a private window is open.
+        return;
+    }
+    let rules = engine.settings.read(|settings| settings.folder_rules.clone());
     let is_same = match cx.try_global::<Following>() {
         Some(now) => now.0 == rules,
         None => rules.is_empty(),

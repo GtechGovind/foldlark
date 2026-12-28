@@ -1,0 +1,25 @@
+[package]
+name = "plugin-command-line"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+# What people type. "fl" is taken in PowerShell and "fold" in Git Bash.
+[[bin]]
+name = "lark"
+path = "src/main.rs"
+
+[dependencies]
+backend-core.workspace = true
+backend-system.workspace = true
+serde_json.workspace = true
+windows = { workspace = true, features = ["Win32_System_Console"] }
+
+[[test]]
+name = "command"
+# This test starts itself again as the app, so it needs its own main function.
+harness = false
+
+[lints]
+workspace = true

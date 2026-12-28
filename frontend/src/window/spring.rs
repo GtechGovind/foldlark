@@ -8,15 +8,15 @@ use backend_core::{
     navigation::{Panes, Place, Side, TabId},
 };
 use gpui::{
-    App, Context, DragMoveEvent, Entity, ExternalPaths, FileDropEvent, InteractiveElement, MouseUpEvent, Pixels, Point,
-    StyleRefinement, Styled, Task, Window, px,
+    App, Context, DragMoveEvent, Entity, ExternalPaths, FileDropEvent, InteractiveElement, MouseMoveEvent,
+    MouseUpEvent, ParentElement, Pixels, Point, StyleRefinement, Styled, Task, Window, canvas, px,
 };
 
 use super::{MainWindow, going::Step, pane::Pane};
-use crate::ui::theme::colors;
+use crate::{files::InnerDrag, ui::theme::colors};
 
 /// Long enough to pass over a folder on the way to another one.
-const HOLD: Duration = Duration::from_millis(800);
+pub(super) const HOLD: Duration = Duration::from_millis(800);
 /// After something has opened, the pointer must move this far, or folders below it would open one after the other.
 const MOVED: Pixels = px(6.);
 
@@ -48,24 +48,46 @@ struct Before {
 }
 
 /// Opens `spot` when files are held over the element.
-pub(super) fn springs<E: InteractiveElement + Styled>(element: E, spot: Spot, cx: &mut Context<MainWindow>) -> E {
+pub(super) fn springs<E: InteractiveElement + ParentElement + Styled>(
+    element: E,
+    spot: Spot,
+    cx: &mut Context<MainWindow>,
+) -> E {
     let raised = colors(cx).raised;
-    element.drag_over::<ExternalPaths>(move |style: StyleRefinement, _, _, _| style.bg(raised)).on_drag_move(
-        cx.listener(move |this, event: &DragMoveEvent<ExternalPaths>, _, _| {
-            if event.bounds.contains(&event.event.position) {
-                this.spring.seen = Some(spot.clone());
-            }
-        }),
-    )
+    let element = element.drag_over::<ExternalPaths>(move |style: StyleRefinement, _, _, _| style.bg(raised));
+    feels_files(element, move |spring| spring.seen = Some(spot.clone()), cx)
 }
 
 /// The front sheet lies over the ones behind.
-pub(super) fn covers<E: InteractiveElement>(element: E, cx: &mut Context<MainWindow>) -> E {
-    element.on_drag_move(cx.listener(|this, event: &DragMoveEvent<ExternalPaths>, _, _| {
-        if event.bounds.contains(&event.event.position) {
-            this.spring.seen = None;
-        }
-    }))
+pub(super) fn covers<E: InteractiveElement + ParentElement>(element: E, cx: &mut Context<MainWindow>) -> E {
+    feels_files(element, |spring| spring.seen = None, cx)
+}
+
+/// Runs `feel` for each move of files over the element, whether Windows drags them or we do.
+pub(super) fn feels_files<E: InteractiveElement + ParentElement>(
+    element: E,
+    feel: impl Fn(&mut Spring) + Clone + 'static,
+    cx: &mut Context<MainWindow>,
+) -> E {
+    let (this, inner) = (cx.weak_entity(), feel.clone());
+    let ours = canvas(
+        |_, _, _| {},
+        move |bounds, (), window, _| {
+            window.on_mouse_event(move |event: &MouseMoveEvent, phase, _, cx| {
+                if phase.capture() && bounds.contains(&event.position) && cx.has_global::<InnerDrag>() {
+                    // The window may be closing.
+                    let _ = this.update(cx, |this, _| inner(&mut this.spring));
+                }
+            });
+        },
+    );
+    element.child(ours.absolute().top_0().left_0().size_full()).on_drag_move(cx.listener(
+        move |this, event: &DragMoveEvent<ExternalPaths>, _, _| {
+            if event.bounds.contains(&event.event.position) {
+                feel(&mut this.spring);
+            }
+        },
+    ))
 }
 
 impl MainWindow {
@@ -76,19 +98,44 @@ impl MainWindow {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
+        self.files_at(event.event.position, window, cx);
+    }
+
+    fn files_at(&mut self, at: Point<Pixels>, window: &mut Window, cx: &mut Context<Self>) {
         self.spring.seen = None;
         self.spring.is_over_shelf = false;
         if !self.spring.has_files {
             self.spring.has_files = true;
             cx.notify();
         }
-        let at = event.event.position;
         cx.defer_in(window, move |this, window, cx| this.hold(at, window, cx));
+    }
+
+    /// The same for files that Windows does not know of yet.
+    fn inner_files_move(&mut self, event: &MouseMoveEvent, window: &mut Window, cx: &mut Context<Self>) {
+        match InnerDrag::is_over(event, window, cx) {
+            Some(true) => self.files_at(event.position, window, cx),
+            Some(false) if self.spring.has_files => {
+                self.spring_back(window, cx);
+                cx.notify();
+            }
+            // The button was let go where we could not see it.
+            None if self.spring.has_files && event.pressed_button.is_none() => {
+                self.spring = Spring::default();
+                cx.notify();
+            }
+            _ => {}
+        }
     }
 
     /// Hears when the files are dropped or leave the window.
     pub(super) fn watch_files(this: Entity<Self>, window: &mut Window) {
-        let dropped = this.clone();
+        let (dropped, moved) = (this.clone(), this.clone());
+        window.on_mouse_event(move |event: &MouseMoveEvent, phase, window, cx| {
+            if phase.capture() {
+                moved.update(cx, |this, cx| this.inner_files_move(event, window, cx));
+            }
+        });
         window.on_mouse_event(move |_: &MouseUpEvent, phase, _, cx| {
             if phase.capture() {
                 dropped.update(cx, |this, cx| {
@@ -196,4 +243,4 @@ impl MainWindow {
 
 #[cfg(test)]
 #[path = "../../tests/unit/window/spring.rs"]
-mod tests;
+pub(super) mod tests;

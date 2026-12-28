@@ -5,6 +5,8 @@
 
 use std::ops::Range;
 
+use backend_core::items::Group;
+
 use super::FolderView;
 
 /// What one line shows.
@@ -29,7 +31,7 @@ impl FolderView {
         let (across, high) = (self.in_a_row(), self.lines_in_row());
         let title = self.title_lines();
         let whole = self.rows.groups.is_empty().then_some(self.rows.visible.len());
-        let counts = self.rows.groups.iter().map(|group| group.items).chain(whole);
+        let counts = self.rows.groups.iter().map(Group::rows).chain(whole);
         let (mut line, mut row) = (0, 0);
         counts.map(move |count| {
             let lines = title + count.div_ceil(across) * high;
@@ -67,15 +69,26 @@ impl FolderView {
         })
     }
 
-    /// The items on this line, or on the next one when this is a title.
+    /// The items on this line, or below it when this is a title.
     pub(super) fn rows_from(&self, line: usize) -> Range<usize> {
         match self.line(line) {
             Some(Line::Items { rows, .. }) => rows,
-            Some(Line::Title(_)) => match self.line(line + 1) {
-                Some(Line::Items { rows, .. }) => rows,
-                _ => 0..0,
-            },
+            Some(Line::Title(group)) => {
+                // Folded groups have none.
+                let below = self.parts().skip(group).find(|part| !part.rows.is_empty());
+                below.map_or(0..0, |part| part.rows.start..(part.rows.start + self.in_a_row()).min(part.rows.end))
+            }
             None => 0..0,
+        }
+    }
+
+    /// The closest line with items above or below this title.
+    fn past_title(&self, group: usize, up: bool) -> Option<usize> {
+        let has_items = |part: &Part| !part.rows.is_empty();
+        if up {
+            self.parts().take(group).filter(has_items).last().map(|part| part.first_line + part.lines - 1)
+        } else {
+            self.parts().skip(group).find(has_items).map(|part| part.first_line + self.title_lines())
         }
     }
 
@@ -85,8 +98,8 @@ impl FolderView {
         let own = self.rows_from(from);
         let lines = steps * self.lines_in_row() as isize;
         let mut to = from.saturating_add_signed(lines).min(self.line_count().saturating_sub(1));
-        if let Some(Line::Title(_)) = self.line(to) {
-            to = if steps < 0 && to > 0 { to - 1 } else { to + 1 };
+        if let Some(Line::Title(group)) = self.line(to) {
+            to = self.past_title(group, steps < 0).unwrap_or(from);
         }
         let rows = self.rows_from(to);
         if rows == own || rows.is_empty() { row } else { rows.start + (row - own.start).min(rows.len() - 1) }

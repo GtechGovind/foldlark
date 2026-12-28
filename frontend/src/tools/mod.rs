@@ -178,3 +178,10 @@ fn text_box(input: Input, cx: &App) -> Div {
 fn labelled(label: &'static str, control: impl IntoElement) -> Div {
     div().flex().flex_none().items_center().gap(px(12.)).child(div().flex_1().child(t(label))).child(control)
 }
+
+mod archive;
+pub mod properties;
+pub mod scan;
+pub mod versions;
+
+pub use archive::make_archive;

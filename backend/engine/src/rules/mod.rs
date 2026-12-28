@@ -64,7 +64,12 @@ impl Rules {
 
     /// Where the files of `folder` would go. `all` are the rules of every folder, to find circles. Nothing is moved.
     pub fn trial(&self, folder: PathBuf, all: Vec<FolderRules>) -> io::Result<Running<Result<Trial, &'static str>>> {
+        let operations = self.operations.clone();
         Running::start("rules trial", move |events, cancel| {
+            if let Some(code) = operations.why_not_on_disk(&folder) {
+                events.send(Err(code));
+                return;
+            }
             let mut items = Vec::new();
             match list_folder(&folder, &|| cancel.is_stopped(), &mut |batch| items.extend(batch)) {
                 Ok(Some(_)) => {

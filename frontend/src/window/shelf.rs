@@ -1,13 +1,14 @@
 //! The shelf at the lower edge: files from many folders, kept for a while to do one thing with all of them.
 
 use backend_core::{
+    actions::Needs,
     items::{Basket, Held, ItemPath},
-    navigation::Place,
+    navigation::{Place, is_remote},
 };
 use backend_engine::drives::Found;
 use gpui::{App, Context, FocusHandle, Global, Pixels, Point, Task, UniformListScrollHandle, Window};
 
-use super::{MainWindow, pane::Pane};
+use super::{MainWindow, pane::Pane, words::blocked};
 use crate::{
     app::{Backend, FileWork},
     menus::{self, Menu, Row},
@@ -62,7 +63,11 @@ pub(super) enum ShelfWork {
 }
 
 impl MainWindow {
-    pub(super) fn put_on_shelf(&mut self, items: Vec<ItemPath>, cx: &mut Context<Self>) {
+    /// Programs and Windows get these files later, so they must be on this PC.
+    pub(super) fn put_on_shelf(&mut self, items: Vec<ItemPath>, window: &mut Window, cx: &mut Context<Self>) {
+        if items.iter().any(|item| is_remote(item)) {
+            return self.tell(blocked(Needs::OnThisPc), window, cx);
+        }
         change(cx, |basket| basket.add(items));
         self.check_shelf(cx);
     }
@@ -143,7 +148,7 @@ impl MainWindow {
                     (ShelfWork::Copy, Some(to)) => this.work(FileWork::Copy { items, to }, window, cx),
                     (ShelfWork::Move, Some(to)) => this.work(FileWork::Move { items, to }, window, cx),
                     (ShelfWork::Copy | ShelfWork::Move, None) => {}
-                    (ShelfWork::Clipboard, _) => this.put_on_clipboard(items, false, window, cx),
+                    (ShelfWork::Clipboard, _) => this.put_files_on_clipboard(items, false, window, cx),
                     (ShelfWork::Paths, _) => menus::copy_paths(&items, cx),
                     (ShelfWork::Delete, _) => this.work(FileWork::Delete { items, forever: false }, window, cx),
                 }
@@ -199,7 +204,7 @@ fn mark(found: &[(ItemPath, Found)], cx: &mut App) {
         for (path, found) in found {
             let held = match found {
                 Found::Folder => Held::Folder,
-                Found::File => Held::File,
+                Found::File | Found::Packed => Held::File,
                 Found::Gone { .. } => Held::Gone,
             };
             basket.found(path, held);

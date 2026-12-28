@@ -3,6 +3,7 @@
 use std::{
     cell::RefCell,
     fs,
+    io::ErrorKind,
     path::PathBuf,
     rc::Rc,
     sync::{
@@ -14,7 +15,7 @@ use std::{
 
 use backend_core::items::{Filter, Item, Show, SortOrder, sort_items};
 use backend_engine::{Engine, files::FolderEvent};
-use gpui::{Entity, Modifiers, TestAppContext, VisualTestContext, point, size};
+use gpui::{AppContext, Entity, Modifiers, TestAppContext, VisualTestContext, point, size};
 
 use super::*;
 use crate::ui;
@@ -26,9 +27,15 @@ pub struct TestFolder(pub PathBuf);
 impl TestFolder {
     pub fn new(files: &[&str]) -> Self {
         static NEXT: AtomicU32 = AtomicU32::new(0);
-        let name = format!("files-view-{}-{}", std::process::id(), NEXT.fetch_add(1, Ordering::Relaxed));
-        let folder = Self(std::env::temp_dir().join(name));
-        fs::create_dir(&folder.0).unwrap();
+        // Windows gives process ids again, so a test program that was killed can have left one with this name.
+        let folder = loop {
+            let name = format!("files-view-{}-{}", std::process::id(), NEXT.fetch_add(1, Ordering::Relaxed));
+            let folder = std::env::temp_dir().join(name);
+            match fs::create_dir(&folder) {
+                Err(error) if error.kind() == ErrorKind::AlreadyExists => {}
+                made => break made.map(|()| Self(folder)).unwrap(),
+            }
+        };
         files.iter().for_each(|name| fs::write(folder.0.join(name), "test").unwrap());
         folder
     }
@@ -38,6 +45,15 @@ impl Drop for TestFolder {
     fn drop(&mut self) {
         // One test removes the folder itself.
         let _ = fs::remove_dir_all(&self.0);
+    }
+}
+
+/// A window with one pane, and menus above it.
+struct Host(Entity<FolderView>);
+
+impl Render for Host {
+    fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        div().size_full().relative().child(self.0.clone()).child(crate::menus::layer(window, cx))
     }
 }
 
@@ -92,7 +108,8 @@ impl<'a> Test<'a> {
             );
             Backend::install(Engine::new(&data.0), cx);
         });
-        let (view, cx) = cx.add_window_view(|window, cx| FolderView::new(place, run, window, cx));
+        let (host, cx) = cx.add_window_view(|window, cx| Host(cx.new(|cx| FolderView::new(place, run, window, cx))));
+        let view = host.read_with(cx, |host, _| host.0.clone());
         cx.simulate_resize(size(px(800.), px(600.)));
         view.update_in(cx, |view, window, cx| view.focus(window, cx));
         Self { view, asked, cx, _data: data }

@@ -98,7 +98,7 @@ pub(crate) fn from_shell_bitmap(bitmap: HBITMAP, longest: u32) -> Result<Pixels,
 }
 
 /// The pixels of an icon, at most `longest` on its longest side.
-pub(super) fn from_icon(icon: HICON, longest: u32) -> Result<Pixels, MediaError> {
+pub fn from_icon(icon: HICON, longest: u32) -> Result<Pixels, MediaError> {
     let imaging = imaging()?;
     // SAFETY: the caller owns `icon`, and Windows copies it before the call returns.
     let source = unsafe { imaging.CreateBitmapFromHICON(icon) }?;

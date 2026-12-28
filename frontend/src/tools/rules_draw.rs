@@ -22,7 +22,7 @@ use super::{
 };
 use crate::{
     app::Command,
-    transfers::problem_text,
+    transfers,
     ui::{
         controls::{component_icon, icon_button, switch, text_button},
         icons::icon,
@@ -84,7 +84,7 @@ impl RulesPage {
     fn status(&self) -> String {
         match &self.found {
             Found::Looking => t("tools.rules.looking").into(),
-            Found::Failed(code) => problem_text(code).into(),
+            Found::Failed(code) => transfers::error(code).into(),
             Found::Trial(trial) => match trial.lines.iter().filter(|line| line.to.is_ok()).count() {
                 0 => t("tools.rules.nothing").into(),
                 1 => t("tools.rules.one").into(),
@@ -218,7 +218,7 @@ impl RulesPage {
         let (to, color, sign) = match &line.to {
             Ok(to) => (self.short(to), colors.text, "forward"),
             Err("circle") => (t("tools.rules.circle").to_owned(), colors.danger, "alert"),
-            Err(code) => (problem_text(code).to_owned(), colors.danger, "alert"),
+            Err(code) => (transfers::error(code).to_owned(), colors.danger, "alert"),
         };
         let spoken = match &line.to {
             Ok(_) => t_with("tools.rules.goes", &name).replacen("{}", &to, 1),

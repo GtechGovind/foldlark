@@ -3,10 +3,16 @@
 //! `core::operations` decides, `system::operations` does the work, and this part joins them. Every step goes
 //! the same way: save it in the journal, do it, mark how it ended.
 
+mod adding;
+mod admin;
 mod again;
 mod ask;
 mod bin;
 mod delete;
+mod edit;
+#[cfg(test)]
+#[path = "../../tests/unit/operations/edit.rs"]
+mod edit_tests;
 mod journal;
 #[cfg(test)]
 #[path = "../../tests/unit/operations/kill.rs"]
@@ -16,9 +22,18 @@ mod kill_tests;
 mod log_tests;
 mod look;
 mod new_names;
+mod packed;
 mod pictures;
+mod reading;
+mod remote;
+#[cfg(test)]
+#[path = "../../tests/unit/operations/remote.rs"]
+mod remote_tests;
 mod rename_many;
+mod rename_packed;
+mod repack;
 mod save;
+mod seen;
 mod settle;
 #[cfg(test)]
 #[path = "../../tests/unit/operations/settle.rs"]
@@ -57,18 +72,25 @@ use std::{
 use backend_core::{
     items::{ItemKind, ItemPath},
     logs,
+    navigation::is_remote,
     operations::{
         conflicts::{Answer, Conflict},
         danger::Danger,
+        edits::Field,
         journal::{HistoryEntry, OperationId},
         pictures::PictureChange,
         rename_many::NewName,
         undo::UndoProblem,
     },
 };
-use backend_system::operations::has_recycle_bin;
+use backend_system::{operations::has_recycle_bin, shell::Template};
+use plugin_api::AdminHelper;
 
-use crate::{Cancel, Running, Shared};
+use crate::{
+    Cancel, Running, Shared,
+    archives::{Archives, How, Password},
+};
+pub use admin::{AdminQuestion, AdminTask, TakenRights, as_admin};
 pub use again::{delete_for_good, retry};
 pub(crate) use look::is_cloud_only;
 pub use new_names::{NewLine, NewNames, NewNamesEvent, RenameList, ToRename};
@@ -83,10 +105,14 @@ use work::Worker;
 #[derive(Clone)]
 pub struct Operations {
     shared: Shared,
+    archives: Archives,
     turns: Turns,
     settled: Arc<Mutex<Settled>>,
     /// Tests turn this off to work as on a USB drive.
     has_bin: fn(&Path) -> bool,
+    helper: Arc<AdminHelper>,
+    /// Tests keep the notes about rights in their own folder.
+    rights_notes: Option<PathBuf>,
 }
 
 /// One thing to do.
@@ -138,19 +164,75 @@ pub enum Task {
     Join(ItemPath),
     /// Files with their full new paths, as rules want it. Missing folders are made.
     Sort(Vec<(ItemPath, ItemPath)>),
+    /// Makes a file from one of [`crate::Shell::templates`]. `name` is without the ending.
+    NewFrom {
+        inside: ItemPath,
+        name: String,
+        template: Template,
+    },
     Delete {
         items: Vec<ItemPath>,
         forever: bool,
         /// Ask also when it only goes to the Recycle Bin.
         ask: bool,
     },
+    /// Gives every item the same new values. An item that has one already keeps it.
+    Edit {
+        items: Vec<ItemPath>,
+        changes: Vec<(Field, Option<String>)>,
+        /// Also everything inside folders.
+        inside: bool,
+    },
     /// Items of the Recycle Bin, by their file inside the bin.
     Restore(Vec<ItemPath>),
     /// Of one drive, such as `C:\`, or of all.
     EmptyRecycleBin(Option<ItemPath>),
+    /// Files on servers. Programs on this PC get a copy that can only be read.
+    Open(Vec<ItemPath>),
     /// The given entry of the history, or the newest one.
     Undo(Option<OperationId>),
     Redo(Option<OperationId>),
+    /// Unpacks each archive into the folder `to`.
+    Extract {
+        archives: Vec<ItemPath>,
+        to: ItemPath,
+        layout: Layout,
+    },
+    /// Makes the new archive `to`.
+    Pack {
+        items: Vec<ItemPath>,
+        to: ItemPath,
+        how: How,
+    },
+    /// Reads everything in archives, to find out whether it is complete.
+    Test(Vec<ItemPath>),
+    /// Takes items of an archive out for a while. [`Summary::fetched`] says where they are.
+    Fetch {
+        items: Vec<ItemPath>,
+        reason: Fetched,
+    },
+    /// With admin rights. It always asks first.
+    Admin(AdminTask),
+}
+
+/// What items are taken out of an archive for.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Fetched {
+    /// To open them in another app, which must not save its changes there.
+    Open,
+    Clipboard,
+    Drag,
+}
+
+/// Where the content of an archive goes.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Layout {
+    /// Straight into the folder.
+    Here,
+    /// Into a new folder with the name of the archive.
+    Folder,
+    /// Like `Here` when it is one item, and like `Folder` when it is more.
+    Smart,
 }
 
 /// What a job tells the window.
@@ -191,11 +273,21 @@ pub enum Question {
     },
     Delete(DeleteQuestion),
     EmptyRecycleBin,
+    Admin(Box<AdminQuestion>),
     /// `Changed` or `FolderMissing`, for `count` items such as `example`.
     Undo {
         problem: UndoProblem,
         count: usize,
         example: ItemPath,
+    },
+    /// Answer with [`Reply::Password`]. `wrong` when the last one did not fit.
+    Password {
+        archive: ItemPath,
+        wrong: bool,
+    },
+    /// It becomes so large that it may only be made to fill the drive.
+    LargeArchive {
+        archive: ItemPath,
     },
 }
 
@@ -217,9 +309,10 @@ pub struct DeleteQuestion {
 }
 
 /// The user's answer to a [`Question`].
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Reply {
     Conflict { answer: Answer, same_for_the_rest: bool },
+    Password(Password),
     Yes,
     No,
 }
@@ -255,6 +348,10 @@ pub struct Summary {
     pub made: Option<ItemPath>,
     /// The entry that Undo or Redo worked on. Trying again must not take another one.
     pub reversed: Option<OperationId>,
+    /// Files in archives that were found to be complete.
+    pub tested: Option<u64>,
+    /// Where the items of [`Task::Fetch`] are now, in the same order.
+    pub fetched: Vec<ItemPath>,
 }
 
 /// The undo history and what the user must be told about it.
@@ -301,8 +398,17 @@ impl Job {
 }
 
 impl Operations {
-    pub(crate) fn new(shared: &Shared) -> Self {
-        Self { shared: shared.clone(), turns: Turns::default(), settled: Arc::default(), has_bin: has_recycle_bin }
+    pub(crate) fn new(shared: &Shared, archives: &Archives) -> Self {
+        let has_bin = |path: &Path| !is_remote(path) && has_recycle_bin(path);
+        Self {
+            shared: shared.clone(),
+            archives: archives.clone(),
+            turns: Turns::default(),
+            settled: Arc::default(),
+            has_bin,
+            helper: Arc::default(),
+            rights_notes: None,
+        }
     }
 
     /// Does `task` when all earlier ones are done.
@@ -316,6 +422,24 @@ impl Operations {
         })
         .inspect_err(|_| logs::Job::start(logs::events::OPERATION_RUN).failed("failed"))?;
         Ok(Job { running, replies, stop })
+    }
+
+    /// A place behind all work that was started. Nothing that is started later begins before it is dropped.
+    pub(crate) fn join_line(&self) -> turns::Turn {
+        self.turns.join()
+    }
+
+    /// Items for a batch rename, on this PC, on a server or in an archive.
+    pub fn rename_list(&self, items: Vec<ToRename>) -> RenameList {
+        RenameList::new(&self.archives, items)
+    }
+
+    /// Why files in `folder` cannot be opened like others: it is on a server or in an archive.
+    pub(crate) fn why_not_on_disk(&self, folder: &Path) -> Option<&'static str> {
+        if is_remote(folder) {
+            return Some("not_local");
+        }
+        self.archives.split(folder).map(|_| "in_archive")
     }
 
     /// The newest `limit` entries, or the reason they cannot be read. Sends one answer.

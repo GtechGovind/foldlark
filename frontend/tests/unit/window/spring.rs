@@ -1,5 +1,7 @@
 use backend_core::{actions::ActionId, navigation::Place};
-use gpui::{ExternalPaths, FileDropEvent, Pixels, Point, TestAppContext, VisualTestContext, point, px};
+use gpui::{
+    ExternalPaths, FileDropEvent, Modifiers, MouseButton, Pixels, Point, TestAppContext, VisualTestContext, point, px,
+};
 
 use super::*;
 use crate::{
@@ -21,16 +23,24 @@ fn middle(name: &'static str, cx: &mut VisualTestContext) -> Point<Pixels> {
 
 /// Looks for the first folder row from top to bottom, as a hand would.
 fn first_row(view: &Entity<MainWindow>, cx: &mut VisualTestContext) -> Point<Pixels> {
+    folder_and_below(view, cx).0
+}
+
+/// The first folder row, and the name in the row below it.
+pub fn folder_and_below(view: &Entity<MainWindow>, cx: &mut VisualTestContext) -> (Point<Pixels>, Point<Pixels>) {
     until(cx, |cx| view.read_with(cx, |view, cx| view.active_pane().unwrap().facts(cx).shown > 0));
     let front = cx.debug_bounds("front").unwrap();
     let paths = ExternalPaths([r"C:\no-such-7f3a\a".into()].into_iter().collect());
     cx.simulate_event(FileDropEvent::Entered { position: front.origin, paths });
-    let found = (0..60).map(|step| point(front.center().x, front.top() + px(step as f32 * 10.))).find(|at| {
+    let steps = (0..60).map(|step| point(front.center().x, front.top() + px(step as f32 * 10.)));
+    let mut is_folder = |at: &Point<Pixels>| {
         cx.simulate_event(FileDropEvent::Pending { position: *at });
         view.read_with(cx, |view, cx| view.held_folder(cx).is_some())
-    });
+    };
+    let is_folder: Vec<_> = steps.map(|at| (at, is_folder(&at))).skip_while(|(_, is_folder)| !is_folder).collect();
     cx.simulate_event(FileDropEvent::Exited);
-    found.expect("no folder row")
+    let below = is_folder.iter().find(|(_, is_folder)| !is_folder).expect("nothing below").0;
+    (is_folder.first().expect("no folder row").0, point(front.left() + px(90.), below.y + px(8.)))
 }
 
 #[gpui::test]
@@ -90,4 +100,32 @@ fn passing_over_something_opens_nothing(cx: &mut TestAppContext) {
     cx.executor().advance_clock(HOLD);
     cx.run_until_parked();
     assert_eq!(place(&view, cx), Place::Home);
+}
+
+/// Moves files that Windows does not know of, with this button.
+pub fn drag_ours(button: MouseButton, from: Point<Pixels>, to: Point<Pixels>, cx: &mut VisualTestContext) {
+    cx.simulate_mouse_down(from, button, Modifiers::default());
+    // The first move starts the drag.
+    for at in [from + point(px(12.), px(0.)), to, to] {
+        cx.simulate_mouse_move(at, button, Modifiers::default());
+        cx.run_until_parked();
+    }
+}
+
+#[gpui::test]
+fn files_dragged_with_the_right_button_open_folders_too(cx: &mut TestAppContext) {
+    let (folder, view, cx) = start(cx, |_| Place::Home);
+    let (outer, inner) = (folder.make("outer"), folder.make(r"outer\inner"));
+    std::fs::write(outer.join("a.txt"), "a").unwrap();
+    go(&view, &outer, cx);
+    let (row, file) = folder_and_below(&view, cx);
+    drag_ours(MouseButton::Right, file, row, cx);
+    assert!(cx.debug_bounds("shelf").is_some(), "the shelf takes them too");
+    cx.executor().advance_clock(HOLD);
+    cx.run_until_parked();
+    assert_eq!(place(&view, cx), Place::Folder(inner.clone()));
+    cx.simulate_mouse_up(row, MouseButton::Right, Modifiers::default());
+    cx.run_until_parked();
+    assert_eq!(place(&view, cx), Place::Folder(inner));
+    assert!(!view.read_with(cx, |view, _| view.spring.has_files));
 }

@@ -1,8 +1,9 @@
 //! The Ctrl K box: files, apps, Settings pages and commands.
 //!
 //! This file holds what the box knows and does with keys, `jobs` the work it asks for,
-//! `results` what it lists, and `view`, `row` and `details` how it looks.
+//! `results` what it lists, and `view`, `chips`, `row` and `details` how it looks.
 
+mod chips;
 mod details;
 mod jobs;
 mod results;
@@ -19,10 +20,10 @@ use backend_core::{
     actions::Situation,
     items::{ItemKind, ItemPath},
     logs::{Job, events},
-    search::Words,
+    search::{MatchLine, Words, with_filter, with_inside},
     settings::SearchIn,
 };
-use backend_engine::search::{Apps, Found, Scope, State};
+use backend_engine::search::{Apps, Found, InsideFiles, Scope, State};
 use gpui::{
     AppContext, Context, Entity, FocusHandle, Image, Pixels, ScrollStrategy, SharedString, Size, Subscription, Task,
     Window, px, size,
@@ -87,12 +88,13 @@ pub struct Palette {
     now: Situation,
     /// The user's choice. Without one it depends on the index.
     look_in: Option<LookIn>,
-    only: Option<Kind>,
 
     text: SharedString,
     apps: Apps,
     files: Vec<Found>,
     total: usize,
+    /// Where the words were found inside those files, when that was asked for.
+    inside_files: Option<InsideFiles>,
     /// `None` until the first answer for the words, or until it takes longer than a moment.
     files_state: Option<State>,
     /// The answer takes long enough to show placeholders.
@@ -153,11 +155,11 @@ impl Palette {
             folder: None,
             now: Situation::default(),
             look_in: None,
-            only: None,
             text: SharedString::default(),
             apps: Arc::default(),
             files: Vec::new(),
             total: 0,
+            inside_files: None,
             files_state: None,
             is_slow: false,
             enter_waits: None,
@@ -188,7 +190,6 @@ impl Palette {
             self.opening = Some(Job::start(events::PALETTE_OPEN));
             self.before = window.focused(cx);
             self.open = true;
-            self.only = None;
         }
         (self.folder, self.now) = (folder, now);
         self.text = SharedString::default();
@@ -225,6 +226,8 @@ impl Palette {
         match self.look_in {
             _ if self.folder.is_none() => LookIn::Everywhere,
             Some(chosen) => chosen,
+            // Opening all files of the PC takes long, so that has to be asked for.
+            None if Words::parse(&self.text).is_some_and(|words| words.needs_files()) => LookIn::Below,
             // Reading all drives for each letter would take minutes.
             None if !Backend::engine(cx).search.has_index() => LookIn::Below,
             None => match Backend::engine(cx).settings.read(|now| now.search_in) {
@@ -253,7 +256,6 @@ impl Palette {
         self.rows = rows(&From {
             own: &own,
             words: words.as_ref(),
-            only: self.only,
             now: &self.now,
             has_apps,
             has_pages,
@@ -263,7 +265,10 @@ impl Palette {
             often: &self.often,
             is_waiting: self.is_slow && self.is_searching(),
         });
-        let height = |row: &Row| size(px(0.), if matches!(row, Row::Title(..)) { row::TITLE } else { row::ROW });
+        let height = |row: &Row| {
+            let has_line = matches!(row, Row::Choice(choice) if self.line_in(choice).is_some());
+            size(px(0.), if matches!(row, Row::Title(..)) { row::TITLE } else { row::height(has_line) })
+        };
         self.heights = Rc::new(self.rows.iter().map(height).collect());
         self.tall = self.heights.iter().fold(px(0.), |tall, row| tall + row.height);
         let choices = || self.rows.iter().enumerate().filter_map(|(at, row)| Some((at, row.choice()?)));
@@ -271,7 +276,7 @@ impl Palette {
         self.moved &= same.is_some();
         let first = || choices().find(|(_, choice)| !choice.is_blocked()).or_else(|| choices().next());
         // Before anything is typed, Enter must not start something by accident.
-        let is_asked = words.is_some() || self.only.is_some();
+        let is_asked = words.is_some();
         let to = same.or_else(|| first().filter(|_| is_asked)).map_or(0, |(at, _)| at);
         if self.moved && to != self.selected {
             // Better results came in above it, so follow it.
@@ -288,8 +293,31 @@ impl Palette {
     }
 
     fn show_only(&mut self, kind: Option<Kind>, window: &mut Window, cx: &mut Context<Self>) {
-        self.only = kind;
+        let has_text = matches!(kind, Some(Kind::Files));
+        // Only files have a text inside, and "All" means names too.
+        let text = if has_text { self.text.to_string() } else { with_inside(&self.text, false) };
+        self.set_text(with_filter(&text, "type", kind.and_then(Kind::typed)), window, cx);
+    }
+
+    /// Looks for the words inside files, or in names again.
+    fn look_inside_files(&mut self, is_on: bool, window: &mut Window, cx: &mut Context<Self>) {
+        let kind = Words::parse(&self.text).as_ref().and_then(Words::wanted).and_then(Kind::of);
+        let text = if is_on && kind.is_some() { with_filter(&self.text, "type", None) } else { self.text.to_string() };
+        self.set_text(with_inside(&text, is_on), window, cx);
+    }
+
+    /// Everything that changes the search goes through the text, so what is typed is always what is searched.
+    fn set_text(&mut self, text: impl Into<SharedString>, window: &mut Window, cx: &mut Context<Self>) {
+        let text = text.into();
+        self.input.update(cx, |input, cx| input.set_value(text.clone(), window, cx));
+        self.text = text;
         self.search(window, cx);
+    }
+
+    /// The line inside a file that has the words.
+    fn line_in(&self, choice: &Choice) -> Option<&MatchLine> {
+        let Choice::File(found) = choice else { return None };
+        self.inside_files.as_ref()?.lines.get(&found.path).filter(|line| !line.text.is_empty())
     }
 
     fn look_at(&mut self, place: LookIn, window: &mut Window, cx: &mut Context<Self>) {
@@ -359,11 +387,7 @@ impl Palette {
             Choice::App(app) => self.finish(Command::StartApp(app.launch_id), window, cx),
             Choice::Page(page) => self.finish(Command::OpenSettingsPage(page.address), window, cx),
             Choice::File(found) => self.open_file(found.path, reveal, window, cx),
-            Choice::Words(words) => {
-                self.input.update(cx, |input, cx| input.set_value(words.clone(), window, cx));
-                self.text = words;
-                self.search(window, cx);
-            }
+            Choice::Words(words) => self.set_text(words, window, cx),
         }
     }
 

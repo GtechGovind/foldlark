@@ -24,8 +24,10 @@ use super::{
     Failure,
     journal::{Journal, Reverses},
     look,
+    remote::is_on_server,
     work::Worker,
 };
+use crate::archives::Archives;
 
 /// The folder is not as it was when the user chose the names.
 pub const NAMES_CLASH: &str = "names_clash";
@@ -37,13 +39,13 @@ const TELL_EVERY: Duration = Duration::from_millis(100);
 pub type Checked = Vec<Option<&'static str>>;
 
 /// Looks at the disk and says what stands in the way of each new name, with all names in the folders.
-pub fn check(items: &[NewName]) -> (Checked, Names) {
+pub fn check(archives: &Archives, items: &[NewName]) -> (Checked, Names) {
     let job = Job::start(events::OPERATION_CHECK);
     let mut names = Names::default();
     let mut folders: HashMap<&Path, Result<HashSet<ItemPath>, &'static str>> = HashMap::new();
     for folder in items.iter().filter_map(|(item, _)| item.parent()) {
         folders.entry(folder).or_insert_with(|| {
-            let all = look::children(folder).map_err(|error| error.code())?;
+            let all = children(archives, folder)?;
             let text: Vec<_> = all.iter().map(|name| name.to_string_lossy()).collect();
             names.add(folder, text.iter().map(AsRef::as_ref));
             Ok(all.into_iter().collect())
@@ -51,6 +53,7 @@ pub fn check(items: &[NewName]) -> (Checked, Names) {
     }
     let is_there = |item: &Path| match (item.file_name(), item.parent().and_then(|folder| folders.get(folder))) {
         (Some(name), Some(Ok(all))) if all.contains(Path::new(name)) => None,
+        (Some(_), Some(Ok(_))) if archives.is_inside(item) => Some(OperationError::NotFound.code()),
         // Written in another way, such as with other capitals. Then the disk has to say.
         (Some(_), Some(Ok(_))) => match look::look(item) {
             Ok(Some(_)) => None,
@@ -65,6 +68,14 @@ pub fn check(items: &[NewName]) -> (Checked, Names) {
     let checked = missing.zip(checked).map(|(missing, clash)| missing.or(clash)).collect();
     job.done(Some(items.len() as u64));
     (checked, names)
+}
+
+fn children(archives: &Archives, folder: &Path) -> Result<Vec<ItemPath>, &'static str> {
+    if archives.split(folder).is_none() {
+        return look::children(folder).map_err(|error| error.code());
+    }
+    let (items, _) = archives.list(folder, &|| false)?;
+    Ok(items.into_iter().map(|item| item.name.into()).collect())
 }
 
 /// Steps in the order they run, with their numbers in the journal once they are saved there.
@@ -106,7 +117,7 @@ impl Renames {
 
 impl Worker<'_> {
     pub fn rename_many(&mut self, items: &[NewName]) {
-        let (checked, names) = check(items);
+        let (checked, names) = check(&self.operations.archives, items);
         if checked.iter().any(Option::is_some) {
             // One name that does not work stops all, because the user has seen the names together.
             for ((item, name), code) in items.iter().zip(checked) {
@@ -115,6 +126,12 @@ impl Worker<'_> {
                 }
             }
             return self.refuse(NAMES_CLASH);
+        }
+        if items.iter().any(|(item, _)| self.operations.archives.is_inside(item)) {
+            if let Err(code) = self.rename_many_packed(items) {
+                self.give_up(&items[0].0, None, code);
+            }
+            return;
         }
         let steps = rename_steps(items, &names);
         if !steps.is_empty() && !self.talk.stopped() && self.begin(OperationKind::Rename) {
@@ -250,6 +267,11 @@ impl Worker<'_> {
 
     fn rename_one(&self, step: &Step) -> Result<(), &'static str> {
         let (Some(from), Some(to)) = (step.source(), step.target()) else { return Err("failed") };
+        if is_on_server(step) {
+            // It says itself when the server is lost.
+            let outcomes = self.perform(std::slice::from_ref(step), true, &mut || {});
+            return outcomes.first().and_then(|outcome| outcome.failed).map_or(Ok(()), |error| Err(error.code()));
+        }
         rename_quickly(from, to).map_err(|error| {
             self.talk.halt_on(error);
             error.code()
@@ -274,9 +296,9 @@ impl Worker<'_> {
             left_out.extend((at..group.end).filter_map(|at| renames.ids[at]));
             for at in finished.into_iter().rev() {
                 let step = &renames.steps[at];
-                let back = step.source().zip(step.target()).map(|(from, to)| rename_quickly(to, from));
+                let (Some(from), Some(to)) = (step.source(), step.target()) else { break };
                 // What cannot go back keeps its new name, and undo knows about it.
-                if !matches!(back, Some(Ok(()))) {
+                if self.rename_one(&Step::Rename { from: to.into(), to: from.into() }).is_err() {
                     break;
                 }
                 if let Some(id) = renames.ids[at] {

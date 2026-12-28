@@ -9,11 +9,7 @@ use std::{
 
 use backend_core::operations::{blake3::Blake3, checksums::HashKind};
 use windows::Win32::{
-    Foundation::{ERROR_SHARING_VIOLATION, HANDLE, STATUS_SUCCESS},
-    Security::Cryptography::{
-        BCRYPT_ALG_HANDLE, BCRYPT_HASH_HANDLE, BCRYPT_MD5_ALG_HANDLE, BCRYPT_SHA256_ALG_HANDLE, BCryptCreateHash,
-        BCryptDestroyHash, BCryptFinishHash, BCryptHashData,
-    },
+    Foundation::{ERROR_SHARING_VIOLATION, HANDLE},
     Storage::FileSystem::{
         FILE_BASIC_INFO, FILE_ID_INFO, FILE_SHARE_DELETE, FILE_SHARE_READ, FileBasicInfo, FileIdInfo,
         GetFileInformationByHandleEx,
@@ -23,6 +19,7 @@ use windows::Win32::{
 use crate::{
     folders::long_path,
     media::{MediaError, open_shared},
+    security::hash,
 };
 
 /// Large enough that reading is not the slow part, small enough to stop quickly.
@@ -152,22 +149,23 @@ impl Hasher {
 }
 
 enum Hash {
-    Windows(WindowsHash, usize),
+    Windows(hash::Hash),
     Blake3(Box<Blake3>),
 }
 
 impl Hash {
     fn new(kind: HashKind) -> Result<Self, HashError> {
+        let windows = |kind| hash::Hash::new(kind).map(Self::Windows).map_err(windows_error);
         match kind {
-            HashKind::Sha256 => Ok(Self::Windows(WindowsHash::new(BCRYPT_SHA256_ALG_HANDLE)?, 32)),
-            HashKind::Md5 => Ok(Self::Windows(WindowsHash::new(BCRYPT_MD5_ALG_HANDLE)?, 16)),
+            HashKind::Sha256 => windows(hash::Kind::Sha256),
+            HashKind::Md5 => windows(hash::Kind::Md5),
             HashKind::Blake3 => Ok(Self::Blake3(Box::default())),
         }
     }
 
     fn add(&mut self, bytes: &[u8]) -> Result<(), HashError> {
         match self {
-            Self::Windows(hash, _) => hash.add(bytes),
+            Self::Windows(hash) => hash.add(bytes).map_err(windows_error),
             Self::Blake3(hash) => {
                 hash.add(bytes);
                 Ok(())
@@ -176,46 +174,11 @@ impl Hash {
     }
 
     fn finish(self) -> Result<String, HashError> {
-        let bytes = match self {
-            Self::Windows(hash, length) => hash.finish(length)?,
-            Self::Blake3(hash) => hash.finish().to_vec(),
-        };
-        Ok(bytes.iter().map(|byte| format!("{byte:02x}")).collect())
+        Ok(match self {
+            Self::Windows(hash) => hash::hex(&hash.finish().map_err(windows_error)?),
+            Self::Blake3(hash) => hash::hex(&hash.finish()),
+        })
     }
-}
-
-/// A hash that Windows is working on.
-struct WindowsHash(BCRYPT_HASH_HANDLE);
-
-impl WindowsHash {
-    fn new(kind: BCRYPT_ALG_HANDLE) -> Result<Self, HashError> {
-        let mut hash = BCRYPT_HASH_HANDLE::default();
-        // SAFETY: Windows makes its own memory for the hash, and `Drop` frees it.
-        let made = unsafe { BCryptCreateHash(kind, &mut hash, None, None, 0) };
-        check(made).map(|()| Self(hash))
-    }
-
-    fn add(&mut self, bytes: &[u8]) -> Result<(), HashError> {
-        // SAFETY: the hash is open, and `bytes` is only read during the call.
-        check(unsafe { BCryptHashData(self.0, bytes, 0) })
-    }
-
-    fn finish(self, length: usize) -> Result<Vec<u8>, HashError> {
-        let mut bytes = vec![0; length];
-        // SAFETY: the hash is open, and `bytes` has the size of this kind.
-        check(unsafe { BCryptFinishHash(self.0, &mut bytes, 0) }).map(|()| bytes)
-    }
-}
-
-impl Drop for WindowsHash {
-    fn drop(&mut self) {
-        // SAFETY: made in `new` and not used again.
-        let _ = unsafe { BCryptDestroyHash(self.0) };
-    }
-}
-
-fn check(status: windows::Win32::Foundation::NTSTATUS) -> Result<(), HashError> {
-    if status == STATUS_SUCCESS { Ok(()) } else { Err(HashError::File(MediaError::Windows)) }
 }
 
 #[cfg(test)]

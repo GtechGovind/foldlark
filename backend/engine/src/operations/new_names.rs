@@ -13,6 +13,7 @@ use std::{
 
 use backend_core::{
     items::{ItemKind, ItemPath},
+    navigation::is_remote,
     operations::{
         rename_many::NewName,
         rename_rules::{Photo, RenameRules, Renamer, Subject},
@@ -21,7 +22,7 @@ use backend_core::{
 use backend_system::{apps::clock_offset_at, media::photo_facts};
 
 use super::rename_many::check;
-use crate::{Cancel, Events, Running, media::is_picture};
+use crate::{Cancel, Events, Running, archives::Archives, media::is_picture};
 
 /// Pictures are read by this many threads. More only make a slow disk slower.
 const READERS: usize = 4;
@@ -38,6 +39,7 @@ pub struct ToRename {
 /// The items of one batch rename. Remembers what is written in the pictures, so that it is read once.
 #[derive(Clone)]
 pub struct RenameList {
+    archives: Archives,
     items: Arc<Vec<ToRename>>,
     photos: Arc<Mutex<HashMap<usize, Option<Photo>>>>,
 }
@@ -73,8 +75,8 @@ pub struct NewLine {
 }
 
 impl RenameList {
-    pub fn new(items: Vec<ToRename>) -> Self {
-        Self { items: Arc::new(items), photos: Arc::default() }
+    pub(super) fn new(archives: &Archives, items: Vec<ToRename>) -> Self {
+        Self { archives: archives.clone(), items: Arc::new(items), photos: Arc::default() }
     }
 
     pub fn items(&self) -> &[ToRename] {
@@ -149,7 +151,7 @@ impl RenameList {
             }
             names.lines.push(NewLine { name, problem: None });
         }
-        for (at, problem) in places.into_iter().zip(check(&wanted).0) {
+        for (at, problem) in places.into_iter().zip(check(&self.archives, &wanted).0) {
             names.lines[at].problem = problem;
             names.problems += usize::from(problem.is_some());
         }
@@ -161,7 +163,12 @@ impl RenameList {
     fn read_photos(&self, events: &Events<NewNamesEvent>, cancel: &Cancel) {
         let known = self.photos();
         let is_new = |(at, item): &(usize, &ToRename)| {
-            !known.contains_key(at) && item.kind == ItemKind::File && is_picture(&item.path)
+            !known.contains_key(at)
+                && item.kind == ItemKind::File
+                && is_picture(&item.path)
+                // Out there the date in a picture is only known once it is on this PC.
+                && !is_remote(&item.path)
+                && !self.archives.is_inside(&item.path)
         };
         let new: Vec<(usize, &ToRename)> = self.items.iter().enumerate().filter(is_new).collect();
         drop(known);

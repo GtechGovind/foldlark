@@ -32,6 +32,10 @@ impl Drop for TestFolder {
 /// The names with what came out, and the lines nobody knows.
 type Checked = (Vec<(String, Sum)>, usize);
 
+fn files_door() -> Files {
+    Files::new(&crate::archives::Archives::new(Path::new("")))
+}
+
 fn all(running: Running<SumEvent>) -> Result<Checked, &'static str> {
     let (mut names, mut sums, mut others) = (Vec::new(), Vec::new(), 0);
     while let Some(event) = running.next_blocking() {
@@ -57,12 +61,12 @@ fn a_folder_gives_one_line_for_each_file_and_the_list_checks_them_again() {
     let files = [folder.0.join("sub"), folder.file("a.txt", b"abc")];
     folder.file("sub/b.txt", b"abc");
     for (kind, hash) in [(HashKind::Sha256, ABC), (HashKind::Blake3, ABC_BLAKE3), (HashKind::Md5, ABC_MD5)] {
-        let (sums, _) = all(Files.make_checksums(files.to_vec(), kind).unwrap()).unwrap();
+        let (sums, _) = all(files_door().make_checksums(files.to_vec(), kind).unwrap()).unwrap();
         let made = |name: &str| (name.to_owned(), Sum::Made(hash.into()));
         assert_eq!(sums, [made(r"sub\b.txt"), made("a.txt")]);
         let list = write_list(sums.iter().map(|(name, _)| (hash, Path::new(name))));
         let list = folder.file(&format!("list.{}", kind.ending()), list.as_bytes());
-        let (checked, others) = all(Files.check_checksums(list).unwrap()).unwrap();
+        let (checked, others) = all(files_door().check_checksums(list).unwrap()).unwrap();
         assert!(others == 0 && checked.iter().all(|(_, sum)| *sum == Sum::Right(hash.into())), "{checked:?}");
     }
 }
@@ -76,11 +80,11 @@ fn wrong_missing_and_outside_files_are_told_apart() {
     let text = format!("{ABC_BLAKE3}  right\r\n{ABC}  wrong\r\n{ABC}  gone\r\n{ABC}  ../right\r\n");
     let mut bytes = vec![0xFF, 0xFE];
     bytes.extend(text.encode_utf16().flat_map(u16::to_le_bytes));
-    let (sums, others) = all(Files.check_checksums(folder.file("sums.txt", &bytes)).unwrap()).unwrap();
+    let (sums, others) = all(files_door().check_checksums(folder.file("sums.txt", &bytes)).unwrap()).unwrap();
     assert_eq!(others, 1);
     assert_eq!(sums[0].1, Sum::Right(ABC_BLAKE3.into()));
     assert!(matches!(sums[1].1, Sum::Wrong(_)));
     assert_eq!(sums[2].1, Sum::None("not_found"));
     let other = folder.file("other.txt", b"only words");
-    assert_eq!(all(Files.check_checksums(other).unwrap()), Err("no_checksums"));
+    assert_eq!(all(files_door().check_checksums(other).unwrap()), Err("no_checksums"));
 }

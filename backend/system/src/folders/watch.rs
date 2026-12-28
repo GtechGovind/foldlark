@@ -28,6 +28,8 @@ const LOOK: Duration = Duration::from_secs(5);
 pub enum Update {
     /// Each name appears once, in its newest state. Apply them in this order.
     Changes(Vec<Change>),
+    /// The same for folders inside this one, each with its path from here. The folder itself is not in it.
+    Below(Vec<(PathBuf, Change)>),
     /// Too much happened to follow. List the folder again.
     ListAgain,
 }
@@ -55,20 +57,31 @@ pub struct FolderWatch {
     /// Hears when a folder beside this one, or this one itself, gets another place.
     beside: Option<Notice>,
     listener: Listener,
+    /// Tells what happens in the folders inside, and not in the folder itself.
+    below: bool,
     job: Job,
 }
 
 impl FolderWatch {
     /// Starts keeping changes. Logs `folder.watch`, so the caller must not.
     pub fn open(folder: &Path) -> Result<Self, FolderError> {
+        Self::start(folder, false)
+    }
+
+    /// The same for all folders inside `folder`, at any depth. It sends [`Update::Below`].
+    pub fn open_below(folder: &Path) -> Result<Self, FolderError> {
+        Self::start(folder, true)
+    }
+
+    fn start(folder: &Path, below: bool) -> Result<Self, FolderError> {
         let job = Job::start(events::FOLDER_WATCH);
         let opened = long_path(folder).and_then(|path| {
             // First, so that a move right after opening is heard too.
             let beside = path.parent().and_then(|above| Notice::of_folders(above).ok());
-            Ok((beside, Listener::open(&path)?, path))
+            Ok((beside, Listener::open(&path, below)?, path))
         });
         match opened {
-            Ok((beside, listener, path)) => Ok(Self { path, beside, listener, job }),
+            Ok((beside, listener, path)) => Ok(Self { path, beside, listener, below, job }),
             Err(error) => {
                 job.failed(error.code());
                 Err(error)
@@ -84,12 +97,16 @@ impl FolderWatch {
         rest: &dyn Fn() -> Duration,
         on_update: &mut dyn FnMut(Update),
     ) -> Result<(), FolderError> {
-        let Self { path, beside, listener, job } = self;
+        let Self { path, beside, listener, below, job } = self;
         let mut updates = 0;
-        let ended = follow(listener, beside.as_ref(), &path, stop, rest, &mut |update| {
+        let ended = follow(listener, beside.as_ref(), &path, below, stop, rest, &mut |update| {
             // Only the first is logged. Watching the log's own folder would otherwise never end.
             if updates == 0 {
-                let count = if let Update::Changes(changes) = &update { changes.len() } else { 1 };
+                let count = match &update {
+                    Update::Changes(changes) => changes.len(),
+                    Update::Below(changes) => changes.len(),
+                    Update::ListAgain => 1,
+                };
                 job.step(".changed", Some(count as u64));
             }
             updates += 1;
@@ -116,6 +133,7 @@ fn follow(
     mut listener: Listener,
     beside: Option<&Notice>,
     folder: &Path,
+    below: bool,
     stop: &Signal,
     rest: &dyn Fn() -> Duration,
     on_update: &mut dyn FnMut(Update),
@@ -149,7 +167,10 @@ fn follow(
         }
         if send_at.is_some_and(|at| at <= Instant::now()) {
             send_at = None;
-            if let Some(update) = std::mem::take(&mut joined).into_update(folder, &|| stop.is_set()) {
+            let joined = std::mem::take(&mut joined);
+            let stopped = || stop.is_set();
+            let update = if below { joined.into_below(folder, &stopped) } else { joined.into_update(folder, &stopped) };
+            if let Some(update) = update {
                 on_update(update);
             }
             sent_at = Some(Instant::now());

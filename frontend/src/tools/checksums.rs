@@ -13,7 +13,7 @@ use gpui_component::input::{InputEvent, InputState};
 use super::on_escape;
 use crate::{
     app::{Backend, Command, FileWork, Run},
-    transfers::problem_text,
+    transfers,
     ui::text::{number, size, t, t_with},
 };
 
@@ -274,6 +274,6 @@ pub(super) fn why(code: &'static str) -> &'static str {
         "cloud_only" => t("tools.sums.error.cloud_only"),
         "no_checksums" => t("tools.sums.error.no_checksums"),
         "too_large" => t("tools.sums.error.too_large"),
-        other => problem_text(other),
+        other => transfers::error(other),
     }
 }

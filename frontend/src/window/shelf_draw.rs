@@ -2,10 +2,13 @@
 
 use std::{ops::Range, path::Path};
 
-use backend_core::items::{Held, ItemPath};
+use backend_core::{
+    actions::Needs,
+    items::{Held, ItemPath},
+};
 use gpui::{
-    AnyElement, Context, DragMoveEvent, ExternalPaths, FontWeight, InteractiveElement, IntoElement, KeyDownEvent,
-    MouseButton, MouseDownEvent, MouseMoveEvent, ParentElement, Role, Stateful, StatefulInteractiveElement, Styled,
+    AnyElement, Context, ExternalPaths, FontWeight, InteractiveElement, IntoElement, KeyDownEvent, MouseButton,
+    MouseDownEvent, MouseMoveEvent, MouseUpEvent, ParentElement, Role, Stateful, StatefulInteractiveElement, Styled,
     Window, div, prelude::FluentBuilder, px, uniform_list,
 };
 use gpui_component::{Disableable, scroll::Scrollbar};
@@ -13,9 +16,11 @@ use gpui_component::{Disableable, scroll::Scrollbar};
 use super::{
     MainWindow,
     shelf::{ShelfWork, kept},
+    spring::feels_files,
+    words::blocked,
 };
 use crate::{
-    files::{drag_files, kind_icon, words::Kind},
+    files::{InnerDrag, drag_files, dropped_on_disk, kind_icon, words::Kind},
     ui::{
         controls::{icon_button, pressable, text_button},
         icons::icon,
@@ -60,17 +65,17 @@ impl MainWindow {
             .bg(colors.panel)
             .shadow(shadow(true, cx))
             .drag_over::<ExternalPaths>(move |style, _, _, _| style.border_color(colors.accent))
-            .on_drag_move(cx.listener(|this, event: &DragMoveEvent<ExternalPaths>, _, _| {
-                if event.bounds.contains(&event.event.position) {
-                    this.spring.is_over_shelf = true;
+            .map(|shelf| feels_files(shelf, |spring| spring.is_over_shelf = true, cx))
+            .on_drop(cx.listener(|this, files: &ExternalPaths, window, cx| {
+                cx.stop_propagation();
+                match dropped_on_disk(files, cx) {
+                    Some(files) => this.put_on_shelf(files, window, cx),
+                    None => this.tell(blocked(Needs::OnDisk), window, cx),
                 }
             }))
-            .on_drop(cx.listener(|this, files: &ExternalPaths, _, cx| {
-                cx.stop_propagation();
-                this.put_on_shelf(files.paths().to_vec(), cx);
-            }))
             .on_mouse_move(cx.listener(Self::drag_from_shelf))
-            .on_mouse_up(MouseButton::Left, cx.listener(|this, _, _, _| this.shelf.press = None));
+            .on_mouse_up(MouseButton::Left, cx.listener(Self::let_go_on_shelf))
+            .on_mouse_up(MouseButton::Right, cx.listener(Self::let_go_on_shelf));
         Some(shelf.into_any_element())
     }
 
@@ -227,6 +232,17 @@ impl MainWindow {
                     })),
             );
         Some(row.into_any_element())
+    }
+
+    /// Windows does not know of these files, so they are not dropped like others.
+    fn let_go_on_shelf(&mut self, _: &MouseUpEvent, window: &mut Window, cx: &mut Context<Self>) {
+        self.shelf.press = None;
+        let Some(drag) = cx.try_global::<InnerDrag>() else { return };
+        if drag.is_packed {
+            return self.tell(blocked(Needs::OnDisk), window, cx);
+        }
+        let files = drag.files.clone();
+        self.put_on_shelf(files, window, cx);
     }
 
     fn drag_from_shelf(&mut self, event: &MouseMoveEvent, window: &mut Window, cx: &mut Context<Self>) {

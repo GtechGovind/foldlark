@@ -14,7 +14,7 @@ use super::{
     rename_step::{KINDS, StepBox},
     rename_text::NamesText,
 };
-use crate::app::{Command, FileWork, Run};
+use crate::app::{Backend, Command, FileWork, Run};
 
 pub struct BatchRename {
     pub(super) run: Run,
@@ -54,7 +54,7 @@ impl BatchRename {
         let mut page = Self {
             run,
             focus,
-            list: RenameList::new(items),
+            list: Backend::engine(cx).operations.rename_list(items),
             steps: Vec::new(),
             next_id: 0,
             with_ending: false,

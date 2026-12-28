@@ -3,23 +3,41 @@
 //! Each area is one field of [`Engine`] and one file or folder here. Methods return at once,
 //! and results arrive through the events of a [`Running`] job.
 
+pub mod archives;
 pub mod checksums;
+pub mod dialogs;
 pub mod drives;
 pub mod explorer;
 pub mod files;
+pub mod git;
 pub mod home;
+pub mod hotkey;
 mod index;
+mod inside;
+pub mod inspect;
 pub mod media;
+pub mod menus;
 pub mod operations;
 mod own;
 mod path_text;
+pub mod private;
+pub mod properties;
+pub mod remote;
 pub mod rules;
 mod running;
 pub mod search;
+pub mod security;
 mod session;
 pub mod settings;
 mod shared;
+pub mod sharing;
 pub mod shell;
+mod text_index;
+mod text_session;
+mod unignored;
+pub mod updates;
+pub mod versions;
+pub mod views;
 
 use std::path::Path;
 
@@ -30,32 +48,64 @@ pub(crate) use shared::Shared;
 /// Everything the window may ask for. Cheap to clone.
 #[derive(Clone)]
 pub struct Engine {
+    pub dialogs: dialogs::Dialogs,
     pub drives: drives::Drives,
     pub files: files::Files,
+    pub git: git::Git,
     pub home: home::Home,
+    pub inspect: inspect::Inspect,
     pub media: media::Media,
+    pub menus: menus::Menus,
     pub operations: operations::Operations,
     pub rules: rules::Rules,
+    pub properties: properties::Properties,
+    pub remote: remote::Remote,
     pub search: search::Search,
+    pub security: security::Security,
     pub settings: settings::SettingsStore,
+    pub sharing: sharing::Sharing,
     pub shell: shell::Shell,
+    pub updates: updates::Updates,
+    pub versions: versions::Versions,
+    /// This copy of the app remembers nothing after it ends.
+    pub is_private: bool,
+    pub views: views::Views,
 }
 
 impl Engine {
     /// `data` is the app's own folder. Nothing slow happens here: files open when first needed.
     pub fn new(data: &Path) -> Self {
-        let shared = Shared::new(data);
-        let operations = operations::Operations::new(&shared);
+        Self::with(&Shared::new(data))
+    }
+
+    fn with(shared: &Shared) -> Self {
+        let archives = archives::Archives::new(&shared.data);
+        let git = git::Git::new(&shared.data);
+        let settings = settings::SettingsStore::new(shared);
+        let home = home::Home::new(shared);
+        let operations = operations::Operations::new(shared, &archives);
         Self {
-            drives: drives::Drives,
-            files: files::Files,
-            home: home::Home::new(&shared),
-            media: media::Media::new(&shared),
+            dialogs: dialogs::Dialogs::new(shared, &home),
+            drives: drives::Drives::new(&archives),
+            files: files::Files::new(&archives),
+            git: git.clone(),
+            home,
+            inspect: inspect::Inspect,
+            media: media::Media::new(shared, &archives),
+            menus: menus::Menus::new(shared, &settings),
             rules: rules::Rules::new(&operations),
             operations,
-            search: search::Search::new(&shared),
-            settings: settings::SettingsStore::new(&shared),
+            properties: properties::Properties,
+            remote: remote::Remote::new(shared, &settings),
+            search: search::Search::new(shared, git),
+            security: security::Security,
+            sharing: sharing::Sharing::new(shared),
             shell: shell::Shell,
+            updates: updates::Updates::new(shared),
+            versions: versions::Versions,
+            is_private: false,
+            views: views::Views::new(shared, &settings),
+            settings,
         }
     }
 }

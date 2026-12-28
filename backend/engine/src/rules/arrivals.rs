@@ -124,6 +124,8 @@ impl Folder {
     fn hear(&mut self, update: Update) {
         let changes = match update {
             Update::Changes(changes) => changes,
+            // Only the folder itself has rules.
+            Update::Below(_) => return,
             Update::ListAgain => {
                 let names = names(&self.path);
                 let there: HashSet<&String> = names.iter().collect();

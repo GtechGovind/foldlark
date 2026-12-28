@@ -7,6 +7,7 @@ use std::{collections::HashSet, path::Path};
 use backend_core::{
     items::{ItemKind, ItemPath},
     logs::{Job, events},
+    navigation::is_remote,
     operations::{
         Step,
         conflicts::{Conflict, Conflicts, Decision},
@@ -19,6 +20,7 @@ use backend_system::operations::OperationError;
 use super::{
     ask::Ask,
     look,
+    seen::Seen,
     work::{Unit, Worker},
 };
 
@@ -33,6 +35,8 @@ pub enum Mode {
     Move,
     Restore,
     Rename,
+    /// From the folder where an archive was unpacked.
+    Unpack,
 }
 
 impl Mode {
@@ -42,6 +46,7 @@ impl Mode {
             Self::Move => OperationKind::Move,
             Self::Restore => OperationKind::Restore,
             Self::Rename => OperationKind::Rename,
+            Self::Unpack => OperationKind::Extract,
         }
     }
 
@@ -49,7 +54,8 @@ impl Mode {
         match self {
             Self::Copy => Step::Copy { from, to, replace },
             Self::Restore => Step::Restore { bin: from, to },
-            Self::Move | Self::Rename => Step::Move { from, to, replace },
+            Self::Unpack if !replace => Step::Unpack { from, to },
+            Self::Move | Self::Rename | Self::Unpack => Step::Move { from, to, replace },
         }
     }
 }
@@ -153,11 +159,12 @@ impl Transfers {
     fn scan(&mut self, worker: &mut Worker, items: Vec<Pair>) {
         let mut stack = items;
         stack.reverse();
+        let mut seen = Seen::default();
         while let Some((from, to)) = stack.pop() {
             if worker.talk.stopped() {
                 return;
             }
-            let incoming = match look::look(&from).and_then(|item| item.ok_or(OperationError::NotFound)) {
+            let incoming = match seen.look(&from).and_then(|item| item.ok_or(OperationError::NotFound)) {
                 Ok(incoming) => incoming,
                 Err(reason) => {
                     worker.fail(&from, Some(&to), reason.code());
@@ -168,7 +175,7 @@ impl Transfers {
                 self.later.push((from, to));
                 continue;
             }
-            let existing = match look::look(&to) {
+            let existing = match seen.look(&to) {
                 Ok(Some(existing)) => existing,
                 Ok(None) => {
                     self.free.push((from, to));
@@ -211,7 +218,7 @@ impl Transfers {
         let decision = match self.ask.conflicts.found(conflict.clone(), identical) {
             None => return Vec::new(),
             Some(Decision::Merge) => match self.mode {
-                Mode::Copy | Mode::Move => return self.merge(worker, conflict),
+                Mode::Copy | Mode::Move | Mode::Unpack => return self.merge(worker, conflict),
                 // The bin has no path to single items inside a folder. Next to the other one nothing is lost.
                 Mode::Restore => Decision::KeepBoth,
                 Mode::Rename => {
@@ -292,7 +299,7 @@ impl Transfers {
             let step =
                 if recycle { Step::Recycle { path: folder.clone() } } else { Step::Delete { path: folder.clone() } };
             let Some(ids) = worker.plan(std::slice::from_ref(&step)) else { return };
-            let outcome = if recycle {
+            let outcome = if recycle || is_remote(&folder) {
                 worker.perform(std::slice::from_ref(&step), true, &mut || {}).remove(0)
             } else {
                 backend_system::operations::Outcome { now_at: None, failed: look::remove_empty(&folder).err() }

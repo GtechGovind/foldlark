@@ -5,7 +5,7 @@ version 0.1.0.
 
 Contents: [Install](#install) · [The window](#the-window) · [Folders](#folders) · [Working with files](#working-with-files) ·
 [Undo](#undo-and-the-history) · [Search](#search-and-commands) · [Preview](#preview) · [Home](#home) ·
-[Tabs and two sides](#tabs-and-two-sides) · [Recycle Bin](#recycle-bin) · [In place of File Explorer](#in-place-of-file-explorer) ·
+[Tabs and two sides](#tabs-and-two-sides) · [Servers and Linux](#servers-and-linux) · [Recycle Bin](#recycle-bin) · [In place of File Explorer](#in-place-of-file-explorer) ·
 [Settings](#settings) · [Shortcuts](#shortcuts) · [Known limits](#known-limits)
 
 ## Install
@@ -13,8 +13,11 @@ Contents: [Install](#install) · [The window](#the-window) · [Folders](#folders
 Each release has two files:
 
 - **`Foldlark-<version>-x64-setup.exe`** installs the app for the signed-in user. It needs no administrator rights
-  and installs to `%LOCALAPPDATA%\Programs\Foldlark`. Windows 10 version 1809 or newer is required.
-- **`Foldlark-<version>-x64.zip`** needs no installation. Unpack it and start `Foldlark.exe`.
+  and installs to `%LOCALAPPDATA%\Programs\Foldlark`. Windows 10 version 1809 or newer is required. It asks
+  whether to open folders from a terminal with the command `lark`.
+- **`Foldlark-<version>-x64.zip`** needs no installation. Unpack it and start `Foldlark.exe`. Keep all files
+  together. For the command, type `.\lark --add-to-path` once in that folder, and `lark --remove-from-path` before
+  you delete it.
 
 Both keep their data in `%LOCALAPPDATA%\Foldlark`. [privacy.md](privacy.md) lists what is stored there.
 
@@ -25,12 +28,15 @@ To remove the app, use "Installed apps" in Windows Settings. The uninstaller fir
 Explorer again, then removes the program, and then asks whether your settings, the undo history and the list of file
 names go too. Your own files are never touched.
 
+At the first start, one screen asks for the theme, whether folders open in Foldlark, and whether it starts with
+Windows. **Skip** changes nothing. All of it is in Settings, too.
+
 ## The window
 
 - **Title bar.** The tabs, a button for a new tab, the search field, and the buttons of the window. Drag an empty
   part to move the window.
 - **Sidebar.** Home, Downloads, Recycle Bin, and three sections: **Pinned** (your pins), **Drives**, and
-  **Elsewhere** (network drives). Settings and the list of shortcuts are at the bottom. While files are copied, moved
+  **Elsewhere** (network drives, servers, and Linux systems on this PC). Settings and the list of shortcuts are at the bottom. While files are copied, moved
   or deleted, a card with the progress appears above them.
 - **Sheets.** The open folder is a sheet. The folders above it lie behind it as narrower sheets, so the way back
   stays in sight. Click a sheet behind to go there.
@@ -68,6 +74,9 @@ Press Alt+D, Ctrl+L or F4, or click the name in the head. Type a full path, such
 to eight folders that fit are offered: the arrow keys choose one, Tab writes it into the box, Enter goes there, and
 Esc ends typing. If nothing is at the path, the box stays open so that you can correct it.
 
+When you have copied a path as text elsewhere, it is offered as soon as the box opens, and Enter goes there. Typing
+anything else takes the offer away. Paths on other PCs are not offered.
+
 ## Folders
 
 ### Going places
@@ -94,18 +103,56 @@ gone, the nearest folder above it that still exists is offered.
 ### List and icons
 
 - **List** (Ctrl+1) has the columns Name, Changed, Type and Size. Click a column name to sort by it, and click again
-  to turn the order around. Drag the edge of a column name to change its width. With the keyboard, move to a column
-  name and press Shift+Left or Shift+Right.
+  to turn the order around. Shift+click another column name, or press Shift+Enter on it, to sort equal items by that
+  one too. Drag the edge of a column name to change its width, or double-click the edge to fit the longest text. With
+  the keyboard, move to a column name and press Shift+Left or Shift+Right.
 - **Icons** (Ctrl+2) shows tiles. Pictures show a small copy of themselves. Ctrl with the mouse wheel changes the
-  size.
-- **Sort and group** in the head sorts by name, date, type or size, and can divide the folder by the date of the last
-  change: Today, Yesterday, Earlier this week, Last week, Earlier this month, then by month. Ctrl+G turns the groups
-  on and off.
+  size. A long name takes up to three lines.
+- **Only names** (Ctrl+3) shows many columns of names, which scroll sideways.
+- **Tiles** (Ctrl+4) show a small picture and beside it the name, the type, the size and the date.
+- **Columns** (Ctrl+5) show the folders above the open one in columns to its left. The Right key or a double click goes
+  into a folder, which opens as the next column. The Left key goes back. The panel on the right shows what is inside
+  the selected file, also when the details panel is off. Going on to other folders keeps the columns, until you
+  choose another view.
+- In the list, a folder opens in place: click the arrow before it, or press the Right key. Right again goes into it.
+  Left closes it, or goes to the folder around the item. In other views, open folders close.
+- **Everything below** in the **View** menu lists all files and folders at any depth in one list. It fills in while it
+  reads, and a button stops a long search. Links to other folders are not followed, and the list ends at 500,000 items.
+  It counts for the open folder until you leave it.
+- **Sort and group** in the head sorts by name, date, type or size, and can divide the folder by any of them: by the
+  last change (Today, Yesterday, Earlier this week, then by month), by type, by size, or by first letter. Ctrl+G turns
+  the groups by date on and off. **Folders first** can be turned off, so that files and folders are sorted together. A
+  click on the title of a group folds it, and **Fold or unfold all** does it for all.
+- A name that is too long loses its middle, never its ending. The pointer shows it whole.
+- In the settings under **Files and folders** you can have dates in full, as Windows writes them. You can also mark
+  what changed today, files over 1 GB, and each type of file. Every mark is a sign with a colour.
+- The details panel says where a link or a shortcut leads, and **Go there** goes to that place. Opening a link to a
+  folder stays on the way through the link. A shortcut to a folder opens in this window.
 - Ctrl+H shows or hides hidden files, Ctrl+Shift+H protected Windows files, and Ctrl+Shift+E the endings of file
   names.
 
-The order, the groups and the view are the same for every folder. They are not remembered for each folder
-separately.
+Each folder remembers its order, its groups, its view and the width of its columns, and opens as you left it. In
+**Sort and group**, under **View**, the last line says where the view of the open folder comes from: from all folders,
+from this folder, or from a rule. In its menu you can use the view for this folder and all below it, for all folders
+with the same kind of files, such as pictures, or for every folder. **Forget this view** and **Remove this rule** go
+back to what counts without it. Of several rules, the one for the closest folder wins, and a folder you changed
+yourself comes before all rules. A setting turns the memory off. Then a change counts for every folder.
+
+### Git
+
+In a folder of a Git repository, the head shows the branch, and each item that differs from the last commit has a mark:
+
+| Mark | Meaning |
+|---|---|
+| Pencil | Changed since the last commit |
+| Plus | Not in Git yet |
+| Check mark | Ready for the next commit |
+| Warning sign | Two versions to join |
+| Pale name | Ignored by Git |
+
+A folder has the mark of what is inside it. The head also says how many files of the last commit are missing here. The
+marks follow every change by themselves. Foldlark only reads the repository, never changes it, and does not need Git.
+A switch in Settings, page "Files and folders", turns this off.
 
 ### Filter
 
@@ -134,6 +181,11 @@ items the filter hides.
 Typing letters jumps to the next name that starts with them. A setting sends typed letters to the filter instead.
 
 The Menu key or Shift+F10 opens the right-click menu for the selection.
+
+### With a pen
+
+Hold the pen still just above a file, and a card shows its picture or its first lines. Touch the file with the button of
+the pen pressed to open its menu.
 
 ## Working with files
 
@@ -213,12 +265,56 @@ the right button to get a menu when you let go.
 of Windows. The menu also has what Windows offers for the file type: Edit, Print, Play, Set as desktop background.
 
 **Terminal.** Opens Windows Terminal in the folder, or Windows PowerShell when Windows Terminal is not installed.
+Settings, page "Files and folders", can choose PowerShell, the command prompt or Linux instead.
 "Terminal as administrator" in the menu asks Windows for administrator rights for the terminal only. Foldlark itself
 never runs as administrator.
+
+**Check for viruses** lets Microsoft Defender look at the selected files and folders, and shows what it says. Nothing
+is removed: a button leads to Windows Security for that. With another antivirus, use the one you have.
+
+**Older versions.** Right-click a file or folder and choose "Older versions". The list shows the copies that Windows
+kept with restore points, backups and File History. **Look** shows a file or opens a folder. **Restore** puts the
+copy next to the current one, with its date in the name. When Windows keeps none, the list is empty.
+
+**Private window.** "New private window" in the search box opens a window that remembers nothing after it closes: no
+history, nothing on Home, no pins, no changed settings. Undo works until it closes. What you do to files stays done.
+
+**Checksums.** Menu "View" > "Checksums" adds a column with the start of the SHA-256 checksum of each file. It fills
+in by itself, first for the files on screen. Hold the pointer over one to see all of it. Files that are only online
+are not read.
+
+**Names that pretend.** A warning sign stands before a program whose name looks like another kind of file, such as
+`photo.jpg.exe`, and before a name with hidden signs that turn its letters around. Such a name is always shown in
+full and in its real order.
 
 **Pin.** "Pin" in the right-click menu adds a file or folder to **Pinned** in the sidebar.
 
 **Open in File Explorer** in the right-click menu shows the folder or item there.
+
+### Properties
+
+Alt+Enter, or **Properties** in the right-click menu, opens a window with everything about the selected items: kind,
+folder, size, what is inside, dates, and where a link leads. With many items it shows what they share, and "Different
+values" for the rest.
+
+- **Read-only**, **Hidden**, **Keep it smaller** (Windows' compression) and **Only for this account** (Windows'
+  encryption, not part of Windows Home) are switches. For a folder they can also go for everything inside.
+- **Downloaded from** shows where a file from the internet came from. Turn off **Blocked by Windows** and save, and
+  Windows opens the file without its warning.
+- **Look** gives a folder a colour or an icon, for File Explorer and every other program too.
+- The parts of a **shortcut** and the folders of a **library** are changed in the same window.
+- **On the drive** says when a file is kept in a special way: smaller, with empty parts, under several names, with
+  hidden data, or only in the cloud.
+- **Details** has the title, artist, stars, tags and more of photos, music, videos and documents.
+- **Safety** says who made a program and whether it is still as they made it, and who can do what with the item.
+  **Change in Windows** opens the window of Windows for that.
+- **Hidden parts** lists what else belongs to the item: data that programs hid behind a file, its other names, and
+  where a link leads. It can also work out the checksum of a file.
+- Nothing changes until you press **Save**. A saved change is one line in the undo history. **Cancel** or Esc leaves
+  everything as it was.
+- **Windows properties** opens the window of Windows, with the pages that other programs add to it.
+
+New details are written into a copy of the file, which takes the place of the file only when it is complete.
 
 ### Same name
 
@@ -261,7 +357,8 @@ started them.
 
 ## Undo and the history
 
-Ctrl+Z takes back the last change to files: a copy, move, rename, new item, restore, or delete to the Recycle Bin.
+Ctrl+Z takes back the last change to files: a copy, move, rename, new item, restore, change in the properties window,
+or delete to the Recycle Bin.
 Ctrl+Y does it again. Undo still works after the app or the PC was restarted.
 
 "Undo history" (in Ctrl+K) lists the last 200 changes by day. Each line can be undone on its own.
@@ -388,6 +485,48 @@ Each side of a split tab has its own folder and its own history. Ctrl+Shift+P ag
 Open tabs are not restored when the app is started again. A new window opens where the last one was, with the same
 size.
 
+## Servers and Linux
+
+Folders on other computers open beside your own, in the same list. **Connect to a server** is in the section
+**Elsewhere** of the sidebar and in the search box (Ctrl+K).
+
+| Kind | Used for | Private on the way |
+|---|---|---|
+| SFTP | Linux and other servers that allow SSH | Always |
+| FTP | Old servers and some devices | Never |
+| WebDAV | Nextcloud, many network drives | Yes, unless "Without encryption" is on |
+| S3 | Storage of Amazon and of others with the same protocol | Yes, unless "Without encryption" is on |
+
+Give the server a name and an address. A whole address such as `https://me@files.example.com:8443/shared` can be
+pasted: its parts go to the right boxes. A connection that is not private says so in the form and in the sidebar.
+SFTP can use a key file, and needs "OpenSSH Client", an optional part of Windows that is usually there.
+
+**Password.** Windows keeps it in its Credential Manager, never the app. Without "Remember the password" it is
+forgotten when you sign out of Windows. When a server wants a password that is not there, the app asks.
+
+**The right server.** The first time, SFTP shows the key of the server and asks whether it is the right one. If a
+known server has another key later, nothing is sent, and the app warns you. Servers with encryption on the web must
+prove who they are with a valid certificate. There is no way to go on without one.
+
+**Change or remove.** Right-click the server in the sidebar, or press F2 or Delete on it. Removing it changes nothing
+on the server.
+
+What works there: open, copy and move in both directions, rename, delete, new folder and new file, two sides, tabs,
+undo and preview. A few things are different:
+
+- A lost connection is made again by itself, and a copy goes on where it stopped. Over WebDAV, a file that is sent to
+  the server starts again from its beginning.
+- Servers have no Recycle Bin. Deleting and replacing are for good, and the app asks first.
+- A file opens as a copy that can only be read. To change it, copy it to this PC and back.
+- The app cannot see changes that others make. F5 shows them.
+- Search does not look on servers. The filter (Ctrl+F) works.
+- Other programs cannot use these folders, so a terminal, File Explorer, Properties, and pasting or dragging into other
+  programs do not work there. Copy the files to this PC first.
+- Links to folders inside a copied folder are left out, and the end of the copy says so.
+
+**Linux.** Systems of the Windows Subsystem for Linux are in the same section. Opening one starts it. The details
+panel shows the rights and the owner of a file there, and a terminal opens inside the system.
+
 ## Recycle Bin
 
 The Recycle Bin in the sidebar lists your deleted items, with the folder each one came from.
@@ -455,6 +594,7 @@ Animations on, the app follows the animation setting of Windows.
 | Hidden files | On, Off | Off |
 | File name endings | On, Off | On |
 | Protected Windows files | On, Off | Off |
+| Git branch and changes | On, Off | On |
 | Sort by | Name, Changed, Type or Size, in either direction | Name, A to Z |
 | Group by | Nothing, Last change | Nothing |
 | Folders first | On, Off | On |
@@ -484,6 +624,7 @@ Animations on, the app follows the animation setting of Windows.
 | Look in | One switch for each drive | All on |
 | Apps | Show apps among the results | On |
 | Windows settings | Show pages of Windows Settings among the results | On |
+| Files that Git ignores | Show them among the results | On |
 | Starts in | Everywhere, The open folder | Everywhere |
 | Find files by name at once | The list of all file names: On, Off | On |
 
@@ -530,8 +671,10 @@ With "Use the Recycle Bin" off, Delete removes items for good, and the app asks 
 | Open folders with this app | See [In place of File Explorer](#in-place-of-file-explorer). Off by default. |
 | Keep ready in the background | After the last window closes, the app stays in memory so that the next window opens at once. On by default. |
 | Start with Windows | Starts the app without a window when you sign in. Off by default. |
+| Recent folders in Open and Save windows | Puts a button below such windows of other apps, while Foldlark runs. It opens a list of the folders you used last, and Ctrl+G does the same. Off by default. |
 | Quit completely | Ends the app, also the part without a window. |
-| Version | The version of the app. |
+| Version | The version of the app, and a button that looks for a newer one. "Download" fetches it, and "Install and open again" replaces the app. That waits until no files are being copied. |
+| Look for a newer version once a day | Asks GitHub once a day and tells you in a short message. It never downloads anything by itself. Off by default. |
 | Settings file | Opens `settings.json` in a text editor. |
 | All settings: Reset | Sets everything back to the defaults, after a question. |
 
@@ -563,7 +706,8 @@ be changed in this version.
 | Alt+Home | Home |
 | Alt+D, Ctrl+L, F4 | Type a folder path |
 | F5 | Refresh |
-| Ctrl+1, Ctrl+2 | Show as list, as icons |
+| Ctrl+1, Ctrl+2, Ctrl+3, Ctrl+4, Ctrl+5 | Show as list, as icons, only names, as tiles, in columns |
+| Right, Left | Open or close a folder in place in the list, or go to the next or last column |
 | Ctrl+F | Filter this folder |
 | Ctrl+G | Group by last change |
 | Alt+P | Show or hide details |
@@ -602,7 +746,7 @@ while you type in a text box.
 
 These actions are in menus and in the search box: Duplicate tab, Pin or unpin tab, Move tab to a new window, Recycle
 Bin, Larger icons, Smaller icons, Sort by name, date, type or size, Open with, Open terminal here as administrator,
-Open in File Explorer, Pin, New file, Restore, Empty Recycle Bin, Undo history.
+Open in File Explorer, Pin, New file, Restore, Empty Recycle Bin, Undo history, Connect to a server.
 
 ## Known limits
 
@@ -612,8 +756,8 @@ Open in File Explorer, Pin, New file, Restore, Empty Recycle Bin, Undo history.
 - Items that other programs add to the right-click menu of File Explorer are not shown.
 - A shortcut to a file cannot be made yet. Holding Alt while dragging, and "Make a shortcut here", only show a
   message.
-- Search finds names, not text inside files.
+- Search finds names, not text inside files, and nothing on servers.
 - The preview shows pictures and text. PDF, video, sound and office documents show their icon.
-- The app does not look for new versions. New versions are on the releases page of the project.
+- The zip version finds a new version but does not replace itself. It opens the page to download it from.
 - The undo history keeps every change and has no way to clear it in the app. Removing the app with its data, or
   deleting `%LOCALAPPDATA%\Foldlark\app.db` while the app is closed, clears it.

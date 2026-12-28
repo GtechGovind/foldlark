@@ -152,7 +152,8 @@ impl Drop for Place {
 }
 
 pub fn operations_in(root: &Path, bin: bool) -> Operations {
-    let mut operations = Operations::new(&Shared::new(&root.join("data")));
+    let data = root.join("data");
+    let mut operations = Operations::new(&Shared::new(&data), &Archives::new(&data));
     if !bin {
         operations.has_bin = |_| false;
     }

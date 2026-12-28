@@ -135,6 +135,11 @@ impl MainWindow {
                     folder.update(cx, |folder, cx| folder.set_split(is_split, cx));
                 }
             }
+            for ((tab, _), pane) in &self.panes {
+                if let Some(folder) = &pane.folder {
+                    folder.update(cx, |folder, cx| folder.set_hidden(*tab != id, cx));
+                }
+            }
         }
         if let Some(panes) = self.active_panes() {
             window.set_window_title(&place_name(&panes.active().current().place, &self.sidebar.drives));

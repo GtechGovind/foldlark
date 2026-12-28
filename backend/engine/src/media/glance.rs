@@ -2,14 +2,18 @@
 
 use std::{fs, io, path::Path, path::PathBuf, sync::Arc};
 
+use backend_core::navigation::is_remote;
 use backend_system::media::load_thumbnails;
 
 use super::{
-    Media, OpenText, Parts, Picture, SystemWanted, is_picture,
+    Media, OpenText, Parts, Picture, SystemWanted, is_picture, is_viewed,
+    open::first_look,
     preview::{drawing, is_drawing},
 };
-use crate::{Cancel, Running};
+use crate::{Cancel, Running, remote::copies::copy_of};
 
+/// A larger file on a server is not copied for a quick look.
+const MOST_FAR: u64 = 2 << 20;
 /// Names looked at to see whether a folder is one of pictures.
 const LOOK_AT: usize = 200;
 
@@ -38,6 +42,10 @@ impl Media {
 }
 
 fn look(parts: &Parts, path: &Path, edge: u32, columns: usize, rows: usize, cancel: &Cancel) -> Option<Glance> {
+    if is_remote(path) {
+        let copy = copy_of(path, MOST_FAR, &|| cancel.is_stopped(), &mut |_| {}).ok()?;
+        return look(parts, &copy, edge, columns, rows, cancel);
+    }
     if fs::metadata(path).ok()?.is_dir() {
         let names = fs::read_dir(path).ok()?.take(LOOK_AT).take_while(|_| !cancel.is_stopped());
         let names: Vec<_> = names.filter_map(|entry| Some(entry.ok()?.path())).collect();
@@ -45,6 +53,13 @@ fn look(parts: &Parts, path: &Path, edge: u32, columns: usize, rows: usize, canc
         // One picture says nothing about a mixed folder, and it may be a private one, such as a scanned letter.
         let first = pictures.first().filter(|_| pictures.len() * 2 > names.len())?;
         return picture(parts, first, edge, cancel);
+    }
+    if is_viewed(path) {
+        // Many cards at once must not all unpack their files at the same time.
+        let _turn = parts.picture_slots.take(cancel)?;
+        if let Some(picture) = first_look(parts, path, edge, cancel) {
+            return picture.ok().map(Glance::Picture);
+        }
     }
     if is_picture(path) {
         return picture(parts, path, edge, cancel);

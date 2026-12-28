@@ -318,6 +318,9 @@ fn two_folders_side_by_side_are_sorted_each_for_itself(cx: &mut TestAppContext) 
     };
     run(&view, Command::Action(ActionId::SplitPanes), cx);
     go(&view, &folder.0.join("one"), cx);
+    // A side that is still opening would open with what the other one remembers for this folder.
+    let is_here = |view: &MainWindow, cx: &gpui::App| view.panes.values().all(|pane| !pane.facts(cx).is_loading);
+    until(cx, |cx| view.read_with(cx, is_here));
     run(&view, Command::Action(ActionId::SortBySize), cx);
     assert_eq!([Side::Left, Side::Right].map(|side| sorted_by_size(side, cx)), [true, false]);
     assert!(cx.update(|_, cx| Backend::engine(cx).settings.read(|settings| settings.sort_by != SortBy::Size)));

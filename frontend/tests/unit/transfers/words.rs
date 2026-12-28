@@ -22,7 +22,7 @@ fn times_are_short() {
 
 #[test]
 fn every_code_of_the_engine_has_words() {
-    for key in ERRORS {
+    for key in super::super::errors::ERRORS {
         assert_ne!(t(key), key);
     }
     assert_eq!(error("something new"), t("transfers.error.failed"));

@@ -13,7 +13,7 @@ use crate::{
     app::Backend,
     window::{
         MainWindow,
-        tests::{Folder, go, messages, start, until},
+        tests::{Folder, go, messages, spoken, start, until},
     },
 };
 
@@ -84,6 +84,24 @@ fn clashes_block_the_button_and_later_changes_are_noticed(cx: &mut TestAppContex
     // The button beside the title goes to the bad name.
     page.update(cx, |page, cx| page.next_problem(cx));
     assert_eq!(page.read_with(cx, |page, _| page.row), 1);
+}
+
+#[gpui::test]
+fn a_name_that_pretends_to_be_a_picture_is_marked(cx: &mut TestAppContext) {
+    let (_folder, _view, page, cx) = open(cx);
+    let (find, with) = (".txt".into(), ".jpg.exe".into());
+    let step = RenameStep::Replace { find, with, regex: false, match_case: false };
+    cx.update(|window, cx| {
+        page.update(cx, |page, cx| {
+            page.with_ending = true;
+            page.add(step, window, cx);
+        });
+    });
+    assert_eq!(shown(&page, cx)[0], "img 1.jpg.exe");
+    // It is allowed all the same.
+    assert!(page.read_with(cx, |page, _| page.can_start()));
+    let heard = format!("{:?}", spoken(cx));
+    assert!(heard.contains("This is a program"), "{heard}");
 }
 
 #[gpui::test]

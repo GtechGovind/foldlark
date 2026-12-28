@@ -39,6 +39,14 @@ fn all_three_give_the_published_values() {
     fs::write(&path, "").unwrap();
     let empty = hash_file(&path, &[HashKind::Md5], &mut |_| true).unwrap();
     assert_eq!(empty, ["d41d8cd98f00b204e9800998ecf8427e"]);
+
+    let sha256 = |path: &Path| hash_file(path, &[HashKind::Sha256], &mut |_| true);
+    let empty = "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855";
+    assert_eq!(sha256(&path).unwrap(), [empty]);
+    fs::write(&path, vec![b'a'; 1_000_000]).unwrap();
+    let million = "cdc76e5c9914fb9281a1c7e284d73e67f1809a48a497200e046d39ccc7112cd0";
+    assert_eq!(sha256(&path).unwrap(), [million]);
+    assert_eq!(sha256(&folder.0.join("gone")), Err(HashError::File(MediaError::NotFound)));
 }
 
 #[test]

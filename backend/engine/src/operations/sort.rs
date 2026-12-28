@@ -29,7 +29,9 @@ impl Worker<'_> {
         let folders: BTreeSet<&Path> = files.iter().filter_map(|(_, to)| to.parent()).collect();
         let mut missing = HashMap::new();
         for folder in folders {
-            if let Err(code) = self.make_folders(folder) {
+            if let Err(code) =
+                self.operations.why_not_on_disk(folder).map_or(Ok(()), Err).and_then(|()| self.make_missing(folder))
+            {
                 missing.insert(folder, code);
             }
         }
@@ -68,7 +70,7 @@ impl Worker<'_> {
         }
     }
 
-    fn make_folders(&mut self, folder: &Path) -> Result<(), &'static str> {
+    fn make_missing(&mut self, folder: &Path) -> Result<(), &'static str> {
         let reason = |error: OperationError| error.code();
         match look::look(folder).map_err(reason)? {
             Some(there) if there.kind == ItemKind::Folder => return Ok(()),
@@ -77,7 +79,7 @@ impl Worker<'_> {
             None => {}
         }
         // The drive itself cannot be made.
-        self.make_folders(folder.parent().ok_or("drive_gone")?)?;
+        self.make_missing(folder.parent().ok_or("drive_gone")?)?;
         let step = Step::New { path: folder.to_owned(), kind: ItemKind::Folder };
         let ids = self.plan(std::slice::from_ref(&step)).ok_or("failed")?;
         if let Err(error) = fs::create_dir(folder) {
