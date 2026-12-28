@@ -91,9 +91,9 @@ use gpui::{
 use crate::{
     app::{Backend, Command, Run},
     files::{
-        draw::pictures::Pictures, draw::properties::Details, draw::states::State, draw::sums::Sums, filter::FilterBar,
-        git::Git, input::mouse::Pointer, input::rename::Renaming, parents::Parents, pick::PickBar, settings::Chosen,
-        sizes::TEXT_LINE, views::Origin,
+        draw::added::AddedColumns, draw::pictures::Pictures, draw::properties::Details, draw::states::State,
+        draw::sums::Sums, filter::FilterBar, git::Git, input::mouse::Pointer, input::rename::Renaming,
+        parents::Parents, pick::PickBar, settings::Chosen, sizes::TEXT_LINE, views::Origin,
     },
     ui::theme::sizes,
 };
@@ -167,6 +167,7 @@ pub struct FolderView {
     pictures: Pictures,
     sums: Sums,
     details: Details,
+    added: AddedColumns,
     filter: Option<FilterBar>,
     pick: Option<PickBar>,
     renaming: Option<Renaming>,
@@ -224,6 +225,7 @@ impl FolderView {
             clock_offset: engine.files.clock_offset(),
             sums: Sums::default(),
             details: Details::default(),
+            added: AddedColumns::default(),
             git: Git::default(),
             pictures: Pictures::default(),
             filter: None,
@@ -380,6 +382,7 @@ impl Focusable for FolderView {
 
 impl Render for FolderView {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        self.find_added();
         let list = self.list(window, cx).into_any_element();
         let list = self.with_parents(list, cx);
         div()

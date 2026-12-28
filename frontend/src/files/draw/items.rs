@@ -96,6 +96,7 @@ impl FolderView {
                     .child(self.name_and_folder(position, name, room, frame, cx))
                     .children(mark),
             )
+            .children(self.added_cells(position))
             .children(self.cells(position, frame))
     }
 

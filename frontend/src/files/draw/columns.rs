@@ -56,8 +56,13 @@ impl FolderView {
         self.columns.iter().filter_map(|column| Some((&column.id, self.column_width(&column.id)?)))
     }
 
-    /// What the columns leave for the icon and the name.
+    /// What all columns leave for the icon and the name.
     pub(in crate::files) fn name_width(&self) -> f32 {
+        self.left_by_columns() - self.added_width()
+    }
+
+    /// The same without the columns of add-ons, which only get the room that is left.
+    pub(super) fn left_by_columns(&self) -> f32 {
         self.row_width() - self.fitting().map(|(_, width)| width + GAP).sum::<f32>()
     }
 

@@ -114,6 +114,7 @@ impl FolderView {
         let is_ruled_anew =
             (settings.remember_views, &settings.view_rules) != (self.seen.remember_views, &self.seen.view_rules);
         self.seen = settings;
+        self.added.rows_changed();
         self.go_on_with_git(cx);
         let is_other_look = (look.order, look.show) != (self.look.order, self.look.show);
         if look != self.look {

@@ -4443,6 +4443,17 @@ dependencies = [
 ]
 
 [[package]]
+name = "plugin-extensions"
+version = "0.1.0"
+dependencies = [
+ "backend-core",
+ "backend-engine",
+ "plugin-api",
+ "plugin-archives",
+ "serde_json",
+]
+
+[[package]]
 name = "plugin-git"
 version = "0.1.0"
 dependencies = [

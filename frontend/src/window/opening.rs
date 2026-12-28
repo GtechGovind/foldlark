@@ -8,10 +8,10 @@ use backend_core::{
 };
 use backend_engine::hotkey::Screen;
 use gpui::{
-    AnyWindowHandle, App, AppContext, DisplayId, Global, Pixels, Point, Styled, Task, WeakEntity, Window,
+    Anchor, AnyWindowHandle, App, AppContext, DisplayId, Global, Pixels, Point, Styled, Task, WeakEntity, Window,
     WindowBackgroundAppearance, WindowBounds, WindowOptions, px, size,
 };
-use gpui_component::{Root, TitleBar};
+use gpui_component::{Root, TitleBar, WindowExt, notification::Notification};
 
 use super::{MainWindow, remember, session, sidebar::sections::Sections};
 use crate::{
@@ -150,6 +150,12 @@ pub fn tell(key: &'static str, cx: &mut App) {
         // A window that is closing needs no message.
         let _ = handle.update(cx, |_, window, cx| view.update(cx, |this, cx| this.tell(key, window, cx)));
     }
+}
+
+/// Like [`tell`], for words with a name in them.
+pub fn say(words: String, cx: &mut App) {
+    let message = Notification::new().message(words).placement(Anchor::BottomCenter);
+    in_front(|window, cx| window.push_notification(message, cx), cx);
 }
 
 /// Does something in the window used last, if there is one.

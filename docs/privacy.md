@@ -44,6 +44,10 @@ comparisons, because reading would download them (`backend/system/src/media/file
 In a Git repository, `foldlark-git.exe` reads Git's own files and compares your files with the last commit. It runs no
 other program, uses no network and stores nothing (`plugins/git`).
 
+Add-ons that you install get the names or the content of files only when you agreed to that, and only of files they are
+asked about. They run without access to the network, so they can send nothing (`plugins/api/src/locked.rs`). Your own
+scripts can do everything you can do.
+
 An SVG drawing is shown without loading anything it links to. Links to other files or computers are removed before
 it is drawn (`backend/engine/src/media/preview.rs`).
 
@@ -66,6 +70,8 @@ crash the copy stays until the next start from a read-only folder.
 | `index\*.names` | One file per drive with the name, size, date and folder of every file on it. No file contents. | Grows with the number of files |
 | `folder-icons\*.ico` | Icons for folders that you gave a colour. No names. | One small file per colour |
 | `thumbnails\*.thumb` | Small copies of your pictures, about 256 pixels on the longest side. The file names are numbers, not the names of your pictures. | 256 MB, oldest removed first |
+| `addons\*` | The add-ons that you installed. Files that one made wait in `addons\work` until you decide, for a day at most after that. | 64 MB for each add-on |
+| `scripts\*` | The scripts that you put there. | Yours |
 | `opened\*` | Copies of files that you opened or previewed on a server. | Emptied with the first file after the next start |
 | `logs\app.log` | What the app did and how long it took, without names. See [Logs](#logs). | 5 files of 10 MB |
 

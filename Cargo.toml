@@ -11,6 +11,7 @@ members = [
     "plugins/archives",
     "plugins/command-line",
     "plugins/dialog-helper",
+    "plugins/extensions",
     "plugins/git",
     "plugins/remote",
     "plugins/sharing",

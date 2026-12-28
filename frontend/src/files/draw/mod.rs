@@ -1,5 +1,6 @@
 //! What is on screen: the column names, the items, their pictures, and what is shown instead.
 
+pub(in crate::files) mod added;
 pub(in crate::files) mod columns;
 mod dates;
 pub mod fit;

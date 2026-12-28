@@ -7,10 +7,11 @@ fn command(name: &str, arguments: &str) -> OwnCommand {
     OwnCommand { name: name.into(), program: "tool".into(), arguments: arguments.into() }
 }
 
-fn labels(items: &[&str], selected: usize, own: &[OwnCommand]) -> (Menu, Vec<&'static str>) {
+fn labels(items: &[&str], selected: usize, own: &[OwnCommand]) -> (Levels, Vec<&'static str>) {
     let now = folder_with(selected);
     let start = ["menus.checksums", "menus.open_terminal"];
-    let mut menu = Menu::new(start.map(|label| vec![Row::note(label)]).into());
+    let checks = if items.is_empty() { Vec::new() } else { vec![Row::note(start[0])] };
+    let mut menu = Levels { first: Menu::new(vec![vec![Row::note(start[1])]]), more: vec![checks], others: None };
     let items: Vec<ItemPath> = items.iter().map(PathBuf::from).collect();
     add_rows(&mut menu, &items, &now, own, items.iter().all(|item| item.extension().is_some()));
     let labels = menu.all().map(|row| row.label).filter(|label| !start.contains(label)).collect();
@@ -23,7 +24,7 @@ fn only_what_fits_the_items_is_there() {
     assert_eq!(labels(&["a.jpg"], 1, &[]).1, ["menus.change_pictures", "menus.split", "menus.own"]);
     assert_eq!(labels(&["a.jpg.001"], 1, &[]).1, ["menus.join", "menus.own"]);
     assert_eq!(labels(&["a.txt", "b.PNG"], 2, &[]).1, ["menus.change_pictures", "menus.own", "menus.list"]);
-    assert_eq!(labels(&[], 0, &[]).1, ["menus.own", "menus.folder_rules", "menus.list"]);
+    assert_eq!(labels(&[], 0, &[]).1, ["menus.own", "menus.list"]);
 }
 
 #[test]

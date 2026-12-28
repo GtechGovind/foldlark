@@ -82,6 +82,7 @@ impl FolderView {
                 cx.listener(|this, event: &MouseDownEvent, window, cx| this.column_menu(event.position, window, cx)),
             )
             .child(name.flex_1().pl(px(ROW_ICON + GAP)))
+            .children(self.added_titles())
             .children(columns)
     }
 
@@ -213,7 +214,7 @@ impl FolderView {
     /// Where the list begins, under the start of this column.
     fn below_column(&self, id: &ColumnId) -> Point<Pixels> {
         let before = self.columns_shown().take_while(|(other, _)| *other != id).map(|(_, width)| width + GAP);
-        let across = self.edge() + SIDE + self.name_width() + before.sum::<f32>() + GAP;
+        let across = self.edge() + SIDE + self.left_by_columns() + before.sum::<f32>() + GAP;
         self.scroll.0.borrow().base_handle.bounds().origin + point(px(across), px(0.))
     }
 

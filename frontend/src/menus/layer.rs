@@ -9,23 +9,18 @@ use backend_core::{
     items::ItemPath,
     logs::{Job, events},
     navigation::{Place, is_remote},
-    settings::MenuEdit,
 };
 use backend_engine::{Running, shell::Offer};
-use gpui::{
-    App, Context, Entity, FutureExt, Global, Pixels, Point, ScrollHandle, SharedString, Task, WeakEntity, Window,
-    WindowId,
-};
+use gpui::{App, Context, Entity, FutureExt, Global, Pixels, Point, ScrollHandle, Task, WeakEntity, Window, WindowId};
 
 use super::{
-    Request,
-    edit::{Plain, edited, kind_of},
-    editor::{Editing, Naming, ending},
-    items::{Apps, Kind, apps_menu, menu},
+    Request, add_ons,
+    edit::kind_of,
+    items::{Apps, Kind, apps_menu},
+    levels::Plain,
+    naming::Naming,
     open::{Beside, Open},
-    others,
-    own::add_rows,
-    place,
+    others, own, place,
     rows::Menu,
     work::carry_out,
 };
@@ -45,11 +40,13 @@ pub struct MenuLayer {
     looking: Option<Task<()>>,
     /// Asks other programs what they add.
     pub(super) others: Vec<Task<()>>,
+    /// Looks for the user's scripts.
+    pub(super) scripts: Option<Task<()>>,
     /// How many rows they added the last time, so that there is room for them.
     pub(super) usual_others: Option<usize>,
-    /// Entries with a place of their own that did not come the last time. No room is kept for them.
-    pub(super) missed: HashSet<SharedString>,
-    /// The last menu that can be changed, before the user's changes.
+    /// Entries with a place of their own that did not come the last time. No row is kept for them.
+    pub(super) missed: HashSet<String>,
+    /// What the last menu that comes in levels is made of.
     pub(super) plain: Plain,
     /// The user types another name for an entry.
     pub(super) naming: Option<Naming>,
@@ -85,16 +82,6 @@ pub fn with(
     }
 }
 
-/// The menu with what the settings add to it.
-fn whole(request: &Request, kind: Option<&Kind>, cx: &App) -> Menu {
-    let mut menu = menu(&request.items, &request.place, &request.now, &request.shown, kind);
-    if matches!(request.place, Place::Folder(_)) {
-        let own = Backend::engine(cx).settings.read(|settings| settings.own_commands.clone());
-        add_rows(&mut menu, &request.items, &request.now, &own, kind.is_some_and(|kind| !kind.folder));
-    }
-    menu
-}
-
 impl MenuLayer {
     /// Opens the menu, at the latest after [`PATIENCE`].
     pub fn show(&mut self, request: Request, window: &mut Window, cx: &mut Context<Self>) {
@@ -103,11 +90,11 @@ impl MenuLayer {
             ([item], Place::Folder(_) | Place::Home) => Some(item.clone()),
             _ => None,
         };
-        if let Some(item) = one.as_ref().filter(|item| is_remote(item)) {
+        if one.as_ref().is_some_and(|item| is_remote(item)) {
             // Windows knows nothing about it, and the list does.
             let kind = Kind { folder: request.is_folder, verbs: Vec::new() };
-            let menu = menu(std::slice::from_ref(item), &request.place, &request.now, &request.shown, Some(&kind));
-            return self.open(menu, request.position, request.run, window, cx);
+            self.close(window, cx);
+            return self.open_for(&request, Some(&kind), job, window, cx);
         }
         // When no thread can start, the menu opens with what is known.
         let offers = one.and_then(|item| Some((Backend::engine(cx).shell.offers(item.clone()).ok()?, item)));
@@ -153,12 +140,8 @@ impl MenuLayer {
                     Offer::Apps(apps) => Apps::Found(apps, std::mem::take(&mut late)),
                 };
                 let filled = layer.update(cx, |layer, cx| {
-                    if let Some(open) = &mut layer.open {
-                        let apps = apps_menu(found, &item);
-                        open.menu.set_apps(apps.clone());
-                        layer.plain.menu.set_apps(apps);
-                        cx.notify();
-                    }
+                    layer.plain.levels.first.set_apps(apps_menu(found, &item));
+                    layer.refresh(cx);
                 });
                 if filled.is_err() {
                     return;
@@ -167,7 +150,7 @@ impl MenuLayer {
         }));
     }
 
-    /// Opens the big menu and asks other programs what they add to it.
+    /// Opens the big menu and asks for what is added to it.
     fn open_for(
         &mut self,
         request: &Request,
@@ -176,43 +159,34 @@ impl MenuLayer {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
-        let mut menu = whole(request, kind, cx);
+        let mut levels = own::whole(request, kind, cx);
         if let [item] = &request.items[..] {
-            menu.set_apps(apps_menu(Apps::Looking, item));
+            levels.first.set_apps(apps_menu(Apps::Looking, item));
         }
         let target = others::target(request);
-        let room = target.as_ref().map_or(0, |_| self.room_for_others(cx));
-        let has_others = target.is_some() && Backend::engine(cx).settings.read(|settings| settings.other_menus);
-        if menu.is_empty() {
+        if let Some(target) = &target {
+            let is_folder = kind.map_or(request.is_folder, |kind| kind.folder);
+            levels.more.extend(add_ons::row(target, is_folder, &request.run, cx).map(|row| vec![row]));
+        }
+        if levels.is_empty() {
             return;
         }
-        self.plain = Plain { kind: kind_of(&request.items, &request.place, kind), menu };
-        let edit = Backend::engine(cx).settings.read(|settings| settings.menu(&self.plain.kind));
-        let is_awaited = |id: &str| has_others && !self.missed.contains(id);
-        let mut menu = edited(&self.plain.menu, &edit, false, &is_awaited);
-        ending(&mut menu, Editing { corner: request.position, run: request.run.clone() });
-        let count = menu.all().count();
-        self.place(menu, room, request.position, request.run.clone(), window, cx);
-        if let Some(open) = &mut self.open {
-            open.edit = edit;
-        }
-        if let Some(target) = target {
-            self.ask_others(target, cx);
-        }
+        let kind = kind_of(&request.items, &request.place, kind);
+        self.start(kind, levels, target, request.position, request.run.clone(), window, cx);
+        let count = self.open.as_ref().map_or(0, |open| open.menu.all().count());
         job.done(Some(count as u64));
     }
 
     /// Opens this menu now, in place of the last one.
     pub fn open(&mut self, menu: Menu, position: Point<Pixels>, run: Run, window: &mut Window, cx: &mut Context<Self>) {
         self.close(window, cx);
-        self.place(menu, 0, position, run, window, cx);
+        self.place(menu, position, run, window, cx);
     }
 
-    /// `more` rows may come later.
-    fn place(
+    /// Like [`Self::open`], when no menu is open.
+    pub(super) fn place(
         &mut self,
         menu: Menu,
-        more: usize,
         position: Point<Pixels>,
         run: Run,
         window: &mut Window,
@@ -229,8 +203,8 @@ impl MenuLayer {
             layer.forget(cx);
         });
         self.open = Some(Open {
-            corner: place::corner(&menu, more, position, window.viewport_size()),
-            menu,
+            corner: place::main(&menu, position, window.viewport_size()).origin,
+            menu: menu.one_deep(),
             at: None,
             scroll: ScrollHandle::new(),
             beside: None,
@@ -238,7 +212,7 @@ impl MenuLayer {
             focus,
             before,
             run,
-            edit: MenuEdit::default(),
+            live: None,
             _left: left,
         });
         cx.notify();
@@ -258,6 +232,7 @@ impl MenuLayer {
     fn forget(&mut self, cx: &mut Context<Self>) -> Option<Open> {
         self.looking = None;
         self.others.clear();
+        self.scripts = None;
         self.naming = None;
         let mut open = self.open.take()?;
         for picture in open.menu.take_pictures() {

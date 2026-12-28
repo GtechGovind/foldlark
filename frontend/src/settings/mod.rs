@@ -4,6 +4,7 @@ mod add_ons;
 mod controls;
 mod draw;
 mod explore;
+mod extensions;
 mod files;
 mod first_run;
 mod help;
@@ -28,7 +29,7 @@ mod work;
 use std::collections::HashMap;
 
 use backend_core::settings::Settings;
-use gpui::{AppContext, Context, Entity, Subscription, Window};
+use gpui::{AppContext, Context, Entity, Subscription, Task, Window};
 use gpui_component::{
     input::{InputEvent, InputState},
     slider::{SliderEvent, SliderState, SliderValue, ValueMapping},
@@ -51,7 +52,7 @@ pub use help::show_help;
 pub use repair::check_takeover;
 
 /// In the order of the list at the left.
-static PAGES: [&Page; 9] = [
+static PAGES: [&Page; 10] = [
     &look::PAGE,
     &files::PAGE,
     &home::PAGE,
@@ -60,6 +61,7 @@ static PAGES: [&Page; 9] = [
     &keys::PAGE,
     &preview::PAGE,
     &network::PAGE,
+    &extensions::PAGE,
     &windows::PAGE,
 ];
 
@@ -80,6 +82,8 @@ pub struct SettingsView {
     never: NeverList,
     main_app: MainApp,
     connections: ConnectionList,
+    /// Checks, installs or removes an add-on.
+    extension_work: Option<Task<()>>,
     /// The user pressed "Reset" and is asked once more.
     asks_reset: bool,
     room: draw::Room,
@@ -119,6 +123,7 @@ impl SettingsView {
             never: NeverList::default(),
             main_app: MainApp::default(),
             connections: ConnectionList::default(),
+            extension_work: None,
             asks_reset: false,
             room: draw::Room::of(window.viewport_size().width),
             _subscriptions: subscriptions,
@@ -209,9 +214,11 @@ impl SettingsView {
         self.asks_reset = false;
         self.change(
             |settings| {
-                // Fields that this version does not know belong to another one, and servers are no setting.
+                // Fields that this version does not know belong to another one, and servers and add-ons are no setting.
                 let (other, servers) = (std::mem::take(&mut settings.other), std::mem::take(&mut settings.servers));
-                *settings = Settings { other, servers, welcomed: settings.welcomed, ..Settings::default() };
+                let extensions = std::mem::take(&mut settings.extensions);
+                let welcomed = settings.welcomed;
+                *settings = Settings { other, servers, extensions, welcomed, ..Settings::default() };
             },
             cx,
         );
