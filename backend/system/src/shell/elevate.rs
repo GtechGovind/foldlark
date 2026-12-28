@@ -15,7 +15,7 @@ use windows::{
         Storage::FileSystem::FILE_SHARE_READ,
         UI::{
             Shell::{SEE_MASK_NOASYNC, SEE_MASK_NOCLOSEPROCESS, SHELLEXECUTEINFOW, ShellExecuteExW},
-            WindowsAndMessaging::SW_SHOWNORMAL,
+            WindowsAndMessaging::{SHOW_WINDOW_CMD, SW_HIDE},
         },
     },
     core::{HSTRING, PCWSTR, w},
@@ -24,16 +24,20 @@ use windows::{
 use super::{ShellError, pipe::Started};
 use crate::operations::on_com_thread;
 
-/// Starts `program` with admin rights. `Cancelled` when the user said no to Windows.
+/// Starts `program` with admin rights and without a window of its own. `Cancelled` when the user said no to Windows.
 ///
 /// Until Windows has started it, nobody can write to the file or put another one in its place.
 pub fn start_as_admin(program: &Path, arguments: &OsStr) -> Result<Started, ShellError> {
     let _unchanged = OpenOptions::new().read(true).share_mode(FILE_SHARE_READ.0).open(program)?;
-    on_com_thread(|| run_as_admin(program, arguments))??.ok_or(ShellError::Failed)
+    on_com_thread(|| run_as_admin(program, arguments, SW_HIDE))??.ok_or(ShellError::Failed)
 }
 
 /// `None` when Windows does not say which process it is. Only on a COM thread.
-pub(super) fn run_as_admin(program: &Path, arguments: &OsStr) -> Result<Option<Started>, ShellError> {
+pub(super) fn run_as_admin(
+    program: &Path,
+    arguments: &OsStr,
+    window: SHOW_WINDOW_CMD,
+) -> Result<Option<Started>, ShellError> {
     let (program, arguments) = (HSTRING::from(program), HSTRING::from(arguments));
     let mut info = SHELLEXECUTEINFOW {
         cbSize: size_of::<SHELLEXECUTEINFOW>() as u32,
@@ -42,7 +46,7 @@ pub(super) fn run_as_admin(program: &Path, arguments: &OsStr) -> Result<Option<S
         lpVerb: w!("runas"),
         lpFile: PCWSTR(program.as_ptr()),
         lpParameters: PCWSTR(arguments.as_ptr()),
-        nShow: SW_SHOWNORMAL.0,
+        nShow: window.0,
         ..Default::default()
     };
     // SAFETY: `info` has its size set, and the texts it points to live through the call.

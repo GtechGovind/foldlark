@@ -12,7 +12,7 @@ use std::{
 };
 
 use backend_core::logs::{Job, events};
-use backend_index::{DriveStatus, Index};
+use backend_index::{DriveStatus, Index, News};
 use backend_system::{
     drives::{DriveKind, DriveState, list_drives, watch_drives},
     signal::{Signal, wait_any},
@@ -51,9 +51,9 @@ pub struct Choice {
 }
 
 impl Session {
-    pub fn new(folder: &Path, skips: Vec<String>, find: FindDrives) -> io::Result<Self> {
+    pub fn new(folder: &Path, skips: Vec<String>, find: FindDrives, news: Arc<News>) -> io::Result<Self> {
         Ok(Self {
-            index: Index::new(folder),
+            index: Index::telling(folder, news),
             find,
             stop: Arc::new(Signal::new()?),
             hurry: Signal::new()?,

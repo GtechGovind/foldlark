@@ -5,13 +5,14 @@ use backend_core::{
     items::SavedSelection,
     navigation::{Moves, Panes, Place, Side, TabId},
 };
-use gpui::{App, AppContext, Context, Entity, FocusHandle, Subscription, Task, Window};
+use gpui::{AnyView, App, AppContext, Context, Entity, FocusHandle, Subscription, Task, Window};
 
 use super::{MainWindow, words::place_name};
 use crate::{
     files::{FolderFacts, FolderView},
     home::HomeView,
     settings::SettingsView,
+    tools::pages,
 };
 
 /// What one side of a tab shows. The views are made when first needed and then kept.
@@ -21,7 +22,9 @@ pub struct Pane {
     pub folder: Option<Entity<FolderView>>,
     pub(super) home: Option<Entity<HomeView>>,
     pub(super) settings: Option<Entity<SettingsView>>,
-    /// Which of the three is on screen.
+    /// Made anew each time, so that it shows how things are now.
+    pub(super) tool: Option<AnyView>,
+    /// Which of them is on screen.
     pub(super) place: Place,
     /// Looks whether the folder exists. Dropping it cancels the look.
     pub check: Option<Task<()>>,
@@ -39,6 +42,7 @@ impl Pane {
             folder: None,
             home: None,
             settings: None,
+            tool: None,
             place: Place::Home,
             check: None,
             shown: 0,
@@ -49,7 +53,7 @@ impl Pane {
 
     /// The folder on screen, `None` on Home.
     pub fn shown_folder(&self) -> Option<&Entity<FolderView>> {
-        self.folder.as_ref().filter(|_| !matches!(self.place, Place::Home | Place::Settings))
+        self.folder.as_ref().filter(|_| !matches!(self.place, Place::Home | Place::Settings | Place::Tool(_)))
     }
 
     pub fn facts(&self, cx: &App) -> FolderFacts {
@@ -96,7 +100,11 @@ impl MainWindow {
         pane.shown += 1;
         pane.is_deeper = !is_above(&visit.place, &pane.place);
         pane.place = visit.place.clone();
-        if pane.place == Place::Settings {
+        // Leaving a tool ends its work.
+        pane.tool = None;
+        if let Place::Tool(tool) = pane.place {
+            pane.tool = Some(pages::open(tool, run, window, cx));
+        } else if pane.place == Place::Settings {
             pane.settings.get_or_insert_with(|| cx.new(|cx| SettingsView::new(run, window, cx)));
         } else if pane.place == Place::Home {
             match &pane.home {

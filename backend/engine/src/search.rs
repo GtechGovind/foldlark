@@ -21,6 +21,7 @@ use backend_index::search_folder;
 use backend_system::{
     apps::{list_apps, load_app_icon},
     folders::{list_folder, long_path},
+    signal::Signal,
 };
 use plugin_api::Plugin;
 
@@ -184,6 +185,34 @@ impl Search {
                 events.send(Ok(explored));
             }
         })
+    }
+
+    /// Is set when names, sizes or drives of the index change after this call.
+    pub(crate) fn news(&self) -> io::Result<Arc<Signal>> {
+        self.0.index.news.next()
+    }
+
+    /// Ends all work of the index on a drive that is to be ejected. Its names are saved.
+    pub(crate) fn let_go(&self, root: &std::path::Path) {
+        if let Some(session) = self.session() {
+            session.index.remove_drive(root);
+        }
+    }
+
+    /// Asks for the drives again, because one that was let go of is still here.
+    pub(crate) fn look_at_drives(&self) {
+        if let Some(session) = self.session() {
+            session.ask_drives();
+        }
+    }
+
+    #[cfg(test)]
+    pub(crate) fn index(&self) -> &Indexing {
+        &self.0.index
+    }
+
+    pub(crate) fn session(&self) -> Option<Arc<Session>> {
+        self.0.index.session()
     }
 
     /// Whether searching everywhere is fast.

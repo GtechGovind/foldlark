@@ -11,7 +11,7 @@ use super::{
 use crate::{
     archives::Archives,
     drives::{Drives, Found},
-    files::{Files, FolderEvent, Look},
+    files::{FolderEvent, Look},
 };
 use backend_core::navigation::Place;
 
@@ -84,7 +84,7 @@ fn servers_are_added_changed_and_removed() {
 fn names(small: &SmallServer, folder: &str) -> Result<Vec<String>, &'static str> {
     let place = Place::Folder(small.path(folder));
     let (running, _open) =
-        Files::new(&Archives::new(&small.here.0.join("data"))).open(&place, Look::default(), None).unwrap();
+        crate::Engine::new(&small.here.0.join("data")).files.open(&place, Look::default(), None).unwrap();
     loop {
         match running.next_blocking().unwrap() {
             FolderEvent::Rows(rows) if !rows.is_loading => {

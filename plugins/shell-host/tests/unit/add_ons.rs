@@ -13,7 +13,7 @@ fn a_class_is_read_as_the_registry_writes_it() {
 
 #[test]
 fn what_the_app_has_itself_is_left_out() {
-    let found = find(&["*", "Directory", "Folder", "AllFilesystemObjects"].map(String::from), 1, false);
+    let found = find(&["*", "Directory", "Folder", "AllFilesystemObjects"].map(String::from), 1, false, None);
     let ids: Vec<_> = found.iter().map(|found| found.add_on.id.clone()).collect();
     assert!(NOT_NEEDED.iter().all(|class| !ids.contains(&braces(class))));
     assert!(ids.iter().all(|id| id != "verb:open"));
@@ -28,7 +28,7 @@ fn what_the_app_has_itself_is_left_out() {
 fn what_only_windows_can_do_is_asked_for() {
     let ids = |kinds: &[&str]| -> Vec<_> {
         let kinds: Vec<_> = kinds.iter().map(|kind| kind.to_string()).collect();
-        find(&kinds, 1, false).into_iter().map(|found| found.add_on.id).collect()
+        find(&kinds, 1, false, None).into_iter().map(|found| found.add_on.id).collect()
     };
     // Rotating a picture, casting, and pinning to Start and the taskbar.
     let pictures = ids(&[r"SystemFileAssociations\.jpg", r"SystemFileAssociations\image"]);

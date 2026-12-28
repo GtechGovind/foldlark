@@ -172,7 +172,9 @@ impl FolderView {
                 None => self.marked(cell(width), SortBy::Type, item, type_of(item), frame),
             },
             ColumnId::Date => self.marked(cell(width), SortBy::Date, item, frame.dates.text(item, frame.now), frame),
-            ColumnId::Size => self.marked(cell(width).text_right(), SortBy::Size, item, size_of(item), frame),
+            ColumnId::Size => {
+                self.marked(cell(width).text_right(), SortBy::Size, item, size_of(item, self.total(position)), frame)
+            }
             ColumnId::Checksum => self.sum(position, width),
             ColumnId::Git => self.git_cell(position, cell(width), &frame.colors).into_any_element(),
             ColumnId::Property(name) => cell(width).children(self.property(position, name)).into_any_element(),

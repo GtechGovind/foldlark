@@ -19,11 +19,11 @@ impl MainWindow {
         self.address.offers.copying = Some(cx.spawn(async move |this, cx| {
             let Some(path) = look.next().await else { return };
             // The window may be closed by now.
-            let _ = this.update(cx, |this, cx| this.offer(path, cx));
+            let _ = this.update(cx, |this, cx| this.offer_copied(path, cx));
         }));
     }
 
-    pub(super) fn offer(&mut self, path: ItemPath, cx: &mut Context<Self>) {
+    pub(super) fn offer_copied(&mut self, path: ItemPath, cx: &mut Context<Self>) {
         if self.address.typing == Some(Typing::Path) && self.open_folder().as_ref() != Some(&path) {
             self.address.offers.copied = Some(path);
             self.address.offers.chosen = Some(0);

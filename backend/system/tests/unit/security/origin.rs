@@ -34,3 +34,15 @@ fn odd_marks_are_no_problem() {
     assert_eq!(mark(&file).unwrap().unwrap().len(), MOST as usize);
     assert!(origin(&folder.0.join("gone")).unwrap().is_none());
 }
+
+#[test]
+fn the_website_comes_from_the_page_and_only_a_real_one_counts() {
+    let site = |mark| read_mark(mark).site();
+    assert_eq!(read_mark(MARK).site().as_deref(), Some("example.com"));
+    let both = "ReferrerUrl=https://www.Example.com/page?x=1\r\nHostUrl=https://cdn.test/a.zip\r\n";
+    assert_eq!(site(both).as_deref(), Some("example.com"));
+    assert_eq!(site("HostUrl=about:internet"), None);
+    assert_eq!(site("ZoneId=3"), None);
+    let old = "ReferrerUrl=C:\\old.zip\nHostUrl=http://user:secret@files.test:8080/a";
+    assert_eq!(site(old).as_deref(), Some("files.test"));
+}

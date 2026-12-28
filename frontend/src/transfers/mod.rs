@@ -39,7 +39,7 @@ mod tests_picker;
 #[cfg(test)]
 #[path = "../../tests/unit/transfers/queue.rs"]
 mod tests_queue;
-mod words;
+pub mod words;
 mod work;
 
 use std::{path::Path, rc::Rc, time::Duration};
@@ -166,6 +166,10 @@ impl Transfers {
                     .settings
                     .read(|settings| (settings.use_recycle_bin, settings.ask_before_delete));
                 Task::Delete { items, forever: forever || !use_bin, ask }
+            }
+            FileWork::DeleteAsking(items) => {
+                let use_bin = Backend::engine(cx).settings.read(|settings| settings.use_recycle_bin);
+                Task::Delete { items, forever: !use_bin, ask: true }
             }
             FileWork::Edit { items, changes, inside } => Task::Edit { items, changes, inside },
             FileWork::RestoreVersion { version, to } => Task::Again { items: vec![(version, to)], moving: false },

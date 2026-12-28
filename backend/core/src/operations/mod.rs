@@ -7,6 +7,7 @@ pub mod blake3;
 pub mod checksums;
 pub mod conflicts;
 pub mod danger;
+pub mod download;
 pub mod edits;
 pub mod journal;
 pub mod journal_many;

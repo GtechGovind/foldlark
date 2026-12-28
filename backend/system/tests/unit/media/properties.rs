@@ -34,8 +34,8 @@ fn each_file_gets_its_texts_or_empty_ones() {
     let told = told.into_inner().unwrap();
     assert_eq!(told.iter().map(|(number, _)| *number).collect::<Vec<_>>(), [0, 1, 2, 3, 4]);
     assert!(told[0].1[0].contains("64") && told[0].1[0].contains("32"), "{told:?}");
-    // The disk knows when each was made, also where no handler does.
-    assert!(told[..4].iter().all(|(_, texts)| !texts[1].is_empty()), "{told:?}");
+    // The disk knows when each file was made, also where no handler does. Windows Server says nothing about folders.
+    assert!(told[..3].iter().all(|(_, texts)| !texts[1].is_empty()), "{told:?}");
     assert!(told.iter().all(|(_, texts)| texts.len() == 3 && texts[2].is_empty()));
     assert!(told[4].1.iter().all(String::is_empty));
 }

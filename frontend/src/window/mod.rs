@@ -5,8 +5,11 @@ mod actions;
 mod address_bar;
 mod archives;
 mod burning;
+mod cloud;
 mod details;
 mod details_panel;
+mod drive_tools;
+mod ejecting;
 mod ended;
 mod fingers;
 mod from_outside;
@@ -15,6 +18,7 @@ mod going;
 mod head;
 mod links;
 mod many;
+mod network;
 mod opening;
 mod outside;
 mod pane;
@@ -59,7 +63,7 @@ mod tool;
 mod touch;
 mod touch_bar;
 mod travel;
-mod words;
+pub(crate) mod words;
 mod workspaces;
 
 use std::{

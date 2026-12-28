@@ -39,12 +39,6 @@ impl Value {
         Self { kind: REG_SZ, data: text.encode_utf16().chain([0]).flat_map(u16::to_le_bytes).collect() }
     }
 
-    /// `None` when it is no number of 32 bits.
-    pub fn as_number(&self) -> Option<u32> {
-        let bytes = <[u8; 4]>::try_from(&self.data[..]).ok()?;
-        (self.kind == REG_DWORD).then(|| u32::from_le_bytes(bytes))
-    }
-
     /// Text in which Windows fills in names such as `%USERPROFILE%`.
     pub fn expandable(text: &str) -> Self {
         Self { kind: REG_EXPAND_SZ, ..Self::text(text) }
@@ -148,7 +142,7 @@ impl Key {
     }
 
     pub fn number(&self, path: &str, name: &str) -> Option<u32> {
-        self.read(path, name).ok()??.as_number()
+        self.read(path, name).ok()??.number()
     }
 
     /// The names of the values of this key.

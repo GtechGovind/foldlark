@@ -10,7 +10,7 @@ use gpui_component::{WindowExt, button::Button, dialog::DialogId};
 use super::{
     Transfers, admin,
     parts::{question, sheet},
-    words::{failure, fill, name},
+    words::{self, failure, fill, name},
 };
 use crate::ui::{
     controls::text_button,
@@ -145,6 +145,13 @@ pub fn steps(question: &Question) -> Vec<Step> {
             meaning: t("transfers.ask.empty_bin.why").into(),
             yes: t("transfers.ask.empty_bin.yes"),
             weight: Weight::ForGood,
+        }],
+        Question::Download(download) => vec![Step {
+            icon: "download",
+            title: t("transfers.ask.download").into(),
+            meaning: words::download(download),
+            yes: t("transfers.ask.download.yes"),
+            weight: Weight::Little,
         }],
         Question::Undo { problem: UndoProblem::FolderMissing, count, example } => vec![Step {
             icon: "folder-plus",

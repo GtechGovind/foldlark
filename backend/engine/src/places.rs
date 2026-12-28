@@ -10,7 +10,7 @@ use std::{
 use backend_core::{
     items::{Item, ItemKind, ItemPath},
     logs::{Job, events},
-    navigation::{List, is_linux, is_remote, rank_visited, typed_path, with_values},
+    navigation::{List, Place, is_linux, is_remote, rank_visited, typed_path, with_values},
 };
 use backend_system::{
     drives::{default_linux_folder, linux_root, linux_systems},
@@ -18,13 +18,16 @@ use backend_system::{
     network,
     shell::{self, Special},
 };
+pub use backend_system::{folders::PlaceItem, network::CloudRoot};
 
+pub use crate::windows_places::PlaceEvent;
 use crate::{
     Cancel, Running, Shared,
     archives::Archives,
     drives::{Found, Inside, find, first_folders_in},
     home::hides,
     remote::places,
+    windows_places::known,
 };
 
 /// More names than this in one folder are of no use to somebody who types.
@@ -53,6 +56,8 @@ pub struct Offered {
 pub enum Target {
     Folder(PathBuf),
     File(PathBuf),
+    /// A page of ours, such as This PC.
+    Page(Place),
     /// A place that only File Explorer can show.
     Explorer(PathBuf),
     Gone,
@@ -137,6 +142,9 @@ fn target(text: &str, here: Option<&Path>, look: &dyn Fn(&Path) -> Found) -> Tar
     let text = text.trim_matches(|letter: char| letter.is_whitespace() || letter == '"' || letter == '\u{202A}');
     let text = with_values(text, &Places::variable);
     if text.get(..6).is_some_and(|start| start.eq_ignore_ascii_case("shell:")) || text.starts_with("::{") {
+        if let Some(place) = known(&text) {
+            return Target::Page(place);
+        }
         return match shell::special_place(&text) {
             Some(Special::Folder(folder)) => Target::Folder(folder),
             Some(Special::Other) => Target::Explorer(text.into()),
@@ -152,8 +160,8 @@ fn target(text: &str, here: Option<&Path>, look: &dyn Fn(&Path) -> Found) -> Tar
         && !computer.starts_with(['?', '.'])
         && !computer.contains('\\')
     {
-        // A whole PC has no folder of its own.
-        return Target::Explorer(network.into());
+        // The folders that a whole PC shares are a list like any other.
+        return Target::Folder(format!(r"\\{computer}").into());
     }
     let path = typed_path(&text).or_else(|| typed_path(&here?.join(&text).to_string_lossy()));
     path.filter(|_| !text.is_empty()).map_or(Target::NotAPlace, found)

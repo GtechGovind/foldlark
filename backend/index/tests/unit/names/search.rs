@@ -7,7 +7,7 @@ use crate::drive::list::{Entry, FOLDER};
 fn what_is_hidden_or_belongs_to_windows_is_aside() {
     let mut names = Names::new();
     let mut add = |parent, name: &str, flags| {
-        names.add(parent, &Entry { name: OsString::from(name), size: 0, modified: 0, flags }).unwrap()
+        names.add(parent, &Entry { name: OsString::from(name), size: 0, modified: 0, flags, file: 0 }).unwrap()
     };
     let windows = add(ROOT, "Windows", FOLDER);
     let fonts = add(windows, "Fonts", FOLDER);

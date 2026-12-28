@@ -192,7 +192,7 @@ impl FolderView {
             .group("row")
             .relative()
             .role(Role::ListBoxOption)
-            .aria_label(self.with_git_words(position, &name))
+            .aria_label(self.label(position, &self.with_git_words(position, &name)))
             .when_some(self.pretends(position), |item, text| item.aria_description(text))
             .aria_selected(self.selection.is_selected(position))
             .aria_position_in_set(row + 1)

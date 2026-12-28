@@ -63,6 +63,7 @@ fn every_action_can_run_somewhere() {
         in_folder: true,
         on_server: false,
         in_recycle_bin: false,
+        in_cloud: true,
         can_paste: true,
         can_paste_special: true,
         can_go_back: true,

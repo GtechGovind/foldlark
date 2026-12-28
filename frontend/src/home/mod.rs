@@ -1,12 +1,15 @@
-//! The Home page: what to continue, apps and what was used lately. On the first day it shows the drives instead.
+//! The Home page: what to continue, apps and what was used lately. Then new downloads and the drives.
 //!
 //! It keeps what the engine sent, already turned into texts, so drawing only puts them on screen.
 
 mod choices;
+mod downloads;
 mod draw;
+mod drives;
 mod menu;
 mod message;
 mod parts;
+pub(crate) use menu::opens_menu;
 #[cfg(test)]
 #[path = "../../tests/unit/home.rs"]
 mod tests;
@@ -24,7 +27,11 @@ use backend_core::{
     items::{ItemKind, ItemPath},
     logs::{Job, events},
 };
-use backend_engine::home::{Drive, DriveKind, DriveState, Home, HomeEvent, Page, SuggestedItem};
+use backend_engine::{
+    eject::Care,
+    home::{Drive, Home, HomeEvent, Page, SuggestedItem},
+    shelf::Download,
+};
 use gpui::{Context, Entity, Image, SharedString, Task, Window, prelude::*};
 
 use crate::{
@@ -60,8 +67,10 @@ pub struct HomeView {
     /// What the cards and the list were made for.
     parts: Parts,
     pins: Vec<ItemPath>,
-    /// Only read while there is nothing else to show.
     drives: Vec<DriveRow>,
+    /// What the drives said about themselves, in no order.
+    care: Vec<Care>,
+    downloads: Vec<Rc<Download>>,
     /// Rules the user made, to take them back.
     hidden: Rc<[(Never, SharedString)]>,
     /// All answers came in once, so an empty page is really empty.
@@ -76,7 +85,10 @@ pub struct HomeView {
     // Dropping a task cancels its work, so an old answer can never arrive after a new question.
     page_task: Task<()>,
     icons_task: Task<()>,
-    drives_task: Task<()>,
+    /// These two go on by themselves, and there are none while their part of the page is off.
+    drives_task: Option<Task<()>>,
+    downloads_task: Option<Task<()>>,
+    care_task: Task<()>,
     _slow: Task<()>,
     _pins_task: Task<()>,
 }
@@ -87,6 +99,8 @@ struct Parts {
     cards: bool,
     apps: bool,
     recent: bool,
+    downloads: bool,
+    drives: bool,
     /// Lines in the list.
     most: usize,
 }
@@ -164,6 +178,8 @@ impl HomeView {
             recent: Vec::new(),
             pins: Vec::new(),
             drives: Vec::new(),
+            care: Vec::new(),
+            downloads: Vec::new(),
             hidden: Rc::default(),
             is_complete: false,
             is_slow: false,
@@ -172,10 +188,13 @@ impl HomeView {
             opening: None,
             page_task: Task::ready(()),
             icons_task: Task::ready(()),
-            drives_task: Task::ready(()),
+            drives_task: None,
+            downloads_task: None,
+            care_task: Task::ready(()),
             _slow: slow,
             _pins_task: pins_task,
         };
+        this.follow_parts(cx);
         this.refresh(cx);
         this
     }
@@ -216,11 +235,6 @@ impl HomeView {
         self.is_unreadable = false;
         self.show_suggestions(page, cx);
         self.load_icons(cx);
-        if self.is_first_day() {
-            self.load_drives(cx);
-        } else {
-            (self.drives, self.drives_task) = (Vec::new(), Task::ready(()));
-        }
         self.read_rules();
         self.end_opening(Ok(self.files.len() + self.folders.len() + self.apps.len()));
         cx.notify();
@@ -307,48 +321,11 @@ impl HomeView {
         });
     }
 
-    fn load_drives(&mut self, cx: &mut Context<Self>) {
-        // The same problem as in `load_page`, which tells the user.
-        let Ok(running) = self.engine.drives() else { return };
-        self.drives_task = cx.spawn(async move |this, cx| {
-            let mut found = Vec::new();
-            while let Some(drive) = running.next().await {
-                found.push(drive.root.clone());
-                if this.update(cx, |this, cx| this.show_drive(drive, cx)).is_err() {
-                    return;
-                }
-            }
-            // The window may be closing. Then there is nothing left to do.
-            let _ = this.update(cx, |this, cx| {
-                this.drives.retain(|row| found.contains(&row.drive.root));
-                cx.notify();
-            });
-        });
-    }
-
-    fn show_drive(&mut self, drive: Drive, cx: &mut Context<Self>) {
-        let place = self.drives.binary_search_by(|row| row.drive.root.cmp(&drive.root));
-        // While it is asked again, the last answer is better than "Checking…".
-        if let Ok(place) = place
-            && drive.state == DriveState::Waiting
-            && self.drives[place].drive.state != DriveState::Waiting
-        {
-            return;
-        }
-        let (name, space) = words::drive(&drive);
-        let used = match &drive.state {
-            DriveState::Ready(volume) if volume.space.total > 0 => {
-                Some(1.0 - (volume.space.free as f64 / volume.space.total as f64).min(1.0) as f32)
-            }
-            _ => None,
-        };
-        let is_usb = drive.kind == DriveKind::Removable;
-        let row = DriveRow { drive, name, space, is_usb, used };
-        match place {
-            Ok(place) => self.drives[place] = row,
-            Err(place) => self.drives.insert(place, row),
-        }
-        cx.notify();
+    /// Follows the drives and downloads while the user wants them on the page.
+    fn follow_parts(&mut self, cx: &mut Context<Self>) {
+        self.parts = Parts::wanted(cx);
+        self.follow_drives(cx);
+        self.follow_downloads(cx);
     }
 
     fn end_opening(&mut self, result: Result<usize, &'static str>) {
@@ -366,6 +343,8 @@ impl Parts {
             cards: now.home_continue,
             apps: now.home_apps,
             recent: now.home_recent,
+            downloads: now.home_downloads,
+            drives: now.home_drives,
             most: usize::from(now.recent_files.clamp(4, 20)),
         })
     }

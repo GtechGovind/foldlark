@@ -67,7 +67,7 @@ crash the copy stays until the next start from a read-only folder.
 | `workspaces.json` | The same for the workspaces you made, with their names. Not there without one. | One small file |
 | `connections.jsonl`, `connections.1.jsonl` | The list of connections, with the names or addresses of the other computers. Not there while nothing has connected. | 4 MB, oldest removed first |
 | `app.db` | The undo history, what Home remembers, how you left each folder, your pins and your "never suggest" rules. See below. | Grows with the undo history |
-| `index\*.names` | One file per drive with the name, size, date and folder of every file on it. No file contents. | Grows with the number of files |
+| `index\*.names` | One file per drive with the name, size, date and folder of every file on it, and the last 10,000 changes: what was added, renamed or deleted, and when. No file contents. | Grows with the number of files |
 | `folder-icons\*.ico` | Icons for folders that you gave a colour. No names. | One small file per colour |
 | `thumbnails\*.thumb` | Small copies of your pictures, about 256 pixels on the longest side. The file names are numbers, not the names of your pictures. | 256 MB, oldest removed first |
 | `addons\*` | The add-ons that you installed. Files that one made wait in `addons\work` until you decide, for a day at most after that. | 64 MB for each add-on |
@@ -118,7 +118,8 @@ out. A copy that runs from a folder never asks, and always has them forgotten th
 ### The list of file names
 
 For search, the app keeps the names of all files on your internal and USB drives in memory and saves them in
-`index`. The list holds names, sizes, dates and folders. It never reads what is in a file. It includes files in
+`index`. The list holds names, sizes, dates and folders, and for the page
+"What changed" the names of the last 10,000 files on each drive that were added, renamed or deleted. It never reads what is in a file. It includes files in
 folders that only you can open. Network drives are not included.
 
 You can leave out drives, or turn the list off, in Settings on the page "Search". Turned off, the list is removed
@@ -126,6 +127,8 @@ from memory, and **Delete** on the same page removes the saved files.
 
 ### Kept only in memory
 
+- New downloads on Home: names, sizes and the website that the browser noted in the file's `Zone.Identifier`. Only the
+  name of the website is shown, and nothing of it is saved (`backend/system/src/security/origin.rs`).
 - Your last three searches in the search box, until the window closes. Search words are not written to the disk or
   the log.
 - The clipboard holds what you copy: files, or a path as text. Other programs can read the clipboard, as always in

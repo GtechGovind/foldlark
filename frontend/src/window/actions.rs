@@ -6,11 +6,12 @@ use backend_core::{
     actions::{ActionId, Focus, Needs, Situation},
     items::{Item, ItemKind, ItemPath, PathStyle},
     logs::{Job, events},
-    navigation::{PaneError, Place, Tabs, is_remote},
+    navigation::{PaneError, Place, Tabs, Tool as Page, is_remote},
     settings::{NewTab as NewTabShows, OpensIn},
 };
+use backend_engine::cloud::Keep;
 use backend_engine::media::Wanted;
-use gpui::{Anchor, AppContext, Context, Pixels, Point, Window};
+use gpui::{Anchor, AppContext, Context, Pixels, Point, SharedString, Window};
 use gpui_component::{WindowExt, notification::Notification};
 
 use super::{
@@ -75,6 +76,20 @@ impl MainWindow {
             }
             Command::OpenSettingsPage(address) => cx.open_url(address),
             Command::Work(work) => self.work(work, window, cx),
+            Command::ShowInExplorer(place) => self.show_in_explorer(place, window, cx),
+            Command::OpenAndDownload(files) => self.open_now(files, window, cx),
+            Command::KeepAndDownload(paths) => self.keep_now(paths, Keep::OnThisPc, window, cx),
+            Command::ShareFolder(folder) => {
+                let opened = Backend::engine(cx).network.share(folder);
+                self.tell_failures(opened, |_| "window.share_failed", window, cx);
+            }
+            Command::Mount(image) => self.mount(image, window, cx),
+            Command::UnlockDrive(root) => self.unlock_drive(root, window, cx),
+            Command::LockDrive(root) => self.lock_drive(root, window, cx),
+            Command::DriveTool(root, tool) => self.open_drive_tool(root, tool, window, cx),
+            Command::Disconnect { root, force } => self.disconnect(root, force, window, cx),
+            Command::MapDrive(folder) => self.map_drive(folder, window, cx),
+            Command::Eject(root) => self.eject(root, window, cx),
             Command::RunOwn(command) => self.run_own(command, window, cx),
             Command::OpenWorkspace(name) => self.open_workspace(name, window, cx),
             Command::Pin(item) => self.pin(&item, window, cx),
@@ -167,6 +182,13 @@ impl MainWindow {
             GoHome => self.go_to(Step::To(Place::Home), window, cx),
             OpenStack => self.toggle_fan(window, cx),
             OpenRecycleBin => self.go_to(Step::To(Place::RecycleBin), window, cx),
+            ShowThisPc => self.go_to(Step::To(Place::Tool(Page::ThisPc)), window, cx),
+            ShowNetwork => self.go_to(Step::To(Place::Tool(Page::Network)), window, cx),
+            MapDrive => self.map_drive(None, window, cx),
+            ShowLibraries => self.go_to(Step::To(Place::Tool(Page::Libraries)), window, cx),
+            ShowControlPanel => self.go_to(Step::To(Place::Tool(Page::ControlPanel)), window, cx),
+            ShowChanges => self.go_to(Step::To(Place::Tool(Page::Changes)), window, cx),
+            ShowSpace => self.go_to(Step::To(Place::Tool(Page::Space(None))), window, cx),
             EditAddress => self.edit_address(window, cx),
             FindVisited => self.find_visited(window, cx),
             OpenPin1 | OpenPin2 | OpenPin3 | OpenPin4 | OpenPin5 | OpenPin6 | OpenPin7 | OpenPin8 | OpenPin9 => {
@@ -191,6 +213,12 @@ impl MainWindow {
         // Reading the selection can be long work, so only for the actions that need it.
         let items = |this: &Self, cx: &Context<Self>| this.selected(cx);
         match (id, folder) {
+            (Open | OpenInNewTab, _) if let Some(folder) = self.far_folder(cx) => {
+                let is_here = id == Open;
+                self.run(if is_here { Command::Go(folder) } else { Command::GoInNewTab(folder) }, window, cx);
+            }
+            (KeepOnThisPc, _) => self.keep_selected(Keep::OnThisPc, window, cx),
+            (FreeUpSpace, _) => self.keep_selected(Keep::Online, window, cx),
             (Open, _) => self.open_items(items(self, cx), false, window, cx),
             (OpenInNewTab, _) => self.open_items(items(self, cx), true, window, cx),
             (OpenWith, _) => {
@@ -397,6 +425,7 @@ impl MainWindow {
         let facts = pane.facts(cx);
         Situation {
             selected: facts.selected,
+            in_cloud: facts.is_in_cloud,
             in_folder: matches!(place, Place::Folder(_)),
             on_server: matches!(place, Place::Folder(folder) if is_remote(folder)),
             in_recycle_bin: *place == Place::RecycleBin,
@@ -431,10 +460,21 @@ impl MainWindow {
         if in_files { Focus::Files } else { Focus::Other }
     }
 
+    /// Shows `text` at the bottom, in place of the last one with the same `key`.
+    pub(super) fn say(
+        &mut self,
+        key: &'static str,
+        text: impl Into<SharedString>,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        let message = Notification::new().id1::<Message>(key).message(text).placement(Anchor::BottomCenter);
+        window.push_notification(message, cx);
+    }
+
     /// A short message at the bottom. `key` is from `assets/languages`.
     pub(super) fn tell(&mut self, key: &'static str, window: &mut Window, cx: &mut Context<Self>) {
-        let message = Notification::new().id1::<Message>(key).message(t(key)).placement(Anchor::BottomCenter);
-        window.push_notification(message, cx);
+        self.say(key, t(key), window, cx);
     }
 }
 

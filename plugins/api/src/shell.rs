@@ -47,6 +47,8 @@ pub struct AddOn {
     /// Stays the same as long as it is installed.
     pub id: String,
     pub name: String,
+    /// Comes with the cloud service that keeps these files in step.
+    pub is_cloud: bool,
 }
 
 #[derive(Serialize, Deserialize)]

@@ -1,7 +1,7 @@
 use super::*;
 
 fn entry(name: &str, size: u64, flags: u8) -> Entry {
-    Entry { name: name.into(), size, modified: 7, flags }
+    Entry { name: name.into(), size, modified: 7, flags, file: 0 }
 }
 
 fn all(names: &Names, folder: u32) -> Vec<(PathBuf, Item)> {

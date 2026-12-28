@@ -11,6 +11,8 @@ pub enum Needs {
     /// Not a folder on a server, which other programs cannot see.
     OnThisPc,
     RecycleBin,
+    /// A folder that a cloud service keeps in step.
+    Cloud,
     /// Files on the clipboard.
     Clipboard,
     /// Files, a picture or a text on the clipboard.
@@ -50,6 +52,7 @@ pub struct Situation {
     pub in_folder: bool,
     pub on_server: bool,
     pub in_recycle_bin: bool,
+    pub in_cloud: bool,
     pub can_paste: bool,
     /// Also when a picture or a text was copied.
     pub can_paste_special: bool,
@@ -84,6 +87,7 @@ impl Needs {
             Self::Folder => now.in_folder,
             Self::OnThisPc => !now.on_server,
             Self::RecycleBin => now.in_recycle_bin,
+            Self::Cloud => now.in_cloud,
             Self::Clipboard => now.can_paste,
             Self::Content => now.can_paste_special,
             Self::Back => now.can_go_back,
@@ -114,6 +118,7 @@ impl Needs {
             Self::Folder => "not_in_folder",
             Self::OnThisPc => "on_a_server",
             Self::RecycleBin => "not_in_recycle_bin",
+            Self::Cloud => "not_in_cloud",
             Self::Clipboard => "nothing_to_paste",
             Self::Content => "nothing_copied",
             Self::Back => "nothing_behind",

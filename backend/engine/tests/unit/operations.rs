@@ -286,6 +286,25 @@ fn deleting_what_the_pc_needs_is_asked_as_a_danger() {
 }
 
 #[test]
+fn a_large_download_is_asked_about_before_anything_happens() {
+    let mut place = Place::new();
+    let file = place.file("from/film.mkv", "film");
+    let to = place.folder("to");
+    let copy = Task::Copy { items: vec![file.clone()], to: to.clone() };
+    place.operations.downloads = |_, to, _| {
+        // Only a move has a place to compare with.
+        Download { files: 1, bytes: if to.is_some() { 0 } else { 3 << 30 }, is_partial: false }
+    };
+    let ran = place.run_with(copy.clone(), |_| Reply::No);
+    assert!(matches!(ran.questions[..], [Question::Download(Download { files: 1, .. })]));
+    assert_eq!((ran.summary.done, ran.summary.failed), (0, 0));
+    assert!(!to.join("film.mkv").exists() && place.history().entries.is_empty());
+    assert_eq!(place.run_with(copy, |_| Reply::Yes).summary.done, 1);
+    let ran = place.run(Task::Move { items: vec![file], to: place.folder("other") });
+    assert_eq!((ran.questions.len(), ran.summary.done), (0, 1));
+}
+
+#[test]
 fn a_copy_tells_what_is_new_in_the_folder() {
     let place = Place::new();
     let items = vec![place.file("from/a.txt", "a"), place.file("from/Photos/1.jpg", "1").parent().unwrap().into()];

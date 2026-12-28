@@ -4,11 +4,13 @@ use std::{fs, path::PathBuf};
 
 use backend_core::items::SortBy;
 
-use super::{super::tests::TestFolder, *};
+use super::{
+    super::tests::{TestFolder, files},
+    *,
+};
 use crate::{
     Running,
-    archives::Archives,
-    files::{Files, FolderEvent, Look, OpenFolder, Rows},
+    files::{FolderEvent, Look, OpenFolder, Rows},
 };
 
 fn made() -> TestFolder {
@@ -22,7 +24,7 @@ fn made() -> TestFolder {
 }
 
 fn open(folder: &TestFolder, look: Look) -> (Running<FolderEvent>, OpenFolder) {
-    Files::new(&Archives::new(&folder.0.join("no data"))).open(&Place::Folder(folder.0.clone()), look, None).unwrap()
+    files().open(&Place::Folder(folder.0.clone()), look, None).unwrap()
 }
 
 /// Every row with its path from the open folder.

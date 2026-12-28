@@ -1,11 +1,11 @@
 use backend_core::{
     actions::ActionId,
-    navigation::{Place, remote_path},
+    navigation::{Place, Tool, remote_path},
     settings::Terminal,
 };
 use gpui::{TestAppContext, VisualTestContext};
 
-use super::offers::Row;
+use super::{offers::Row, place_named};
 use crate::{
     app::{Backend, Command},
     window::tests::{messages, place, run, start, until},
@@ -34,6 +34,34 @@ fn typing_offers_folders_and_goes_to_the_chosen_one(cx: &mut TestAppContext) {
     assert!(cx.debug_bounds("address").is_none());
     cx.simulate_keystrokes("ctrl-l escape");
     assert!(cx.debug_bounds("address").is_none());
+}
+
+#[test]
+fn places_are_found_by_the_name_they_have_on_screen() {
+    assert_eq!(place_named(" this pc "), Some(Place::Tool(Tool::ThisPc)));
+    assert_eq!(place_named("Recycle Bin"), Some(Place::RecycleBin));
+    assert_eq!(place_named("Control Panel"), Some(Place::Tool(Tool::ControlPanel)));
+    assert_eq!(place_named("Photos"), None);
+}
+
+#[gpui::test]
+fn names_can_be_typed_as_addresses(cx: &mut TestAppContext) {
+    let (_folder, view, cx) = start(cx, |_| Place::Home);
+    let go = |cx: &mut VisualTestContext, text: &str| {
+        cx.simulate_keystrokes("ctrl-l");
+        cx.simulate_input(text);
+        cx.simulate_keystrokes("enter");
+    };
+    go(cx, "Libraries");
+    until(cx, |cx| place(&view, cx) == Place::Tool(Tool::Libraries));
+    go(cx, "%SystemRoot%");
+    let windows = std::path::PathBuf::from(std::env::var_os("SystemRoot").unwrap());
+    until(cx, |cx| place(&view, cx) == Place::Folder(windows.clone()));
+    // What cannot be found stays in the box, so that it can be put right.
+    go(cx, "shell:NoSuchPlaceAnywhere");
+    cx.run_until_parked();
+    assert!(cx.debug_bounds("address").is_some());
+    assert_eq!(place(&view, cx), Place::Folder(windows));
 }
 
 #[gpui::test]
@@ -114,7 +142,7 @@ fn a_copied_path_is_one_key_press_away_until_something_is_typed(cx: &mut TestApp
     let copied = folder.make("copied");
     let offer = |cx: &mut VisualTestContext| {
         cx.simulate_keystrokes("ctrl-l");
-        view.update(cx, |view, cx| view.offer(copied.clone(), cx));
+        view.update(cx, |view, cx| view.offer_copied(copied.clone(), cx));
         cx.run_until_parked();
     };
     offer(cx);

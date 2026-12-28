@@ -53,10 +53,24 @@ pub struct DiskReport {
 /// What is known about the disk of the drive at `root`, such as `C:\`. `None` when the drive is no disk of this PC,
 /// such as a network drive or a disc. May take seconds.
 pub fn disk_report(root: &Path) -> Option<DiskReport> {
-    if !matches!(kind(root), DriveKind::Fixed | DriveKind::Removable) {
-        return None;
-    }
-    let silent = |condition| Some(DiskReport { condition, used: None, warmth: None });
+    disk_reports(&[root]).pop().flatten()
+}
+
+/// The conditions of several drives, like [`disk_report`]. Windows is asked only once.
+pub fn conditions(roots: &[&Path]) -> Vec<Option<Condition>> {
+    disk_reports(roots).into_iter().map(|report| report.map(|report| report.condition)).collect()
+}
+
+fn disk_reports(roots: &[&Path]) -> Vec<Option<DiskReport>> {
+    let is_disk = |root: &&Path| matches!(kind(root), DriveKind::Fixed | DriveKind::Removable);
+    let disks: Vec<&Path> = roots.iter().copied().filter(is_disk).collect();
+    let mut windows = if disks.is_empty() { Vec::new() } else { health(&disks) }.into_iter();
+    roots.iter().map(|root| is_disk(root).then(|| report(root, windows.next().flatten()))).collect()
+}
+
+/// `windows` is what Windows thinks of the disk.
+fn report(root: &Path, windows: Option<Health>) -> DiskReport {
+    let silent = |condition| DiskReport { condition, used: None, warmth: None };
     let Some(disk) = disk_of(root) else { return silent(Condition::NotReported) };
     match is_awake(&disk) {
         Some(true) => {}
@@ -64,12 +78,11 @@ pub fn disk_report(root: &Path) -> Option<DiskReport> {
         None => return silent(Condition::NotReported),
     }
     let log = own_log(&disk);
-    let windows = health(&[root]).into_iter().next().flatten();
-    Some(DiskReport {
+    DiskReport {
         condition: judge(windows, log.as_ref(), expects_failure(&disk)),
         used: log.as_ref().map(|log| log.used),
         warmth: log.and_then(|log| log.warmth),
-    })
+    }
 }
 
 /// The whole disk, because a single drive on it does not know whether the disk is asleep.

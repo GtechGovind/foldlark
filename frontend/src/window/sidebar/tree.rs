@@ -16,12 +16,12 @@ use gpui::{
 };
 
 use super::{
-    rows::{opens, right_click},
+    rows::{menu_of, opens, right_click},
     sections::Section,
 };
 use crate::{
     app::Backend,
-    menus,
+    menus::{self, Leaves, Tools},
     ui::{
         icons::{folder, icon},
         text::t,
@@ -241,7 +241,12 @@ impl MainWindow {
                 }),
             );
         let row = opens(row, place, cx);
-        Some(right_click(row, cx, move |_, _| menus::drive_menu(&own)).into_any_element())
+        let drive = self.sidebar.drives.iter().find(|drive| drive.root == own).cloned();
+        let menu = move |_: &MainWindow, cx: &mut Context<MainWindow>| match &drive {
+            Some(drive) => menu_of(drive, cx),
+            None => menus::drive_menu(&own, Leaves::Never, Tools::None),
+        };
+        Some(right_click(row, cx, menu).into_any_element())
     }
 
     /// The arrows go through the lines, open and close them. Enter goes to the folder.

@@ -11,7 +11,7 @@ use backend_core::{
 use backend_engine::shell::{App as OtherApp, Verb};
 
 use super::{
-    Dropped, Shown, arrange_menu, drive_menu, drop_menu, groups,
+    Dropped, Leaves, Shown, Tools, arrange_menu, drive_menu, drop_menu, groups,
     items::{Apps, Kind, apps_menu, levels},
     levels::{Levels, MORE, NOTHING, OTHERS, WAITING},
     new_menu, pin_group_menu, pin_menu, problem,
@@ -69,6 +69,8 @@ fn each_kind_of_item_has_its_own_rows() {
         "copy_to move_to folder_from_selection make_link put_on_shelf checksums older_versions check_for_viruses
         open_terminal_as_admin show_in_explorer copy_path_as",
     );
+    let mut of_folder = more.clone();
+    of_folder.insert(8, "share_folder");
     assert_eq!(
         both(&rows(&one, &folder, &now, Some(&file))),
         [
@@ -86,9 +88,12 @@ fn each_kind_of_item_has_its_own_rows() {
                 "cut copy rename delete open open_in_new_tab preview pin make_archive share send_to copy_path
                 open_terminal properties"
             ),
-            more.clone()
+            of_folder
         ]
     );
+    let cloud = both(&rows(&one, &folder, &Situation { in_cloud: true, ..now }, Some(&file)));
+    assert!(cloud[0].contains(&"keep_here") && cloud[1].contains(&"free_space"));
+    assert_eq!(cloud[1].last(), Some(&"cloud_service"));
     let of_one = ["older_versions", "show_in_explorer"];
     assert_eq!(
         both(&rows(&two, &folder, &folder_with(2), None)),
@@ -111,11 +116,17 @@ fn each_kind_of_item_has_its_own_rows() {
     assert!(both(&rows(&one, &folder, &split, Some(&file)))[1].contains(&"move_to_other_pane"));
     let shortcut = [PathBuf::from(r"C:\a\b.lnk")];
     assert!(both(&rows(&shortcut, &folder, &now, Some(&file)))[1].contains(&"go_to_target"));
+    let image = [PathBuf::from(r"C:\a\b.iso")];
+    assert!(both(&rows(&image, &folder, &now, Some(&file)))[1].contains(&"mount"));
+    let shared = [PathBuf::from(r"\\server\b")];
+    let there = Place::Folder(r"\\server".into());
+    assert!(both(&rows(&shared, &there, &now, Some(&inner)))[1].contains(&"connect_drive"));
     assert_eq!(labels(&pins(0, 2)), words("open open_in_new_tab move_up move_down pin.group unpin"));
     assert_eq!(
-        labels(&drive_menu(&PathBuf::from(r"C:\"))),
+        labels(&drive_menu(&PathBuf::from(r"C:\"), Leaves::Never, Tools::None)),
         words("open open_in_new_tab open_terminal open_terminal_as_admin properties")
     );
+    assert!(labels(&drive_menu(&PathBuf::from(r"E:\"), Leaves::Ejects, Tools::All)).contains(&"eject"));
 }
 
 #[test]
@@ -283,7 +294,7 @@ fn every_text_is_in_the_language_file() {
     let app = OtherApp { name: "Notes".into(), id: "none".into() };
     let mut menus = vec![
         pins(0, 1),
-        drive_menu(&item[0]),
+        drive_menu(&item[0], Leaves::Disconnects, Tools::None),
         pin_group_menu(Rc::new(|_, _, _| {})),
         groups(vec!["Work".into()], Some("Work".into()), Rc::new(|_, _, _| {})),
         new_menu(),
@@ -312,6 +323,24 @@ fn every_text_is_in_the_language_file() {
     for key in keys.chain(codes).chain(["menus.title", MORE, OTHERS, WAITING, NOTHING]).filter(|key| !key.is_empty()) {
         assert_ne!(t(key), key);
     }
+}
+
+#[test]
+fn only_drives_with_files_of_their_own_have_tools_and_that_of_windows_is_not_formatted() {
+    let tools = |root: &str, tools| {
+        let all = labels(&drive_menu(&PathBuf::from(root), Leaves::Never, tools));
+        all.into_iter().filter(|label| label.starts_with("drive.")).collect::<Vec<_>>()
+    };
+    assert_eq!(
+        tools(r"Q:\", Tools::All),
+        ["drive.space", "drive.clean", "drive.optimise", "drive.check", "drive.bitlocker", "drive.format"]
+    );
+    assert!(tools(r"Q:\", Tools::AllAndLock).contains(&"drive.lock"));
+    assert_eq!(tools(r"Q:\", Tools::Unlock), ["drive.unlock", "drive.bitlocker"]);
+    assert!(tools(r"Q:\", Tools::None).is_empty());
+    let own = format!(r"{}\", std::env::var("SystemDrive").unwrap());
+    let own = tools(&own, Tools::AllAndLock);
+    assert!(!own.contains(&"drive.format") && !own.contains(&"drive.lock"));
 }
 
 #[test]

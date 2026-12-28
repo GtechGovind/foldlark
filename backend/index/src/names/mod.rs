@@ -5,8 +5,11 @@
 
 pub(crate) mod block;
 pub(crate) mod explore;
+pub(crate) mod journal;
 pub(crate) mod search;
 pub(crate) mod snapshot;
+pub(crate) mod space;
+pub(crate) mod totals;
 
 use std::{
     collections::HashMap,
@@ -17,8 +20,9 @@ use std::{
 use backend_core::items::Item;
 
 use crate::{
-    drive::list::{CLOSED, Entry, FOLDER, item},
+    drive::list::{CLOSED, CLOUD_ONLY, Entry, FOLDER, item},
     names::block::{NameBlock, push},
+    names::journal::Journal,
 };
 
 /// The top folder. Its own name is empty, so no search finds it.
@@ -26,6 +30,12 @@ pub const ROOT: u32 = 0;
 /// "No entry", at the end of a list of children.
 pub const NONE: u32 = u32::MAX;
 const REMOVED: u8 = 128;
+/// A folder that Windows did not let us read, so what it holds is not known.
+const UNREAD: u8 = 32;
+/// A file with several names on the drive. They share a number in `links`.
+const LINKED: u8 = 64;
+/// What we found out ourselves. The list of a folder does not say it.
+const OWN: u8 = UNREAD | LINKED;
 /// Marks a file of 4 GB or more. Its size is in `large_sizes`.
 const LARGE: u32 = u32::MAX;
 
@@ -42,6 +52,9 @@ pub struct Names {
     /// How many folders each entry is inside.
     pub depths: Vec<u8>,
     pub large_sizes: HashMap<u32, u64>,
+    /// Entries that are names of the same file have the same number here.
+    pub links: HashMap<u32, u64>,
+    pub journal: Journal,
     /// Erased entries that still take up room.
     pub removed: usize,
     /// Goes up with every change, so an older search result is not reused.
@@ -67,6 +80,8 @@ impl Names {
             flags: Vec::new(),
             depths: Vec::new(),
             large_sizes: HashMap::new(),
+            links: HashMap::new(),
+            journal: Journal::default(),
             removed: 0,
             changes: 0,
         }
@@ -93,7 +108,7 @@ impl Names {
     /// Takes over size, date and attributes. The kind and the name must be the same.
     pub fn update(&mut self, id: u32, entry: &Entry) {
         self.modified[id as usize] = entry.modified;
-        self.flags[id as usize] = entry.flags;
+        self.flags[id as usize] = entry.flags | self.flags[id as usize] & OWN;
         if entry.flags & FOLDER == 0 {
             self.set_size(id, entry.size);
         }
@@ -103,7 +118,7 @@ impl Names {
     /// True when the entry is already as `entry` says.
     pub fn is_same(&self, id: u32, entry: &Entry) -> bool {
         self.modified[id as usize] == entry.modified
-            && self.flags[id as usize] == entry.flags
+            && self.flags[id as usize] & !OWN == entry.flags
             && self.size(id) == entry.size
     }
 
@@ -127,7 +142,7 @@ impl Names {
     pub fn rename_folder(&mut self, id: u32, name: &OsStr) {
         let at = id as usize;
         let parent = self.parents[at];
-        let entry = Entry { name: name.into(), size: 0, modified: self.modified[at], flags: self.flags[at] };
+        let entry = Entry { name: name.into(), size: 0, modified: self.modified[at], flags: self.flags[at], file: 0 };
         let Some(new) = self.add(parent, &entry) else { return };
         let children: Vec<u32> = self.children(id).collect();
         self.sizes[new as usize] = self.sizes[at];
@@ -173,6 +188,20 @@ impl Names {
         path
     }
 
+    /// What a file takes on this PC. One that is only in the cloud takes nothing.
+    pub fn size_here(&self, id: u32) -> u64 {
+        if self.flags[id as usize] & CLOUD_ONLY != 0 { 0 } else { self.size(id) }
+    }
+
+    pub fn is_alive(&self, id: u32) -> bool {
+        self.flags[id as usize] & REMOVED == 0
+    }
+
+    /// A folder whose inside is not in this list, because it is a link or only in the cloud.
+    pub fn is_closed(&self, id: u32) -> bool {
+        self.flags[id as usize] & CLOSED != 0
+    }
+
     /// The entry as the rest of the app shows it.
     pub fn item(&self, id: u32) -> Item {
         item(self.block.exact(id), self.size(id), self.modified[id as usize], self.flags[id as usize])
@@ -180,6 +209,11 @@ impl Names {
 
     pub fn is_folder(&self, id: u32) -> bool {
         self.flags[id as usize] & FOLDER != 0
+    }
+
+    /// A folder that is only a way to another one.
+    pub fn is_link(&self, id: u32) -> bool {
+        self.flags[id as usize] & (FOLDER | CLOSED | CLOUD_ONLY) == FOLDER | CLOSED
     }
 
     /// The same kind of thing: a file, a folder, or a folder we do not go into.
@@ -209,15 +243,48 @@ impl Names {
             );
             copy.sizes[new_id(id) as usize] = if self.is_folder(id) { new_id(self.sizes[at]) } else { self.sizes[at] };
         }
+        copy.links = self.links.iter().map(|(id, file)| (new_id(*id), *file)).collect();
+        copy.journal = self.journal.clone();
         copy.large_sizes = self.large_sizes.iter().map(|(id, size)| (new_id(*id), *size)).collect();
         copy
     }
 
-    /// Bytes in memory. The few large sizes and odd names are left out.
+    /// Bytes in memory. The few large sizes, links and odd names, and the journal, are left out.
     pub fn memory(&self) -> usize {
         let numbers = [&self.parents, &self.next, &self.sizes, &self.modified];
         let numbers: usize = numbers.iter().map(|list| list.capacity() * 4).sum();
         self.block.memory() + numbers + self.flags.capacity() + self.depths.capacity()
+    }
+
+    /// Remembers whether the inside of a folder could be read.
+    pub fn set_unread(&mut self, folder: u32, is_unread: bool) {
+        if self.is_unread(folder) != is_unread {
+            self.flags[folder as usize] ^= UNREAD;
+            self.changes += 1;
+        }
+    }
+
+    pub fn is_unread(&self, folder: u32) -> bool {
+        self.flags[folder as usize] & UNREAD != 0
+    }
+
+    /// Takes the number of every file, and keeps those that several names share.
+    pub fn set_links(&mut self, mut files: Vec<(u64, u32)>) {
+        files.retain(|(_, id)| self.flags[*id as usize] & (REMOVED | FOLDER) == 0);
+        files.sort_unstable();
+        files.dedup();
+        let same = files.chunk_by(|a, b| a.0 == b.0).filter(|names| names.len() > 1).flatten();
+        let links: HashMap<u32, u64> = same.map(|(file, id)| (*id, *file)).collect();
+        if links != self.links {
+            for id in self.links.keys() {
+                self.flags[*id as usize] &= !LINKED;
+            }
+            for id in links.keys() {
+                self.flags[*id as usize] |= LINKED;
+            }
+            self.links = links;
+            self.changes += 1;
+        }
     }
 
     /// Bytes. Zero for folders.
@@ -245,6 +312,7 @@ impl Names {
     fn erase(&mut self, id: u32) {
         self.block.erase(id);
         self.large_sizes.remove(&id);
+        self.links.remove(&id);
         self.flags[id as usize] = REMOVED;
         self.removed += 1;
         self.changes += 1;

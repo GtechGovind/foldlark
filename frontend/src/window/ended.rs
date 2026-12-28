@@ -7,6 +7,7 @@ use gpui::{AppContext, Context, Entity, Window};
 use super::{MainWindow, pane::Pane};
 use crate::{
     app::Backend,
+    tools::pages,
     transfers::{Ended, Transfers},
 };
 
@@ -66,6 +67,8 @@ impl MainWindow {
             Task::Open(_) if ended.all_done => self.tell("servers.copy_opened", window, cx),
             _ => {}
         }
+        let pages: Vec<_> = self.panes.values().filter_map(|pane| pane.tool.clone()).collect();
+        pages.iter().for_each(|page| pages::work_ended(page, cx));
         if matches!(ended.task, Task::Open(_)) {
             return;
         }

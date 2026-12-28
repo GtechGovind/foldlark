@@ -1,18 +1,23 @@
-//! Pages that lie over the open folder and do one larger job.
+//! Pages that lie over the open folder and do one larger job, and pages that take the place of a folder.
 
+mod changes;
 mod checksums;
 mod checksums_draw;
 #[cfg(test)]
 #[path = "../../tests/unit/tools/checksums.rs"]
 mod checksums_tests;
+mod drives;
 mod own_commands;
 #[cfg(test)]
 #[path = "../../tests/unit/tools/own_commands.rs"]
 mod own_commands_tests;
+pub mod pages;
+mod parts;
 mod pictures;
 #[cfg(test)]
 #[path = "../../tests/unit/tools/pictures.rs"]
 mod pictures_tests;
+mod places;
 mod presets;
 mod rename;
 mod rename_cards;
@@ -27,6 +32,9 @@ mod rules_draw;
 #[cfg(test)]
 #[path = "../../tests/unit/tools/rules.rs"]
 mod rules_tests;
+mod space;
+mod space_lists;
+mod space_map;
 #[cfg(test)]
 #[path = "../../tests/unit/tools/split.rs"]
 mod split_tests;

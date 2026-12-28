@@ -45,7 +45,7 @@ fn answer(ask: Ask, reply: &Reply) -> Result<(), &'static str> {
         Ask::Menu { target, skip, one_by_one } => {
             let behaves = target.folder.file_name().unwrap().to_str().unwrap().to_owned();
             for id in ["first", "bad", "last"].into_iter().filter(|id| !skip.iter().any(|skip| skip == id)) {
-                let add_on = AddOn { id: id.into(), name: format!("The {id} one") };
+                let add_on = AddOn { id: id.into(), name: format!("The {id} one"), is_cloud: false };
                 if one_by_one {
                     reply.part(&MenuPart::Begins(add_on.clone()));
                 }
