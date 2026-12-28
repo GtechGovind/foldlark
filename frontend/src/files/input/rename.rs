@@ -132,6 +132,7 @@ impl FolderView {
                 Ok(names) if is_nested => FileWork::Nest { folder: path, names },
                 _ => FileWork::Rename { item: path, name },
             };
+            self.renamed = Some(item);
             self.ask(Command::Work(work), window, cx);
         }
         cx.notify();
