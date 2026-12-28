@@ -89,7 +89,7 @@ use crate::{
     },
     ui::{
         controls::{close_button, text_button},
-        text::{number, t, t_with},
+        text::{counted, t, t_with},
         theme::colors,
     },
 };
@@ -211,10 +211,7 @@ fn problem(code: &str) -> &'static str {
 
 /// Such as "1 item".
 pub fn count(items: usize) -> String {
-    match items {
-        1 => t("tools.items.one").into(),
-        _ => t_with("tools.items.many", number(items)),
-    }
+    counted(items, "tools.items.one", "tools.items.many")
 }
 
 /// The name of what a pane lists. A search that is not saved is called by its words.

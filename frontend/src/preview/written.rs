@@ -18,7 +18,7 @@ use super::{is_shown_as_picture, panel::SIDE, pixels};
 use crate::{
     app::{Backend, Command, Run, run_later},
     ui::{
-        text::{number, t, t_with},
+        text::{counted, t},
         theme::sizes,
     },
 };
@@ -78,10 +78,7 @@ impl WrittenView {
     }
 
     pub fn facts(&self) -> String {
-        match self.text.split_whitespace().count() {
-            1 => t("preview.one_word").into(),
-            words => t_with("preview.words", number(words)),
-        }
+        counted(self.text.split_whitespace().count(), "preview.one_word", "preview.words")
     }
 
     /// Returns whether the key did something here.

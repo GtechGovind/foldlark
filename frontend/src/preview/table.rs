@@ -9,7 +9,7 @@ use gpui_component::{
 
 use super::panel::SIDE;
 use crate::ui::{
-    text::{number, t, t_with},
+    text::{counted, number, t},
     theme::colors,
 };
 
@@ -130,10 +130,9 @@ impl TableView {
     /// Such as "1,200 rows, 8 columns".
     pub fn facts(&self, cx: &App) -> Vec<String> {
         let table = &self.state.read(cx).delegate().table;
-        let count = |count, one, many| if count == 1 { t(one).into() } else { t_with(many, number(count)) };
         let mut facts = vec![
-            count(table.rows.len().saturating_sub(1), "preview.one_row", "preview.rows"),
-            count(table.columns, "preview.one_column", "preview.columns"),
+            counted(table.rows.len().saturating_sub(1), "preview.one_row", "preview.rows"),
+            counted(table.columns, "preview.one_column", "preview.columns"),
         ];
         if table.is_cut {
             facts.push(t("preview.only_beginning").into());

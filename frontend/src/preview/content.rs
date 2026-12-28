@@ -26,7 +26,7 @@ use super::{
 };
 use crate::ui::{
     controls::icon_button,
-    text::{number, size, t, t_with},
+    text::{counted, number, size, t, t_with},
 };
 
 pub enum Content {
@@ -246,10 +246,7 @@ impl Content {
             Self::Text(view) => {
                 let view = view.read(cx);
                 let mut facts = vec![size(view.bytes())];
-                facts.extend(view.lines().map(|lines| match lines {
-                    1 => t("preview.one_line").into(),
-                    lines => t_with("preview.lines", number(lines as usize)),
-                }));
+                facts.extend(view.lines().map(|lines| counted(lines as usize, "preview.one_line", "preview.lines")));
                 // Nearly every file is UTF-8, so only the others say it.
                 match view.encoding() {
                     Encoding::Utf8 => {}
@@ -263,10 +260,7 @@ impl Content {
                 let (page, count) = view.read(cx).place();
                 vec![page_of(page, count)]
             }
-            Self::Sizes(view) => vec![match view.read(cx).count() {
-                1 => t("preview.one_size").into(),
-                count => t_with("preview.size_count", number(count)),
-            }],
+            Self::Sizes(view) => vec![counted(view.read(cx).count(), "preview.one_size", "preview.size_count")],
             Self::Model(view) => vec![t_with("preview.triangles", number(view.read(cx).triangles() as usize))],
             Self::Player(view) => {
                 let (picture, seconds) = view.read(cx).facts();

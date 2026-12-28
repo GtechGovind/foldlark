@@ -24,7 +24,7 @@ use crate::{
     files::{InnerDrag, drag_files, dropped_on_disk, kind_icon, words::Kind},
     ui::{
         controls::{icon_button, text_button},
-        text::{number, t, t_with},
+        text::{counted, number, t, t_with},
         theme::{colors, letters, shadow},
     },
 };
@@ -252,7 +252,7 @@ impl MainWindow {
 }
 
 fn title(count: usize) -> String {
-    if count == 1 { t("window.shelf.one").into() } else { t_with("window.shelf.count", number(count)) }
+    counted(count, "window.shelf.one", "window.shelf.count")
 }
 
 /// Files let go over the element are put on the shelf, and pressed ones are dragged off it.

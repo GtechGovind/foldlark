@@ -16,7 +16,7 @@ use crate::{
     ui::{
         controls::{component_icon, icon_button, pressable, text_button, with_shortcut},
         icons::icon,
-        text::{number, size, t, t_with},
+        text::{counted, number, size, t, t_with},
         theme::{Colors, colors, sizes},
         touch,
     },
@@ -209,8 +209,7 @@ fn status(facts: FolderFacts) -> String {
 fn count(items: usize) -> String {
     match items {
         0 => t("window.items.none").into(),
-        1 => t("window.items.one").into(),
-        _ => t_with("window.items.many", number(items)),
+        _ => counted(items, "window.items.one", "window.items.many"),
     }
 }
 

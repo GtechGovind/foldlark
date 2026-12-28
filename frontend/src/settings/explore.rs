@@ -14,7 +14,7 @@ use crate::{
     ui::{
         controls::{choice, pressable, quiet},
         motion,
-        text::{number, size, t, t_with},
+        text::{counted, size, t, t_with},
         theme::{colors, letters},
     },
 };
@@ -174,7 +174,7 @@ fn note(key: &'static str, cx: &App) -> Div {
 
 /// "1 file", or how many.
 pub(super) fn files(count: usize) -> String {
-    if count == 1 { t("settings.files.one").into() } else { t_with("settings.files.many", number(count)) }
+    counted(count, "settings.files.one", "settings.files.many")
 }
 
 fn small(text: String, cx: &App) -> Div {

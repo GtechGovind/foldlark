@@ -13,7 +13,7 @@ use gpui_component::scroll::Scrollbar;
 use super::panel::SIDE;
 use crate::ui::{
     icons::icon,
-    text::{number, t, t_with},
+    text::{counted, t},
     theme::{MONO, colors, sizes},
 };
 
@@ -163,7 +163,7 @@ impl TreeView {
 
 /// Such as "3 values".
 pub fn values(count: usize) -> String {
-    if count == 1 { t("preview.one_value").into() } else { t_with("preview.values", number(count)) }
+    counted(count, "preview.one_value", "preview.values")
 }
 
 impl Render for TreeView {

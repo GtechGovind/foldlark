@@ -26,7 +26,7 @@ use crate::{
     ui::{
         controls::{component_icon, field, icon_button, switch, text_button},
         icons::icon,
-        text::{number, t, t_with, t_with_both},
+        text::{counted, t, t_with, t_with_both},
         theme::{colors, letters, sizes},
     },
 };
@@ -87,8 +87,7 @@ impl RulesPage {
             Found::Failed(code) => transfers::error(code).into(),
             Found::Trial(trial) => match trial.lines.iter().filter(|line| line.to.is_ok()).count() {
                 0 => t("tools.rules.nothing").into(),
-                1 => t("tools.rules.one").into(),
-                many => t_with("tools.rules.many", number(many)),
+                count => counted(count, "tools.rules.one", "tools.rules.many"),
             },
         }
     }

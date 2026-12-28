@@ -12,7 +12,7 @@ use super::cover::on_escape;
 use crate::{
     app::{Backend, Command, FileWork, Run, read_to_end},
     transfers,
-    ui::text::{number, size, t, t_with},
+    ui::text::{counted, number, size, t, t_with},
 };
 
 pub struct Checksums {
@@ -186,10 +186,7 @@ impl Checksums {
 
     /// How far it is or what came out, in a few words.
     pub(super) fn status(&self, wanted: Option<&str>) -> String {
-        let files = || match self.files.len() {
-            1 => t("tools.sums.one").to_owned(),
-            many => t_with("tools.sums.many", number(many)),
-        };
+        let files = || counted(self.files.len(), "tools.sums.one", "tools.sums.many");
         let mut words = match self.state {
             State::Looking => return t("tools.sums.looking").into(),
             State::Failed(code) => return why(code).into(),
@@ -203,8 +200,7 @@ impl Checksums {
         match self.work {
             Work::Check(_) => match self.sums.len() - count(Match::Right) {
                 0 => words.push(t("tools.sums.all_right").into()),
-                1 => words.push(t("tools.sums.one_wrong").into()),
-                bad => words.push(t_with("tools.sums.not_right", number(bad))),
+                bad => words.push(counted(bad, "tools.sums.one_wrong", "tools.sums.not_right")),
             },
             Work::Make(_) if wanted.is_some() && count(Match::Right) == 0 => {
                 words.push(t("tools.sums.no_match").into())

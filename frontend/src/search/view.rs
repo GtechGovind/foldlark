@@ -21,7 +21,7 @@ use crate::{
         controls::{component_icon, pressable, text_button},
         icons::icon,
         motion,
-        text::{number, t, t_with},
+        text::{counted, number, t, t_with},
         theme::{colors, letters, shadow, sizes},
     },
 };
@@ -296,8 +296,7 @@ impl Palette {
         match (inside.is_cut, inside.looked.skipped) {
             (true, _) => Some(t("search.cut").into()),
             (_, 0) => None,
-            (_, 1) => Some(t("search.passed_over.one").into()),
-            (_, skipped) => Some(t_with("search.passed_over.many", number(skipped as usize)).into()),
+            (_, skipped) => Some(counted(skipped as usize, "search.passed_over.one", "search.passed_over.many").into()),
         }
     }
 
@@ -314,8 +313,7 @@ impl Palette {
             _ if self.mistake.is_some() => self.mistake.clone().unwrap_or_default(),
             (_, Some(reading), _) => reading,
             (.., 0) => SharedString::default(),
-            (.., 1) => t("search.found.one").into(),
-            (.., total) => t_with("search.found.many", number(total)).into(),
+            (.., total) => counted(total, "search.found.one", "search.found.many").into(),
         }
     }
 }

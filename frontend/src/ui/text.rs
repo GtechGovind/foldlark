@@ -35,6 +35,11 @@ pub fn number(number: usize) -> String {
     text
 }
 
+/// Such as "1 file" or "1,200 files". Each language has its own text for one.
+pub fn counted(count: usize, one: &'static str, many: &'static str) -> String {
+    if count == 1 { t(one).into() } else { t_with(many, number(count)) }
+}
+
 /// A size as Windows counts it, such as "1.4 MB".
 pub fn size(bytes: u64) -> String {
     const UNITS: [&str; 5] = ["window.size.kb", "window.size.mb", "window.size.gb", "window.size.tb", "window.size.pb"];

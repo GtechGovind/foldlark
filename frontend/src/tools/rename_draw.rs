@@ -22,7 +22,7 @@ use crate::{
     ui::{
         controls::{component_icon, field, icon_button, pressable, switch, text_button},
         icons::icon,
-        text::{number, t, t_with, t_with_both},
+        text::{counted, number, t, t_with, t_with_both},
         theme::{colors, letters, sizes},
     },
 };
@@ -83,8 +83,7 @@ impl BatchRename {
             )
             .replacen("{}", &number(self.list.items().len()), 1),
             (_, 0) => t("tools.rename.nothing").into(),
-            (_, 1) => t("tools.rename.one").into(),
-            (_, many) => t_with("tools.rename.many", number(many)),
+            (_, changed) => counted(changed, "tools.rename.one", "tools.rename.many"),
         }
     }
 
@@ -176,10 +175,7 @@ impl BatchRename {
         let colors = colors(cx);
         let problems = self.names.problems;
         let next = (problems > 0).then(|| {
-            let text = match problems {
-                1 => t("tools.rename.problem").to_owned(),
-                many => t_with("tools.rename.problems", number(many)),
-            };
+            let text = counted(problems, "tools.rename.problem", "tools.rename.problems");
             pressable("rename-problems", text.clone(), cx)
                 .debug_selector(|| "rename-problems".into())
                 .gap(px(6.))
