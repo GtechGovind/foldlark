@@ -78,7 +78,7 @@ impl MainWindow {
             .flex_col()
             .when(split, |element| element.child(self.pane_title(side, is_active, cx)))
             .child(motion::replace(
-                div().flex_1().min_h_0().map(|content| match pane.shown_folder() {
+                div().flex_1().min_h_0().overflow_hidden().map(|content| match pane.shown_folder() {
                     Some(folder) => content.child(folder.clone()),
                     None if pane.shown_tool().is_some() => content.children(pane.shown_tool().map(PanePage::draw)),
                     None if pane.place == Place::Settings => content.children(pane.settings.clone()),
