@@ -74,14 +74,18 @@ fn a_folder_with_a_file_the_index_missed_is_not_called_empty() {
     // From here on the index hears nothing any more.
     session.index.close();
     folder.file(r"filled\hidden", 1);
-    // Empty folders below the app data are never listed, and the test folder is there. So the index is asked directly,
-    // and the look at the drive after it.
+    // The index is asked directly first, and the look at the drive after it.
     let mut known = session.index.empty_folders(&folder.disk(), &[], 9, &|| false).unwrap().unwrap();
     assert_eq!(known, [folder.disk().join("empty"), folder.disk().join("filled")]);
     known.retain(|folder| only_folders(folder));
     assert_eq!(known, [folder.disk().join("empty")]);
+    // Empty folders below the app data are never listed, and the folder for temporary files usually lies there.
+    let local = PathBuf::from(env::var_os("LOCALAPPDATA").unwrap());
+    if folder.disk().starts_with(local.parent().unwrap()) {
+        known.clear();
+    }
     let found = engine.search.empty_folders(folder.disk()).unwrap().next_blocking();
-    assert_eq!(found, Some(Ok(Empty::default())));
+    assert_eq!(found, Some(Ok(Empty { folders: known, has_more: false })));
 }
 
 #[test]
