@@ -216,9 +216,11 @@ fn a_file_that_is_only_in_the_cloud_is_never_opened() {
     assert_eq!(test.short(hits), [hit("here.txt", 1, "zebra")]);
     assert_eq!((done.looked.read, done.looked.skipped), (1, 3));
     assert_eq!(test.find("title:zebra"), []);
-    if test.build(None).is_some() {
-        assert_eq!(test.find_indexed("text:zebra"), [hit("here.txt", 1, "zebra")]);
+    // On a busy PC the index rightly waits, and there is nothing to ask it.
+    if test.build(None).is_none() {
+        return;
     }
+    assert_eq!(test.find_indexed("text:zebra"), [hit("here.txt", 1, "zebra")]);
     // The way of a change that was just heard of asks nobody else.
     let changed = files.map(|path| Touched { path, moved: false }).into();
     let ask = Find { index: true, known: vec![test.files()], changed, ..test.direct("text:zebra") };

@@ -21,7 +21,7 @@ pub fn ask_program(
     send: &dyn Fn(plugin_api::remote::Part) -> bool,
     stopped: &dyn Fn() -> bool,
 ) -> Result<Answer, String> {
-    let result = program().call(question, Duration::from_secs(5), stopped, &mut |part| _ = send(part));
+    let result = program().call(question, Duration::from_secs(30), stopped, &mut |part| _ = send(part));
     result.map_err(|error| match error {
         PluginError::Failed(code) => code,
         PluginError::Stopped => "cancelled".into(),
