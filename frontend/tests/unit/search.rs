@@ -191,6 +191,35 @@ fn a_click_opens_and_a_click_outside_closes(cx: &mut TestAppContext) {
 }
 
 #[gpui::test]
+fn a_click_selects_a_file_and_the_next_one_opens_it(cx: &mut TestAppContext) {
+    let mut test = open("select", cx);
+    test.type_and_wait("zqreport");
+    let selected = |test: &Test| test.read(|this| this.selected_path().unwrap().file_name().unwrap().to_owned());
+    let (files, second, third) = (test.files(), point(px(700.), px(300.)), point(px(700.), px(345.)));
+    assert_eq!(*selected(&test), *files[0]);
+    test.cx.simulate_mouse_down(third, MouseButton::Right, Modifiers::default());
+    assert_eq!(*selected(&test), *files[2]);
+    test.cx.simulate_click(second, Modifiers::default());
+    assert_eq!(*selected(&test), *files[1]);
+    assert!(test.read(Palette::is_open) && test.asked.borrow().is_empty());
+    test.cx.simulate_click(second, Modifiers::default());
+    assert!(matches!(test.wait_for_command(), Command::Open(opened) if opened[0].ends_with(&files[1])));
+}
+
+#[gpui::test]
+fn the_keyboard_stays_in_the_text_when_the_mouse_opens_a_list(cx: &mut TestAppContext) {
+    let mut test = open("keyboard", cx);
+    test.type_and_wait("zq");
+    for button in ["search-where", "search-filter"] {
+        let at = test.cx.debug_bounds(button).unwrap().center();
+        test.cx.simulate_click(at, Modifiers::default());
+        test.cx.simulate_keystrokes("r");
+        assert!(test.read(|this| this.text.ends_with('r')), "{button}");
+        test.cx.simulate_keystrokes("backspace");
+    }
+}
+
+#[gpui::test]
 fn a_click_never_opens_what_moved_under_the_mouse(cx: &mut TestAppContext) {
     let mut test = open("moved", cx);
     test.type_and_wait("zqreport");

@@ -10,8 +10,8 @@ use backend_core::{
     search::{Detail, Words, filter_value, with_filter},
 };
 use gpui::{
-    App, Bounds, Context, Div, Entity, FontWeight, IntoElement, MouseButton, ParentElement, Styled, Window, div,
-    prelude::*, px,
+    App, Bounds, Context, Div, Entity, FontWeight, IntoElement, MouseButton, MouseDownEvent, ParentElement, Styled,
+    Window, div, prelude::*, px,
 };
 use gpui_component::ElementExt;
 
@@ -132,6 +132,8 @@ impl Palette {
         let area = Rc::new(Cell::new(Bounds::default()));
         let drawn = area.clone();
         pressable("where", format!("{}, {name}", t("search.where")), cx)
+            .debug_selector(|| "search-where".into())
+            .on_mouse_down(MouseButton::Left, keep_keyboard)
             .h(px(32.))
             .flex_none()
             .px(px(8.))
@@ -170,6 +172,7 @@ impl Palette {
         let (area, view) = (Rc::new(Cell::new(Bounds::default())), cx.entity());
         let drawn = area.clone();
         pressable("filter", t("search.filter"), cx)
+            .on_mouse_down(MouseButton::Left, keep_keyboard)
             .debug_selector(|| "search-filter".into())
             .aria_toggled(is_on.into())
             .h(px(32.))
@@ -249,13 +252,17 @@ fn detail_name(detail: Detail) -> &'static str {
     }
 }
 
+/// The keyboard stays in the text box, so the search can go on.
+fn keep_keyboard(_: &MouseDownEvent, window: &mut Window, _: &mut App) {
+    window.prevent_default();
+}
+
 /// A round button that is on or off.
 fn chip(name: &'static str, is_on: bool, cx: &App) -> gpui::Stateful<Div> {
     let colors = colors(cx);
     pressable(name, name, cx)
         .aria_toggled(is_on.into())
-        // The keyboard stays in the text box, so the search can go on.
-        .on_mouse_down(MouseButton::Left, |_, window, _| window.prevent_default())
+        .on_mouse_down(MouseButton::Left, keep_keyboard)
         .h(px(32.))
         .flex_none()
         .px(px(13.))
