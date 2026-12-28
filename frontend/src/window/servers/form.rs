@@ -13,7 +13,7 @@ use crate::{
     app::{Arrive, Backend, is_portable},
     transfers::parts::{sheet, text},
     ui::{
-        controls::{choice, icon_button, switch, text_button},
+        controls::{choice, close_button, icon_button, switch, text_button},
         servers::server_problem,
         text::{t, t_with},
         theme::{colors, letters},
@@ -258,11 +258,8 @@ impl Render for Form {
             let words = server_problem(code).unwrap_or(code);
             text("server-problem", words).role(Role::Alert).text_color(colors(cx).danger)
         });
-        let cancel = text_button("servers-no", t("servers.cancel"), false, cx)
-            .debug_selector(|| "servers-no".into())
-            .on_click(|_, window, cx| window.close_dialog(cx));
+        let cancel = close_button("servers-no", t("servers.cancel"), false, cx);
         let save = text_button("servers-save", t("servers.form.save"), true, cx)
-            .debug_selector(|| "servers-save".into())
             .on_click(cx.listener(|form, _, window, cx| form.save(window, cx)));
         div()
             .flex()

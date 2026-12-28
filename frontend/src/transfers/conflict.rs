@@ -140,7 +140,6 @@ impl Transfers {
                 // At least as wide as its words, so that none are cut.
                 .flex_auto()
                 .min_w(px(110.))
-                .debug_selector(move || name.into())
                 .on_click(cx.listener(move |this, event: &ClickEvent, window, cx| {
                     // The second half of a double click would answer the next question before anyone read it.
                     if event.click_count() > 1 {

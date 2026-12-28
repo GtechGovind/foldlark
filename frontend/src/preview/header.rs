@@ -9,7 +9,7 @@ use gpui_component::button::Button;
 use super::{Content, Preview, Shown, panel::HEADER};
 use crate::ui::{
     controls::{icon_button, text_button},
-    text::{size as bytes, t, t_with},
+    text::{size as bytes, t, t_with_both},
     theme::{colors, letters},
 };
 
@@ -68,20 +68,14 @@ pub fn header(shown: &Shown, closer: Vec<Button>, cx: &mut Context<Preview>) -> 
         .child(div().flex().children(buttons).children(closer))
         .when(can_open && !is_in_bin(&shown.path) && !is_remote(&shown.path), |header| {
             let share = icon_button("preview-share", "share", t("preview.share"));
-            header.child(
-                share
-                    .debug_selector(|| "preview-share".into())
-                    .on_click(cx.listener(|this, _, window, cx| this.share(window, cx))),
-            )
+            header.child(share.on_click(cx.listener(|this, _, window, cx| this.share(window, cx))))
         })
         .when(can_open, |header| {
-            let open =
-                text_button("preview-open", t("preview.open"), true, cx).debug_selector(|| "preview-open".into());
+            let open = text_button("preview-open", t("preview.open"), true, cx);
             header.child(open.on_click(cx.listener(|this, _, window, cx| this.open_file(window, cx))))
         })
         .child(
             icon_button("preview-close", "close", t("preview.close"))
-                .debug_selector(|| "preview-close".into())
                 .on_click(cx.listener(|this, _, _, cx| this.hide(cx))),
         )
 }
@@ -101,7 +95,7 @@ fn facts(shown: &Shown, cx: &App) -> String {
         parts = vec![bytes(facts.size), format!("{} x {}", facts.width, facts.height)];
     }
     if let (true, Some((_, total)), Some(server)) = (shown.is_loading, shown.progress, server(&shown.path)) {
-        return t_with("preview.on", bytes(total)).replacen("{}", &server, 1);
+        return t_with_both("preview.on", bytes(total), &server);
     }
     parts.join(", ")
 }

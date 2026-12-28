@@ -1,5 +1,7 @@
 //! Every text the user reads, from `assets/languages`.
 
+use std::path::Path;
+
 use backend_core::actions::{Keys, Press};
 
 use super::language;
@@ -21,6 +23,11 @@ pub fn t_with_both(key: &'static str, first: impl std::fmt::Display, second: imp
     format!("{before}{first}{}", after.replacen("{}", &second.to_string(), 1))
 }
 
+/// The last part of a path, or all of it for a drive or network folder.
+pub fn file_name(path: &Path) -> String {
+    path.file_name().unwrap_or(path.as_os_str()).to_string_lossy().into_owned()
+}
+
 /// A number with its thousands apart, such as "100,000".
 pub fn number(number: usize) -> String {
     let between = t("window.number.thousands");
@@ -33,6 +40,11 @@ pub fn number(number: usize) -> String {
         text.push(digit);
     }
     text
+}
+
+/// Such as "1 file" or "1,200 files". Each language has its own text for one.
+pub fn counted(count: usize, one: &'static str, many: &'static str) -> String {
+    if count == 1 { t(one).into() } else { t_with(many, number(count)) }
 }
 
 /// A size as Windows counts it, such as "1.4 MB".

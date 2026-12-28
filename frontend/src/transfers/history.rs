@@ -15,7 +15,7 @@ use super::{
     words,
 };
 use crate::{
-    app::Backend,
+    app::{Backend, answer},
     files::words::clock,
     ui::{
         controls::icon_button,
@@ -128,10 +128,7 @@ impl Transfers {
     pub(super) fn read_history(&mut self, cx: &mut Context<Self>) {
         let reading = Backend::engine(cx).operations.history(LIMIT);
         self.history.reader = Some(cx.spawn(async move |this, cx| {
-            let answer = match reading {
-                Ok(reading) => reading.next().await.unwrap_or(Err("failed")),
-                Err(_) => Err("failed"),
-            };
+            let answer = answer(reading, "failed", "failed").await;
             // The window may be closed by now.
             let _ = this.update(cx, |this, cx| {
                 this.history.reader = None;
@@ -207,9 +204,7 @@ impl Transfers {
                         )
                     })
                     .child(
-                        icon_button("transfers-history-close", "close", t("transfers.history.close"))
-                            .debug_selector(|| "transfers-history-close".into())
-                            .on_click(close),
+                        icon_button("transfers-history-close", "close", t("transfers.history.close")).on_click(close),
                     ),
             )
             .child(div().px(px(12.)).pb(px(FOOT)).map(|body| {

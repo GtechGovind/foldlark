@@ -9,7 +9,7 @@ use gpui::{Rgba, SharedString};
 
 use crate::ui::{
     icons,
-    text::{self, decimal, t, t_with},
+    text::{self, t, t_with},
     theme::Colors,
 };
 
@@ -88,29 +88,14 @@ pub fn type_name(is_folder: bool, ending: &str) -> String {
 /// Such as "1.9 GB". `total` is what a folder holds, when the index knows it.
 pub fn size_of(item: &Item, total: Option<&Total>) -> String {
     match total {
-        _ if item.kind != ItemKind::Folder => size(item.size),
-        Some(total) if total.is_partial => t_with("files.size.partial", size(total.bytes)),
-        Some(total) => size(total.bytes),
+        _ if item.kind != ItemKind::Folder => text::size(item.size),
+        Some(total) if total.is_partial => t_with("files.size.partial", text::size(total.bytes)),
+        Some(total) => text::size(total.bytes),
         None => String::new(),
     }
 }
 
-fn size(bytes: u64) -> String {
-    const UNITS: [&str; 5] = ["files.size.kb", "files.size.mb", "files.size.gb", "files.size.tb", "files.size.pb"];
-    if bytes < 1024 {
-        return text::size(bytes);
-    }
-    let mut value = bytes as f64 / 1024.;
-    let mut unit = 0;
-    // 1023.5 would be written as "1024 KB".
-    while value >= 1023.5 && unit + 1 < UNITS.len() {
-        value /= 1024.;
-        unit += 1;
-    }
-    t_with(UNITS[unit], decimal(value, usize::from(value < 9.95)))
-}
-
-pub const MONTHS: [&str; 12] = [
+const MONTHS: [&str; 12] = [
     "files.month.1",
     "files.month.2",
     "files.month.3",
@@ -147,8 +132,13 @@ pub fn date(date: Option<SystemTime>, now: SystemTime, offset: i64) -> String {
 /// Such as "2 Dec", or "2 Dec 2025" in another year.
 pub fn short_day(day: i64, today: i64) -> String {
     let ((year, month, of_month), (this_year, ..)) = (calendar(day), calendar(today));
-    let day = t_with("files.date.short", t(MONTHS[month - 1])).replacen("{day}", &of_month.to_string(), 1);
+    let day = day_and_month(of_month, month);
     if year == this_year { day } else { format!("{day} {year}") }
+}
+
+/// Such as "2 Dec".
+pub fn day_and_month(day: i64, month: usize) -> String {
+    t_with("files.date.short", t(MONTHS[month - 1])).replacen("{day}", &day.to_string(), 1)
 }
 
 /// For the column of dates: "18:22", "Yesterday", "Fri 16:20", "2 Dec" or "2 Dec 2025".

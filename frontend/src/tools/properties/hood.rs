@@ -13,7 +13,7 @@ use super::{
     draw::{fact, line, note},
 };
 use crate::{
-    app::{Backend, Command},
+    app::{Backend, Command, answer, run_later},
     transfers,
     ui::{
         controls::{quiet, text_button},
@@ -48,10 +48,7 @@ impl Properties {
         self.under.is_asked = true;
         let reading = Backend::engine(cx).inspect.open(item.clone());
         self.hood_reader = cx.spawn_in(window, async move |this, cx| {
-            let read = match reading {
-                Ok(reading) => reading.next().await.unwrap_or(Err("failed")),
-                Err(_) => Err("failed"),
-            };
+            let read = answer(reading, "failed", "failed").await;
             // The window may be closed by now, here and below.
             let _ = this.update(cx, |this, cx| {
                 this.under.hood = Some(read);
@@ -67,10 +64,7 @@ impl Properties {
         }
         let reading = Backend::engine(cx).inspect.read(stream.clone());
         self.hood_reader = cx.spawn_in(window, async move |this, cx| {
-            let read = match reading {
-                Ok(reading) => reading.next().await.unwrap_or(Err("failed")),
-                Err(_) => Err("failed"),
-            };
+            let read = answer(reading, "failed", "failed").await;
             let _ = this.update(cx, |this, cx| {
                 this.under.shown = Some((stream, read));
                 cx.notify();
@@ -138,7 +132,6 @@ impl Properties {
         let target = from.join(to);
         let shown = to.to_string_lossy().trim_start_matches(r"\\?\").to_owned();
         let go = text_button("link-open", t("properties.show"), false, cx)
-            .debug_selector(|| "link-open".into())
             .on_click(cx.listener(move |this, _, window, cx| this.leave(Command::Reveal(target.clone()), window, cx)));
         fact("properties.link", shown, cx).child(go)
     }
@@ -155,8 +148,7 @@ impl Properties {
     /// Closes this window and does something in the one behind.
     fn leave(&mut self, command: Command, window: &mut Window, cx: &mut Context<Self>) {
         self.close(window, cx);
-        let run = self.run.clone();
-        window.defer(cx, move |window, cx| run(command, window, cx));
+        run_later(&self.run, command, window, cx);
     }
 
     fn checksum(&self, cx: &mut Context<Self>) -> AnyElement {
@@ -164,7 +156,6 @@ impl Properties {
         match &self.under.sum {
             Sum::NotAsked => {
                 let start = text_button("sum-start", t("properties.checksum.start"), false, cx)
-                    .debug_selector(|| "sum-start".into())
                     .on_click(cx.listener(|this, _, window, cx| this.work_out_sum(window, cx)));
                 line(LABEL, cx).child(start).into_any_element()
             }
@@ -173,7 +164,6 @@ impl Properties {
             Sum::Done(sum) => {
                 let text = sum.clone();
                 let copy = text_button("sum-copy", t("properties.copy"), false, cx)
-                    .debug_selector(|| "sum-copy".into())
                     .on_click(move |_, _, cx| cx.write_to_clipboard(ClipboardItem::new_string(text.clone())));
                 fact(LABEL, sum.clone(), cx).child(copy).into_any_element()
             }

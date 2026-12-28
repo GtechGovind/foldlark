@@ -15,11 +15,11 @@ use super::{
     space::{LEAST, ListState, Show, SpaceView, sum},
 };
 use crate::{
-    app::{Backend, Command, FileWork},
+    app::{Backend, Command, FileWork, read_to_end},
     ui::{
         controls::{icon_button, pressable, text_button},
         icons::icon,
-        text::{number, size, t, t_with},
+        text::{file_name, number, size, t, t_with},
         theme::{colors, letters},
         touch,
     },
@@ -51,27 +51,23 @@ impl SpaceView {
             self.list_state = ListState::Failed("failed");
             return;
         };
-        self.reading = cx.spawn(async move |view, cx| {
-            while let Some(found) = running.next().await {
-                let shown = view.update(cx, |view, cx| {
-                    view.lines.extend(found.into_iter().map(|found| Line {
-                        path: found.path,
-                        items: found.items,
-                        bytes: found.bytes,
-                        kind: Some(found.kind),
-                    }));
-                    cx.notify();
-                });
-                if shown.is_err() {
-                    return;
-                }
-            }
-            // The page may be closed by now.
-            let _ = view.update(cx, |view, cx| {
+        self.reading = read_to_end(
+            running,
+            cx,
+            |view, found, cx| {
+                view.lines.extend(found.into_iter().map(|found| Line {
+                    path: found.path,
+                    items: found.items,
+                    bytes: found.bytes,
+                    kind: Some(found.kind),
+                }));
+                cx.notify();
+            },
+            |view, cx| {
                 view.list_state = ListState::Done { has_more: false };
                 cx.notify();
-            });
-        });
+            },
+        );
     }
 
     pub(super) fn read_empty(&mut self, cx: &mut Context<Self>) {
@@ -157,10 +153,8 @@ impl SpaceView {
             _ => line,
         };
         let every = text_button("space-all", t(if all { "tools.space.untick" } else { "tools.space.tick" }), false, cx)
-            .debug_selector(|| "space-all".into())
             .on_click(cx.listener(|view, _, _, cx| view.tick_all(cx)));
         let delete = text_button("space-delete", t("tools.space.delete"), true, cx)
-            .debug_selector(|| "space-delete".into())
             .disabled(count == 0)
             .on_click(cx.listener(|view, _, window, cx| view.delete(window, cx)));
         let head = div()
@@ -193,7 +187,7 @@ impl SpaceView {
     fn row(&self, at: usize, line: &Line, cx: &mut Context<Self>) -> AnyElement {
         let colors = colors(cx);
         let (path, is_ticked) = (line.path.clone(), self.ticked.contains(&line.path));
-        let name = path.file_name().unwrap_or(path.as_os_str()).to_string_lossy().into_owned();
+        let name = file_name(&path);
         let folder = path.parent().map(|folder| folder.to_string_lossy().into_owned()).unwrap_or_default();
         let kind = line.kind.map(|kind| {
             t(match kind {

@@ -14,7 +14,7 @@ use super::{
     words::{folder_name, not_opened},
 };
 use crate::{
-    app::Backend,
+    app::{Backend, read_each_in},
     ui::text::{t, t_with},
 };
 
@@ -80,20 +80,11 @@ impl MainWindow {
     ) {
         let Ok(running) = running else { return self.tell("window.busy", window, cx) };
         let name = folder_name(&root, &self.sidebar.drives);
-        cx.spawn_in(window, async move |this, cx| {
-            while let Some(news) = running.next().await {
-                let update = this.update_in(cx, |this, window, cx| match news {
-                    Locking::WaitsForWork => {
-                        this.say("window.lock_failed", t_with("window.eject.waits", &name), window, cx)
-                    }
-                    Locking::Failed(_) => this.say("window.lock_failed", t(failed), window, cx),
-                    // The list of drives shows it.
-                    Locking::Done | Locking::Cancelled => {}
-                });
-                if update.is_err() {
-                    return;
-                }
-            }
+        read_each_in(running, window, cx, move |this, news, window, cx| match news {
+            Locking::WaitsForWork => this.say("window.lock_failed", t_with("window.eject.waits", &name), window, cx),
+            Locking::Failed(_) => this.say("window.lock_failed", t(failed), window, cx),
+            // The list of drives shows it.
+            Locking::Done | Locking::Cancelled => {}
         })
         .detach();
     }

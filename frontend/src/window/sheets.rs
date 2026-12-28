@@ -16,7 +16,7 @@ use super::{
 use crate::ui::{
     controls::pressable,
     icons::{folder, icon},
-    text::{number, t, t_with},
+    text::{counted, t, t_with},
     theme::{colors, letters, shadow, sizes},
     touch,
 };
@@ -167,10 +167,8 @@ impl MainWindow {
         let hidden = left_out(&names, room);
         let root = line.first().filter(|folder| folder.parent().is_none()).map(|root| words::root_icon(root));
         let inside = self.folders_on(line).and_then(|inside| inside.as_ref().ok());
-        let count = inside.map(|inside| match inside.folders.len() {
-            1 => t("window.stack.count.one").to_string(),
-            many => t_with("window.stack.count.many", number(many)),
-        });
+        let count =
+            inside.map(|inside| counted(inside.folders.len(), "window.stack.count.one", "window.stack.count.many"));
         let is_open = self.fan.open.end() > 0.;
         let (last, colors) = (names.len() - 1, colors(cx));
         let mut parts: Vec<AnyElement> = Vec::new();

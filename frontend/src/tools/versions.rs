@@ -11,13 +11,13 @@ use gpui::{App, AppContext, Context, Div, Entity, FontWeight, Role, Stateful, Ta
 use gpui_component::{WindowExt, dialog::DialogId, scroll::ScrollableElement};
 
 use crate::{
-    app::{Backend, Command, FileWork, Run},
+    app::{Backend, Command, FileWork, Run, answer},
     files::words::{moment, moment_in_names},
     transfers::{self, sheet},
     ui::{
         controls::text_button,
         icons::icon,
-        text::{size, t, t_with},
+        text::{size, t, t_with_both},
         theme::{colors, letters},
     },
 };
@@ -48,10 +48,7 @@ impl VersionsWindow {
         let engine = Backend::engine(cx);
         let job = engine.versions.list(item.clone());
         let reader = cx.spawn(async move |this, cx| {
-            let found = match job {
-                Ok(job) => job.next().await.unwrap_or(Err("failed")),
-                Err(_) => Err("failed"),
-            };
+            let found = answer(job, "failed", "failed").await;
             // The dialog may be closed by now.
             let _ = this.update(cx, |this, cx| {
                 this.found = Some(found);
@@ -111,7 +108,6 @@ impl VersionsWindow {
             .child(
                 div().flex().justify_end().child(
                     text_button("versions-close", t("versions.close"), false, cx)
-                        .debug_selector(|| "versions-close".into())
                         .on_click(cx.listener(|this, _, window, cx| this.close(window, cx))),
                 ),
             )
@@ -125,8 +121,7 @@ impl VersionsWindow {
         let button =
             |name: &'static str, text: &'static str, act: fn(&mut Self, usize, &mut Window, &mut Context<Self>)| {
                 text_button((name, at), t(text), false, cx)
-                    .tooltip(t_with("versions.of", &when).replacen("{}", t(text), 1))
-                    .debug_selector(move || format!("{name}-{at}"))
+                    .tooltip(t_with_both("versions.of", &when, t(text)))
                     .on_click(cx.listener(move |this, _, window, cx| act(this, at, window, cx)))
             };
         div()

@@ -26,7 +26,7 @@ use gpui_component::{
 };
 
 use crate::{
-    app::{Backend, Command, FileWork, Run},
+    app::{Backend, Command, FileWork, Run, run_later},
     ui::text::t,
 };
 
@@ -224,8 +224,7 @@ impl Properties {
         let work = FileWork::Edit { items: self.items.clone(), changes, inside: self.inside };
         self.close(window, cx);
         // The transfers screen tells about problems, and can try again.
-        let run = self.run.clone();
-        window.defer(cx, move |window, cx| run(Command::Work(work), window, cx));
+        run_later(&self.run, Command::Work(work), window, cx);
     }
 
     fn close(&mut self, window: &mut Window, cx: &mut Context<Self>) {

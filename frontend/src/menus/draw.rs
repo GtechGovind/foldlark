@@ -32,6 +32,9 @@ struct Part<'a> {
     scroll: &'a ScrollHandle,
 }
 
+/// The library draws its messages at half of the highest number. They would cover the end of an open menu.
+const ABOVE_MESSAGES: usize = usize::MAX / 2 + 1;
+
 impl Render for MenuLayer {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let usual = self.usual_others.unwrap_or(USUAL);
@@ -70,7 +73,7 @@ impl Render for MenuLayer {
                     }))
                     .children(parts),
             )
-            .with_priority(1),
+            .with_priority(ABOVE_MESSAGES),
         )
     }
 }

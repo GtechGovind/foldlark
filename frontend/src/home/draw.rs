@@ -15,7 +15,7 @@ use super::{
     parts::{draw_app, draw_card, draw_drive, draw_row},
 };
 use crate::{
-    app::Command,
+    app::{Command, run_later},
     ui::{
         controls::text_button,
         icons::icon,
@@ -33,9 +33,7 @@ const DRIVE: f32 = 220.;
 
 impl HomeView {
     pub(super) fn send(&self, command: Command, window: &mut Window, cx: &mut Context<Self>) {
-        let run = self.run.clone();
-        // The window reads this page while it runs a command, so it must not be busy with this click.
-        window.defer(cx, move |window, cx| run(command, window, cx));
+        run_later(&self.run, command, window, cx);
     }
 
     pub(super) fn open(&self, path: &Path, kind: ItemKind, window: &mut Window, cx: &mut Context<Self>) {

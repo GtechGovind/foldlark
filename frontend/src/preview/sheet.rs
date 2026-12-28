@@ -11,7 +11,7 @@ use gpui_component::scroll::ScrollableElement;
 
 use super::folder::exact;
 use crate::{
-    app::Backend,
+    app::{Backend, answer},
     ui::{
         text::{size, t},
         theme::{colors, letters},
@@ -98,10 +98,7 @@ impl SheetView {
         let names = PARTS.iter().flat_map(|(_, lines)| lines.iter().map(|(_, name)| *name)).collect();
         let reading = engine.media.sheet(path.clone(), names);
         let reading = cx.spawn(async move |this, cx| {
-            let sheet = match reading {
-                Ok(reading) => reading.next().await.unwrap_or(Err("read_failed")),
-                Err(_) => Err("no_thread"),
-            };
+            let sheet = answer(reading, "no_thread", "read_failed").await;
             // An error means that the preview has closed.
             let _ = this.update(cx, |this: &mut Self, cx| {
                 match sheet {

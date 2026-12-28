@@ -3,8 +3,11 @@ use super::*;
 #[test]
 fn numbers_and_sizes_read_well() {
     assert_eq!([0, 999, 1000, 1234567].map(number), ["0", "999", "1,000", "1,234,567"]);
-    let sizes = [0, 1023, 1024, 1536, 102_400, 1_048_064, 1_500_000_000, u64::MAX].map(size);
-    assert_eq!(sizes, ["0 bytes", "1023 bytes", "1.0 KB", "1.5 KB", "100 KB", "1.0 MB", "1.4 GB", "16384 PB"]);
+    let sizes = [0, 1, 1023, 1024, 1536, 102_400, 1_048_064, 1_500_000_000, u64::MAX].map(size);
+    assert_eq!(
+        sizes,
+        ["0 bytes", "1 byte", "1023 bytes", "1.0 KB", "1.5 KB", "100 KB", "1.0 MB", "1.4 GB", "16384 PB"]
+    );
 }
 
 #[test]

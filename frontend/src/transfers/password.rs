@@ -3,7 +3,7 @@
 use std::path::Path;
 
 use backend_engine::{archives::Password, operations::Reply};
-use gpui::{App, AppContext, WeakEntity, Window, prelude::*};
+use gpui::{App, AppContext, WeakEntity, Window};
 use gpui_component::{
     WindowExt,
     dialog::DialogId,
@@ -63,10 +63,8 @@ pub fn open(
         };
         let (on_no, on_yes) = (refuse.clone(), give.clone());
         let no = text_button("transfers-no", t("transfers.cancel"), false, cx)
-            .debug_selector(|| "transfers-no".into())
             .on_click(move |_, window, cx| on_no(window, cx));
         let yes = text_button("transfers-yes", t("transfers.ask.password.yes"), true, cx)
-            .debug_selector(|| "transfers-yes".into())
             .on_click(move |_, window, cx| on_yes(window, cx));
         let (color, why) = if wrong {
             (colors.danger, "transfers.ask.password.wrong")

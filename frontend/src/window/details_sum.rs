@@ -10,7 +10,7 @@ use super::MainWindow;
 use crate::{
     app::Backend,
     files::FolderView,
-    ui::text::{number, size, t, t_with},
+    ui::text::{counted, number, size, t_with},
 };
 
 /// Reading many folders starts only when the selection rests.
@@ -67,11 +67,7 @@ pub fn lines(added: &Added, is_inside: bool) -> Vec<(&'static str, String)> {
         return Vec::new();
     }
     let words = |text: String| if added.is_done { text } else { t_with("window.details.so_far", text) };
-    let count = |many: u64, one: &'static str, more: &'static str| match many {
-        0 => None,
-        1 => Some(t(one).to_string()),
-        _ => Some(t_with(more, number(many as usize))),
-    };
+    let count = |count: u64, one, many| (count > 0).then(|| counted(count as usize, one, many));
     let holds = [
         count(files, "window.details.file", "window.details.files"),
         count(folders.saturating_sub(is_inside.into()), "window.details.folder", "window.details.folders"),

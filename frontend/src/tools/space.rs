@@ -20,7 +20,7 @@ use super::{
     space_lists::Line,
 };
 use crate::{
-    app::{Backend, Command, Run},
+    app::{Backend, Command, Run, read_each, run_later},
     ui::{
         controls::{icon_button, pressable},
         icons::icon,
@@ -74,13 +74,7 @@ impl SpaceView {
     /// `letter` is the drive to begin with. Without it that is the one Windows runs from.
     pub fn new(letter: Option<char>, run: Run, cx: &mut Context<Self>) -> Self {
         let drives = match Backend::engine(cx).drives.watch() {
-            Ok(drives) => cx.spawn(async move |view, cx| {
-                while let Some(drives) = drives.next().await {
-                    if view.update(cx, |view, cx| view.show_drives(drives, letter, cx)).is_err() {
-                        return;
-                    }
-                }
-            }),
+            Ok(drives) => read_each(drives, cx, move |view, drives, cx| view.show_drives(drives, letter, cx)),
             // The engine logs it, and the page keeps its placeholders.
             Err(_) => Task::ready(()),
         };
@@ -153,23 +147,14 @@ impl SpaceView {
             self.map = Some(Err("failed"));
             return;
         };
-        self.reading = cx.spawn(async move |view, cx| {
-            while let Some(space) = running.next().await {
-                let shown = view.update(cx, |view, cx| {
-                    view.map = Some(space);
-                    cx.notify();
-                });
-                if shown.is_err() {
-                    return;
-                }
-            }
+        self.reading = read_each(running, cx, |view, space, cx| {
+            view.map = Some(space);
+            cx.notify();
         });
     }
 
     pub(super) fn send(&self, command: Command, window: &mut Window, cx: &mut Context<Self>) {
-        let run = self.run.clone();
-        // The window reads this page while it runs a command, so it must not be busy with this click.
-        window.defer(cx, move |window, cx| run(command, window, cx));
+        run_later(&self.run, command, window, cx);
     }
 
     /// The drives, and the way up and out of the map.
@@ -206,7 +191,6 @@ impl SpaceView {
         let up = at.parent().map(Path::to_path_buf).filter(|_| self.show == Show::Map);
         let up = up.map(|up| {
             icon_button("space-up", "up", t("tools.space.up"))
-                .debug_selector(|| "space-up".into())
                 .on_click(cx.listener(move |view, _, _, cx| view.go_into(up.clone(), cx)))
         });
         let open = at.clone();

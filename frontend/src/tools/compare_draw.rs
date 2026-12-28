@@ -27,7 +27,7 @@ use crate::{
     ui::{
         controls::{component_icon, icon_button, text_button},
         icons::{self, icon},
-        text::{number, size, t, t_with},
+        text::{number, size, t, t_with, t_with_both},
         theme::{colors, letters},
     },
 };
@@ -80,15 +80,13 @@ impl CompareView {
     fn body(&self, cx: &mut Context<Self>) -> AnyElement {
         let again = || {
             text_button("tool-again", t("tools.look_again"), false, cx)
-                .debug_selector(|| "tool-again".into())
                 .icon(component_icon("refresh"))
                 .on_click(cx.listener(|this, _, _, cx| this.look(cx)))
         };
         match &self.state {
             State::Working(news) => {
-                let stop = text_button("tool-stop", t("tools.stop"), false, cx)
-                    .debug_selector(|| "tool-stop".into())
-                    .on_click(cx.listener(|this, _, _, cx| {
+                let stop =
+                    text_button("tool-stop", t("tools.stop"), false, cx).on_click(cx.listener(|this, _, _, cx| {
                         this._work = Task::ready(());
                         this.state = State::Failed("stopped");
                         cx.notify();
@@ -96,10 +94,7 @@ impl CompareView {
                 let (says, part) = match news {
                     Some(Comparing::Reading { done, total }) => {
                         let part = *done as f64 / (*total).max(1) as f64;
-                        (
-                            t_with("tools.duplicates.comparing", size(*done)).replacen("{}", &size(*total), 1),
-                            Some(part as f32),
-                        )
+                        (t_with_both("tools.duplicates.comparing", size(*done), size(*total)), Some(part as f32))
                     }
                     Some(Comparing::Looking(items)) => {
                         (t_with("tools.duplicates.looking_at", number(*items as usize)), None)
@@ -138,7 +133,6 @@ impl CompareView {
                 .accessibility_label(t(full))
                 .tooltip(t(full))
                 .icon(component_icon(sign))
-                .debug_selector(move || id.into())
                 .disabled(!self.can_copy(to))
                 .on_click(cx.listener(move |this, _, window, cx| {
                     (this.run)(Command::Work(FileWork::CopyPairs(this.to_copy(to))), window, cx);

@@ -2,7 +2,7 @@
 
 use backend_core::{items::ItemPath, navigation::Place};
 use backend_engine::burning::Burning;
-use gpui::{Context, Div, Window, prelude::*};
+use gpui::{Context, Div, Window};
 use gpui_component::WindowExt;
 
 use super::{MainWindow, going::Step};
@@ -46,21 +46,18 @@ impl MainWindow {
         window.open_dialog(cx, move |dialog, _, cx| {
             let title = t("window.burn.others");
             let (this, that, folder) = (this.clone(), this.clone(), folder.clone());
-            let all = text_button("burn-all", t("window.burn.all"), false, cx)
-                .debug_selector(|| "burn-all".into())
-                .on_click(move |_, window, cx| {
-                    window.close_dialog(cx);
-                    let _ = this.update(cx, |this, cx| this.burn(Vec::new(), true, window, cx));
-                });
-            let show = text_button("burn-show", t("window.burn.show"), true, cx)
-                .track_focus(&safe)
-                .debug_selector(|| "burn-show".into())
-                .on_click(move |_, window, cx| {
+            let all = text_button("burn-all", t("window.burn.all"), false, cx).on_click(move |_, window, cx| {
+                window.close_dialog(cx);
+                let _ = this.update(cx, |this, cx| this.burn(Vec::new(), true, window, cx));
+            });
+            let show = text_button("burn-show", t("window.burn.show"), true, cx).track_focus(&safe).on_click(
+                move |_, window, cx| {
                     window.close_dialog(cx);
                     let place = Place::Folder(folder.clone());
                     // The window may be closing, here and above.
                     let _ = that.update(cx, |this, cx| this.go_to(Step::To(place), window, cx));
-                });
+                },
+            );
             let head = question("disc", colors(cx).accent_text, title.into(), why.clone(), cx);
             sheet(dialog, WIDTH, 24., title, body(head, None::<Div>, [all, show]), cx)
                 .centered()

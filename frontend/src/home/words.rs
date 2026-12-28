@@ -12,7 +12,7 @@ use gpui::SharedString;
 
 use crate::{
     files::words::{changed, date},
-    ui::text::{size, t, t_with, t_with_both},
+    ui::text::{file_name, size, t, t_with, t_with_both},
 };
 
 /// The one plain reason under a suggestion.
@@ -79,9 +79,9 @@ pub fn when(used: Option<SystemTime>, now: SystemTime, offset: i64) -> SharedStr
     changed(used, now, offset, false).into()
 }
 
-/// The last part of a path, or all of it for a drive or network folder.
+/// Like [`file_name`], for a text that is kept.
 pub fn name(path: &Path) -> SharedString {
-    path.file_name().unwrap_or(path.as_os_str()).to_string_lossy().into_owned().into()
+    file_name(path).into()
 }
 
 /// The folder an item is in, as text.

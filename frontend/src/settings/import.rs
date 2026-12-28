@@ -7,7 +7,7 @@ use super::{SettingsView, controls::button, draw::row};
 use crate::{
     app::{self, Backend},
     ui::{
-        text::{number, t, t_with},
+        text::{counted, t},
         theme::{colors, letters},
     },
 };
@@ -70,11 +70,7 @@ impl SettingsView {
 
 /// Such as "3 pins, 4 settings, 1 pin to a missing folder left out".
 fn summary(imported: &Imported) -> String {
-    let count = |many: usize, one: &'static str, more: &'static str| match many {
-        0 => None,
-        1 => Some(t(one).to_string()),
-        _ => Some(t_with(more, number(many))),
-    };
+    let count = |count: usize, one, many| (count > 0).then(|| counted(count, one, many));
     let parts = [
         count(imported.pins, "settings.import.pin", "settings.import.pins"),
         count(imported.settings, "settings.import.setting", "settings.import.settings"),

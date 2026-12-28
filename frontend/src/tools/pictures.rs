@@ -18,7 +18,7 @@ use crate::{
     app::{Command, FileWork, Run},
     ui::{
         controls::{choice, icon_button, switch, text_button},
-        text::{number, t, t_with},
+        text::{counted, t},
         theme::{colors, letters},
     },
 };
@@ -60,10 +60,7 @@ impl Pictures {
 
 impl Render for Pictures {
     fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
-        let title = match self.items.len() {
-            1 => t("tools.pictures.one").to_owned(),
-            many => t_with("tools.pictures.many", number(many)),
-        };
+        let title = counted(self.items.len(), "tools.pictures.one", "tools.pictures.many");
         /// Hands a new value to the page, if it is still open.
         macro_rules! set {
             ($($field:ident).+) => {{

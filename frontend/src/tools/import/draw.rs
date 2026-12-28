@@ -15,7 +15,7 @@ use super::{
     ImportView,
 };
 use crate::{
-    app::{Backend, Command},
+    app::{Backend, Command, run_later},
     ui::{
         controls::{component_icon, pressable, text_button},
         icons::icon,
@@ -115,8 +115,7 @@ impl ImportView {
         let show = text_button("show-files", t("tools.import.browse"), false, cx).icon(component_icon("folder"));
         let show = match camera.clone() {
             Source::Card(root) => show.on_click(cx.listener(move |this, _, window, cx| {
-                let (run, root) = (this.run.clone(), root.clone());
-                window.defer(cx, move |window, cx| run(Command::Go(Place::Folder(root)), window, cx));
+                run_later(&this.run, Command::Go(Place::Folder(root.clone())), window, cx);
             })),
             Source::Phone(_) => show.on_click(cx.listener(|this, _, window, cx| this.browse(Vec::new(), window, cx))),
         };

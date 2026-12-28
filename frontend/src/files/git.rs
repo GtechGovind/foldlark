@@ -12,10 +12,10 @@ use gpui_component::tooltip::Tooltip;
 
 use super::FolderView;
 use crate::{
-    app::Backend,
+    app::{Backend, read_each},
     ui::{
         icons::icon,
-        text::{number, t, t_with},
+        text::{counted, t, t_with},
         theme::Colors,
     },
 };
@@ -71,13 +71,7 @@ impl FolderView {
         }
         // Without a thread for it, there are only no marks.
         let Ok(running) = Backend::engine(cx).git.watch(folder.clone()) else { return };
-        self.git.reader = Some(cx.spawn(async move |this, cx| {
-            while let Some(news) = running.next().await {
-                if this.update(cx, |this, cx| this.git_news(news, cx)).is_err() {
-                    break;
-                }
-            }
-        }));
+        self.git.reader = Some(read_each(running, cx, |this, news, cx| this.git_news(news, cx)));
     }
 
     pub(super) fn git_news(&mut self, news: GitEvent, cx: &mut Context<Self>) {
@@ -109,11 +103,8 @@ impl FolderView {
             (None, Some(commit)) => (commit, "files.git.commit"),
             (None, None) => return None,
         };
-        let gone = match found.gone {
-            0 => None,
-            1 => Some(t("files.git.gone.one").into()),
-            many => Some(t_with("files.git.gone.many", number(many as usize)).into()),
-        };
+        let gone =
+            (found.gone > 0).then(|| counted(found.gone as usize, "files.git.gone.one", "files.git.gone.many").into());
         Some(Branch { name: name.clone().into(), words: t_with(words, name).into(), gone })
     }
 

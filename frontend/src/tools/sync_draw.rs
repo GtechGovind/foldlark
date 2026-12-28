@@ -3,7 +3,7 @@
 use std::ops::Range;
 
 use backend_core::{
-    items::ItemKind,
+    items::{ItemKind, ItemPath},
     operations::{
         compare::Side,
         sync::{Action, Asks, Change, Way},
@@ -18,12 +18,12 @@ use gpui_component::Disableable;
 
 use super::{
     compare_draw::{about, cells},
-    page::{self, file_name, foot, message, pane_head, pick, progress, reason},
+    page::{self, foot, message, pane_head, pick, progress, reason},
     sync::{State, SyncView},
 };
 use crate::ui::{
     controls::{component_icon, icon_button, text_button},
-    text::{number, size, t, t_with, t_with_both},
+    text::{file_name, number, size, t, t_with, t_with_both},
     theme::colors,
 };
 
@@ -33,7 +33,7 @@ const LONGEST: usize = 24;
 impl SyncView {
     /// The ways, such as "Design to Archive".
     fn ways(&self) -> Vec<(Way, &'static str, SharedString)> {
-        let short = |path| {
+        let short = |path: &ItemPath| {
             let name = file_name(path);
             match name.char_indices().nth(LONGEST) {
                 Some((end, _)) => format!("{}…", name[..end].trim_end()),
@@ -78,7 +78,6 @@ impl SyncView {
                 if is_on && deletes { "trash" } else { sign },
                 t(if is_on { action(change.action) } else { label }),
             )
-            .debug_selector(move || format!("{id}-{at}"))
             .size(px(32.))
             .when(is_on, |button| button.bg(colors.selected))
             .when(is_on && deletes, |button| button.text_color(colors.danger))
@@ -125,9 +124,8 @@ impl SyncView {
         };
         match &self.state {
             State::Looking(items) => {
-                let stop = text_button("tool-stop", t("tools.stop"), false, cx)
-                    .debug_selector(|| "tool-stop".into())
-                    .on_click(cx.listener(|this, _, _, cx| {
+                let stop =
+                    text_button("tool-stop", t("tools.stop"), false, cx).on_click(cx.listener(|this, _, _, cx| {
                         this._work = Task::ready(());
                         this.state = State::Failed("stopped");
                         cx.notify();
@@ -144,7 +142,6 @@ impl SyncView {
                     Side::Right => "tools.sync.right_empty",
                 };
                 let anew = text_button("tool-anew", t("tools.sync.anew"), false, cx)
-                    .debug_selector(|| "tool-anew".into())
                     .on_click(cx.listener(|this, _, _, cx| this.begin_anew(cx)));
                 message("unplugged", t(says), vec![again(), anew], cx).into_any_element()
             }
@@ -178,7 +175,6 @@ impl SyncView {
         }
         let has_work = sum.copied + sum.replaced + sum.deleted > 0;
         let start = text_button("tool-run", t("tools.sync.start"), true, cx)
-            .debug_selector(|| "tool-run".into())
             .disabled(!has_work)
             .on_click(cx.listener(|this, _, window, cx| this.start(window, cx)));
         foot(self.is_alone, says.join(" "), vec![start]).into_any_element()

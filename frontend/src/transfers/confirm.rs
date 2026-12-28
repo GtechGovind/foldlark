@@ -127,11 +127,9 @@ fn show(steps: Rc<Vec<Step>>, at: usize, heard: Heard, window: &mut Window, cx: 
         let colors = colors(cx);
         let no = text_button("transfers-no", t("transfers.cancel"), step.weight == Weight::Danger, cx)
             .track_focus(&safe)
-            .debug_selector(|| "transfers-no".into())
             .on_click(move |_, window, cx| on_no(Reply::No, window, cx));
         let yes = text_button("transfers-yes", step.yes, step.weight == Weight::Little, cx)
             .when(step.weight == Weight::ForGood, |button| button.bg(colors.danger).text_color(colors.on_accent))
-            .debug_selector(|| "transfers-yes".into())
             .on_click(move |_, window, cx| on_yes(Reply::Yes, window, cx));
         let color = if step.weight == Weight::Little { colors.accent_text } else { colors.danger };
         let head = question(step.icon, color, step.title.clone(), step.meaning.clone(), cx);

@@ -11,8 +11,11 @@ use gpui::{
 
 use super::sheet::{lines, part, scroll_by_key, sheet};
 use crate::{
-    app::Backend,
-    files::{kind_icon, words::Kind},
+    app::{Backend, read_each},
+    files::{
+        kind_icon,
+        words::{Kind, clock, day_and_month},
+    },
     ui::{
         controls::pressable,
         text::{number, size, t},
@@ -38,16 +41,9 @@ impl FolderLook {
         let engine = Backend::engine(cx);
         // Without a thread the page stays at zero, as for an empty folder that is still read.
         let reading = engine.media.inside(folder.clone()).ok().map(|reading| {
-            cx.spawn(async move |this, cx| {
-                while let Some(inside) = reading.next().await {
-                    let shown = this.update(cx, |this: &mut Self, cx| {
-                        this.inside = inside;
-                        cx.notify();
-                    });
-                    if shown.is_err() {
-                        return;
-                    }
-                }
+            read_each(reading, cx, |this: &mut Self, inside, cx| {
+                this.inside = inside;
+                cx.notify();
             })
         });
         let offset = engine.files.clock_offset();
@@ -128,7 +124,5 @@ impl Render for FolderLook {
 /// Such as "2 Dec 2026, 09:15". `offset` is what the user's clock adds to world time, in seconds.
 pub fn exact(date: SystemTime, offset: i64) -> String {
     let (year, month, day) = calendar(day_of(date, offset));
-    let month = t(crate::files::words::MONTHS[month - 1]);
-    let day = t("files.date.short").replacen("{day}", &day.to_string(), 1).replacen("{}", month, 1);
-    format!("{day} {year}, {}", crate::files::words::clock(date, offset))
+    format!("{} {year}, {}", day_and_month(day, month), clock(date, offset))
 }

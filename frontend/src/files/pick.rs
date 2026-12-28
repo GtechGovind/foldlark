@@ -18,7 +18,7 @@ use crate::{
     ui::{
         controls::{icon_button, text_button},
         icons::icon,
-        text::{number, t, t_with},
+        text::{counted, t},
         theme::colors,
     },
 };
@@ -178,8 +178,7 @@ impl FolderView {
         let count = bar.found.as_ref().map_or(0, Vec::len);
         let hint = match &bar.found {
             Err(BadRegex) => t("files.filter.unfinished").to_owned(),
-            Ok(_) if count == 1 => t("files.pick.one").to_owned(),
-            Ok(_) => t_with("files.pick.found", number(count)),
+            Ok(_) => counted(count, "files.pick.one", "files.pick.found"),
         };
         // What is selected already stays so.
         let select = if self.selection.count() == 0 { "files.pick.select" } else { "files.pick.add" };

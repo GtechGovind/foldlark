@@ -261,9 +261,7 @@ impl PlayerView {
             .gap(px(12.))
             // Pressing the picture plays and pauses. Beside a button nothing happens.
             .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
-            .child(
-                play.debug_selector(|| "preview-play".into()).on_click(cx.listener(|this, _, _, cx| this.toggle(cx))),
-            )
+            .child(play.on_click(cx.listener(|this, _, _, cx| this.toggle(cx))))
             .child(match self.has_end() {
                 true => div()
                     .flex_1()

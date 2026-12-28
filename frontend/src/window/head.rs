@@ -4,8 +4,8 @@ use std::{cell::Cell, rc::Rc};
 
 use backend_core::{actions::ActionId, navigation::Place, settings::Tool};
 use gpui::{
-    AnyElement, Bounds, Context, InteractiveElement, IntoElement, ParentElement, Role, StatefulInteractiveElement,
-    Styled, div, px,
+    AnyElement, Bounds, Context, InteractiveElement, IntoElement, ParentElement, Role, SharedString,
+    StatefulInteractiveElement, Styled, div, px,
 };
 use gpui_component::{Disableable, ElementExt, button::Button, tooltip::Tooltip};
 
@@ -16,13 +16,15 @@ use crate::{
     ui::{
         controls::{component_icon, icon_button, pressable, text_button, with_shortcut},
         icons::icon,
-        text::{number, size, t, t_with},
+        text::{counted, number, size, t, t_with},
         theme::{Colors, colors, sizes},
         touch,
     },
 };
 
 const HEIGHT: f32 = 68.;
+/// In a narrower sheet, the size of what is selected would take the room of the name.
+const FOR_SIZE: f32 = 860.;
 
 impl MainWindow {
     /// `None` on Home and in Settings, which have heads of their own.
@@ -44,7 +46,7 @@ impl MainWindow {
         }
         let shown = shown?;
         let facts = self.active_pane()?.facts(cx);
-        let bar = bar.pl(px(20.)).pr(px(14.)).child(self.title(place, facts, cx));
+        let bar = bar.pl(px(20.)).pr(px(14.)).child(self.title(place, facts, width, cx));
         if facts.is_failed {
             return Some(bar.into_any_element());
         }
@@ -65,11 +67,13 @@ impl MainWindow {
     }
 
     /// The name, which turns into the path when it is clicked, and the counts.
-    fn title(&self, place: &Place, facts: FolderFacts, cx: &mut Context<Self>) -> impl IntoElement + use<> {
+    fn title(&self, place: &Place, facts: FolderFacts, width: f32, cx: &mut Context<Self>) -> impl IntoElement + use<> {
         let colors = colors(cx);
         let name = self.place_name(place, cx);
         let folder = if let Place::Folder(folder) = place { Some(folder) } else { None };
-        let status = status(facts);
+        let full = SharedString::from(status(facts));
+        let status =
+            if width < FOR_SIZE { status(FolderFacts { selected_size: 0, ..facts }).into() } else { full.clone() };
         let branch = self.active_pane().and_then(|pane| pane.shown_folder()?.read(cx).branch());
         div()
             .flex_1()
@@ -98,13 +102,14 @@ impl MainWindow {
                     .id("status")
                     .role(Role::Status)
                     // A screen reader hears only names, not the texts inside.
-                    .aria_label(status.clone())
+                    .aria_label(full.clone())
                     .flex_none()
                     // On the line of the bigger letters beside it.
                     .pt(px(5.))
                     .whitespace_nowrap()
                     .text_color(colors.muted)
-                    .child(status),
+                    .child(status)
+                    .tooltip(move |window, cx| Tooltip::new(full.clone()).build(window, cx)),
             )
             .children(branch.map(|branch| branch_sign(branch, &colors)))
     }
@@ -209,8 +214,7 @@ fn status(facts: FolderFacts) -> String {
 fn count(items: usize) -> String {
     match items {
         0 => t("window.items.none").into(),
-        1 => t("window.items.one").into(),
-        _ => t_with("window.items.many", number(items)),
+        _ => counted(items, "window.items.one", "window.items.many"),
     }
 }
 

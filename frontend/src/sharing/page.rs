@@ -179,7 +179,6 @@ impl Sharing {
         let is_over = page.has_ended || page.problem.is_some();
         let again = is_over.then(|| {
             text_button("sharing-page-again", t("sharing.page.again"), false, cx)
-                .debug_selector(|| "sharing-page-again".into())
                 .on_click(self.press(cx, |this, cx| this.open_page(cx)))
         });
         let close = t(if is_over { "sharing.close" } else { "sharing.page.stop" });
@@ -201,7 +200,6 @@ impl Sharing {
             .children(again)
             .child(
                 small_button("sharing-page-close", "close", close)
-                    .debug_selector(|| "sharing-page-close".into())
                     .on_click(self.press(cx, |this, cx| this.close_page(cx))),
             )
     }

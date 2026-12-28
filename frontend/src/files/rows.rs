@@ -10,7 +10,7 @@ use backend_engine::files::{FolderEvent, Rows};
 use gpui::{AppContext, Context, Task, Window};
 
 use super::{FolderView, cloud::Clouds, draw::states::State, views::Origin};
-use crate::app::Backend;
+use crate::app::{Backend, read_each_in};
 
 /// A folder that answers sooner than this never shows placeholders.
 const PATIENCE: Duration = Duration::from_millis(100);
@@ -56,13 +56,7 @@ impl FolderView {
         self.folder = Some(folder);
         self.wait(cx);
         self.signing_in = Task::ready(());
-        self.reader = cx.spawn_in(window, async move |this, cx| {
-            while let Some(event) = events.next().await {
-                if this.update_in(cx, |this, window, cx| this.folder_event(event, window, cx)).is_err() {
-                    break;
-                }
-            }
-        });
+        self.reader = read_each_in(events, window, cx, |this, event, window, cx| this.folder_event(event, window, cx));
     }
 
     /// Placeholders come after a moment. From then on the seconds are counted, until the folder is here.

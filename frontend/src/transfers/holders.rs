@@ -10,7 +10,7 @@ use super::{
     words,
 };
 use crate::{
-    app::Backend,
+    app::{Backend, read_each},
     ui::{
         controls::{component_icon, text_button},
         text::{t, t_with},
@@ -41,21 +41,13 @@ impl Transfers {
         let Some(files) = self.work(id).map(|work| work.busy_files()).filter(|files| !files.is_empty()) else { return };
         // Without an answer the line about the file says that some app has it.
         let Ok(job) = Backend::engine(cx).operations.holders(files) else { return };
-        let finder = cx.spawn(async move |this, cx| {
-            while let Some(holders) = job.next().await {
-                // The window may be closed by now.
-                let known = this.update(cx, |this, cx| {
-                    cx.notify();
-                    let Some(work) = this.work(id) else { return };
-                    let is_free = holders.is_empty();
-                    work.holders = holders;
-                    if is_free && work.when_free {
-                        this.go_on(id, cx);
-                    }
-                });
-                if known.is_err() {
-                    return;
-                }
+        let finder = read_each(job, cx, move |this, holders, cx| {
+            cx.notify();
+            let Some(work) = this.work(id) else { return };
+            let is_free = holders.is_empty();
+            work.holders = holders;
+            if is_free && work.when_free {
+                this.go_on(id, cx);
             }
         });
         if let Some(work) = self.work(id) {

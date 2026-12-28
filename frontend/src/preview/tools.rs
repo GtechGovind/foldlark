@@ -14,7 +14,7 @@ use crate::ui::{
     controls::pressable,
     icons::icon,
     motion,
-    text::{size, t},
+    text::{size, t, t_with_both},
     theme::{colors, low_shadow, small_shadow},
     touch,
 };
@@ -177,7 +177,7 @@ pub(super) fn of(done: u64, total: u64) -> String {
     {
         done = number.into();
     }
-    t("preview.done_of").replacen("{}", &done, 1).replacen("{}", &total, 1)
+    t_with_both("preview.done_of", &done, &total)
 }
 
 /// Stands for a file that takes a while.

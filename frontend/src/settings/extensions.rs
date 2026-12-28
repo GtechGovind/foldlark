@@ -6,9 +6,9 @@ use backend_core::settings::{Extension, Manifest, Trouble, Want};
 use backend_engine::{Running, extensions::Offer};
 use gpui::{
     AnyElement, App, Context, Div, IntoElement, ParentElement, PathPromptOptions, Stateful, StatefulInteractiveElement,
-    Styled, Window, div, prelude::*, px,
+    Styled, Window, div, px,
 };
-use gpui_component::{WindowExt, button::Button};
+use gpui_component::WindowExt;
 
 use super::{
     SettingsView,
@@ -17,7 +17,7 @@ use super::{
     options::{Control::Part, Group, Page, Part as Own, Setting},
 };
 use crate::{
-    app::{self, Backend, Command},
+    app::{self, Backend, Command, answer},
     menus,
     transfers::{
         self,
@@ -25,7 +25,7 @@ use crate::{
         parts::{question, sheet, text},
     },
     ui::{
-        controls::text_button,
+        controls::{close_button, text_button},
         icons::icon,
         text::{t, t_with},
         theme::{colors, letters},
@@ -81,10 +81,7 @@ impl SettingsView {
     pub(super) fn check_extension(&mut self, zip: PathBuf, window: &mut Window, cx: &mut Context<Self>) {
         let checking = Backend::engine(cx).extensions.look_into(zip);
         self.extension_work = Some(cx.spawn_in(window, async move |view, cx| {
-            let offer = match checking {
-                Ok(checking) => checking.next().await.unwrap_or(Err("failed")),
-                Err(_) => Err("failed"),
-            };
+            let offer = answer(checking, "failed", "failed").await;
             // The page may be closed by now.
             let _ = view.update_in(cx, |view, window, cx| match offer {
                 Ok(offer) if offer.must_ask() => {
@@ -118,10 +115,7 @@ impl SettingsView {
         let run = self.run.clone();
         // Not kept, because it goes on when the page is closed, and the menus must hear of it.
         cx.spawn_in(window, async move |_, cx| {
-            let result = match work {
-                Ok(work) => work.next().await.unwrap_or(Err("failed")),
-                Err(_) => Err("failed"),
-            };
+            let result = answer(work, "failed", "failed").await;
             // The window may be closed by now.
             let _ = cx.update(|window, cx| {
                 app::follow_changes(cx);
@@ -214,11 +208,10 @@ pub(super) fn ask(
             which.clone(),
             cx,
         ));
-        let no = closes("extension-no", "settings.extensions.no", cx).track_focus(&safe);
+        let no = close_button("extension-no", t("settings.extensions.no"), false, cx).track_focus(&safe);
         let install = install.clone();
-        let yes = text_button("extension-yes", t("settings.extensions.yes"), true, cx)
-            .debug_selector(|| "extension-yes".into())
-            .on_click(move |_, window, cx| {
+        let yes =
+            text_button("extension-yes", t("settings.extensions.yes"), true, cx).on_click(move |_, window, cx| {
                 window.close_dialog(cx);
                 install(window, cx);
             });
@@ -245,14 +238,8 @@ fn problem(code: &str, window: &mut Window, cx: &mut App) {
     window.open_dialog(cx, move |dialog, _, cx| {
         let title = t("settings.extensions.problem");
         let head = question("warning", colors(cx).danger, title.into(), words.into(), cx);
-        let close = closes("extension-close", "menus.add_on.close", cx).track_focus(&button);
+        let close = close_button("extension-close", t("menus.add_on.close"), false, cx).track_focus(&button);
         sheet(dialog, WIDTH, 24., title, body(head, None::<gpui::Div>, [close]), cx).centered()
     });
     focus.focus(window, cx);
-}
-
-fn closes(id: &'static str, label: &'static str, cx: &App) -> Button {
-    text_button(id, t(label), false, cx)
-        .debug_selector(move || id.into())
-        .on_click(|_, window, cx| window.close_dialog(cx))
 }

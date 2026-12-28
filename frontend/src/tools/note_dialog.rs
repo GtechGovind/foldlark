@@ -11,11 +11,11 @@ use gpui_component::{
 
 use super::{list_dialog::close_on_escape, problem, problem_line};
 use crate::{
-    app::Backend,
+    app::{Backend, answer},
     transfers::{confirm::body, parts::sheet},
     ui::{
-        controls::{quiet, text_button},
-        text::{t, t_with},
+        controls::{close_button, quiet, text_button},
+        text::{file_name, t, t_with},
         theme::letters,
     },
 };
@@ -57,10 +57,7 @@ impl NoteDialog {
         let note = self.note.read(cx).value().to_string();
         let work = Backend::engine(cx).organise.save_note(self.item.clone(), note);
         self.saving = Some(cx.spawn_in(window, async move |this, cx| {
-            let saved = match work {
-                Ok(work) => work.next().await.unwrap_or(Err("stopped")),
-                Err(_) => Err("no_thread"),
-            };
+            let saved = answer(work, "no_thread", "stopped").await;
             // The window may be closed by now.
             let _ = this.update_in(cx, |this, window, cx| {
                 this.saving = None;
@@ -76,7 +73,7 @@ impl NoteDialog {
 
 impl Render for NoteDialog {
     fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
-        let name = self.item.file_name().unwrap_or(self.item.as_os_str()).to_string_lossy().into_owned();
+        let name = file_name(&self.item);
         let head = div()
             .flex()
             .flex_col()
@@ -96,11 +93,8 @@ impl Render for NoteDialog {
                     .child(Textarea::new(&self.note).aria_label(t("tools.note")).appearance(false).h(px(180.))),
             )
             .children(self.problem.map(|text| problem_line(text, cx)));
-        let no = text_button("tools-cancel", t("tools.cancel"), false, cx)
-            .debug_selector(|| "tools-cancel".into())
-            .on_click(|_, window, cx| window.close_dialog(cx));
+        let no = close_button("tools-cancel", t("tools.cancel"), false, cx);
         let yes = text_button("tools-save", t("tools.save"), true, cx)
-            .debug_selector(|| "tools-save".into())
             .on_click(cx.listener(|this, _, window, cx| this.save(window, cx)));
         // Enter starts a new line, so Ctrl Enter saves.
         div()

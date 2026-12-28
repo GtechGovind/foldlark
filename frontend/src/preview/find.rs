@@ -15,7 +15,7 @@ use crate::{
     ui::{
         controls::icon_button,
         icons::icon,
-        text::{number, t},
+        text::{number, t, t_with_both},
         theme::{colors, letters, small_shadow},
     },
 };
@@ -161,7 +161,7 @@ impl Find {
         match self.now {
             Some((page, place)) => {
                 let before: usize = self.found[..page].iter().map(|found| found.places.len()).sum();
-                t("preview.done_of").replacen("{}", &number(before + place + 1), 1).replacen("{}", &number(all), 1)
+                t_with_both("preview.done_of", number(before + place + 1), number(all))
             }
             None if self.is_searching => t("preview.find.searching").into(),
             None if self.words.is_empty() => String::new(),

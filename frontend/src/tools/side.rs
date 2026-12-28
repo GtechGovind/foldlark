@@ -14,11 +14,11 @@ use super::{
     rows::Rows,
 };
 use crate::{
-    app::Backend,
+    app::{Backend, answer},
     preview::to_image,
     ui::{
         controls::{component_icon, icon_button, text_button},
-        text::{number, t, t_with},
+        text::{file_name, number, t, t_with, t_with_both},
         theme::{MONO, colors},
     },
 };
@@ -69,10 +69,7 @@ impl SideView {
             self._work = cx.spawn(async move |this, cx| {
                 let mut pictures = [None, None];
                 for (at, picture) in both.into_iter().enumerate() {
-                    let picture = match picture {
-                        Ok(picture) => picture.next().await.unwrap_or(Err("stopped")),
-                        Err(_) => Err("no_thread"),
-                    };
+                    let picture = answer(picture, "no_thread", "stopped").await;
                     // One broken picture says so on its own side.
                     pictures[at] = picture.ok().and_then(to_image);
                 }
@@ -86,10 +83,7 @@ impl SideView {
         }
         let texts = engine.compare.texts(left, right);
         self._work = cx.spawn(async move |this, cx| {
-            let texts = match texts {
-                Ok(texts) => texts.next().await.unwrap_or(Err("stopped")),
-                Err(_) => Err("no_thread"),
-            };
+            let texts = answer(texts, "no_thread", "stopped").await;
             let _ = this.update(cx, |this, cx| {
                 match texts {
                     Ok(texts) => {
@@ -170,8 +164,7 @@ impl SideView {
         let says = if row.is_same {
             text(&texts.left, row.left)
         } else {
-            let both = t_with("tools.side.differs", text(&texts.left, row.left));
-            both.replacen("{}", &text(&texts.right, row.right), 1)
+            t_with_both("tools.side.differs", text(&texts.left, row.left), text(&texts.right, row.right))
         };
         self.rows
             .thin_line(at, says, window, cx)
@@ -184,7 +177,6 @@ impl SideView {
     fn body(&self, cx: &mut Context<Self>) -> AnyElement {
         let again = || {
             text_button("tool-again", t("tools.look_again"), false, cx)
-                .debug_selector(|| "tool-again".into())
                 .icon(component_icon("refresh"))
                 .on_click(cx.listener(|this, _, _, cx| this.look(cx)))
         };
@@ -200,7 +192,7 @@ impl SideView {
             }
             State::Pictures(pictures) => {
                 let half = |at: usize, picture: &Option<Arc<RenderImage>>| {
-                    let name = page::file_name(&self.files[at]);
+                    let name = file_name(&self.files[at]);
                     div()
                         .id(("tool-picture", at))
                         .role(gpui::Role::Image)
@@ -242,7 +234,6 @@ impl SideView {
             .on_click(cx.listener(|this, _, _, cx| this.go(false, cx)));
         let next = text_button("tool-next", t("tools.side.next"), false, cx)
             .icon(component_icon("down"))
-            .debug_selector(|| "tool-next".into())
             .on_click(cx.listener(|this, _, _, cx| this.go(true, cx)));
         Some(foot(self.is_alone, says, vec![before, next]).into_any_element())
     }

@@ -13,7 +13,7 @@ use crate::{
     files::{kind_icon, words::Kind},
     transfers,
     ui::{
-        text::{number, size, t, t_with},
+        text::{counted, number, size, t, t_with},
         theme::{colors, sizes},
     },
 };
@@ -81,11 +81,7 @@ impl Listing {
 
     /// Such as "12 files, 2 folders, 3 MB when extracted".
     pub fn facts(&self) -> String {
-        let count = |count: u64, one, many| match count {
-            0 => None,
-            1 => Some(t(one).to_owned()),
-            count => Some(t_with(many, number(count as usize))),
-        };
+        let count = |count: u64, one, many| (count > 0).then(|| counted(count as usize, one, many));
         let facts = [
             count(self.amount.files, "preview.archive.one_file", "preview.archive.files"),
             count(self.amount.folders, "preview.archive.one_folder", "preview.archive.folders"),

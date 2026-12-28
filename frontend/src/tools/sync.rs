@@ -15,7 +15,7 @@ use gpui::{App, Context, KeyDownEvent, Task, Window};
 
 use super::rows::Rows;
 use crate::{
-    app::{Backend, Command, FileWork, Run},
+    app::{Backend, Command, FileWork, Run, answer, read_to_end},
     transfers::ask_sync_delete,
     window,
 };
@@ -71,20 +71,17 @@ impl SyncView {
             self.state = State::Failed("no_thread");
             return;
         };
-        self._work = cx.spawn(async move |this, cx| {
-            while let Some(news) = look.next().await {
-                if this.update(cx, |this, cx| this.heard(news, cx)).is_err() {
-                    return;
-                }
-            }
-            // The view may be gone by now.
-            let _ = this.update(cx, |this, cx| {
+        self._work = read_to_end(
+            look,
+            cx,
+            |this, news, cx| this.heard(news, cx),
+            |this, cx| {
                 if matches!(this.state, State::Looking(_)) {
                     this.state = State::Failed("stopped");
                     cx.notify();
                 }
-            });
-        });
+            },
+        );
     }
 
     pub(super) fn heard(&mut self, news: Planning, cx: &mut Context<Self>) {
@@ -116,10 +113,7 @@ impl SyncView {
         cx.notify();
         let forget = Backend::engine(cx).sync.begin_anew(left, right);
         self._work = cx.spawn(async move |this, cx| {
-            let done = match forget {
-                Ok(forget) => forget.next().await.unwrap_or(Err("stopped")),
-                Err(_) => Err("no_thread"),
-            };
+            let done = answer(forget, "no_thread", "stopped").await;
             // The view may be gone by now.
             let _ = this.update(cx, |this, cx| match done {
                 Ok(()) => {

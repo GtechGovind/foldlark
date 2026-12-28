@@ -13,7 +13,7 @@ use backend_core::{
     settings::StartIn,
 };
 use backend_engine::last_session::LastTime;
-use gpui::{Anchor, App, Context, Global, InteractiveElement, Task, Window};
+use gpui::{Anchor, App, Context, Global, Task, Window};
 use gpui_component::{WindowExt, button::Button, notification::Notification};
 
 use super::{MainWindow, going::Missing, opening, remember};
@@ -109,7 +109,7 @@ fn offer(cx: &mut App) {
         let note = note.placement(Anchor::BottomCenter).action(move |_, _, cx| {
             let view = view.clone();
             let button: Button = text_button("bring-back", t("window.session.bring_back"), true, cx);
-            button.debug_selector(|| "bring-back".into()).on_click(cx.listener(move |note, _, window, cx| {
+            button.on_click(cx.listener(move |note, _, window, cx| {
                 note.dismiss(window, cx);
                 let _ = view.update(cx, |_, cx| cx.defer(bring_back_last));
             }))

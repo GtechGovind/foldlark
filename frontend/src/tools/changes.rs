@@ -14,7 +14,7 @@ use gpui::{
 
 use super::page::{INSIDE, arrows, message, note, page, pick, to_settings, waiting, worded};
 use crate::{
-    app::{Backend, Command, Run},
+    app::{Backend, Command, Run, read_each},
     files::words::deleted as when,
     ui::{
         controls::pressable,
@@ -77,19 +77,12 @@ impl ChangesView {
             self.list = List::Failed("tools.failed");
             return cx.notify();
         };
-        self.reading = cx.spawn(async move |view, cx| {
-            while let Some(changes) = changes.next().await {
-                let shown = view.update(cx, |view, cx| {
-                    view.list = match changes {
-                        Ok(changes) => List::Ready(changes),
-                        Err(_) => List::Failed("tools.changes.off"),
-                    };
-                    cx.notify();
-                });
-                if shown.is_err() {
-                    return;
-                }
-            }
+        self.reading = read_each(changes, cx, |view, changes, cx| {
+            view.list = match changes {
+                Ok(changes) => List::Ready(changes),
+                Err(_) => List::Failed("tools.changes.off"),
+            };
+            cx.notify();
         });
         cx.notify();
     }

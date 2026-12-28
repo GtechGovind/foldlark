@@ -22,7 +22,7 @@ use crate::window::{
     words::settings_problem,
 };
 use crate::{
-    app::Backend,
+    app::{Backend, read_each},
     tools,
     ui::{
         controls::{icon_button, pressable, with_shortcut},
@@ -59,33 +59,19 @@ impl Sidebar {
         let engine = Backend::engine(cx);
         // Without a thread there are no drives to show. The failure is logged by the engine.
         let drives = match engine.drives.watch() {
-            Ok(drives) => cx.spawn(async move |this, cx| {
-                while let Some(drives) = drives.next().await {
-                    let update = this.update(cx, |this, cx| {
-                        this.panes.values().for_each(|pane| pane.drives_changed(&drives, cx));
-                        this.sidebar.drives = drives;
-                        this.follow_tree(cx);
-                        cx.notify();
-                    });
-                    if update.is_err() {
-                        return;
-                    }
-                }
+            Ok(drives) => read_each(drives, cx, |this, drives, cx| {
+                this.panes.values().for_each(|pane| pane.drives_changed(&drives, cx));
+                this.sidebar.drives = drives;
+                this.follow_tree(cx);
+                cx.notify();
             }),
             Err(_) => Task::ready(()),
         };
         // Without a thread they are only missing, like the drives.
         let linux = match engine.drives.watch_linux() {
-            Ok(systems) => cx.spawn(async move |this, cx| {
-                while let Some(systems) = systems.next().await {
-                    let update = this.update(cx, |this, cx| {
-                        this.sidebar.linux = systems;
-                        cx.notify();
-                    });
-                    if update.is_err() {
-                        return;
-                    }
-                }
+            Ok(systems) => read_each(systems, cx, |this, systems, cx| {
+                this.sidebar.linux = systems;
+                cx.notify();
             }),
             Err(_) => Task::ready(()),
         };
@@ -102,16 +88,9 @@ impl Sidebar {
             }
         });
         let cloud = match engine.places.cloud() {
-            Ok(roots) => cx.spawn(async move |this, cx| {
-                while let Some(roots) = roots.next().await {
-                    let update = this.update(cx, |this, cx| {
-                        this.sidebar.cloud = roots;
-                        cx.notify();
-                    });
-                    if update.is_err() {
-                        return;
-                    }
-                }
+            Ok(roots) => read_each(roots, cx, |this, roots, cx| {
+                this.sidebar.cloud = roots;
+                cx.notify();
             }),
             // As with the drives.
             Err(_) => Task::ready(()),

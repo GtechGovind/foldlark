@@ -20,7 +20,7 @@ use super::{
 use crate::{
     transfers::parts::{sheet, text},
     ui::{
-        controls::{pressable, quiet, text_button},
+        controls::{close_button, pressable, quiet},
         icons::icon,
         text::t,
         theme::{colors, letters},
@@ -117,7 +117,7 @@ impl Render for Chooser {
             self.found.len(),
             cx.processor(|this, lines: Range<usize>, _, cx| this.lines(lines, cx)),
         );
-        let done = text_button("columns-done", t("files.columns.done"), true, cx);
+        let done = close_button("columns-done", t("files.columns.done"), true, cx);
         div()
             .flex()
             .flex_col()
@@ -126,7 +126,7 @@ impl Render for Chooser {
                 Input::new(&self.filter).aria_label(t("files.columns.filter")).appearance(false).cleanable(true),
             ))
             .child(list.h(px(HEIGHT)))
-            .child(div().flex().justify_end().child(done.on_click(|_, window, cx| window.close_dialog(cx))))
+            .child(div().flex().justify_end().child(done))
     }
 }
 

@@ -23,7 +23,7 @@ use crate::{
     ui::{
         controls::{component_icon, icon_button, text_button},
         icons::icon,
-        text::{number, size, t, t_with},
+        text::{file_name, number, size, t, t_with, t_with_both},
         theme::{colors, letters},
     },
 };
@@ -47,8 +47,7 @@ impl DuplicatesView {
 
     fn title(&self, group: usize, cx: &Context<Self>) -> AnyElement {
         let copies = &self.copies[group];
-        let says =
-            t_with("tools.duplicates.group", number(copies.files().count())).replacen("{}", &size(copies.size), 1);
+        let says = t_with_both("tools.duplicates.group", number(copies.files().count()), size(copies.size));
         div()
             .h(line_height(cx))
             .flex()
@@ -123,9 +122,8 @@ impl DuplicatesView {
         let again = || text_button("tool-again", t("tools.look_again"), false, cx).icon(component_icon("refresh"));
         match &self.state {
             State::Looking(finding) => {
-                let stop = text_button("tool-stop", t("tools.stop"), false, cx)
-                    .debug_selector(|| "tool-stop".into())
-                    .on_click(cx.listener(|this, _, _, cx| {
+                let stop =
+                    text_button("tool-stop", t("tools.stop"), false, cx).on_click(cx.listener(|this, _, _, cx| {
                         this._work = Task::ready(());
                         this.state = State::Stopped;
                         cx.notify();
@@ -133,7 +131,7 @@ impl DuplicatesView {
                 let (says, part) = match finding {
                     Some(Finding::Comparing { done, total }) => {
                         let part = *done as f64 / (*total).max(1) as f64;
-                        let says = t_with("tools.duplicates.comparing", size(*done)).replacen("{}", &size(*total), 1);
+                        let says = t_with_both("tools.duplicates.comparing", size(*done), size(*total));
                         (says, Some(part as f32))
                     }
                     Some(Finding::Looking(files)) => {
@@ -165,13 +163,12 @@ impl DuplicatesView {
         let mut says = if going == 0 {
             t_with("tools.duplicates.wasted", size(wasted))
         } else {
-            t_with("tools.duplicates.sum", count(going)).replacen("{}", &size(freed), 1)
+            t_with_both("tools.duplicates.sum", count(going), size(freed))
         };
         if let Some(line) = left_out_line(left_out) {
             says = format!("{says} {line}");
         }
         let remove = text_button("tool-run", t("tools.duplicates.remove"), true, cx)
-            .debug_selector(|| "tool-run".into())
             .disabled(going == 0)
             .on_click(cx.listener(|this, _, window, cx| this.remove(window, cx)));
         foot(self.is_alone, says, vec![remove]).into_any_element()
@@ -208,7 +205,7 @@ impl Render for DuplicatesView {
                 .into_any_element(),
         );
         let has_list = matches!(self.state, State::Ready(_)) && !self.copies.is_empty();
-        let about: SharedString = page::file_name(&self.folder).into();
+        let about: SharedString = file_name(&self.folder).into();
         let foot = match self.state {
             State::Ready(left_out) if !self.copies.is_empty() => Some(self.foot(&left_out, cx)),
             _ => None,

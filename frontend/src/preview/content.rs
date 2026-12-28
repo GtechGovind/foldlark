@@ -26,7 +26,7 @@ use super::{
 };
 use crate::ui::{
     controls::icon_button,
-    text::{number, size, t, t_with},
+    text::{counted, number, size, t, t_with, t_with_both},
 };
 
 pub enum Content {
@@ -219,13 +219,11 @@ impl Content {
                 let mut buttons = Vec::new();
                 if view.read(cx).has_selection() {
                     let view = view.clone();
-                    let copy = icon_button("preview-copy", "copy", t("preview.copy_selected"))
-                        .debug_selector(|| "preview-copy".into());
+                    let copy = icon_button("preview-copy", "copy", t("preview.copy_selected"));
                     buttons.push(copy.on_click(move |_, window, cx| view.update(cx, |view, cx| view.copy(window, cx))));
                 }
                 let view = view.clone();
-                let find = icon_button("preview-search", "search", t("preview.find"))
-                    .debug_selector(|| "preview-search".into());
+                let find = icon_button("preview-search", "search", t("preview.find"));
                 buttons
                     .push(find.on_click(move |_, window, cx| view.update(cx, |view, cx| view.open_find(window, cx))));
                 buttons
@@ -248,10 +246,7 @@ impl Content {
             Self::Text(view) => {
                 let view = view.read(cx);
                 let mut facts = vec![size(view.bytes())];
-                facts.extend(view.lines().map(|lines| match lines {
-                    1 => t("preview.one_line").into(),
-                    lines => t_with("preview.lines", number(lines as usize)),
-                }));
+                facts.extend(view.lines().map(|lines| counted(lines as usize, "preview.one_line", "preview.lines")));
                 // Nearly every file is UTF-8, so only the others say it.
                 match view.encoding() {
                     Encoding::Utf8 => {}
@@ -265,10 +260,7 @@ impl Content {
                 let (page, count) = view.read(cx).place();
                 vec![page_of(page, count)]
             }
-            Self::Sizes(view) => vec![match view.read(cx).count() {
-                1 => t("preview.one_size").into(),
-                count => t_with("preview.size_count", number(count)),
-            }],
+            Self::Sizes(view) => vec![counted(view.read(cx).count(), "preview.one_size", "preview.size_count")],
             Self::Model(view) => vec![t_with("preview.triangles", number(view.read(cx).triangles() as usize))],
             Self::Player(view) => {
                 let (picture, seconds) = view.read(cx).facts();
@@ -286,5 +278,5 @@ impl Content {
 
 /// Such as "Page 3 of 12". `page` counts from 0.
 pub fn page_of(page: usize, count: usize) -> String {
-    t("preview.page_of").replacen("{}", &number(page + 1), 1).replacen("{}", &number(count), 1)
+    t_with_both("preview.page_of", number(page + 1), number(count))
 }

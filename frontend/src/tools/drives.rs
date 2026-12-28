@@ -17,7 +17,7 @@ use gpui_component::scroll::ScrollableElement;
 
 use super::page::{INSIDE, arrows, note, page, waiting};
 use crate::{
-    app::{Backend, Command, Run},
+    app::{Backend, Command, Run, read_each, run_later},
     home::{opens_menu, words::health_hint},
     menus::{self, Leaves, Tools},
     ui::{
@@ -50,27 +50,14 @@ impl DrivesView {
     pub fn new(run: Run, cx: &mut Context<Self>) -> Self {
         let engine = Backend::engine(cx);
         let drives = match engine.drives.watch() {
-            Ok(drives) => cx.spawn(async move |view, cx| {
-                while let Some(drives) = drives.next().await {
-                    if view.update(cx, |view, cx| view.show(drives, cx)).is_err() {
-                        return;
-                    }
-                }
-            }),
+            Ok(drives) => read_each(drives, cx, |view, drives, cx| view.show(drives, cx)),
             // The engine logs it, and the page says that there are none.
             Err(_) => Task::ready(()),
         };
         let mounted = match engine.drives.in_folders() {
-            Ok(mounted) => cx.spawn(async move |view, cx| {
-                while let Some(mounted) = mounted.next().await {
-                    let shown = view.update(cx, |view, cx| {
-                        view.mounted = mounted;
-                        cx.notify();
-                    });
-                    if shown.is_err() {
-                        return;
-                    }
-                }
+            Ok(mounted) => read_each(mounted, cx, |view, mounted, cx| {
+                view.mounted = mounted;
+                cx.notify();
             }),
             // The engine logs it. The folders are still there, only not in this list.
             Err(_) => Task::ready(()),
@@ -114,23 +101,14 @@ impl DrivesView {
     fn ask_care(&mut self, roots: Vec<ItemPath>, cx: &mut Context<Self>) {
         // Without a thread there is no hint and no Eject here. The menu still has it.
         let Ok(running) = Backend::engine(cx).drives.care(roots) else { return };
-        self.asking = cx.spawn(async move |view, cx| {
-            while let Some(care) = running.next().await {
-                let shown = view.update(cx, |view, cx| {
-                    view.care = care;
-                    cx.notify();
-                });
-                if shown.is_err() {
-                    return;
-                }
-            }
+        self.asking = read_each(running, cx, |view, care, cx| {
+            view.care = care;
+            cx.notify();
         });
     }
 
     fn send(&self, command: Command, window: &mut Window, cx: &mut Context<Self>) {
-        let run = self.run.clone();
-        // The window reads this page while it runs a command, so it must not be busy with this click.
-        window.defer(cx, move |window, cx| run(command, window, cx));
+        run_later(&self.run, command, window, cx);
     }
 
     fn go(&self, folder: &ItemPath, event: &ClickEvent, window: &mut Window, cx: &mut Context<Self>) {

@@ -8,7 +8,7 @@ use gpui::{Context, IntoElement, ObjectFit, RenderImage, Task, div, img, prelude
 
 use super::{Preview, PreviewEvent, to_image};
 use crate::{
-    app::Backend,
+    app::{Backend, read_each},
     home::words::name,
     ui::{
         controls::pressable,
@@ -53,15 +53,10 @@ impl Strip {
         // Without a picture the file has its icon, so a problem here needs no message.
         let reading = (!missing.is_empty()).then(|| Backend::engine(cx).media.thumbnails(missing, EDGE).ok()).flatten();
         self.reader = reading.map(|reading| {
-            cx.spawn(async move |this, cx| {
-                while let Some((at, picture)) = reading.next().await {
-                    // The preview may be closed by now.
-                    let _ = this.update(cx, |this, cx| {
-                        if let Some(small) = this.strip.small.get_mut(at) {
-                            small.image = to_image(picture);
-                            cx.notify();
-                        }
-                    });
+            read_each(reading, cx, |this, (at, picture), cx| {
+                if let Some(small) = this.strip.small.get_mut(at) {
+                    small.image = to_image(picture);
+                    cx.notify();
                 }
             })
         });

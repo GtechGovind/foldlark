@@ -45,19 +45,17 @@ impl MainWindow {
         let is_several = touch::selects_several();
         let selected = colors(cx).selected;
         let several = icon_button("touch-several", "check", t("window.select_several"))
-            .debug_selector(|| "touch-several".into())
             .toggled(is_several)
             .when(is_several, |button| button.bg(selected))
             .on_click(cx.listener(|_, _, _, cx| {
                 touch::select_several(!touch::selects_several());
                 cx.notify();
             }));
-        let more = icon_button("touch-more", "more", t("window.tool.more"))
-            .debug_selector(|| "touch-more".into())
-            .disabled(!has_selection)
-            .on_click(cx.listener(|this, event: &ClickEvent, window, cx| {
+        let more = icon_button("touch-more", "more", t("window.tool.more")).disabled(!has_selection).on_click(
+            cx.listener(|this, event: &ClickEvent, window, cx| {
                 this.run(Command::ShowMenu(event.position()), window, cx);
-            }));
+            }),
+        );
         let bar = div()
             .id("touch-bar")
             .debug_selector(|| "touch-bar".into())

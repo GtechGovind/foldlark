@@ -64,7 +64,6 @@ impl Render for Transfers {
             .child(
                 icon_button("transfers-hide", "close", t("transfers.hide"))
                     .size(px(34.))
-                    .debug_selector(|| "transfers-hide".into())
                     .on_click(cx.listener(|this, _, _, cx| this.show_panel(Panel::Closed, cx))),
             );
         let rows = div()

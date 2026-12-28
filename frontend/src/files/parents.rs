@@ -18,8 +18,8 @@ use gpui::{
 
 use super::{FolderView, draw::icons::kind_icon, sizes::SMALL_ICON};
 use crate::{
-    app::{Backend, Command},
-    ui::theme::colors,
+    app::{Backend, Command, read_each},
+    ui::{text::file_name, theme::colors},
 };
 
 /// How wide each column of a parent is, with the line beside it.
@@ -110,14 +110,7 @@ impl FolderView {
             return Column::new(folder, None, Task::ready(()));
         };
         let own = folder.clone();
-        let reader = cx.spawn(async move |this, cx| {
-            while let Some(event) = events.next().await {
-                // The pane may be closing.
-                if this.update(cx, |this, cx| this.parent_event(&own, event, cx)).is_err() {
-                    break;
-                }
-            }
-        });
+        let reader = read_each(events, cx, move |this, event, cx| this.parent_event(&own, event, cx));
         Column::new(folder, Some(open), reader)
     }
 
@@ -203,10 +196,7 @@ impl FolderView {
 
     fn parent_column(&self, at: usize, cx: &mut Context<Self>) -> AnyElement {
         let column = &self.parents.columns[at];
-        let name = column
-            .folder
-            .file_name()
-            .map_or_else(|| column.folder.display().to_string(), |name| name.to_string_lossy().into_owned());
+        let name = file_name(&column.folder);
         let rows = uniform_list(
             ("parent-rows", at),
             column.rows.visible.len(),

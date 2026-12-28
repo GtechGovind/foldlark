@@ -168,7 +168,6 @@ impl Sharing {
         let key = if self.items.is_empty() { "sharing.choose" } else { "sharing.choose_others" };
         div().flex().flex_none().justify_end().px(px(12.)).pb(px(8.)).child(
             text_button("sharing-choose", t(key), self.items.is_empty(), cx)
-                .debug_selector(|| "sharing-choose".into())
                 // The first step gets the whole line.
                 .when(self.items.is_empty(), |button| button.flex_1())
                 .on_click(self.press(cx, |this, cx| this.choose(To::Later, cx))),

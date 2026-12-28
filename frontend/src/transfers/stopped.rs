@@ -50,27 +50,23 @@ pub fn open(view: WeakEntity<Transfers>, work: &Work, window: &mut Window, cx: &
         };
         let head = question(icon, colors(cx).accent_text, t(title).into(), format!("{done} {}", t(way_on)), cx);
         let (stop, on) = (view.clone(), view.clone());
-        let stop = text_button("transfers-give-up", t("transfers.stop"), false, cx)
-            .debug_selector(|| "transfers-give-up".into())
-            .on_click(move |_, window, cx| {
-                window.close_dialog(cx);
-                // The window may be closing.
-                let _ = stop.update(cx, |view, cx| view.close(id, window, cx));
+        let stop = text_button("transfers-give-up", t("transfers.stop"), false, cx).on_click(move |_, window, cx| {
+            window.close_dialog(cx);
+            // The window may be closing.
+            let _ = stop.update(cx, |view, cx| view.close(id, window, cx));
+        });
+        let on = text_button("transfers-go-on", t(go_on), true, cx).on_click(move |_, window, cx| {
+            window.close_dialog(cx);
+            // The window may be closing.
+            let _ = on.update(cx, |view, cx| {
+                let again = view.work(id).and_then(|work| work.again.clone());
+                if is_full {
+                    (view.run)(Command::OpenSettingsPage(STORAGE_PAGE), window, cx);
+                } else if let Some(task) = again {
+                    view.instead(id, (*task).clone(), cx);
+                }
             });
-        let on = text_button("transfers-go-on", t(go_on), true, cx)
-            .debug_selector(|| "transfers-go-on".into())
-            .on_click(move |_, window, cx| {
-                window.close_dialog(cx);
-                // The window may be closing.
-                let _ = on.update(cx, |view, cx| {
-                    let again = view.work(id).and_then(|work| work.again.clone());
-                    if is_full {
-                        (view.run)(Command::OpenSettingsPage(STORAGE_PAGE), window, cx);
-                    } else if let Some(task) = again {
-                        view.instead(id, (*task).clone(), cx);
-                    }
-                });
-            });
+        });
         let bar = div().child(bar(part, 6., cx));
         sheet(dialog, WIDTH, 24., t(title), body(head, Some(bar), [stop, on]), cx).centered().overlay_closable(false)
     })

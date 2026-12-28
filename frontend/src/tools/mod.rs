@@ -82,14 +82,14 @@ pub use rules::RulesPage;
 pub use tags::{about, sign, signs, spoken};
 
 use crate::{
-    app::{Backend, Command, Organising, Run},
+    app::{Backend, Command, Organising, Run, answer},
     transfers::{
         confirm::{WIDTH, body},
         parts::{question, sheet},
     },
     ui::{
-        controls::text_button,
-        text::{number, t, t_with},
+        controls::{close_button, text_button},
+        text::{counted, t, t_with},
         theme::colors,
     },
 };
@@ -164,17 +164,12 @@ fn ask_to_remove(list: List, items: usize, run: Run, window: &mut Window, cx: &m
     window.open_dialog(cx, move |dialog, _, cx| {
         let title = t_with("tools.remove.ask", &list.name);
         let head = question("tag", colors(cx).accent_text, title.clone(), t_with("tools.remove.why", count(items)), cx);
-        let no = text_button("tools-keep", t("tools.cancel"), false, cx)
-            .track_focus(&safe)
-            .debug_selector(|| "tools-keep".into())
-            .on_click(|_, window, cx| window.close_dialog(cx));
+        let no = close_button("tools-keep", t("tools.cancel"), false, cx).track_focus(&safe);
         let (run, id) = (run.clone(), list.id);
-        let yes = text_button("tools-remove", t("tools.remove"), true, cx)
-            .debug_selector(|| "tools-remove".into())
-            .on_click(move |_, window, cx| {
-                window.close_dialog(cx);
-                finish(Backend::engine(cx).organise.remove_list(id), run.clone(), window, cx);
-            });
+        let yes = text_button("tools-remove", t("tools.remove"), true, cx).on_click(move |_, window, cx| {
+            window.close_dialog(cx);
+            finish(Backend::engine(cx).organise.remove_list(id), run.clone(), window, cx);
+        });
         sheet(dialog, WIDTH, 24., title, body(head, None::<gpui::Div>, [no, yes]), cx)
             .centered()
             // Enter must not be a yes by accident.
@@ -190,10 +185,7 @@ fn ask_to_remove(list: List, items: usize, run: Run, window: &mut Window, cx: &m
 fn finish(work: io::Result<Running<Result<(), &'static str>>>, run: Run, window: &mut Window, cx: &mut App) {
     window
         .spawn(cx, async move |cx| {
-            let done = match work {
-                Ok(work) => work.next().await.unwrap_or(Err("stopped")),
-                Err(_) => Err("no_thread"),
-            };
+            let done = answer(work, "no_thread", "stopped").await;
             if let Err(code) = done {
                 // The window may be closed by now. Then nobody can be told.
                 let _ = cx.update(|window, cx| run(Command::Tell(problem(code)), window, cx));
@@ -219,10 +211,7 @@ fn problem(code: &str) -> &'static str {
 
 /// Such as "1 item".
 pub fn count(items: usize) -> String {
-    match items {
-        1 => t("tools.items.one").into(),
-        _ => t_with("tools.items.many", number(items)),
-    }
+    counted(items, "tools.items.one", "tools.items.many")
 }
 
 /// The name of what a pane lists. A search that is not saved is called by its words.

@@ -8,7 +8,7 @@ use gpui::{
     SharedString, Stateful, Styled, TextRun, Window, div, prelude::*, px,
 };
 use gpui_component::{
-    ElementExt, Icon, Sizable,
+    ElementExt, Icon, Sizable, WindowExt,
     button::{Button, ButtonVariants},
     input::{Input, InputState},
 };
@@ -22,10 +22,16 @@ use super::{
 };
 use crate::menus;
 
+/// Tests find it by its id.
+fn named_button(id: impl Into<ElementId>) -> Button {
+    let id = id.into();
+    Button::new(id.clone()).debug_selector(|| id.to_string())
+}
+
 /// A square button with one of our icons. The label is read aloud and shown at the pointer.
 pub fn icon_button(id: impl Into<ElementId>, icon: &str, label: impl Into<SharedString>) -> Button {
     let label = label.into();
-    Button::new(id)
+    named_button(id)
         .ghost()
         // The icon takes three quarters of this.
         .with_size(px(26.7))
@@ -72,13 +78,18 @@ pub fn with_shortcut(label: &str, action: ActionId, cx: &App) -> String {
 
 /// A button with a word: the main one of a screen in the accent, the others quiet.
 pub fn text_button(id: impl Into<ElementId>, label: impl Into<SharedString>, is_main: bool, cx: &App) -> Button {
-    let button = Button::new(id)
+    let button = named_button(id)
         .label(label)
         .h(px(touch::target(38.)))
         .px(px(16.))
         .rounded(px(11.))
         .font_weight(FontWeight(600.));
     if is_main { button.primary() } else { button.ghost().bg(quiet(cx)) }
+}
+
+/// A [`text_button`] that only closes the dialog it is in.
+pub fn close_button(id: impl Into<ElementId>, label: impl Into<SharedString>, is_main: bool, cx: &App) -> Button {
+    text_button(id, label, is_main, cx).on_click(|_, window, cx| window.close_dialog(cx))
 }
 
 /// Behind quiet buttons and boxes that lie on a sheet.

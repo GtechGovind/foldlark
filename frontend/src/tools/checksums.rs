@@ -10,9 +10,9 @@ use gpui_component::input::{InputEvent, InputState};
 
 use super::cover::on_escape;
 use crate::{
-    app::{Backend, Command, FileWork, Run},
+    app::{Backend, Command, FileWork, Run, read_to_end},
     transfers,
-    ui::text::{number, size, t, t_with},
+    ui::text::{counted, number, size, t, t_with, t_with_both},
 };
 
 pub struct Checksums {
@@ -117,19 +117,17 @@ impl Checksums {
             self.state = State::Failed("failed");
             return;
         };
-        self.reading = cx.spawn(async move |page, cx| {
-            while let Some(event) = running.next().await {
-                if page.update(cx, |page, cx| page.heard(event, cx)).is_err() {
-                    return;
-                }
-            }
-            let _ = page.update(cx, |page, cx| {
+        self.reading = read_to_end(
+            running,
+            cx,
+            |page, event, cx| page.heard(event, cx),
+            |page, cx| {
                 if page.state == State::Reading {
                     page.state = State::Ready;
                     cx.notify();
                 }
-            });
-        });
+            },
+        );
     }
 
     fn heard(&mut self, event: SumEvent, cx: &mut Context<Self>) {
@@ -188,15 +186,12 @@ impl Checksums {
 
     /// How far it is or what came out, in a few words.
     pub(super) fn status(&self, wanted: Option<&str>) -> String {
-        let files = || match self.files.len() {
-            1 => t("tools.sums.one").to_owned(),
-            many => t_with("tools.sums.many", number(many)),
-        };
+        let files = || counted(self.files.len(), "tools.sums.one", "tools.sums.many");
         let mut words = match self.state {
             State::Looking => return t("tools.sums.looking").into(),
             State::Failed(code) => return why(code).into(),
             State::Reading => {
-                let read = t_with("tools.sums.reading", size(self.read)).replacen("{}", &size(self.bytes), 1);
+                let read = t_with_both("tools.sums.reading", size(self.read), size(self.bytes));
                 return format!("{}, {read}", files());
             }
             State::Ready => vec![files()],
@@ -205,8 +200,7 @@ impl Checksums {
         match self.work {
             Work::Check(_) => match self.sums.len() - count(Match::Right) {
                 0 => words.push(t("tools.sums.all_right").into()),
-                1 => words.push(t("tools.sums.one_wrong").into()),
-                bad => words.push(t_with("tools.sums.not_right", number(bad))),
+                bad => words.push(counted(bad, "tools.sums.one_wrong", "tools.sums.not_right")),
             },
             Work::Make(_) if wanted.is_some() && count(Match::Right) == 0 => {
                 words.push(t("tools.sums.no_match").into())

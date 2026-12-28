@@ -72,7 +72,6 @@ impl Properties {
                 let remove = icon_button(("library-remove", at), "close", label)
                     // Windows cannot keep a library without a folder.
                     .disabled(folders.len() == 1)
-                    .debug_selector(move || format!("library-remove-{at}"))
                     .on_click(cx.listener(move |this, _, _, cx| this.change_library(|all| drop(all.remove(at)), cx)));
                 div()
                     .flex()
@@ -83,7 +82,6 @@ impl Properties {
             })
             .collect();
         let add = text_button("library-add", t("properties.library.add"), false, cx)
-            .debug_selector(|| "library-add".into())
             .on_click(cx.listener(|this, _, window, cx| this.ask_for_folders(window, cx)));
         let list = div().flex_1().min_w_0().flex().flex_col().items_start().gap(px(4.));
         let list = list.child(div().w_full().children(rows)).child(add);
@@ -149,10 +147,8 @@ impl Properties {
         });
         let usual = text_button("look-usual", t("properties.look.usual"), false, cx)
             .disabled(now == Value::Same(None))
-            .debug_selector(|| "look-usual".into())
             .on_click(cx.listener(|this, _, _, cx| this.change(Field::FolderIcon, None, cx)));
         let choose = text_button("look-choose", t("properties.look.choose"), false, cx)
-            .debug_selector(|| "look-choose".into())
             .on_click(cx.listener(|this, _, window, cx| this.ask_for_icon(window, cx)));
         let own = now.text().and_then(|now| {
             let (file, _) = now.rsplit_once(',')?;

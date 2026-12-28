@@ -18,7 +18,7 @@ use gpui_component::{
 use crate::{
     app::{Command, FileWork, Run},
     ui::{
-        controls::{choice, field, text_button},
+        controls::{choice, close_button, field, text_button},
         text::{number, t, t_with},
         theme::{colors, letters},
     },
@@ -247,11 +247,8 @@ impl Render for Form {
             [_] => t("tools.archive").to_owned(),
             many => t_with("tools.archive.many", number(many.len())),
         };
-        let cancel = text_button("archive-cancel", t("tools.cancel"), false, cx)
-            .debug_selector(|| "archive-cancel".into())
-            .on_click(|_, window, cx| window.close_dialog(cx));
+        let cancel = close_button("archive-cancel", t("tools.cancel"), false, cx);
         let make = text_button("archive-make", t("tools.archive.make"), true, cx)
-            .debug_selector(|| "archive-make".into())
             .on_click(cx.listener(|this, _, window, cx| this.make(window, cx)));
         let fields = div()
             .flex()

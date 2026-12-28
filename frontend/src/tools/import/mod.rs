@@ -20,7 +20,7 @@ use gpui::{App, Context, FocusHandle, Focusable, PathPromptOptions, Task, Window
 
 use self::browse::Browse;
 use crate::{
-    app::{Backend, Command, FileWork, Run, change_settings},
+    app::{Backend, Command, FileWork, Run, change_settings, read_each, run_later},
     ui::text::t,
 };
 
@@ -47,15 +47,9 @@ pub struct ImportView {
 impl ImportView {
     pub fn new(run: Run, cx: &mut Context<Self>) -> Self {
         let focus = cx.focus_handle();
-        let watching = Backend::engine(cx).cameras.watch().ok().map(|cameras| {
-            cx.spawn(async move |this, cx| {
-                while let Some(cameras) = cameras.next().await {
-                    if this.update(cx, |this: &mut Self, cx| this.show_cameras(cameras, cx)).is_err() {
-                        break;
-                    }
-                }
-            })
-        });
+        let cameras = Backend::engine(cx).cameras.watch().ok();
+        let watching = cameras
+            .map(|cameras| read_each(cameras, cx, |this: &mut Self, cameras, cx| this.show_cameras(cameras, cx)));
         Self {
             run,
             is_alone: true,
@@ -109,16 +103,9 @@ impl ImportView {
             self.found = Err("failed");
             return;
         };
-        self.looking = cx.spawn(async move |this, cx| {
-            while let Some(found) = looking.next().await {
-                let shown = this.update(cx, |this, cx| {
-                    this.found = found;
-                    cx.notify();
-                });
-                if shown.is_err() {
-                    break;
-                }
-            }
+        self.looking = read_each(looking, cx, |this, found, cx| {
+            this.found = found;
+            cx.notify();
         });
     }
 
@@ -145,9 +132,7 @@ impl ImportView {
     }
 
     fn work(&self, import: Import, window: &mut Window, cx: &mut Context<Self>) {
-        let run = self.run.clone();
-        // The window may read this page to answer, so it runs once we are done.
-        window.defer(cx, move |window, cx| run(Command::Work(FileWork::Import(import)), window, cx));
+        run_later(&self.run, Command::Work(FileWork::Import(import)), window, cx);
     }
 
     fn change_folder(&mut self, window: &mut Window, cx: &mut Context<Self>) {

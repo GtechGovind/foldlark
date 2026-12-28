@@ -15,7 +15,7 @@ use super::{
     sheet::SheetView,
 };
 use crate::{
-    app::{Backend, Command},
+    app::{Backend, Command, answer, run_later},
     ui::{
         controls::icon_button,
         text::{size, t, t_with},
@@ -122,10 +122,7 @@ impl Preview {
         let reading = Backend::engine(cx).media.picture_text(shown.path.clone());
         shown.closer.words = Some(t("preview.words.reading").into());
         shown.closer.reading = Some(cx.spawn(async move |this, cx| {
-            let found = match reading {
-                Ok(reading) => reading.next().await.unwrap_or(Err("read_failed")),
-                Err(_) => Err("no_thread"),
-            };
+            let found = answer(reading, "no_thread", "read_failed").await;
             // An error means that the preview has closed.
             let _ = this.update(cx, |this, cx| {
                 let Some(shown) = &mut this.shown else { return };
@@ -177,8 +174,7 @@ impl Preview {
     fn properties(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         let Some(path) = self.shown.as_ref().map(|shown| shown.path.clone()) else { return };
         self.hide(cx);
-        let run = self.run.clone();
-        window.defer(cx, move |window, cx| run(Command::ShowProperties(vec![path]), window, cx));
+        run_later(&self.run, Command::ShowProperties(vec![path]), window, cx);
     }
 
     /// The buttons at the top for the shown file.

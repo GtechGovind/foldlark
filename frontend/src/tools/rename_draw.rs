@@ -22,7 +22,7 @@ use crate::{
     ui::{
         controls::{component_icon, field, icon_button, pressable, switch, text_button},
         icons::icon,
-        text::{number, t, t_with, t_with_both},
+        text::{counted, number, t, t_with, t_with_both},
         theme::{colors, letters, sizes},
     },
 };
@@ -73,18 +73,15 @@ impl BatchRename {
     fn status(&self) -> String {
         match (self.state, self.names.changed) {
             (State::Renaming, _) => t("tools.rename.running").into(),
-            (State::Reading(done, all), _) => {
-                t_with("tools.rename.reading", number(done)).replacen("{}", &number(all), 1)
-            }
+            (State::Reading(done, all), _) => t_with_both("tools.rename.reading", number(done), number(all)),
             _ if self.names.bad_regex.is_some() => t("tools.rename.bad_regex").into(),
-            _ if self.names.other_count.is_some() => t_with(
+            _ if self.names.other_count.is_some() => t_with_both(
                 "tools.rename.other_count",
                 number(self.names.other_count.unwrap_or_default()),
-            )
-            .replacen("{}", &number(self.list.items().len()), 1),
+                number(self.list.items().len()),
+            ),
             (_, 0) => t("tools.rename.nothing").into(),
-            (_, 1) => t("tools.rename.one").into(),
-            (_, many) => t_with("tools.rename.many", number(many)),
+            (_, changed) => counted(changed, "tools.rename.one", "tools.rename.many"),
         }
     }
 
@@ -108,7 +105,6 @@ impl BatchRename {
                 menus::open(page.presets_menu(cx), event.position(), page.run.clone(), window, cx);
             }));
         let start = text_button("rename-start", t("tools.rename.start"), true, cx)
-            .debug_selector(|| "rename-start".into())
             .disabled(!self.can_start())
             .on_click(cx.listener(|page, _, window, cx| page.start(window, cx)));
         let close = icon_button("tool-close", "close", t("tools.close"))
@@ -177,10 +173,7 @@ impl BatchRename {
         let colors = colors(cx);
         let problems = self.names.problems;
         let next = (problems > 0).then(|| {
-            let text = match problems {
-                1 => t("tools.rename.problem").to_owned(),
-                many => t_with("tools.rename.problems", number(many)),
-            };
+            let text = counted(problems, "tools.rename.problem", "tools.rename.problems");
             pressable("rename-problems", text.clone(), cx)
                 .debug_selector(|| "rename-problems".into())
                 .gap(px(6.))
