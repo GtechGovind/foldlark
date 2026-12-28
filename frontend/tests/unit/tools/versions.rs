@@ -41,7 +41,7 @@ fn open(cx: &mut TestAppContext) -> (Entity<VersionsWindow>, Asked, &mut VisualT
     let heard = asked.clone();
     let run: Run = Rc::new(move |command, _, _| heard.borrow_mut().push(command));
     let view = cx.update(|window, cx| show(r"C:\no\letter.txt".into(), run, window, cx));
-    view.update(cx, |view, _| (view.reader, view.clock_offset) = (Task::ready(()), 0));
+    view.update(cx, |view, _| view.reader = Task::ready(()));
     (view, asked, cx)
 }
 
@@ -67,7 +67,9 @@ fn click(name: &'static str, cx: &mut VisualTestContext) {
 }
 
 fn version(is_folder: bool) -> Version {
-    let kept = UNIX_EPOCH + Duration::from_secs(1_796_119_500);
+    // 10:05 on the clock of this PC, wherever it is.
+    let world = UNIX_EPOCH + Duration::from_secs(1_796_119_500);
+    let kept = UNIX_EPOCH + Duration::from_secs(1_796_119_500_u64.strict_add_signed(-clock_offset_at(world)));
     Version { path: r"\\localhost\C$\@GMT\no\letter.txt".into(), kept, modified: Some(kept), is_folder, size: 2048 }
 }
 

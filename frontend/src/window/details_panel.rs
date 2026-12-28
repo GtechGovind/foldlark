@@ -6,7 +6,7 @@ use backend_core::{
     actions::ActionId,
     items::{Item, ItemKind, day_of},
 };
-use backend_engine::drives::Permissions;
+use backend_engine::{drives::Permissions, files::clock_offset_at};
 use gpui::{
     AnimationExt, AnyElement, Context, Div, FontWeight, IntoElement, ObjectFit, ParentElement, Role, SharedString,
     Stateful, Styled, StyledImage, Window, div, img, prelude::*, px, relative,
@@ -18,7 +18,6 @@ use super::{
     details_sum::lines as together,
 };
 use crate::{
-    app::Backend,
     files::{
         kind_icon,
         words::{Kind, clock, short_day, size_of, type_of},
@@ -89,8 +88,8 @@ impl MainWindow {
             let sign = frame(PICTURE).child(icons::folder(px(76.), cx));
             return Some(panel.child(inside.child(sign).child(self.facts(name, lines, cx))).into_any_element());
         };
-        let offset = Backend::engine(cx).files.clock_offset();
         let now = SystemTime::now();
+        let when = |date| when(date, now, clock_offset_at(date));
         let picture = self.details.picture;
         let rights = self.details.rights.as_ref();
         let mut lines = vec![
@@ -102,10 +101,8 @@ impl MainWindow {
             ("window.details.size", size_of(&item, folder.total_of_selected())),
             ("window.details.pixels", picture.map(|it| format!("{} x {}", it.width, it.height)).unwrap_or_default()),
             match picture.and_then(|picture| picture.taken) {
-                Some(taken) => ("window.details.taken", when(taken, now, offset)),
-                None => {
-                    ("window.details.changed", item.modified.map(|date| when(date, now, offset)).unwrap_or_default())
-                }
+                Some(taken) => ("window.details.taken", when(taken)),
+                None => ("window.details.changed", item.modified.map(when).unwrap_or_default()),
             },
             ("window.details.rights", rights.map(|rights| mode_words(rights.mode)).unwrap_or_default()),
             ("window.details.owner", rights.map(owner_words).unwrap_or_default()),

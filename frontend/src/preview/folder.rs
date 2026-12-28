@@ -3,7 +3,10 @@
 use std::{path::PathBuf, time::SystemTime};
 
 use backend_core::items::{calendar, day_of};
-use backend_engine::media::{Inside, NewFile};
+use backend_engine::{
+    files::clock_offset_at,
+    media::{Inside, NewFile},
+};
 use gpui::{
     AnyElement, Context, EventEmitter, FontWeight, IntoElement, Render, ScrollHandle, SharedString, Task, Window, div,
     prelude::*, px,
@@ -29,7 +32,6 @@ pub struct ShowFile(pub PathBuf);
 pub struct FolderLook {
     folder: PathBuf,
     inside: Inside,
-    offset: i64,
     scroll: ScrollHandle,
     _reading: Option<Task<()>>,
 }
@@ -46,8 +48,7 @@ impl FolderLook {
                 cx.notify();
             })
         });
-        let offset = engine.files.clock_offset();
-        Self { folder, inside: Inside::default(), offset, scroll: ScrollHandle::new(), _reading: reading }
+        Self { folder, inside: Inside::default(), scroll: ScrollHandle::new(), _reading: reading }
     }
 
     /// Such as "1.4 GB", with a sign that there is more while it is added up.
@@ -82,7 +83,7 @@ impl FolderLook {
         let below = file.path.strip_prefix(&self.folder).unwrap_or(&file.path);
         let name = SharedString::from(below.to_string_lossy().into_owned());
         let ending = below.extension().map(|ending| ending.to_string_lossy().into_owned()).unwrap_or_default();
-        let facts = format!("{}, {}", exact(file.modified, self.offset), size(file.size));
+        let facts = format!("{}, {}", exact(file.modified, clock_offset_at(file.modified)), size(file.size));
         let path = file.path.clone();
         pressable(("preview-new-file", at), format!("{name}, {facts}"), cx)
             .debug_selector(move || format!("preview-new-file-{at}"))

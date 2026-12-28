@@ -43,10 +43,11 @@ fn autoplay_opens_the_page_for_cameras() {
 #[test]
 fn special_places_are_for_file_explorer() {
     let control_panel = "shell:ControlPanelFolder";
-    assert_eq!(wish(&[control_panel]), Wish::Special(control_panel.into()));
+    assert_eq!(wish(&[control_panel]), Wish::App(Ask::Folder(control_panel.into())));
+    assert_eq!(wish(&["shell:Fonts"]), Wish::Special("shell:Fonts".into()));
     assert_eq!(
         wish(&["/e,::{645FF040-5081-101B-9F08-00AA002F954E}"]),
-        Wish::Special("::{645FF040-5081-101B-9F08-00AA002F954E}".into())
+        Wish::App(Ask::Folder("::{645FF040-5081-101B-9F08-00AA002F954E}".into()))
     );
     assert_eq!(wish(&[r"\\server"]), Wish::Special(r"\\server".into()));
 }

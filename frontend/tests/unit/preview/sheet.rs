@@ -12,7 +12,7 @@ fn only_what_the_file_says_is_on_the_sheet() {
     });
     let modified = SystemTime::UNIX_EPOCH + Duration::from_secs(20_000 * 86_400);
     let sheet = Sheet { size: 2048, created: None, modified: Some(modified), details: details.collect() };
-    let parts = parts(Path::new(r"C:\photos\a.jpg"), &sheet, 0);
+    let parts = parts(Path::new(r"C:\photos\a.jpg"), &sheet, &|_| 0);
     let words: Vec<_> = parts
         .iter()
         .map(|part| (part.title, part.lines.iter().map(|(_, shown)| shown.to_string()).collect::<Vec<_>>().join("|")))

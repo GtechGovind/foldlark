@@ -78,7 +78,7 @@ pub fn run() {
         // Without a window, nobody could reach this copy.
         Start::NoPipe | Start::NoAnswer if ask == Ask::Ready => return,
         Start::NoPipe => None,
-        Start::NoAnswer => return say_stuck(),
+        Start::NoAnswer => return without_app(&ask),
         Start::HandedOver => return,
     };
     let copy = is_portable.then(|| portable::copy_when_read_only(&data)).flatten();
@@ -86,13 +86,18 @@ pub fn run() {
     let own = Own { read_only: copy, _private: None };
     let engine = Engine::new(&data);
     if later.is_none() && !engine.is_alone() {
-        return say_stuck();
+        return without_app(&ask);
     }
     run_with(engine, &data, ask, later, is_portable, own);
 }
 
-/// Two copies would write to the same files, so this one only says why it closes.
-fn say_stuck() {
+/// Two copies would write to the same files, so this one closes. A folder opens in File Explorer all the same.
+fn without_app(ask: &Ask) {
+    if let Ask::Folder(path) | Ask::Select(path) = ask
+        && explorer::show_special(path.as_os_str()).is_ok()
+    {
+        return;
+    }
     ui::language::follow_windows();
     instance::show_message(NAME, t("window.no_answer"));
 }

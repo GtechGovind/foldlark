@@ -1,5 +1,7 @@
 //! The page "Shortcuts": the keys of every action, and changing them by pressing the new ones.
 
+use std::time::{Duration, Instant};
+
 use backend_core::actions::{ACTIONS, Action, ActionId, Area, KeyMap, KeySet, Keys, Press};
 use gpui::{
     AnyElement, Context, FocusHandle, FontWeight, InputPreference, InteractiveElement, IntoElement, KeystrokeEvent,
@@ -72,14 +74,27 @@ pub const PAGE: Page = Page {
     ],
 };
 
+/// Two keys pressed within this time belong together, such as Ctrl K, Ctrl S. A later one corrects the first.
+const TOGETHER: Duration = Duration::from_secs(1);
+
 /// The action that gets new keys right now.
 pub struct NewKeys {
     action: ActionId,
     pressed: Option<Keys>,
+    pressed_at: Instant,
     focus: FocusHandle,
     /// Hears every key before anything else does, also Tab and Enter.
     _heard: Subscription,
     _left: Subscription,
+}
+
+/// The keys after one more press, which came `after` the one before.
+fn joined(before: Option<Keys>, after: Duration, press: Press) -> Keys {
+    match before {
+        // The second of two. A third one starts again.
+        Some(Keys { first, then: None }) if after < TOGETHER => Keys { first, then: Some(press) },
+        _ => Keys { first: press, then: None },
+    }
 }
 
 /// The actions whose name has `wanted` in it.
@@ -195,7 +210,8 @@ impl SettingsView {
             }
         });
         let left = cx.on_blur(&focus, window, |view, _, cx| view.stop_hearing(cx));
-        self.new_keys = Some(NewKeys { action, pressed: None, focus, _heard: heard, _left: left });
+        self.new_keys =
+            Some(NewKeys { action, pressed: None, pressed_at: Instant::now(), focus, _heard: heard, _left: left });
         cx.notify();
     }
 
@@ -214,11 +230,8 @@ impl SettingsView {
         }
         let key = event.keystroke.key.to_lowercase();
         let press = Press { ctrl: held.control, alt: held.alt, shift: held.shift, key };
-        new.pressed = Some(match new.pressed.take() {
-            // The second of two. A third one starts again.
-            Some(Keys { first, then: None }) => Keys { first, then: Some(press) },
-            _ => Keys { first: press, then: None },
-        });
+        new.pressed = Some(joined(new.pressed.take(), new.pressed_at.elapsed(), press));
+        new.pressed_at = Instant::now();
         cx.notify();
     }
 
@@ -253,3 +266,7 @@ impl SettingsView {
         Some(row(t(label), reset).into_any_element())
     }
 }
+
+#[cfg(test)]
+#[path = "../../tests/unit/settings/shortcuts.rs"]
+mod tests;

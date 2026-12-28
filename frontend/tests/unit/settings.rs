@@ -662,3 +662,11 @@ fn an_app_that_runs_from_a_folder_offers_nothing_that_changes_windows(cx: &mut T
     assert!(test.sees(&ready).is_none() && test.sees(&start).is_none());
     assert!(test.sees("settings-content").is_some());
 }
+
+#[test]
+fn a_portable_copy_offers_nothing_that_writes_to_windows() {
+    for label in ["settings.takeover", "settings.start_with_windows", "settings.keep_running", "settings.autoplay"] {
+        let setting = options::Setting { label, control: options::Control::Part(options::Part::AutoPlay) };
+        assert!(setting.is_offered(false) && !setting.is_offered(true), "{label}");
+    }
+}

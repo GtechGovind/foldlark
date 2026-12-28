@@ -20,14 +20,13 @@ use backend_system::{
 };
 pub use backend_system::{folders::PlaceItem, network::CloudRoot};
 
-pub use crate::windows_places::PlaceEvent;
+pub use crate::windows_places::{PlaceEvent, known};
 use crate::{
     Cancel, Running, Shared,
     archives::Archives,
     drives::{Found, Inside, find, first_folders_in},
     home::hides,
     remote::places,
-    windows_places::known,
 };
 
 /// More names than this in one folder are of no use to somebody who types.

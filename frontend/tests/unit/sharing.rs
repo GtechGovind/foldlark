@@ -107,6 +107,8 @@ fn without_files_the_user_chooses_them_first(cx: &mut TestAppContext) {
     assert!(test.heard().contains("Share chosen.txt"));
     // Windows' own window cannot open in a test, which the panel says.
     fs::write(test.root.join("chosen.txt"), "x").unwrap();
+    // Nobody is there to take it. Until that is clear, the rows still move under the mouse.
+    test.until("the sending has ended", |view| !view.works.iter().any(|work| work.is_running()));
     test.click("sharing-windows");
     test.until("Windows is told", |view| view.limits.iter().any(|code| code == "no_windows_sharing"));
 }

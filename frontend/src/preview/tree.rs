@@ -15,6 +15,7 @@ use crate::ui::{
     icons::icon,
     text::{counted, t},
     theme::{MONO, colors, sizes},
+    touch,
 };
 
 const ROW: f32 = 26.;
@@ -137,7 +138,7 @@ impl TreeView {
             .aria_level(line.depth + 1)
             .aria_selected(row == self.now)
             .when(line.inside > 0, |row| row.aria_expanded(!is_folded))
-            .h(px(ROW))
+            .h(px(touch::target(ROW)))
             .w_full()
             .pl(px(line.depth as f32 * STEP_IN))
             .pr(px(20.))
