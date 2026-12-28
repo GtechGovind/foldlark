@@ -22,7 +22,7 @@ use backend_core::{
 };
 use backend_system::{folders::long_path, operations::OperationError};
 use plugin_api::{
-    Plugin, PluginError,
+    Plugin, PluginError, Wish,
     archives::{Done, Part, Question},
 };
 
@@ -179,7 +179,7 @@ impl Archives {
         let mut problem = Ok(());
         let done = self.logged(events::ARCHIVE_LIST, |archives| {
             let question = Question::List { archive: file.into() };
-            archives.call(&question, &|| stopped(), &mut |part| {
+            archives.call(&question, &|| Wish::stop_if(stopped()), &mut |part| {
                 if let Part::Entries(entries) = part {
                     problem = problem.and_then(|()| contents.add(entries));
                 }
@@ -199,11 +199,11 @@ impl Archives {
     pub fn call(
         &self,
         question: &Question,
-        stopped: &dyn Fn() -> bool,
+        wish: &dyn Fn() -> Wish,
         on_part: &mut dyn FnMut(Part),
     ) -> Result<Done, &'static str> {
-        self.0.plugin.call(question, SILENCE, stopped, on_part).map_err(|error| match error {
-            _ if stopped() => CANCELLED,
+        self.0.plugin.call_resting(question, SILENCE, wish, on_part).map_err(|error| match error {
+            _ if wish() == Wish::Stop => CANCELLED,
             PluginError::Failed(code) => names::known_code(&code),
             other => other.code(),
         })

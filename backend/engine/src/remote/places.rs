@@ -20,20 +20,19 @@ use backend_system::{
     operations::OperationError,
 };
 use plugin_api::{
-    PluginError,
+    PluginError, Wish,
     remote::{Answer, Entry, Part, Question, codes},
 };
 
-use super::{Parts, Remote};
+use super::{Inner, Remote};
 
 /// The plugin says every second that it works. This long means that it hangs.
 const SILENCE: Duration = Duration::from_secs(30);
 /// The settings know no server of this name.
 const UNKNOWN: OperationError = OperationError::Remote("unknown_server");
 
-/// One in the app. Tests have more, each with servers of other names. It keeps none of them alive, because they hold
-/// the database.
-static ALL: Mutex<Vec<Weak<Parts>>> = Mutex::new(Vec::new());
+/// One in the app. Tests have more, each with servers of other names. Those that ended keep no file open.
+static ALL: Mutex<Vec<Weak<Inner>>> = Mutex::new(Vec::new());
 
 pub fn register(remote: &Remote) {
     let mut all = ALL.lock().unwrap_or_else(PoisonError::into_inner);
@@ -51,9 +50,9 @@ pub struct Spot {
 pub fn spot(path: &Path) -> Result<Spot, OperationError> {
     let (name, inside) = split_remote(path).ok_or(OperationError::BadName)?;
     let all = ALL.lock().unwrap_or_else(PoisonError::into_inner);
-    let mut all = all.iter().filter_map(Weak::upgrade).map(Remote);
-    let found = all.find_map(|remote| remote.server(&name).map(|server| (remote, server)));
-    let (remote, server) = found.ok_or(UNKNOWN)?;
+    let mut living = all.iter().filter_map(Weak::upgrade).map(Remote);
+    let found = living.find_map(|remote| Some((remote.server(&name)?, remote)));
+    let (server, remote) = found.ok_or(UNKNOWN)?;
     Ok(Spot { remote, server, inside })
 }
 
@@ -63,7 +62,17 @@ pub fn ask(
     stopped: &dyn Fn() -> bool,
     on_part: &mut dyn FnMut(Part),
 ) -> Result<Answer, OperationError> {
-    remote.plugin.call(question, SILENCE, stopped, on_part).map_err(|error| match error {
+    ask_resting(remote, question, &|| Wish::stop_if(stopped()), on_part)
+}
+
+/// Like [`ask`], for long work that can also stand still for a while.
+pub fn ask_resting(
+    remote: &Remote,
+    question: &Question,
+    wish: &dyn Fn() -> Wish,
+    on_part: &mut dyn FnMut(Part),
+) -> Result<Answer, OperationError> {
+    remote.plugin.call_resting(question, SILENCE, wish, on_part).map_err(|error| match error {
         PluginError::Failed(code) => reason(&code),
         PluginError::Stopped => OperationError::Cancelled,
         PluginError::Missing | PluginError::OtherVersion => OperationError::Remote("no_remote_part"),

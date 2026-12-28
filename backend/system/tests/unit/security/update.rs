@@ -110,6 +110,8 @@ fn the_script_signs_what_the_app_reads() {
     let script = Path::new(env!("CARGO_MANIFEST_DIR")).join(r"..\..\installer\sign.ps1");
     let run = |more: &[&str], file: &str| {
         let made = Command::new("powershell")
+            // A newer PowerShell around us would lend it modules that it cannot load.
+            .env_remove("PSModulePath")
             .args(["-NoProfile", "-ExecutionPolicy", "Bypass", "-File"])
             .arg(&script)
             .args(more)

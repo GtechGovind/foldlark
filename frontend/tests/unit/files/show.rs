@@ -56,6 +56,16 @@ fn a_new_item_is_selected_when_it_appears(cx: &mut TestAppContext) {
 }
 
 #[gpui::test]
+fn new_items_are_selected_together_when_the_last_one_appears(cx: &mut TestAppContext) {
+    let mut test = Test::with(named(&["a.txt"]), cx);
+    test.view.update(test.cx, |view, cx| view.select_names(vec!["b.txt".into(), "c.txt".into()], cx));
+    test.send(FolderEvent::Rows(Rows { places: Some(vec![Some(0)]), ..named(&["a.txt", "b.txt"]) }));
+    assert!(test.selected().is_empty());
+    test.send(FolderEvent::Rows(Rows { places: Some(vec![Some(0), Some(1)]), ..named(&["a.txt", "b.txt", "c.txt"]) }));
+    assert_eq!(test.selected(), ["b.txt", "c.txt"]);
+}
+
+#[gpui::test]
 fn coming_back_finds_the_scroll_and_the_selection(cx: &mut TestAppContext) {
     let names: Vec<String> = (10..99).map(|number| format!("{number}.txt")).collect();
     let folder = TestFolder::new(&names.iter().map(String::as_str).collect::<Vec<_>>());
@@ -109,6 +119,26 @@ fn the_filter_narrows_and_escape_ends_it(cx: &mut TestAppContext) {
     // The keyboard is back in the list.
     test.cx.simulate_keystrokes("home");
     assert_eq!(test.selected(), ["cat.jpg"]);
+}
+
+#[gpui::test]
+fn the_selection_survives_sorting_filtering_and_a_refresh(cx: &mut TestAppContext) {
+    let folder = TestFolder::new(&["cat.jpg", "cat.txt", "dog.jpg"]);
+    let mut test = Test::at(Place::Folder(folder.0.clone()), cx);
+    test.until("rows", |view| view.state == State::Ready);
+    test.act(ActionId::SelectAll);
+    test.act(ActionId::FilterFolder);
+    test.cx.simulate_input("dog");
+    test.until("one row", |view| names(view) == ["dog.jpg"]);
+    // What the filter hides is safe from every action.
+    assert_eq!(test.selected(), ["dog.jpg"]);
+    test.act(ActionId::Refresh);
+    test.cx.simulate_keystrokes("escape");
+    test.until("all rows", |view| view.rows.visible.len() == 3);
+    assert_eq!(test.selected().len(), 3);
+    test.act(ActionId::SortByType);
+    test.until("another order", |view| view.look.order.by == backend_core::items::SortBy::Type);
+    assert_eq!(test.selected().len(), 3);
 }
 
 #[gpui::test]

@@ -222,3 +222,34 @@ fn a_small_window_shows_the_progress_card_beside_the_narrow_sidebar(cx: &mut Tes
     let card = cx.debug_bounds("transfers-card").unwrap();
     assert!(card.left() >= px(60.) && card.right() <= px(700.) && card.bottom() <= px(500.), "{card:?}");
 }
+
+#[gpui::test]
+fn what_was_pasted_is_selected_unless_the_user_went_on(cx: &mut TestAppContext) {
+    let (folder, view, cx) = start(cx, |folder| Place::Folder(with_files(folder.make("one"))));
+    let (one, from) = (folder.make("one"), folder.make("from"));
+    for name in ["new 1.txt", "new 2.txt", "late.txt"] {
+        fs::write(from.join(name), name).unwrap();
+    }
+    let selected = |view: &MainWindow, cx: &gpui::Context<MainWindow>| -> Vec<String> {
+        let items = view.selected(cx).into_iter();
+        items.map(|item| item.file_name().unwrap().to_string_lossy().into_owned()).collect()
+    };
+    select_b(&view, cx);
+    let paste = |cx: &mut VisualTestContext, names: &[&str]| {
+        let work = FileWork::Copy { items: names.iter().map(|name| from.join(name)).collect(), to: one.clone() };
+        run(&view, Command::Work(work), cx);
+    };
+    paste(cx, &["new 1.txt", "new 2.txt"]);
+    until(cx, |cx| view.update(cx, |view, cx| selected(view, cx) == ["new 1.txt", "new 2.txt"]));
+
+    paste(cx, &["late.txt"]);
+    // Before the copy can end here, because the window hears of it only now and then.
+    select_b(&view, cx);
+    until(cx, |cx| view.read_with(cx, |view, cx| view.transfers.read(cx).running() == 0));
+    until(cx, |_| one.join("late.txt").exists());
+    for _ in 0..20 {
+        std::thread::sleep(Duration::from_millis(10));
+        cx.run_until_parked();
+    }
+    view.update(cx, |view, cx| assert_eq!(selected(view, cx), ["b.txt"]));
+}

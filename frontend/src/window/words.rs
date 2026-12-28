@@ -77,6 +77,7 @@ pub fn blocked(needs: Needs) -> &'static str {
         Needs::OnThisPc => "window.blocked.on_a_server",
         Needs::RecycleBin => "window.blocked.not_in_recycle_bin",
         Needs::Clipboard => "window.blocked.nothing_to_paste",
+        Needs::Content => "window.blocked.nothing_copied",
         Needs::Back => "window.blocked.nothing_behind",
         Needs::Forward => "window.blocked.nothing_ahead",
         Needs::Up => "window.blocked.at_the_top",

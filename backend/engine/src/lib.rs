@@ -4,6 +4,8 @@
 //! and results arrive through the events of a [`Running`] job.
 
 pub mod archives;
+pub mod burning;
+pub mod checksums;
 pub mod dialogs;
 pub mod drives;
 pub mod explorer;
@@ -17,9 +19,12 @@ pub mod inspect;
 pub mod media;
 pub mod menus;
 pub mod operations;
+mod own;
+mod path_text;
 pub mod private;
 pub mod properties;
 pub mod remote;
+pub mod rules;
 mod running;
 pub mod search;
 pub mod security;
@@ -54,6 +59,7 @@ pub struct Engine {
     pub media: media::Media,
     pub menus: menus::Menus,
     pub operations: operations::Operations,
+    pub rules: rules::Rules,
     pub properties: properties::Properties,
     pub remote: remote::Remote,
     pub search: search::Search,
@@ -79,6 +85,7 @@ impl Engine {
         let git = git::Git::new(&shared.data);
         let settings = settings::SettingsStore::new(shared);
         let home = home::Home::new(shared);
+        let operations = operations::Operations::new(shared, &archives);
         Self {
             dialogs: dialogs::Dialogs::new(shared, &home),
             drives: drives::Drives::new(&archives),
@@ -88,7 +95,8 @@ impl Engine {
             inspect: inspect::Inspect,
             media: media::Media::new(shared, &archives),
             menus: menus::Menus::new(shared, &settings),
-            operations: operations::Operations::new(shared, &archives),
+            rules: rules::Rules::new(&operations),
+            operations,
             properties: properties::Properties,
             remote: remote::Remote::new(shared, &settings),
             search: search::Search::new(shared, git),

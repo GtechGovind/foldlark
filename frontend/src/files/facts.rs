@@ -6,12 +6,32 @@ use backend_core::{
 };
 use backend_engine::archives::InArchive;
 
+use backend_engine::operations::ToRename;
+
 use super::{FolderView, draw::states::State};
 
 impl FolderView {
     /// Full paths of the selected items, in the order shown.
     pub fn selected(&self) -> Vec<ItemPath> {
         self.selection.selected(&self.rows.visible).filter_map(|item| self.path(item)).collect()
+    }
+
+    /// The selected items for a batch rename, in the order shown. Numbers follow that order.
+    pub fn to_rename(&self) -> Vec<ToRename> {
+        let item = |at: usize| {
+            let item = &self.rows.items[at];
+            Some(ToRename { path: self.path(at)?, kind: item.kind, changed: item.modified })
+        };
+        self.selection.selected(&self.rows.visible).filter_map(item).collect()
+    }
+
+    /// The selected items, or all that are shown when nothing is selected. In the order shown.
+    pub fn listed(&self) -> Vec<(ItemPath, Item)> {
+        let item = |at: usize| Some((self.path(at)?, self.rows.items[at].clone()));
+        match self.selection.count() {
+            0 => self.rows.visible.iter().copied().filter_map(item).collect(),
+            _ => self.selection.selected(&self.rows.visible).filter_map(item).collect(),
+        }
     }
 
     /// The archive that the open folder is in, once it was read.

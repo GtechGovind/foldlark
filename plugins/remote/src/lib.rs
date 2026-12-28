@@ -24,7 +24,10 @@ use backend_core::{
     navigation::to_name,
     settings::{Server, ServerKind},
 };
-use plugin_api::remote::{Answer, Part, Question};
+use plugin_api::{
+    Wish,
+    remote::{Answer, Part, Question},
+};
 
 pub use ssh::askpass;
 
@@ -34,8 +37,8 @@ use stop::Stop;
 /// Without news, the app hears at least this often that we are at work.
 const BEAT: Duration = Duration::from_secs(1);
 
-/// Answers one question of the app. `send` gives false, and `stopped` true, when nobody wants the rest.
-pub fn answer(question: &Question, send: &dyn Fn(Part) -> bool, stopped: &dyn Fn() -> bool) -> Result<Answer, Problem> {
+/// Answers one question of the app. `send` gives false when nobody wants the rest.
+pub fn answer(question: &Question, send: &dyn Fn(Part) -> bool, wish: &dyn Fn() -> Wish) -> Result<Answer, Problem> {
     let stop = Stop::default();
     let (parts, news) = channel();
     thread::scope(|scope| {
@@ -48,8 +51,9 @@ pub fn answer(question: &Question, send: &dyn Fn(Part) -> bool, stopped: &dyn Fn
         let work = thread::Builder::new().name("remote".into()).spawn_scoped(scope, work).map_err(|_| FAILED)?;
         let mut told = Instant::now();
         loop {
-            if stopped() {
-                stop.set();
+            match wish() {
+                Wish::Stop => stop.set(),
+                now => stop.rest(now == Wish::Rest),
             }
             let part = match news.recv_timeout(Duration::from_millis(50)) {
                 Ok(part) => part,

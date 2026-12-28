@@ -107,7 +107,7 @@ pub(super) fn shared_memory(bytes: &[u8]) -> Result<Owned<HGLOBAL>> {
     }
 }
 
-fn read_memory(memory: HGLOBAL) -> Option<Vec<u8>> {
+pub(super) fn read_memory(memory: HGLOBAL) -> Option<Vec<u8>> {
     // SAFETY: the memory stays locked while it is copied, and Windows gives its size.
     unsafe {
         let start = GlobalLock(memory);

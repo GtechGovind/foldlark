@@ -175,9 +175,11 @@ pub fn accent_color(accent: Accent, dark: bool) -> Rgba {
 
 fn colors_of(dark: bool, accent: Accent, accent_folders: bool) -> Colors {
     let mut colors = if dark { dark_colors() } else { light_colors() };
-    colors.accent = accent_color(accent, dark);
-    colors.accent_text = colors.accent;
-    colors.selected = mix(colors.accent, colors.panel, if dark { 0.16 } else { 0.12 });
+    if accent != Accent::Blue {
+        colors.accent = accent_color(accent, dark);
+        colors.accent_text = colors.accent;
+        colors.selected = mix(colors.accent, colors.panel, if dark { 0.16 } else { 0.12 });
+    }
     if accent_folders {
         colors.folder_back = mix(colors.accent, rgb(0x00_0000), 0.85);
         colors.folder_front = mix(colors.accent, rgb(0xFF_FFFF), 0.75);

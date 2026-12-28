@@ -15,9 +15,12 @@ use std::{
 
 use backend_core::items::ItemKind;
 use backend_system::{folders::long_path, operations::OperationError};
-use plugin_api::remote::{End, Part, Progress, Question, Step};
+use plugin_api::{
+    Wish,
+    remote::{End, Part, Progress, Question, Step},
+};
 
-use super::places::{Spot, ask, look, reason, spot};
+use super::places::{Spot, ask_resting, look, reason, spot};
 
 /// The copies that were made since the start. A file that changed since has another key.
 pub struct Copies {
@@ -43,7 +46,7 @@ impl Copies {
 pub fn copy_of(
     path: &Path,
     most: u64,
-    stopped: &dyn Fn() -> bool,
+    wish: &dyn Fn() -> Wish,
     on_progress: &mut dyn FnMut(Progress),
 ) -> Result<PathBuf, OperationError> {
     let entry = look(path)?.ok_or(OperationError::NotFound)?;
@@ -82,7 +85,7 @@ pub fn copy_of(
         Part::Ended(_, how) => ended = how.map_err(|code| reason(&code)),
         _ => {}
     };
-    let asked = ask(&remote, &Question::Work { servers: vec![server], steps: vec![step] }, stopped, &mut take);
+    let asked = ask_resting(&remote, &Question::Work { servers: vec![server], steps: vec![step] }, wish, &mut take);
     asked.map(drop).and(ended).inspect_err(|_| remove(&folder))?;
     let mut rights = fs::metadata(&copy)?.permissions();
     rights.set_readonly(true);

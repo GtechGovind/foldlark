@@ -5,7 +5,7 @@ use std::{path::Path, sync::Arc};
 use backend_core::{
     items::{ItemKind, ItemPath},
     logs::{Job, events},
-    navigation::{Place, address_parts},
+    navigation::{Place, address_parts, is_remote},
     operations::check_target,
 };
 use backend_engine::{
@@ -23,7 +23,7 @@ use crate::files::{
     words::Kind,
 };
 use crate::{
-    app::{Backend, Command, FileWork},
+    app::{Backend, Command, FileWork, Run},
     menus,
     ui::{
         text::{number, t, t_with},
@@ -78,6 +78,23 @@ pub struct Over {
     picture: Option<Arc<RenderImage>>,
 }
 
+/// Hands files to Windows until the user lets go.
+pub fn drag_files(files: Vec<ItemPath>, run: Run, window: &Window, cx: &mut App) {
+    let shell = Backend::engine(cx).shell;
+    // Not inside an event: Windows runs its own loop here, and the window has to keep drawing.
+    let dragging = window.spawn(cx, async move |cx| {
+        let dragged = drag(shell, &files, None, cx);
+        if dragged == Dragged::WantsMove {
+            // To the Recycle Bin, in case the other app's copy is not complete after all. A closed window has
+            // nobody to ask, and then the files stay.
+            let _ = cx.update(|window, cx| {
+                run(Command::Work(FileWork::Delete { items: files, forever: false }), window, cx);
+            });
+        }
+    });
+    dragging.detach();
+}
+
 impl FolderView {
     /// Hands the selected files to Windows until the user lets go.
     pub(in crate::files) fn drag_out(&mut self, window: &Window, cx: &mut Context<Self>) {
@@ -85,19 +102,14 @@ impl FolderView {
         if files.is_empty() || !matches!(self.place, Place::Folder(_)) {
             return;
         }
-        let shell = Backend::engine(cx).shell;
-        // Not inside an event: Windows runs its own loop here, and the window has to keep drawing.
-        cx.spawn_in(window, async move |this, cx| {
-            let dragged = drag(shell, &files, None, cx);
-            // The pane may have closed during the drag.
-            let _ = this.update_in(cx, |this, window, cx| {
-                if dragged == Dragged::WantsMove {
-                    // To the Recycle Bin, in case the other app's copy is not complete after all.
-                    this.ask(Command::Work(FileWork::Delete { items: files, forever: false }), window, cx);
-                }
-            });
-        })
-        .detach();
+        drag_files(files, self.run.clone(), window, cx);
+    }
+
+    /// Files are held over something that lies on this pane.
+    pub fn files_elsewhere(&mut self, cx: &mut Context<Self>) {
+        if self.pointer.over.take().is_some() {
+            cx.notify();
+        }
     }
 
     pub(in crate::files) fn files_over(
@@ -180,6 +192,11 @@ impl FolderView {
             (Place::Folder(here), None) => Some(here.clone()),
             _ => None,
         }
+    }
+
+    /// The folder row that files are held over.
+    pub fn held_folder(&self) -> Option<ItemPath> {
+        self.path(self.pointer.over.as_ref()?.folder?)
     }
 
     pub(in crate::files) fn is_drop_target(&self, item: usize) -> bool {
@@ -327,6 +344,12 @@ fn named(files: &ExternalPaths, cx: &App) -> Vec<ItemPath> {
     packed.unwrap_or_else(|| files.paths().to_vec())
 }
 
+/// The dropped files, or `None` when they come out of an archive and are on the disk only for a while.
+pub fn dropped_on_disk(files: &ExternalPaths, cx: &App) -> Option<Vec<ItemPath>> {
+    let is_packed = cx.try_global::<OwnDrag>().is_some_and(|drag| drag.0.is_some());
+    (!is_packed).then(|| files.paths().to_vec())
+}
+
 /// Where dragged files come from.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum Origin {
@@ -346,6 +369,9 @@ fn how(files: &[ItemPath], to: &Path, keys: Modifiers, origin: Origin) -> Result
     }
     let drive = |path: &Path| path.components().next().map(|drive| drive.as_os_str().to_ascii_uppercase());
     let how = if keys.alt {
+        if is_remote(to) || may_be_inside(to) || files.iter().any(|file| is_remote(file)) {
+            return Err("files.drop.no_link");
+        }
         How::Link
     } else if keys.control {
         How::Copy

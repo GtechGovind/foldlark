@@ -3,21 +3,32 @@
 //! No file is touched here. Work is described as [`Step`]s, which `backend/system` carries out.
 
 pub mod admin;
+pub mod blake3;
+pub mod checksums;
 pub mod conflicts;
 pub mod danger;
 pub mod edits;
 pub mod journal;
+pub mod journal_many;
 #[cfg(test)]
 #[path = "../../tests/unit/operations/journal.rs"]
 mod journal_tests;
 pub mod names;
 pub(crate) mod paths;
+pub mod pictures;
+pub mod queue;
 pub mod received;
+pub mod rename_many;
+pub mod rename_rules;
 mod rows;
+pub mod split;
 #[cfg(test)]
 #[path = "../../tests/unit/operations.rs"]
 mod tests;
 pub mod undo;
+
+pub use paths::is_same;
+pub(crate) use paths::parts;
 
 use crate::{
     items::{ItemKind, ItemPath},
@@ -49,6 +60,12 @@ pub enum Step {
         path: ItemPath,
         kind: ItemKind,
     },
+    /// A new item at `to` that leads to the content of `from`.
+    Link {
+        from: ItemPath,
+        to: ItemPath,
+        kind: LinkKind,
+    },
     /// Delete to the Recycle Bin.
     Recycle {
         path: ItemPath,
@@ -74,6 +91,23 @@ pub enum Step {
     },
 }
 
+/// The ways one file or folder can be in two places.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum LinkKind {
+    /// A small file that opens the other one.
+    Shortcut,
+    /// Looks like the other one to every app, on any drive.
+    Symbolic,
+    /// The same for a folder on a drive of this PC, without special rights.
+    Junction,
+    /// A second name for one file. The content stays until both are deleted.
+    Hard,
+}
+
+impl LinkKind {
+    pub const ALL: [Self; 4] = [Self::Shortcut, Self::Symbolic, Self::Junction, Self::Hard];
+}
+
 impl Step {
     /// False for steps that are for good. Ask the user before running one.
     pub fn can_undo(&self) -> bool {
@@ -86,6 +120,7 @@ impl Step {
             Self::Copy { from, .. }
             | Self::Move { from, .. }
             | Self::Rename { from, .. }
+            | Self::Link { from, .. }
             | Self::Unpack { from, .. } => Some(from),
             Self::Recycle { path } | Self::Delete { path } | Self::Edit { path, .. } => Some(path),
             Self::Restore { bin, .. } => Some(bin),
@@ -99,6 +134,7 @@ impl Step {
             Self::Copy { to, .. }
             | Self::Move { to, .. }
             | Self::Rename { to, .. }
+            | Self::Link { to, .. }
             | Self::Restore { to, .. }
             | Self::Unpack { to, .. } => Some(to),
             Self::New { path, .. } => Some(path),

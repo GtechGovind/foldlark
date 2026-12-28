@@ -23,6 +23,7 @@ fn from<'a>() -> From<'a> {
     From {
         words: None,
         now: &NOW,
+        own: &[],
         has_apps: true,
         has_pages: true,
         apps: &[],
@@ -111,4 +112,27 @@ fn placeholders_stand_for_files_that_are_not_here_yet() {
     let slow = From { words: words.as_ref(), is_waiting: true, ..from() };
     assert_eq!(count(&slow), WAITING);
     assert_eq!(count(&From { files: &[file("zq")], ..slow }), 0);
+}
+
+#[test]
+fn own_commands_are_found_by_name_and_say_what_they_miss() {
+    let own = ["{items}", ""].map(|arguments| OwnCommand {
+        name: format!("zq pack{arguments}"),
+        program: "tool".into(),
+        arguments: arguments.into(),
+    });
+    let blocked = |now: Situation| {
+        let words = Words::parse("zq");
+        let rows = rows(&From { words: words.as_ref(), own: &own, now: &now, ..from() });
+        let own = |row: &Row| match row.choice() {
+            Some(Choice::Own(command, needs)) => Some((command.arguments.clone(), *needs)),
+            _ => None,
+        };
+        rows.iter().filter_map(own).collect::<Vec<_>>()
+    };
+    let (some, none) = (|needs| ("{items}".to_owned(), needs), |needs| (String::new(), needs));
+    assert_eq!(blocked(Situation::default()), [some(Some(Needs::Folder)), none(Some(Needs::Folder))]);
+    let in_folder = Situation { in_folder: true, ..Situation::default() };
+    // What can run comes first.
+    assert_eq!(blocked(in_folder), [none(None), some(Some(Needs::Selection))]);
 }

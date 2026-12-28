@@ -1,6 +1,6 @@
 //! Opens the folder and takes what the engine sends: new rows, or why there are none.
 
-use std::{mem, time::Duration};
+use std::{collections::HashSet, mem, time::Duration};
 
 use backend_core::{
     items::{Jump, Selection},
@@ -178,6 +178,7 @@ impl FolderView {
         }
         self.find_awaited(window, cx);
         self.selection_changed(cx);
+        self.pick_again(cx);
     }
 
     /// Freeing 100,000 names takes longer than a frame may, so another thread does it.
@@ -195,15 +196,28 @@ impl FolderView {
     }
 
     pub(super) fn find_awaited(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        let Some((name, _)) = &self.awaited else { return };
-        let find = |fits: &dyn Fn(&str) -> bool| {
-            self.rows.visible.iter().position(|&item| self.is_at_top(item) && fits(&self.rows.items[item].name))
-        };
+        let Some((names, _)) = &self.awaited else { return };
+        // The engine tells about new files in parts. Selecting only some of them would look like a mistake.
+        let wanted: HashSet<&str> = names.iter().map(String::as_str).collect();
+        let is_wanted = |item: usize| self.is_at_top(item) && wanted.contains(self.rows.items[item].name.as_str());
         // A typed name may differ in capital letters, but one that fits exactly comes first.
-        let same_letters = |other: &str| other.len() == name.len() && other.to_lowercase() == name.to_lowercase();
-        let Some(row) = find(&|other| other == name).or_else(|| find(&same_letters)) else { return };
+        let is_like_it = |item: usize| {
+            let other = &self.rows.items[item].name;
+            let is_like = |name: &String| other.len() == name.len() && other.to_lowercase() == name.to_lowercase();
+            self.is_at_top(item) && matches!(names.as_slice(), [name] if is_like(name))
+        };
+        let rows_of = |fits: &dyn Fn(usize) -> bool| -> Vec<usize> {
+            (0..self.rows.visible.len()).filter(|row| fits(self.rows.visible[*row])).collect()
+        };
+        let rows = match (0..self.rows.items.len()).filter(|item| is_wanted(*item)).count() {
+            0 => rows_of(&is_like_it),
+            there if there < wanted.len() => return,
+            _ => rows_of(&is_wanted),
+        };
+        // A filter may hide them.
+        let Some(&row) = rows.first() else { return };
         let rename = self.awaited.take().is_some_and(|(_, rename)| rename);
-        self.selection.click(&self.rows.visible, row);
+        self.selection.these(&self.rows.visible, &rows);
         self.reveal(row);
         self.selection_changed(cx);
         if rename {

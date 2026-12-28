@@ -78,6 +78,8 @@ actions! {
     SwitchPane        "action.switch_pane"         Window key("f6"), [OtherPane];
     CopyToOtherPane   "action.copy_to_other_pane"  Files shift("f5"), [OtherPane, OtherFolder, Selection, Folder];
     MoveToOtherPane   "action.move_to_other_pane"  Files shift("f6"), [OtherPane, OtherFolder, Selection, Folder, OnDisk];
+    CopyTo            "action.copy_to"             Files None, [Selection, Folder];
+    MoveTo            "action.move_to"             Files None, [Selection, Folder, OnDisk];
 
     // Going places.
     GoBack            "action.go_back"             Window alt("left"), [Back];
@@ -123,6 +125,7 @@ actions! {
     // Selecting.
     SelectAll         "action.select_all"          Files ctrl("a"), [];
     InvertSelection   "action.invert_selection"    Files ctrl_shift("a"), [];
+    SelectMatching    "action.select_matching"     Files ctrl_shift("l"), [];
     ClearSelection    "action.clear_selection"     Files key("escape"), [];
 
     // The selected items.
@@ -139,17 +142,43 @@ actions! {
     Share             "action.share"               Window ctrl_shift("s"), [];
     GoToTarget        "action.go_to_target"        Files None, [OneItem, Folder];
     CopyPath          "action.copy_path"           Files ctrl_shift("c"), [Selection];
+    CopyName          "action.copy_name"           Files None, [Selection];
+    CopyPathQuoted    "action.copy_path_quoted"    Files None, [Selection];
+    CopyPathRelative  "action.copy_path_relative"  Files None, [Selection];
+    CopyPathNetwork   "action.copy_path_network"   Files None, [Selection, OnDisk, OnThisPc];
+    CopyPathLinux     "action.copy_path_linux"     Files None, [Selection, OnDisk, OnThisPc];
+    CopyPathWeb       "action.copy_path_web"       Files None, [Selection];
     Paste             "action.paste"               Files ctrl("v"), [Clipboard, Folder, CanChange];
-    Rename            "action.rename"              Files key("f2"), [OneItem, Folder, CanChange];
+    PasteSpecial      "action.paste_special"       Files ctrl_shift("v"), [Content, Folder, CanChange];
+    MakeLink          "action.make_link"           Files None, [Selection, Folder, OnDisk, OnThisPc];
+    Rename            "action.rename"              Files key("f2"), [Selection, Folder, CanChange];
+    Checksums         "action.checksums"           Files None, [Selection, Folder, OnDisk, OnThisPc];
+    ChangePictures    "action.change_pictures"     Files None, [Selection, Folder, OnDisk, OnThisPc];
+    SplitInto10Mb     "action.split_10_mb"         Files None, [OneItem, Folder, OnDisk, OnThisPc];
+    SplitInto100Mb    "action.split_100_mb"        Files None, [OneItem, Folder, OnDisk, OnThisPc];
+    SplitInto1Gb      "action.split_1_gb"          Files None, [OneItem, Folder, OnDisk, OnThisPc];
+    SplitInto4Gb      "action.split_4_gb"          Files None, [OneItem, Folder, OnDisk, OnThisPc];
+    JoinParts         "action.join_parts"          Files None, [OneItem, Folder, OnDisk, OnThisPc];
+    FolderRules       "action.folder_rules"        Window None, [Folder, OnDisk, OnThisPc];
+    EditCommands      "action.edit_commands"       Window None, [];
+    SaveListAsText    "action.save_list_as_text"   Window None, [Folder, OnDisk, OnThisPc];
+    SaveListAsCsv     "action.save_list_as_csv"    Window None, [Folder, OnDisk, OnThisPc];
+    SaveListAsJson    "action.save_list_as_json"   Window None, [Folder, OnDisk, OnThisPc];
+    PrintList         "action.print_list"          Window None, [Folder, OnDisk, OnThisPc];
     Delete            "action.delete"              Files key("delete"), [Selection, Folder, CanChange];
     DeleteForever     "action.delete_forever"      Files shift("delete"), [Selection, CanChange];
     CheckForViruses   "action.check_for_viruses"   Files None, [Folder, OnDisk, OnThisPc];
     OlderVersions     "action.older_versions"      Files None, [Folder, OnDisk, OnThisPc];
     ShowProperties    "action.show_properties"     Files alt("enter"), [Folder, OnDisk, OnThisPc];
     NewFolder         "action.new_folder"          Files ctrl_shift("n"), [Folder, CanChange];
+    FolderFromSelection "action.folder_from_selection" Files None, [Selection, Folder, OnDisk, OnThisPc];
     NewFile           "action.new_file"            Files None, [Folder, CanChange];
     RestoreFromBin    "action.restore_from_bin"    Files None, [Selection, RecycleBin];
     EmptyRecycleBin   "action.empty_recycle_bin"   Window None, [];
+
+    // Collecting from many folders.
+    PutOnShelf        "action.put_on_shelf"        Files ctrl_shift("b"), [Selection, Folder, OnDisk, OnThisPc];
+    ShowShelf         "action.show_shelf"          Window ctrl("b"), [];
 
     // Archives.
     ExtractHere       "action.extract_here"        Files None, [Folder, Packed];

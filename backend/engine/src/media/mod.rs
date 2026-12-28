@@ -28,7 +28,7 @@ use backend_system::{
     media::{Pixels, ThumbnailCache, Wanted as SystemWanted},
 };
 
-use plugin_api::Plugin;
+use plugin_api::{Plugin, Wish};
 
 use crate::{Running, Shared, archives::Archives, remote::copies::copy_of};
 use pictures::Slots;
@@ -288,7 +288,8 @@ impl Parts {
     /// The file itself, or for one in an archive or on a server the copy that the preview has made already.
     fn on_disk(&self, path: PathBuf, stopped: &dyn Fn() -> bool) -> Result<PathBuf, &'static str> {
         if is_remote(&path) {
-            return copy_of(&path, MAX_FAR_PICTURE, stopped, &mut |_| ()).map_err(|error| error.code());
+            return copy_of(&path, MAX_FAR_PICTURE, &|| Wish::stop_if(stopped()), &mut |_| ())
+                .map_err(|error| error.code());
         }
         if !self.archives.is_inside(&path) {
             return Ok(path);

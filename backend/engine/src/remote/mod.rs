@@ -44,22 +44,15 @@ use copies::Copies;
 
 use crate::{Events, Running, Shared, settings::SettingsStore};
 
-/// Asks the plugin `remote`.
+/// Asks the plugin `remote`. Cheap to clone.
 #[derive(Clone)]
-pub struct Remote(Arc<Parts>);
+pub struct Remote(Arc<Inner>);
 
-pub struct Parts {
+/// What all clones share.
+pub struct Inner {
     plugin: Plugin,
     settings: SettingsStore,
     copies: Copies,
-}
-
-impl Deref for Remote {
-    type Target = Parts;
-
-    fn deref(&self) -> &Parts {
-        &self.0
-    }
 }
 
 /// How signing in went. Always one.
@@ -88,6 +81,14 @@ pub struct NewServer {
     pub is_kept: bool,
 }
 
+impl Deref for Remote {
+    type Target = Inner;
+
+    fn deref(&self) -> &Inner {
+        &self.0
+    }
+}
+
 impl Remote {
     pub(crate) fn new(shared: &Shared, settings: &SettingsStore) -> Self {
         Self::with_plugin(shared, settings, Plugin::new("remote", &shared.data))
@@ -95,7 +96,7 @@ impl Remote {
 
     pub(crate) fn with_plugin(shared: &Shared, settings: &SettingsStore, plugin: Plugin) -> Self {
         let copies = Copies::new(shared.data.join("opened"));
-        let remote = Self(Arc::new(Parts { plugin, settings: settings.clone(), copies }));
+        let remote = Self(Arc::new(Inner { plugin, settings: settings.clone(), copies }));
         places::register(&remote);
         remote
     }

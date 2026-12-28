@@ -17,7 +17,7 @@ use backend_system::{
 };
 
 pub use backend_system::{
-    input::{Dragged, is_pen},
+    input::{Content, Dragged, is_pen},
     shell::{App, Template, TemplateContent, Verb},
 };
 
@@ -126,6 +126,16 @@ impl Shell {
         input::put_on_clipboard(files, cut).map_err(|reason| reason.code())
     }
 
+    /// Shows a message in the corner of the screen. Sends once when the user clicks on it.
+    pub fn show_notice(&self, title: String, text: String) -> io::Result<Running<()>> {
+        Running::start("notice", move |events, _| {
+            // Without the message the panel in the window still tells it.
+            if shell::show_notice(&title, &text) == Ok(true) {
+                events.send(());
+            }
+        })
+    }
+
     /// Files on the clipboard, and whether they were cut.
     pub fn from_clipboard(&self) -> Option<(Vec<PathBuf>, bool)> {
         let (sender, files) = mpsc::channel();
@@ -140,6 +150,18 @@ impl Shell {
     /// Whether there are files to paste. Quick enough to ask before every menu.
     pub fn can_paste(&self) -> bool {
         input::has_files_on_clipboard()
+    }
+
+    /// Whether there is a picture or a text that can become a file. As quick as [`Self::can_paste`].
+    pub fn has_content(&self) -> bool {
+        input::has_content_on_clipboard()
+    }
+
+    /// The copied picture or text. The error is a short code.
+    pub fn content(&self) -> io::Result<Running<Result<Content, &'static str>>> {
+        Running::start("clipboard", |events, _| {
+            events.send(input::content_on_clipboard().map_err(|reason| reason.code()));
+        })
     }
 
     /// Takes cut files off the clipboard once they were moved, so they cannot be pasted twice.

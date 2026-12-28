@@ -7,6 +7,7 @@ use super::{
     test_place::{Folder, Test},
     *,
 };
+use crate::app::quit;
 
 /// Starts a copy that waits for an answer.
 fn waiting(place: &Folder, test: &mut Test) {

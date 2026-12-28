@@ -49,17 +49,34 @@ jobs:
       - run: cargo clippy --workspace --all-targets --locked -- -D warnings
 
   test:
+    name: test (${{ matrix.part }})
     runs-on: windows-latest
     timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          # The tests of the windows take as long as all others together.
+          - part: app
+            tests: --package frontend
+          - part: engine and plugins
+            tests: --workspace --exclude frontend
+    env:
+      # The usual folder has a short name there (RUNNER~1), and is on the slower disk.
+      TEMP: D:\a\_temp
+      TMP: D:\a\_temp
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
         with:
+          key: ${{ matrix.part }}
           save-if: ${{ github.ref == 'refs/heads/main' }}
-      - run: cargo test --workspace --locked --no-run
-      - run: cargo test --workspace --locked --no-fail-fast
+      # Some tests start our plugins.
+      - run: cargo build --workspace --bins --locked
+      - run: cargo test ${{ matrix.tests }} --locked --no-run
+      - run: cargo test ${{ matrix.tests }} --locked --no-fail-fast
 
   libraries:
     runs-on: ubuntu-latest
