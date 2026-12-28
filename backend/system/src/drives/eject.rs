@@ -21,7 +21,9 @@ use windows::{
 
 use super::{
     blockers::blockers,
+    detach::{detach, image_of},
     device::{DeviceNumber, bus, device_name, device_number, is_removable_bus, open_device, tell},
+    image::MountError,
 };
 
 /// A program that was just closed may take this long to let go of its files.
@@ -122,6 +124,13 @@ fn eject_media(name: &str) -> Result<(), EjectError> {
         }
     }
     tell(&device, FSCTL_DISMOUNT_VOLUME)?;
+    if let Some(image) = image_of(&device) {
+        return detach(&image).map_err(|error| match error {
+            MountError::NeedsAdmin => EjectError::AccessDenied,
+            MountError::NotFound => EjectError::Gone,
+            _ => EjectError::Other,
+        });
+    }
     Ok(tell(&device, IOCTL_STORAGE_EJECT_MEDIA)?)
 }
 

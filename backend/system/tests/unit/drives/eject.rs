@@ -8,7 +8,7 @@ use std::{
 
 use super::*;
 use crate::{
-    drives::image::{MountError, attach, is_image, mount},
+    drives::image::{attach, is_image, mount},
     folders::{FolderWatch, test_folder::TestFolder},
     signal::Signal,
 };
@@ -107,6 +107,13 @@ fn an_image_is_mounted_and_ejected_and_who_uses_it_is_named() {
     assert_eq!(eject_device(&device), Ok(()));
     assert!(watching.join().unwrap().is_err());
     assert!(fs::read(&file).is_err());
+    // The whole drive is gone, not only its disc, and the file is free again.
+    let gone = || open_device(&device, 0).is_err();
+    assert!((0..50).any(|_| gone() || {
+        std::thread::sleep(Duration::from_millis(100));
+        false
+    }));
+    fs::remove_file(&image).unwrap();
 }
 
 #[test]

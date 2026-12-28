@@ -153,7 +153,7 @@ fn attach_open(disk: HANDLE, flags: ATTACH_VIRTUAL_DISK_FLAG) -> Result<(), Moun
     }
 }
 
-fn succeeded(code: WIN32_ERROR) -> Result<(), MountError> {
+pub(super) fn succeeded(code: WIN32_ERROR) -> Result<(), MountError> {
     if code == ERROR_SUCCESS { Ok(()) } else { Err(MountError::of(code)) }
 }
 

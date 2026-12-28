@@ -4,6 +4,7 @@
 
 mod bitlocker;
 mod blockers;
+mod detach;
 mod device;
 mod eject;
 mod health;
