@@ -95,7 +95,7 @@
   "search.blocked.nothing_ahead": "There is nothing to go forward to",
   "search.blocked.at_the_top": "You are already at the top",
   "search.blocked.not_split": "Split the view first",
-  "search.blocked.not_a_folder": "Open a folder in the other pane first",
+  "search.blocked.not_a_folder": "Open a folder on the other side first",
   "search.blocked.not_two": "Select two items, or open two folders side by side",
   "search.blocked.nothing_to_undo": "There is nothing to undo",
   "search.blocked.nothing_to_redo": "There is nothing to redo",

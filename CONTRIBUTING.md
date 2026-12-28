@@ -30,6 +30,11 @@ cargo run -p frontend
 The first build takes some minutes. A release build is `cargo build --release -p frontend` and makes
 `target\release\foldlark.exe`.
 
+`-p frontend` builds the app alone. Archives, servers, sharing, Git marks and the previews of PDF and video are
+plugins, each a program of its own beside the app. `cargo build --workspace --bins` builds them all. Without them
+the app runs, and says what is not available. The command for terminals is built as `foldlark-command.exe`. A
+release gives it to people as `foldlark.com`.
+
 A copy that you start this way uses the same data folder as an installed one, and hands over to a copy that is
 already running. To keep your own settings and your running copy out of it, give the test copy its own folder:
 
@@ -50,6 +55,7 @@ The installer is only needed for a release. It is described in [installer/README
 | [docs/add-ons.md](docs/add-ons.md) | Writing an add-on, a program of somebody else |
 | [docs/user-guide.md](docs/user-guide.md) | What the app does, screen by screen |
 | [docs/privacy.md](docs/privacy.md) | What the app stores |
+| [vendor/README.md](vendor/README.md) | The changed copy of a part of the window library, and why |
 
 Every folder has a `README.md` or a comment at the top of its `mod.rs` that says what it does.
 
@@ -65,7 +71,7 @@ Every folder has a `README.md` or a comment at the top of its `mod.rs` that says
 - **For everybody.** Each control has a name for screen readers, a visible focus and a key.
 - **Tests are in `tests/unit`,** in the same folders as the code, never between the code.
 - **Text for the user is in `assets/languages`,** never in the code.
-- **No code under GPL or AGPL.** Do not copy from it, and do not read it to write a part of this project.
+- **No code under GPL, LGPL or AGPL.** Do not copy from it, and do not read it to write a part of this project.
 
 [docs/code-guide.md](docs/code-guide.md) has the full text and the reasons.
 
@@ -77,7 +83,7 @@ cargo clippy --workspace --all-targets -- -D warnings
 cargo test --workspace
 ```
 
-Some tests start our plugin programs, so build them once before the tests: `cargo build --workspace --bins`.
+Some tests start our plugin programs, so build them before the tests: `cargo build --workspace --bins`.
 
 GitHub runs the same checks with `--locked`, and `cargo deny` checks the licences and the sources of all libraries.
 All must pass. A pull request that changes only documents runs none of them.

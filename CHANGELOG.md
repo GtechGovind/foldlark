@@ -15,10 +15,10 @@ The first version.
 - **Tabs and two sides.** Tabs can be pinned, duplicated and dragged between windows. A tab can show up to four
   folders beside and below each other, with keys to copy and move between them.
 - **Workspaces.** Sets of tabs with a name, which Ctrl+K switches between. Each one remembers how you left it.
-- **Terminal below the files.** Ctrl+J shows PowerShell in the window. It goes along with the folder on screen, but never
-  while something runs in it.
-- **Runs from a folder.** With a folder `Foldlark data` beside the program, everything stays in there and Windows is not
-  changed.
+- **Terminal below the files.** Ctrl+J shows PowerShell in the window. It goes along with the folder on screen, but
+  never while something runs in it.
+- **Runs from a folder.** With a folder `Foldlark data` beside the program, everything stays in there and Windows is
+  not changed.
 - **Everything comes back.** The next start opens your windows and tabs as they were, and Ctrl+Shift+T opens closed
   tabs again.
 - **An address bar that helps.** It offers folders, names such as %APPDATA% and shell:Startup, network and Linux paths,
@@ -29,8 +29,19 @@ The first version.
   cleared.
 - **Touchpad and touch screen.** The list follows two fingers exactly, and pinching makes icons and pictures larger
   or smaller. With fingers on the screen, rows and buttons grow, and a bar holds what is done most.
-- **List and icons,** sorted by name, date, type or size, in groups by the date of the last change, with a filter
-  that takes words, wildcards and regular expressions.
+- **Five views:** list, icons, only names, tiles and columns. Sorted by name, date, type or size, in groups, with a
+  filter that takes words, wildcards and regular expressions. A folder in the list unfolds in place, and "Everything
+  below" shows a folder with all that is under it as one list.
+- **Each folder remembers its view,** and a view can count for all folders below or for all folders with the same
+  kind of files.
+- **Columns you choose:** every detail that Windows knows, such as artist or date taken. The Size column also shows
+  the size of folders.
+- **Cloud folders** of OneDrive, Dropbox, iCloud and others. A sign says where each file is, with "Keep on this PC"
+  and "Free up space". Nothing is downloaded by accident, and a download of 100 MB or more asks first.
+- **This PC, Network and Libraries** as pages of the app. Connect a network drive, unlock a BitLocker drive, show a
+  disc image as a drive, eject a drive, and reach the tools of Windows for a drive.
+- **What changed and Where the space went.** The files that were added, renamed or deleted on your drives, and a map
+  of what fills a drive, with a clean-up that asks before it deletes.
 - **Search by name on every drive while you type,** with Ctrl+K. The same box finds apps, pages of Windows Settings
   and every command of the app. The list of names is made and kept on your PC, and can be turned off.
 - **Search inside files,** also in PDF and Office documents, and filters for kind, size, date, tag and details such
@@ -42,15 +53,16 @@ The first version.
 - **Share with devices nearby,** with nothing to install there: Android phones through Quick Share, any phone
   through a QR code and its browser, and Windows PCs through the sharing of Windows. Receiving asks first.
 - **Copy, move, rename and delete with undo.** Undo still works after a restart, and each entry of the history can
-  be taken back on its own. Nothing is replaced without asking, and a replaced file goes to the Recycle Bin.
+  be taken back on its own. Nothing is replaced without asking, and a replaced file goes to the Recycle Bin, where
+  the drive has one.
 - **Jobs side by side,** with pause, and a copy that goes on after the app was closed or the drive was away. A copy
   can be checked against its original.
 - **When Windows says no,** the job can be done as administrator, after a question. The app itself never runs as
   administrator.
 - **Links:** shortcuts, symbolic links, junctions and hard links, also by dragging with Alt.
 - **Copy to and Move to** a folder that you find by typing a few letters.
-- **Rename many files at once** with steps for text, numbers, dates, photo details and capitals. The new names show while
-  you type, and one undo brings the old ones back.
+- **Rename many files at once** with steps for text, numbers, dates, photo details and capitals. The new names show
+  while you type, and one undo brings the old ones back.
 - **Select by name, type or date**, and a **shelf** that collects files from many folders.
 - **Checksums** in SHA-256, BLAKE3 and MD5: make them, compare one from a web page, save a list and check with it.
 - **Change many pictures at once:** size, direction, file type, or without private details.
@@ -87,7 +99,8 @@ The first version.
   use a file, who signed a program, and a warning before names that pretend to be another kind of file.
 - **Home** shows the files, folders and apps you may need next, and says why. Anything can be hidden from it for
   good.
-- **Pins and drives in the sidebar,** with free space. Pins can be in groups, and Alt+1 to Alt+9 open them.
+- **Pins and drives in the sidebar,** with free space. Pins can be in groups, and Alt+1 to Alt+9 open them. The icon
+  on the taskbar lists pins and recent folders, and shows how far a copy is.
 - **A folder tree in the sidebar,** if you unfold it. It follows the open folder.
 - **In place of File Explorer, if you want.** Off at first. Folders, drives and Win+E then open here. One switch, a
   script, or removing the app gives them back exactly as they were.
@@ -109,7 +122,7 @@ The first version.
   be brought over.
 - **Diagnostics.** What went wrong is kept on your PC, and you see the report before you save it.
 - **Updates that are signed.** The app looks for them only if you want, and installs one only after you press the
-  button, never while files are being copied.
+  button, never while files are being copied. The zip version shows where to download the new one.
 - **Recent folders in Open and Save windows** of other apps, if you turn that on.
 - **A pen** shows what is in a file when it rests above it, and its button opens the menu.
 - **An installer for one user** that needs no administrator rights, and a zip that needs no installation.
@@ -117,10 +130,9 @@ The first version.
 ### Good to know
 
 - The app sends nothing by itself and has no account. It looks for a new version only when you ask, or once a day if
-  you turn that on.
-  [docs/privacy.md](docs/privacy.md) lists what it stores.
-- The files are not signed yet, so Windows may warn before the first start. Compare the checksum first, as
-  [SECURITY.md](SECURITY.md) shows.
+  you turn that on. [docs/privacy.md](docs/privacy.md) lists what it stores.
+- The files have no Windows certificate yet, so Windows may warn before the first start. Compare the checksum first,
+  as [SECURITY.md](SECURITY.md) shows.
 - Only for PCs with an Intel or AMD processor.
 - The desktop, the taskbar and the Control Panel stay with File Explorer. Phones and cameras do not open like a
   folder yet.

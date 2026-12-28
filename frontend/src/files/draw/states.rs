@@ -21,7 +21,7 @@ use crate::{
         controls::{component_icon, text_button},
         icons::icon,
         servers::server_problem,
-        text::{t, t_with},
+        text::{path_in_lines, t, t_with},
         theme::{colors, letters},
     },
 };
@@ -136,7 +136,7 @@ impl FolderView {
         let (sign, text) = if is_archive { ("zip", error(code)) } else { (sign, t(text)) };
         let text = server_problem(code).unwrap_or(text);
         let place = match &self.place {
-            Place::Folder(folder) => Some(folder.display().to_string()),
+            Place::Folder(folder) => Some(path_in_lines(folder)),
             _ => None,
         };
         let server = match &self.place {

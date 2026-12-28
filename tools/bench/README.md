@@ -9,7 +9,8 @@ tools\bench\bench.ps1
 ```
 
 This takes about an hour. With `-Keyboard` it also copies files and searches, which needs the keyboard and the
-clipboard for some minutes. A quick look: `tools\bench\bench.ps1 -Runs 3 -Folders 1000 -IdleSeconds 10`.
+clipboard for some minutes. A quick look: `tools\bench\bench.ps1 -Runs 3 -Folders 1000 -IdleSeconds 10`. `-Parts`
+runs only some of Open, Idle, Scroll, Copy and Find, such as `-Parts Open,Idle`.
 
 Before you start: restart the PC, wait some minutes, plug it in, and close everything else. Start it in
 a PowerShell window, not in the background, and then leave mouse, keyboard and screen alone. Windows flash in front
@@ -27,7 +28,8 @@ while it runs.
 
 **One end point for all: the screen.** The script starts a program with a folder and looks at its window on the screen
 again and again. The result is the time of the last visible change. It counts once the window stays the same for a
-second and the program has nothing left to do, or after ten seconds without a change. No program can report its own time here, and none is asked to help.
+second and the program has nothing left to do, or after ten seconds without a change. No program can report its own
+time here, and none is asked to help.
 
 - *Window shows* is the first moment a window is on screen, even an empty one. *Ready* is the last visible change.
   Compare *ready*.
@@ -81,7 +83,8 @@ Scroll can only say how many pictures of the screen were left out. On a screen w
   whether it was on.
 - **Other file managers.** The script knows how to open a folder in Total Commander, Double Commander, FreeCommander,
   XYplorer and OneCommander, from their manuals. Any other that takes a folder as its only argument works with
-  `-Also 'C:\path\program.exe'`. Copy works in them only if Ctrl+V pastes, and Find is only for ours and File Explorer. Apps from the Store, such as
-  Files, are not started by a program file, so the script cannot follow them yet.
+  `-Also 'C:\path\program.exe'`. Copy works in them only if Ctrl+V pastes, and Find is only for ours and File
+  Explorer. Apps from the Store, such as Files, are not started by a program file, so the script cannot follow them
+  yet.
 
 A number from one PC is about that PC. Share the whole report, not only the best line.

@@ -28,6 +28,12 @@ pub fn file_name(path: &Path) -> String {
     path.file_name().unwrap_or(path.as_os_str()).to_string_lossy().into_owned()
 }
 
+/// A path that takes several lines breaks between its folders, not within a name. For showing only: it holds signs
+/// without a width.
+pub fn path_in_lines(path: &Path) -> String {
+    path.display().to_string().replace('\\', "\\\u{200b}")
+}
+
 /// A number with its thousands apart, such as "100,000".
 pub fn number(number: usize) -> String {
     let between = t("window.number.thousands");

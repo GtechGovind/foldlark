@@ -128,8 +128,8 @@ Both fields can be left out. `tell` is shown to the user under your name, at mos
 { "Picture": { "width": 2, "height": 1, "base64": "/wAA/wAA//8=" } }
 ```
 
-A table begins with the names of its columns, and has at most 50,000 rows. A picture has four bytes for each pixel, line by line from the top: red,
-green, blue, alpha. No side is longer than 4096.
+A table begins with the names of its columns, and has at most 50,000 rows. A picture has four bytes for each pixel,
+line by line from the top: red, green, blue, alpha. No side is longer than 4096.
 
 ## Limits
 

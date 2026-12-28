@@ -22,3 +22,9 @@ fn shortcuts_read_well() {
     assert_eq!(read("ctrl+shift+p"), "Ctrl Shift P");
     assert_eq!(read("ctrl+k ctrl+s"), "Ctrl K, Ctrl S");
 }
+
+#[test]
+fn a_long_path_may_break_after_each_folder() {
+    let shown = path_in_lines(Path::new(r"C:\Users\Ada Long\Notes"));
+    assert_eq!(shown.split('\u{200b}').collect::<Vec<_>>(), [r"C:\", r"Users\", r"Ada Long\", "Notes"]);
+}

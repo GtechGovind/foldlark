@@ -154,10 +154,10 @@ without logs.
 
 ### Connections
 
-Whoever uses the app can see every connection in Settings, page "Network". Call `backend_core::logs::ledger::connect` with
-the name of the other computer right before connecting, keep what it gives as long as the connection, and tell it how
-many bytes went each way. `tests/structure.rs` knows the usual calls that connect or listen, and fails for a file
-that has more of them than calls to `ledger::connect`.
+Whoever uses the app can see every connection in Settings, page "Network". Call
+`backend_core::logs::ledger::connect` with the name of the other computer right before connecting, keep what it gives
+as long as the connection, and tell it how many bytes went each way. `tests/structure.rs` knows the usual calls that
+connect or listen, and fails for a file that has more of them than calls to `ledger::connect`.
 
 ## The app's side
 
@@ -256,9 +256,9 @@ From the plugin to the app:
 ```
 
 `body` is the JSON of your own types. `Rest` asks a question to stand still, or to go on. The version is `VERSION`
-in `plugins/api/src/lib.rs`. Add-ons keep their own version, 1, through `serve_as` and `Plugin::speaks`. `VERSION` changes when an older
-plugin would no longer understand the app, or the other way round. The app and its plugins are installed together,
-so a different version means a broken installation.
+in `plugins/api/src/lib.rs`. Add-ons keep their own version, 1, through `serve_as` and `Plugin::speaks`. `VERSION`
+changes when an older plugin would no longer understand the app, or the other way round. The app and its plugins are
+installed together, so a different version means a broken installation.
 
 ## Tests
 

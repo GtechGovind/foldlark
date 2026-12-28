@@ -5,7 +5,7 @@ Setup and clean uninstall.
 | File | What it does |
 |---|---|
 | `setup.iss` | The installer, for [Inno Setup 6](https://jrsoftware.org/isinfo.php): for the signed-in user, without admin rights |
-| `package.ps1` | Makes the files of a release: the installer and a zip, both with all licences |
+| `package.ps1` | Makes the files of a release: the installer and a zip, both with all programs and licences |
 | `sign.ps1` | Makes the key for updates and signs a setup program with it. Only for the owner |
 | `update-key.txt` | The public half of that key. It is built into the app |
 | `test.ps1` | Installs, replaces and removes the app. Only on GitHub, because it changes the registry |
@@ -20,12 +20,15 @@ The app installs an update only when it was signed with the private key of the o
 programs to everybody who uses the app. So it stays with the owner, and never on GitHub, also not as a secret there:
 then somebody who gets into the GitHub account still cannot reach a single installed copy.
 
-**Once, before the first release that can update itself:**
+**The key was made once,** before the first release. Its public half is in `update-key.txt`, so the app offers to
+look for updates. With a file that holds no key, the app shows nothing about updates. This is how it was made:
 
 1. Plug in a USB stick. Close programs that share or record the screen.
 2. `installer\sign.ps1 -NewKey -Backup E:\foldlark-key.txt`
 3. Copy the backup to a second place that is not this PC, such as a password manager. Keep both offline.
-4. Commit `installer/update-key.txt`. Before that, the app shows nothing about updates.
+4. Commit `installer/update-key.txt`.
+
+The script refuses to make a second key while `update-key.txt` holds one.
 
 A copy for daily use is in `%APPDATA%\Foldlark signing key.txt`. Windows locks it, so only this user on this PC can
 read it. On a new PC: `installer\sign.ps1 -Restore E:\foldlark-key.txt`.
@@ -41,9 +44,9 @@ gh release upload v0.2.0 update-x64.txt
 
 Try that setup before you sign it. Without `update-x64.txt` the release works, but no app finds it.
 
-**If the key is lost,** nobody can sign for the installed copies any more. Put a new key into `update-key.txt`, and
-ask people to install the next version by hand. **If somebody else has it,** do the same at once, and say so in
-[SECURITY.md](../SECURITY.md): the old copies still trust the old key.
+**If the key is lost,** nobody can sign for the installed copies any more. Take the old line out of
+`update-key.txt`, make a new key as above, and ask people to install the next version by hand. **If somebody else
+has it,** do the same at once, and say so in [SECURITY.md](../SECURITY.md): the old copies still trust the old key.
 
 An update runs the normal setup without questions, and only after the user pressed the button. The app itself is
 replaced last. When the setup stops halfway, the old one still runs, says so and offers the update again.
@@ -56,13 +59,17 @@ update removes plugins that the new version does not have any more.
 
 ## The command in a terminal
 
-The installer asks whether to open folders from a terminal with `foldlark`. Yes is chosen at first, and an update keeps
-the answer. It then runs `foldlark --add-to-path`, which adds the program folder at the end of the user's own list of
-folders (`Path` in `HKCU\Environment`). Nothing else in the list changes, and no admin rights are needed.
+The command is the program `foldlark.com`, beside `Foldlark.exe`. PowerShell and the Command Prompt take `.com`
+before `.exe`, so `foldlark` starts it. In Git Bash, type `foldlark.com`.
+
+The installer asks whether to open folders from a terminal with `foldlark`. Yes is chosen at first, and an update
+keeps the answer. It then runs `foldlark --add-to-path`, which adds the program folder at the end of the user's own
+list of folders (`Path` in `HKCU\Environment`). Nothing else in the list changes, and no admin rights are needed.
 Terminals that are already open must be opened again. The uninstaller takes the folder out with
 `foldlark --remove-from-path`. For a silent installation without it, use `/TASKS=""`.
 
-With the zip, type the first command once in the unpacked folder, and the second before deleting that folder.
+With the zip, type `.\foldlark --add-to-path` once in the unpacked folder, and `foldlark --remove-from-path` before
+deleting that folder.
 
 ## What the uninstaller does, in this order
 
@@ -72,8 +79,7 @@ With the zip, type the first command once in the unpacked folder, and the second
    folder, also one without a window, and plugins.
 3. It removes the programs.
 4. It asks whether settings, undo history, the list of names, tags, notes, collections, workspaces, scripts and
-   add-ons go too. Without an answer, as in a silent uninstall,
-   they stay.
+   add-ons go too. Without an answer, as in a silent uninstall, they stay.
 
 The zip needs no installation. It keeps settings in the same place, `%LOCALAPPDATA%\Foldlark`, and not beside the
 program. When it opens folders or starts with Windows, it uses its copy described below.

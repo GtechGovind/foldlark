@@ -60,7 +60,8 @@ These are the properties we defend. A way around one of them is a vulnerability.
   the mark of a download. The page behind a QR code has a long secret in its address, works for one phone and closes
   after ten minutes. It is not encrypted, and the panel says so.
 - **Updates are signed.** The app starts the setup of an update only when the owner of the project signed exactly
-  this file. The key for that is not on GitHub. See [installer/README.md](installer/README.md).
+  this file. The private key for that is not on GitHub. Its public half is built into the app, from
+  `installer/update-key.txt`. See [installer/README.md](installer/README.md).
 - **One user.** A second start of the app talks to the running copy through a named pipe that only the same user
   can open.
 - **Plugins are separate programs.** A plugin is asked through its own standard input and output, which no other
@@ -92,8 +93,8 @@ These are the properties we defend. A way around one of them is a vulnerability.
 
 ## Check what you downloaded
 
-The first release is being prepared. Its files will not be signed with a certificate yet, so Windows may warn
-before the first start. Check the file before you run it.
+The first release is being prepared. Its files will not be signed with a Windows certificate yet, so Windows may
+warn before the first start. Check the file before you run it.
 
 Each release will have the file `SHA256SUMS.txt`. In PowerShell:
 
