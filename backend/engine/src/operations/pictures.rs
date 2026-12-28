@@ -12,6 +12,8 @@ use backend_system::{
     operations,
 };
 
+use crate::marked::to_mark;
+
 use super::{
     look,
     save::write_new,
@@ -83,6 +85,11 @@ impl Worker<'_> {
             self.summary.done += 1;
             self.summary.made.get_or_insert(path);
             return Ok(());
+        }
+        // The old one takes its tags and its note along into the bin, for when it comes back.
+        if let Some(new) = to_mark(vec![path.clone()]).ok().and_then(|mut items| items.pop()) {
+            // A failure is logged by the store.
+            let _ = self.store(|store| Ok(store.copy_marks(item, &new)?));
         }
         // Only now that the new one is complete. It takes the name, unless another file has it.
         let mut steps = vec![Step::Recycle { path: item.to_owned() }];

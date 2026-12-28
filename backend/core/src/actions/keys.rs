@@ -94,21 +94,21 @@ impl KeyMap {
             usual(id, set).into_iter().for_each(|keys| map.add(keys, id));
         }
         let backspace = Keys::from(BACKSPACE);
-        if map.owner(&backspace).is_none() {
+        if map.owners(&backspace).next().is_none() {
             map.backspace = Some((backspace, if backspace_goes_up { ActionId::GoUp } else { ActionId::GoBack }));
         }
         map
     }
 
     fn add(&mut self, keys: Keys, id: ActionId) {
-        if self.owner(&keys).is_none() {
+        if self.owners(&keys).next().is_none() {
             self.keys.push((keys, id));
         }
     }
 
-    /// The action that has these keys, or keys that cannot be told apart from them.
-    pub fn owner(&self, keys: &Keys) -> Option<ActionId> {
-        self.all().find(|(other, _)| other.clashes_with(keys)).map(|(_, id)| *id)
+    /// The actions that have these keys, or keys that cannot be told apart from them.
+    pub fn owners(&self, keys: &Keys) -> impl Iterator<Item = ActionId> {
+        self.all().filter(|(other, _)| other.clashes_with(keys)).map(|(_, id)| *id)
     }
 
     fn all(&self) -> impl Iterator<Item = &(Keys, ActionId)> {

@@ -71,7 +71,7 @@ impl Store {
         self.write(|change| {
             for item in items {
                 if on {
-                    let id = find(change, item)?.map_or_else(|| add(change, item), Ok)?;
+                    let id = find(change, &item.0)?.map_or_else(|| add(change, item), Ok)?;
                     change.execute("INSERT OR IGNORE INTO listed (list, item) VALUES (?1, ?2)", [list.0, id])?;
                 } else {
                     change.execute(
@@ -85,10 +85,25 @@ impl Store {
         })
     }
 
+    /// Gives `to` the lists and the note of the item at `from`, which keeps its own.
+    pub fn copy_marks(&self, from: &Path, to: &ToMark) -> Result<(), StoreError> {
+        self.write(|change| {
+            let Some(old) = find(change, from)? else { return Ok(()) };
+            let new = add(change, to)?;
+            change.execute(
+                "UPDATE marked SET note = (SELECT note FROM marked WHERE id = ?1) WHERE id = ?2",
+                [old, new],
+            )?;
+            change
+                .execute("INSERT INTO listed (list, item) SELECT list, ?2 FROM listed WHERE item = ?1", [old, new])?;
+            Ok(())
+        })
+    }
+
     /// Saves the note of one item. An empty one removes it.
     pub fn save_note(&self, item: &ToMark, note: &str) -> Result<(), StoreError> {
         self.write(|change| {
-            let id = match find(change, item)? {
+            let id = match find(change, &item.0)? {
                 Some(id) => id,
                 None if note.is_empty() => return Ok(()),
                 None => add(change, item)?,
@@ -170,7 +185,7 @@ fn carry(change: &Transaction, from: &Path, to: &Path) -> rusqlite::Result<()> {
 }
 
 /// The row of the item at this place.
-fn find(change: &Transaction, (path, ..): &ToMark) -> rusqlite::Result<Option<i64>> {
+fn find(change: &Transaction, path: &Path) -> rusqlite::Result<Option<i64>> {
     change
         .query_row(
             "SELECT id FROM marked WHERE gone = 0 AND place = ?1 ORDER BY id LIMIT 1",

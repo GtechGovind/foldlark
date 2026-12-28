@@ -36,7 +36,7 @@ fn no_two_actions_share_their_usual_keys() {
     let map = KeyMap::default();
     for action in ACTIONS {
         for keys in usual(action.id, KeySet::default()) {
-            assert_eq!(map.owner(&keys), Some(action.id), "{keys} is used twice");
+            assert_eq!(map.owners(&keys).next(), Some(action.id), "{keys} is used twice");
         }
         assert_eq!(map.of(action.id).next().cloned(), action.shortcut.map(Keys::from).or(None), "{}", action.name);
     }
@@ -101,12 +101,18 @@ fn taken_keys_leave_the_other_action_and_the_rest_stays() {
 
     // The first of two presses can no longer be a shortcut of its own.
     let mut own = UserKeys::new();
-    assert_eq!(start.owner(&keys("ctrl+k ctrl+s")), Some(ActionId::ShowCommands));
+    assert_eq!(start.owners(&keys("ctrl+k ctrl+s")).next(), Some(ActionId::ShowCommands));
     start.give(&mut own, ActionId::Pin, Some(keys("ctrl+k ctrl+s")));
     let map = KeyMap::new(&own, KeySet::default(), false);
     assert_eq!(press(&map, "ctrl+k ctrl+s", Focus::Files), Found::Action(ActionId::Pin));
     assert_eq!(map.of(ActionId::ShowCommands).next(), Some(&keys("ctrl+e")));
     assert_eq!(map.find(Some(&keys("ctrl+k").first), &keys("ctrl+j").first, Focus::Files), Found::Nothing);
+
+    // The first press alone would take the keys of every action that starts with it.
+    map.give(&mut own, ActionId::Rename, Some(keys("ctrl+k ctrl+r")));
+    let map = KeyMap::new(&own, KeySet::default(), false);
+    let owners: Vec<_> = map.owners(&keys("ctrl+k")).collect();
+    assert!(owners.len() == 2 && owners.contains(&ActionId::Pin) && owners.contains(&ActionId::Rename));
 
     // Back to the usual keys leaves nothing behind in the file.
     map.give(&mut own, ActionId::Pin, None);
