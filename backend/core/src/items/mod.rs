@@ -9,6 +9,7 @@ mod disguise;
 mod filter;
 mod groups;
 mod jump;
+mod kinds;
 mod names;
 mod removal;
 mod saved;
@@ -20,12 +21,13 @@ mod speed;
 
 pub use disguise::{Disguise, disguise};
 pub use filter::{Filter, FilterError, Filtered, Show};
-pub use groups::{Age, Group, Today, calendar, day_of, group_items, groups};
+pub use groups::{Age, Common, Group, SizeStep, Today, calendar, day_of, fold, group_items, groups};
 pub use jump::Jump;
+pub use kinds::Kind;
 pub use removal::{move_rows, remove_items};
 pub use saved::SavedSelection;
 pub use selection::Selection;
-pub use sort::{SortBy, SortOrder, sort_items};
+pub use sort::{Column, SortBy, SortOrder, sort_items};
 
 use std::{path::PathBuf, time::SystemTime};
 

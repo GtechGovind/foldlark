@@ -1,6 +1,9 @@
 //! What the window asks about the folder that is shown.
 
-use backend_core::items::{Item, ItemPath, SortOrder};
+use backend_core::{
+    items::{Group, Item, ItemPath, Kind, SortBy, SortOrder},
+    settings::{ViewAs, ViewSource},
+};
 use backend_engine::archives::InArchive;
 
 use super::{FolderView, draw::states::State};
@@ -23,7 +26,14 @@ impl FolderView {
 
     /// What the buttons above the files show as chosen.
     pub fn view(&self) -> ShownAs {
-        ShownAs { icons: self.icons.is_some(), order: self.look.order, is_grouped: self.look.is_grouped }
+        ShownAs {
+            view_as: self.view_as,
+            is_flat: self.look.is_flat,
+            order: self.look.order,
+            group: self.look.group,
+            source: self.origin.source.clone().unwrap_or_default(),
+            content: self.origin.content,
+        }
     }
 
     /// The one selected item, for the panel beside the files.
@@ -50,10 +60,20 @@ impl FolderView {
         rows.into_iter().filter_map(of).collect()
     }
 
+    /// The titles say already on which day something was changed.
+    pub(super) fn has_day_titles(&self) -> bool {
+        self.look.group == Some(SortBy::Date) && !self.rows.groups.is_empty()
+    }
+
+    /// Items of groups that show only their title.
+    fn folded_away(&self) -> usize {
+        self.rows.groups.iter().filter(|group| group.is_folded).map(|group: &Group| group.items).sum()
+    }
+
     /// What the head of the sheet and the menus need to know.
     pub fn facts(&self) -> FolderFacts {
         FolderFacts {
-            shown: self.rows.visible.len(),
+            shown: self.rows.visible.len() + self.folded_away(),
             filtered_out: self.rows.filtered_out,
             selected: self.selection.count(),
             selected_size: self.selected_size,
@@ -70,11 +90,18 @@ impl FolderView {
 }
 
 /// How the folder is drawn.
-#[derive(Clone, Copy, Debug)]
+#[derive(Clone, Debug)]
 pub struct ShownAs {
-    pub icons: bool,
+    pub view_as: ViewAs,
+    /// Everything below the folder is shown too.
+    pub is_flat: bool,
     pub order: SortOrder,
-    pub is_grouped: bool,
+    /// Divided by this column.
+    pub group: Option<SortBy>,
+    /// Where this comes from.
+    pub source: ViewSource,
+    /// What most files are.
+    pub content: Option<Kind>,
 }
 
 #[derive(Clone, Copy, Debug, Default)]

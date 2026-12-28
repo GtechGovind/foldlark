@@ -1,7 +1,7 @@
 //! Listing, sorting, grouping and following real folders.
 
 use super::*;
-use backend_core::items::{ItemKind, SortBy};
+use backend_core::items::{ItemKind, Kind, SortBy};
 use std::{
     fs,
     path::PathBuf,
@@ -9,10 +9,10 @@ use std::{
 };
 
 /// A folder of its own for each test, removed afterwards.
-struct TestFolder(PathBuf);
+pub(super) struct TestFolder(pub PathBuf);
 
 impl TestFolder {
-    fn new(files: &[&str]) -> Self {
+    pub fn new(files: &[&str]) -> Self {
         static NEXT: AtomicU32 = AtomicU32::new(0);
         let name = format!("engine-files-{}-{}", std::process::id(), NEXT.fetch_add(1, Ordering::Relaxed));
         let folder = Self(std::env::temp_dir().join(name));
@@ -26,7 +26,7 @@ impl TestFolder {
     }
 
     fn open(&self, look: Look) -> (Running<FolderEvent>, OpenFolder) {
-        Files::new(&Archives::new(&self.0)).open(&Place::Folder(self.0.clone()), look).unwrap()
+        Files::new(&Archives::new(&self.0)).open(&Place::Folder(self.0.clone()), look, None).unwrap()
     }
 }
 
@@ -65,7 +65,10 @@ fn rows_come_sorted_and_follow_the_asked_order() {
     let folder = TestFolder::new(&["b10.txt", "b2.txt", "a.zip"]);
     let (running, open) = folder.open(Look::default());
     assert_eq!(names(&rows_when(&running, |rows| !rows.is_loading)), ["a.zip", "b2.txt", "b10.txt"]);
-    open.look(Look { order: SortOrder { by: SortBy::Type, descending: true, folders_first: true }, ..Look::default() });
+    open.look(Look {
+        order: SortOrder { by: SortBy::Type, descending: true, ..SortOrder::default() },
+        ..Look::default()
+    });
     let rows = rows_when(&running, |_| true);
     assert_eq!(names(&rows), ["a.zip", "b2.txt", "b10.txt"]);
     assert!(rows.places.is_none());
@@ -143,7 +146,7 @@ fn a_folder_that_can_no_longer_be_followed_stays_on_screen() {
     assert_eq!(names(&rows_when(&running, |rows| rows.items.len() == 2)), ["a.txt", "b.txt"]);
     while let Some(event) = running.next_blocking() {
         match event {
-            FolderEvent::Rows(_) => {}
+            FolderEvent::View(_) | FolderEvent::Rows(_) => {}
             FolderEvent::NotWatched => return,
             FolderEvent::Failed { code, .. } => panic!("{code}"),
         }
@@ -194,12 +197,20 @@ fn deleted_items_with_the_same_name_stay_apart() {
             look: Look::default(),
             rows,
             sorted: Vec::new(),
+            ranks: Vec::new(),
             filter: Filter::default(),
             waiting: VecDeque::new(),
             cost: Arc::default(),
             messages: mpsc::channel().1,
+            ask: mpsc::channel().0,
             events,
             cancel,
+            views: None,
+            is_view_found: false,
+            is_listed: true,
+            numbers: HashMap::new(),
+            reading: Reading::default(),
+            moved: None,
         };
         folder.replace_bin(vec![item(3), item(2)], vec![place("three"), place("two")]);
     })
@@ -208,4 +219,24 @@ fn deleted_items_with_the_same_name_stay_apart() {
     assert_eq!(rows.items.iter().map(|item| item.size).collect::<Vec<_>>(), [2, 3]);
     assert_eq!(*rows.bin, [place("two"), place("three")]);
     assert_eq!(rows.places.unwrap(), [None, Some(0)]);
+}
+
+#[test]
+fn a_folder_can_be_divided_and_its_groups_folded() {
+    let folder = TestFolder::new(&["b.txt", "file10.jpg", "file2.jpg", "a.txt"]);
+    let (events, open) = folder.open(Look::default());
+    rows_when(&events, |rows| !rows.is_loading);
+    let image = Common::Kind(Kind::Image);
+    let look = Look { group: Some(SortBy::Type), ..Look::default() };
+    open.look(look.clone());
+    let rows = rows_when(&events, |rows| rows.groups.len() == 2);
+    assert_eq!(names(&rows), ["file2.jpg", "file10.jpg", "a.txt", "b.txt"]);
+    open.look(Look { folded: vec![image.clone()], ..look });
+    let rows = rows_when(&events, |rows| rows.groups.iter().any(|group| group.is_folded));
+    assert_eq!((names(&rows), &rows.groups[0].common, rows.groups[0].items), (vec!["a.txt", "b.txt"], &image, 2));
+    // Changes on the disk do not unfold it.
+    folder.file("c.txt");
+    folder.file("file3.jpg");
+    let rows = rows_when(&events, |rows| rows.items.len() == 6);
+    assert_eq!((names(&rows), rows.groups[0].items), (vec!["a.txt", "b.txt", "c.txt"], 3));
 }

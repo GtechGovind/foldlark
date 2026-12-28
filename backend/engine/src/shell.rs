@@ -11,6 +11,7 @@ use backend_core::{
 };
 use backend_system::{
     apps::downloads_folder,
+    folders::link_target,
     input,
     shell::{self, ShellError},
 };
@@ -144,6 +145,26 @@ impl Shell {
     /// Takes cut files off the clipboard once they were moved, so they cannot be pasted twice.
     pub fn clear_cut_files(&self, moved: Vec<PathBuf>) -> io::Result<Running<()>> {
         Running::start("clipboard", move |_, _| input::clear_cut_files(&moved))
+    }
+
+    /// A place on this PC whose path was copied as text. Sends nothing when the clipboard holds anything else.
+    ///
+    /// The text may be private, so it goes no further than this look.
+    pub fn copied_path(&self) -> io::Result<Running<PathBuf>> {
+        Running::start("copied-path", move |events, _| {
+            if let Some(path) = input::path_on_clipboard().filter(|path| path.exists()) {
+                events.send(path);
+            }
+        })
+    }
+
+    /// Where a link or a shortcut leads. Sends nothing for other items.
+    pub fn link_target(&self, item: PathBuf) -> io::Result<Running<PathBuf>> {
+        Running::start("link-target", move |events, _| {
+            if let Some(target) = link_target(&item) {
+                events.send(target);
+            }
+        })
     }
 
     /// Drags files out of our window until the user lets go. Windows needs this on the window's thread.

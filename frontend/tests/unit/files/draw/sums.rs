@@ -1,10 +1,12 @@
-use std::fs;
+use std::{fs, path::Path};
 
+use backend_core::items::Item;
 use gpui::TestAppContext;
 
 use super::*;
 use crate::files::{
     State,
+    draw::pictures::key_in,
     tests::{Test, TestFolder, item, named},
 };
 
@@ -18,8 +20,8 @@ fn turn_on(test: &mut Test) {
 }
 
 fn sum_of(view: &FolderView, name: &str) -> Option<Result<SharedString, ()>> {
-    let item = view.rows.items.iter().find(|item| item.name == name)?;
-    view.sums.of(item).cloned()
+    let item = view.rows.items.iter().position(|item| item.name == name)?;
+    view.sums.of(&view.rows, item).cloned()
 }
 
 #[gpui::test]
@@ -34,8 +36,9 @@ fn every_file_gets_its_checksum(cx: &mut TestAppContext) {
     assert!(test.view.read_with(test.cx, |view, _| view.sums.known.is_empty()), "nothing is read while it is off");
     turn_on(&mut test);
     test.until("those on screen are asked for", |view| !view.sums.first.is_empty());
+    let key = |name| key_in(Path::new(""), name);
     test.view.read_with(test.cx, |view, _| {
-        assert!(view.sums.first.contains("100.txt") && !view.sums.first.contains("299.txt"));
+        assert!(view.sums.first.contains(&key("100.txt")) && !view.sums.first.contains(&key("299.txt")));
     });
     test.cx.executor().advance_clock(WAIT);
     test.until("all of them", |view| view.sums.known.len() == 200);

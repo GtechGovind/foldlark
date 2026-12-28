@@ -122,7 +122,7 @@ const FILLED: [(&str, &str); 6] = [
 /// The line icons are from Lucide 1.x, under the ISC licence: see `assets/icons/README.md`.
 /// The component library asks for `check`, `loader-circle` and the arrows by these names.
 #[rustfmt::skip]
-const LINES: [(&str, &str); 93] = [
+const LINES: [(&str, &str); 94] = [
     ("alert", r#"<circle cx="12" cy="12" r="10"/><line x1="12" x2="12" y1="8" y2="12"/><line x1="12" x2="12.01" y1="16" y2="16"/>"#),
     ("back", r#"<path d="m12 19-7-7 7-7"/><path d="M19 12H5"/>"#),
     ("calendar", r#"<path d="M8 2v3"/><path d="M16 2v3"/><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M3 9h18"/><path d="M8 13h.01"/><path d="M12 13h.01"/><path d="M16 13h.01"/><path d="M8 17h.01"/><path d="M12 17h.01"/><path d="M16 17h.01"/>"#),
@@ -135,6 +135,7 @@ const LINES: [(&str, &str); 93] = [
     ("close", r#"<path d="M18 6 6 18"/><path d="m6 6 12 12"/>"#),
     ("cloud", r#"<path d="M17.5 19H9a7 7 0 1 1 6.71-9h1.79a4.5 4.5 0 1 1 0 9Z"/>"#),
     ("code", r#"<path d="m18 16 4-4-4-4"/><path d="m6 8-4 4 4 4"/><path d="m14.5 4-5 16"/>"#),
+    ("columns", r#"<rect width="18" height="18" x="3" y="3" rx="2"/><path d="M9 3v18"/><path d="M15 3v18"/>"#),
     ("copy", r#"<rect width="14" height="14" x="8" y="8" rx="2" ry="2"/><path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2"/>"#),
     ("cut", r#"<circle cx="6" cy="6" r="3"/><path d="M8.12 8.12 12 12"/><path d="M20 4 8.12 15.88"/><circle cx="6" cy="18" r="3"/><path d="M14.8 14.8 20 20"/>"#),
     ("down", r#"<path d="M12 5v14"/><path d="m19 12-7 7-7-7"/>"#),

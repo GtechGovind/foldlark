@@ -94,7 +94,7 @@ impl MenuLayer {
         if let Some(item) = one.as_ref().filter(|item| is_remote(item)) {
             // Windows knows nothing about it, and the list does.
             let kind = Kind { folder: request.is_folder, verbs: Vec::new() };
-            let menu = menu(std::slice::from_ref(item), &request.place, &request.now, request.shown, Some(&kind));
+            let menu = menu(std::slice::from_ref(item), &request.place, &request.now, &request.shown, Some(&kind));
             return self.open(menu, request.position, request.run, window, cx);
         }
         // When no thread can start, the menu opens with what is known.
@@ -164,7 +164,7 @@ impl MenuLayer {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
-        let mut menu = menu(&request.items, &request.place, &request.now, request.shown, kind);
+        let mut menu = menu(&request.items, &request.place, &request.now, &request.shown, kind);
         if let [item] = &request.items[..] {
             menu.set_apps(apps_menu(Apps::Looking, item));
         }

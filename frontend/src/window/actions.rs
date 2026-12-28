@@ -179,6 +179,7 @@ impl MainWindow {
                 }
             }
             (Cut | Copy, _) => self.put_on_clipboard(id == Cut, window, cx),
+            (GoToTarget, _) => self.go_to_target(window, cx),
             (CopyPath, _) => menus::copy_paths(&items(self, cx), cx),
             (ShowProperties, Some(folder)) => {
                 let mut chosen = items(self, cx);
@@ -294,9 +295,12 @@ impl MainWindow {
             .settings
             .read(|settings| (settings.show_hidden, settings.show_checksums, settings.show_details));
         view.map_or_else(Default::default, |view| menus::Shown {
-            icons: view.icons,
+            view_as: view.view_as,
+            is_flat: view.is_flat,
             order: view.order,
-            is_grouped: view.is_grouped,
+            group: view.group,
+            source: view.source,
+            content: view.content,
             hidden,
             checksums,
             details,

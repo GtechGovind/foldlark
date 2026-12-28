@@ -9,6 +9,7 @@ use backend_core::{
 use backend_engine::{Running, drives::Found, operations::Fetched};
 use gpui::{Context, Window};
 
+use super::links::folder_behind;
 use super::{
     MainWindow,
     going::Step,
@@ -37,7 +38,7 @@ impl MainWindow {
         let Ok(look) = Backend::engine(cx).drives.look(items) else {
             return self.tell("window.busy", window, cx);
         };
-        let asked_from = self.current();
+        let (asked_from, engine) = (self.current(), Backend::engine(cx).clone());
         // Not kept, because opening one thing must not cancel another.
         cx.spawn_in(window, async move |this, cx| {
             let (mut folders, mut files, mut packed) = (Vec::new(), Vec::new(), Vec::new());
@@ -45,6 +46,10 @@ impl MainWindow {
                 match found {
                     Found::Folder => folders.push(path),
                     Found::Packed => packed.push(path),
+                    Found::File if !is_remote(&path) => match folder_behind(&engine, &path).await {
+                        Some(folder) => folders.push(folder),
+                        None => files.push(path),
+                    },
                     // What is gone fails to open like a file, with the right message.
                     Found::File | Found::Gone { .. } => files.push(path),
                 }

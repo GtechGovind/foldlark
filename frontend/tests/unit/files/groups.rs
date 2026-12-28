@@ -2,7 +2,7 @@
 
 use backend_core::{
     actions::ActionId,
-    items::{Age, Group},
+    items::{Age, Common, Group},
 };
 use backend_engine::files::FolderEvent;
 use gpui::{Modifiers, TestAppContext};
@@ -16,7 +16,8 @@ use crate::files::{
 /// Two items of today, one of yesterday and three from last week.
 fn grouped() -> Rows {
     let groups = [(Age::Today, 2), (Age::Yesterday, 1), (Age::LastWeek, 3)];
-    let groups = groups.into_iter().map(|(age, items)| Group { age, items }).collect();
+    let groups =
+        groups.into_iter().map(|(age, items)| Group { common: Common::Age(age), items, is_folded: false }).collect();
     Rows { groups, ..named(&["a.txt", "b.txt", "c.txt", "d.txt", "e.txt", "f.txt"]) }
 }
 

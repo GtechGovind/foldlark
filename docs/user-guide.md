@@ -74,6 +74,9 @@ Press Alt+D, Ctrl+L or F4, or click the name in the head. Type a full path, such
 to eight folders that fit are offered: the arrow keys choose one, Tab writes it into the box, Enter goes there, and
 Esc ends typing. If nothing is at the path, the box stays open so that you can correct it.
 
+When you have copied a path as text elsewhere, it is offered as soon as the box opens, and Enter goes there. Typing
+anything else takes the offer away. Paths on other PCs are not offered.
+
 ## Folders
 
 ### Going places
@@ -100,18 +103,40 @@ gone, the nearest folder above it that still exists is offered.
 ### List and icons
 
 - **List** (Ctrl+1) has the columns Name, Changed, Type and Size. Click a column name to sort by it, and click again
-  to turn the order around. Drag the edge of a column name to change its width. With the keyboard, move to a column
-  name and press Shift+Left or Shift+Right.
+  to turn the order around. Shift+click another column name, or press Shift+Enter on it, to sort equal items by that
+  one too. Drag the edge of a column name to change its width, or double-click the edge to fit the longest text. With
+  the keyboard, move to a column name and press Shift+Left or Shift+Right.
 - **Icons** (Ctrl+2) shows tiles. Pictures show a small copy of themselves. Ctrl with the mouse wheel changes the
-  size.
-- **Sort and group** in the head sorts by name, date, type or size, and can divide the folder by the date of the last
-  change: Today, Yesterday, Earlier this week, Last week, Earlier this month, then by month. Ctrl+G turns the groups
-  on and off.
+  size. A long name takes up to three lines.
+- **Only names** (Ctrl+3) shows many columns of names, which scroll sideways.
+- **Tiles** (Ctrl+4) show a small picture and beside it the name, the type, the size and the date.
+- **Columns** (Ctrl+5) show the folders above the open one in columns to its left. The Right key or a double click goes
+  into a folder, which opens as the next column. The Left key goes back. The panel on the right shows what is inside
+  the selected file, also when the details panel is off. Going on to other folders keeps the columns, until you
+  choose another view.
+- In the list, a folder opens in place: click the arrow before it, or press the Right key. Right again goes into it.
+  Left closes it, or goes to the folder around the item. In other views, open folders close.
+- **Everything below** in the **View** menu lists all files and folders at any depth in one list. It fills in while it
+  reads, and a button stops a long search. Links to other folders are not followed, and the list ends at 500,000 items.
+  It counts for the open folder until you leave it.
+- **Sort and group** in the head sorts by name, date, type or size, and can divide the folder by any of them: by the
+  last change (Today, Yesterday, Earlier this week, then by month), by type, by size, or by first letter. Ctrl+G turns
+  the groups by date on and off. **Folders first** can be turned off, so that files and folders are sorted together. A
+  click on the title of a group folds it, and **Fold or unfold all** does it for all.
+- A name that is too long loses its middle, never its ending. The pointer shows it whole.
+- In the settings under **Files and folders** you can have dates in full, as Windows writes them. You can also mark
+  what changed today, files over 1 GB, and each type of file. Every mark is a sign with a colour.
+- The details panel says where a link or a shortcut leads, and **Go there** goes to that place. Opening a link to a
+  folder stays on the way through the link. A shortcut to a folder opens in this window.
 - Ctrl+H shows or hides hidden files, Ctrl+Shift+H protected Windows files, and Ctrl+Shift+E the endings of file
   names.
 
-The order, the groups and the view are the same for every folder. They are not remembered for each folder
-separately.
+Each folder remembers its order, its groups, its view and the width of its columns, and opens as you left it. In
+**Sort and group**, under **View**, the last line says where the view of the open folder comes from: from all folders,
+from this folder, or from a rule. In its menu you can use the view for this folder and all below it, for all folders
+with the same kind of files, such as pictures, or for every folder. **Forget this view** and **Remove this rule** go
+back to what counts without it. Of several rules, the one for the closest folder wins, and a folder you changed
+yourself comes before all rules. A setting turns the memory off. Then a change counts for every folder.
 
 ### Git
 
@@ -636,7 +661,8 @@ be changed in this version.
 | Alt+Home | Home |
 | Alt+D, Ctrl+L, F4 | Type a folder path |
 | F5 | Refresh |
-| Ctrl+1, Ctrl+2 | Show as list, as icons |
+| Ctrl+1, Ctrl+2, Ctrl+3, Ctrl+4, Ctrl+5 | Show as list, as icons, only names, as tiles, in columns |
+| Right, Left | Open or close a folder in place in the list, or go to the next or last column |
 | Ctrl+F | Filter this folder |
 | Ctrl+G | Group by last change |
 | Alt+P | Show or hide details |

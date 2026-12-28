@@ -4,8 +4,9 @@ use std::{path::PathBuf, rc::Rc};
 
 use backend_core::{
     actions::{ActionId, Situation},
-    items::{SortBy, SortOrder},
+    items::{Kind as FileKind, SortBy, SortOrder},
     navigation::{Place, remote_path},
+    settings::{Applies, ViewAs, ViewSource},
 };
 use backend_engine::shell::{App as OtherApp, Verb};
 
@@ -29,7 +30,7 @@ fn find<'a>(menu: &'a Menu, label: &str) -> &'a Row {
 }
 
 fn rows(items: &[PathBuf], place: &Place, now: &Situation, kind: Option<&Kind>) -> Menu {
-    menu(items, place, now, Shown::default(), kind)
+    menu(items, place, now, &Shown::default(), kind)
 }
 
 fn pins(at: usize, count: usize) -> Menu {
@@ -160,20 +161,22 @@ fn the_recycle_bin_and_home_have_no_rows_that_make_no_sense() {
 
 #[test]
 fn check_marks_show_how_the_folder_is_shown() {
-    let order = SortOrder { by: SortBy::Date, descending: true, folders_first: true };
-    let shown = Shown { icons: true, order, is_grouped: true, hidden: true, checksums: false, details: false };
+    let order = SortOrder { by: SortBy::Date, descending: true, ..SortOrder::default() };
+    let shown = Shown { view_as: ViewAs::Icons, order, group: Some(SortBy::Date), hidden: true, ..Shown::default() };
     let checked = |menu: &Menu| -> Vec<_> {
         menu.all().filter(|row| row.checked == Some(true)).map(|row| row.label.trim_start_matches("menus.")).collect()
     };
-    assert_eq!(checked(&sort_menu(shown)), ["sort.date", "sort.newest_first", "group_by_date"]);
-    assert_eq!(checked(&view_menu(shown)), ["view.icons"]);
-    let empty = menu(&[], &Place::Folder(r"C:\a".into()), &folder_with(0), shown, None);
+    assert_eq!(checked(&sort_menu(&shown)), ["sort.date", "sort.newest_first", "sort.folders_first"]);
+    let group = sort_menu(&shown).all().find_map(|row| row.sub.clone()).unwrap();
+    assert_eq!(checked(&group), ["sort.date"]);
+    assert_eq!(checked(&view_menu(&shown)), ["view.icons"]);
+    let empty = menu(&[], &Place::Folder(r"C:\a".into()), &folder_with(0), &shown, None);
     assert_eq!(checked(&empty), ["show_hidden"]);
     // Turning the order around is choosing the same column again.
-    let oldest = &sort_menu(shown).groups[1][0];
+    let oldest = &sort_menu(&shown).groups[1][0];
     assert!(matches!(oldest.choice, Choice::Ask(Command::Action(ActionId::SortByDate))));
     // What is so already does nothing.
-    assert!(matches!(find(&sort_menu(shown), "menus.sort.date").choice, Choice::Nothing));
+    assert!(matches!(find(&sort_menu(&shown), "menus.sort.date").choice, Choice::Nothing));
 }
 
 #[test]
@@ -225,7 +228,7 @@ fn every_text_is_in_the_language_file() {
     ];
     for by in [SortBy::Name, SortBy::Date, SortBy::Type, SortBy::Size] {
         let order = SortOrder { by, ..SortOrder::default() };
-        menus.extend([arrange_menu(Shown { order, ..Shown::default() }), view_menu(Shown::default())]);
+        menus.extend([arrange_menu(&Shown { order, ..Shown::default() }), view_menu(&Shown::default())]);
     }
     for place in [Place::Home, Place::RecycleBin, Place::Folder(r"C:\".into())] {
         for folder in [true, false] {
@@ -240,4 +243,24 @@ fn every_text_is_in_the_language_file() {
     for key in keys.chain(codes).chain(["menus.title"]).filter(|key| !key.is_empty()) {
         assert_ne!(t(key), key);
     }
+}
+
+#[test]
+fn the_view_menu_says_where_the_view_comes_from() {
+    let row = |source, content| {
+        let shown = Shown { source, content, ..Shown::default() };
+        view_menu(&shown).groups.last().unwrap()[0].clone()
+    };
+    let title = |row: &Row| row.name.clone().unwrap_or_else(|| t(row.label).into()).to_string();
+    let last = |row: &Row| row.sub.as_ref().unwrap().groups.last().unwrap()[0].clone();
+    let usual = row(ViewSource::Usual, None);
+    assert_eq!((title(&usual).as_str(), usual.sub.as_ref().unwrap().groups[0].len()), ("View as in all folders", 2));
+    assert!(last(&usual).blocked.is_some());
+    let own = row(ViewSource::Own, Some(FileKind::Image));
+    assert_eq!((title(&own).as_str(), title(&last(&own)).as_str()), ("View as you left it", "Forget this view"));
+    assert_eq!(title(&own.sub.unwrap().groups[0][1]), "Use for all folders with Pictures");
+    let path = row(ViewSource::Rule(Applies::Path(r"D:\Photos".into())), None);
+    assert_eq!((title(&path).as_str(), title(&last(&path)).as_str()), (r"View from D:\Photos", "Remove this rule"));
+    assert!(last(&path).blocked.is_none());
+    assert_eq!(title(&row(ViewSource::Rule(Applies::Content(FileKind::Video)), None)), "View for Videos");
 }

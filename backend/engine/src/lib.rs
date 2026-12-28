@@ -33,6 +33,7 @@ mod text_session;
 mod unignored;
 pub mod updates;
 pub mod versions;
+pub mod views;
 
 use std::path::Path;
 
@@ -63,6 +64,7 @@ pub struct Engine {
     pub versions: versions::Versions,
     /// This copy of the app remembers nothing after it ends.
     pub is_private: bool,
+    pub views: views::Views,
 }
 
 impl Engine {
@@ -90,12 +92,13 @@ impl Engine {
             remote: remote::Remote::new(shared, &settings),
             search: search::Search::new(shared, git),
             security: security::Security,
-            settings,
             sharing: sharing::Sharing::new(shared),
             shell: shell::Shell,
             updates: updates::Updates::new(shared),
             versions: versions::Versions,
             is_private: false,
+            views: views::Views::new(shared, &settings),
+            settings,
         }
     }
 }

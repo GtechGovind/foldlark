@@ -31,7 +31,7 @@ pub struct Kind {
 
 /// The menu for `items`, or for the place itself when there are none.
 /// Without a `kind`, one item can be a file or a folder.
-pub fn menu(items: &[ItemPath], place: &Place, now: &Situation, shown: Shown, kind: Option<&Kind>) -> Menu {
+pub fn menu(items: &[ItemPath], place: &Place, now: &Situation, shown: &Shown, kind: Option<&Kind>) -> Menu {
     match (place, items) {
         (Place::Folder(folder), []) => empty_space(folder, now, shown),
         (Place::Folder(folder), _) => in_folder(folder, items, now, kind),
@@ -51,7 +51,7 @@ pub fn menu(items: &[ItemPath], place: &Place, now: &Situation, shown: Shown, ki
     }
 }
 
-fn empty_space(folder: &ItemPath, now: &Situation, shown: Shown) -> Menu {
+fn empty_space(folder: &ItemPath, now: &Situation, shown: &Shown) -> Menu {
     Menu::new(vec![
         vec![
             Row::action(ActionId::NewFolder, "folder-plus", "menus.new_folder", now),
@@ -73,10 +73,10 @@ fn empty_space(folder: &ItemPath, now: &Situation, shown: Shown) -> Menu {
         } else {
             terminals(folder, ActionId::OpenTerminal.action().shortcut)
         },
-        if now.in_archive {
+        if now.in_archive || now.on_server {
             vec![copy_folder_path(folder)]
         } else {
-            [vec![copy_folder_path(folder)], about(std::slice::from_ref(folder))].concat()
+            vec![copy_folder_path(folder), show_in_explorer(folder), properties(std::slice::from_ref(folder))]
         },
     ])
 }
@@ -142,9 +142,14 @@ fn in_folder(folder: &ItemPath, items: &[ItemPath], now: &Situation, kind: Optio
         packing.clear();
     }
     let copy_path = Row::action(ActionId::CopyPath, "link", "menus.copy_path", now);
+    let is_shortcut = matches!(items, [item] if item.extension().is_some_and(|it| it.eq_ignore_ascii_case("lnk")));
+    let target = is_shortcut.then(|| Row::action(ActionId::GoToTarget, "forward", "menus.go_to_target", now));
     let share = Row::action(ActionId::Share, "share", "menus.share", now);
-    let more =
-        if now.on_server { vec![copy_path] } else { [verbs(items, kind), vec![share, send_to(), copy_path]].concat() };
+    let more = if now.on_server {
+        vec![copy_path]
+    } else {
+        [verbs(items, kind), target.into_iter().collect(), vec![share, send_to(), copy_path]].concat()
+    };
     // In a selected folder, otherwise in the open one like the shortcut.
     let terminal = match items {
         [inner] if is_folder(items, kind) => terminals(inner, None),

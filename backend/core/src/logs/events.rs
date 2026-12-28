@@ -81,6 +81,14 @@ pub const UPDATE_INSTALL: &str = "update.install";
 pub const VERSIONS_LIST: &str = "versions.list";
 /// A file went to a program of its own to be shown: ours without any rights, or one of another app.
 pub const VIEWER_OPEN: &str = "viewer.open";
+/// Another order or other groups.
+pub const VIEW_ARRANGE: &str = "view.arrange";
+/// Finding the view that a folder opens with.
+pub const VIEW_RULE: &str = "view.rule";
+/// The columns of the folders above the open one.
+pub const VIEW_COLUMNS: &str = "view.columns";
+/// One walk through everything below a folder.
+pub const VIEW_FLAT: &str = "view.flat";
 
 // Single moments.
 pub const OPERATION_CONFLICT_ANSWERED: &str = "operation.conflict.answered";

@@ -6,6 +6,7 @@ mod servers;
 #[cfg(test)]
 #[path = "../../tests/unit/settings.rs"]
 mod tests;
+mod views;
 
 use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value};
@@ -13,6 +14,7 @@ use serde_json::{Map, Value};
 pub use file::{SettingsError, SettingsFile};
 pub use menus::{MenuEdit, can_shift};
 pub use servers::{Server, ServerKind};
+pub use views::{Applies, View, ViewAs, ViewRule, ViewSource, main_kind, rule_for};
 
 use crate::items::SortBy;
 
@@ -33,13 +35,25 @@ pub struct Settings {
     pub sort_descending: bool,
     /// Folders come before files, in both directions.
     pub folders_first: bool,
-    /// Folders are divided into Today, Yesterday and so on.
-    pub group_by_date: bool,
-    /// Folders open as icons instead of rows.
-    pub open_as_icons: bool,
+    /// Folders are divided by this column, such as into Today, Yesterday and so on.
+    pub group_by: Option<SortBy>,
+    /// How folders open.
+    pub open_as: ViewAs,
     /// How large those icons are, in pixels.
     pub icon_size: u16,
+    /// A folder opens as it was left. Off means that a change in one folder is for all of them.
+    pub remember_views: bool,
+    /// Views for many folders at once.
+    pub view_rules: Vec<ViewRule>,
     pub thumbnails: bool,
+    /// Dates and times in full, as Windows writes them, and no words such as "Yesterday".
+    pub full_dates: bool,
+    /// What was changed today stands out.
+    pub mark_new: bool,
+    /// Large files stand out.
+    pub mark_large: bool,
+    /// Each kind of file has its sign and colour beside its type.
+    pub mark_types: bool,
     /// The panel beside the files with what is selected.
     pub show_details: bool,
     /// Free space beside each drive.
@@ -163,10 +177,16 @@ impl Default for Settings {
             sort_by: SortBy::default(),
             sort_descending: false,
             folders_first: true,
-            group_by_date: false,
-            open_as_icons: false,
+            group_by: None,
+            open_as: ViewAs::default(),
             icon_size: 96,
+            remember_views: true,
+            view_rules: Vec::new(),
             thumbnails: true,
+            full_dates: false,
+            mark_new: false,
+            mark_large: false,
+            mark_types: false,
             show_details: true,
             show_free_space: true,
             accent: Accent::default(),

@@ -21,9 +21,15 @@ mod rows_tests;
 #[cfg(test)]
 #[path = "../../tests/unit/menus.rs"]
 mod tests;
+mod views;
 mod work;
 
-use backend_core::{actions::Situation, items::ItemPath, items::SortOrder, navigation::Place};
+use backend_core::{
+    actions::Situation,
+    items::{ItemPath, Kind, SortBy, SortOrder},
+    navigation::Place,
+    settings::{ViewAs, ViewSource},
+};
 use backend_engine::{archives::may_be_inside, menus::Target};
 use gpui::{App, Pixels, Point, Window};
 
@@ -38,11 +44,18 @@ pub use rows::{Choice, Menu, Row};
 pub use work::{choose_app, copy_paths, give, problem, show_windows_properties};
 
 /// How the folder is shown now, for the check marks.
-#[derive(Clone, Copy, Debug, Default)]
+#[derive(Clone, Debug, Default)]
 pub struct Shown {
-    pub icons: bool,
+    pub view_as: ViewAs,
+    /// Everything below the folder is shown too.
+    pub is_flat: bool,
     pub order: SortOrder,
-    pub is_grouped: bool,
+    /// Divided by this column.
+    pub group: Option<SortBy>,
+    /// Where the view of this folder comes from.
+    pub source: ViewSource,
+    /// What most files in it are.
+    pub content: Option<Kind>,
     /// Hidden files are shown.
     pub hidden: bool,
     /// The column with checksums is there.

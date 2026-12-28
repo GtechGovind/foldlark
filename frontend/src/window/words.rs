@@ -120,6 +120,14 @@ pub fn settings_problem(code: &str) -> &'static str {
     }
 }
 
+/// Why the view of a folder was not saved.
+pub fn view_problem(code: &str) -> &'static str {
+    match code {
+        "disk_full" => "window.view.disk_full",
+        _ => "window.view.failed",
+    }
+}
+
 /// Why no terminal opened.
 pub fn no_terminal(code: &str) -> &'static str {
     match code {
