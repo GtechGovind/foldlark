@@ -20,7 +20,7 @@ use super::{
     space_lists::Line,
 };
 use crate::{
-    app::{Backend, Command, Run},
+    app::{Backend, Command, Run, read_each},
     ui::{
         controls::{icon_button, pressable},
         icons::icon,
@@ -74,13 +74,7 @@ impl SpaceView {
     /// `letter` is the drive to begin with. Without it that is the one Windows runs from.
     pub fn new(letter: Option<char>, run: Run, cx: &mut Context<Self>) -> Self {
         let drives = match Backend::engine(cx).drives.watch() {
-            Ok(drives) => cx.spawn(async move |view, cx| {
-                while let Some(drives) = drives.next().await {
-                    if view.update(cx, |view, cx| view.show_drives(drives, letter, cx)).is_err() {
-                        return;
-                    }
-                }
-            }),
+            Ok(drives) => read_each(drives, cx, move |view, drives, cx| view.show_drives(drives, letter, cx)),
             // The engine logs it, and the page keeps its placeholders.
             Err(_) => Task::ready(()),
         };
@@ -153,16 +147,9 @@ impl SpaceView {
             self.map = Some(Err("failed"));
             return;
         };
-        self.reading = cx.spawn(async move |view, cx| {
-            while let Some(space) = running.next().await {
-                let shown = view.update(cx, |view, cx| {
-                    view.map = Some(space);
-                    cx.notify();
-                });
-                if shown.is_err() {
-                    return;
-                }
-            }
+        self.reading = read_each(running, cx, |view, space, cx| {
+            view.map = Some(space);
+            cx.notify();
         });
     }
 

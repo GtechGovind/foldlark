@@ -11,7 +11,7 @@ use backend_engine::{
 use gpui::{Context, KeyDownEvent, Task, Window};
 
 use super::rows::Rows;
-use crate::app::{Backend, Command, FileWork, Run};
+use crate::app::{Backend, Command, FileWork, Run, read_to_end};
 
 pub(super) enum State {
     Looking(Option<Finding>),
@@ -76,21 +76,17 @@ impl DuplicatesView {
             self.state = State::Stopped;
             return;
         };
-        self._work = cx.spawn(async move |this, cx| {
-            while let Some(finding) = search.next().await {
-                let heard = this.update(cx, |this, cx| this.heard(finding, cx));
-                if heard.is_err() {
-                    return;
-                }
-            }
-            // The view may be gone by now.
-            let _ = this.update(cx, |this, cx| {
+        self._work = read_to_end(
+            search,
+            cx,
+            |this, finding, cx| this.heard(finding, cx),
+            |this, cx| {
                 if matches!(this.state, State::Looking(_)) {
                     this.state = State::Stopped;
                     cx.notify();
                 }
-            });
-        });
+            },
+        );
     }
 
     pub(super) fn heard(&mut self, finding: Finding, cx: &mut Context<Self>) {

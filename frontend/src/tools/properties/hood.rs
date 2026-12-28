@@ -13,7 +13,7 @@ use super::{
     draw::{fact, line, note},
 };
 use crate::{
-    app::{Backend, Command},
+    app::{Backend, Command, answer},
     transfers,
     ui::{
         controls::{quiet, text_button},
@@ -48,10 +48,7 @@ impl Properties {
         self.under.is_asked = true;
         let reading = Backend::engine(cx).inspect.open(item.clone());
         self.hood_reader = cx.spawn_in(window, async move |this, cx| {
-            let read = match reading {
-                Ok(reading) => reading.next().await.unwrap_or(Err("failed")),
-                Err(_) => Err("failed"),
-            };
+            let read = answer(reading, "failed", "failed").await;
             // The window may be closed by now, here and below.
             let _ = this.update(cx, |this, cx| {
                 this.under.hood = Some(read);
@@ -67,10 +64,7 @@ impl Properties {
         }
         let reading = Backend::engine(cx).inspect.read(stream.clone());
         self.hood_reader = cx.spawn_in(window, async move |this, cx| {
-            let read = match reading {
-                Ok(reading) => reading.next().await.unwrap_or(Err("failed")),
-                Err(_) => Err("failed"),
-            };
+            let read = answer(reading, "failed", "failed").await;
             let _ = this.update(cx, |this, cx| {
                 this.under.shown = Some((stream, read));
                 cx.notify();

@@ -12,7 +12,7 @@ use gpui_component::tooltip::Tooltip;
 
 use super::FolderView;
 use crate::{
-    app::Backend,
+    app::{Backend, read_each},
     ui::{
         icons::icon,
         text::{number, t, t_with},
@@ -71,13 +71,7 @@ impl FolderView {
         }
         // Without a thread for it, there are only no marks.
         let Ok(running) = Backend::engine(cx).git.watch(folder.clone()) else { return };
-        self.git.reader = Some(cx.spawn(async move |this, cx| {
-            while let Some(news) = running.next().await {
-                if this.update(cx, |this, cx| this.git_news(news, cx)).is_err() {
-                    break;
-                }
-            }
-        }));
+        self.git.reader = Some(read_each(running, cx, |this, news, cx| this.git_news(news, cx)));
     }
 
     pub(super) fn git_news(&mut self, news: GitEvent, cx: &mut Context<Self>) {

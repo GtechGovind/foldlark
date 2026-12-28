@@ -17,7 +17,7 @@ use super::{
     rename_step::{KINDS, StepBox},
     rename_text::NamesText,
 };
-use crate::app::{Backend, Command, FileWork, Run};
+use crate::app::{Backend, Command, FileWork, Run, read_each};
 
 pub struct BatchRename {
     pub(super) run: Run,
@@ -177,22 +177,15 @@ impl BatchRename {
             // No thread could start. The next change tries again, and nothing can be renamed until then.
             return crate::window::tell("window.busy", cx);
         };
-        self.working = cx.spawn(async move |page, cx| {
-            while let Some(event) = running.next().await {
-                let shown = page.update(cx, |page, cx| {
-                    match event {
-                        NewNamesEvent::Reading(done, all) => page.state = State::Reading(done, all),
-                        NewNamesEvent::Names(names) => {
-                            page.names = Arc::new(names);
-                            page.state = State::Ready;
-                        }
-                    }
-                    cx.notify();
-                });
-                if shown.is_err() {
-                    return;
+        self.working = read_each(running, cx, |page, event, cx| {
+            match event {
+                NewNamesEvent::Reading(done, all) => page.state = State::Reading(done, all),
+                NewNamesEvent::Names(names) => {
+                    page.names = Arc::new(names);
+                    page.state = State::Ready;
                 }
             }
+            cx.notify();
         });
     }
 

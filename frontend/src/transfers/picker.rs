@@ -30,7 +30,7 @@ use super::{
     words,
 };
 use crate::{
-    app::{Backend, FileWork},
+    app::{Backend, FileWork, read_each},
     ui::{
         controls::{field, pressable},
         icons::folder,
@@ -123,14 +123,9 @@ impl Picker {
             }
         });
         let often = Backend::engine(cx).home.page().ok().map(|job| {
-            cx.spawn(async move |this, cx| {
-                while let Some(event) = job.next().await {
-                    let HomeEvent::Page(page) = event else { continue };
-                    let folders = page.folders.into_iter().map(|folder| folder.path).collect();
-                    // The dialog may be closed by now. The same goes for the search below.
-                    if this.update(cx, |this: &mut Self, cx| this.show_often(folders, cx)).is_err() {
-                        return;
-                    }
+            read_each(job, cx, |this: &mut Self, event, cx| {
+                if let HomeEvent::Page(page) = event {
+                    this.show_often(page.folders.into_iter().map(|folder| folder.path).collect(), cx);
                 }
             })
         });

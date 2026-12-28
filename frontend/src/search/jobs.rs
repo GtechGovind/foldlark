@@ -20,7 +20,7 @@ use super::{
     words::mistake,
 };
 use crate::{
-    app::{Backend, Command},
+    app::{Backend, Command, read_each, read_each_in, read_to_end},
     preview::Cover,
     ui::icons,
 };
@@ -60,22 +60,14 @@ impl Palette {
     pub fn load_often(&mut self, cx: &mut Context<Self>) {
         // Without an answer the group is left out.
         let Ok(job) = Backend::engine(cx).home.page() else { return };
-        self.often_job = Some(cx.spawn(async move |this, cx| {
-            while let Some(event) = job.next().await {
-                let HomeEvent::Page(page) = event else { continue };
-                let apps = page.apps.into_iter().take(OFTEN);
-                let apps = apps.map(|app| Choice::App(App { name: app.name, launch_id: app.id }));
-                let folders = page.folders.into_iter().take(OFTEN).map(|folder| Choice::File(as_found(folder.path)));
-                let often = apps.chain(folders).collect();
-                let shown = this.update(cx, |this, cx| {
-                    this.often = often;
-                    if this.text.is_empty() {
-                        this.list(cx);
-                    }
-                });
-                if shown.is_err() {
-                    return;
-                }
+        self.often_job = Some(read_each(job, cx, |this, event, cx| {
+            let HomeEvent::Page(page) = event else { return };
+            let apps = page.apps.into_iter().take(OFTEN);
+            let apps = apps.map(|app| Choice::App(App { name: app.name, launch_id: app.id }));
+            let folders = page.folders.into_iter().take(OFTEN).map(|folder| Choice::File(as_found(folder.path)));
+            this.often = apps.chain(folders).collect();
+            if this.text.is_empty() {
+                this.list(cx);
             }
         }));
     }
@@ -157,18 +149,11 @@ impl Palette {
 
     /// Shows the answers of a search as they come.
     pub fn follow(&mut self, job: Running<Result<Answer, &'static str>>, window: &mut Window, cx: &mut Context<Self>) {
-        let answers = cx.spawn_in(window, async move |this, cx| {
-            while let Some(answer) = job.next().await {
-                let shown = this.update_in(cx, |this, window, cx| {
-                    this.answer(answer, cx);
-                    // Without the index, the first names are not the best ones yet.
-                    if !matches!(this.files_state, Some(State::ReadingFolders | State::ReadingFiles)) {
-                        this.enter_waited(window, cx);
-                    }
-                });
-                if shown.is_err() {
-                    return;
-                }
+        let answers = read_each_in(job, window, cx, |this, answer, window, cx| {
+            this.answer(answer, cx);
+            // Without the index, the first names are not the best ones yet.
+            if !matches!(this.files_state, Some(State::ReadingFolders | State::ReadingFiles)) {
+                this.enter_waited(window, cx);
             }
         });
         let patience = cx.spawn_in(window, async move |this, cx| {
@@ -261,22 +246,19 @@ impl Palette {
         }
         self.icons.extend(ids.iter().map(|id| (id.clone(), None)));
         self.icons_job = Backend::engine(cx).search.app_icons(ids, ICON_EDGE).ok().map(|job| {
-            cx.spawn(async move |this, cx| {
-                while let Some((id, icon)) = job.next().await {
-                    let shown = this.update(cx, |this, cx| {
-                        this.icons.insert(id, icon.map(icons::app));
-                        cx.notify();
-                    });
-                    if shown.is_err() {
-                        return;
-                    }
-                }
+            read_to_end(
+                job,
+                cx,
+                |this, (id, icon), cx| {
+                    this.icons.insert(id, icon.map(icons::app));
+                    cx.notify();
+                },
                 // Other apps may have come on screen in the meantime. Drawing again asks for them.
-                let _ = this.update(cx, |this, cx| {
+                |this, cx| {
                     this.icons_job = None;
                     cx.notify();
-                });
-            })
+                },
+            )
         });
     }
 }

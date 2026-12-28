@@ -10,7 +10,7 @@ use gpui::{
 
 use super::{HomeView, menu::Target, parts::press, words};
 use crate::{
-    app::{Backend, Command, FileWork},
+    app::{Backend, Command, FileWork, read_each},
     files::file_icon,
     ui::{
         controls::text_button,
@@ -31,13 +31,7 @@ impl HomeView {
         }
         // Without a thread the page has no downloads, and tells that it could not start its other work.
         let Ok(running) = self.engine.downloads() else { return };
-        self.downloads_task = Some(cx.spawn(async move |this, cx| {
-            while let Some(downloads) = running.next().await {
-                if this.update(cx, |this, cx| this.show_downloads(downloads, cx)).is_err() {
-                    return;
-                }
-            }
-        }));
+        self.downloads_task = Some(read_each(running, cx, |this, downloads, cx| this.show_downloads(downloads, cx)));
     }
 
     pub(super) fn show_downloads(&mut self, downloads: Vec<Download>, cx: &mut Context<Self>) {

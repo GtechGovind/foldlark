@@ -18,7 +18,7 @@ use gpui::{
 
 use super::{FolderView, draw::icons::kind_icon, sizes::SMALL_ICON};
 use crate::{
-    app::{Backend, Command},
+    app::{Backend, Command, read_each},
     ui::theme::colors,
 };
 
@@ -110,14 +110,7 @@ impl FolderView {
             return Column::new(folder, None, Task::ready(()));
         };
         let own = folder.clone();
-        let reader = cx.spawn(async move |this, cx| {
-            while let Some(event) = events.next().await {
-                // The pane may be closing.
-                if this.update(cx, |this, cx| this.parent_event(&own, event, cx)).is_err() {
-                    break;
-                }
-            }
-        });
+        let reader = read_each(events, cx, move |this, event, cx| this.parent_event(&own, event, cx));
         Column::new(folder, Some(open), reader)
     }
 

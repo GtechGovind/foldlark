@@ -10,7 +10,7 @@ use super::{
     rows::{Menu, Row},
     work::problem,
 };
-use crate::app::{Backend, Command, Run};
+use crate::app::{Backend, Command, Run, answer};
 
 const STYLES: [(ActionId, PathStyle, &str); 6] = [
     (ActionId::CopyName, PathStyle::Name, "menus.path.name"),
@@ -54,10 +54,7 @@ pub fn copy_paths_as(
     let job = Backend::engine(cx).shell.path_text(items, style, from);
     window
         .spawn(cx, async move |cx| {
-            let text = match job {
-                Ok(job) => job.next().await.unwrap_or(Err("failed")),
-                Err(_) => Err("failed"),
-            };
+            let text = answer(job, "failed", "failed").await;
             // The window may be closed by now. Then nobody waits for the text.
             let _ = cx.update(|window, cx| match text {
                 Ok(text) => cx.write_to_clipboard(ClipboardItem::new_string(text)),

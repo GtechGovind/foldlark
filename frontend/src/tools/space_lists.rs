@@ -15,7 +15,7 @@ use super::{
     space::{LEAST, ListState, Show, SpaceView, sum},
 };
 use crate::{
-    app::{Backend, Command, FileWork},
+    app::{Backend, Command, FileWork, read_to_end},
     ui::{
         controls::{icon_button, pressable, text_button},
         icons::icon,
@@ -51,27 +51,23 @@ impl SpaceView {
             self.list_state = ListState::Failed("failed");
             return;
         };
-        self.reading = cx.spawn(async move |view, cx| {
-            while let Some(found) = running.next().await {
-                let shown = view.update(cx, |view, cx| {
-                    view.lines.extend(found.into_iter().map(|found| Line {
-                        path: found.path,
-                        items: found.items,
-                        bytes: found.bytes,
-                        kind: Some(found.kind),
-                    }));
-                    cx.notify();
-                });
-                if shown.is_err() {
-                    return;
-                }
-            }
-            // The page may be closed by now.
-            let _ = view.update(cx, |view, cx| {
+        self.reading = read_to_end(
+            running,
+            cx,
+            |view, found, cx| {
+                view.lines.extend(found.into_iter().map(|found| Line {
+                    path: found.path,
+                    items: found.items,
+                    bytes: found.bytes,
+                    kind: Some(found.kind),
+                }));
+                cx.notify();
+            },
+            |view, cx| {
                 view.list_state = ListState::Done { has_more: false };
                 cx.notify();
-            });
-        });
+            },
+        );
     }
 
     pub(super) fn read_empty(&mut self, cx: &mut Context<Self>) {

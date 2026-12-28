@@ -7,7 +7,7 @@ use backend_engine::{
 use gpui::Context;
 
 use super::{DriveRow, HomeView, words};
-use crate::app::Backend;
+use crate::app::{Backend, read_each};
 
 impl HomeView {
     pub(super) fn follow_drives(&mut self, cx: &mut Context<Self>) {
@@ -20,13 +20,7 @@ impl HomeView {
         }
         // Without a thread the page has no drives. The sidebar has the same problem and the engine logs it.
         let Ok(running) = Backend::engine(cx).drives.watch() else { return };
-        self.drives_task = Some(cx.spawn(async move |this, cx| {
-            while let Some(drives) = running.next().await {
-                if this.update(cx, |this, cx| this.show_drives(drives, cx)).is_err() {
-                    return;
-                }
-            }
-        }));
+        self.drives_task = Some(read_each(running, cx, |this, drives, cx| this.show_drives(drives, cx)));
     }
 
     pub(super) fn show_drives(&mut self, drives: Vec<Drive>, cx: &mut Context<Self>) {
@@ -72,13 +66,7 @@ impl HomeView {
         }
         // Without a thread the drives have no Eject here. The menu of the sidebar still does.
         let Ok(running) = Backend::engine(cx).drives.care(roots) else { return };
-        self.care_task = cx.spawn(async move |this, cx| {
-            while let Some(care) = running.next().await {
-                if this.update(cx, |this, cx| this.show_care(care, cx)).is_err() {
-                    return;
-                }
-            }
-        });
+        self.care_task = read_each(running, cx, |this, care, cx| this.show_care(care, cx));
     }
 
     pub(super) fn show_care(&mut self, care: Vec<Care>, cx: &mut Context<Self>) {

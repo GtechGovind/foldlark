@@ -39,7 +39,7 @@ use gpui::{Context, Entity, Image, SharedString, Task, Window, prelude::*};
 use moment::{Device, Group};
 
 use crate::{
-    app::{Backend, Run},
+    app::{Backend, Run, read_each},
     preview::Cover,
     ui::{icons, language},
 };
@@ -229,13 +229,7 @@ impl HomeView {
             self.end_opening(Err("no_thread"));
             return self.say("home.error.start", cx);
         };
-        self.page_task = cx.spawn(async move |this, cx| {
-            while let Some(event) = running.next().await {
-                if this.update(cx, |this, cx| this.show_page(event, cx)).is_err() {
-                    break;
-                }
-            }
-        });
+        self.page_task = read_each(running, cx, |this, event, cx| this.show_page(event, cx));
     }
 
     fn show_page(&mut self, event: HomeEvent, cx: &mut Context<Self>) {
@@ -326,16 +320,10 @@ impl HomeView {
         let ids = self.apps.iter().map(|app| app.id.clone()).filter(|id| !self.icons.contains_key(id)).collect();
         // Without a thread the letters stay.
         let Ok(running) = Backend::engine(cx).search.app_icons(ids, APP_ICON) else { return };
-        self.icons_task = cx.spawn(async move |this, cx| {
-            while let Some((id, icon)) = running.next().await {
-                let Some(icon) = icon else { continue };
-                let shown = this.update(cx, |this, cx| {
-                    this.icons.insert(id, icons::app(icon));
-                    cx.notify();
-                });
-                if shown.is_err() {
-                    break;
-                }
+        self.icons_task = read_each(running, cx, |this, (id, icon), cx| {
+            if let Some(icon) = icon {
+                this.icons.insert(id, icons::app(icon));
+                cx.notify();
             }
         });
     }

@@ -13,7 +13,7 @@ use super::{
     text::letters,
 };
 use crate::{
-    app::Backend,
+    app::{Backend, answer},
     ui::{
         text::t,
         theme::{MONO, colors},
@@ -112,10 +112,7 @@ impl BytesView {
         let at = self.visible().0.saturating_sub(PART as u64 / 2) / 16 * 16;
         let reading = Backend::engine(cx).media.bytes(self.path.clone(), at, PART);
         self.reading = Some(cx.spawn(async move |this, cx| {
-            let read = match reading {
-                Ok(reading) => reading.next().await.unwrap_or(Err("read_failed")),
-                Err(_) => Err("no_thread"),
-            };
+            let read = answer(reading, "no_thread", "read_failed").await;
             // An error means that the preview has closed.
             let _ = this.update(cx, |this, cx| {
                 this.reading = None;

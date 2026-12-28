@@ -10,7 +10,7 @@ use gpui_component::input::{InputEvent, InputState};
 
 use super::cover::on_escape;
 use crate::{
-    app::{Backend, Command, FileWork, Run},
+    app::{Backend, Command, FileWork, Run, read_to_end},
     transfers,
     ui::text::{number, size, t, t_with},
 };
@@ -117,19 +117,17 @@ impl Checksums {
             self.state = State::Failed("failed");
             return;
         };
-        self.reading = cx.spawn(async move |page, cx| {
-            while let Some(event) = running.next().await {
-                if page.update(cx, |page, cx| page.heard(event, cx)).is_err() {
-                    return;
-                }
-            }
-            let _ = page.update(cx, |page, cx| {
+        self.reading = read_to_end(
+            running,
+            cx,
+            |page, event, cx| page.heard(event, cx),
+            |page, cx| {
                 if page.state == State::Reading {
                     page.state = State::Ready;
                     cx.notify();
                 }
-            });
-        });
+            },
+        );
     }
 
     fn heard(&mut self, event: SumEvent, cx: &mut Context<Self>) {

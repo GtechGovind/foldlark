@@ -11,7 +11,7 @@ use gpui_component::{
 
 use super::{list_dialog::close_on_escape, problem, problem_line};
 use crate::{
-    app::Backend,
+    app::{Backend, answer},
     transfers::{confirm::body, parts::sheet},
     ui::{
         controls::{quiet, text_button},
@@ -57,10 +57,7 @@ impl NoteDialog {
         let note = self.note.read(cx).value().to_string();
         let work = Backend::engine(cx).organise.save_note(self.item.clone(), note);
         self.saving = Some(cx.spawn_in(window, async move |this, cx| {
-            let saved = match work {
-                Ok(work) => work.next().await.unwrap_or(Err("stopped")),
-                Err(_) => Err("no_thread"),
-            };
+            let saved = answer(work, "no_thread", "stopped").await;
             // The window may be closed by now.
             let _ = this.update_in(cx, |this, window, cx| {
                 this.saving = None;

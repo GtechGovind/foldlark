@@ -12,7 +12,7 @@ use gpui_component::{Disableable, scroll::Scrollbar};
 
 use super::{ImportView, draw::reason};
 use crate::{
-    app::Backend,
+    app::{Backend, read_to_end},
     files::{kind_icon, words::Kind},
     ui::{
         controls::{component_icon, icon_button, pressable, text_button},
@@ -45,18 +45,15 @@ impl ImportView {
         let reading = Backend::engine(cx).cameras.inside(phone.clone(), folder);
         let is_reading = reading.is_ok();
         let task = reading.map(|reading| {
-            cx.spawn(async move |this, cx| {
-                while let Some(items) = reading.next().await {
-                    if this.update(cx, |this: &mut Self, cx| this.show_items(items, cx)).is_err() {
-                        return;
-                    }
-                }
-                // The page may be closed by now.
-                let _ = this.update(cx, |this, cx| {
+            read_to_end(
+                reading,
+                cx,
+                |this: &mut Self, items, cx| this.show_items(items, cx),
+                |this, cx| {
                     this.browse.iter_mut().for_each(|browse| browse.is_reading = false);
                     cx.notify();
-                });
-            })
+                },
+            )
         });
         self.browse = Some(Browse {
             phone,

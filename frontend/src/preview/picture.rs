@@ -18,7 +18,7 @@ use super::{
     tools::Zoom,
 };
 use crate::{
-    app::{Backend, Command, Run},
+    app::{Backend, Command, Run, answer},
     ui::{
         text::t,
         touch::{draggable, zoom_of},
@@ -223,10 +223,7 @@ impl PictureView {
         }
         let loading = Backend::engine(cx).media.picture(self.path.clone(), MOST);
         self.more_pixels = Some(cx.spawn_in(window, async move |this, cx| {
-            let picture = match &loading {
-                Ok(loading) => loading.next().await.unwrap_or(Err("read_failed")),
-                Err(_) => Err("no_thread"),
-            };
+            let picture = answer(loading, "no_thread", "read_failed").await;
             let _ = this.update_in(cx, |this, window, cx| match picture {
                 Ok(picture) => {
                     this.edge = MOST;

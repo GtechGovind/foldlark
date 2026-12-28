@@ -17,7 +17,7 @@ use super::{
     options::{Control::Part, Group, Page, Part as Own, Setting},
 };
 use crate::{
-    app::{self, Backend, Command},
+    app::{self, Backend, Command, answer},
     menus,
     transfers::{
         self,
@@ -81,10 +81,7 @@ impl SettingsView {
     pub(super) fn check_extension(&mut self, zip: PathBuf, window: &mut Window, cx: &mut Context<Self>) {
         let checking = Backend::engine(cx).extensions.look_into(zip);
         self.extension_work = Some(cx.spawn_in(window, async move |view, cx| {
-            let offer = match checking {
-                Ok(checking) => checking.next().await.unwrap_or(Err("failed")),
-                Err(_) => Err("failed"),
-            };
+            let offer = answer(checking, "failed", "failed").await;
             // The page may be closed by now.
             let _ = view.update_in(cx, |view, window, cx| match offer {
                 Ok(offer) if offer.must_ask() => {
@@ -118,10 +115,7 @@ impl SettingsView {
         let run = self.run.clone();
         // Not kept, because it goes on when the page is closed, and the menus must hear of it.
         cx.spawn_in(window, async move |_, cx| {
-            let result = match work {
-                Ok(work) => work.next().await.unwrap_or(Err("failed")),
-                Err(_) => Err("failed"),
-            };
+            let result = answer(work, "failed", "failed").await;
             // The window may be closed by now.
             let _ = cx.update(|window, cx| {
                 app::follow_changes(cx);

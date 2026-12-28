@@ -14,7 +14,7 @@ use super::{
     rows::Rows,
 };
 use crate::{
-    app::Backend,
+    app::{Backend, answer},
     preview::to_image,
     ui::{
         controls::{component_icon, icon_button, text_button},
@@ -69,10 +69,7 @@ impl SideView {
             self._work = cx.spawn(async move |this, cx| {
                 let mut pictures = [None, None];
                 for (at, picture) in both.into_iter().enumerate() {
-                    let picture = match picture {
-                        Ok(picture) => picture.next().await.unwrap_or(Err("stopped")),
-                        Err(_) => Err("no_thread"),
-                    };
+                    let picture = answer(picture, "no_thread", "stopped").await;
                     // One broken picture says so on its own side.
                     pictures[at] = picture.ok().and_then(to_image);
                 }
@@ -86,10 +83,7 @@ impl SideView {
         }
         let texts = engine.compare.texts(left, right);
         self._work = cx.spawn(async move |this, cx| {
-            let texts = match texts {
-                Ok(texts) => texts.next().await.unwrap_or(Err("stopped")),
-                Err(_) => Err("no_thread"),
-            };
+            let texts = answer(texts, "no_thread", "stopped").await;
             let _ = this.update(cx, |this, cx| {
                 match texts {
                     Ok(texts) => {

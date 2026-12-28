@@ -7,7 +7,7 @@ use backend_engine::{
 use gpui::{App, AsyncApp, Context, PathPromptOptions, Task};
 
 use super::{Around, Page, Sharing, State, What, words};
-use crate::app::{self, Backend};
+use crate::app::{self, Backend, answer, read_each, read_to_end};
 
 /// Where files go that the user still has to choose.
 #[derive(Clone)]
@@ -68,14 +68,11 @@ impl Sharing {
             self.heard(Nearby::Limited("failed".into()), from_page, cx);
             return Task::ready(());
         };
-        cx.spawn(async move |this, cx| {
-            while let Some(event) = events.next().await {
-                if this.update(cx, |this, cx| this.heard(event, from_page, cx)).is_err() {
-                    return;
-                }
-            }
-            // The app may be ending.
-            let _ = this.update(cx, |this, cx| {
+        read_to_end(
+            events,
+            cx,
+            move |this, event, cx| this.heard(event, from_page, cx),
+            move |this, cx| {
                 match (&mut this.around, &mut this.page) {
                     (_, Some(page)) if from_page => page.has_ended = true,
                     (Some(around), _) if !from_page => around.ended = true,
@@ -83,8 +80,8 @@ impl Sharing {
                 }
                 this.ended(cx);
                 cx.notify();
-            });
-        })
+            },
+        )
     }
 
     pub(super) fn look_again(&mut self, cx: &mut Context<Self>) {
@@ -113,13 +110,7 @@ impl Sharing {
         let Ok(steps) = Backend::engine(cx).sharing.send(device.id, items.to_vec()) else {
             return self.step(id, Step::Failed("failed".into()), cx);
         };
-        let reader = cx.spawn(async move |this, cx| {
-            while let Some(step) = steps.next().await {
-                if this.update(cx, |this, cx| this.step(id, step, cx)).is_err() {
-                    return;
-                }
-            }
-        });
+        let reader = read_each(steps, cx, move |this, step, cx| this.step(id, step, cx));
         if let Some(work) = self.work(id) {
             work._reader = reader;
         }
@@ -142,10 +133,7 @@ impl Sharing {
         let engine = Backend::engine(cx).sharing;
         let ready = engine.for_windows(self.items.to_vec(), title);
         self.asking[2] = cx.spawn(async move |this, cx| {
-            let files = match ready {
-                Ok(ready) => ready.next().await.unwrap_or(Err("failed")),
-                Err(_) => Err("failed"),
-            };
+            let files = answer(ready, "failed", "failed").await;
             // Outside of any update, because the window gets events meanwhile.
             let shown = files.and_then(|files| show_windows(&engine, files));
             if shown.is_err() {

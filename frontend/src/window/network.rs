@@ -12,7 +12,7 @@ use gpui::{Context, SharedString, Window};
 
 use super::{MainWindow, words::folder_name};
 use crate::{
-    app::{Backend, Command},
+    app::{Backend, Command, read_each_in},
     ui::text::{t, t_with},
 };
 
@@ -39,20 +39,13 @@ impl MainWindow {
         let Ok(running) = Backend::engine(cx).disconnect(root.clone(), force) else {
             return self.tell("window.busy", window, cx);
         };
-        cx.spawn_in(window, async move |this, cx| {
-            while let Some(news) = running.next().await {
-                let update = this.update_in(cx, |this, window, cx| match news {
-                    Disconnecting::InUse => {
-                        let text = t_with("window.disconnect.in_use", &name);
-                        let command = Command::Disconnect { root: root.clone(), force: true };
-                        this.offer(text, t("window.disconnect.anyway"), command, window, cx);
-                    }
-                    news => this.say(MESSAGE, said(news, &name), window, cx),
-                });
-                if update.is_err() {
-                    return;
-                }
+        read_each_in(running, window, cx, move |this, news, window, cx| match news {
+            Disconnecting::InUse => {
+                let text = t_with("window.disconnect.in_use", &name);
+                let command = Command::Disconnect { root: root.clone(), force: true };
+                this.offer(text, t("window.disconnect.anyway"), command, window, cx);
             }
+            news => this.say(MESSAGE, said(news, &name), window, cx),
         })
         .detach();
     }

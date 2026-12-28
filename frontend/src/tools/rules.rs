@@ -12,7 +12,7 @@ use gpui_component::input::{InputEvent, InputState};
 
 use super::cover::on_escape;
 use crate::{
-    app::{self, Backend, Command, FileWork, Run},
+    app::{self, Backend, Command, FileWork, Run, answer},
     ui::text::t,
 };
 
@@ -167,10 +167,7 @@ impl RulesPage {
             });
             // The page may be closed by now.
             let Ok(trial) = trial else { return };
-            let found = match trial {
-                Ok(trial) => trial.next().await.unwrap_or(Err("failed")),
-                Err(_) => Err("failed"),
-            };
+            let found = answer(trial, "failed", "failed").await;
             let _ = page.update(cx, |page, cx| {
                 page.found = found.map_or_else(Found::Failed, Found::Trial);
                 page.row = 0;

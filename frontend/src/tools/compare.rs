@@ -14,7 +14,7 @@ use backend_engine::{
 use gpui::{Context, KeyDownEvent, Task, Window};
 
 use super::rows::Rows;
-use crate::app::{Backend, Command, Run};
+use crate::app::{Backend, Command, Run, read_to_end};
 
 pub(super) enum State {
     Working(Option<Comparing>),
@@ -72,20 +72,17 @@ impl CompareView {
             self.state = State::Failed("no_thread");
             return;
         };
-        self._work = cx.spawn(async move |this, cx| {
-            while let Some(news) = compare.next().await {
-                if this.update(cx, |this, cx| this.heard(news, cx)).is_err() {
-                    return;
-                }
-            }
-            // The view may be gone by now.
-            let _ = this.update(cx, |this, cx| {
+        self._work = read_to_end(
+            compare,
+            cx,
+            |this, news, cx| this.heard(news, cx),
+            |this, cx| {
                 if matches!(this.state, State::Working(_)) {
                     this.state = State::Failed("stopped");
                     cx.notify();
                 }
-            });
-        });
+            },
+        );
     }
 
     pub(super) fn heard(&mut self, news: Comparing, cx: &mut Context<Self>) {

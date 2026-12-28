@@ -6,7 +6,7 @@ use gpui::{Context, Window};
 
 use super::{MainWindow, words::folder_name};
 use crate::{
-    app::Backend,
+    app::{Backend, read_each_in},
     ui::text::{t, t_with},
 };
 
@@ -20,13 +20,8 @@ impl MainWindow {
         let name = folder_name(&root, &self.sidebar.drives);
         let Ok(running) = Backend::engine(cx).eject(root) else { return self.tell("window.busy", window, cx) };
         // It goes on when this page changes. A closed window ends the wait for a copy, and the drive stays.
-        cx.spawn_in(window, async move |this, cx| {
-            while let Some(news) = running.next().await {
-                let text = said(&news, &name);
-                if this.update_in(cx, |this, window, cx| this.say(MESSAGE, text, window, cx)).is_err() {
-                    return;
-                }
-            }
+        read_each_in(running, window, cx, move |this, news, window, cx| {
+            this.say(MESSAGE, said(&news, &name), window, cx)
         })
         .detach();
     }

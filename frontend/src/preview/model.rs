@@ -14,7 +14,7 @@ use super::{
     tools::Zoom,
 };
 use crate::{
-    app::Backend,
+    app::{Backend, answer},
     ui::{
         text::t,
         touch::{draggable, zoom_of},
@@ -127,10 +127,7 @@ impl ModelView {
         let started = Instant::now();
         let drawing = Backend::engine(cx).media.model(&self.model, wanted.0, wanted.1);
         self.drawing = Some(cx.spawn_in(window, async move |this, cx| {
-            let picture = match &drawing {
-                Ok(drawing) => drawing.next().await.unwrap_or(Err("read_failed")),
-                Err(_) => Err("no_thread"),
-            };
+            let picture = answer(drawing, "no_thread", "read_failed").await;
             // An error means that the preview has closed.
             let _ = this.update_in(cx, |this, window, cx| {
                 this.drawing = None;

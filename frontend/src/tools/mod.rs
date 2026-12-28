@@ -82,7 +82,7 @@ pub use rules::RulesPage;
 pub use tags::{about, sign, signs, spoken};
 
 use crate::{
-    app::{Backend, Command, Organising, Run},
+    app::{Backend, Command, Organising, Run, answer},
     transfers::{
         confirm::{WIDTH, body},
         parts::{question, sheet},
@@ -190,10 +190,7 @@ fn ask_to_remove(list: List, items: usize, run: Run, window: &mut Window, cx: &m
 fn finish(work: io::Result<Running<Result<(), &'static str>>>, run: Run, window: &mut Window, cx: &mut App) {
     window
         .spawn(cx, async move |cx| {
-            let done = match work {
-                Ok(work) => work.next().await.unwrap_or(Err("stopped")),
-                Err(_) => Err("no_thread"),
-            };
+            let done = answer(work, "no_thread", "stopped").await;
             if let Err(code) = done {
                 // The window may be closed by now. Then nobody can be told.
                 let _ = cx.update(|window, cx| run(Command::Tell(problem(code)), window, cx));

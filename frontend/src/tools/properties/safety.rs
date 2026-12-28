@@ -8,7 +8,7 @@ use super::{
     draw::{fact, note},
 };
 use crate::{
-    app::Backend,
+    app::{Backend, answer},
     files::words::pretends,
     menus, transfers,
     ui::{
@@ -37,10 +37,7 @@ impl Properties {
         let reading = Backend::engine(cx).security.read(item.clone());
         self.safety = Safety::Reading;
         self.safety_reader = cx.spawn_in(window, async move |this, cx| {
-            let read = match reading {
-                Ok(reading) => reading.next().await.unwrap_or(Err("failed")),
-                Err(_) => Err("failed"),
-            };
+            let read = answer(reading, "failed", "failed").await;
             // The window may be closed by now.
             let _ = this.update(cx, |this, cx| {
                 this.safety = read.map_or_else(Safety::Failed, Safety::Known);

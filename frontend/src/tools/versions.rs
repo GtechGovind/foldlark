@@ -11,7 +11,7 @@ use gpui::{App, AppContext, Context, Div, Entity, FontWeight, Role, Stateful, Ta
 use gpui_component::{WindowExt, dialog::DialogId, scroll::ScrollableElement};
 
 use crate::{
-    app::{Backend, Command, FileWork, Run},
+    app::{Backend, Command, FileWork, Run, answer},
     files::words::{moment, moment_in_names},
     transfers::{self, sheet},
     ui::{
@@ -48,10 +48,7 @@ impl VersionsWindow {
         let engine = Backend::engine(cx);
         let job = engine.versions.list(item.clone());
         let reader = cx.spawn(async move |this, cx| {
-            let found = match job {
-                Ok(job) => job.next().await.unwrap_or(Err("failed")),
-                Err(_) => Err("failed"),
-            };
+            let found = answer(job, "failed", "failed").await;
             // The dialog may be closed by now.
             let _ = this.update(cx, |this, cx| {
                 this.found = Some(found);

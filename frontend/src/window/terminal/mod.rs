@@ -15,7 +15,7 @@ use gpui::{
 };
 
 use super::{MainWindow, words::no_terminal};
-use crate::app::{self, Backend, Command, Run};
+use crate::app::{self, Backend, Command, Run, read_each_in};
 
 /// The size until the first frame says how much room there is.
 const FIRST_SIZE: (u16, u16) = (100, 12);
@@ -69,23 +69,16 @@ impl TerminalView {
                 let _ = this.update(cx, |this, cx| this.key(event, window, cx));
             }
         });
-        let heard = cx.spawn_in(window, async move |this, cx| {
-            while let Some(news) = news.next().await {
-                let shown = this.update_in(cx, |this, window, cx| match news {
-                    News::Changed => {
-                        this.has_begun = true;
-                        cx.notify();
-                    }
-                    News::Failed(code) => {
-                        (this.run.clone())(Command::Tell(no_terminal(code)), window, cx);
-                        cx.emit(Wants::End);
-                    }
-                    News::Ended => cx.emit(Wants::End),
-                });
-                if shown.is_err() {
-                    return;
-                }
+        let heard = read_each_in(news, window, cx, |this, news, window, cx| match news {
+            News::Changed => {
+                this.has_begun = true;
+                cx.notify();
             }
+            News::Failed(code) => {
+                (this.run.clone())(Command::Tell(no_terminal(code)), window, cx);
+                cx.emit(Wants::End);
+            }
+            News::Ended => cx.emit(Wants::End),
         });
         Self {
             run,

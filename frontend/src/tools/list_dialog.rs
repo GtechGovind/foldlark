@@ -15,7 +15,7 @@ use super::{
     tags::{COLOR_NAMES, SHAPE_NAMES, sign},
 };
 use crate::{
-    app::Backend,
+    app::{Backend, answer},
     transfers::{
         confirm::{WIDTH, body},
         parts::sheet,
@@ -103,10 +103,7 @@ impl ListDialog {
         let list = List { name, ..self.list.clone() };
         let work = Backend::engine(cx).organise.save_list(list, self.items.clone());
         self.saving = Some(cx.spawn_in(window, async move |this, cx| {
-            let saved = match work {
-                Ok(work) => work.next().await.unwrap_or(Err("stopped")),
-                Err(_) => Err("no_thread"),
-            };
+            let saved = answer(work, "no_thread", "stopped").await;
             // The window may be closed by now.
             let _ = this.update_in(cx, |this, window, cx| {
                 this.saving = None;

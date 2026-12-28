@@ -13,7 +13,7 @@ use super::{
     scroll_bar::Bar,
 };
 use crate::{
-    app::Backend,
+    app::{Backend, answer},
     ui::{
         text::t,
         theme::{MONO, colors},
@@ -199,10 +199,7 @@ impl TextView {
         let wanted = RowsWanted { position, columns: self.columns, known: self.known };
         let reading = Backend::engine(cx).media.rows(self.text.clone(), wanted);
         self.reading = Some(cx.spawn(async move |this, cx| {
-            let rows = match &reading {
-                Ok(reading) => reading.next().await.unwrap_or(Err("read_failed")),
-                Err(_) => Err("no_thread"),
-            };
+            let rows = answer(reading, "no_thread", "read_failed").await;
             // An error means that the preview has closed.
             let _ = this.update(cx, |this, cx| {
                 this.reading = None;
