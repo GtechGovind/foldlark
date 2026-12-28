@@ -188,6 +188,10 @@ items, `{item}` starts the program once for each of them, and `{folder}` is the 
 an argument with spaces. File names are always handed over whole. Programs such as `cmd`, which would read a name as a
 command, get none: write a script file and start that.
 
+**Split and join.** "Split into parts" in the right-click menu writes parts of a large file beside it, such as
+`film.mp4.001`, and a small file with its checksum. Choose "Join the parts" on the first part to get the whole file
+again. The checksum is compared, and a file that is not the same as before is not kept.
+
 **List of files.** The right-click menu saves the names, sizes and dates of the selected files, or of all that are
 shown, as text, CSV or JSON in the open folder, or prints them.
 

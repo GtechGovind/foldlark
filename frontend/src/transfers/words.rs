@@ -105,6 +105,8 @@ pub fn task_title(task: &Task) -> String {
         },
         Task::New { name, .. } | Task::Save { name, .. } => t_with("transfers.task.new", name),
         Task::Pictures { items, .. } => t_with("transfers.task.pictures", some(items)),
+        Task::Split { item, .. } => t_with("transfers.task.split", name(item)),
+        Task::Join(first) => t_with("transfers.task.join", name(first)),
         Task::Delete { items, forever: true, .. } => t_with("transfers.task.delete", some(items)),
         Task::Delete { items, forever: false, .. } => t_with("transfers.task.recycle", some(items)),
         // Files in the bin have names that mean nothing to people.
@@ -124,6 +126,8 @@ pub fn task_icon(task: &Task) -> &'static str {
         Task::Rename { .. } | Task::RenameMany(_) => "edit",
         Task::New { .. } | Task::Save { .. } => "plus",
         Task::Pictures { .. } => "image",
+        Task::Split { .. } => "split",
+        Task::Join(_) => "file",
         Task::Delete { .. } | Task::EmptyRecycleBin(_) => "trash",
         Task::Restore(_) | Task::Undo(_) => "undo",
         Task::Redo(_) => "refresh",
@@ -213,7 +217,7 @@ pub fn failure(failure: &Failure) -> String {
     fill("transfers.failure", &[&name(path), &error(failure.code)])
 }
 
-const ERRORS: [&str; 36] = [
+const ERRORS: [&str; 43] = [
     "transfers.error.access_denied",
     "transfers.error.already_exists",
     "transfers.error.bad_name",
@@ -242,14 +246,21 @@ const ERRORS: [&str; 36] = [
     "transfers.error.names_clash",
     "transfers.error.no_codec",
     "transfers.error.no_recycle_bin",
+    "transfers.error.not_a_file",
+    "transfers.error.not_a_part",
     "transfers.error.not_found",
     "transfers.error.not_settled",
+    "transfers.error.part_missing",
+    "transfers.error.parts_exist",
     "transfers.error.path_too_long",
     "transfers.error.read_failed",
     "transfers.error.read_only_drive",
     "transfers.error.reserved_name",
     "transfers.error.too_large",
+    "transfers.error.too_many_parts",
     "transfers.error.too_new",
+    "transfers.error.too_small",
+    "transfers.error.wrong_checksum",
 ];
 
 /// What a code of the engine means.

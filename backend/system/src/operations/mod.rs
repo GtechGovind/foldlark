@@ -21,7 +21,7 @@ mod tests;
 mod tests_safety;
 
 pub use error::OperationError;
-pub use hash::{HashError, hash_file};
+pub use hash::{HashError, Hasher, hash_file};
 pub use quick::rename_quickly;
 pub use recycle_bin::{BinItem, empty_recycle_bin, has_recycle_bin, list_recycle_bin};
 

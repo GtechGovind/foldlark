@@ -71,6 +71,11 @@ pub fn facts(step: &Step) -> Result<Facts, OperationError> {
     })
 }
 
+/// True when reading the file would download it.
+pub fn is_cloud_only(data: &Metadata) -> bool {
+    data.file_attributes() & CLOUD_ONLY != 0
+}
+
 /// True when nothing is at `path`, and its drive is there to say so.
 pub fn is_gone(path: &Path) -> bool {
     matches!(look(path), Ok(None)) && drive_is_there(path)
@@ -116,7 +121,7 @@ pub fn remove_empty(folder: &Path) -> Result<(), OperationError> {
 pub fn is_identical(one: &Path, other: &Path, stopped: &dyn Fn() -> bool) -> bool {
     let open = |path: &Path| {
         let data = metadata(path).ok()??;
-        (data.file_attributes() & CLOUD_ONLY == 0).then(|| File::open(exact(path).ok()?).ok()).flatten()
+        (!is_cloud_only(&data)).then(|| File::open(exact(path).ok()?).ok()).flatten()
     };
     let (Some(mut one), Some(mut other)) = (open(one), open(other)) else { return false };
     let (mut left, mut right) = (Vec::new(), Vec::new());

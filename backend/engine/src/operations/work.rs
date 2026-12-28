@@ -72,6 +72,8 @@ impl<'a> Worker<'a> {
             Task::New { inside, name, kind } => self.make(&inside, &name, kind),
             Task::Save { inside, name, content } => self.save(&inside, &name, &content),
             Task::Pictures { items, change, replace } => self.change_pictures(&items, &change, replace),
+            Task::Split { item, size } => self.split(&item, size),
+            Task::Join(first) => self.join(&first),
             Task::Delete { items, forever, ask } => self.delete(items, forever, ask),
             Task::Restore(items) => self.restore(&items),
             Task::EmptyRecycleBin(drive) => self.empty_bin(drive.as_deref()),

@@ -23,6 +23,10 @@ mod rename_step;
 mod rename_tests;
 mod rename_text;
 
+#[cfg(test)]
+#[path = "../../tests/unit/tools/split.rs"]
+mod split_tests;
+
 use gpui::{
     AnyElement, App, Context, Div, Entity, FocusHandle, FontWeight, InteractiveElement, IntoElement, KeyDownEvent,
     ParentElement, Role, SharedString, Stateful, StatefulInteractiveElement, Styled, Subscription, Window, div,

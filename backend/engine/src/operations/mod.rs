@@ -23,6 +23,7 @@ mod settle;
 #[cfg(test)]
 #[path = "../../tests/unit/operations/settle.rs"]
 mod settle_tests;
+mod split;
 mod talk;
 #[cfg(test)]
 #[path = "../../tests/unit/operations/test_place.rs"]
@@ -126,6 +127,13 @@ pub enum Task {
         change: PictureChange,
         replace: bool,
     },
+    /// Writes parts of `size` bytes beside a file, with its checksum.
+    Split {
+        item: ItemPath,
+        size: u64,
+    },
+    /// Makes the whole file again, beside its first part.
+    Join(ItemPath),
     Delete {
         items: Vec<ItemPath>,
         forever: bool,
@@ -237,6 +245,8 @@ pub struct Summary {
     pub problem: Option<&'static str>,
     /// The work is done, but undo may not know all of it.
     pub history_problem: Option<&'static str>,
+    /// The parts were joined, but no checksum was there to compare with.
+    pub unchecked: bool,
     /// The new file or folder, to select it.
     pub made: Option<ItemPath>,
     /// The entry that Undo or Redo worked on. Trying again must not take another one.

@@ -25,6 +25,7 @@ The first version.
 - **Select by name, type or date**, and a **shelf** that collects files from many folders.
 - **Checksums** in SHA-256, BLAKE3 and MD5: make them, compare one from a web page, save a list and check with it.
 - **Change many pictures at once:** size, direction, file type, or without private details.
+- **Split large files** into parts and join them again, with a checksum that tells whether all is right.
 - **Your own commands** in the menu and in Ctrl+K, and the list of files as text, CSV or JSON, or printed.
 - **Recycle Bin** with restore, delete for good and empty.
 - **Preview with Space** for pictures and for text of any size, and a details panel beside the files.

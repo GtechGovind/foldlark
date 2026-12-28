@@ -98,6 +98,13 @@ pub enum FileWork {
         change: PictureChange,
         replace: bool,
     },
+    /// Parts of `size` bytes beside a large file.
+    Split {
+        item: ItemPath,
+        size: u64,
+    },
+    /// The whole file again, from its first part.
+    Join(ItemPath),
     /// To the Recycle Bin, or for good when `forever`.
     Delete {
         items: Vec<ItemPath>,

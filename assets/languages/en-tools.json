@@ -111,6 +111,8 @@
   "tools.pictures.without_details": "Remove place, camera and other details",
   "tools.pictures.replace": "Replace the originals",
   "tools.pictures.start": "Change",
+  "tools.split.one": "Select one file for this.",
+  "tools.split.unchecked": "The parts are joined. There was no checksum to compare with.",
   "tools.own": "Your commands",
   "tools.own.new": "New command",
   "tools.own.name": "Name",

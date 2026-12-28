@@ -133,6 +133,24 @@ fn windows_error(error: windows::core::Error) -> HashError {
     HashError::File(error.into())
 }
 
+/// One checksum that grows while the bytes go through other hands.
+pub struct Hasher(Hash);
+
+impl Hasher {
+    pub fn new(kind: HashKind) -> Result<Self, HashError> {
+        Hash::new(kind).map(Self)
+    }
+
+    pub fn add(&mut self, bytes: &[u8]) -> Result<(), HashError> {
+        self.0.add(bytes)
+    }
+
+    /// In small letters.
+    pub fn finish(self) -> Result<String, HashError> {
+        self.0.finish()
+    }
+}
+
 enum Hash {
     Windows(WindowsHash, usize),
     Blake3(Box<Blake3>),

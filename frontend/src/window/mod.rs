@@ -212,7 +212,10 @@ impl MainWindow {
                     self.select_here(made, false, cx);
                 }
             }
-            Task::Pictures { .. } => {
+            Task::Pictures { .. } | Task::Split { .. } | Task::Join(_) => {
+                if ended.unchecked {
+                    self.tell("tools.split.unchecked", window, cx);
+                }
                 if let Some(made) = &ended.made {
                     self.select_here(made, false, cx);
                 }

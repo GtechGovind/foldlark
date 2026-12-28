@@ -72,6 +72,8 @@ pub struct Transfers {
 
 /// Work has ended, and the window may have to follow it.
 pub struct Ended {
+    /// Parts were joined, and nothing was there to compare them with.
+    pub unchecked: bool,
     pub task: Task,
     /// The new file or folder.
     pub made: Option<ItemPath>,
@@ -115,6 +117,8 @@ impl Transfers {
                 Task::New { inside, name: t("transfers.new_file").into(), kind: ItemKind::File }
             }
             FileWork::Save { inside, name, content } => Task::Save { inside, name, content },
+            FileWork::Split { item, size } => Task::Split { item, size },
+            FileWork::Join(first) => Task::Join(first),
             FileWork::Pictures { items, change, replace } => Task::Pictures { items, change, replace },
             FileWork::Delete { items, forever } => {
                 let (use_bin, ask) = Backend::engine(cx)
@@ -228,7 +232,13 @@ impl Transfers {
             && summary.skipped == 0
             && summary.problem.is_none()
             && !summary.cancelled;
-        let ended = Ended { task: work.task.clone(), made: summary.made.clone(), all_done, problem: summary.problem };
+        let ended = Ended {
+            task: work.task.clone(),
+            made: summary.made.clone(),
+            all_done,
+            problem: summary.problem,
+            unchecked: summary.unchecked,
+        };
         work.job = None;
         // Trying again later must not take back something newer.
         if let (Task::Undo(id) | Task::Redo(id), Some(reversed)) = (&mut work.task, summary.reversed) {

@@ -131,6 +131,11 @@ actions! {
     Rename            "action.rename"              Files key("f2"), [Selection, Folder];
     Checksums         "action.checksums"           Files None, [Selection, Folder];
     ChangePictures    "action.change_pictures"     Files None, [Selection, Folder];
+    SplitInto10Mb     "action.split_10_mb"         Files None, [Selection, Folder];
+    SplitInto100Mb    "action.split_100_mb"        Files None, [Selection, Folder];
+    SplitInto1Gb      "action.split_1_gb"          Files None, [Selection, Folder];
+    SplitInto4Gb      "action.split_4_gb"          Files None, [Selection, Folder];
+    JoinParts         "action.join_parts"          Files None, [Selection, Folder];
     EditCommands      "action.edit_commands"       Window None, [];
     SaveListAsText    "action.save_list_as_text"   Window None, [Folder];
     SaveListAsCsv     "action.save_list_as_csv"    Window None, [Folder];

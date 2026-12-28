@@ -70,7 +70,7 @@ fn whole(request: &Request, kind: Option<&Kind>, cx: &App) -> Menu {
     let mut menu = menu(&request.items, &request.place, &request.now, request.shown, kind);
     if matches!(request.place, Place::Folder(_)) {
         let own = Backend::engine(cx).settings.read(|settings| settings.own_commands.clone());
-        add_rows(&mut menu, &request.items, &request.now, &own);
+        add_rows(&mut menu, &request.items, &request.now, &own, kind.is_some_and(|kind| !kind.folder));
     }
     menu
 }

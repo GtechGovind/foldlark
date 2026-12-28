@@ -2,7 +2,7 @@
 
 use backend_core::{
     actions::{ActionId, own::OwnCommand},
-    items::{ListForm, ListRow, write_items},
+    items::{ItemPath, ListForm, ListRow, write_items},
     navigation::Place,
 };
 use backend_engine::media::is_picture;
@@ -16,6 +16,8 @@ use crate::{
     tools::{OwnCommands, Pictures, Tool},
     ui::text::t,
 };
+
+const MB: u64 = 1024 * 1024;
 
 impl MainWindow {
     /// False when it is not one of these.
@@ -32,6 +34,16 @@ impl MainWindow {
                     self.show_tool(Tool::Pictures(page), window, cx);
                 }
             }
+            ActionId::SplitInto10Mb => self.split(10 * MB, window, cx),
+            ActionId::SplitInto100Mb => self.split(100 * MB, window, cx),
+            ActionId::SplitInto1Gb => self.split(1024 * MB, window, cx),
+            // Many USB drives take no file of 4 GB or more.
+            ActionId::SplitInto4Gb => self.split(4095 * MB, window, cx),
+            ActionId::JoinParts => {
+                if let Some(first) = self.only_one(window, cx) {
+                    self.work(FileWork::Join(first), window, cx);
+                }
+            }
             ActionId::EditCommands => {
                 let run = self.run.clone();
                 let page = cx.new(|cx| OwnCommands::new(run, window, cx));
@@ -44,6 +56,22 @@ impl MainWindow {
             _ => return false,
         }
         true
+    }
+
+    fn split(&mut self, size: u64, window: &mut Window, cx: &mut Context<Self>) {
+        if let Some(item) = self.only_one(window, cx) {
+            self.work(FileWork::Split { item, size }, window, cx);
+        }
+    }
+
+    /// The selected item, when there is no other. Otherwise the user hears that one is needed.
+    fn only_one(&mut self, window: &mut Window, cx: &mut Context<Self>) -> Option<ItemPath> {
+        let mut items = self.selected(cx);
+        let one = items.pop().filter(|_| items.is_empty());
+        if one.is_none() {
+            self.tell("tools.split.one", window, cx);
+        }
+        one
     }
 
     /// Runs a command of the user on what is selected.

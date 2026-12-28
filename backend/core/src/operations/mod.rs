@@ -17,6 +17,7 @@ pub mod pictures;
 pub mod rename_many;
 pub mod rename_rules;
 mod rows;
+pub mod split;
 #[cfg(test)]
 #[path = "../../tests/unit/operations.rs"]
 mod tests;
