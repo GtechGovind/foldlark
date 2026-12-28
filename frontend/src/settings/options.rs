@@ -74,6 +74,8 @@ pub enum Part {
     Explore,
     Never,
     AddOns,
+    Extensions,
+    Scripts,
     Shortcuts,
     Summon,
     Takeover,

@@ -71,8 +71,9 @@ use gpui::{
 use crate::{
     app::{Backend, Command, Run},
     files::{
-        draw::header::Columns, draw::pictures::Pictures, draw::states::State, draw::sums::Sums, filter::FilterBar,
-        git::Git, input::mouse::Pointer, input::rename::Renaming, settings::Chosen, sizes::TEXT_LINE,
+        draw::added::AddedColumns, draw::header::Columns, draw::pictures::Pictures, draw::states::State,
+        draw::sums::Sums, filter::FilterBar, git::Git, input::mouse::Pointer, input::rename::Renaming,
+        settings::Chosen, sizes::TEXT_LINE,
     },
     ui::theme::sizes,
 };
@@ -139,6 +140,7 @@ pub struct FolderView {
     git: Git,
     pictures: Pictures,
     sums: Sums,
+    added: AddedColumns,
     filter: Option<FilterBar>,
     renaming: Option<Renaming>,
     pointer: Pointer,
@@ -188,6 +190,7 @@ impl FolderView {
             columns: Columns::default(),
             clock_offset: engine.files.clock_offset(),
             sums: Sums::default(),
+            added: AddedColumns::default(),
             git: Git::default(),
             pictures: Pictures::default(),
             filter: None,
@@ -316,6 +319,7 @@ impl Focusable for FolderView {
 
 impl Render for FolderView {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        self.find_added();
         div()
             .size_full()
             .relative()

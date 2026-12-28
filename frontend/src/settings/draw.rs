@@ -248,6 +248,8 @@ impl SettingsView {
             Part::TextFolders => Some(self.text_folders(label, cx)),
             Part::TextIndex => Some(self.text_index_state(label, cx)),
             Part::Explore => self.explore(cx),
+            Part::Extensions => Some(self.extensions(label, cx)),
+            Part::Scripts => Some(self.scripts(label, cx)),
             Part::AddOns => self.add_on_list(cx),
             Part::Never => Some(self.never_list(label, cx)),
             Part::Summon => Some(self.summon(label, cx)),

@@ -4,6 +4,7 @@
 //! and open with [`open`]. What other programs add comes later, from the engine, and goes
 //! below our own rows.
 
+mod add_ons;
 mod draw;
 mod edit;
 mod editor;
@@ -18,6 +19,7 @@ mod rows;
 #[cfg(test)]
 #[path = "../../tests/unit/menus/rows.rs"]
 mod rows_tests;
+mod scripts;
 #[cfg(test)]
 #[path = "../../tests/unit/menus.rs"]
 mod tests;
@@ -35,6 +37,7 @@ pub use parts::{
     view_menu,
 };
 pub use rows::{Choice, Menu, Row};
+pub use scripts::open_folder as open_scripts_folder;
 pub use work::{choose_app, copy_paths, give, problem, show_windows_properties};
 
 /// How the folder is shown now, for the check marks.

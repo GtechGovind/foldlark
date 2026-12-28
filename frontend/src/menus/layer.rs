@@ -18,7 +18,7 @@ use gpui::{
 };
 
 use super::{
-    Request,
+    Request, add_ons,
     edit::{Plain, edited, kind_of},
     editor::{Editing, Naming, ending},
     items::{Apps, Kind, apps_menu, menu},
@@ -43,6 +43,8 @@ pub struct MenuLayer {
     looking: Option<Task<()>>,
     /// Asks other programs what they add.
     pub(super) others: Vec<Task<()>>,
+    /// Looks for the user's scripts.
+    pub(super) scripts: Option<Task<()>>,
     /// How many rows they added the last time, so that there is room for them.
     pub(super) usual_others: Option<usize>,
     /// Entries with a place of their own that did not come the last time. No room is kept for them.
@@ -169,6 +171,10 @@ impl MenuLayer {
             menu.set_apps(apps_menu(Apps::Looking, item));
         }
         let target = others::target(request);
+        if let Some(target) = &target {
+            let is_folder = kind.map_or(request.is_folder, |kind| kind.folder);
+            menu.groups.extend(add_ons::row(target, is_folder, &request.run, cx).map(|row| vec![row]));
+        }
         let room = target.as_ref().map_or(0, |_| self.room_for_others(cx));
         let has_others = target.is_some() && Backend::engine(cx).settings.read(|settings| settings.other_menus);
         if menu.is_empty() {
@@ -185,6 +191,7 @@ impl MenuLayer {
             open.edit = edit;
         }
         if let Some(target) = target {
+            self.ask_scripts(&target.items, request.run.clone(), cx);
             self.ask_others(target, cx);
         }
         job.done(Some(count as u64));
@@ -246,6 +253,7 @@ impl MenuLayer {
     fn forget(&mut self, cx: &mut Context<Self>) -> Option<Open> {
         self.looking = None;
         self.others.clear();
+        self.scripts = None;
         self.naming = None;
         let mut open = self.open.take()?;
         for picture in open.menu.take_pictures() {

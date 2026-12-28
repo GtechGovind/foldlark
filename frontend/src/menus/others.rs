@@ -31,7 +31,7 @@ const MOST_ITEMS: usize = 1000;
 const SEND_TO: &str = "menus.send_to";
 /// Rows of other programs have names of their own.
 const OTHER: &str = "menus.other";
-const WAITING: &str = "menus.others.looking";
+pub(super) const WAITING: &str = "menus.others.looking";
 
 /// What to ask other programs about. `None` for places that are not on a disk, such as an open archive or a server.
 pub fn target(request: &Request) -> Option<Target> {
@@ -126,7 +126,7 @@ impl MenuLayer {
     }
 
     /// Puts new rows in the open menu, and returns how many came below ours.
-    fn arrive(&mut self, rows: Vec<Row>, is_waiting: bool, is_drop: bool, cx: &mut Context<Self>) -> usize {
+    pub(super) fn arrive(&mut self, rows: Vec<Row>, is_waiting: bool, is_drop: bool, cx: &mut Context<Self>) -> usize {
         for row in &rows {
             self.missed.remove(row.id());
         }

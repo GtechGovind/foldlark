@@ -10,6 +10,7 @@ use std::{
 use backend_core::{
     actions::{Action, action_named},
     logs::{self, Job, events},
+    settings::Trouble,
 };
 use backend_engine::{
     Running, explorer,
@@ -21,7 +22,7 @@ use backend_engine::{
 use gpui::{App, AppContext, Global, Task};
 
 use super::{Backend, background, dialogs, summon, updates};
-use crate::{settings, sharing, transfers, window};
+use crate::{settings, sharing, transfers, ui::text::t_with, window};
 
 /// The window waits no longer than this for the log file. The app also works without logs.
 const LOG_LIMIT: Duration = Duration::from_millis(50);
@@ -81,6 +82,7 @@ pub fn start_work(cx: &mut App) {
     let engine = Backend::engine(cx);
     cx.set_global(Working { problem: engine.settings.problem() });
     engine.search.start(&engine.settings);
+    follow_add_ons(cx);
     // A copy for a test or a private one must not replace the program of the user.
     if std::env::var_os(instance::DATA).is_none() && !engine.is_private {
         explorer::refresh_program();
@@ -93,6 +95,24 @@ pub fn start_work(cx: &mut App) {
     logs::note(events::APP_READY);
 }
 
+/// Names each add-on that the app switched off, whatever it was doing for whom.
+fn follow_add_ons(cx: &mut App) {
+    let extensions = Backend::engine(cx).extensions;
+    cx.spawn(async move |cx| {
+        while let Some(stopped) = extensions.next_stopped().await {
+            cx.update(|cx| {
+                let why = match stopped.trouble {
+                    Trouble::Slow => "window.add_on.slow",
+                    Trouble::Crashed => "window.add_on.crashed",
+                };
+                window::say(t_with(why, &stopped.name), cx);
+                super::follow_changes(cx);
+            });
+        }
+    })
+    .detach();
+}
+
 /// Until the task is dropped.
 pub fn follow_settings(cx: &mut App) -> Task<()> {
     // Without a thread the settings are read at the next start.
@@ -100,12 +120,7 @@ pub fn follow_settings(cx: &mut App) -> Task<()> {
     cx.spawn(async move |cx| {
         while let Some(news) = news.next().await {
             cx.update(|cx| match news {
-                SettingsNews::Changed => {
-                    super::apply_look(cx);
-                    window::settings_changed(cx);
-                    summon::follow(cx);
-                    dialogs::follow(cx);
-                }
+                SettingsNews::Changed => super::follow_changes(cx),
                 SettingsNews::NotUsed(_) => window::tell("window.settings.edit_not_used", cx),
                 SettingsNews::DatabaseReplaced => window::tell("window.database_replaced", cx),
             });

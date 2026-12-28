@@ -97,6 +97,7 @@ impl FolderView {
                     .children(self.git_mark(position, &frame.colors)),
             )
             .children(self.sum(position))
+            .children(self.added_cells(position))
             .children(self.column_width(SortBy::Type).map(kind))
             .children(self.column_width(SortBy::Date).map(date))
             .children(self.column_width(SortBy::Size).map(|width| cell(width).text_right().child(size_of(item))))

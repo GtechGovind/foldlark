@@ -1,4 +1,6 @@
 {
+  "window.add_on.slow": "The add-on {} was too slow three times and is off now",
+  "window.add_on.crashed": "The add-on {} failed three times and is off now",
   "window.home": "Home",
   "window.recycle_bin": "Recycle Bin",
   "window.tabs": "Tabs",

@@ -84,6 +84,7 @@ impl FolderView {
             .text_color(colors(cx).muted)
             .child(self.column(SortBy::Name, "files.column.name", None, cx).flex_1().pl(px(ROW_ICON + GAP)))
             .children(self.sum_title())
+            .children(self.added_titles())
             .children(columns)
     }
 
@@ -188,6 +189,11 @@ impl FolderView {
 
     /// What the other columns leave for the icon and the name.
     pub(in crate::files) fn name_width(&self) -> f32 {
+        self.left_by_sums() - self.added_width()
+    }
+
+    /// The same without the columns of add-ons, which come last.
+    pub(super) fn left_by_sums(&self) -> f32 {
         self.left_by_columns() - self.sum_width().map_or(0., |width| width + GAP)
     }
 

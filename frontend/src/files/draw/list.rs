@@ -126,6 +126,7 @@ impl FolderView {
         let rows = if rows.is_empty() { 0..0 } else { rows };
         self.drawn(rows.clone(), window, cx);
         self.work_out_sums(rows.clone(), cx);
+        self.fill_added(rows.clone(), cx);
         let frame = Frame::new(self, rows, window, cx);
         lines
             .map(|at| match self.line(at) {

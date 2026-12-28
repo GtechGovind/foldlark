@@ -117,6 +117,10 @@ impl<'a> Test<'a> {
         self.cx.run_until_parked();
     }
 
+    pub fn file(&self, name: &str) -> PathBuf {
+        self.folder.file(name)
+    }
+
     fn request(&self, items: Vec<PathBuf>, now: Situation, position: Point<Pixels>) -> Request {
         let place = Place::Folder(self.folder.0.clone());
         Request { items, is_folder: false, place, now, shown: Shown::default(), position, run: self.run() }

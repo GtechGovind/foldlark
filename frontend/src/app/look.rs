@@ -18,16 +18,19 @@ pub fn apply_look(cx: &mut App) {
     theme::apply(&settings, cx);
 }
 
+/// Shows everywhere what someone else changed in the settings.
+pub fn follow_changes(cx: &mut App) {
+    apply_look(cx);
+    window::settings_changed(cx);
+    summon::follow(cx);
+    dialogs::follow(cx);
+}
+
 /// Changes a setting, shows it in every window and saves it. The window does not wait for the disk.
 pub fn change_settings(change: impl FnOnce(&mut Settings), cx: &mut App) {
     let saved = Backend::engine(cx).settings.change_later(change);
     // Later, because the window that asks is busy with this right now.
-    cx.defer(|cx| {
-        apply_look(cx);
-        window::settings_changed(cx);
-        summon::follow(cx);
-        dialogs::follow(cx);
-    });
+    cx.defer(follow_changes);
     let Ok(saved) = saved else { return window::tell("window.busy", cx) };
     cx.spawn(async move |cx| {
         if let Some(code) = saved.next().await {
