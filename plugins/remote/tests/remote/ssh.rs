@@ -131,6 +131,39 @@ fn links_are_never_followed_in_circles() {
 }
 
 #[test]
+fn what_a_chosen_link_points_to_stays() {
+    if !has_ssh() {
+        return;
+    }
+    let (running, server, _secret) = start();
+    running.state.root.write("b/file", b"2");
+    // As on a real server: opening the link leads into the folder.
+    let link = Junction::new(&running.state.root.0, "x", "b");
+    running.state.links.lock().unwrap().insert("x".into(), "b".into());
+    let here = Folder::new();
+    let moved = Step::Copy { from: there("x"), to: End::Here(here.0.join("x")), replace: false, moving: true };
+    assert_eq!(work(&server, moved), Err("link_left_out".into()));
+    assert_eq!((running.state.root.read("b/file"), here.all()), (b"2".to_vec(), Vec::<String>::new()));
+
+    // The same from here to there, with a junction.
+    here.write("b/file", b"3");
+    let _junction = Junction::new(&here.0, "x", "b");
+    let moved = Step::Copy { from: End::Here(here.0.join("x")), to: there("new"), replace: false, moving: true };
+    assert_eq!(work(&server, moved), Err("link_left_out".into()));
+    assert_eq!(here.read("b/file"), b"3");
+
+    // A copy brings what is behind the link.
+    work(&server, copy(there("x"), End::Here(here.0.join("copy")))).unwrap();
+    assert_eq!(here.read("copy/file"), b"2");
+
+    // Deleting takes only the link.
+    work(&server, Step::Delete { server: 0, path: "x".into() }).unwrap();
+    drop(link);
+    assert!(!running.state.links.lock().unwrap().contains_key("x"));
+    assert_eq!(running.state.root.read("b/file"), b"2");
+}
+
+#[test]
 fn a_key_signs_in_and_its_password_comes_from_windows() {
     if !has_ssh() {
         return;
