@@ -78,3 +78,11 @@ fn wrong_missing_and_outside_files_are_told_apart() {
     let other = folder.file("other.txt", b"only words");
     assert_eq!(all(files_door().check_checksums(other).unwrap()), Err("no_checksums"));
 }
+
+#[test]
+fn files_of_several_folders_are_named_from_the_folder_above_them() {
+    let folder = TestFolder::new();
+    let files = vec![folder.file(r"sub\a.txt", b"abc"), folder.file("a.txt", b"abc")];
+    let (sums, _) = all(files_door().make_checksums(files, HashKind::Sha256).unwrap()).unwrap();
+    assert_eq!(sums.iter().map(|(name, _)| &**name).collect::<Vec<_>>(), [r"sub\a.txt", "a.txt"]);
+}

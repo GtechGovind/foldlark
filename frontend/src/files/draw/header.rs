@@ -138,7 +138,10 @@ impl FolderView {
     }
 
     fn column(&self, id: ColumnId, width: f32, cx: &mut Context<Self>) -> Stateful<Div> {
-        let name = column_label(&id, cx);
+        let name = match id {
+            ColumnId::Type if self.place.is_gathered() => t("files.column.folder").into(),
+            _ => column_label(&id, cx),
+        };
         let key = SharedString::from(format!("column-{}", String::from(id.clone())));
         let title = self.title(key.clone(), name.clone(), cx).debug_selector(move || key.to_string());
         let title = match id.sorts() {

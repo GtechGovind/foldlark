@@ -44,13 +44,13 @@ pub fn target(request: &Request) -> Option<Target> {
     let folder = match (&request.place, &request.items[..]) {
         (Place::Folder(folder), []) => folder.clone(),
         // Search results are in other folders than the open one. A drive is in none.
-        (Place::Folder(_) | Place::Home, [first, ..]) => first.parent().unwrap_or(first).to_path_buf(),
+        (Place::Folder(_) | Place::List(_) | Place::Home, [first, ..]) => first.parent().unwrap_or(first).to_path_buf(),
         _ => return None,
     };
     if is_remote(&folder) {
         return None;
     }
-    (request.items.len() <= MOST_ITEMS).then(|| Target { folder, items: request.items.clone(), is_drop: false })
+    (request.items.len() <= MOST_ITEMS).then(|| Target { folder, items: request.items.to_vec(), is_drop: false })
 }
 
 /// Our row for "Send to", before its places are known.

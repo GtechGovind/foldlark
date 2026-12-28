@@ -264,6 +264,7 @@ impl Refresher {
     }
 }
 
+/// Seconds to add to world time for the user's clock.
 pub(crate) fn clock_offset() -> i64 {
     let midnight = start_of_today().duration_since(UNIX_EPOCH).map_or(0, |since| since.as_secs());
     let behind = (midnight % DAY) as i64;

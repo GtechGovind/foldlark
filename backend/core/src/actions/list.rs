@@ -139,13 +139,13 @@ actions! {
     SortByType        "action.sort_by_type"        Window None, [];
     SortBySize        "action.sort_by_size"        Window None, [];
     FilterFolder      "action.filter_folder"       Window ctrl("f"), [];
-    GroupByDate       "action.group_by_date"       Window ctrl_shift("g"), [Folder];
-    GroupByType       "action.group_by_type"       Window None, [Folder];
-    GroupBySize       "action.group_by_size"       Window None, [Folder];
-    GroupByName       "action.group_by_name"       Window None, [Folder];
+    GroupByDate       "action.group_by_date"       Window ctrl_shift("g"), [FilesHere];
+    GroupByType       "action.group_by_type"       Window None, [FilesHere];
+    GroupBySize       "action.group_by_size"       Window None, [FilesHere];
+    GroupByName       "action.group_by_name"       Window None, [FilesHere];
     FoldersFirst      "action.folders_first"       Window None, [];
     FitColumns        "action.fit_columns"         Window None, [];
-    FoldGroups        "action.fold_groups"         Window None, [Folder];
+    FoldGroups        "action.fold_groups"         Window None, [FilesHere];
     ShowDetails       "action.show_details"        Window alt("p"), [];
     ShowHidden        "action.show_hidden"         Window ctrl("h"), [];
     ShowSystem        "action.show_system"         Window ctrl_shift("h"), [];
@@ -187,13 +187,13 @@ actions! {
     PasteSpecial      "action.paste_special"       Files ctrl_shift("v"), [Content, Folder, CanChange];
     MakeLink          "action.make_link"           Files None, [Selection, Folder, OnDisk, OnThisPc];
     Rename            "action.rename"              Files key("f2"), [Selection, FilesHere, CanChange];
-    Checksums         "action.checksums"           Files None, [Selection, Folder, OnDisk, OnThisPc];
-    ChangePictures    "action.change_pictures"     Files None, [Selection, Folder, OnDisk, OnThisPc];
-    SplitInto10Mb     "action.split_10_mb"         Files None, [OneItem, Folder, OnDisk, OnThisPc];
-    SplitInto100Mb    "action.split_100_mb"        Files None, [OneItem, Folder, OnDisk, OnThisPc];
-    SplitInto1Gb      "action.split_1_gb"          Files None, [OneItem, Folder, OnDisk, OnThisPc];
-    SplitInto4Gb      "action.split_4_gb"          Files None, [OneItem, Folder, OnDisk, OnThisPc];
-    JoinParts         "action.join_parts"          Files None, [OneItem, Folder, OnDisk, OnThisPc];
+    Checksums         "action.checksums"           Files None, [Selection, FilesHere, OnDisk, OnThisPc];
+    ChangePictures    "action.change_pictures"     Files None, [Selection, FilesHere, OnDisk, OnThisPc];
+    SplitInto10Mb     "action.split_10_mb"         Files None, [OneItem, FilesHere, OnDisk, OnThisPc];
+    SplitInto100Mb    "action.split_100_mb"        Files None, [OneItem, FilesHere, OnDisk, OnThisPc];
+    SplitInto1Gb      "action.split_1_gb"          Files None, [OneItem, FilesHere, OnDisk, OnThisPc];
+    SplitInto4Gb      "action.split_4_gb"          Files None, [OneItem, FilesHere, OnDisk, OnThisPc];
+    JoinParts         "action.join_parts"          Files None, [OneItem, FilesHere, OnDisk, OnThisPc];
     FolderRules       "action.folder_rules"        Window None, [Folder, OnDisk, OnThisPc];
     EditCommands      "action.edit_commands"       Window None, [];
     SaveListAsText    "action.save_list_as_text"   Window None, [Folder, OnDisk, OnThisPc];
@@ -205,13 +205,18 @@ actions! {
     KeepOnThisPc      "action.keep_on_this_pc"     Files None, [Selection, OnDisk, OnThisPc, Cloud];
     FreeUpSpace       "action.free_up_space"       Files None, [Selection, OnDisk, OnThisPc, Cloud];
     CheckForViruses   "action.check_for_viruses"   Files None, [FilesHere, OnDisk, OnThisPc];
-    OlderVersions     "action.older_versions"      Files None, [Folder, OnDisk, OnThisPc];
+    OlderVersions     "action.older_versions"      Files None, [FilesHere, OnDisk, OnThisPc];
     ShowProperties    "action.show_properties"     Files alt("enter"), [FilesHere, OnDisk, OnThisPc];
     NewFolder         "action.new_folder"          Files ctrl_shift("n"), [Folder, CanChange];
     FolderFromSelection "action.folder_from_selection" Files None, [Selection, Folder, OnDisk, OnThisPc];
     NewFile           "action.new_file"            Files None, [Folder, CanChange];
     RestoreFromBin    "action.restore_from_bin"    Files None, [Selection, RecycleBin];
     EmptyRecycleBin   "action.empty_recycle_bin"   Window None, [];
+
+    // Pages that work on many files at once.
+    FindDuplicates    "action.find_duplicates"     Window None, [Folder, OnDisk, OnThisPc];
+    Compare           "action.compare"             Window None, [Two, OnDisk, OnThisPc];
+    SyncFolders       "action.sync_folders"        Window None, [Two, OnDisk, OnThisPc];
 
     // Collecting from many folders.
     PutOnShelf        "action.put_on_shelf"        Files ctrl_shift("b"), [Selection, FilesHere, OnDisk, OnThisPc];

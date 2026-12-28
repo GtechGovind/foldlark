@@ -197,6 +197,7 @@ impl FolderView {
     /// Freeing 100,000 names takes longer than a frame may, so another thread does it.
     pub(super) fn replace_rows(&mut self, rows: Rows, cx: &mut Context<Self>) {
         let old = mem::replace(&mut self.rows, rows);
+        self.renamed = None;
         self.pictures.rows_changed();
         self.sums.rows_changed();
         self.added.rows_changed();
@@ -213,12 +214,13 @@ impl FolderView {
         let Some((names, _)) = &self.awaited else { return };
         // The engine tells about new files in parts. Selecting only some of them would look like a mistake.
         let wanted: HashSet<&str> = names.iter().map(String::as_str).collect();
-        let is_wanted = |item: usize| self.is_at_top(item) && wanted.contains(self.rows.items[item].name.as_str());
+        let can_be = |item: usize| self.is_at_top(item) && self.renamed != Some(item);
+        let is_wanted = |item: usize| can_be(item) && wanted.contains(self.rows.items[item].name.as_str());
         // A typed name may differ in capital letters, but one that fits exactly comes first.
         let is_like_it = |item: usize| {
             let other = &self.rows.items[item].name;
             let is_like = |name: &String| other.len() == name.len() && other.to_lowercase() == name.to_lowercase();
-            self.is_at_top(item) && matches!(names.as_slice(), [name] if is_like(name))
+            can_be(item) && matches!(names.as_slice(), [name] if is_like(name))
         };
         let rows_of = |fits: &dyn Fn(usize) -> bool| -> Vec<usize> {
             (0..self.rows.visible.len()).filter(|row| fits(self.rows.visible[*row])).collect()

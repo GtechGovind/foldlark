@@ -6,6 +6,7 @@ mod address_bar;
 mod archives;
 mod burning;
 mod cloud;
+mod cover;
 mod details;
 mod details_panel;
 mod details_sum;
@@ -45,6 +46,15 @@ pub(crate) mod tests;
 #[path = "../../tests/unit/window/archives.rs"]
 mod tests_archives;
 #[cfg(test)]
+#[path = "../../tests/unit/window/compare.rs"]
+mod tests_compare;
+#[cfg(test)]
+#[path = "../../tests/unit/window/duplicates.rs"]
+mod tests_duplicates;
+#[cfg(test)]
+#[path = "../../tests/unit/window/found.rs"]
+mod tests_found;
+#[cfg(test)]
 #[path = "../../tests/unit/window/moves.rs"]
 mod tests_moves;
 #[cfg(test)]
@@ -62,7 +72,12 @@ mod tests_session;
 #[cfg(test)]
 #[path = "../../tests/unit/window/start.rs"]
 mod tests_start;
-mod tool;
+#[cfg(test)]
+#[path = "../../tests/unit/window/sync.rs"]
+mod tests_sync;
+#[cfg(test)]
+#[path = "../../tests/unit/window/tags.rs"]
+mod tests_tags;
 mod toolbar;
 mod touch;
 mod touch_bar;
@@ -102,6 +117,7 @@ use crate::{
     preview::{Preview, PreviewEvent},
     search::Palette,
     sharing::Sharing,
+    tools,
     transfers::Transfers,
     ui::{
         motion::Slide,
@@ -159,7 +175,7 @@ pub struct MainWindow {
     pasted: Option<pasted::Pasted>,
     /// Opens what files are held over.
     spring: spring::Spring,
-    tool: Option<tool::OpenTool>,
+    cover: Option<cover::OpenCover>,
     shelf: shelf::Shelf,
     terminal: terminal::TerminalPanel,
     _remembered: [Subscription; 3],
@@ -212,6 +228,8 @@ impl MainWindow {
                 cx.subscribe_in(&transfers, window, Self::work_ended),
                 cx.observe_window_activation(window, |this, window, cx| {
                     if window.is_window_active() {
+                        // Other programs may have renamed or moved what has a tag.
+                        Backend::engine(cx).organise.check();
                         opening::came_to_front(window, cx);
                         // Other apps may have moved something meanwhile.
                         this.check_shelf(cx);
@@ -242,13 +260,14 @@ impl MainWindow {
             _touch: touch::follow(window, cx),
             pasted: None,
             spring: spring::Spring::default(),
-            tool: None,
+            cover: None,
             shelf: shelf::Shelf::new(cx),
             terminal: terminal::TerminalPanel::default(),
             preview,
             run,
         };
         let from_command = main.start.is_some() && !is_restored;
+        tools::follow(cx);
         main.show_tab(window, cx);
         if from_command {
             main.check_place(Missing::Home, window, cx);
@@ -329,7 +348,7 @@ impl Render for MainWindow {
                 app::after_first_frame(cx);
             });
         }
-        self.drop_old_tool();
+        self.drop_old_cover();
         let layout = Layout::of(window, cx);
         let front = self.front(f32::from(layout.sheets.size.width), window, cx);
         let stack = self.stack(&layout, front, window, cx);

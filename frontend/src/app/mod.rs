@@ -27,7 +27,7 @@ use backend_engine::{
 use gpui::{App, Global, QuitMode, WindowingRequest};
 
 pub use background::window_closed;
-pub use commands::{Arrive, Command, FileWork, Run};
+pub use commands::{Arrive, Command, FileWork, Organising, Run};
 pub use keys::{action_for_key, press_of};
 pub use look::{apply_look, change_settings, follow_changes, set_touch_mode};
 pub use portable::is_portable;

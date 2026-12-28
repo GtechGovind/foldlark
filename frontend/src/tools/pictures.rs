@@ -10,7 +10,10 @@ use gpui::{
 };
 use gpui_component::Disableable;
 
-use super::{head, labelled, on_escape, part_title};
+use super::{
+    cover::on_escape,
+    page::{head, labelled, part_title},
+};
 use crate::{
     app::{Command, FileWork, Run},
     ui::{
@@ -33,7 +36,7 @@ pub struct Pictures {
 impl Pictures {
     pub fn new(items: Vec<ItemPath>, run: Run, cx: &mut Context<Self>) -> Self {
         let focus = cx.focus_handle();
-        let escape = on_escape(&focus, cx, |page, window, cx| (page.run)(Command::CloseTool, window, cx));
+        let escape = on_escape(&focus, cx, |page, window, cx| (page.run)(Command::CloseCover, window, cx));
         Self { run, focus, items, change: PictureChange::default(), replace: false, _escape: escape }
     }
 
@@ -50,7 +53,7 @@ impl Pictures {
         if self.can_start() {
             let work = FileWork::Pictures { items: self.items.clone(), change: self.change, replace: self.replace };
             (self.run)(Command::Work(work), window, cx);
-            (self.run)(Command::CloseTool, window, cx);
+            (self.run)(Command::CloseCover, window, cx);
         }
     }
 }
@@ -104,7 +107,7 @@ impl Render for Pictures {
             .disabled(!self.can_start())
             .on_click(cx.listener(|page, _, window, cx| page.start(window, cx)));
         let close = icon_button("tool-close", "close", t("tools.close"))
-            .on_click(cx.listener(|page, _, window, cx| (page.run)(Command::CloseTool, window, cx)));
+            .on_click(cx.listener(|page, _, window, cx| (page.run)(Command::CloseCover, window, cx)));
         div()
             .id("pictures")
             .role(Role::Main)
@@ -114,7 +117,7 @@ impl Render for Pictures {
             .flex()
             .flex_col()
             .text_color(colors(cx).text)
-            .child(head(title, vec![start.into_any_element(), close.into_any_element()], cx))
+            .child(head(title, None, vec![start.into_any_element(), close.into_any_element()], cx))
             .child(
                 div()
                     .id("pictures-choices")

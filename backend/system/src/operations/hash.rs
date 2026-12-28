@@ -1,8 +1,9 @@
-//! Checksums of files. SHA-256 and MD5 come from Windows, BLAKE3 from `core`.
+//! Checksums of files to show and to compare, and fingerprints that tell the app which files have the same content.
+//! SHA-256 and MD5 come from Windows, BLAKE3 from `core`.
 
 use std::{
     fs::{File, OpenOptions},
-    io::{self, Read},
+    io::{self, Read, Seek, SeekFrom},
     os::windows::{fs::OpenOptionsExt, io::AsRawHandle},
     path::Path,
 };
@@ -11,19 +12,25 @@ use backend_core::operations::{blake3::Blake3, checksums::HashKind};
 use windows::Win32::{
     Foundation::{ERROR_SHARING_VIOLATION, HANDLE},
     Storage::FileSystem::{
-        FILE_BASIC_INFO, FILE_ID_INFO, FILE_SHARE_DELETE, FILE_SHARE_READ, FileBasicInfo, FileIdInfo,
-        GetFileInformationByHandleEx,
+        FILE_BASIC_INFO, FILE_FLAG_OPEN_NO_RECALL, FILE_ID_INFO, FILE_SHARE_DELETE, FILE_SHARE_READ, FileBasicInfo,
+        FileIdInfo, GetFileInformationByHandleEx,
     },
 };
 
+use super::OperationError;
 use crate::{
     folders::long_path,
-    media::{MediaError, open_shared},
+    media::{MediaError, is_only_in_cloud, open_shared},
     security::hash,
 };
 
 /// Large enough that reading is not the slow part, small enough to stop quickly.
 const PORTION: usize = 1024 * 1024;
+/// Read at both ends of a file for a first quick look.
+const END: u64 = 64 * 1024;
+
+/// SHA-256. Nobody has ever found two contents with the same one.
+pub type Fingerprint = [u8; 32];
 
 /// Why a file has no checksum.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -61,19 +68,10 @@ pub fn hash_file(path: &Path, kinds: &[HashKind], read: &mut dyn FnMut(u64) -> b
     let mut file = open_shared(&path).map_err(HashError::File)?;
     let before = Look::of(&file)?;
     let mut hashes = kinds.iter().map(|kind| Hash::new(*kind)).collect::<Result<Vec<_>, _>>()?;
-    let mut portion = vec![0; PORTION];
-    loop {
-        let got = match file.read(&mut portion) {
-            Ok(0) => break,
-            Ok(got) => got,
-            Err(error) if error.kind() == io::ErrorKind::Interrupted => continue,
-            Err(error) => return Err(error.into()),
-        };
-        hashes.iter_mut().try_for_each(|hash| hash.add(&portion[..got]))?;
-        if !read(got as u64) {
-            return Err(HashError::File(MediaError::Stopped));
-        }
-    }
+    read_portions(&mut file, &mut |portion| {
+        hashes.iter_mut().try_for_each(|hash| hash.add(portion))?;
+        if read(portion.len() as u64) { Ok(()) } else { Err(HashError::File(MediaError::Stopped)) }
+    })?;
     // Windows notes some changes only when the writer closes the file, so a writer alone is a reason too.
     refuse_writers(&path)?;
     // Under the same name there may be another file by now.
@@ -81,6 +79,77 @@ pub fn hash_file(path: &Path, kinds: &[HashKind], read: &mut dyn FnMut(u64) -> b
         return Err(HashError::Changed);
     }
     hashes.into_iter().map(Hash::finish).collect()
+}
+
+/// Hands over the rest of a file, one portion after the other.
+fn read_portions<E: From<io::Error>>(file: &mut File, take: &mut dyn FnMut(&[u8]) -> Result<(), E>) -> Result<(), E> {
+    let mut portion = vec![0; PORTION];
+    loop {
+        match file.read(&mut portion) {
+            Ok(0) => return Ok(()),
+            Ok(got) => take(&portion[..got])?,
+            Err(error) if error.kind() == io::ErrorKind::Interrupted => {}
+            Err(error) => return Err(error.into()),
+        }
+    }
+}
+
+/// Opens a file that is on this PC for reading. One that is only in the cloud is not downloaded, and fails.
+pub fn open_local(path: &Path) -> Result<File, OperationError> {
+    check_local(OpenOptions::new().read(true), path)
+}
+
+/// The same, and nobody can change, move or delete the file until it is closed again.
+pub fn hold(path: &Path) -> Result<File, OperationError> {
+    check_local(OpenOptions::new().read(true).share_mode(FILE_SHARE_READ.0), path)
+}
+
+fn check_local(how: &mut OpenOptions, path: &Path) -> Result<File, OperationError> {
+    let path = long_path(path).map_err(|_| OperationError::BadName)?;
+    let file = how.custom_flags(FILE_FLAG_OPEN_NO_RECALL.0).open(path)?;
+    if is_only_in_cloud(&file.metadata()?) { Err(OperationError::CloudUnavailable) } else { Ok(file) }
+}
+
+/// Of the first and the last part of a file. Files that differ here differ. Others need [`fingerprint`].
+pub fn quick_fingerprint(path: &Path) -> Result<Fingerprint, OperationError> {
+    let mut file = open_local(path)?;
+    let size = file.metadata()?.len();
+    let mut part = Vec::new();
+    file.by_ref().take(END).read_to_end(&mut part)?;
+    if size > END {
+        file.seek(SeekFrom::Start((size - END).max(END)))?;
+        file.take(END).read_to_end(&mut part)?;
+    }
+    let mut hash = hash::Hash::new(hash::Kind::Sha256)?;
+    hash.add(&part)?;
+    to_fingerprint(hash)
+}
+
+/// Whether [`quick_fingerprint`] has read all of a file of this size.
+pub fn is_quick_enough(size: u64) -> bool {
+    size <= 2 * END
+}
+
+/// Of the whole file. `read` hears how many bytes were read since the last time.
+pub fn fingerprint(
+    path: &Path,
+    stopped: &dyn Fn() -> bool,
+    read: &mut dyn FnMut(u64),
+) -> Result<Fingerprint, OperationError> {
+    let mut hash = hash::Hash::new(hash::Kind::Sha256)?;
+    read_portions(&mut open_local(path)?, &mut |portion| {
+        if stopped() {
+            return Err(OperationError::Cancelled);
+        }
+        hash.add(portion)?;
+        read(portion.len() as u64);
+        Ok(())
+    })?;
+    to_fingerprint(hash)
+}
+
+fn to_fingerprint(hash: hash::Hash) -> Result<Fingerprint, OperationError> {
+    hash.finish()?.try_into().map_err(|_| OperationError::Failed)
 }
 
 /// Opening a file without letting others write fails while one of them could.

@@ -15,7 +15,7 @@ use gpui::{
 };
 use gpui_component::scroll::ScrollableElement;
 
-use super::parts::{arrows, note, page, waiting};
+use super::page::{arrows, note, page, waiting};
 use crate::{
     app::{Backend, Command, Run},
     home::{opens_menu, words::health_hint},
@@ -278,7 +278,7 @@ impl Render for DrivesView {
             .when(self.drives.is_none(), |list| list.child(waiting(cx)))
             .when(!mounted.is_empty(), |list| list.child(heading("tools.drives.mounted", cx)).children(mounted))
             .when(is_empty, |list| list.child(note(t("tools.drives.none"), cx)));
-        arrows(page(Tool::ThisPc, Vec::new(), cx)).child(div().flex_1().min_h_0().child(list).overflow_y_scrollbar())
+        arrows(page(&Tool::ThisPc, Vec::new(), cx)).child(div().flex_1().min_h_0().child(list).overflow_y_scrollbar())
     }
 }
 

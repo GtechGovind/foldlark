@@ -16,7 +16,7 @@ use gpui::{
 };
 
 use super::{
-    parts::{arrows, note, page, waiting},
+    page::{arrows, note, page, waiting},
     space_lists::Line,
 };
 use crate::{
@@ -254,7 +254,7 @@ impl Render for SpaceView {
             let _ = view.update(cx, |view, cx| view.choose(show, cx));
         };
         let shows = choice("tools.space.show", self.show, SHOWS, choose, cx).into_any_element();
-        let page = arrows(page(Tool::Space(None), vec![shows], cx));
+        let page = arrows(page(&Tool::Space(None), vec![shows], cx));
         match self.show {
             Show::Map => page.child(self.places(cx)).child(self.map_page(cx)),
             Show::Empty => page.child(self.places(cx)).child(self.list_page(cx)),

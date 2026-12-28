@@ -6,10 +6,14 @@ fn names(list: &[&str]) -> Vec<String> {
 
 #[test]
 fn a_part_of_home_moves_and_unknown_ones_are_kept() {
-    let start = names(&["continue", "apps", "recent"]);
-    assert_eq!(moved(&start, 0, 1), names(&["apps", "continue", "recent"]));
-    assert_eq!(moved(&names(&["weather", "recent"]), 0, 1), names(&["continue", "recent", "apps", "weather"]));
-    assert_eq!(moved(&start, 2, 3), start);
+    let start = names(&["continue", "devices", "apps", "together", "downloads", "recent", "drives"]);
+    let swapped = names(&["devices", "continue", "apps", "together", "downloads", "recent", "drives"]);
+    assert_eq!(moved(&start, 0, 1), swapped);
+    assert_eq!(
+        moved(&names(&["weather", "recent"]), 0, 1),
+        names(&["continue", "recent", "devices", "apps", "together", "downloads", "drives", "weather"])
+    );
+    assert_eq!(moved(&start, 6, 7), start);
 }
 
 #[test]

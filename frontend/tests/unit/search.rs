@@ -1,6 +1,10 @@
 use std::{cell::RefCell, fs, path::PathBuf, time::Duration};
 
-use backend_core::actions::ActionId;
+use backend_core::{
+    actions::ActionId,
+    navigation::Place,
+    organise::{Listed, LookFor},
+};
 use backend_engine::{
     Engine, Running,
     search::{Answer, Pixels as IconPixels},
@@ -12,7 +16,10 @@ use gpui::{
 use gpui_component::Root;
 
 use super::*;
-use crate::ui::{text::t_with, theme};
+use crate::{
+    app::Command,
+    ui::{text::t_with, theme},
+};
 
 /// A folder of our own with a few files, and one more for the engine's data.
 struct TestFolder(crate::free_folder::FreeFolder);
@@ -602,4 +609,44 @@ fn palette_speed(cx: &mut TestAppContext) {
         test.cx.simulate_keystrokes("down");
     }
     println!("one key with 200 files: {:?}", started.elapsed() / 100);
+}
+
+#[gpui::test]
+fn a_mistake_is_explained_and_a_typing_mistake_still_finds_the_file(cx: &mut TestAppContext) {
+    let mut test = open("mistake", cx);
+    let mistake = |test: &Test| test.read(|this| this.mistake.clone());
+    test.type_and_wait("zqreport size:big");
+    assert_eq!(mistake(&test), Some(t("search.mistake.size").into()));
+    assert_eq!(test.files().len(), 3, "the rest still counts");
+    for (typed, right) in [
+        ("tag:nothing", t_with("search.mistake.tag", "nothing")),
+        ("regex:(a", t("search.mistake.pattern").into()),
+        ("date:may", t("search.mistake.date").into()),
+        ("siz:>1mb", t_with("search.mistake.filter", "siz")),
+    ] {
+        test.cx.simulate_keystrokes("ctrl-a");
+        test.type_and_wait(typed);
+        assert_eq!(mistake(&test), Some(right.into()), "{typed}");
+        assert!(test.files().is_empty() && test.cx.debug_bounds("search-nothing").is_some(), "{typed}");
+    }
+    test.cx.simulate_keystrokes("ctrl-a");
+    test.type_and_wait("zqreprot *.txt");
+    assert_eq!(mistake(&test), None);
+    assert_eq!(test.files().len(), 3);
+}
+
+#[gpui::test]
+fn the_results_open_as_a_folder(cx: &mut TestAppContext) {
+    let mut test = open("folder", cx);
+    assert!(test.cx.debug_bounds("search-open").is_none(), "nothing was typed");
+    test.type_and_wait("zqreport");
+    let button = test.cx.debug_bounds("search-open").unwrap().center();
+    test.cx.simulate_click(button, Modifiers::default());
+    let found = LookFor { words: "zqreport".into(), folder: Some(test.folder.disk()) };
+    let is_it = |command| matches!(command, Command::Go(Place::List(Listed::Found(search))) if search == found);
+    assert!(is_it(test.wait_for_command()));
+    test.show();
+    test.type_and_wait("zqreport");
+    test.cx.simulate_keystrokes("alt-enter");
+    assert!(is_it(test.wait_for_command()));
 }

@@ -93,6 +93,8 @@ impl<'a> Worker<'a> {
                 Err(code) => self.summary.problem = Some(code),
             }
         }
+        // Before the end is told, so that the rows show the marks where the items are now.
+        self.operations.marks_moved();
         self.summary.cancelled |= self.talk.cancelled();
         self.summary.problem = self.summary.problem.or(self.talk.halted());
         self.talk.tell(Event::Finished(self.summary));
@@ -125,6 +127,8 @@ impl<'a> Worker<'a> {
             Task::Join(first) => self.join(&first),
             Task::Nest { folder, names } => self.nest(&folder, &names),
             Task::Delete { items, forever, ask } => self.delete(items, forever, ask),
+            Task::DeleteCopies { copies, forever } => self.delete_copies(copies, forever),
+            Task::Sync { folders, changes } => self.sync(&folders, &changes),
             Task::Edit { items, changes, inside } => self.edit(items, &changes, inside),
             Task::Restore(items) => self.restore(&items),
             Task::Import(import) => self.import(&import),
@@ -156,6 +160,12 @@ impl<'a> Worker<'a> {
         }
     }
 
+    /// Asks before much of `items` is brought here from the cloud. With a folder, they move there.
+    pub fn may_download(&mut self, items: &[ItemPath], to: Option<&Path>) -> bool {
+        let download = (self.operations.downloads)(items, to, &|| self.talk.stopped());
+        !self.talk.stopped() && (!download.must_ask() || self.ask(Question::Download(download)) == Some(Reply::Yes))
+    }
+
     pub fn bring_into(&mut self, mode: Mode, items: Vec<ItemPath>, folder: &Path) {
         let items = look::without_nested(items);
         if self.operations.archives.split(folder).is_some() {
@@ -178,8 +188,7 @@ impl<'a> Worker<'a> {
         }
         // Moving within one cloud folder downloads nothing.
         let to = (mode == Mode::Move).then_some(folder);
-        let download = (self.operations.downloads)(&items, to, &|| self.talk.stopped());
-        if self.talk.stopped() || download.must_ask() && self.ask(Question::Download(download)) != Some(Reply::Yes) {
+        if !self.may_download(&items, to) {
             return;
         }
         let named = |item: ItemPath| {

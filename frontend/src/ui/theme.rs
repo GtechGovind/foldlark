@@ -10,7 +10,7 @@ use backend_engine::ease::Ease;
 use gpui::{App, BoxShadow, Global, Hsla, Pixels, Rgba, WindowAppearance, point, px, rgb, rgba};
 use gpui_component::theme::{Theme, ThemeMode};
 
-use super::{contrast, theme_file, touch};
+use super::{theme_contrast, theme_file, touch};
 
 /// The largest text in the lists, and how much larger the texts of a fixed size get. More has no room in the window.
 const MOST_TEXT: f32 = 28.;
@@ -161,7 +161,7 @@ pub fn apply(settings: &Settings, cx: &mut App) {
     let job = changed.then(|| Job::start(events::THEME_CHANGE));
     let ease = cx.try_global::<WindowsEase>().map(|ease| ease.0);
     // The user needs a contrast theme to read, so it comes before every wish for beauty.
-    let contrast = ease.and_then(|ease| ease.contrast).map(|from| contrast::colors(&from));
+    let contrast = ease.and_then(|ease| ease.contrast).map(|from| theme_contrast::colors(&from));
     let mut colors = contrast.unwrap_or_else(|| {
         let mut colors = colors_of(dark, settings.accent, settings.accent_folders);
         theme_file::paint(&mut colors, cx);

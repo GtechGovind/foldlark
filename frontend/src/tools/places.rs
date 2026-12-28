@@ -12,7 +12,7 @@ use gpui::{
     StatefulInteractiveElement, Styled, Task, Window, div, prelude::FluentBuilder, px, uniform_list,
 };
 
-use super::parts::{arrows, note, page, waiting};
+use super::page::{arrows, note, page, waiting};
 use crate::{
     app::{Backend, Command, Run},
     ui::{
@@ -51,7 +51,7 @@ impl PlacesView {
 
     fn read(&mut self, cx: &mut Context<Self>) {
         (self.items, self.state) = (Vec::new(), State::Reading);
-        match Backend::engine(cx).places.list(self.tool) {
+        match Backend::engine(cx).places.list(&self.tool) {
             Ok(events) => self.follow(events, cx),
             Err(_) => self.state = State::Failed("tools.failed"),
         }
@@ -103,7 +103,7 @@ impl PlacesView {
             Some(elsewhere) => format!("{name}, {elsewhere}").into(),
             None => name.clone(),
         };
-        let sign = match (self.tool, &item.path) {
+        let sign = match (&self.tool, &item.path) {
             (Tool::Network, _) => icon("monitor", px(22.)).text_color(colors.muted).into_any_element(),
             (_, Some(_)) => icons::folder(px(26.), cx).into_any_element(),
             (_, None) => icon("gear", px(20.)).text_color(colors.muted).into_any_element(),
@@ -131,7 +131,7 @@ impl PlacesView {
         let again = text_button("place-again", t("tools.places.again"), false, cx)
             .on_click(cx.listener(|view, _, _, cx| view.read(cx)))
             .into_any_element();
-        let elsewhere = Backend::engine(cx).places.address(self.tool).map(|address| {
+        let elsewhere = Backend::engine(cx).places.address(&self.tool).map(|address| {
             text_button("place-explorer", t("tools.places.explorer"), false, cx)
                 .on_click(cx.listener(move |view, _, window, cx| {
                     view.send(Command::ShowInExplorer(address.clone()), window, cx);
@@ -149,7 +149,7 @@ impl PlacesView {
 
 impl Render for PlacesView {
     fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
-        let page = arrows(page(self.tool, self.buttons(cx), cx));
+        let page = arrows(page(&self.tool, self.buttons(cx), cx));
         let is_empty = self.items.is_empty();
         let note = match self.state {
             State::Reading if self.tool == Tool::Network => Some(note(t("tools.network.looking"), cx)),

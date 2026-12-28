@@ -13,7 +13,7 @@ use crate::{
     app::{Backend, FileWork},
     files::words::type_of,
     menus,
-    tools::{OwnCommands, Pictures, RulesPage, Tool},
+    tools::{CoverPage, OwnCommands, Pictures, RulesPage},
     ui::text::t,
 };
 
@@ -31,7 +31,7 @@ impl MainWindow {
                 } else {
                     let run = self.run.clone();
                     let page = cx.new(|cx| Pictures::new(items, run, cx));
-                    self.show_tool(Tool::Pictures(page), window, cx);
+                    self.show_cover(CoverPage::Pictures(page), window, cx);
                 }
             }
             ActionId::SplitInto10Mb => self.split(10 * MB, window, cx),
@@ -48,12 +48,12 @@ impl MainWindow {
                 let Some((_, Place::Folder(folder))) = self.current() else { return true };
                 let run = self.run.clone();
                 let page = cx.new(|cx| RulesPage::new(folder, run, window, cx));
-                self.show_tool(Tool::Rules(page), window, cx);
+                self.show_cover(CoverPage::Rules(page), window, cx);
             }
             ActionId::EditCommands => {
                 let run = self.run.clone();
                 let page = cx.new(|cx| OwnCommands::new(run, window, cx));
-                self.show_tool(Tool::OwnCommands(page), window, cx);
+                self.show_cover(CoverPage::OwnCommands(page), window, cx);
             }
             ActionId::SaveListAsText => self.save_list(ListForm::Text, window, cx),
             ActionId::SaveListAsCsv => self.save_list(ListForm::Csv, window, cx),
@@ -81,7 +81,7 @@ impl MainWindow {
             return self.tell(blocked(if now.on_server { Needs::OnThisPc } else { Needs::OnDisk }), window, cx);
         }
         // The files lie under the page, so nothing may happen to them unseen.
-        if self.tool().is_some() {
+        if self.cover().is_some() {
             return self.tell("tools.busy", window, cx);
         }
         let items = if command.needs_items() { self.selected(cx) } else { Vec::new() };

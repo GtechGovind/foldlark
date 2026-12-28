@@ -49,6 +49,15 @@ pub fn claims(task: &Task, archives: &Archives) -> Claims {
         | Task::Edit { items, .. }
         | Task::Pictures { items, .. }
         | Task::Admin(AdminTask::Delete(items)) => known.change(items).with_drives(slow_drives(items.first())),
+        Task::DeleteCopies { copies, .. } => {
+            let stays: Vec<_> = copies.iter().map(|(stays, _)| stays.clone()).collect();
+            let go: Vec<_> = copies.iter().flat_map(|(_, go)| go.clone()).collect();
+            // Both are read, to compare them once more.
+            known.bring(&stays, &go, false)
+        }
+        Task::Sync { folders, .. } => {
+            known.bring(std::slice::from_ref(&folders.left.0), std::slice::from_ref(&folders.right.0), true)
+        }
         // The names of the new files beside it are not known yet.
         Task::Split { item, .. } | Task::Join(item) => {
             let folder: Vec<_> = item.parent().map(Path::to_owned).into_iter().collect();

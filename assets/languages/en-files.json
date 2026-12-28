@@ -9,6 +9,7 @@
   "files.column.name": "Name",
   "files.column.size": "Size",
   "files.column.type": "Type",
+  "files.column.folder": "Folder",
   "files.date.day": "{} {day}",
   "files.date.short": "{day} {}",
   "files.date.hours": "{} h ago",

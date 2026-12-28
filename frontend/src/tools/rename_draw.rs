@@ -9,7 +9,12 @@ use gpui::{
 };
 use gpui_component::{Disableable, input::Input, live_region::LiveRegion, scroll::Scrollbar};
 
-use super::{BatchRename, head, labelled, list_box, part_title, rename::State, rename_step::KINDS, row_for, text_box};
+use super::{
+    BatchRename,
+    page::{head, labelled, list_box, part_title, row_for, text_box},
+    rename::State,
+    rename_step::KINDS,
+};
 use crate::{
     files::words::pretends,
     menus::{self, Menu, Row},
@@ -39,7 +44,7 @@ impl Render for BatchRename {
             .flex()
             .flex_col()
             .text_color(colors(cx).text)
-            .child(head(self.title(), self.buttons(cx), cx))
+            .child(head(self.title(), None, self.buttons(cx), cx))
             .child(
                 div()
                     .flex_1()

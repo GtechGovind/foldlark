@@ -4,6 +4,7 @@ mod clock;
 mod editors;
 mod recent;
 mod settings_pages;
+mod windows_search;
 
 pub use clock::clock_offset_at;
 pub(crate) use editors::editor_for;
@@ -13,6 +14,7 @@ pub use recent::{
     start_of_today,
 };
 pub use settings_pages::{SETTINGS_PAGES, SettingsPage};
+pub use windows_search::{Area, ask_windows_search};
 
 use crate::media::{MediaError, Pixels, from_shell_bitmap, prepare_icons, use_com};
 use windows::{

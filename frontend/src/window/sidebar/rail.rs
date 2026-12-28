@@ -11,6 +11,7 @@ use gpui::{
 };
 
 use super::rows::opens;
+use crate::tools;
 use crate::ui::{
     controls::{pressable, with_shortcut},
     icons::icon,
@@ -26,6 +27,7 @@ const WIDTH: f32 = 44.;
 pub enum List {
     Pinned,
     Drives,
+    Organised,
     Elsewhere,
 }
 
@@ -44,6 +46,7 @@ pub enum Spot {
     RecycleBin,
     Pinned,
     Drives,
+    Organised,
     Elsewhere,
     Settings,
 }
@@ -71,6 +74,9 @@ impl MainWindow {
             .child(place(Spot::RecycleBin, "trash", "window.recycle_bin", Place::RecycleBin, cx))
             .child(self.list_button(List::Pinned, "pin", "window.section.pinned", here == Some(Spot::Pinned), cx))
             .child(self.list_button(List::Drives, "drive", "window.section.drives", here == Some(Spot::Drives), cx))
+            .children((!tools::now(cx).lists.is_empty()).then(|| {
+                self.list_button(List::Organised, "tag", "window.section.organised", here == Some(Spot::Organised), cx)
+            }))
             .child(self.list_button(
                 List::Elsewhere,
                 "network",
@@ -101,6 +107,7 @@ impl MainWindow {
             Place::Settings => Spot::Settings,
             Place::RecycleBin => Spot::RecycleBin,
             Place::Photos | Place::Tool(Tool::Import) => Spot::Photos,
+            Place::List(_) => Spot::Organised,
             Place::Tool(_) => return None,
             Place::Folder(folder) if self.sidebar.downloads.as_ref() == Some(folder) => Spot::Downloads,
             Place::Folder(folder) if self.sidebar.pins.iter().any(|pin| pin.path == *folder) => Spot::Pinned,
@@ -176,6 +183,7 @@ impl MainWindow {
             List::Pinned => (0..self.sidebar.pins.len())
                 .filter_map(|at| self.pin_link(at, cx).map(IntoElement::into_any_element))
                 .collect(),
+            List::Organised => tools::now(cx).lists.iter().map(|list| self.list_row(list, cx)).collect(),
             List::Drives => self.drive_rows(cx),
             List::Elsewhere => self.elsewhere_rows(cx),
         };

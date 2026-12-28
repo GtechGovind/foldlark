@@ -17,6 +17,7 @@ use gpui::{AppContext, Context, ScrollStrategy, Window};
 use super::{
     Palette,
     results::{Choice, Kind, place},
+    words::mistake,
 };
 use crate::{
     app::{Backend, Command},
@@ -135,9 +136,11 @@ impl Palette {
         let words = Words::parse(&self.text);
         // Files that still match stay until the answer comes, so the list does not blink.
         // What is inside them or how large they are is not known here, so such a search begins empty.
-        let names_tell = words.as_ref().filter(|words| words.filter().is_none() && !words.needs_files());
+        let names_tell = words.as_ref().filter(|words| words.is_plain());
         self.files.retain(|found| names_tell.is_some_and(|words| place(words, &found.item.name).is_some()));
         self.inside_files = None;
+        let organise = &Backend::engine(cx).organise;
+        self.mistake = words.as_ref().and_then(|words| mistake(words, organise.unknown_tag(words)));
         if let (true, Some(words)) = (Kind::is_on_disk(words.as_ref()), words) {
             match Backend::engine(cx).search.files(words, self.scope(cx)) {
                 Ok(job) => self.follow(job, window, cx),
@@ -208,6 +211,7 @@ impl Palette {
                 self.inside_files = None;
                 self.message = Some(match code {
                     "bad_pattern" => "search.error.pattern",
+                    "too_slow" => "search.error.slow",
                     code if code.starts_with("plugin_") => "search.error.inside",
                     "access_denied" => "search.error.denied",
                     "missing" | "not_found" | "drive_gone" => "search.error.missing",

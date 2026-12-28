@@ -24,7 +24,7 @@ use crate::ui::{
 impl MainWindow {
     /// What lies on the front sheet: the head, the panes and the details beside them.
     pub(super) fn front(&self, width: f32, window: &mut Window, cx: &mut Context<Self>) -> AnyElement {
-        if let Some(tool) = self.tool() {
+        if let Some(tool) = self.cover() {
             return tool.draw();
         }
         div()
@@ -71,7 +71,7 @@ impl MainWindow {
                 .text_size(letters(24., cx))
                 .font_weight(gpui::FontWeight(680.))
                 .text_color(colors.muted)
-                .child(words::place_name(place, &self.sidebar.drives))
+                .child(self.place_name(place, cx))
         });
         let sheets: Vec<AnyElement> = (0..lines.len())
             .map(|at| {

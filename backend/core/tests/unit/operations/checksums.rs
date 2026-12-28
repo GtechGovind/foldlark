@@ -56,3 +56,14 @@ fn lists_are_known_by_their_name() {
     use HashKind::*;
     assert_eq!(kinds, [Some(Sha256), Some(Sha256), Some(Blake3), Some(Md5), None, None]);
 }
+
+#[test]
+fn a_list_goes_where_it_can_name_every_file() {
+    let folder = |items: &[&str]| {
+        let items: Vec<ItemPath> = items.iter().map(|item| (*item).into()).collect();
+        list_folder(&items).map(Path::to_owned)
+    };
+    assert_eq!(folder(&[r"C:\a\x", r"C:\a\y"]), Some(r"C:\a".into()));
+    assert_eq!(folder(&[r"C:\a\b\x", r"C:\a\c\y", r"C:\a\z"]), Some(r"C:\a".into()));
+    assert_eq!((folder(&[r"C:\a\x", r"D:\a\x"]), folder(&[])), (None, None));
+}

@@ -1,13 +1,15 @@
 //! What a screen can ask the window to do. Screens never call each other.
 
-use std::rc::Rc;
+use std::{rc::Rc, sync::Arc};
 
 use backend_core::{
     actions::{ActionId, own::OwnCommand},
     items::{ItemPath, PathStyle},
     navigation::Place,
-    operations::{edits::Field, pictures::PictureChange},
+    operations::{edits::Field, pictures::PictureChange, sync::Change},
+    organise::{ListId, ListKind, LookFor},
     settings::ColumnId,
+    store::sync::Folders,
 };
 use backend_engine::{
     archives::How,
@@ -74,6 +76,8 @@ pub enum Command {
     OpenSettingsPage(&'static str),
     /// Change files. The transfers screen asks what must be asked, then does it.
     Work(FileWork),
+    /// Tags, notes and collections.
+    Organise(Organising),
     /// A place that only File Explorer can show: a path, or a name such as `shell:AppsFolder`.
     ShowInExplorer(ItemPath),
     /// Make the drive with this top folder safe to take out.
@@ -105,13 +109,36 @@ pub enum Command {
     /// The right-click menu for what is selected in the active pane.
     ShowMenu(Point<Pixels>),
     /// Takes the page of `tools` away that lies over the open folder.
-    CloseTool,
+    CloseCover,
     /// Opens the settings file in a text editor.
     EditSettingsFile,
     /// Ends the app, also the part that stays ready without a window.
     QuitFully,
     /// A short message at the bottom. The text is a key from `assets/languages`.
     Tell(&'static str),
+}
+
+/// What the user adds to files. The files themselves stay as they are.
+#[derive(Clone, Debug)]
+pub enum Organising {
+    /// Puts items in a tag or a collection, or takes them out.
+    Mark {
+        items: Arc<[ItemPath]>,
+        list: ListId,
+        on: bool,
+    },
+    /// Asks for a name, and puts the items in the new list.
+    New {
+        kind: ListKind,
+        items: Arc<[ItemPath]>,
+    },
+    /// Asks for a name, and keeps these words as a list that finds them again.
+    SaveSearch(LookFor),
+    /// Asks for another name or look.
+    Change(ListId),
+    Remove(ListId),
+    /// Asks for the note of one item.
+    Note(ItemPath),
 }
 
 /// What happens once a server has let us in.
@@ -193,6 +220,15 @@ pub enum FileWork {
         items: Vec<ItemPath>,
         forever: bool,
     },
+    /// Of files with the same content, one that stays and those that go.
+    DeleteCopies(Vec<(ItemPath, Vec<ItemPath>)>),
+    /// Makes two folders the same, as the user has seen it.
+    Sync {
+        folders: Folders,
+        changes: Vec<Change>,
+    },
+    /// Copies each first path to its second one, and asks before it replaces.
+    CopyPairs(Vec<(ItemPath, ItemPath)>),
     /// To the Recycle Bin when the user has it on. Always asks first.
     DeleteAsking(Vec<ItemPath>),
     /// Gives all items the same new values, on everything in folders too when `inside`.

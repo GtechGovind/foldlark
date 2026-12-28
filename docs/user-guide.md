@@ -866,7 +866,7 @@ opens in it.
 | Offer import when a camera is plugged in | Adds Foldlark to the choices of AutoPlay. See [Photos](#photos). Off by default. |
 | Keep ready in the background | On, Off | On |
 | Show Home | On, Off. When off, Downloads takes its place. | On |
-| Continue, Apps, New downloads, Recent files, Drives | On, Off for each part of Home. The arrows change their order. | On |
+| Continue, New on USB drives, Apps, Open together again, New downloads, Recent files, Drives | On, Off for each part of Home. The arrows change their order. | On |
 | Files shown | 4 to 20 | 8 |
 | New tab opens | Home, The same folder | Home |
 | From other apps | New tab, New window | New tab |

@@ -13,7 +13,6 @@ fn a_copy_has_one_name_and_never_a_long_one() {
 fn only_a_folder_beside_the_program_turns_it_on() {
     let folder = crate::free_folder::free_folder("data-folder");
     let (program, data) = (folder.join("Foldlark.exe"), folder.join(BESIDE));
-    fs::create_dir(&folder).unwrap();
     assert_eq!(folder_beside(&program), None);
     fs::write(&data, "a file").unwrap();
     let with_file = folder_beside(&program);

@@ -49,10 +49,11 @@ pub enum PlaceEvent {
 
 impl Places {
     /// Lists Network, Libraries or the Control Panel. The network takes its time, so items come one by one.
-    pub fn list(&self, tool: Tool) -> io::Result<Running<PlaceEvent>> {
+    pub fn list(&self, tool: &Tool) -> io::Result<Running<PlaceEvent>> {
+        let name = name_of(tool);
         Running::start("place", move |events, cancel| {
             // Only a page without such a list gets here, and it has nothing to show.
-            if let Some(name) = name_of(tool) {
+            if let Some(name) = name {
                 list(name, events, cancel);
             }
         })
@@ -74,7 +75,7 @@ impl Places {
     }
 
     /// What File Explorer calls this place, for a place that cannot be listed here.
-    pub fn address(&self, tool: Tool) -> Option<PathBuf> {
+    pub fn address(&self, tool: &Tool) -> Option<PathBuf> {
         name_of(tool).map(PathBuf::from)
     }
 }
@@ -99,8 +100,8 @@ fn list(name: &str, events: &Events<PlaceEvent>, cancel: &Cancel) {
     }
 }
 
-fn name_of(tool: Tool) -> Option<&'static str> {
-    NAMES.iter().find(|(place, _)| *place == Place::Tool(tool)).map(|(_, names)| names[0])
+fn name_of(tool: &Tool) -> Option<&'static str> {
+    NAMES.iter().find(|(place, _)| matches!(place, Place::Tool(named) if named == tool)).map(|(_, names)| names[0])
 }
 
 /// The place that `text` names in the way of Windows.

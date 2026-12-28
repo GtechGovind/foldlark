@@ -151,6 +151,24 @@ fn speed_of_search_and_snapshot() {
         }
         println!("{typed:20} middle {:?}, slowest {:?}", times[7], times[14]);
     }
+    let mut slowest_look = Duration::ZERO;
+    // These look at every name, so they may take a little longer.
+    for typed in ["*.docx", r"regex:_\w+ \d{4}\.", "path:report invoice", "path:report", "reprot", "presentatoin fnial"]
+    {
+        let words = Words::parse(typed).unwrap();
+        let words = words.nearly().unwrap_or(words);
+        let mut times: Vec<_> = (0..15)
+            .map(|_| {
+                let started = Instant::now();
+                let found =
+                    eight.install(|| search(&drives, &Previous::default(), &words, &Scope::Everywhere, 200, &|| false));
+                (started.elapsed(), found.unwrap().total)
+            })
+            .collect();
+        times.sort();
+        println!("{typed:20} middle {:?}, slowest {:?}, {} matches", times[7].0, times[14].0, times[7].1);
+        slowest_look = slowest_look.max(times[7].0);
+    }
     let previous = Previous::default();
     for typed in ["r", "re", "rep", "repo", "report 1", "report 12", "report 123", "report 1234"] {
         let (time, narrowed) = run(&previous, typed, &Scope::Everywhere);
@@ -159,6 +177,7 @@ fn speed_of_search_and_snapshot() {
         println!("typing {typed:12} {time:?}, {} matches", full.total);
     }
     assert!(slowest <= Duration::from_millis(30), "{slowest:?}");
+    assert!(slowest_look <= Duration::from_millis(200), "{slowest_look:?}");
     assert!(loads[2] <= Duration::from_millis(500), "{loads:?}");
 }
 

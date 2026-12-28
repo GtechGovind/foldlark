@@ -7,8 +7,11 @@ use gpui::{
 };
 use gpui_component::{Sizable, tooltip::Tooltip};
 
-use super::{MainWindow, words::place_name};
-use crate::ui::{controls::icon_button, icons::icon, motion, text::t, theme::colors, touch};
+use super::MainWindow;
+use crate::{
+    tools::PanePage,
+    ui::{controls::icon_button, icons::icon, motion, text::t, theme::colors, touch},
+};
 
 impl MainWindow {
     pub(super) fn panes(&self, cx: &mut Context<Self>) -> impl IntoElement {
@@ -65,7 +68,7 @@ impl MainWindow {
             .child(motion::replace(
                 div().flex_1().min_h_0().map(|content| match pane.shown_folder() {
                     Some(folder) => content.child(folder.clone()),
-                    None if pane.tool.is_some() => content.children(pane.tool.clone()),
+                    None if pane.shown_tool().is_some() => content.children(pane.shown_tool().map(PanePage::draw)),
                     None if pane.place == Place::Settings => content.children(pane.settings.clone()),
                     None => content.children(pane.home.clone()),
                 }),
@@ -80,7 +83,7 @@ impl MainWindow {
     fn pane_title(&self, side: Side, is_active: bool, cx: &mut Context<Self>) -> impl IntoElement + use<> {
         let colors = colors(cx);
         let place = self.tabs.active().and_then(|tab| tab.panes.side(side)).map(|history| &history.current().place);
-        let name = place.map(|place| place_name(place, &self.sidebar.drives)).unwrap_or_default();
+        let name = place.map(|place| self.place_name(place, cx)).unwrap_or_default();
         let path = match place {
             Some(Place::Folder(folder)) => folder.to_string_lossy().into_owned(),
             _ => String::new(),

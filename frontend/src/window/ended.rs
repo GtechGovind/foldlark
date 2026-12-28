@@ -7,7 +7,6 @@ use gpui::{AppContext, Context, Entity, Window};
 use super::{MainWindow, pane::Pane};
 use crate::{
     app::Backend,
-    tools::pages,
     transfers::{Ended, Transfers},
 };
 
@@ -26,7 +25,7 @@ impl MainWindow {
         }
         match &ended.task {
             // From a page that covers the files, so nobody could see it.
-            Task::Save { .. } if ended.all_done && self.tool().is_some() => self.tell("tools.saved", window, cx),
+            Task::Save { .. } if ended.all_done && self.cover().is_some() => self.tell("tools.saved", window, cx),
             // Ready to type a better name.
             Task::New { .. } | Task::NewFrom { .. } | Task::Save { .. } | Task::Gather { .. } | Task::Admin(_) => {
                 if let Some(made) = &ended.made {
@@ -67,11 +66,10 @@ impl MainWindow {
             Task::Open(_) if ended.all_done => self.tell("servers.copy_opened", window, cx),
             _ => {}
         }
-        let pages: Vec<_> = self.panes.values().filter_map(|pane| pane.tool.clone()).collect();
-        pages.iter().for_each(|page| pages::work_ended(page, &ended.task, cx));
         if matches!(ended.task, Task::Open(_)) {
             return;
         }
+        self.panes.values().for_each(|pane| pane.work_ended(&ended.task, cx));
         if let Task::Move { items, .. } = &ended.task
             && ended.all_done
         {
@@ -85,8 +83,8 @@ impl MainWindow {
             .iter()
             .filter_map(|(key, pane)| {
                 let folder = pane.shown_folder()?;
-                let is_gathered = self.place_of(*key)?.is_gathered();
-                (is_gathered || folder.read(cx).is_not_watched()).then(|| folder.clone())
+                let is_silent = matches!(self.place_of(*key)?, Place::RecycleBin | Place::Photos);
+                (is_silent || folder.read(cx).is_not_watched()).then(|| folder.clone())
             })
             .collect();
         for folder in silent {

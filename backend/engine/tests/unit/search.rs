@@ -1,5 +1,7 @@
+use std::time::Duration;
+
 use super::*;
-use crate::Engine;
+use crate::{Engine, session::find_drives};
 
 struct TestFolder(crate::free_folder::FreeFolder);
 
@@ -55,7 +57,7 @@ fn the_index_answers_while_drives_are_read_and_forgets_a_deleted_file() {
     // Without its thread, so none of this PC's drives is read.
     let session =
         Session::new(&folder.0.join("data/index"), Vec::new(), Arc::new(find_drives), Arc::default()).unwrap();
-    let session = engine.search.0.index.use_for_test(session);
+    let session = engine.search.index().use_for_test(session);
     let first = engine.search.files(Words::parse("report").unwrap(), Scope::Everywhere).unwrap();
     assert_eq!(first.next_blocking().unwrap().unwrap().state, State::ReadingDrives, "no drive is known yet");
 
@@ -118,12 +120,22 @@ fn a_removed_app_leaves_the_list() {
 }
 
 #[test]
+fn what_windows_search_does_not_know_is_found_by_ours() {
+    let (folder, engine) = TestFolder::new("windows");
+    // Windows Search leaves out the folder for temporary files, or it is turned off. Ours takes over in both cases.
+    engine.settings.change(|settings| settings.search_with = SearchWith::Windows).unwrap();
+    engine.search.follow(&engine.settings);
+    let below = last(&engine, Scope::Below(folder.disk())).unwrap();
+    assert_eq!(below, ["report.txt", "report 2.txt", "old report.txt"]);
+}
+
+#[test]
 fn folders_are_found_by_a_few_letters_without_the_files() {
     let (folder, engine) = TestFolder::new("folders");
     fs::create_dir(folder.disk().join("Report folder")).unwrap();
     let session =
         Session::new(&folder.0.join("data/index"), Vec::new(), Arc::new(find_drives), Arc::default()).unwrap();
-    let session = engine.search.0.index.use_for_test(session);
+    let session = engine.search.index().use_for_test(session);
     session.index.add_drive(&folder.disk()).unwrap();
     let found = || -> Vec<ItemPath> {
         let job = engine.search.folders(Words::parse("repo").unwrap()).unwrap();

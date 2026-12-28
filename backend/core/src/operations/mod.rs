@@ -5,9 +5,11 @@
 pub mod admin;
 pub mod blake3;
 pub mod checksums;
+pub mod compare;
 pub mod conflicts;
 pub mod danger;
 pub mod download;
+pub mod duplicates;
 pub mod edits;
 pub mod journal;
 pub mod journal_many;
@@ -23,6 +25,7 @@ pub mod rename_many;
 pub mod rename_rules;
 pub(crate) mod rows;
 pub mod split;
+pub mod sync;
 #[cfg(test)]
 #[path = "../../tests/unit/operations.rs"]
 mod tests;

@@ -6,7 +6,7 @@ use std::{
     time::{Duration, Instant},
 };
 
-pub use backend_core::operations::checksums::{HashKind, is_hash, list_kind, write_list};
+pub use backend_core::operations::checksums::{HashKind, is_hash, list_folder, list_kind, write_list};
 use backend_core::{
     items::ItemPath,
     logs::{Job, events},
@@ -104,11 +104,11 @@ fn read(list: &Path) -> Result<(Vec<Expected>, usize), &'static str> {
     if found.is_empty() { Err("no_checksums") } else { Ok((found, others)) }
 }
 
-/// All files, in a steady order. Links to other folders are not followed.
+/// All files with their names below the folder of all items, in a steady order. Links to other folders are not followed.
 fn files_of(items: &[ItemPath], cancel: &Cancel) -> Vec<SumFile> {
     let mut files = Vec::new();
+    let base = list_folder(items).unwrap_or(Path::new(""));
     for item in items {
-        let base = item.parent().unwrap_or(item);
         let mut open = vec![item.clone()];
         while let Some(path) = open.pop().filter(|_| !cancel.is_stopped()) {
             if fs::symlink_metadata(&path).is_ok_and(|data| data.is_dir()) {

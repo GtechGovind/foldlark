@@ -1,4 +1,5 @@
 use super::*;
+use crate::search::LIMIT;
 use crate::{Engine, Shared, git::Git, search::Search, settings::SettingsStore, text_index::TextIndexState};
 use std::{fs, path::Path, thread, time::Instant};
 
@@ -170,7 +171,7 @@ fn only_the_best_are_kept_and_the_others_are_counted() {
     for number in 0..300_u64 {
         let (mut found, line) = checked(hit(&format!(r"C:\{number}.txt"), "a", &[])).unwrap();
         found.rank = number;
-        answer.add([(found.clone(), line.clone()), (found, line)].into_iter());
+        answer.add([(found.clone(), line.clone()), (found, line)].into_iter(), LIMIT);
     }
     assert_eq!((answer.total, answer.found.len(), answer.inside.unwrap().lines.len()), (300, LIMIT, LIMIT));
     assert_eq!(answer.found[0].path, Path::new(r"C:\299.txt"));

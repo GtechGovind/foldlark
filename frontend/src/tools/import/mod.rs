@@ -42,9 +42,8 @@ pub struct ImportView {
 }
 
 impl ImportView {
-    pub fn new(run: Run, window: &mut Window, cx: &mut Context<Self>) -> Self {
+    pub fn new(run: Run, cx: &mut Context<Self>) -> Self {
         let focus = cx.focus_handle();
-        focus.focus(window, cx);
         let watching = Backend::engine(cx).cameras.watch().ok().map(|cameras| {
             cx.spawn(async move |this, cx| {
                 while let Some(cameras) = cameras.next().await {

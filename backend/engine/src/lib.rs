@@ -3,17 +3,20 @@
 //! Each area is one field of [`Engine`] and one file or folder here. Methods return at once,
 //! and results arrive through the events of a [`Running`] job.
 
+mod answers;
 pub mod archives;
 pub mod bitlocker;
 pub mod burning;
 pub mod cameras;
 pub mod checksums;
 pub mod cloud;
+pub mod compare;
 pub mod connections;
 pub mod diagnostics;
 pub mod dialogs;
 pub mod drive_tools;
 pub mod drives;
+pub mod duplicates;
 pub mod ease;
 pub mod eject;
 pub mod explorer;
@@ -29,10 +32,14 @@ mod inside;
 pub mod inspect;
 pub mod last_session;
 pub mod leftovers;
+mod marked;
 pub mod media;
 pub mod menus;
+mod names;
 pub mod network;
+mod newest;
 pub mod operations;
+pub mod organise;
 mod own;
 mod path_text;
 pub mod photos;
@@ -43,6 +50,7 @@ pub mod properties;
 pub mod remote;
 pub mod rules;
 mod running;
+mod saved;
 pub mod scripts;
 pub mod search;
 pub mod security;
@@ -55,12 +63,14 @@ pub mod shell;
 pub mod sizes;
 pub mod space;
 pub mod sums;
+pub mod sync;
 pub mod taskbar;
 pub mod terminal;
 mod text_index;
 mod text_session;
 pub mod themes;
 pub mod touch;
+mod trees;
 mod unignored;
 pub mod updates;
 pub mod versions;
@@ -82,10 +92,12 @@ pub(crate) use shared::Shared;
 pub struct Engine {
     pub cameras: cameras::Cameras,
     pub cloud: cloud::Cloud,
+    pub compare: compare::Compare,
     pub connections: connections::Connections,
     pub diagnostics: diagnostics::Diagnostics,
     pub dialogs: dialogs::Dialogs,
     pub drives: drives::Drives,
+    pub duplicates: duplicates::Duplicates,
     pub extensions: extensions::Extensions,
     pub files: files::Files,
     pub git: git::Git,
@@ -98,6 +110,7 @@ pub struct Engine {
     pub network: network::Network,
     pub menus: menus::Menus,
     pub operations: operations::Operations,
+    pub organise: organise::Organise,
     pub photos: photos::Photos,
     pub places: places::Places,
     pub properties: properties::Properties,
@@ -110,6 +123,7 @@ pub struct Engine {
     shared: Shared,
     pub sharing: sharing::Sharing,
     pub shell: shell::Shell,
+    pub sync: sync::Sync,
     pub themes: themes::Themes,
     pub updates: updates::Updates,
     pub versions: versions::Versions,
@@ -136,9 +150,11 @@ impl Engine {
             cameras: cameras::Cameras,
             diagnostics: diagnostics::Diagnostics::new(shared),
             cloud: cloud::Cloud,
+            compare: compare::Compare,
             connections: connections::Connections::new(shared),
             dialogs: dialogs::Dialogs::new(shared, &home),
             drives: drives::Drives::new(&archives),
+            duplicates: duplicates::Duplicates,
             extensions: extensions.clone(),
             photos: photos::Photos::new(shared, &files),
             files,
@@ -151,6 +167,7 @@ impl Engine {
             network: network::Network,
             rules: rules::Rules::new(&operations),
             operations,
+            organise: organise::Organise::new(shared),
             places: places::Places::new(shared, &archives),
             properties: properties::Properties,
             remote: remote::Remote::new(shared, &settings),
@@ -158,6 +175,7 @@ impl Engine {
             search,
             security: security::Security,
             sharing: sharing::Sharing::new(shared),
+            sync: sync::Sync::new(shared),
             shell: shell::Shell,
             themes: themes::Themes::new(shared),
             shared: shared.clone(),
@@ -170,11 +188,14 @@ impl Engine {
         }
     }
 
-    /// Opens a folder, the Recycle Bin or the photos, and keeps sending rows until one of the two is dropped.
+    /// Opens a folder, the Recycle Bin, a list or the photos, and keeps sending rows until one of the two is dropped.
+    /// Each opens with the view it was left with, and `look` only says which items are shown.
     pub fn open(&self, place: &Place, look: files::Look) -> io::Result<(Running<files::FolderEvent>, OpenFolder)> {
+        let views = Some(self.views.clone());
         match place {
+            Place::List(list) => self.organise.open(list.clone(), look, views, &self.files, &self.search),
             Place::Photos => self.photos.open(self.photos.folders(&self.settings), look),
-            _ => self.files.open(place, look, Some(self.views.clone())),
+            _ => self.files.open(place, look, views),
         }
     }
 

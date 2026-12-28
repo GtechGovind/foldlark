@@ -11,7 +11,7 @@ use gpui::{
 use gpui_component::Disableable;
 
 use super::{
-    parts::{note, waiting},
+    page::{note, waiting},
     space::{ListState, Show, SpaceView, failure, sum},
 };
 use crate::{

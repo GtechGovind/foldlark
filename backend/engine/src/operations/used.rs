@@ -65,6 +65,10 @@ fn paths(task: &Task) -> Vec<&PathBuf> {
         Task::Again { items, .. } | Task::Sort(items) | Task::Admin(AdminTask::Carry { items, .. }) => {
             items.iter().flat_map(|(from, to)| [from, to]).collect()
         }
+        Task::Sync { folders, .. } => vec![&folders.left.0, &folders.right.0],
+        Task::DeleteCopies { copies, .. } => {
+            copies.iter().flat_map(|(kept, copies)| std::iter::once(kept).chain(copies)).collect()
+        }
         Task::RenameMany(items) => items.iter().map(|(item, _)| item).collect(),
         Task::Rename { item, .. } | Task::Split { item, .. } | Task::Join(item) => vec![item],
         Task::Nest { folder, .. } => vec![folder],

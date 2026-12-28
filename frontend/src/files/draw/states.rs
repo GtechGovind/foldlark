@@ -15,6 +15,7 @@ use gpui_component::button::Button;
 use crate::files::{FolderView, sizes::SIDE};
 use crate::{
     app::{Arrive, Command},
+    tools,
     transfers::{error, is_about_archives},
     ui::{
         controls::{component_icon, text_button},
@@ -83,6 +84,9 @@ impl FolderView {
         if !self.rows.items.is_empty() {
             return card("folder", t("files.empty.hidden"), cx).into_any_element();
         }
+        if let Place::List(list) = &self.place {
+            return card(tools::icon_of_listed(list), t(tools::empty(list, cx)), cx).into_any_element();
+        }
         if self.is_read_only() {
             return card("zip", t("files.empty.archive"), cx).into_any_element();
         }
@@ -118,6 +122,7 @@ impl FolderView {
             "bad_path" => ("link-off", "files.error.bad_path"),
             "drive_gone" => ("unplugged", "files.error.drive_gone"),
             "network" => ("unplugged", "files.error.network"),
+            "list_removed" => return card("tag", t("tools.list_removed"), cx).into_any_element(),
             "timeout" => ("unplugged", "files.error.timeout"),
             "sign_in" => ("lock", "files.error.sign_in"),
             "locked" => ("lock", "files.error.locked"),

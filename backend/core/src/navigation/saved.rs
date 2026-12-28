@@ -159,6 +159,33 @@ pub(crate) fn those_we_know<'de, D: Deserializer<'de>, T: serde::de::Deserialize
     Ok(entries.into_iter().filter_map(|entry| serde_json::from_value(entry).ok()).collect())
 }
 
+/// How a path is written, for a field that has one.
+pub(crate) mod path {
+    use super::*;
+
+    pub fn serialize<S: Serializer>(path: &Path, to: S) -> Result<S::Ok, S::Error> {
+        PathText::of(path).serialize(to)
+    }
+
+    /// Only full paths, because any other means whatever folder the program happens to be in.
+    pub fn deserialize<'de, D: Deserializer<'de>>(from: D) -> Result<ItemPath, D::Error> {
+        PathText::deserialize(from)?.full()
+    }
+}
+
+/// The same for a path that may be missing.
+pub(crate) mod maybe_path {
+    use super::*;
+
+    pub fn serialize<S: Serializer>(path: &Option<ItemPath>, to: S) -> Result<S::Ok, S::Error> {
+        path.as_deref().map(PathText::of).serialize(to)
+    }
+
+    pub fn deserialize<'de, D: Deserializer<'de>>(from: D) -> Result<Option<ItemPath>, D::Error> {
+        Option::<PathText>::deserialize(from)?.map(PathText::full).transpose()
+    }
+}
+
 /// A path is written as text, and as numbers in the rare case that its name is not valid text.
 #[derive(Serialize, Deserialize)]
 #[serde(untagged)]
@@ -167,21 +194,21 @@ enum PathText {
     Units(Vec<u16>),
 }
 
-pub(super) fn write_path<S: Serializer>(path: &Path, to: S) -> Result<S::Ok, S::Error> {
-    let text = match path.to_str() {
-        Some(text) => PathText::Text(text.into()),
-        None => PathText::Units(path.as_os_str().encode_wide().collect()),
-    };
-    text.serialize(to)
-}
+impl PathText {
+    fn of(path: &Path) -> Self {
+        match path.to_str() {
+            Some(text) => Self::Text(text.into()),
+            None => Self::Units(path.as_os_str().encode_wide().collect()),
+        }
+    }
 
-/// Only full paths, because any other means whatever folder the program happens to be in.
-pub(super) fn read_path<'de, D: Deserializer<'de>>(from: D) -> Result<ItemPath, D::Error> {
-    let path: ItemPath = match PathText::deserialize(from)? {
-        PathText::Text(text) => text.into(),
-        PathText::Units(units) => OsString::from_wide(&units).into(),
-    };
-    if path.is_absolute() { Ok(path) } else { Err(serde::de::Error::custom("not a full path")) }
+    fn full<E: serde::de::Error>(self) -> Result<ItemPath, E> {
+        let path: ItemPath = match self {
+            Self::Text(text) => text.into(),
+            Self::Units(units) => OsString::from_wide(&units).into(),
+        };
+        if path.is_absolute() { Ok(path) } else { Err(E::custom("not a full path")) }
+    }
 }
 
 #[cfg(test)]

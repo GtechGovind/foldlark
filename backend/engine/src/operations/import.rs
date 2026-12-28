@@ -175,7 +175,7 @@ impl Worker<'_> {
             }
             let folder = folder_of(import, shot);
             let before = progress.bytes_done;
-            match self.bring_one(camera, shot, &folder, &mut progress) {
+            match self.bring_shot(camera, shot, &folder, &mut progress) {
                 Ok(()) => self.summary.done += 1,
                 Err(OperationError::Cancelled) => break,
                 Err(reason) => {
@@ -195,7 +195,7 @@ impl Worker<'_> {
     }
 
     /// Copies one file. It is saved in the history before, and has its name only when it is complete.
-    fn bring_one(
+    fn bring_shot(
         &mut self,
         camera: &dyn Camera,
         shot: &Shot,

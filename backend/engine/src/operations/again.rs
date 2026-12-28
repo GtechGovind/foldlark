@@ -36,6 +36,15 @@ pub fn retry(task: &Task, failures: &[Failure]) -> Option<Task> {
             Some(Task::Pictures { items: paths()?, change: *change, replace: *replace })
         }
         Task::Delete { forever, .. } => Some(Task::Delete { items: paths()?, forever: *forever, ask: false }),
+        Task::DeleteCopies { copies, forever } => {
+            let paths = paths()?;
+            let failed = |(stays, gone): &(ItemPath, Vec<ItemPath>)| {
+                let gone: Vec<_> = gone.iter().filter(|path| paths.contains(path)).cloned().collect();
+                (!gone.is_empty()).then(|| (stays.clone(), gone))
+            };
+            let copies = copies.iter().filter_map(failed).collect();
+            Some(Task::DeleteCopies { copies, forever: *forever })
+        }
         Task::Extract { archives, to, layout } => {
             // A whole archive that could not be read, or else single files out of one.
             let whole = |failure: &Failure| archives.contains(&failure.path);
@@ -50,6 +59,8 @@ pub fn retry(task: &Task, failures: &[Failure]) -> Option<Task> {
             Some(Task::Edit { items: paths()?, changes: changes.clone(), inside: *inside })
         }
         Task::Restore(_) => Some(Task::Restore(paths()?)),
+        // Only a new look tells what is right now.
+        Task::Sync { .. } => None,
         Task::Open(_) => Some(Task::Open(paths()?)),
         Task::Admin(AdminTask::Carry { moving, .. }) => match pairs(*moving)? {
             Task::Again { items, moving } => Some(Task::Admin(AdminTask::Carry { items, moving })),

@@ -6,6 +6,7 @@
 pub(crate) mod block;
 pub(crate) mod explore;
 pub(crate) mod journal;
+mod paths;
 pub(crate) mod search;
 pub(crate) mod snapshot;
 pub(crate) mod space;

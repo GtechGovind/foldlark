@@ -10,7 +10,7 @@ use gpui::{
 };
 use gpui_component::input::{InputEvent, InputState};
 
-use super::on_escape;
+use super::cover::on_escape;
 use crate::{
     app::{self, Backend, Command, FileWork, Run},
     ui::text::t,
@@ -56,7 +56,7 @@ impl Card {
 impl RulesPage {
     pub fn new(folder: ItemPath, run: Run, window: &mut Window, cx: &mut Context<Self>) -> Self {
         let focus = cx.focus_handle();
-        let escape = on_escape(&focus, cx, |page, window, cx| (page.run)(Command::CloseTool, window, cx));
+        let escape = on_escape(&focus, cx, |page, window, cx| (page.run)(Command::CloseCover, window, cx));
         let all = Backend::engine(cx).settings.read(|settings| settings.folder_rules.clone());
         let mine = all.into_iter().find(|set| is_same(&set.folder, &folder)).unwrap_or_default();
         let mut page = Self {
@@ -135,7 +135,7 @@ impl RulesPage {
         if self.can_save(cx) {
             let all = self.all(cx);
             app::change_settings(move |settings| settings.folder_rules = all, cx);
-            (self.run)(Command::CloseTool, window, cx);
+            (self.run)(Command::CloseCover, window, cx);
         }
     }
 
@@ -153,7 +153,7 @@ impl RulesPage {
         let moves = trial.moves();
         self.save(window, cx);
         (self.run)(Command::Work(FileWork::Sort(moves)), window, cx);
-        (self.run)(Command::CloseTool, window, cx);
+        (self.run)(Command::CloseCover, window, cx);
     }
 
     /// Finds out again where the files would go. What was found for older rules is no longer shown.

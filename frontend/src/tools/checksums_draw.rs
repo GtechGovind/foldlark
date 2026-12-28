@@ -12,7 +12,7 @@ use gpui_component::{Disableable, input::Input, live_region::LiveRegion, scroll:
 use super::{
     Checksums,
     checksums::{Match, State, Work, why},
-    head, list_box, part_title, row_for, text_box,
+    page::{head, list_box, part_title, row_for, text_box},
 };
 use crate::{
     app::Command,
@@ -40,7 +40,7 @@ impl Render for Checksums {
             .flex()
             .flex_col()
             .text_color(colors(cx).text)
-            .child(head(title, self.buttons(cx), cx))
+            .child(head(title, None, self.buttons(cx), cx))
             .child(
                 div()
                     .flex_1()
@@ -77,7 +77,7 @@ impl Checksums {
 
     fn buttons(&self, cx: &mut Context<Self>) -> Vec<AnyElement> {
         let close = icon_button("tool-close", "close", t("tools.close"))
-            .on_click(cx.listener(|page, _, window, cx| (page.run)(Command::CloseTool, window, cx)));
+            .on_click(cx.listener(|page, _, window, cx| (page.run)(Command::CloseCover, window, cx)));
         let mut buttons = Vec::new();
         if matches!(self.work, Work::Make(_)) {
             let copy = text_button("sums-copy", t("tools.sums.copy_all"), false, cx)
@@ -85,7 +85,7 @@ impl Checksums {
                 .disabled(!self.has_list())
                 .on_click(cx.listener(|page, _, _, cx| page.copy_all(cx)));
             let save = text_button("sums-save", t("tools.sums.save"), true, cx)
-                .disabled(!self.has_list())
+                .disabled(!self.can_save())
                 .on_click(cx.listener(|page, _, window, cx| page.save(window, cx)));
             buttons.extend([copy.into_any_element(), save.into_any_element()]);
         }

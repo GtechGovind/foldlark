@@ -17,6 +17,16 @@ impl FolderView {
         self.selection.selected(&self.rows.visible).filter_map(|item| self.path(item)).collect()
     }
 
+    /// The two selected items, when they are two.
+    pub fn two_selected(&self) -> Option<[(ItemPath, ItemKind); 2]> {
+        if self.selection.count() != 2 {
+            return None;
+        }
+        let mut selected = self.selection.selected(&self.rows.visible);
+        let mut next = || selected.next().and_then(|item| Some((self.path(item)?, self.rows.items[item].kind)));
+        Some([next()?, next()?])
+    }
+
     /// The selected items for a batch rename, in the order shown. Numbers follow that order.
     pub fn to_rename(&self) -> Vec<ToRename> {
         let item = |at: usize| {
@@ -121,6 +131,7 @@ impl FolderView {
             selected_size: self.selected_size,
             selected_sign: self.selected_sign,
             only_archives: self.only_archives,
+            two_folders: self.two_folders,
             is_filtered: self.rows.filtered_out > 0,
             is_loading: matches!(self.state, State::Loading { .. }),
             waited: match self.state {
@@ -161,6 +172,7 @@ pub struct FolderFacts {
     pub selected_sign: u64,
     /// Every selected item is an archive.
     pub only_archives: bool,
+    pub two_folders: bool,
     /// The active filter hides something.
     pub is_filtered: bool,
     pub is_loading: bool,

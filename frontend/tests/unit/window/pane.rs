@@ -24,7 +24,7 @@ fn shown(view: &Entity<MainWindow>, cx: &mut VisualTestContext) -> Vec<(Side, St
             // The view shows what the history says.
             let pane = &view.panes[&(tab.id(), side)];
             assert_eq!(pane.place, tab.panes.side(side).unwrap().current().place);
-            (side, place_name(&pane.place, &[]))
+            (side, crate::window::words::place_name(&pane.place, &[]))
         });
         shown.collect()
     })

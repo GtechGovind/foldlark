@@ -7,7 +7,7 @@ pub(in crate::window) mod rows;
 pub(in crate::window) mod sections;
 mod tree;
 
-use backend_core::{actions::ActionId, items::ItemPath, navigation::Place};
+use backend_core::{actions::ActionId, items::ItemPath, navigation::Place, organise::ListKind};
 use backend_engine::{drives::Drive, home::Pin, places::CloudRoot};
 use gpui::{
     AnyElement, App, AppContext, Context, InteractiveElement, IntoElement, ParentElement, Role,
@@ -23,6 +23,7 @@ use crate::window::{
 };
 use crate::{
     app::Backend,
+    tools,
     ui::{
         controls::{icon_button, pressable, with_shortcut},
         icons::icon,
@@ -61,6 +62,7 @@ impl Sidebar {
             Ok(drives) => cx.spawn(async move |this, cx| {
                 while let Some(drives) = drives.next().await {
                     let update = this.update(cx, |this, cx| {
+                        this.panes.values().for_each(|pane| pane.drives_changed(&drives, cx));
                         this.sidebar.drives = drives;
                         this.follow_tree(cx);
                         cx.notify();
@@ -219,11 +221,16 @@ impl MainWindow {
             Section::Pinned if !shown.is_folded => self.pin_rows(cx),
             Section::Folders if !shown.is_folded => vec![self.tree_rows(cx)],
             Section::Pinned | Section::Folders => Vec::new(),
+            Section::Tags | Section::Collections => {
+                let kind = if shown.section == Section::Tags { ListKind::Tag } else { ListKind::Collection };
+                let all = tools::now(cx);
+                all.lists.iter().filter(|list| list.kind == kind).map(|list| self.list_row(list, cx)).collect()
+            }
             Section::Drives => self.drive_rows(cx),
             // Never empty, because its last row adds a server.
             Section::Elsewhere => self.elsewhere_rows(cx),
         };
-        if rows.is_empty() && shown.section == Section::Drives {
+        if rows.is_empty() && shown.section != Section::Pinned {
             return Vec::new();
         }
         let title = self.section_title(shown, cx).into_any_element();

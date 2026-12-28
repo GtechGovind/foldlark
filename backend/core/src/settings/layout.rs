@@ -17,7 +17,9 @@ pub enum Tool {
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum HomePart {
     Continue,
+    Devices,
     Apps,
+    Together,
     Downloads,
     Recent,
     Drives,
@@ -48,13 +50,16 @@ impl Tool {
 }
 
 impl HomePart {
-    pub const ALL: [Self; 5] = [Self::Continue, Self::Apps, Self::Downloads, Self::Recent, Self::Drives];
+    pub const ALL: [Self; 7] =
+        [Self::Continue, Self::Devices, Self::Apps, Self::Together, Self::Downloads, Self::Recent, Self::Drives];
 
     /// Its name in the settings file.
     pub fn name(self) -> &'static str {
         match self {
             Self::Continue => "continue",
+            Self::Devices => "devices",
             Self::Apps => "apps",
+            Self::Together => "together",
             Self::Downloads => "downloads",
             Self::Recent => "recent",
             Self::Drives => "drives",

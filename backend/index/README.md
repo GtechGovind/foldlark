@@ -22,6 +22,7 @@ Must never use: everything else.
 - `names/snapshot.rs`: the saved copy for the next start, with a version and a checksum. Written after the first scan,
   every six hours while there are changes, and at the end.
 - `names/search.rs`: the best results from memory. `live.rs`: the same search on the disk, when the index is off.
+- `names/paths.rs`: which folders have in their path what was typed after `path:`.
 - `names/explore.rs`: kinds of files, the largest and the newest.
 
 Reports of changes only say where to look. What is on the disk decides, so mixed or missing reports cannot leave

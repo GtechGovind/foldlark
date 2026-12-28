@@ -34,6 +34,8 @@ mod views;
 mod width;
 mod work;
 
+use std::sync::Arc;
+
 use backend_core::{
     actions::Situation,
     items::{ItemPath, Kind, SortBy, SortOrder},
@@ -47,7 +49,7 @@ use crate::{
     app::{Backend, Run},
     files::ShownColumn,
 };
-use levels::Levels;
+pub(crate) use levels::Levels;
 
 pub use drive::{Leaves, Tools, drive_menu};
 pub use layer::{MenuLayer, layer};
@@ -87,8 +89,8 @@ pub struct Shown {
 
 /// What a right-click was on.
 pub struct Request {
-    /// Empty for the folder itself.
-    pub items: Vec<ItemPath>,
+    /// Empty for the folder itself. Shared, because there may be very many.
+    pub items: Arc<[ItemPath]>,
     /// Whether the only item is a folder, as the list shows it.
     pub is_folder: bool,
     pub place: Place,

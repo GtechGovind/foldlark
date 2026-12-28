@@ -1,7 +1,10 @@
 //! Marks many simple steps of the undo journal at once.
 
-use super::{OperationError, journal::StepId};
-use crate::store::Store;
+use super::{
+    OperationError, Step,
+    journal::{StepId, saved_step},
+};
+use crate::store::{Store, follow, has_marks};
 
 /// Marks renames as done, all in one go.
 pub fn mark_renamed(store: &Store, steps: &[StepId]) -> Result<(), OperationError> {
@@ -11,9 +14,13 @@ pub fn mark_renamed(store: &Store, steps: &[StepId]) -> Result<(), OperationErro
              AND (operation, origin) = (SELECT operation, origin FROM steps WHERE id = ?1)",
         )?;
         let mut done = change.prepare("UPDATE steps SET state = 1 WHERE id = ?1")?;
-        steps.iter().try_for_each(|step| {
-            replaced.execute([step.0])?;
-            done.execute([step.0]).map(drop)
+        // Looking for the marks of many thousand items takes time that is wasted when nothing has any.
+        let has_marks = has_marks(change)?;
+        steps.iter().try_for_each(|id| {
+            replaced.execute([id.0])?;
+            done.execute([id.0])?;
+            let step = if has_marks { saved_step(change, *id)? } else { None };
+            step.map_or(Ok(()), |step| follow(change, &step))
         })
     })?)
 }
@@ -27,6 +34,10 @@ pub fn unmark(store: &Store, step: StepId) -> Result<(), OperationError> {
                  WHERE this.id = ?1 AND before.id < ?1 AND before.state = 2)",
             [step.0],
         )?;
+        if let Some(Step::Rename { from, to }) = saved_step(change, step)? {
+            // Tags and notes go back with the item.
+            follow(change, &Step::Rename { from: to, to: from })?;
+        }
         change.execute("DELETE FROM steps WHERE id = ?1", [step.0]).map(drop)
     })?)
 }

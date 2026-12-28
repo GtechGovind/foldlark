@@ -4,8 +4,8 @@ use std::path::Path;
 
 use backend_core::{items::ItemKind, navigation::Place, settings::HomePart};
 use gpui::{
-    App, ClickEvent, Context, Div, FontWeight, IntoElement, MouseButton, ParentElement, Render, Role, Stateful, Styled,
-    Window, div, prelude::*, px, relative,
+    App, ClickEvent, Context, Div, FontWeight, IntoElement, MouseButton, ParentElement, Render, Role, SharedString,
+    Stateful, Styled, Window, div, prelude::*, px, relative,
 };
 use gpui_component::scroll::ScrollableElement;
 
@@ -74,7 +74,7 @@ impl HomeView {
 
     fn draw_recent(&self, cx: &Context<Self>) -> impl IntoElement + use<> {
         section("home.recent", cx)
-            .children(self.recent.iter().enumerate().map(|(place, item)| draw_row(item, place, cx)))
+            .children(self.recent.iter().enumerate().map(|(place, item)| draw_row("home-recent", item, place, cx)))
     }
 
     fn draw_downloads(&self, cx: &Context<Self>) -> impl IntoElement + use<> {
@@ -160,6 +160,12 @@ impl Render for HomeView {
         let parts = self.parts.order.iter().map(|part| match part {
             HomePart::Continue => (!self.cards.is_empty()).then(|| self.draw_cards(cx).into_any_element()),
             HomePart::Apps => apps.then(|| self.draw_apps(cx).into_any_element()),
+            HomePart::Devices => {
+                (self.parts.devices && self.has_devices()).then(|| self.draw_devices(cx).into_any_element())
+            }
+            HomePart::Together => {
+                (self.parts.together && !self.groups.is_empty()).then(|| self.draw_groups(cx).into_any_element())
+            }
             HomePart::Downloads => (!self.downloads.is_empty()).then(|| self.draw_downloads(cx).into_any_element()),
             HomePart::Drives => (!self.drives.is_empty()).then(|| self.draw_drives(cx).into_any_element()),
             HomePart::Recent => (!self.recent.is_empty()).then(|| self.draw_recent(cx).into_any_element()),
@@ -194,22 +200,27 @@ impl Render for HomeView {
 
 /// A titled part of the page.
 fn section(title: &'static str, cx: &App) -> Stateful<Div> {
-    div().id(title).role(Role::Region).aria_label(t(title)).flex().flex_col().child(
+    titled(t(title), cx)
+}
+
+pub(super) fn titled(title: impl Into<SharedString>, cx: &App) -> Stateful<Div> {
+    let title = title.into();
+    div().id(title.clone()).role(Role::Region).aria_label(title.clone()).flex().flex_col().child(
         div()
             .id("title")
             .role(Role::Heading)
-            .aria_label(t(title))
+            .aria_label(title.clone())
             .h(px(30.))
             .flex()
             .items_center()
             .text_size(letters(17., cx))
             .font_weight(FontWeight(660.))
-            .child(t(title)),
+            .child(title),
     )
 }
 
 /// Things of the same width beside each other: `most` of them, or as many as are at least `least` wide.
-fn line_of<E: IntoElement>(gap: f32, things: impl Iterator<Item = E>, most: usize, least: f32) -> Div {
+pub(super) fn line_of<E: IntoElement>(gap: f32, things: impl Iterator<Item = E>, most: usize, least: f32) -> Div {
     // A little less than their share, so that the gaps have room too. They grow into what is left.
     let share = relative(0.9 / most as f32);
     let room = move || div().flex_grow(1.).flex_basis(share).min_w(px(least));

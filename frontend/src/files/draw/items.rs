@@ -1,8 +1,13 @@
 //! Draws one item, as a row or as a tile with an icon.
 
-use std::{ops::Range, time::SystemTime};
+use std::{ops::Range, sync::Arc, time::SystemTime};
 
-use backend_core::{items::ItemKind, settings::ColumnId};
+use backend_core::{
+    items::ItemKind,
+    navigation::Place,
+    organise::{Marks, Organised},
+    settings::ColumnId,
+};
 use backend_engine::git::State;
 use gpui::{
     AccessibleAction, AnyElement, Context, Div, FontWeight, InteractiveElement, IntoElement, ParentElement, Role,
@@ -21,9 +26,12 @@ use crate::files::{
     sizes::{GAP, ROW_ICON, SIDE, TILE_SIDE},
     words::pretends,
 };
-use crate::ui::{
-    icons::icon,
-    theme::{Colors, colors},
+use crate::{
+    tools,
+    ui::{
+        icons::icon,
+        theme::{Colors, colors},
+    },
 };
 
 /// The keyboard's frame and that of a drop. Always there, so that nothing moves when it gets its colour.
@@ -44,6 +52,8 @@ pub struct Frame {
     is_keyboard_used: bool,
     /// Whether any files were cut, here or elsewhere.
     has_cut: bool,
+    /// Tags and notes, when something in this folder has any.
+    marks: Option<Arc<Organised>>,
     measure: Measure,
 }
 
@@ -58,6 +68,11 @@ impl Frame {
             focused: focused.map(|row| rows.start + row),
             is_keyboard_used: window.last_input_was_keyboard(),
             has_cut: has_cut(cx),
+            marks: Some(tools::now(cx)).filter(|now| match &view.place {
+                Place::Folder(_) if !view.rows.below.folders.is_empty() => !now.marked.is_empty(),
+                Place::Folder(folder) => now.inside(folder).is_some(),
+                place => matches!(place, Place::List(_)),
+            }),
             measure: Measure::new(view.name_text(), cx),
         }
     }
@@ -76,8 +91,11 @@ impl FolderView {
         let within = self.indent(position);
         let has_git_column = self.column_width(&ColumnId::Git).is_some();
         let mark = self.git_mark(position, &frame.colors).filter(|_| !has_git_column);
-        let room = self.name_width() - ROW_ICON - GAP - within - if mark.is_some() { MARK + MARK_GAP } else { 0. };
-        self.option(row, name.clone(), frame, cx)
+        let signs = self.signs(position, frame, cx);
+        let beside = signs.as_ref().map_or(0., |(_, width)| width + MARK_GAP)
+            + if mark.is_some() { MARK + MARK_GAP } else { 0. };
+        let room = self.name_width() - ROW_ICON - GAP - within - beside;
+        self.option(row, self.spoken_name(position, frame), frame, cx)
             .w_full()
             .h(px(self.row))
             .rounded(px(11.))
@@ -94,6 +112,7 @@ impl FolderView {
                     .text_size(px(self.name_text()))
                     .font_weight(self.name_weight(position))
                     .child(self.name_and_folder(position, name, room, frame, cx))
+                    .children(signs.map(|(signs, _)| signs))
                     .children(mark),
             )
             .children(self.added_cells(position))
@@ -125,7 +144,7 @@ impl FolderView {
         let position = self.rows.visible[row];
         let tile = self.tile(self.icon_size);
         let name = self.shown_name(position);
-        self.option(row, name.clone(), frame, cx)
+        self.option(row, self.spoken_name(position, frame), frame, cx)
             .w(px(tile.width))
             .h(px(tile.height))
             .flex_none()
@@ -150,7 +169,7 @@ impl FolderView {
                     .font_weight(self.name_weight(position))
                     .child(self.name(position, name, self.tile_name_width(), frame, cx)),
             )
-            .children(self.git_mark(position, &frame.colors).map(|mark| mark.absolute().top(px(8.)).right(px(8.))))
+            .children(self.corner_signs(position, frame, cx))
     }
 
     /// Selected, or being renamed.
@@ -275,5 +294,33 @@ impl FolderView {
     #[cfg(test)]
     pub(in crate::files) fn name_and_warning(&self, position: usize) -> (SharedString, bool) {
         (self.shown_name(position), self.pretends(position).is_some())
+    }
+
+    /// The tags and the note of an item.
+    fn marks<'a>(&self, position: usize, frame: &'a Frame) -> Option<(&'a Organised, &'a Marks)> {
+        let now = frame.marks.as_deref()?;
+        Some((now, now.of(&self.path(position)?)?))
+    }
+
+    /// The small shapes beside a name, and how wide they are.
+    pub(in crate::files) fn signs(&self, position: usize, frame: &Frame, cx: &Context<Self>) -> Option<(Div, f32)> {
+        let (now, marks) = self.marks(position, frame)?;
+        tools::signs(now, marks, cx)
+    }
+
+    /// The shapes and the mark of Git in the corner of a tile.
+    pub(in crate::files) fn corner_signs(&self, position: usize, frame: &Frame, cx: &Context<Self>) -> Option<Div> {
+        let (signs, mark) = (self.signs(position, frame, cx), self.git_mark(position, &frame.colors));
+        let corner = || div().absolute().top(px(8.)).right(px(8.)).flex().items_center().gap(px(4.));
+        (signs.is_some() || mark.is_some()).then(|| corner().children(signs.map(|(signs, _)| signs)).children(mark))
+    }
+
+    /// The name with its tags, because a screen reader does not see the shapes.
+    pub(in crate::files) fn spoken_name(&self, position: usize, frame: &Frame) -> SharedString {
+        let name = self.shown_name(position);
+        match self.marks(position, frame) {
+            Some((now, marks)) => tools::spoken(&name, now, marks).into(),
+            None => name,
+        }
     }
 }

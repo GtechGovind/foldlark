@@ -77,7 +77,7 @@ fn a_pasted_checksum_is_compared_and_a_saved_list_checks_the_files_again(cx: &mu
     ready(&page, cx);
     assert_eq!(status(&page, cx), "1 file, 1 does not match");
     cx.update(|window, cx| page.read(cx).focus.clone().focus(window, cx));
-    run(&view, Command::CloseTool, cx);
+    run(&view, Command::CloseCover, cx);
     assert!(view.read_with(cx, |view, _| view.checksums().is_none()));
 }
 

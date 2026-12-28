@@ -29,6 +29,10 @@ pub const DIAGNOSTICS_EXPORT: &str = "diagnostics.export";
 pub const BATCH_RUN: &str = "batch.run";
 pub const BASKET_CHANGE: &str = "basket.change";
 pub const CHECKSUM_RUN: &str = "checksum.run";
+/// Two folders or two files were compared.
+pub const COMPARE_RUN: &str = "compare.run";
+/// Files with the same content were looked for.
+pub const DUPLICATES_FIND: &str = "duplicates.find";
 pub const ARCHIVE_CHANGE: &str = "archive.change";
 pub const ARCHIVE_CREATE: &str = "archive.create";
 pub const ARCHIVE_EXTRACT: &str = "archive.extract";
@@ -55,6 +59,8 @@ pub const FILE_OPEN: &str = "file.open";
 pub const FILTER_APPLY: &str = "filter.apply";
 pub const FOLDER_OPEN: &str = "folder.open";
 pub const FOLDER_WATCH: &str = "folder.watch";
+/// The newest files on a drive that was plugged in.
+pub const HOME_DEVICE: &str = "home.device";
 /// The states of a folder's files are known. Those of its folders may follow.
 pub const GIT_STATUS: &str = "git.status";
 pub const HOME_OPEN: &str = "home.open";
@@ -94,6 +100,8 @@ pub const SEARCH_CONTENT: &str = "search.content";
 /// A folder on a server was opened, or the app signed in there.
 pub const REMOTE_OPEN: &str = "remote.open";
 pub const SEARCH_RUN: &str = "search.run";
+/// Lists what a saved search finds.
+pub const SEARCH_SAVED: &str = "search.saved";
 pub const SESSION_RESTORE: &str = "session.restore";
 pub const SESSION_SAVE: &str = "session.save";
 pub const SECURITY_READ: &str = "security.read";
@@ -111,9 +119,13 @@ pub const STORE_OPEN: &str = "store.open";
 pub const STORE_UPGRADE: &str = "store.upgrade";
 pub const TAB_OPEN: &str = "tab.open";
 pub const LANGUAGE_CHANGE: &str = "language.change";
+/// A tag, a note or a collection was changed.
+pub const TAG_CHANGE: &str = "tag.change";
 pub const TERMINAL_OPEN: &str = "terminal.open";
 pub const TEXT_INDEX_BUILD: &str = "text_index.build";
 pub const THEME_CHANGE: &str = "theme.change";
+/// A folder was made the same as another one.
+pub const SYNC_RUN: &str = "sync.run";
 pub const THUMBS_LOAD: &str = "thumbs.load";
 pub const TREE_EXPAND: &str = "tree.expand";
 pub const TOUCH_MODE: &str = "touch.mode";

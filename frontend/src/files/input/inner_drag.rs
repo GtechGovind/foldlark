@@ -47,7 +47,7 @@ fn is_in_window(at: Point<Pixels>, window: &Window, _: &App) -> bool {
 impl FolderView {
     pub(in crate::files) fn start_inner_drag(&mut self, button: MouseButton, cx: &mut Context<Self>) {
         let files = self.selected();
-        if !files.is_empty() && matches!(self.place, Place::Folder(_)) {
+        if !files.is_empty() && matches!(self.place, Place::Folder(_) | Place::List(_)) {
             cx.set_global(InnerDrag { files, button, is_packed: self.rows.archive.is_some(), is_asked: false });
         }
     }

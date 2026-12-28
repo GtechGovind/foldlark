@@ -13,7 +13,7 @@ use super::{
 };
 use crate::{
     items::{ItemKind, ItemPath},
-    store::{Store, StoreError},
+    store::{Store, StoreError, follow},
 };
 use rusqlite::{OptionalExtension, Transaction, params};
 use std::{path::Path, time::SystemTime};
@@ -35,6 +35,8 @@ pub enum OperationKind {
     New,
     Delete,
     Restore,
+    /// Two folders were made the same.
+    Sync,
     /// Chosen items went into a new folder.
     Gather,
     Link,
@@ -49,13 +51,14 @@ pub enum OperationKind {
     Edit,
 }
 
-const KINDS: [(OperationKind, &str); 13] = [
+const KINDS: [(OperationKind, &str); 14] = [
     (OperationKind::Copy, "copy"),
     (OperationKind::Move, "move"),
     (OperationKind::Rename, "rename"),
     (OperationKind::New, "new"),
     (OperationKind::Delete, "delete"),
     (OperationKind::Restore, "restore"),
+    (OperationKind::Sync, "sync"),
     (OperationKind::Gather, "gather"),
     (OperationKind::Link, "link"),
     (OperationKind::Import, "import"),
@@ -150,8 +153,15 @@ pub fn mark_done(store: &Store, step: StepId, made: Option<Stamp>, bin: Option<&
             "UPDATE steps SET state = 1, made_folder = ?2, made_size = ?3, made_modified = ?4, bin = ?5 WHERE id = ?1",
             params![step.0, made.map(|made| made.kind == ItemKind::Folder), size, modified, bin.map(to_bytes)],
         )?;
-        Ok(())
+        // Tags and notes go with the item, in the same change to the database.
+        let happened = saved_step(change, step)?;
+        happened.map_or(Ok(()), |step| follow(change, &step))
     })?)
+}
+
+pub(super) fn saved_step(change: &Transaction, step: StepId) -> rusqlite::Result<Option<Step>> {
+    let mut read = change.prepare("SELECT kind, source, target FROM steps WHERE id = ?1")?;
+    read.query_row([step.0], |row| read_step(row, 0)).optional()
 }
 
 /// Forgets steps that failed, were skipped or were cancelled, so undo leaves them alone.
@@ -225,6 +235,16 @@ pub fn history(store: &Store, limit: usize) -> Result<Vec<HistoryEntry>, Operati
         })
     });
     Ok(rows.and_then(Iterator::collect).map_err(StoreError::from)?)
+}
+
+/// What the user did in this entry. `None` when it is not in the history any more.
+pub fn kind(store: &Store, operation: OperationId) -> Result<Option<OperationKind>, OperationError> {
+    let name: Option<String> = store
+        .connection()
+        .query_row("SELECT kind FROM operations WHERE id = ?1", [operation.0], |row| row.get(0))
+        .optional()
+        .map_err(StoreError::from)?;
+    Ok(name.and_then(|name| KINDS.iter().find(|(_, known)| *known == name)).map(|(kind, _)| *kind))
 }
 
 /// What undoing an operation would do, last step first.

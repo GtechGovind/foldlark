@@ -109,3 +109,27 @@ fn long_histories_and_large_selections_are_shortened() {
     assert_eq!((&visit.place, visit.scroll), (&folder(r"C:\49"), 7.));
     assert_eq!((visit.selection.names.len(), visit.selection.focused.as_deref()), (0, Some("3")));
 }
+
+#[test]
+fn lists_and_pages_come_back_as_they_were() {
+    use crate::{
+        navigation::{Place, Tool},
+        organise::{ListId, Listed, LookFor},
+    };
+    let folder = |name: &str| ItemPath::from(format!(r"C:\{name}"));
+    let odd = ItemPath::from(OsString::from_wide(&[67, 58, 92, 0xd800]));
+    let places = [
+        Place::List(Listed::Saved(ListId(7))),
+        Place::List(Listed::Found(LookFor { words: "report".into(), folder: Some(odd.clone()) })),
+        Place::List(Listed::Found(LookFor { words: "report".into(), folder: None })),
+        Place::Tool(Tool::Duplicates(odd)),
+        Place::Tool(Tool::Compare(folder("a"), folder("b"))),
+        Place::Tool(Tool::Sync(folder("a"), folder("b"))),
+        Place::Tool(Tool::Files(folder("a"), folder("b"))),
+    ];
+    for place in places {
+        let text = serde_json::to_string(&place).unwrap();
+        assert_eq!(serde_json::from_str::<Place>(&text).unwrap(), place, "{text}");
+    }
+    assert!(serde_json::from_str::<Place>(r#"{"tool":{"duplicates":"a"}}"#).is_err());
+}

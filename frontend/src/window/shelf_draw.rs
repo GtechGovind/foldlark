@@ -42,7 +42,7 @@ impl MainWindow {
     /// `None` while there is nothing on it and no files are dragged over the window.
     pub(super) fn shelf(&self, window: &Window, cx: &mut Context<Self>) -> Option<AnyElement> {
         // A page of `tools` hides the files, and nothing may happen to them unseen.
-        if self.tool().is_some() {
+        if self.cover().is_some() {
             return None;
         }
         let count = kept(cx).map_or(0, |basket| basket.all().len());

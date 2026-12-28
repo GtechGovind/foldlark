@@ -18,7 +18,7 @@ fn the_names_of_windows_lead_to_our_pages() {
 #[test]
 fn the_control_panel_is_listed_and_stops_when_told() {
     let places = Places::new(&Shared::new(&std::env::temp_dir()), &Archives::new(&std::env::temp_dir()));
-    let running = places.list(Tool::ControlPanel).unwrap();
+    let running = places.list(&Tool::ControlPanel).unwrap();
     let mut items = Vec::new();
     loop {
         match running.next_blocking().unwrap() {
@@ -29,5 +29,5 @@ fn the_control_panel_is_listed_and_stops_when_told() {
     }
     assert!(items.len() > 3 && items.iter().all(|item| !item.name.is_empty() && !item.address.is_empty()));
     // A page of its own that has no such list.
-    assert_eq!(places.list(Tool::Changes).unwrap().next_blocking(), None);
+    assert_eq!(places.list(&Tool::Changes).unwrap().next_blocking(), None);
 }

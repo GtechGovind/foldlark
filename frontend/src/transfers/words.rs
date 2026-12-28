@@ -124,6 +124,8 @@ pub fn task_title(task: &Task) -> String {
         Task::Nest { names, .. } => t_with("transfers.task.new", names.join("\\")),
         Task::Delete { items, forever: true, .. } => t_with("transfers.task.delete", some(items)),
         Task::Delete { items, forever: false, .. } => t_with("transfers.task.recycle", some(items)),
+        Task::DeleteCopies { .. } => t("transfers.task.copies").into(),
+        Task::Sync { folders, .. } => fill("transfers.task.sync", &[&name(&folders.left.0), &name(&folders.right.0)]),
         Task::Edit { items, .. } => t_with("transfers.task.edit", some(items)),
         // Files in the bin have names that mean nothing to people.
         Task::Restore(items) if items.len() == 1 => t("transfers.task.restore_one").into(),
@@ -145,7 +147,11 @@ pub fn task_title(task: &Task) -> String {
 
 /// What waiting for a busy file is called.
 pub fn when_free(task: &Task) -> &'static str {
-    if matches!(task, Task::Delete { .. }) { "transfers.when_free.delete" } else { "transfers.when_free" }
+    if matches!(task, Task::Delete { .. } | Task::DeleteCopies { .. }) {
+        "transfers.when_free.delete"
+    } else {
+        "transfers.when_free"
+    }
 }
 
 /// The icon of work that runs.
@@ -154,6 +160,7 @@ pub fn task_icon(task: &Task) -> &'static str {
         Task::Copy { .. } | Task::Again { moving: false, .. } | Task::Import(_) => "copy",
         Task::Move { .. } | Task::Again { moving: true, .. } => "move",
         Task::Rename { .. } | Task::RenameMany(_) | Task::Edit { .. } => "edit",
+        Task::Sync { .. } => "refresh",
         Task::New { .. } | Task::NewFrom { .. } | Task::Nest { .. } | Task::Save { .. } => "plus",
         Task::Pictures { .. } => "image",
         Task::Split { .. } => "split",
@@ -162,7 +169,7 @@ pub fn task_icon(task: &Task) -> &'static str {
         Task::Link { .. } => "link",
         Task::Gather { .. } => "folder-plus",
         Task::ForgetHistory => "clock",
-        Task::Delete { .. } | Task::EmptyRecycleBin(_) => "trash",
+        Task::Delete { .. } | Task::DeleteCopies { .. } | Task::EmptyRecycleBin(_) => "trash",
         Task::Restore(_) | Task::Undo(_) => "undo",
         Task::Redo(_) => "refresh",
         Task::Extract { .. } | Task::Pack { .. } | Task::Fetch { .. } => "zip",
@@ -287,6 +294,7 @@ pub fn entry_title(entry: &HistoryEntry) -> String {
         OperationKind::Edit => t_with("transfers.done.edit", what),
         OperationKind::Restore => t_with("transfers.done.restore", what),
         OperationKind::Import => t_with("transfers.done.import", what),
+        OperationKind::Sync => t_with("transfers.done.sync", what),
         OperationKind::Extract => t_with("transfers.done.extract", what),
         OperationKind::Pack => t_with("transfers.done.new", what),
         OperationKind::ChangeArchive => t_with("transfers.done.change", what),
@@ -305,6 +313,7 @@ pub fn entry_icon(kind: OperationKind) -> &'static str {
         OperationKind::Delete => "trash",
         OperationKind::Restore => "undo",
         OperationKind::Import => "image",
+        OperationKind::Sync => "refresh",
         OperationKind::Extract | OperationKind::Pack | OperationKind::ChangeArchive => "zip",
     }
 }

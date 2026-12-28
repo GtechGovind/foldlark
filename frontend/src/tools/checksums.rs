@@ -1,16 +1,14 @@
 //! Makes checksums of the selected files, or checks files with a list of them.
 
-use std::path::Path;
-
 use backend_core::items::ItemPath;
-use backend_engine::checksums::{HashKind, Sum, SumEvent, SumFile, is_hash, list_kind, write_list};
+use backend_engine::checksums::{HashKind, Sum, SumEvent, SumFile, is_hash, list_folder, list_kind, write_list};
 use gpui::{
     App, AppContext, ClipboardItem, Context, Entity, FocusHandle, ScrollStrategy, Subscription, Task,
     UniformListScrollHandle, Window,
 };
 use gpui_component::input::{InputEvent, InputState};
 
-use super::on_escape;
+use super::cover::on_escape;
 use crate::{
     app::{Backend, Command, FileWork, Run},
     transfers,
@@ -73,7 +71,7 @@ impl Checksums {
         let focus = cx.focus_handle();
         let compare = cx.new(|cx| InputState::new(window, cx).placeholder(t("tools.sums.compare")));
         let events = [
-            on_escape(&focus, cx, |page, window, cx| (page.run)(Command::CloseTool, window, cx)),
+            on_escape(&focus, cx, |page, window, cx| (page.run)(Command::CloseCover, window, cx)),
             cx.subscribe(&compare, |page, _, event: &InputEvent, cx| {
                 if matches!(event, InputEvent::Change) {
                     page.follow_wanted(cx);
@@ -246,10 +244,15 @@ impl Checksums {
         }
     }
 
+    /// The list names its files from where it lies, so it needs a folder that all of them are in.
+    pub(super) fn can_save(&self) -> bool {
+        self.has_list() && matches!(&self.work, Work::Make(items) if list_folder(items).is_some())
+    }
+
     /// Puts the list beside the files, under the name of the file when there is only one.
     pub(super) fn save(&self, window: &mut Window, cx: &mut Context<Self>) {
         let Work::Make(items) = &self.work else { return };
-        let Some(inside) = items.first().and_then(|item| item.parent()).map(Path::to_owned) else { return };
+        let Some(inside) = list_folder(items).map(ToOwned::to_owned) else { return };
         let name = match items.as_slice() {
             [one] => one.file_name().unwrap_or_default().to_string_lossy().into_owned(),
             _ => t("tools.sums.list_name").into(),

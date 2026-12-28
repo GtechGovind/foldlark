@@ -10,7 +10,7 @@ use gpui::{
 use gpui_component::input::InputState;
 
 use super::{
-    on_escape,
+    cover::on_escape,
     rename_step::{KINDS, StepBox},
     rename_text::NamesText,
 };
@@ -94,7 +94,7 @@ impl BatchRename {
     }
 
     pub(super) fn close(&self, window: &mut Window, cx: &mut Context<Self>) {
-        (self.run)(Command::CloseTool, window, cx);
+        (self.run)(Command::CloseCover, window, cx);
     }
 
     pub(super) fn rules(&self) -> RenameRules {

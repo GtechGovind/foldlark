@@ -139,6 +139,8 @@ pub struct FolderView {
     selected_sign: u64,
     /// Every selected item is an archive.
     only_archives: bool,
+    /// Exactly two folders are selected.
+    two_folders: bool,
     /// Bytes of everything in the Recycle Bin. Zero in a folder, where nothing shows it.
     bin_size: u64,
     /// Whether an item that is shown has the keyboard.
@@ -185,6 +187,8 @@ pub struct FolderView {
     filter: Option<FilterBar>,
     pick: Option<PickBar>,
     renaming: Option<Renaming>,
+    /// This item gets another name now, but the rows still show the old one. A new item can have that name by then.
+    renamed: Option<usize>,
     pointer: Pointer,
     /// Where the view of the open folder comes from.
     origin: Origin,
@@ -218,6 +222,7 @@ impl FolderView {
             selected_size: 0,
             selected_sign: 0,
             only_archives: false,
+            two_folders: false,
             bin_size: 0,
             has_focused_row: false,
             jump: Jump::default(),
@@ -249,6 +254,7 @@ impl FolderView {
             filter: None,
             pick: None,
             renaming: None,
+            renamed: None,
             pointer: Pointer::default(),
             origin: Origin::default(),
             parents: Parents::default(),
@@ -343,6 +349,7 @@ impl FolderView {
         self.selected_sign = sign.finish();
         let mut selected = self.selection.selected(&self.rows.visible);
         self.only_archives = self.selection.count() > 0 && selected.all(|item| self.is_archive(item));
+        self.two_folders = self.two_selected().is_some_and(|two| two.iter().all(|(_, kind)| *kind == ItemKind::Folder));
         self.has_focused_row = self.selection.focused_row(&self.rows.visible).is_some();
         cx.notify();
     }
@@ -378,7 +385,7 @@ impl FolderView {
                 let name = &self.rows.items.get(item)?.name;
                 Some(folder.join(self.rows.below.folder(item)).join(name))
             }
-            Place::RecycleBin | Place::Photos => self.rows.bin.get(item).map(|item| item.path.clone()),
+            Place::RecycleBin | Place::Photos | Place::List(_) => self.rows.bin.get(item).map(|item| item.path.clone()),
             Place::Home | Place::Settings | Place::Tool(_) => None,
         }
     }

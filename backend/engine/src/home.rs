@@ -14,13 +14,13 @@ use std::{
 
 use async_channel::{Receiver, Sender};
 use backend_core::{
-    home::{AppUse, Known, Never, NeverSuggest, Reason, Suggestion, Use, UseAction, rank},
+    home::{AppUse, Fits, Known, Never, NeverSuggest, Reason, Suggestion, Together, Use, UseAction, rank},
     items::{ItemKind, ItemPath},
     logs::{Job, events},
     navigation::is_remote,
     store::{SavedPin, Store, StoreError},
 };
-pub use backend_system::drives::{Drive, DriveKind, DriveState};
+pub use backend_system::drives::{Drive, DriveKind, DriveState, Volume};
 use backend_system::{
     apps::{Look, is_on_network, last_starts, list_apps, look, recent_items, start_of_today},
     drives::list_drives,
@@ -28,6 +28,8 @@ use backend_system::{
 
 use crate::{
     Cancel, Events, Running, Shared,
+    newest::newest,
+    operations::protected_places,
     remote::places::{self, is_known},
 };
 
@@ -35,6 +37,8 @@ use crate::{
 const APPS_STAY_KNOWN: Duration = Duration::from_secs(10 * 60);
 /// Files we look at to learn whether they were edited after they were opened.
 const MOST_LOOKS: usize = 300;
+/// Files shown for each connected drive.
+const NEWEST: usize = 5;
 
 /// Home and pins.
 #[derive(Clone)]
@@ -54,6 +58,10 @@ struct Memory {
     apps: Option<(Instant, NamedApps)>,
     /// Whether network items were there the last time, so the first list need not wait for them.
     network: HashMap<ItemPath, bool>,
+    /// Roots of the drives that can be unplugged and are connected now.
+    devices: Vec<ItemPath>,
+    /// Folders for everything, such as Downloads. Asked for once.
+    plain: Option<Vec<ItemPath>>,
 }
 
 type NamedApps = Vec<(AppUse, String)>;
@@ -91,6 +99,8 @@ pub struct Page {
     pub files: Vec<SuggestedItem>,
     pub folders: Vec<SuggestedItem>,
     pub apps: Vec<SuggestedApp>,
+    /// What was used together and can be opened again at once.
+    pub together: Vec<SuggestedGroup>,
     /// Nothing more will come.
     pub is_complete: bool,
 }
@@ -101,6 +111,17 @@ pub struct SuggestedItem {
     pub reason: Reason,
     /// The latest use of the item itself.
     pub used: Option<SystemTime>,
+}
+
+/// Files and apps that were used together.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct SuggestedGroup {
+    /// The folder all files are in, or `None` for what was open at the same time.
+    pub project: Option<ItemPath>,
+    pub files: Vec<ItemPath>,
+    /// The id and the name of each app.
+    pub apps: Vec<(String, String)>,
+    pub used: SystemTime,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -160,6 +181,33 @@ impl Home {
     pub fn page(&self) -> io::Result<Running<HomeEvent>> {
         let home = self.clone();
         Running::start("home", move |events, cancel| home.send_pages(events, cancel, Self::ask_windows))
+    }
+
+    /// Tells which drives that can be unplugged are connected. The next page looks at them.
+    pub fn plugged_in(&self, roots: Vec<ItemPath>) {
+        self.memory().devices = roots;
+    }
+
+    /// The newest files on such a drive, without those that the user hid.
+    pub fn newest_on(&self, root: ItemPath) -> io::Result<Running<Vec<SuggestedItem>>> {
+        let home = self.clone();
+        Running::start("home-newest", move |events, cancel| {
+            // Without the rules a file could show that the user has hidden.
+            if home.load().is_err() {
+                return;
+            }
+            let job = Job::start(events::HOME_DEVICE);
+            let never = home.never_rules();
+            let is_hidden = |path: &Path| never.iter().any(|rule| hides(rule, path, ItemKind::File));
+            let found = newest(&root, NEWEST, SystemTime::now(), &is_hidden, &|| cancel.is_stopped());
+            if cancel.is_stopped() {
+                return;
+            }
+            job.done(Some(found.len() as u64));
+            let reason = Reason::OnThisDevice(root.clone());
+            let item = |(path, time)| SuggestedItem { path, reason: reason.clone(), used: Some(time) };
+            events.send(found.into_iter().map(item).collect());
+        })
     }
 
     /// The folders used last, newest first, then pinned ones. Only what Home may show. Not for the window's thread.
@@ -437,7 +485,13 @@ impl Home {
     ) -> Option<Page> {
         let memory = self.memory();
         let (pins, never) = (memory.pins.iter().map(|pin| pin.path.clone()).collect::<Vec<_>>(), memory.never.clone());
+        let (devices, everyday) = (memory.devices.clone(), memory.plain.clone());
         drop(memory);
+        let everyday = everyday.unwrap_or_else(|| {
+            let folders = protected_places().user;
+            self.memory().plain = Some(folders.clone());
+            folders
+        });
         let exists = |path: &Path| {
             if let Some(is_there) = is_known(path) {
                 return is_there;
@@ -459,6 +513,7 @@ impl Home {
             pins: &pins,
             apps: &app_uses,
             never: &never,
+            fits: Some(Fits { devices: &devices, plain: &everyday }),
             now: SystemTime::now(),
             today_started: start_of_today(),
         };
@@ -475,7 +530,14 @@ impl Home {
         };
         let name =
             |id: &str| apps.iter().find(|(app, name)| app.id == id && !name.is_empty()).map(|(_, name)| name.clone());
+        // An app that was removed has no name, and cannot be started.
+        let group = |one: Together| {
+            let apps: Vec<_> = one.apps.into_iter().filter_map(|id| Some((id.clone(), name(&id)?))).collect();
+            let group = SuggestedGroup { project: one.project, files: one.files, apps, used: one.used };
+            (group.files.len() + group.apps.len() > 1).then_some(group)
+        };
         Some(Page {
+            together: found.together.into_iter().filter_map(group).collect(),
             files: found.files.into_iter().map(item).collect(),
             folders: found.folders.into_iter().map(item).collect(),
             apps: found

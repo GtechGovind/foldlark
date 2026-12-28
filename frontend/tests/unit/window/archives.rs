@@ -29,7 +29,7 @@ use super::{
 };
 use crate::{
     app::{Command, FileWork},
-    tools::Tool,
+    tools::CoverPage,
 };
 
 /// The app looks for its plugins beside itself. Building the whole workspace makes this one, but testing the
@@ -208,7 +208,7 @@ fn work_that_needs_files_on_the_disk_says_so_and_many_names_can_change(cx: &mut 
         assert_eq!(messages(cx), 1, "{command:?}");
     }
     no_messages(cx);
-    assert!(view.read_with(cx, |view, _| view.tool().is_none()));
+    assert!(view.read_with(cx, |view, _| view.cover().is_none()));
 
     // A file held over a folder of the archive opens it. The shelf does not take what is only in an archive.
     run(&view, Command::Action(ActionId::ClearSelection), cx);
@@ -232,5 +232,5 @@ fn work_that_needs_files_on_the_disk_says_so_and_many_names_can_change(cx: &mut 
     until(cx, |cx| view.update(cx, |view, cx| view.active_pane().unwrap().facts(cx).shown) == 2);
     run(&view, Command::Action(ActionId::SelectAll), cx);
     run(&view, Command::Action(ActionId::Rename), cx);
-    assert!(view.read_with(cx, |view, _| matches!(view.tool(), Some(Tool::Rename(_)))));
+    assert!(view.read_with(cx, |view, _| matches!(view.cover(), Some(CoverPage::Rename(_)))));
 }

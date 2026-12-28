@@ -8,7 +8,7 @@ pub enum Needs {
     OneItem,
     /// A real folder on screen, not Home or the Recycle Bin.
     Folder,
-    /// Files in their own places: a folder, or a list of files from many.
+    /// Files in their own places: a folder, or a list of files from many, such as a tag or the photos.
     FilesHere,
     /// Not a folder on a server, which other programs cannot see.
     OnThisPc,
@@ -25,6 +25,8 @@ pub enum Needs {
     OtherPane,
     /// A real folder in the other pane, to copy or move to.
     OtherFolder,
+    /// Two selected items, or a real folder in both panes.
+    Two,
     Undo,
     Redo,
     /// At least this many pins.
@@ -52,7 +54,7 @@ pub enum Needs {
 pub struct Situation {
     pub selected: usize,
     pub in_folder: bool,
-    /// A list of files from many folders is on screen, such as the photos.
+    /// A list of files from many folders is on screen: a tag, a collection, a saved search or the photos.
     pub in_list: bool,
     pub on_server: bool,
     pub in_recycle_bin: bool,
@@ -78,6 +80,8 @@ pub struct Situation {
     pub is_read_only: bool,
     /// Every selected item is an archive.
     pub only_archives: bool,
+    /// Two folders are selected.
+    pub two_folders: bool,
     /// The window is a private one.
     pub is_private: bool,
 }
@@ -100,6 +104,7 @@ impl Needs {
             Self::Up => now.can_go_up,
             Self::OtherPane => now.is_split,
             Self::OtherFolder => now.other_in_folder,
+            Self::Two => now.selected == 2 || now.in_folder && now.other_in_folder,
             Self::Undo => now.can_undo,
             Self::Redo => now.can_redo,
             Self::Pin(number) => now.pins >= number,
@@ -131,6 +136,7 @@ impl Needs {
             Self::Up => "at_the_top",
             Self::OtherPane => "not_split",
             Self::OtherFolder => "not_a_folder",
+            Self::Two => "not_two",
             Self::Undo => "nothing_to_undo",
             Self::Redo => "nothing_to_redo",
             Self::Pin(_) => "no_such_pin",

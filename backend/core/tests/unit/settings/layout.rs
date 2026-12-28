@@ -23,7 +23,10 @@ fn unknown_and_double_tools_are_left_out() {
 fn every_part_of_home_is_there_once() {
     use HomePart::*;
     assert_eq!(home_parts(&home_order()), HomePart::ALL);
-    assert_eq!(home_parts(&names(&["recent", "weather", "continue"])), [Recent, Continue, Apps, Downloads, Drives]);
-    assert_eq!(home_parts(&names(&["apps", "apps"])), [Apps, Continue, Downloads, Recent, Drives]);
+    assert_eq!(
+        home_parts(&names(&["recent", "weather", "continue"])),
+        [Recent, Continue, Devices, Apps, Together, Downloads, Drives]
+    );
+    assert_eq!(home_parts(&names(&["apps", "apps"])), [Apps, Continue, Devices, Together, Downloads, Recent, Drives]);
     assert_eq!(home_parts(&[]), HomePart::ALL);
 }

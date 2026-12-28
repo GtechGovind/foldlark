@@ -1,11 +1,13 @@
 //! Back, Forward and Up for one pane.
 
-use std::path::{Component, Prefix};
-
 use serde::{Deserialize, Serialize};
+use std::path::{Component, Path, Prefix};
 
 use super::{SavedPane, saved, server_name};
-use crate::items::{ItemPath, SavedSelection};
+use crate::{
+    items::{ItemPath, SavedSelection},
+    organise::Listed,
+};
 
 /// Something a pane can show.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -14,27 +16,18 @@ pub enum Place {
     Home,
     Settings,
     RecycleBin,
-    #[serde(serialize_with = "saved::write_path", deserialize_with = "saved::read_path")]
+    #[serde(with = "saved::path")]
     Folder(ItemPath),
     /// All photos and videos of the user's photo folders, by date.
     Photos,
+    /// Files and folders from many places.
+    List(Listed),
+    /// A page of its own.
     Tool(Tool),
 }
 
-impl Place {
-    /// Whether each row has a path of its own, because its items come from many folders.
-    pub fn is_gathered(&self) -> bool {
-        matches!(self, Self::RecycleBin | Self::Photos)
-    }
-
-    /// Whether it shows files, not a page of its own.
-    pub fn has_files(&self) -> bool {
-        !matches!(self, Self::Home | Self::Settings | Self::Tool(_))
-    }
-}
-
-/// A page of its own that is neither a folder nor about one.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Serialize, Deserialize)]
+/// Such a page, and what it is about.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum Tool {
     /// All drives with their space.
@@ -48,6 +41,43 @@ pub enum Tool {
     Changes,
     /// What fills a drive, by its letter. Without one, the drive Windows runs from.
     Space(Option<char>),
+    /// Files with the same content, in this folder and everything below it.
+    Duplicates(#[serde(with = "saved::path")] ItemPath),
+    /// Two folders beside each other.
+    Compare(#[serde(with = "saved::path")] ItemPath, #[serde(with = "saved::path")] ItemPath),
+    /// Two folders that should hold the same.
+    Sync(#[serde(with = "saved::path")] ItemPath, #[serde(with = "saved::path")] ItemPath),
+    /// Two files side by side.
+    Files(#[serde(with = "saved::path")] ItemPath, #[serde(with = "saved::path")] ItemPath),
+}
+
+impl Tool {
+    /// The folder it was opened from, if it is about files.
+    pub fn folder(&self) -> Option<&Path> {
+        match self {
+            Self::Duplicates(folder) | Self::Compare(folder, _) | Self::Sync(folder, _) => Some(folder),
+            Self::Files(file, _) => Some(file.parent().unwrap_or(file)),
+            Self::ThisPc
+            | Self::Network
+            | Self::Libraries
+            | Self::ControlPanel
+            | Self::Import
+            | Self::Changes
+            | Self::Space(_) => None,
+        }
+    }
+}
+
+impl Place {
+    /// Whether each row has a path of its own, because its items come from many folders.
+    pub fn is_gathered(&self) -> bool {
+        matches!(self, Self::RecycleBin | Self::Photos | Self::List(_))
+    }
+
+    /// Whether it shows files, not a page of its own.
+    pub fn has_files(&self) -> bool {
+        !matches!(self, Self::Home | Self::Settings | Self::Tool(_))
+    }
 }
 
 /// A visited place and how the user left it.
@@ -210,7 +240,8 @@ fn above(place: &Place) -> Option<Place> {
     match place {
         Place::Home => None,
         Place::Tool(Tool::Import) => Some(Place::Photos),
-        Place::RecycleBin | Place::Settings | Place::Photos | Place::Tool(_) => Some(Place::Home),
+        Place::RecycleBin | Place::Settings | Place::Photos | Place::List(_) => Some(Place::Home),
+        Place::Tool(tool) => Some(tool.folder().map_or(Place::Home, |folder| Place::Folder(folder.to_owned()))),
         // A share is on a PC, and that is in the network. Above a drive there is Home.
         Place::Folder(folder) if server_name(folder).is_some() => Some(Place::Tool(Tool::Network)),
         Place::Folder(folder) => Some(match (folder.parent(), folder.components().next()) {

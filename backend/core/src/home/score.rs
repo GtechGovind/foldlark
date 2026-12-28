@@ -14,6 +14,12 @@ const WITH_PROJECT: f64 = 4.0;
 const EACH_COUNTED: f64 = 0.3;
 const MOST_COUNTED: u32 = 10;
 const IN_PINNED_FOLDER: f64 = 0.5;
+const EACH_AT_THIS_TIME: f64 = 0.5;
+const MOST_AT_THIS_TIME: f64 = 3.0;
+const ON_DEVICE: f64 = 2.0;
+const IN_PROJECT: f64 = 1.5;
+/// The last used file says less and less about what the user does now.
+const PROJECT_HALF_AFTER_DAYS: f64 = 4.0 / 24.0;
 
 /// Points from one use fall to half after this many days.
 const HALF_AFTER_DAYS: f64 = 3.0;
@@ -21,6 +27,9 @@ const HALF_AFTER_DAYS: f64 = 3.0;
 const OFTEN_DAYS: u32 = 3;
 /// Days we count and name one by one. They fit in the bits of a `u32`.
 const COUNTED_DAYS: u32 = 30;
+/// Within an hour is the same time of the day. From there it counts less, until three hours.
+const SAME_TIME: f64 = 1.0;
+const OTHER_TIME: f64 = 3.0;
 
 const DAY: Duration = Duration::from_secs(24 * 60 * 60);
 /// Clocks are corrected by seconds all the time. That is not a time in the future.
@@ -56,6 +65,18 @@ pub(super) struct Moment {
 impl Clock {
     pub(super) fn new(now: SystemTime, today_started: SystemTime) -> Self {
         Self { now, today_started: today_started.min(now) }
+    }
+
+    pub(super) fn is_past(&self, time: SystemTime) -> bool {
+        time <= self.now + CLOCK_SLACK
+    }
+
+    /// From 0 to 1, how near a use was to this time of the day.
+    pub(super) fn nearness(&self, time: SystemTime) -> f64 {
+        let Ok(age) = self.now.duration_since(time) else { return 0.0 };
+        let hours = age.as_secs_f64() / 3600.0 % 24.0;
+        let apart = hours.min(24.0 - hours);
+        ((OTHER_TIME - apart) / (OTHER_TIME - SAME_TIME)).clamp(0.0, 1.0)
     }
 
     pub(super) fn moment(&self, time: SystemTime) -> Moment {
@@ -104,6 +125,11 @@ pub(super) struct Facts<'a, T: ?Sized> {
     /// One bit for each of the last 30 days, so many opens in one day count once.
     open_days: u32,
     files_inside: u32,
+    /// For each of the last 30 days the use that was nearest to this time of the day, from 0 to 100.
+    at_this_time: [u8; COUNTED_DAYS as usize],
+    pub(super) on_device: Option<&'a Path>,
+    /// When its last file was used, and the folder.
+    pub(super) in_project: Option<(Moment, &'a Path)>,
 }
 
 impl<'a, T: ?Sized> Facts<'a, T> {
@@ -117,6 +143,9 @@ impl<'a, T: ?Sized> Facts<'a, T> {
             with_project: None,
             open_days: 0,
             files_inside: 0,
+            at_this_time: [0; COUNTED_DAYS as usize],
+            on_device: None,
+            in_project: None,
         }
     }
 
@@ -129,6 +158,13 @@ impl<'a, T: ?Sized> Facts<'a, T> {
         self.last_use = self.last_use.max(Some(at.time));
         self.opened = Some(fresher(self.opened, at));
         self.open_days |= at.day.map_or(0, |day| 1 << day);
+    }
+
+    /// Remembers how near a use on an earlier day was to this time of the day.
+    pub(super) fn use_at(&mut self, at: Moment, nearness: f64) {
+        if let Some(day) = at.day.filter(|day| *day > 0).and_then(|day| self.at_this_time.get_mut(day as usize)) {
+            *day = (*day).max((nearness * 100.0) as u8);
+        }
     }
 
     /// Counts a use of an app with a file directly in `folder`, the current project.
@@ -150,6 +186,7 @@ impl<'a, T: ?Sized> Facts<'a, T> {
     pub(super) fn score(&self) -> Option<(f64, Reason)> {
         let often = self.open_days.count_ones();
         let counted = |count: u32| EACH_COUNTED * f64::from(count.min(MOST_COUNTED));
+        let at_this_time = self.at_this_time.iter().map(|near| f64::from(*near) / 100.0).sum::<f64>() - 1.0;
         let facts = [
             self.edited.map(|at| (EDITED * at.freshness(), Reason::Edited(at.when()))),
             self.with_project
@@ -158,6 +195,13 @@ impl<'a, T: ?Sized> Facts<'a, T> {
             (often >= OFTEN_DAYS).then(|| (counted(often), Reason::OpenedOften(often))),
             (self.files_inside > 0).then(|| (counted(self.files_inside), Reason::FilesUsedInside(self.files_inside))),
             self.in_pinned_folder.then_some((IN_PINNED_FOLDER, Reason::InPinnedFolder)),
+            (at_this_time > 0.0)
+                .then(|| ((EACH_AT_THIS_TIME * at_this_time).min(MOST_AT_THIS_TIME), Reason::OftenAtThisTime)),
+            self.on_device.map(|root| (ON_DEVICE, Reason::OnThisDevice(root.into()))),
+            self.in_project.map(|(at, folder)| {
+                let fresh = PROJECT_HALF_AFTER_DAYS / (PROJECT_HALF_AFTER_DAYS + at.age);
+                (IN_PROJECT * fresh, Reason::InThisProject(folder.into()))
+            }),
         ];
         let mut strongest: Option<(f64, Reason)> = None;
         let mut total = 0.0;
@@ -175,3 +219,7 @@ impl<'a, T: ?Sized> Facts<'a, T> {
 fn fresher(old: Option<Moment>, new: Moment) -> Moment {
     old.filter(|old| old.age <= new.age).unwrap_or(new)
 }
+
+#[cfg(test)]
+#[path = "../../tests/unit/home/moment.rs"]
+mod tests;

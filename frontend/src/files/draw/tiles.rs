@@ -42,7 +42,7 @@ impl FolderView {
         let signs = [SortBy::Size, SortBy::Date];
         let facts = facts.into_iter().zip(signs).filter(|(text, _)| !text.is_empty());
         let facts = facts.map(|(text, by)| self.marked(line(), by, item, text, frame));
-        self.option(row, name.clone(), frame, cx)
+        self.option(row, self.spoken_name(position, frame), frame, cx)
             .w(px(tile.width))
             .h(px(tile.height))
             .flex_none()
@@ -70,6 +70,6 @@ impl FolderView {
                     .child(line().child(second))
                     .child(div().flex().gap(px(GAP)).overflow_hidden().children(facts)),
             )
-            .children(self.git_mark(position, &frame.colors).map(|mark| mark.absolute().top(px(8.)).right(px(8.))))
+            .children(self.corner_signs(position, frame, cx))
     }
 }

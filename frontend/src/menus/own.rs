@@ -20,7 +20,7 @@ use crate::app::{Backend, Command};
 /// The menu with what the settings add to it.
 pub fn whole(request: &Request, kind: Option<&Kind>, cx: &App) -> Levels {
     let mut levels = levels(&request.items, &request.place, &request.now, &request.shown, kind);
-    if matches!(request.place, Place::Folder(_)) {
+    if matches!(request.place, Place::Folder(_) | Place::List(_)) {
         let own = Backend::engine(cx).settings.read(|settings| settings.own_commands.clone());
         add_rows(&mut levels, &request.items, &request.now, &own, kind.is_some_and(|kind| !kind.folder));
     }
@@ -29,9 +29,7 @@ pub fn whole(request: &Request, kind: Option<&Kind>, cx: &App) -> Levels {
 
 /// Adds the rows to "More" of a folder or of items in it. Where no terminal can work, they cannot either.
 fn add_rows(levels: &mut Levels, items: &[ItemPath], now: &Situation, own: &[OwnCommand], is_file: bool) {
-    if !levels.first.all().any(|row| row.label == "menus.open_terminal") {
-        return;
-    }
+    let has_terminal = levels.first.all().any(|row| row.label == "menus.open_terminal");
     let checks = levels.more.iter_mut().find(|group| group.iter().any(|row| row.label == "menus.checksums"));
     let mut lists = Vec::new();
     if let Some(checks) = checks {
@@ -45,12 +43,16 @@ fn add_rows(levels: &mut Levels, items: &[ItemPath], now: &Situation, own: &[Own
             }
         }
     }
-    lists.push(Row::sub("code", "menus.own", own_menu(now, own)));
+    if has_terminal {
+        lists.push(Row::sub("code", "menus.own", own_menu(now, own)));
+    }
     // The list of a single file is of no use.
-    if items.len() != 1 {
+    if has_terminal && items.len() != 1 {
         lists.push(Row::sub("list", "menus.list", list_menu(now)));
     }
-    levels.more.push(lists);
+    if !lists.is_empty() {
+        levels.more.push(lists);
+    }
 }
 
 fn own_menu(now: &Situation, own: &[OwnCommand]) -> Menu {

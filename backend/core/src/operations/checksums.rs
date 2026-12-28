@@ -2,6 +2,8 @@
 
 use std::path::{Component, Path, PathBuf};
 
+use crate::items::ItemPath;
+
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub enum HashKind {
     #[default]
@@ -164,6 +166,12 @@ fn inside(name: &str) -> Option<PathBuf> {
 pub fn write_list<'a>(lines: impl IntoIterator<Item = (&'a str, &'a Path)>) -> String {
     let line = |(hash, name): (&str, &Path)| format!("{hash} *{}\n", name.to_string_lossy().replace('\\', "/"));
     lines.into_iter().map(line).collect()
+}
+
+/// The deepest folder that all of these are in. A list there can name each of them. None when they are on several drives.
+pub fn list_folder(items: &[ItemPath]) -> Option<&Path> {
+    let mut folders = items.first()?.parent()?.ancestors();
+    folders.find(|folder| items.iter().all(|item| item.starts_with(folder)))
 }
 
 #[cfg(test)]

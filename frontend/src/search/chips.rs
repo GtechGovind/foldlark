@@ -4,7 +4,11 @@
 
 use std::{cell::Cell, rc::Rc};
 
-use backend_core::search::{Detail, Words, filter_value, with_filter};
+use backend_core::{
+    actions::{Keys, Shortcut},
+    organise::ListKind,
+    search::{Detail, Words, filter_value, with_filter},
+};
 use gpui::{
     App, Bounds, Context, Div, Entity, FontWeight, IntoElement, MouseButton, ParentElement, Styled, Window, div, point,
     prelude::*, px,
@@ -14,13 +18,18 @@ use gpui_component::ElementExt;
 use super::{LookIn, Palette, results::Kind, view::HEAD};
 use crate::{
     menus::{self, Menu, Row},
+    tools,
     ui::{
-        controls::{pressable, quiet},
+        controls::{icon_button, pressable, quiet},
         icons::icon,
-        text::t,
+        text::{shortcut, t},
         theme::colors,
     },
 };
+
+/// The keys for the two buttons, see `Palette::file_key`.
+const AS_FOLDER: Shortcut = Shortcut { ctrl: false, alt: true, shift: false, key: "enter" };
+const SAVE: Shortcut = Shortcut { ctrl: true, alt: false, shift: false, key: "s" };
 
 /// How wide a menu is.
 const MENU: f32 = 300.;
@@ -103,6 +112,21 @@ impl Palette {
             .children(place)
     }
 
+    /// What can be done with the whole search, once something was typed.
+    pub fn whole_search(&self, cx: &Context<Self>) -> Option<Div> {
+        self.to_save(cx)?;
+        let with_keys = |label, keys: &Shortcut| format!("{label} ({})", shortcut(&Keys::from(*keys)));
+        let open = icon_button("search-open", "folder-open", t("search.as_folder"))
+            .debug_selector(|| "search-open".into())
+            .tooltip(with_keys(t("search.as_folder"), &AS_FOLDER))
+            .on_click(cx.listener(|this, _, window, cx| this.open_as_folder(window, cx)));
+        let save = icon_button("search-save", "pin", t("search.save"))
+            .debug_selector(|| "search-save".into())
+            .tooltip(with_keys(t("search.save"), &SAVE))
+            .on_click(cx.listener(|this, _, window, cx| this.save_search(window, cx)));
+        Some(div().flex_none().flex().gap(px(4.)).child(open).child(save))
+    }
+
     /// Says where files are looked for. Pressing it shows the other places.
     fn place(&self, cx: &Context<Self>) -> impl IntoElement + use<> {
         let (now, view) = (self.look_in(cx), cx.entity());
@@ -145,6 +169,7 @@ impl Palette {
     fn filter_button(&self, cx: &Context<Self>) -> impl IntoElement + use<> {
         let colors = colors(cx);
         let is_on = FILTERS.iter().any(|(key, ..)| filter_value(&self.text, key).is_some_and(|now| is_ours(key, &now)))
+            || filter_value(&self.text, "tag").is_some()
             || Detail::ALL.iter().any(|detail| filter_value(&self.text, detail.key()).is_some());
         let color = if is_on { colors.accent_text } else { colors.muted };
         let (area, view) = (Rc::new(Cell::new(Bounds::default())), cx.entity());
@@ -189,9 +214,28 @@ pub fn filter_menu(view: &Entity<Palette>, cx: &App) -> Menu {
         });
         Row::sub(icon, label, Menu::new(vec![vec![any], values.collect()]))
     });
+    let now = tools::now(cx);
+    let tag = filter_value(&text, "tag");
+    let tags = now.lists.iter().filter(|list| list.kind == ListKind::Tag).map(|list| {
+        let (view, value) = (view.downgrade(), format!("\"{}\"", list.name));
+        let set = move |window: &mut Window, cx: &mut App| {
+            // The window may be closing.
+            let _ = view.update(cx, |this, cx| {
+                this.set_text(with_filter(&this.text, "tag", Some(&value)), window, cx);
+            });
+        };
+        let is_on = tag.as_ref().is_some_and(|tag| *tag == list.name.to_ascii_lowercase());
+        let row = Row { icon: None, name: Some(list.name.clone().into()), ..Row::run("", "tools.list", set) };
+        row.checked(is_on)
+    });
+    let tags: Vec<Row> = tags.collect();
+    let tags = (!tags.is_empty()).then(|| {
+        let any = row("search.filter.any", "tag", None).checked(tag.is_none());
+        Row::sub("tag-circle", "search.filter.tag", Menu::new(vec![vec![any], tags]))
+    });
     let details = Detail::ALL.map(|detail| row(detail_name(detail), detail.key(), Some("")));
     let details = Row::sub("tag", "search.filter.details", Menu::new(vec![details.into()]));
-    Menu::new(vec![filters.collect(), vec![details]])
+    Menu::new(vec![filters.chain(tags).collect(), vec![details]])
 }
 
 /// Files and folders have chips of their own.

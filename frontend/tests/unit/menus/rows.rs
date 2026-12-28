@@ -6,6 +6,7 @@ use backend_core::{
     actions::{ActionId, Situation},
     items::{Kind as FileKind, SortBy, SortOrder},
     navigation::{Place, remote_path},
+    organise::{ListId, Listed},
     settings::{Applies, ViewAs, ViewSource},
 };
 use backend_engine::shell::{App as OtherApp, Verb};
@@ -94,12 +95,14 @@ fn each_kind_of_item_has_its_own_rows() {
     let cloud = both(&rows(&one, &folder, &Situation { in_cloud: true, ..now }, Some(&file)));
     assert!(cloud[0].contains(&"keep_here") && cloud[1].contains(&"free_space"));
     assert_eq!(cloud[1].last(), Some(&"cloud_service"));
-    let of_one = ["older_versions", "show_in_explorer"];
     assert_eq!(
         both(&rows(&two, &folder, &folder_with(2), None)),
         [
             words("cut copy rename delete open preview make_archive share send_to copy_path open_terminal properties"),
-            more.into_iter().filter(|label| !of_one.contains(label)).collect()
+            words(
+                "copy_to move_to folder_from_selection make_link put_on_shelf checksums compare check_for_viruses
+                open_in_editor open_terminal_as_admin copy_path_as"
+            )
         ]
     );
     assert_eq!(
@@ -107,11 +110,16 @@ fn each_kind_of_item_has_its_own_rows() {
         [
             words("new_folder new_file paste undo sort view show_hidden refresh open_terminal properties"),
             words(
-                "paste_special select_matching open_in_editor folder_rules copy_path open_terminal_as_admin show_in_explorer
-                copy_path_as"
+                "paste_special select_matching find_duplicates open_in_editor folder_rules copy_path
+                open_terminal_as_admin show_in_explorer copy_path_as"
             )
         ]
     );
+    let beside = Situation { is_split: true, other_in_folder: true, ..folder_with(0) };
+    let [_, more] = both(&rows(&[], &folder, &beside, None));
+    assert!(more.contains(&"compare") && more.contains(&"sync_folders"));
+    let two_folders = Situation { two_folders: true, ..folder_with(2) };
+    assert!(both(&rows(&two, &folder, &two_folders, None))[1].contains(&"sync_folders"));
     let split = Situation { is_split: true, ..now };
     assert!(both(&rows(&one, &folder, &split, Some(&file)))[1].contains(&"move_to_other_pane"));
     let shortcut = [PathBuf::from(r"C:\a\b.lnk")];
@@ -127,6 +135,20 @@ fn each_kind_of_item_has_its_own_rows() {
         words("open open_in_new_tab open_terminal open_terminal_as_admin properties")
     );
     assert!(labels(&drive_menu(&PathBuf::from(r"E:\"), Leaves::Ejects, Tools::All)).contains(&"eject"));
+}
+
+#[test]
+fn items_of_a_list_have_no_rows_that_need_one_folder() {
+    let list = Place::List(Listed::Saved(ListId(1)));
+    let two = [PathBuf::from(r"C:\a\b.txt"), r"D:\c.txt".into()];
+    let now = |selected| Situation { in_folder: false, in_list: true, ..folder_with(selected) };
+    let first = "cut copy rename delete open preview make_archive share send_to copy_path properties";
+    let more = "copy_to move_to put_on_shelf checksums compare check_for_viruses copy_path_as";
+    assert_eq!(both(&rows(&two, &list, &now(2), None)), [words(first), words(more)]);
+    let inner = Kind { folder: true, verbs: vec![] };
+    let [first, more] = both(&rows(&two[..1], &list, &now(1), Some(&inner)));
+    assert!(first.contains(&"show_in_folder") && first.contains(&"open_terminal"));
+    assert!(more.contains(&"open_terminal_as_admin") && !more.contains(&"make_link"));
 }
 
 #[test]
@@ -372,7 +394,7 @@ fn photos_offer_nothing_that_belongs_to_one_folder() {
     assert!(view.contains(&"menus.view.icons") && view.contains(&"menus.view.larger"));
     assert!(!view.contains(&"menus.view.flat") && !view.contains(&"menus.rule.usual"));
     let sort = labels(arrange_menu(&shown));
-    assert!(sort.contains(&"menus.sort.date") && !sort.contains(&"menus.group"));
+    assert!(sort.contains(&"menus.sort.date") && sort.contains(&"menus.group"));
 }
 
 #[test]

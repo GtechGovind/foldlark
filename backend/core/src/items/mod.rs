@@ -26,7 +26,7 @@ mod speed;
 pub use basket::{Basket, Held};
 pub use disguise::{Disguise, disguise};
 pub use export::{Heads, ListForm, ListRow, write_items};
-pub use filter::{Filter, FilterError, Filtered, Show};
+pub use filter::{Filter, FilterError, Filtered, Show, from_wildcards};
 pub use groups::{Age, Common, Group, SizeStep, Today, calendar, day_of, fold, group_items, groups};
 pub use jump::Jump;
 pub use kinds::Kind;

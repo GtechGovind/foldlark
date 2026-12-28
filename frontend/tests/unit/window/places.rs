@@ -385,8 +385,9 @@ fn photos_and_the_page_for_cameras_are_places_like_others(cx: &mut TestAppContex
 
     run(&view, Command::Action(ActionId::ImportPhotos), cx);
     assert_eq!(place(&view, cx), Place::Tool(Tool::Import));
-    let has_page =
-        |cx: &mut VisualTestContext| view.read_with(cx, |view, _| view.panes.values().any(|pane| pane.tool.is_some()));
+    let has_page = |cx: &mut VisualTestContext| {
+        view.read_with(cx, |view, _| view.panes.values().any(|pane| pane.shown_tool().is_some()))
+    };
     assert!(has_page(cx));
     run(&view, Command::Action(ActionId::GoUp), cx);
     assert_eq!(place(&view, cx), Place::Photos);

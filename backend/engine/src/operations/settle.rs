@@ -115,6 +115,7 @@ impl Operations {
         // An older entry is more than anyone takes back. When this fails, the next start tries again.
         let _ = self.store(|store| journal::shorten(store, KEPT));
         *self.settled() = Settled { done: true, unfinished, cut_off };
+        self.marks_moved();
         Ok(())
     }
 

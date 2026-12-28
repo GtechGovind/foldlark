@@ -68,5 +68,18 @@
   "home.first": "Files you open will show up here.",
   "home.menu.hidden": "Suggest again",
   "home.menu.refresh": "Refresh",
-  "home.loading": "Loading"
+  "home.loading": "Loading",
+  "home.this_time": "Often used around this time",
+  "home.in_project": "In {}, where you work now",
+  "home.on_device": "On {}, which is connected",
+  "home.detail.this_time": "You use it around this time on many days.",
+  "home.detail.in_project": "In the folder of the file you used last, or below it.",
+  "home.detail.on_device": "On a drive that is connected now.",
+  "home.together": "Open together again",
+  "home.together.last": "Last used together",
+  "home.together.open": "Open all",
+  "home.menu.open_folder": "Open the folder",
+  "home.detail.together": "All of this was used at the same time.",
+  "home.detail.project": "You used these files on the same day.",
+  "home.device": "New on {}"
 }

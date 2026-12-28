@@ -52,7 +52,7 @@ fn page<'a>(folder: &Folder, cx: &'a mut TestAppContext) -> (Entity<ImportView>,
         theme::apply(&Settings::default(), cx);
     });
     let run: Run = Rc::new(move |command, _, _| heard.borrow_mut().push(command));
-    let (view, cx) = cx.add_window_view(|window, cx| ImportView::new(run, window, cx));
+    let (view, cx) = cx.add_window_view(|_, cx| ImportView::new(run, cx));
     // What is really plugged in is told first. The tests go on with their own.
     until(&view, cx, |view| view.cameras.is_some());
     (view, asked, cx)

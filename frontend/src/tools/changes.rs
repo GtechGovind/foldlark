@@ -12,7 +12,7 @@ use gpui::{
     StatefulInteractiveElement, Styled, Task, Window, div, prelude::FluentBuilder, px, uniform_list,
 };
 
-use super::parts::{arrows, note, page, waiting};
+use super::page::{arrows, note, page, waiting};
 use crate::{
     app::{Backend, Command, Run},
     files::words::deleted as when,
@@ -186,7 +186,7 @@ impl Render for ChangesView {
             let _ = view.update(cx, |view, cx| view.choose(back, cx));
         };
         let back = choice("tools.changes.since", self.back, BACK, choose, cx).into_any_element();
-        let page = arrows(page(Tool::Changes, vec![back], cx));
+        let page = arrows(page(&Tool::Changes, vec![back], cx));
         if matches!(self.list, List::Waiting) {
             return page.child(waiting(cx));
         }

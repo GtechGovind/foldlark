@@ -121,6 +121,10 @@ fn every_control_changes_the_field_it_names_and_no_other() {
         "home_continue",
         "home_apps",
         "home_recent",
+        "home_together",
+        "home_devices",
+        "home_downloads",
+        "home_drives",
         "photo_folders",
         "import_folder",
     ];

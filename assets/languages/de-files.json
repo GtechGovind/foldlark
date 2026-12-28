@@ -9,6 +9,7 @@
   "files.column.name": "Name",
   "files.column.size": "Größe",
   "files.column.type": "Typ",
+  "files.column.folder": "Ordner",
   "files.date.day": "{day}. {}",
   "files.date.short": "{day}. {}",
   "files.date.hours": "vor {} Std.",

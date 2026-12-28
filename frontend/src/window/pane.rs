@@ -5,14 +5,15 @@ use backend_core::{
     items::SavedSelection,
     navigation::{Moves, Panes, Place, Side, TabId},
 };
-use gpui::{AnyView, App, AppContext, Context, Entity, FocusHandle, Subscription, Task, Window};
+use backend_engine::{drives::Drive, operations::Task as Work};
+use gpui::{App, AppContext, Context, Entity, FocusHandle, Subscription, Task, Window};
 
-use super::{MainWindow, words::place_name};
+use super::MainWindow;
 use crate::{
     files::{FolderFacts, FolderView},
     home::HomeView,
     settings::SettingsView,
-    tools::pages,
+    tools::PanePage,
 };
 
 /// What one side of a tab shows. The views are made when first needed and then kept.
@@ -22,9 +23,8 @@ pub struct Pane {
     pub folder: Option<Entity<FolderView>>,
     pub(super) home: Option<Entity<HomeView>>,
     pub(super) settings: Option<Entity<SettingsView>>,
-    /// Made anew each time, so that it shows how things are now.
-    pub(super) tool: Option<AnyView>,
-    /// Which of them is on screen.
+    tool: Option<PanePage>,
+    /// Which of these is on screen.
     pub(super) place: Place,
     /// Looks whether the folder exists. Dropping it cancels the look.
     pub check: Option<Task<()>>,
@@ -54,6 +54,25 @@ impl Pane {
     /// The folder on screen, `None` on Home.
     pub fn shown_folder(&self) -> Option<&Entity<FolderView>> {
         self.folder.as_ref().filter(|_| self.place.has_files())
+    }
+
+    /// The page of a tool on screen.
+    pub fn shown_tool(&self) -> Option<&PanePage> {
+        self.tool.as_ref().filter(|_| matches!(self.place, Place::Tool(_)))
+    }
+
+    /// Home shows what is new on a drive that was plugged in.
+    pub fn drives_changed(&self, drives: &[Drive], cx: &mut App) {
+        if let Some(home) = &self.home {
+            home.update(cx, |home, cx| home.drives_changed(drives, cx));
+        }
+    }
+
+    /// Also one that is not on screen: going back must not show what is gone.
+    pub fn work_ended(&self, task: &Work, cx: &mut App) {
+        if let Some(tool) = &self.tool {
+            tool.work_ended(task, cx);
+        }
     }
 
     pub fn facts(&self, cx: &App) -> FolderFacts {
@@ -100,16 +119,24 @@ impl MainWindow {
         pane.shown += 1;
         pane.is_deeper = !is_above(&visit.place, &pane.place);
         pane.place = visit.place.clone();
-        // Leaving a tool ends its work.
-        pane.tool = None;
-        if let Place::Tool(tool) = pane.place {
-            pane.tool = Some(pages::open(tool, run, window, cx));
-        } else if pane.place == Place::Settings {
+        // Going back finds a page about files as it was. The others show how things are now.
+        pane.tool = pane.tool.take().filter(PanePage::stays);
+        if pane.place == Place::Settings {
             pane.settings.get_or_insert_with(|| cx.new(|cx| SettingsView::new(run, window, cx)));
+        } else if let Place::Tool(tool) = &pane.place {
+            if pane.tool.as_ref().is_none_or(|view| view.tool() != tool) {
+                pane.tool = Some(PanePage::new(tool.clone(), run, cx));
+            }
         } else if pane.place == Place::Home {
             match &pane.home {
                 Some(home) => home.update(cx, HomeView::refresh),
-                None => pane.home = Some(cx.new(|cx| HomeView::new(run, window, cx))),
+                None => {
+                    pane.home = Some(cx.new(|cx| {
+                        let mut home = HomeView::new(run, window, cx);
+                        home.drives_changed(&self.sidebar.drives, cx);
+                        home
+                    }));
+                }
             }
         } else if let Some(folder) = &pane.folder {
             folder.update(cx, |folder, cx| folder.open(&visit, window, cx));
@@ -147,7 +174,7 @@ impl MainWindow {
             }
         }
         if let Some(panes) = self.active_panes() {
-            window.set_window_title(&place_name(&panes.active().current().place, &self.sidebar.drives));
+            window.set_window_title(&self.place_name(&panes.active().current().place, cx));
         }
         // The sheets behind are others now. Their folders are read again when they are opened.
         self.close_fan(cx);
@@ -176,13 +203,15 @@ impl MainWindow {
 
     /// Puts the keyboard in the active pane.
     pub(super) fn focus_pane(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        if let Some(tool) = self.tool().cloned() {
+        if let Some(tool) = self.cover().cloned() {
             return tool.focus(window, cx);
         }
         let Some(pane) = self.active_pane() else { return };
         pane.focus.focus(window, cx);
         if let Some(folder) = pane.shown_folder().cloned() {
             folder.update(cx, |folder, cx| folder.focus(window, cx));
+        } else if let Some(tool) = pane.shown_tool().cloned() {
+            tool.focus(window, cx);
         }
     }
 
@@ -250,6 +279,9 @@ impl MainWindow {
         match pane.shown_folder().cloned() {
             Some(folder) => folder.update(cx, |folder, cx| folder.action(action, window, cx)),
             None if action == ActionId::Refresh => {
+                if let Some(tool) = pane.shown_tool().cloned() {
+                    tool.refresh(cx);
+                }
                 pane.refresh_home(cx);
                 true
             }

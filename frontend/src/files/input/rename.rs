@@ -46,7 +46,7 @@ impl FolderView {
     /// Puts the text box on a row, with the name selected but not its ending.
     pub(in crate::files) fn start_rename(&mut self, row: usize, window: &mut Window, cx: &mut Context<Self>) {
         let Some(&item) = self.rows.visible.get(row) else { return };
-        if !matches!(self.place, Place::Folder(_) | Place::Photos) || self.is_read_only() {
+        if !matches!(self.place, Place::Folder(_) | Place::Photos | Place::List(_)) || self.is_read_only() {
             return;
         }
         let (name, kind) = (self.rows.items[item].name.clone(), self.rows.items[item].kind);
@@ -136,6 +136,7 @@ impl FolderView {
                 Ok(names) if is_nested => FileWork::Nest { folder: path, names },
                 _ => FileWork::Rename { item: path, name },
             };
+            self.renamed = Some(item);
             self.ask(Command::Work(work), window, cx);
         }
         cx.notify();
@@ -153,9 +154,12 @@ impl FolderView {
     fn check_new_name(&mut self, cx: &mut Context<Self>) {
         let Some(renaming) = &mut self.renaming else { return };
         let name = renaming.input.read(cx).value();
+        // In a tag or a collection, items of other folders may have this name.
+        let folder = |position: usize| self.rows.bin.get(position).and_then(|item| item.path.parent());
         let is_taken = |(position, item): (usize, &backend_core::items::Item)| {
             position != renaming.item
                 && is_same_name(&item.name, &name)
+                && folder(position) == folder(renaming.item)
                 && self.rows.below.folder(position) == self.rows.below.folder(renaming.item)
         };
         let checked = match renaming.is_new && is_nested(&name) {

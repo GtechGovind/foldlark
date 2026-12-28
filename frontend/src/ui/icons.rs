@@ -104,7 +104,16 @@ fn find(name: &str) -> Option<String> {
 }
 
 /// Layers of the folder and the sheet, and the sign on a video.
-const FILLED: [(&str, &str); 6] = [
+const FILLED: [(&str, &str); 11] = [
+    // The shapes of tags.
+    ("tag-circle", r#"<circle cx="15" cy="15" r="9"/>"#),
+    ("tag-diamond", r#"<path d="M15 4 26 15 15 26 4 15Z"/>"#),
+    ("tag-square", r#"<rect x="6" y="6" width="18" height="18" rx="3"/>"#),
+    (
+        "tag-star",
+        r#"<path d="m15 3 3.600 7.600 8.400 1.100-6.200 5.700 1.600 8.300L15 21.600l-7.400 4.100 1.600-8.300L3 11.700l8.400-1.100Z"/>"#,
+    ),
+    ("tag-triangle", r#"<path d="M15 5 27 25H3Z"/>"#),
     (
         "file-edge",
         r#"<path d="M7 2.500h11.500L25 9v16.500a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2v-21a2 2 0 0 1 2-2zM18.500 2.500V9H25" fill="none" stroke="black" stroke-width="1.200"/>"#,
@@ -176,6 +185,7 @@ const LINES: &[(&str, &str)] = &[
     ("move", r#"<path d="M2 9V5a2 2 0 0 1 2-2h3.9a2 2 0 0 1 1.69.9l.81 1.2a2 2 0 0 0 1.67.9H20a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2v-1"/><path d="M2 13h10"/><path d="m9 16 3-3-3-3"/>"#),
     ("music", r#"<path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/>"#),
     ("network", r#"<rect x="16" y="16" width="6" height="6" rx="1"/><rect x="2" y="16" width="6" height="6" rx="1"/><rect x="9" y="2" width="6" height="6" rx="1"/><path d="M5 16v-3a1 1 0 0 1 1-1h12a1 1 0 0 1 1 1v3"/><path d="M12 12V8"/>"#),
+    ("note", r#"<path d="M21 15V5a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10z"/><path d="M21 15h-4a2 2 0 0 0-2 2v4"/><path d="M8 8h8"/><path d="M8 12h5"/>"#),
     ("palette", r#"<path d="M12 22a1 1 0 0 1 0-20 10 9 0 0 1 10 9 5 5 0 0 1-5 5h-2.25a1.75 1.75 0 0 0-1.4 2.8l.3.4a1.75 1.75 0 0 1-1.4 2.8z"/><circle cx="13.5" cy="6.5" r=".5" fill="currentColor"/><circle cx="17.5" cy="10.5" r=".5" fill="currentColor"/><circle cx="6.5" cy="12.5" r=".5" fill="currentColor"/><circle cx="8.5" cy="7.5" r=".5" fill="currentColor"/>"#),
     ("panel", r#"<rect width="18" height="18" x="3" y="3" rx="2"/><path d="M15 3v18"/>"#),
     ("paste", r#"<path d="M11 14h10"/><path d="M16 4h2a2 2 0 0 1 2 2v1.344"/><path d="m17 18 4-4-4-4"/><path d="M8 4H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 1.793-1.113"/><rect x="8" y="2" width="8" height="4" rx="1"/>"#),

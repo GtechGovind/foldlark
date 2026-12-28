@@ -40,7 +40,9 @@ pub use care::Care;
 pub use edits::{apply_edits, clean_up_edits, has_edits, read_field};
 pub use error::OperationError;
 pub use fast::{Copied, Inside};
-pub use hash::{HashError, Hasher, hash_file};
+pub use hash::{
+    Fingerprint, HashError, Hasher, fingerprint, hash_file, hold, is_quick_enough, open_local, quick_fingerprint,
+};
 pub use links::{Refused, link, link_kinds, save};
 pub use partial::remove_partials;
 pub use quick::rename_quickly;

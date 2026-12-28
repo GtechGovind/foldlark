@@ -170,6 +170,12 @@ impl Transfers {
                     .read(|settings| (settings.use_recycle_bin, settings.ask_before_delete));
                 Task::Delete { items, forever: forever || !use_bin, ask }
             }
+            FileWork::DeleteCopies(copies) => {
+                let use_bin = Backend::engine(cx).settings.read(|settings| settings.use_recycle_bin);
+                Task::DeleteCopies { copies, forever: !use_bin }
+            }
+            FileWork::Sync { folders, changes } => Task::Sync { folders, changes },
+            FileWork::CopyPairs(items) => Task::Again { items, moving: false },
             FileWork::DeleteAsking(items) => {
                 let use_bin = Backend::engine(cx).settings.read(|settings| settings.use_recycle_bin);
                 Task::Delete { items, forever: !use_bin, ask: true }

@@ -10,6 +10,12 @@
 //! | Folder: files inside used in the last 7 days | 0.3 for each file, 10 at most |
 //! | App: used with the folder of the first suggested file | 4, fading the same way |
 //! | Inside a pinned folder | 0.5 |
+//! | Used around this time of the day | 0.5 for each day after the first, 3 at most |
+//! | On a drive that is connected now | 2 |
+//! | In the folder of the last used file, or below it | 1.5, half after 4 hours |
+//!
+//! The last three fit the moment. They fade slowly and give less than a use of today does, so a clock that
+//! changes or a journey moves things a little and never turns the list around.
 //!
 //! Most points come first. The reason shown is the fact that gave the most points.
 //! Equal points: the latest use first, then the name, so the order never changes by itself.
@@ -25,6 +31,7 @@ mod tests;
 #[cfg(test)]
 #[path = "../../tests/unit/home/never.rs"]
 mod tests_never;
+mod together;
 
 use std::{
     collections::{HashMap, HashSet},
@@ -40,6 +47,7 @@ use never::{Blocked, is_below, path_key};
 pub use never::{Never, NeverSuggest};
 pub use score::When;
 use score::{Clock, Facts};
+pub use together::Together;
 
 /// The most suggestions in each list.
 pub const MOST_SUGGESTIONS: usize = 12;
@@ -81,9 +89,20 @@ pub struct Known<'a> {
     pub pins: &'a [ItemPath],
     pub apps: &'a [AppUse],
     pub never: &'a NeverSuggest,
+    /// What is true around the user now. `None` ranks without looking at it.
+    pub fits: Option<Fits<'a>>,
     pub now: SystemTime,
     /// Midnight at the start of today, in the user's own time zone.
     pub today_started: SystemTime,
+}
+
+/// What makes one moment different from another, besides the time.
+#[derive(Clone, Copy, Debug, Default)]
+pub struct Fits<'a> {
+    /// Roots of drives that can be unplugged and are connected now.
+    pub devices: &'a [ItemPath],
+    /// Folders for everything, such as Downloads. Files in them have nothing to do with each other.
+    pub plain: &'a [ItemPath],
 }
 
 /// What Home suggests, best first.
@@ -93,6 +112,8 @@ pub struct Suggestions {
     pub folders: Vec<Suggestion<ItemPath>>,
     /// Apps by their id.
     pub apps: Vec<Suggestion<String>>,
+    /// What can be opened together again.
+    pub together: Vec<Together>,
 }
 
 /// One suggestion and the strongest cause of its place.
@@ -114,6 +135,12 @@ pub enum Reason {
     /// The app was used with files in this folder, where the first suggested file is.
     UsedWithThisProject(ItemPath),
     InPinnedFolder,
+    /// Used around this time on many days.
+    OftenAtThisTime,
+    /// In this folder, where the last used file is.
+    InThisProject(ItemPath),
+    /// On this drive, which was plugged in.
+    OnThisDevice(ItemPath),
 }
 
 /// Ranks everything in `known`, or returns `None` when stopped.
@@ -147,11 +174,18 @@ pub fn rank(known: &Known, exists: &dyn Fn(&Path) -> bool, stopped: &dyn Fn() ->
             UseAction::Edited => facts.edit(clock.moment(one.time)),
             UseAction::Opened => facts.open(clock.moment(one.time)),
         }
+        if known.fits.is_some() {
+            facts.use_at(clock.moment(one.time), clock.nearness(one.time));
+        }
     }
 
     count_files_inside(&files, &mut folders, &blocked);
     for (key, facts) in files.iter_mut().chain(&mut folders) {
         facts.in_pinned_folder = pins.iter().any(|pin| is_below(key, pin));
+    }
+
+    if let Some(fits) = &known.fits {
+        add_moment(fits, &clock, &blocked, &mut files, &mut folders);
     }
 
     let still_there = |key: &str, path: &Path| !pins.contains(key) && exists(path);
@@ -163,8 +197,41 @@ pub fn rank(known: &Known, exists: &dyn Fn(&Path) -> bool, stopped: &dyn Fn() ->
         .filter(|folder| !blocked.has_item(&path_key(folder), ItemKind::Folder));
     let apps = best(app_facts(known.apps, &app_uses, project, &blocked, &clock), &|_, _| true, stopped)?;
 
+    let together = if known.fits.is_some() { together::find(known, &blocked, exists, stopped)? } else { Vec::new() };
+
     job.done(u64::try_from(files.len() + folders.len() + apps.len()).ok());
-    Some(Suggestions { files, folders, apps })
+    Some(Suggestions { files, folders, apps, together })
+}
+
+/// Lifts what belongs to the current project or to a connected drive.
+fn add_moment<'a>(
+    fits: &Fits<'a>,
+    clock: &Clock,
+    blocked: &Blocked,
+    files: &mut HashMap<String, Facts<'a, Path>>,
+    folders: &mut HashMap<String, Facts<'a, Path>>,
+) {
+    let devices: Vec<(String, &Path)> = fits.devices.iter().map(|root| (path_key(root), root.as_path())).collect();
+    let used = files.iter().filter_map(|(key, file)| Some((file.last_use?, key, file.what)));
+    // The name decides between two files of the same second, so the answer is always the same one.
+    let last = used.filter(|(time, ..)| clock.is_past(*time)).max_by(|a, b| a.0.cmp(&b.0).then_with(|| b.1.cmp(a.1)));
+    let project = last.and_then(|(time, key, path)| {
+        let (folder, _) = key.rsplit_once('\\')?;
+        let is_plain = folder.ends_with(':') || fits.plain.iter().any(|plain| path_key(plain) == folder);
+        let is_hidden = blocked.has_item(folder, ItemKind::Folder);
+        (!is_plain && !is_hidden).then_some((folder.to_owned(), path.parent()?, clock.moment(time)))
+    });
+    for (key, facts) in files.iter_mut().chain(folders) {
+        if let Some((_, root)) = devices.iter().find(|(root, _)| is_below(key, root)) {
+            facts.on_device = Some(root);
+        }
+        // Also the last used file itself, or an older one of the project would come before it.
+        if let Some((folder, path, moment)) = &project
+            && is_below(key, folder)
+        {
+            facts.in_project = Some((*moment, path));
+        }
+    }
 }
 
 /// Tells each folder how many of its own files were used lately.

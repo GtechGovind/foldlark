@@ -31,6 +31,7 @@ use crate::{Cancel, Events, archives::Archives, far::Far, views::Views};
 /// One open folder, on its own thread.
 pub(super) struct Folder<'a> {
     pub(super) place: Place,
+    /// Finds the items of a list.
     pub(super) gather: Option<Gather>,
     pub(super) archives: Archives,
     pub(super) look: Look,

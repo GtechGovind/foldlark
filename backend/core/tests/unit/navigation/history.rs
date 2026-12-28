@@ -44,6 +44,11 @@ fn up_selects_the_folder_we_came_from_and_ends_at_home() {
     assert!(history.back());
     assert_eq!(history.current().place, folder(r"C:\"));
 
+    // The page of a tool leads to the folder it is about.
+    let mut tool = History::new(Place::Tool(Tool::Duplicates(r"C:\a".into())));
+    assert!(tool.up());
+    assert_eq!(tool.current().place, folder(r"C:\a"));
+
     let mut share = History::new(folder(r"\\server\share\a"));
     assert!(share.up() && share.up());
     assert_eq!(share.current().place, folder(r"\\server"));

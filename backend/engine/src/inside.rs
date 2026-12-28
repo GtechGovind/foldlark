@@ -2,13 +2,14 @@
 
 use std::{
     cmp::Reverse,
-    collections::HashMap,
+    collections::{HashMap, HashSet},
     path::{Component, PathBuf},
     time::{Duration, UNIX_EPOCH},
 };
 
 use backend_core::{
     items::{Item, ItemKind},
+    organise::place_key,
     search::{Find, Hit, Inside, Looked, MatchLine, TextAsk, TextDone, TextPart, Words, is_within},
 };
 use backend_index::{Found, Scope};
@@ -16,7 +17,8 @@ use plugin_api::{Plugin, PluginError};
 
 use crate::{
     Cancel,
-    search::{Answer, LIMIT, Send, State},
+    files::clock_offset,
+    search::{Answer, Send, State},
     session::find_drives,
     text_index::TextIndex,
     unignored::Unignored,
@@ -39,30 +41,52 @@ pub struct InsideFiles {
     pub is_cut: bool,
 }
 
+/// What reads the files, and how many results are kept.
+pub struct Reader<'a> {
+    pub plugin: &'a Plugin,
+    pub index: &'a TextIndex,
+    pub limit: usize,
+    /// Nothing but these files, when that is known already.
+    pub only: Option<Vec<PathBuf>>,
+}
+
 /// Sends what is found as it comes. The last answer is `Complete`.
-pub fn find(
-    plugin: &Plugin,
-    index: &TextIndex,
+pub fn find(reader: &Reader, words: &Words, scope: &Scope, unignored: &mut Unignored, events: Send, cancel: &Cancel) {
+    // When nobody listens any more, `cancel` is set as well.
+    let mut tell = |answer: &Answer| _ = events.send(Ok(answer.clone()));
+    if let Err(code) = each(reader, words, scope, unignored, cancel, &mut tell) {
+        events.send(Err(code));
+    }
+}
+
+/// The same for whoever wants to hear of it in another way.
+pub fn each(
+    Reader { plugin, index, limit, only }: &Reader,
     words: &Words,
     scope: &Scope,
     unignored: &mut Unignored,
-    events: Send,
     cancel: &Cancel,
-) {
+    tell: &mut dyn FnMut(&Answer),
+) -> Result<(), &'static str> {
     let state = State::ReadingFiles;
     let mut answer = Answer { found: Vec::new(), total: 0, state, inside: Some(InsideFiles::default()) };
     let has_text = words.inside().is_some_and(|inside| !Inside::is_empty(inside));
     if !has_text && words.details().is_empty() {
         // Nothing was typed yet that a file could hold.
-        events.send(Ok(Answer { state: State::Complete, ..answer }));
-        return;
+        tell(&Answer { state: State::Complete, ..answer });
+        return Ok(());
     }
     let is_stopped = || cancel.is_stopped();
-    let places = places(scope, &is_stopped);
-    let below = !matches!(scope, Scope::Folder(_));
+    let places = match only {
+        Some(files) => folders_of(files),
+        None => places(scope, &is_stopped),
+    };
+    let below = only.is_none() && !matches!(scope, Scope::Folder(_));
+    let only: Option<HashSet<_>> = only.as_ref().map(|files| files.iter().map(|file| place_key(file)).collect());
     let (known, changed) = index.known();
     let ask = TextAsk::Find(Find {
         typed: words.typed().into(),
+        clock: clock_offset(),
         places: places.clone(),
         below,
         index: !known.is_empty(),
@@ -72,35 +96,39 @@ pub fn find(
     let mut on_part = |part| {
         match part {
             TextPart::Hits(hits) => {
-                let is_ours = |found: &Found| places.iter().any(|place| is_within(&found.path, place));
+                let is_ours = |found: &Found| match &only {
+                    Some(only) => only.contains(&place_key(&found.path)),
+                    None => places.iter().any(|place| is_within(&found.path, place)),
+                };
                 let hits = hits.into_iter().filter_map(checked).filter(|(found, _)| is_ours(found));
                 let (found, lines): (Vec<_>, Vec<_>) = hits.unzip();
                 let mut lines: HashMap<_, _> = found.iter().map(|found| found.path.clone()).zip(lines).collect();
                 let found = unignored.only(found);
-                answer.add(found.into_iter().filter_map(|found| {
+                let found = found.into_iter().filter_map(|found| {
                     let line = lines.remove(&found.path)?;
                     Some((found, line))
-                }));
+                });
+                answer.add(found, *limit);
             }
             TextPart::Progress(looked) => answer.looked(looked, false),
         }
-        // When nobody listens any more, `cancel` is set as well.
-        events.send(Ok(answer.clone()));
+        tell(&answer);
     };
     let result: Result<TextDone, _> = plugin.call(&ask, SILENCE, &is_stopped, &mut on_part);
     match result {
         Ok(done) => {
             answer.looked(done.looked, done.is_cut);
             answer.state = State::Complete;
-            events.send(Ok(answer));
+            tell(&answer);
+            Ok(())
         }
-        Err(PluginError::Stopped) => {}
-        Err(error) => _ = events.send(Err(code(&error))),
+        Err(PluginError::Stopped) => Ok(()),
+        Err(error) => Err(code(&error)),
     }
 }
 
 impl Answer {
-    fn add(&mut self, new: impl Iterator<Item = (Found, MatchLine)>) {
+    fn add(&mut self, new: impl Iterator<Item = (Found, MatchLine)>, limit: usize) {
         let Some(inside) = &mut self.inside else { return };
         for (found, line) in new.take(MOST.saturating_sub(self.total)) {
             // The same file twice would be two rows with one name.
@@ -110,7 +138,7 @@ impl Answer {
             }
         }
         self.found.sort_by_key(|found| Reverse(found.rank));
-        for left_out in self.found.drain(LIMIT.min(self.found.len())..) {
+        for left_out in self.found.drain(limit.min(self.found.len())..) {
             inside.lines.remove(&left_out.path);
         }
     }
@@ -120,6 +148,14 @@ impl Answer {
             (inside.looked, inside.is_cut) = (looked, is_cut);
         }
     }
+}
+
+/// Each folder that one of `files` is in.
+fn folders_of(files: &[PathBuf]) -> Vec<PathBuf> {
+    let mut folders: Vec<PathBuf> = files.iter().filter_map(|file| Some(file.parent()?.into())).collect();
+    folders.sort_unstable();
+    folders.dedup();
+    folders
 }
 
 /// The folders to look through. The user's own files come first, and everything else on the drives after them.

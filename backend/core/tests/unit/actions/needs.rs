@@ -10,7 +10,7 @@ fn a_blocked_action_says_the_first_reason() {
         reasons.push(need.code());
         match need {
             Needs::Selection => now.selected = 3,
-            Needs::Folder | Needs::FilesHere => now.in_folder = true,
+            Needs::FilesHere => now.in_list = true,
             Needs::OtherFolder => now.other_in_folder = true,
             _ => now.is_split = true,
         }
@@ -92,9 +92,14 @@ fn every_action_can_run_somewhere() {
         in_archive: false,
         is_read_only: false,
         only_archives: true,
+        two_folders: false,
         is_private: false,
     };
     let bin = Situation { in_folder: false, in_recycle_bin: true, ..folder };
+    // A tag has files, but no folder that something new could go into.
+    let list = Situation { in_folder: false, in_list: true, ..folder };
+    assert_eq!(ActionId::Delete.action().blocked_by(&list), None);
+    assert_eq!(ActionId::Paste.action().blocked_by(&list), Some(Needs::Folder));
     for action in ACTIONS {
         let blocked = action.blocked_by(&folder).and(action.blocked_by(&bin));
         assert_eq!(blocked, None, "{:?}", action.id);
@@ -107,4 +112,15 @@ fn every_action_can_run_somewhere() {
         assert_eq!(on_server(id), Some(Needs::OnThisPc), "{id:?}");
     }
     assert_eq!((on_server(ActionId::NewFolder), on_server(ActionId::Rename)), (None, None));
+}
+
+#[test]
+fn comparing_needs_two_items_or_a_folder_on_both_sides() {
+    let compare = ActionId::Compare.action();
+    let mut now = Situation { in_folder: true, selected: 1, ..Situation::default() };
+    assert_eq!(compare.blocked_by(&now), Some(Needs::Two));
+    now.selected = 2;
+    assert_eq!(compare.blocked_by(&now), None);
+    (now.selected, now.other_in_folder) = (0, true);
+    assert_eq!(compare.blocked_by(&now), None);
 }

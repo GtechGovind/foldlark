@@ -45,7 +45,7 @@ fn a_list_of_another_program_keeps_its_groups_and_icons() {
 #[test]
 fn only_real_files_are_asked_about() {
     let request = |place: Place, items: Vec<ItemPath>| Request {
-        items,
+        items: items.into(),
         place,
         now: folder_with(1),
         is_folder: false,

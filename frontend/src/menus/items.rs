@@ -4,6 +4,7 @@ use backend_core::{
     actions::{ActionId, Situation},
     items::ItemPath,
     navigation::{Place, is_remote},
+    organise::{Listed, LookFor},
 };
 use backend_engine::{
     archives::{is_archive, stem},
@@ -21,7 +22,7 @@ use super::{
     work::copy_paths,
 };
 use crate::{
-    app::{Command, FileWork},
+    app::{Command, FileWork, Organising},
     ui::text::t_with,
 };
 
@@ -39,7 +40,7 @@ pub struct Kind {
 pub fn levels(items: &[ItemPath], place: &Place, now: &Situation, shown: &Shown, kind: Option<&Kind>) -> Levels {
     let first = match (place, items) {
         (Place::Folder(folder), []) => empty_space(folder, now, shown),
-        (Place::Folder(folder), _) => in_folder(Some(folder), items, now, kind),
+        (Place::Folder(folder), [first, ..]) => in_folder(Some(folder), first, items, now, kind),
         (Place::Photos, []) => Menu::new(vec![
             vec![Row::action(ActionId::ImportPhotos, "download", "action.import_photos", now)],
             vec![
@@ -49,7 +50,20 @@ pub fn levels(items: &[ItemPath], place: &Place, now: &Situation, shown: &Shown,
                 Row::action(ActionId::Refresh, "refresh", "menus.refresh", now),
             ],
         ]),
-        (Place::Photos, _) => in_folder(None, items, now, kind),
+        (Place::List(list), []) => {
+            let save = |search: &LookFor| {
+                let save = Command::Organise(Organising::SaveSearch(search.clone()));
+                vec![Row::ask("pin", "search.save", save)]
+            };
+            let own = vec![
+                Row::action(ActionId::SelectAll, "check", "menus.select_all", now),
+                Row::sub("sort", "menus.sort", sort_menu(shown)),
+                Row::sub("grid", "menus.view", view_menu(shown)),
+                Row::action(ActionId::Refresh, "refresh", "menus.refresh", now),
+            ];
+            Menu::new(vec![own, if let Listed::Found(search) = list { save(search) } else { Vec::new() }])
+        }
+        (Place::Photos | Place::List(_), [first, ..]) => in_folder(None, first, items, now, kind),
         (Place::RecycleBin, []) => Menu::new(vec![
             vec![
                 Row::action(ActionId::SelectAll, "check", "menus.select_all", now),
@@ -66,7 +80,9 @@ pub fn levels(items: &[ItemPath], place: &Place, now: &Situation, shown: &Shown,
     };
     let more = match place {
         Place::Folder(folder) => more::in_folder(Some(folder), items, now, is_folder(items, kind)),
-        Place::Photos if !items.is_empty() => more::in_folder(None, items, now, is_folder(items, kind)),
+        Place::Photos | Place::List(_) if !items.is_empty() => {
+            more::in_folder(None, items, now, is_folder(items, kind))
+        }
         Place::Home if !items.is_empty() => more::on_home(items, is_folder(items, kind)),
         _ => Vec::new(),
     };
@@ -146,8 +162,14 @@ fn in_archive(items: &[ItemPath], now: &Situation, kind: Option<&Kind>) -> Vec<V
     vec![open, out, vec![Row::action(ActionId::CopyPath, "link", "menus.copy_path", now)]]
 }
 
-/// `folder` is the open one. Without it, the items come from many.
-fn in_folder(folder: Option<&ItemPath>, items: &[ItemPath], now: &Situation, kind: Option<&Kind>) -> Menu {
+/// Without a `folder`, the items are of a list and come from many folders.
+fn in_folder(
+    folder: Option<&ItemPath>,
+    first: &ItemPath,
+    items: &[ItemPath],
+    now: &Situation,
+    kind: Option<&Kind>,
+) -> Menu {
     let tiles = vec![
         Row::action(ActionId::Cut, "cut", "menus.cut", now),
         Row::action(ActionId::Copy, "copy", "menus.copy", now),
@@ -166,6 +188,9 @@ fn in_folder(folder: Option<&ItemPath>, items: &[ItemPath], now: &Situation, kin
     }
     if is_folder(items, kind) {
         open.push(Row::action(ActionId::Pin, "pin", "menus.pin", now));
+    }
+    if folder.is_none() && items.len() == 1 {
+        open.push(Row::ask("up", "menus.show_in_folder", Command::Reveal(first.clone())));
     }
     let copy_path = Row::action(ActionId::CopyPath, "link", "menus.copy_path", now);
     // Nothing of Windows and of other programs reaches a server.

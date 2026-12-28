@@ -10,7 +10,7 @@ use gpui_component::dialog::DialogId;
 use super::conflict::Asked;
 
 /// Trying again would end the same way.
-const HOPELESS: [&str; 32] = [
+const HOPELESS: [&str; 34] = [
     "archive_cannot_lock",
     "archive_damaged",
     "archive_device_name",
@@ -26,6 +26,7 @@ const HOPELESS: [&str; 32] = [
     "archive_unknown",
     "archive_unsafe_name",
     "bad_name",
+    "changed",
     "deleted_for_good",
     "empty_name",
     "ends_with_dot_or_space",
@@ -37,6 +38,7 @@ const HOPELESS: [&str; 32] = [
     "leaves_folder",
     "missing",
     "name_too_long",
+    "not_same",
     "not_local",
     "plugin_missing",
     "plugin_other_version",

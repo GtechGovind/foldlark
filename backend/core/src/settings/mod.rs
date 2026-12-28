@@ -132,6 +132,10 @@ pub struct Settings {
     pub home_continue: bool,
     pub home_apps: bool,
     pub home_recent: bool,
+    /// Files and apps to open together again.
+    pub home_together: bool,
+    /// The newest files of a drive that is plugged in.
+    pub home_devices: bool,
     pub home_downloads: bool,
     pub home_drives: bool,
     /// How many recent files Home lists.
@@ -198,6 +202,8 @@ pub struct Settings {
 
     /// Where Ctrl K looks at first.
     pub search_in: SearchIn,
+    /// Whose list of names Ctrl K asks.
+    pub search_with: SearchWith,
     /// Installed apps among the results of Ctrl K.
     pub search_apps: bool,
     /// Pages of Windows' own settings among the results of Ctrl K.
@@ -315,6 +321,8 @@ impl Default for Settings {
             home_continue: true,
             home_apps: true,
             home_recent: true,
+            home_together: true,
+            home_devices: true,
             home_downloads: true,
             home_drives: true,
             recent_files: 8,
@@ -347,6 +355,7 @@ impl Default for Settings {
             folder_rules: Vec::new(),
             code_text_size: 14,
             search_in: SearchIn::default(),
+            search_with: SearchWith::default(),
             search_apps: true,
             search_pages: true,
             other_menus: true,
@@ -594,6 +603,16 @@ pub enum SameName {
     /// Replace it when the new one is newer, otherwise skip.
     NewerOnly,
     Replace,
+}
+
+/// Whose list of names the search box asks.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum SearchWith {
+    #[default]
+    Own,
+    /// Windows Search. When it does not run or knows nothing, our own takes over.
+    Windows,
 }
 
 /// Where the search box looks when it opens.

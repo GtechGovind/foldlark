@@ -1,3 +1,4 @@
+use backend_core::organise::{ListId, Listed};
 use gpui::{Modifiers, TestAppContext};
 
 use super::*;
@@ -73,4 +74,21 @@ fn in_a_narrow_pane_the_names_keep_their_room(cx: &mut TestAppContext) {
             assert!(shown.is_empty() || shown.contains(&ColumnId::Date), "{width} {shown:?}");
         }
     });
+}
+
+#[gpui::test]
+fn a_list_always_shows_the_folders_and_leaves_date_and_size_to_the_user(cx: &mut TestAppContext) {
+    let mut test = Test::with(many(3), cx);
+    test.view.update(test.cx, |view, cx| {
+        view.place = Place::List(Listed::Saved(ListId(1)));
+        view.show_column(&ColumnId::Type, false, cx);
+        view.show_column(&ColumnId::Size, false, cx);
+        view.show_column(&ColumnId::Checksum, true, cx);
+        view.set_column(&ColumnId::Type, 90., cx);
+    });
+    assert_eq!(shown(&mut test), [ColumnId::Type, ColumnId::Date]);
+    let (all, width) =
+        test.view.read_with(test.cx, |view, cx| (view.all_columns(cx), view.column_width(&ColumnId::Type)));
+    assert_eq!(all.into_iter().map(|column| column.id).collect::<Vec<_>>(), [ColumnId::Date, ColumnId::Size]);
+    assert_eq!(width, Some(ORIGIN));
 }

@@ -38,6 +38,9 @@ pub fn reason(reason: &Reason, is_app: bool) -> SharedString {
         Reason::FilesUsedInside(count) => t_with("home.inside.many", count).into(),
         Reason::UsedWithThisProject(folder) => t_with("home.with_project", name(folder)).into(),
         Reason::InPinnedFolder => t("home.in_pin").into(),
+        Reason::OftenAtThisTime => t("home.this_time").into(),
+        Reason::InThisProject(folder) => t_with("home.in_project", name(folder)).into(),
+        Reason::OnThisDevice(root) => t_with("home.on_device", name(root)).into(),
     }
 }
 
@@ -51,6 +54,9 @@ pub fn detail(reason: &Reason, is_app: bool) -> &'static str {
         Reason::FilesUsedInside(_) => "home.detail.inside",
         Reason::UsedWithThisProject(_) => "home.detail.with_project",
         Reason::InPinnedFolder => "home.detail.in_pin",
+        Reason::OftenAtThisTime => "home.detail.this_time",
+        Reason::InThisProject(_) => "home.detail.in_project",
+        Reason::OnThisDevice(_) => "home.detail.on_device",
     }
 }
 

@@ -7,7 +7,12 @@ use gpui::{
 };
 use gpui_component::{Disableable, input::Input};
 
-use super::{BatchRename, labelled, part_title, rename::State, rename_step::StepBox, text_box};
+use super::{
+    BatchRename,
+    page::{labelled, part_title, text_box},
+    rename::State,
+    rename_step::StepBox,
+};
 use crate::ui::{
     controls::{choice, icon_button, switch},
     text::t,

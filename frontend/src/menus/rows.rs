@@ -10,7 +10,7 @@ use backend_engine::{
     menus::{Choice as OtherChoice, Target},
     shell::{App as OtherApp, Verb},
 };
-use gpui::{App, Pixels, RenderImage, SharedString, Window};
+use gpui::{App, Pixels, RenderImage, Rgba, SharedString, Window};
 
 use super::place::WIDTH;
 use crate::app::Command;
@@ -40,6 +40,8 @@ pub struct Row {
     /// Why it cannot be chosen now.
     pub blocked: Option<&'static str>,
     pub danger: bool,
+    /// Of the icon. `None` is the colour of the text.
+    pub color: Option<Rgba>,
     /// `None` when it is not something that is on or off.
     pub checked: Option<bool>,
     /// Opens beside the row.
@@ -158,6 +160,7 @@ impl Row {
             shortcut: None,
             blocked: None,
             danger: false,
+            color: None,
             checked: None,
             sub: None,
             choice,
@@ -215,6 +218,7 @@ pub fn reason(need: Needs) -> &'static str {
         Needs::Clipboard => "menus.why.nothing_to_paste",
         Needs::Content => "menus.why.nothing_copied",
         Needs::OtherPane | Needs::OtherFolder => "menus.why.other_pane",
+        Needs::Two => "menus.why.not_two",
         Needs::Undo => "menus.why.nothing_to_undo",
         Needs::ClosedTab => "menus.why.no_closed_tab",
         Needs::OnDisk => "menus.why.in_archive",

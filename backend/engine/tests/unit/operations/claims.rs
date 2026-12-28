@@ -1,6 +1,6 @@
 use std::{fs, os::windows::fs::OpenOptionsExt};
 
-use backend_core::operations::conflicts::Answer;
+use backend_core::{operations::conflicts::Answer, store::sync::Folders};
 
 use super::{
     super::{
@@ -101,4 +101,21 @@ fn archives_and_servers_are_shared_like_files_and_drives() {
     assert!(claims(&up).share_drive(&claims(&down)) && !claims(&up).share_files(&claims(&down)));
     let on = |server: &str| copy(Path::new(&format!(r"\\.\@{server}\b")), Path::new(&format!(r"\\.\@{server}\to")));
     assert!(!claims(&on("One")).share_drive(&claims(&on("Two"))));
+}
+
+#[test]
+fn a_sync_and_the_deletion_of_copies_keep_others_off_their_files() {
+    let place = Place::new();
+    let claims = |task: &Task| claims(task, &place.operations.archives);
+    let folder = |name: &str| (place.path(name), None);
+    let delete = |name: &str| Task::Delete { items: vec![place.path(name)], forever: false, ask: false };
+    let folders = Folders { left: folder("one"), right: folder("two") };
+    let sync = claims(&Task::Sync { folders, changes: Vec::new() });
+    assert!(["one/a", "two/a"].iter().all(|name| sync.share_files(&claims(&delete(name)))));
+    assert!(!sync.share_files(&claims(&delete("three/a"))));
+
+    let copies = vec![(place.path("stays"), vec![place.path("goes")])];
+    let copies = claims(&Task::DeleteCopies { copies, forever: false });
+    assert!(["stays", "goes"].iter().all(|name| copies.share_files(&claims(&delete(name)))));
+    assert!(!copies.share_files(&claims(&delete("other"))));
 }

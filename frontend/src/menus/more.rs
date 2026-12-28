@@ -16,7 +16,7 @@ use super::{
 };
 use crate::{app::Command, files::words::Kind};
 
-/// For what is selected in a folder, or for the folder itself. Without a `folder`, the items come from many.
+/// For what is selected in a folder, or for the folder itself. Without a `folder`, the items are of a list.
 pub fn in_folder(folder: Option<&ItemPath>, items: &[ItemPath], now: &Situation, is_folder: bool) -> Vec<Vec<Row>> {
     let mut groups = match folder {
         Some(folder) if items.is_empty() => empty_space(folder, now),
@@ -43,9 +43,14 @@ fn empty_space(folder: &ItemPath, now: &Situation) -> Vec<Vec<Row>> {
         return vec![rows, vec![copy_path]];
     }
     let rules = Row::action(ActionId::FolderRules, "filter", "menus.folder_rules", now);
+    let mut looks = vec![Row::action(ActionId::FindDuplicates, "copy", "menus.find_duplicates", now)];
+    if now.other_in_folder {
+        looks.push(Row::action(ActionId::Compare, "split", "menus.compare", now));
+        looks.push(Row::action(ActionId::SyncFolders, "refresh", "menus.sync_folders", now));
+    }
     let as_admin = terminal_as_admin(folder);
     let copy_as = these_as(std::slice::from_ref(folder));
-    vec![rows, vec![editor(now), rules], vec![copy_path, as_admin, show_in_explorer(folder)], vec![copy_as]]
+    vec![rows, looks, vec![editor(now), rules], vec![copy_path, as_admin, show_in_explorer(folder)], vec![copy_as]]
 }
 
 fn selected(folder: Option<&ItemPath>, items: &[ItemPath], now: &Situation, is_folder: bool) -> Vec<Vec<Row>> {
@@ -71,6 +76,12 @@ fn selected(folder: Option<&ItemPath>, items: &[ItemPath], now: &Situation, is_f
     if now.only_archives {
         checks.push(Row::action(ActionId::TestArchive, "check-circle", "menus.test_archive", now));
     }
+    if items.len() == 2 {
+        checks.push(Row::action(ActionId::Compare, "split", "menus.compare", now));
+    }
+    if now.two_folders {
+        checks.push(Row::action(ActionId::SyncFolders, "refresh", "menus.sync_folders", now));
+    }
     if let [item] = items {
         checks.push(older_versions(item));
     }
@@ -85,13 +96,11 @@ fn selected(folder: Option<&ItemPath>, items: &[ItemPath], now: &Situation, is_f
     if matches!(items, [item] if item.extension().is_some_and(|it| it.eq_ignore_ascii_case("lnk"))) {
         places.push(Row::action(ActionId::GoToTarget, "forward", "menus.go_to_target", now));
     }
-    match items {
-        // In a selected folder, otherwise in the open one.
-        [item] => {
-            places.extend(is_folder.then_some(item).or(folder).map(terminal_as_admin));
-            places.push(show_in_explorer(item));
-        }
-        _ => places.extend(folder.map(terminal_as_admin)),
+    // In a selected folder, otherwise in the open one.
+    let terminal = items.first().filter(|_| is_folder).or(folder);
+    places.extend(terminal.map(terminal_as_admin));
+    if let [item] = items {
+        places.push(show_in_explorer(item));
     }
     let cloud = if now.in_cloud { vec![cloud_service()] } else { Vec::new() };
     vec![send, checks, places, vec![selected_as(now)], cloud]

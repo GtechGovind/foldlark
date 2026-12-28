@@ -16,9 +16,9 @@ use gpui_component::{
 };
 
 use super::{
-    RulesPage, head, labelled, list_box, part_title, row_for,
+    RulesPage,
+    page::{head, labelled, list_box, part_title, row_for, text_box},
     rules::{Card, Found},
-    text_box,
 };
 use crate::{
     app::Command,
@@ -51,7 +51,7 @@ impl Render for RulesPage {
             .disabled(!self.can_save(cx))
             .on_click(cx.listener(|page, _, window, cx| page.save(window, cx)));
         let close = icon_button("tool-close", "close", t("tools.close"))
-            .on_click(cx.listener(|page, _, window, cx| (page.run)(Command::CloseTool, window, cx)));
+            .on_click(cx.listener(|page, _, window, cx| (page.run)(Command::CloseCover, window, cx)));
         let buttons = vec![save.into_any_element(), sort.into_any_element(), close.into_any_element()];
         div()
             .id("folder-rules")
@@ -62,7 +62,7 @@ impl Render for RulesPage {
             .flex()
             .flex_col()
             .text_color(colors(cx).text)
-            .child(head(title, buttons, cx))
+            .child(head(title, None, buttons, cx))
             .child(
                 div()
                     .flex_1()

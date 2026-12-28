@@ -19,7 +19,7 @@ use crate::ui::text::t;
 pub const NARROWEST_NAME: f32 = 200.;
 const NARROWEST: f32 = 56.;
 const WIDEST: f32 = 480.;
-/// Where deleted items were. The Recycle Bin shows it instead of the type.
+/// Where deleted items were, or where those of a list are. It is shown instead of the type.
 const ORIGIN: f32 = 230.;
 /// In a narrow pane these keep their room longest. The others follow in their order on screen.
 const FIRST: [ColumnId; 3] = [ColumnId::Date, ColumnId::Size, ColumnId::Type];
@@ -90,9 +90,10 @@ impl FolderView {
         let width = f32::from(column.width).clamp(NARROWEST, WIDEST);
         let Place::Folder(folder) = &self.place else {
             // There are no column names in the Recycle Bin, so nothing can be chosen there.
+            let is_chosen = column.visible || !matches!(self.place, Place::List(_));
             return match column.id {
                 ColumnId::Type => Some(ORIGIN),
-                ColumnId::Date | ColumnId::Size => Some(width),
+                ColumnId::Date | ColumnId::Size => is_chosen.then_some(width),
                 _ => None,
             };
         };
@@ -107,12 +108,18 @@ impl FolderView {
 
     /// Changes the width of a column, but leaves room for the names.
     pub(in crate::files) fn set_column(&mut self, id: &ColumnId, width: f32, cx: &mut Context<Self>) {
-        let Some(now) = self.column_width(id) else { return };
+        // The folders of a list always have the same room.
+        let Some(now) = self.column_width(id).filter(|_| self.can_choose(id)) else { return };
         let widest = (now + self.name_width() - NARROWEST_NAME).clamp(NARROWEST, WIDEST);
         if let Some(column) = self.columns.iter_mut().find(|column| column.id == *id) {
             column.width = width.clamp(NARROWEST, widest).round() as u16;
             self.view_changes(cx);
         }
+    }
+
+    /// Whether the user can change this column here. A list always shows the folders, and no more than date and size.
+    fn can_choose(&self, id: &ColumnId) -> bool {
+        !self.place.is_gathered() || matches!(id, ColumnId::Date | ColumnId::Size)
     }
 
     /// Every column of this folder, also the hidden ones.
@@ -122,7 +129,7 @@ impl FolderView {
             label: column_label(&column.id, cx),
             is_visible: column.visible,
         };
-        self.columns.iter().map(of).collect()
+        self.columns.iter().filter(|column| self.can_choose(&column.id)).map(of).collect()
     }
 
     /// Whether a column was chosen, also when it has no room now.

@@ -17,6 +17,7 @@ use super::{
 use crate::{
     app::Command,
     files::file_icon,
+    tools,
     ui::{
         controls::pressable,
         icons::{self, icon},
@@ -131,6 +132,14 @@ impl Palette {
             }
             Choice::Own(_, needs) => line("code", if needs.is_some() { colors.muted } else { colors.text }),
             Choice::Page(_) => line("gear", colors.text),
+            Choice::List(list) => div()
+                .size(size)
+                .flex_none()
+                .flex()
+                .items_center()
+                .justify_center()
+                .child(tools::sign(list, f32::from(size) * (22. / 28.), cx))
+                .into_any_element(),
             Choice::Workspace(_) => line("tab", colors.text),
             Choice::Words(_) => line("history", colors.text),
             Choice::App(app) => match self.icons.get(&app.launch_id) {
@@ -270,6 +279,9 @@ pub fn sign_of(action: ActionId) -> &'static str {
         ActionId::FolderRules => "filter",
         ActionId::EditCommands => "gear",
         ActionId::SaveListAsText | ActionId::SaveListAsCsv | ActionId::SaveListAsJson | ActionId::PrintList => "list",
+        ActionId::FindDuplicates => "copy",
+        ActionId::Compare => "split",
+        ActionId::SyncFolders => "refresh",
         _ => "terminal",
     }
 }

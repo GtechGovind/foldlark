@@ -58,8 +58,10 @@ impl FolderView {
         let position = self.rows.visible[row];
         let name = self.shown_name(position);
         let mark = self.git_mark(position, &frame.colors);
-        let room = if mark.is_some() { NAME_ROOM - MARK - ICON_GAP } else { NAME_ROOM };
-        self.option(row, name.clone(), frame, cx)
+        let signs = self.signs(position, frame, cx);
+        let beside = signs.as_ref().map_or(0., |(_, width)| width + ICON_GAP);
+        let room = NAME_ROOM - beside - if mark.is_some() { MARK + ICON_GAP } else { 0. };
+        self.option(row, self.spoken_name(position, frame), frame, cx)
             .w_full()
             .h(px(self.line_height()))
             .rounded(px(8.))
@@ -74,6 +76,7 @@ impl FolderView {
                     .font_weight(self.name_weight(position))
                     .child(self.name(position, name, room, frame, cx)),
             )
+            .children(signs.map(|(signs, _)| signs))
             .children(mark)
     }
 

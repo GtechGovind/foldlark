@@ -16,7 +16,6 @@ use super::{
     MainWindow,
     details::{Inside, is_empty_yet},
     details_sum::lines as together,
-    words::place_name,
 };
 use crate::{
     app::Backend,
@@ -24,6 +23,7 @@ use crate::{
         kind_icon,
         words::{Kind, size_of, type_of},
     },
+    tools,
     ui::{
         controls::pressable,
         icons, motion,
@@ -66,7 +66,7 @@ impl MainWindow {
         if is_empty_yet(facts) {
             return Some(panel.when(self.details.is_slow, |panel| panel.child(waiting_page(cx))).into_any_element());
         }
-        let Some((_, item)) = folder.only_selected() else {
+        let Some((path, item)) = folder.only_selected() else {
             let (name, lines) = if facts.selected > 1 {
                 let mut lines = together(&self.together.added);
                 // Folders may have no size, so nothing is better than "0 bytes".
@@ -76,7 +76,7 @@ impl MainWindow {
                 (t_with("window.selected", number(facts.selected)), lines)
             } else {
                 let place = &self.active_panes()?.active().current().place;
-                (place_name(place, &self.sidebar.drives), vec![("window.details.items", number(facts.shown))])
+                (self.place_name(place, cx), vec![("window.details.items", number(facts.shown))])
             };
             let sign = frame(PICTURE).child(icons::folder(px(76.), cx));
             return Some(panel.child(sign).child(self.facts(name, lines, cx)).into_any_element());
@@ -112,6 +112,7 @@ impl MainWindow {
             panel
                 .child(self.look(&item, cx))
                 .child(self.facts(item.name.clone(), lines, cx))
+                .children(tools::about(&path, self.run.clone(), cx))
                 .child(div().flex_1())
                 .when(self.details.target.is_some(), |panel| {
                     panel.child(wide_button("forward", t("window.link.go"), ActionId::GoToTarget, cx))

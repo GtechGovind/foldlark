@@ -25,7 +25,10 @@ use super::{
     width,
     work::carry_out,
 };
-use crate::app::{Backend, Run};
+use crate::{
+    app::{Backend, Run},
+    tools,
+};
 
 /// How long the menu waits to know whether an item is a folder. Normally that takes a few
 /// milliseconds. The whole menu must be there after 50, also when a network folder does not answer.
@@ -88,7 +91,7 @@ impl MenuLayer {
     pub fn show(&mut self, request: Request, window: &mut Window, cx: &mut Context<Self>) {
         let job = Job::start(events::MENU_OPEN);
         let one = match (&request.items[..], &request.place) {
-            ([item], Place::Folder(_) | Place::Photos | Place::Home) => Some(item.clone()),
+            ([item], Place::Folder(_) | Place::Home | Place::Photos | Place::List(_)) => Some(item.clone()),
             _ => None,
         };
         if one.as_ref().is_some_and(|item| is_remote(item)) {
@@ -164,6 +167,7 @@ impl MenuLayer {
         if let [item] = &request.items[..] {
             levels.first.set_apps(apps_menu(Apps::Looking, item));
         }
+        tools::add_to_menu(&mut levels, &request.items, &request.place, &request.now, cx);
         let target = others::target(request);
         let has_others = target.is_some() && others::is_on(cx);
         others::leave_out(&mut levels, target.is_some(), has_others);

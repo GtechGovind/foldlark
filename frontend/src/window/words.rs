@@ -11,21 +11,36 @@ use backend_engine::{
     drives::{Drive, DriveKind, DriveState, linux_path},
 };
 
+use gpui::App;
+
+use super::MainWindow;
 use crate::{
     menus::{Leaves, Tools},
-    tools::pages,
+    tools::{self, pages},
     ui::{servers::server_problem, text::t},
 };
 
-/// The name of a place for tabs, titles and the address bar.
+impl MainWindow {
+    /// The name of a place for tabs, titles and the address bar.
+    pub(super) fn place_name(&self, place: &Place, cx: &App) -> String {
+        match place {
+            Place::List(list) => tools::name_of(list, cx),
+            _ => place_name(place, &self.sidebar.drives),
+        }
+    }
+}
+
+/// The name of a place without a name of the user's own. See [`MainWindow::place_name`].
 pub fn place_name(place: &Place, drives: &[Drive]) -> String {
     match place {
         Place::Home => t("window.home").into(),
         Place::Settings => t("settings.title").into(),
         Place::RecycleBin => t("window.recycle_bin").into(),
         Place::Photos => t("window.photos").into(),
-        Place::Tool(tool) => t(pages::title(*tool)).into(),
         Place::Folder(folder) => folder_name(folder, drives),
+        // `MainWindow::place_name` knows the names of lists.
+        Place::List(_) => t("tools.list").into(),
+        Place::Tool(tool) => t(pages::title(tool)).into(),
     }
 }
 
@@ -62,7 +77,8 @@ pub fn place_icon(place: &Place) -> Option<&'static str> {
         Place::Settings => Some("gear"),
         Place::RecycleBin => Some("trash"),
         Place::Photos => Some("image"),
-        Place::Tool(tool) => Some(pages::icon(*tool)),
+        Place::List(list) => Some(tools::icon_of_listed(list)),
+        Place::Tool(tool) => Some(pages::icon(tool)),
         Place::Folder(folder) if folder.parent().is_none() => Some(root_icon(folder)),
         Place::Folder(_) => None,
     }
@@ -120,6 +136,7 @@ pub fn blocked(needs: Needs) -> &'static str {
         Needs::Up => "window.blocked.at_the_top",
         Needs::OtherPane => "window.blocked.not_split",
         Needs::OtherFolder => "window.blocked.not_a_folder",
+        Needs::Two => "window.blocked.not_two",
         Needs::Undo => "window.blocked.nothing_to_undo",
         Needs::Redo => "window.blocked.nothing_to_redo",
         Needs::Pin(_) => "window.blocked.no_such_pin",

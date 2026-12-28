@@ -11,7 +11,10 @@ use gpui_component::{
     input::{Input, InputEvent, InputState},
 };
 
-use super::{head, on_escape, text_box};
+use super::{
+    cover::on_escape,
+    page::{head, text_box},
+};
 use crate::{
     app::{self, Backend, Command, Run},
     ui::{
@@ -51,7 +54,7 @@ impl Card {
 impl OwnCommands {
     pub fn new(run: Run, window: &mut Window, cx: &mut Context<Self>) -> Self {
         let focus = cx.focus_handle();
-        let escape = on_escape(&focus, cx, |page, window, cx| (page.run)(Command::CloseTool, window, cx));
+        let escape = on_escape(&focus, cx, |page, window, cx| (page.run)(Command::CloseCover, window, cx));
         let mut page = Self { run, focus, cards: Vec::new(), next_id: 0, _escape: escape };
         let commands = Backend::engine(cx).settings.read(|settings| settings.own_commands.clone());
         commands.into_iter().for_each(|command| page.add(command, window, cx));
@@ -105,7 +108,7 @@ impl OwnCommands {
         if self.can_save(cx) {
             let commands = self.commands(cx);
             app::change_settings(move |settings| settings.own_commands = commands, cx);
-            (self.run)(Command::CloseTool, window, cx);
+            (self.run)(Command::CloseCover, window, cx);
         }
     }
 
@@ -199,7 +202,7 @@ impl Render for OwnCommands {
             .disabled(!self.can_save(cx))
             .on_click(cx.listener(|page, _, window, cx| page.save(window, cx)));
         let close = icon_button("tool-close", "close", t("tools.close"))
-            .on_click(cx.listener(|page, _, window, cx| (page.run)(Command::CloseTool, window, cx)));
+            .on_click(cx.listener(|page, _, window, cx| (page.run)(Command::CloseCover, window, cx)));
         let add = text_button("own-add", t("tools.own.add"), false, cx).icon(component_icon("plus")).on_click(
             cx.listener(|page, _, window, cx| {
                 page.add(OwnCommand::default(), window, cx);
@@ -218,7 +221,7 @@ impl Render for OwnCommands {
             .flex()
             .flex_col()
             .text_color(colors(cx).text)
-            .child(head(t("tools.own"), vec![save.into_any_element(), close.into_any_element()], cx))
+            .child(head(t("tools.own"), None, vec![save.into_any_element(), close.into_any_element()], cx))
             .child(
                 div()
                     .id("own-list")

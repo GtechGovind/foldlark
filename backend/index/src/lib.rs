@@ -199,6 +199,14 @@ impl Index {
         read(&self.drives).iter().any(|drive| drive.is_online() && drive.is_behind())
     }
 
+    /// Another number after every change to the names or to which drives are here.
+    pub fn version(&self) -> u64 {
+        let drives = read(&self.drives).clone();
+        drives.iter().fold(0, |sum: u64, drive| {
+            sum.wrapping_mul(31).wrapping_add(read(&drive.names).changes * 2 + u64::from(drive.is_online()))
+        })
+    }
+
     /// The first `limit` rows of a list about all drives, or `None` when `stopped` said so.
     pub fn explore(&self, view: Explore, limit: usize, stopped: &dyn Fn() -> bool) -> Option<Explored> {
         names::explore::explore(&read(&self.drives).clone(), view, limit, stopped)

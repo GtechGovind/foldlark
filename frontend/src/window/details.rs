@@ -75,7 +75,8 @@ impl MainWindow {
     pub(super) fn details_fit(&self, window: &Window, cx: &Context<Self>) -> bool {
         f32::from(window.viewport_size().width) >= WINDOW
             && self.active_panes().is_some_and(|panes| {
-                !panes.is_split() && matches!(panes.active().current().place, Place::Folder(_) | Place::Photos)
+                !panes.is_split()
+                    && matches!(panes.active().current().place, Place::Folder(_) | Place::Photos | Place::List(_))
             })
             && (self.is_in_columns(cx) || Backend::engine(cx).settings.read(|settings| settings.show_details))
     }

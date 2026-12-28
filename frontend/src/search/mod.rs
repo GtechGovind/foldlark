@@ -4,6 +4,7 @@
 //! `results` what it lists, and `view`, `chips`, `row` and `details` how it looks.
 
 mod chips;
+mod choose;
 mod details;
 mod jobs;
 mod results;
@@ -36,8 +37,9 @@ use gpui_component::{
 };
 
 use crate::{
-    app::{Backend, Command, Run},
+    app::{Backend, Run},
     preview::Cover,
+    tools,
     ui::text::t,
 };
 use results::{Choice, From, Kind, Row, rows};
@@ -105,6 +107,8 @@ pub struct Palette {
     enter_waits: Option<bool>,
     /// A problem or a reason, as a text key.
     message: Option<&'static str>,
+    /// What cannot be understood in the text.
+    mistake: Option<SharedString>,
 
     rows: Vec<Row>,
     heights: Rc<Vec<Size<Pixels>>>,
@@ -173,6 +177,7 @@ impl Palette {
             is_slow: false,
             enter_waits: None,
             message: None,
+            mistake: None,
             rows: Vec::new(),
             heights: Rc::default(),
             tall: px(0.),
@@ -227,7 +232,7 @@ impl Palette {
         self.icons.retain(|_, icon| icon.is_some());
         self.workspaces_job = None;
         (self.often_job, self.cover_job, self.cover, self.inside) = (None, None, None, None);
-        (self.rows, self.files, self.message) = (Vec::new(), Vec::new(), None);
+        (self.rows, self.files, self.message, self.mistake) = (Vec::new(), Vec::new(), None, None);
         match self.before.take() {
             Some(before) => before.focus(window, cx),
             None => window.blur(cx),
@@ -239,6 +244,8 @@ impl Palette {
         match self.look_in {
             _ if self.folder.is_none() => LookIn::Everywhere,
             Some(chosen) => chosen,
+            // It is known where everything with a tag is.
+            None if Words::parse(&self.text).is_some_and(|words| !words.tags().is_empty()) => LookIn::Everywhere,
             // Opening all files of the PC takes long, so that has to be asked for.
             None if Words::parse(&self.text).is_some_and(|words| words.needs_files()) => LookIn::Below,
             // Reading all drives for each letter would take minutes.
@@ -274,6 +281,7 @@ impl Palette {
             has_pages,
             apps: &self.apps,
             files: &self.files,
+            lists: &tools::now(cx).lists,
             recent: &self.recent,
             often: &self.often,
             workspaces: &self.workspaces,
@@ -344,92 +352,5 @@ impl Palette {
     /// Whether more files may come.
     fn is_searching(&self) -> bool {
         self.search_job.is_some() && self.files_state != Some(State::Complete)
-    }
-
-    fn selected(&self) -> Option<&Choice> {
-        self.rows.get(self.selected)?.choice()
-    }
-
-    /// Moves the selection by some results. Titles are passed over.
-    fn step(&mut self, by: isize, cx: &mut Context<Self>) {
-        let choices: Vec<usize> = (0..self.rows.len()).filter(|at| self.rows[*at].choice().is_some()).collect();
-        let now = choices.partition_point(|at| *at < self.selected);
-        let is_first = self.selected().is_none();
-        let Some(last) = choices.len().checked_sub(1) else { return };
-        let to = match by {
-            // One step at the end goes around to the other end. Larger steps stop there.
-            1 if now >= last || is_first => 0,
-            -1 if now == 0 => last,
-            _ => now.saturating_add_signed(by).min(last),
-        };
-        (self.selected, self.moved, self.message) = (choices[to], true, None);
-        // The title above the first result comes into view with it.
-        let show = if to == 0 { 0 } else { self.selected };
-        self.scroll.scroll_to_item(show, ScrollStrategy::Nearest);
-        self.look_inside(cx);
-        cx.notify();
-    }
-
-    /// Enter, or Ctrl Enter to `reveal`.
-    fn enter(&mut self, reveal: bool, window: &mut Window, cx: &mut Context<Self>) {
-        if self.search_job.is_some() && self.files_state.is_none() && !self.moved {
-            self.enter_waits = Some(reveal);
-        } else {
-            self.open_selected(reveal, window, cx);
-        }
-    }
-
-    fn open_selected(&mut self, reveal: bool, window: &mut Window, cx: &mut Context<Self>) {
-        if let Some(choice) = self.selected().cloned() {
-            self.choose(choice, reveal, window, cx);
-        }
-    }
-
-    /// Selects and opens a result, or shows a file in its folder.
-    fn choose(&mut self, choice: Choice, reveal: bool, window: &mut Window, cx: &mut Context<Self>) {
-        let key = choice.key();
-        if let Some(at) = self.rows.iter().position(|row| row.choice().is_some_and(|other| other.key() == key)) {
-            (self.selected, self.moved) = (at, true);
-        }
-        match choice {
-            Choice::Command(_, Some(needs)) | Choice::Own(_, Some(needs)) => {
-                self.message = Some(words::reason_key(needs));
-                cx.notify();
-            }
-            Choice::Command(action, None) => self.finish(Command::Action(action.id), window, cx),
-            Choice::Own(command, None) => self.finish(Command::RunOwn(command), window, cx),
-            Choice::App(app) => self.finish(Command::StartApp(app.launch_id), window, cx),
-            Choice::Page(page) => self.finish(Command::OpenSettingsPage(page.address), window, cx),
-            Choice::File(found) => self.open_file(found.path, reveal, window, cx),
-            Choice::Workspace(name) => self.finish(Command::OpenWorkspace(name.into()), window, cx),
-            Choice::Words(words) => self.set_text(words, window, cx),
-        }
-    }
-
-    /// The file or folder that is selected, for what can be done with a path.
-    fn selected_path(&self) -> Option<ItemPath> {
-        match self.selected()? {
-            Choice::File(found) => Some(found.path.clone()),
-            _ => None,
-        }
-    }
-
-    /// Keeps the words that led to something.
-    fn remember(&mut self) {
-        let words: SharedString = self.text.trim().to_owned().into();
-        if !words.is_empty() {
-            self.recent.retain(|old| *old != words);
-            self.recent.insert(0, words);
-            self.recent.truncate(RECENT);
-        }
-    }
-
-    /// Closes the box and lets the window do the rest.
-    fn finish(&mut self, command: Command, window: &mut Window, cx: &mut Context<Self>) {
-        self.remember();
-        self.close(window, cx);
-        let run = self.run.clone();
-        // Later, because the window may ask this box something while it runs the command.
-        window.defer(cx, move |window, cx| run(command, window, cx));
     }
 }

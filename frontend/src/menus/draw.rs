@@ -205,7 +205,7 @@ fn mark(row: &Row, has_icons: bool, colors: &Colors, cx: &App) -> AnyElement {
         return img(picture.clone()).size(px(19.)).flex_none().object_fit(ObjectFit::ScaleDown).into_any_element();
     }
     match row.icon {
-        Some(name) => icon(name, px(19.)).text_color(text_color(row, colors)).into_any_element(),
+        Some(name) => icon(name, px(19.)).text_color(row.color.unwrap_or(text_color(row, colors))).into_any_element(),
         // Lines up with the texts below and above.
         None if has_icons => div().w(px(19.)).flex_none().into_any_element(),
         None => div().into_any_element(),

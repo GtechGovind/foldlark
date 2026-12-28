@@ -18,6 +18,7 @@ mod burn_tests;
 pub(crate) mod camera;
 mod check;
 mod claims;
+mod copies;
 mod delete;
 mod edit;
 #[cfg(test)]
@@ -57,6 +58,7 @@ mod settle;
 mod settle_tests;
 mod sort;
 mod split;
+mod sync;
 mod talk;
 #[cfg(test)]
 #[path = "../../tests/unit/operations/test_place.rs"]
@@ -101,8 +103,10 @@ use backend_core::{
         pictures::PictureChange,
         queue::Claims,
         rename_many::NewName,
+        sync::Change,
         undo::UndoProblem,
     },
+    store::sync::Folders,
 };
 pub use backend_system::operations::Care;
 use backend_system::{operations::has_recycle_bin, shell::Template};
@@ -111,13 +115,14 @@ use plugin_api::AdminHelper;
 use crate::{
     Cancel, Running, Shared,
     archives::{Archives, How, Password},
+    organise::Organise,
 };
 pub use admin::{AdminQuestion, AdminTask, TakenRights, as_admin};
 pub use again::{delete_for_good, leave, retry};
 pub use camera::{Import, Phone, PhoneItem, Source, What};
 pub use check::Trouble;
 pub use holders::{Holder, LetGo};
-pub(crate) use look::{is_cloud_only, without_nested};
+pub(crate) use look::{drive_is_there, is_cloud_only, is_gone, is_identical, protected_places, real, without_nested};
 pub use new_names::{NewLine, NewNames, NewNamesEvent, RenameList, ToRename};
 pub use rename_many::NAMES_CLASH;
 use settle::Settled;
@@ -133,7 +138,7 @@ type Weigh = fn(&[ItemPath], Option<&Path>, &dyn Fn() -> bool) -> Download;
 /// Everything that changes files. Nothing else in the app may.
 #[derive(Clone)]
 pub struct Operations {
-    shared: Shared,
+    pub(crate) shared: Shared,
     archives: Archives,
     turns: Turns,
     used: Used,
@@ -143,7 +148,7 @@ pub struct Operations {
     /// Tests turn this off to work as on a USB drive.
     has_bin: fn(&Path) -> bool,
     /// Tests have no cloud, so they make up what it would send.
-    downloads: Weigh,
+    pub(crate) downloads: Weigh,
     helper: Arc<AdminHelper>,
     /// Tests keep the notes about rights in their own folder.
     rights_notes: Option<PathBuf>,
@@ -227,6 +232,16 @@ pub enum Task {
         forever: bool,
         /// Ask also when it only goes to the Recycle Bin.
         ask: bool,
+    },
+    /// Makes two folders the same, just as the user has seen it in the plan.
+    Sync {
+        folders: Folders,
+        changes: Vec<Change>,
+    },
+    /// Of files with the same content, one that stays and those that go. Each is compared again before.
+    DeleteCopies {
+        copies: Vec<(ItemPath, Vec<ItemPath>)>,
+        forever: bool,
     },
     /// Gives every item the same new values. An item that has one already keeps it.
     Edit {
@@ -541,6 +556,11 @@ impl Operations {
         Running::start("history", move |events, _| {
             events.send(this.read_history(limit));
         })
+    }
+
+    /// The journal moved tags and notes along with their items.
+    fn marks_moved(&self) {
+        Organise::new(&self.shared).work_ended();
     }
 
     fn settled(&self) -> std::sync::MutexGuard<'_, Settled> {

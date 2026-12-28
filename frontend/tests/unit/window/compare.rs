@@ -1,0 +1,65 @@
+//! The pages that compare two folders and two files.
+
+use backend_core::{
+    actions::ActionId,
+    navigation::{Place, Tool},
+};
+use gpui::TestAppContext;
+
+use super::{
+    tests::{go, messages, place, run, start, until},
+    tests_tags::{click, hears, names, until_done},
+};
+use crate::app::Command;
+
+#[gpui::test]
+fn differences_are_shown_and_copied_across(cx: &mut TestAppContext) {
+    let (folder, view, cx) = start(cx, |_| Place::Home);
+    let (left, right) = (folder.make(r"both\l"), folder.make(r"both\r"));
+    for (path, text) in [(left.join("new.txt"), "new"), (left.join("same.txt"), "1"), (right.join("same.txt"), "1")] {
+        std::fs::write(path, text).unwrap();
+    }
+    go(&view, left.parent().unwrap(), cx);
+    // One selected item cannot be compared, and the app says so.
+    let compare = || Command::Action(ActionId::Compare);
+    until(cx, |cx| names(&view, cx) == 2);
+    cx.simulate_keystrokes("home");
+    run(&view, compare(), cx);
+    assert_eq!(messages(cx), 1);
+    cx.simulate_keystrokes("ctrl-a");
+    run(&view, compare(), cx);
+    assert_eq!(place(&view, cx), Place::Tool(Tool::Compare(left.clone(), right.clone())));
+    until(cx, |cx| hears("new.txt, Only left", cx));
+    assert!(!hears("same.txt", cx));
+    // Nothing is chosen, so the button does nothing.
+    click("tool-to-right", cx);
+    assert!(!right.join("new.txt").exists());
+    cx.simulate_keystrokes("space");
+    click("tool-to-right", cx);
+    until_done(cx, |cx| hears("No differences", cx));
+    assert_eq!(std::fs::read_to_string(right.join("new.txt")).unwrap(), "new");
+    assert!(left.join("new.txt").exists());
+}
+
+#[gpui::test]
+fn two_texts_are_side_by_side_and_n_goes_to_the_next_difference(cx: &mut TestAppContext) {
+    let (folder, view, cx) = start(cx, |_| Place::Home);
+    let inside = folder.make("in");
+    let (a, b) = (inside.join("a.txt"), inside.join("b.txt"));
+    std::fs::write(&a, "one\ntwo\nthree\nfour").unwrap();
+    std::fs::write(&b, "one\n2\nthree\n4").unwrap();
+    let files = Place::Tool(Tool::Files(a.clone(), b.clone()));
+    run(&view, Command::Go(files.clone()), cx);
+    until(cx, |cx| hears("Left: two. Right: 2.", cx));
+    assert!(hears("Differences: 2.", cx));
+    // What is not a text says so, and the page can be read again.
+    std::fs::write(&b, [0, 1, 0, 2, 0, 0, 7]).unwrap();
+    run(&view, Command::Action(ActionId::Refresh), cx);
+    until(cx, |cx| hears("Only texts and pictures can be shown side by side", cx));
+    std::fs::write(&b, "one\ntwo\nthree\nfour").unwrap();
+    click("tool-again", cx);
+    until(cx, |cx| hears("No differences", cx));
+    // Up leads to the folder of the files.
+    run(&view, Command::Action(ActionId::GoUp), cx);
+    assert_eq!(place(&view, cx), Place::Folder(inside));
+}

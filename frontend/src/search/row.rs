@@ -113,7 +113,7 @@ impl Palette {
                         .unwrap_or_default(),
                 )
             }
-            Choice::App(_) | Choice::Page(_) | Choice::Workspace(_) => {
+            Choice::App(_) | Choice::Page(_) | Choice::List(_) | Choice::Workspace(_) => {
                 (choice.kind_name().into(), SharedString::default())
             }
             Choice::Words(_) => Default::default(),
