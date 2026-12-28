@@ -11,7 +11,7 @@ mod scan;
 mod signature;
 pub mod update;
 
-pub use origin::{Origin, origin};
+pub use origin::{Origin, mark_as_foreign, origin};
 pub(crate) use origin::{mark, set_mark};
 pub use permissions::{Access, Level, Right, access};
 pub use scan::{ScanError, Verdict, scan};

@@ -113,8 +113,7 @@ impl Worker<'_> {
         let mut take = |part| {
             match part {
                 Part::Progress(now) => {
-                    last = progress(now);
-                    self.talk.progress(&last);
+                    last = self.tell_progress(now);
                 }
                 Part::Ended(at, how) => {
                     if let (Some(place), Some(is_heard)) = (places.get(at), heard_of.get_mut(at)) {
@@ -170,8 +169,7 @@ impl Worker<'_> {
             let mut last = Progress::default();
             let hold = self.hold(false);
             let copy = copy_of(&file, u64::MAX, &|| hold.wish(), &mut |now| {
-                last = progress(now);
-                self.talk.progress(&last);
+                last = self.tell_progress(now);
             });
             drop(hold);
             self.talk.batch_ended(&last);
@@ -189,15 +187,5 @@ impl Worker<'_> {
                 Err(code) => self.fail(&file, None, code),
             }
         }
-    }
-}
-
-fn progress(now: plugin::Progress) -> Progress {
-    Progress {
-        items_done: now.items_done,
-        items_total: now.items_total,
-        bytes_done: now.bytes_done,
-        bytes_total: now.bytes_total,
-        failures: Vec::new(),
     }
 }

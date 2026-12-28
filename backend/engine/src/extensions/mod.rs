@@ -26,7 +26,7 @@ use backend_core::{
     operations::received::received_name,
     settings::{Manifest, Settings, Trouble, Want},
 };
-use backend_system::operations::OperationError;
+use backend_system::{operations::OperationError, security::mark_as_foreign};
 use plugin_api::extensions::{Item, MOST_FILES, Made, Question, WIDEST};
 
 use crate::{
@@ -146,10 +146,7 @@ impl Extensions {
             // Two with one name are a mistake of the add-on, and neither may get lost.
             let mut file = OpenOptions::new().write(true).create_new(true).open(&path)?;
             io::Write::write_all(&mut file, &bytes)?;
-            // The mark of a file from the internet: Windows warns before it runs. Some drives keep no marks.
-            let mut mark = path.clone().into_os_string();
-            mark.push(":Zone.Identifier");
-            let _ = fs::write(mark, "[ZoneTransfer]\r\nZoneId=3\r\n");
+            mark_as_foreign(&path);
             Ok(path)
         };
         files.into_iter().map(write).collect::<io::Result<_>>().map_err(|error| {

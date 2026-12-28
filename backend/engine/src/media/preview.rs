@@ -15,7 +15,7 @@ use backend_system::{
     media::{MediaError, PreviewFile, Wanted, load_far_picture, load_picture, load_thumbnails, saved_thumbnail},
     operations::OperationError,
 };
-use plugin_api::{Wish, archives::Part, remote::Progress};
+use plugin_api::{Progress, Wish, archives::Part};
 
 use super::{
     JsonLine, Model, OpenMedia, OpenText, Pages, Parts, Picture, Rows, THUMBNAIL_EDGE, Table, is_picture, open,

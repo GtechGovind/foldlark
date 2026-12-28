@@ -1,7 +1,6 @@
 //! Saves what comes in. A file has its name only once it is whole.
 
 use std::{
-    ffi::OsString,
     fs::{self, File, OpenOptions},
     io::{self, Write},
     os::windows::{ffi::OsStrExt, fs::OpenOptionsExt, io::AsRawHandle},
@@ -12,7 +11,7 @@ use backend_core::{
     items::ItemKind,
     operations::{names::keep_both_name, received::received_name},
 };
-use backend_system::folders::long_path;
+use backend_system::{folders::long_path, security::mark_as_foreign};
 use windows::{
     Win32::{
         Foundation::{ERROR_ALREADY_EXISTS, ERROR_DISK_FULL, ERROR_FILE_EXISTS, GENERIC_WRITE, HANDLE},
@@ -28,8 +27,6 @@ use super::Code;
 
 /// Kept free for everything else on the drive.
 const SPARE: u64 = 64 * 1024 * 1024;
-/// Tells Windows that the file is from somewhere else, so that it warns before running a program.
-const FROM_OUTSIDE: &[u8] = b"[ZoneTransfer]\r\nZoneId=3\r\n";
 
 /// Whether `size` bytes fit on the drive of `folder`.
 pub fn has_room(folder: &Path, size: u64) -> bool {
@@ -95,10 +92,7 @@ impl Unfinished {
         let Self { file, path, folder, name, .. } = self;
         remove_when_closed(&file, false).map_err(code)?;
         drop(file);
-        let mut mark = OsString::from(&path);
-        mark.push(":Zone.Identifier");
-        // Drives of cameras and old USB sticks have no place for this.
-        let _ = fs::write(mark, FROM_OUTSIDE);
+        mark_as_foreign(&path);
         let mut free = name.clone();
         loop {
             match move_file(&path, &path.with_file_name(&free)) {
