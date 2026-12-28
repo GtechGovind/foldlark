@@ -23,17 +23,14 @@ use super::{
     user::User,
 };
 
-/// How long a pipe may be busy with somebody else.
-const BUSY_LIMIT: Duration = Duration::from_secs(1);
-
 /// Fails when a pipe with this name exists. Windows decides, so of two copies started together only one wins.
 pub(super) fn create_pipe(name: &str, user: &User) -> io::Result<File> {
     let mode = PIPE_TYPE_MESSAGE | PIPE_READMODE_MESSAGE | PIPE_REJECT_REMOTE_CLIENTS;
     pipe::create(name, user, &user.sid, mode, MAX_MESSAGE.max(MAX_ANSWER) as u32)
 }
 
-/// Sends the message and waits for the answer.
-pub(super) fn send(name: &str, user: &User, message: &[u8]) -> io::Result<Vec<u8>> {
+/// Sends the message and waits for the answer. The pipe may be busy with somebody else until `limit`.
+pub(super) fn send(name: &str, user: &User, message: &[u8], limit: Duration) -> io::Result<Vec<u8>> {
     let started = Instant::now();
     let mut pipe = loop {
         // The other side may learn who we are, but cannot act as us.
@@ -41,7 +38,7 @@ pub(super) fn send(name: &str, user: &User, message: &[u8]) -> io::Result<Vec<u8
             OpenOptions::new().read(true).write(true).security_qos_flags(SECURITY_IDENTIFICATION.0).open(name);
         match options {
             Err(error)
-                if error.raw_os_error() == Some(ERROR_PIPE_BUSY.0.cast_signed()) && started.elapsed() < BUSY_LIMIT =>
+                if error.raw_os_error() == Some(ERROR_PIPE_BUSY.0.cast_signed()) && started.elapsed() < limit =>
             {
                 thread::sleep(Duration::from_millis(10));
             }

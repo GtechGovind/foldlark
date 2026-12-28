@@ -2,7 +2,11 @@
 
 use std::{
     path::{Path, PathBuf},
-    sync::mpsc::{Receiver, sync_channel},
+    sync::{
+        Arc,
+        atomic::AtomicBool,
+        mpsc::{Receiver, sync_channel},
+    },
     thread,
     time::Duration,
 };
@@ -36,10 +40,27 @@ use crate::{
 /// The window waits no longer than this for the log file. The app also works without logs.
 const LOG_LIMIT: Duration = Duration::from_millis(50);
 
-/// What hears of later starts of the app, until it is put to work after the first frame.
-pub struct LaterStarts(pub Option<Listener>);
+/// What hears of later starts of the app.
+pub struct LaterStarts {
+    requests: Running<Request>,
+    /// Set when the app ends.
+    pub is_ending: Arc<AtomicBool>,
+}
 
-impl Global for LaterStarts {}
+/// Keeps it until the first frame. Whoever starts the app before that has its answer, and what it asked waits here.
+pub struct Waiting(pub Option<LaterStarts>);
+
+impl Global for Waiting {}
+
+/// Answers later starts from now on. Without a thread, `None`: nobody can reach this copy.
+pub fn listen(listener: Listener) -> Option<LaterStarts> {
+    let is_ending = listener.ending();
+    let requests = Running::start("later starts", |events, _| {
+        // Only the end of the process lets the newer program start, so that all data is saved by then.
+        std::mem::forget(listener.run(&mut |request| events.send(request)));
+    });
+    Some(LaterStarts { requests: requests.ok()?, is_ending })
+}
 
 /// The last run ended with a crash, and the user does not know that there is a report.
 struct Crashed;
@@ -99,7 +120,7 @@ pub fn open_first_window(ask: Ask, cx: &mut App) {
 
 /// Everything that could make the first frame late. Called once a window is on screen.
 pub fn after_first_frame(cx: &mut App) {
-    if cx.has_global::<LaterStarts>() {
+    if cx.has_global::<Waiting>() {
         start_work(cx);
     }
     // Tests have nothing to start.
@@ -127,7 +148,7 @@ pub fn after_first_frame(cx: &mut App) {
 
 /// What the app does besides drawing: the index, and listening for later starts. Done once.
 pub fn start_work(cx: &mut App) {
-    let listener = cx.remove_global::<LaterStarts>().0;
+    let later = cx.remove_global::<Waiting>().0;
     let engine = Backend::engine(cx);
     // A copy for a test, a private one and one in a folder leave what Windows starts alone.
     let is_the_users = std::env::var_os(instance::DATA).is_none() && !engine.is_private && !super::is_portable(cx);
@@ -140,9 +161,13 @@ pub fn start_work(cx: &mut App) {
         explorer::refresh_program();
     }
     // Another thread deletes, and without one the next start does.
-    cx.background_spawn(async { private::clean_up(&std::env::temp_dir()) }).detach();
-    if let Some(listener) = listener {
-        follow_later_starts(listener, cx);
+    cx.background_spawn(async move {
+        private::clean_up(&std::env::temp_dir());
+        engine.clean_up();
+    })
+    .detach();
+    if let Some(later) = later {
+        follow_later_starts(later.requests, cx);
     }
     super::rules::follow_rules(cx);
     if let Some(Life(life)) = cx.try_global() {
@@ -199,13 +224,7 @@ fn follow_windows(cx: &mut App) {
     .detach();
 }
 
-fn follow_later_starts(listener: Listener, cx: &mut App) {
-    let listen = Running::start("later starts", |events, _| {
-        // Only the end of the process lets the newer program start, so that all data is saved by then.
-        std::mem::forget(listener.run(&mut |request| events.send(request)));
-    });
-    // Without a thread, a later start opens its own window after a second.
-    let Ok(requests) = listen else { return };
+fn follow_later_starts(requests: Running<Request>, cx: &mut App) {
     background::set_reachable(true, cx);
     summon::follow(cx);
     dialogs::follow(cx);
@@ -222,19 +241,19 @@ fn follow_later_starts(listener: Listener, cx: &mut App) {
     .detach();
 }
 
-/// Answers first: opening a window can take longer than the other copy waits.
+/// Answers first: opening a window can take longer than a command or a newer copy waits.
 fn started_again(request: Request, cx: &mut App) {
     if request.newer && cx.windows().is_empty() && !is_working(cx) {
-        request.leave();
-        quit_if_idle(cx);
+        // One that waits no longer asks again.
+        if request.leave() {
+            quit_if_idle(cx);
+        }
         return;
     }
     if let Ask::Run { action, on } = &request.ask {
         return run_action(&request, action_named(action), on.as_deref(), cx);
     }
-    // One that waits no longer opens its own window, but a second one does no harm.
-    request.accept();
-    if request.ask != Ask::Ready {
+    if request.accept() && request.ask != Ask::Ready {
         open_window(request.ask, Job::start(events::APP_WINDOW), cx);
     }
 }

@@ -5,6 +5,7 @@
   "window.cloud.keeping": "Das bleibt jetzt auf diesem PC.",
   "window.cloud.some_failed": "Der Cloud-Dienst hat manches davon nicht angenommen.",
   "window.crashed": "Foldlark wurde wegen eines eigenen Fehlers beendet. Der Bericht ist in den Einstellungen auf der Seite Windows.",
+  "window.no_answer": "Foldlark läuft schon, antwortet aber nicht. Bitte gleich noch einmal versuchen oder es im Task-Manager beenden.",
   "window.frame_times": "{last} ms, langsamstes {slowest} ms",
   "window.add_on.slow": "Das Add-on {} war dreimal zu langsam und ist jetzt aus",
   "window.add_on.crashed": "Das Add-on {} ist dreimal ausgefallen und ist jetzt aus",

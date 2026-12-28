@@ -9,7 +9,11 @@ use backend_core::logs::{self, events};
 use backend_engine::explorer::trim_memory;
 use gpui::{App, AppContext, Global, GraphicalEnvironment, Task, WindowingRequest};
 
-use super::{Backend, quit::quit_if_idle, start::follow_settings};
+use super::{
+    Backend,
+    quit::{is_working, quit_if_idle},
+    start::follow_settings,
+};
 use crate::{sharing, transfers};
 
 /// People often open the next window soon after closing one. That one needs no new start of the graphics.
@@ -84,6 +88,12 @@ pub fn rest(cx: &mut App) {
             }
         });
         logs::note(events::APP_BACKGROUND);
+        // Files of a locked archive may still be on their way to another folder.
+        while cx.update(|cx| is_working(cx)) {
+            cx.background_executor().timer(REST_AFTER).await;
+        }
+        let engine = cx.update(|cx| Backend::engine(cx));
+        cx.background_spawn(async move { engine.lock_archives() }).await;
         for wait in TRIM_AFTER {
             cx.background_executor().timer(wait).await;
             cx.background_spawn(async { trim_memory() }).await;
