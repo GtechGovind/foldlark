@@ -132,6 +132,7 @@
   "files.pick.name": "Name, *.jpg or /regex/",
   "files.pick.close": "Close",
   "files.pick.select": "Select",
+  "files.pick.add": "Add to selection",
   "files.pick.found": "{} match",
   "files.pick.one": "1 matches",
   "files.pick.type.any": "Any type",

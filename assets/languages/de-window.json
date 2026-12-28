@@ -107,7 +107,7 @@
   "window.pane.right_active": "Rechte Seite, aktiv",
   "window.pane.lower_right": "Rechte Seite unten",
   "window.pane.lower_right_active": "Rechte Seite unten, aktiv",
-  "window.pane.target": "Hierher wird kopiert und verschoben",
+  "window.pane.target": "Ziel für Kopieren und Verschieben",
   "window.pane.close": "Diese Seite schließen",
   "window.same_folder": "Beide Seiten zeigen denselben Ordner, es gibt also nichts zu verschieben.",
   "window.loading": "Wird geladen…",

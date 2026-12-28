@@ -38,7 +38,7 @@ fn four_panes_open_and_close_with_the_keyboard(cx: &mut TestAppContext) {
     assert_eq!(shown(&view, cx), named(&[left, lower_left, (Side::Right, "three"), (Side::LowerRight, "four")]));
     let names: Vec<_> = spoken(cx).into_iter().filter_map(|node| Some(node["label"].as_str()?.to_owned())).collect();
     // Files go to the pane that was active before, and only that one says so.
-    for (name, count) in [("Lower right side, active", 1), ("Lower left side", 1), ("Copy and move go here", 1)] {
+    for (name, count) in [("Lower right side, active", 1), ("Lower left side", 1), ("Target for copy and move", 1)] {
         assert_eq!(names.iter().filter(|own| *own == name).count(), count, "{name}");
     }
     let mut at = |name| cx.debug_bounds(name).unwrap();

@@ -180,6 +180,8 @@ impl FolderView {
             Ok(_) if count == 1 => t("files.pick.one").to_owned(),
             Ok(_) => t_with("files.pick.found", number(count)),
         };
+        // What is selected already stays so.
+        let select = if self.selection.count() == 0 { "files.pick.select" } else { "files.pick.add" };
         let kind = KINDS.iter().find(|(kind, _)| *kind == bar.kind).map_or("", |(_, label)| label);
         let days = DATES.iter().find(|(days, _)| *days == bar.days).map_or("", |(_, label)| label);
         div()
@@ -224,7 +226,7 @@ impl FolderView {
                     .child(hint),
             )
             .child(
-                text_button("pick-select", t("files.pick.select"), true, cx)
+                text_button("pick-select", t(select), true, cx)
                     .small()
                     .disabled(count == 0)
                     .on_click(cx.listener(|this, _, window, cx| this.pick(window, cx))),

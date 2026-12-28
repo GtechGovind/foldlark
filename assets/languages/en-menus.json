@@ -209,7 +209,7 @@
   "menus.terminal.paste": "Paste",
   "menus.workspace.switch": "Switch workspace",
   "menus.workspace.rename": "Rename",
-  "menus.workspace.remove": "Remove",
+  "menus.workspace.remove": "Remove, its tabs stay open",
   "menus.tab.reopen": "Reopen closed tab",
   "menus.view.beside": "Columns in the list",
   "menus.view.more_columns": "More columns…",

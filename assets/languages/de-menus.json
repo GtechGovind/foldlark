@@ -209,7 +209,7 @@
   "menus.terminal.paste": "Einfügen",
   "menus.workspace.switch": "Arbeitsbereich wechseln",
   "menus.workspace.rename": "Umbenennen",
-  "menus.workspace.remove": "Entfernen",
+  "menus.workspace.remove": "Entfernen, die Tabs bleiben offen",
   "menus.tab.reopen": "Geschlossenen Tab wieder öffnen",
   "menus.view.beside": "Spalten in der Liste",
   "menus.view.more_columns": "Weitere Spalten …",

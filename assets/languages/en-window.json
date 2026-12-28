@@ -107,7 +107,7 @@
   "window.pane.right_active": "Right side, active",
   "window.pane.lower_right": "Lower right side",
   "window.pane.lower_right_active": "Lower right side, active",
-  "window.pane.target": "Copy and move go here",
+  "window.pane.target": "Target for copy and move",
   "window.pane.close": "Close this side",
   "window.same_folder": "Both sides show the same folder, so there is nothing to move.",
   "window.loading": "Loading…",
