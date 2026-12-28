@@ -71,6 +71,9 @@ pub use undo::{next_redo, next_undo};
 use used::Used;
 use work::Worker;
 
+/// What reading the items would download. With a folder, they move there.
+type Weigh = fn(&[ItemPath], Option<&Path>, &dyn Fn() -> bool) -> Download;
+
 /// Everything that changes files. Nothing else in the app may.
 #[derive(Clone)]
 pub struct Operations {
@@ -81,7 +84,7 @@ pub struct Operations {
     /// Tests turn this off to work as on a USB drive.
     has_bin: fn(&Path) -> bool,
     /// Tests have no cloud, so they make up what it would send.
-    downloads: fn(&[ItemPath], Option<&Path>, &dyn Fn() -> bool) -> Download,
+    downloads: Weigh,
 }
 
 /// One thing to do.

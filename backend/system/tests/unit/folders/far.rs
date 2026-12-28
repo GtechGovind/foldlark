@@ -48,7 +48,7 @@ fn stopping_does_not_wait_for_the_server() {
 #[test]
 fn a_server_that_answers_gives_everything() {
     let folder = super::super::test_folder::TestFolder::new();
-    std::fs::write(&folder.0.join("a.txt"), "a").unwrap();
+    std::fs::write(folder.0.join("a.txt"), "a").unwrap();
     let mut names = Vec::new();
     // The same reading, only through the other thread.
     let count = read_far(&folder.0, &|| false, &mut |items| names.extend(items.into_iter().map(|item| item.name)));

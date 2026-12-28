@@ -1,4 +1,4 @@
-use std::{cell::RefCell, rc::Rc};
+use std::{cell::RefCell, path::Path, rc::Rc};
 
 use backend_core::settings::Settings;
 use backend_engine::Engine;
@@ -51,8 +51,8 @@ fn folders_open_here_and_the_rest_in_file_explorer(cx: &mut TestAppContext) {
         cx.run_until_parked();
     }
     let asked = asked.borrow();
-    assert!(matches!(&asked[0], Command::Go(Place::Folder(folder)) if *folder == PathBuf::from(r"C:\Pictures")));
-    assert!(matches!(&asked[1], Command::ShowInExplorer(place) if *place == PathBuf::from("::{Sound}")));
+    assert!(matches!(&asked[0], Command::Go(Place::Folder(folder)) if folder == Path::new(r"C:\Pictures")));
+    assert!(matches!(&asked[1], Command::ShowInExplorer(place) if place == Path::new("::{Sound}")));
     // A place Windows cannot list still leads somewhere.
     view.update(cx, |view, cx| view.take(PlaceEvent::Failed("other"), cx));
     assert!(view.read_with(cx, |view, _| matches!(view.state, State::Failed("tools.places.failed"))));

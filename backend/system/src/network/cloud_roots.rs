@@ -59,7 +59,7 @@ fn roots_in(list: &str, classes: &str) -> Vec<CloudRoot> {
     let Ok(key) = Key::open(list, KEY_READ.0) else { return Vec::new() };
     let mut roots: Vec<CloudRoot> =
         (0..).map_while(|at| key.name(at)).filter_map(|id| root(&format!(r"{classes}\{id}"))).collect();
-    roots.sort_by(|a, b| a.name.to_lowercase().cmp(&b.name.to_lowercase()));
+    roots.sort_by_key(|root| root.name.to_lowercase());
     // Some services leave the entry of an old version behind.
     let mut seen = HashSet::new();
     roots.retain(|root| seen.insert(root.folder.to_string_lossy().to_lowercase()));

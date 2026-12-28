@@ -1,7 +1,7 @@
 use std::{
     cell::RefCell,
     fs,
-    path::PathBuf,
+    path::{Path, PathBuf},
     sync::atomic::{AtomicU32, Ordering},
     thread,
     time::{Duration, Instant},
@@ -424,7 +424,7 @@ fn a_drive_shows_what_is_wrong_and_can_be_ejected(cx: &mut TestAppContext) {
     let card = cx.debug_bounds("home-drive-0").unwrap();
     cx.simulate_click(point(card.right() - px(30.), card.center().y), Modifiers::default());
     cx.run_until_parked();
-    assert!(matches!(&commands.borrow()[..], [Command::Eject(root)] if *root == PathBuf::from(r"Y:\")));
+    assert!(matches!(&commands.borrow()[..], [Command::Eject(root)] if root == Path::new(r"Y:\")));
     view.update(cx, |view, cx| view.show_drives(vec![drive(r"Z:\")], cx));
     view.read_with(cx, |view, _| assert_eq!(view.drives.len(), 1));
     close(&view, &folder, cx);
@@ -456,7 +456,7 @@ fn a_download_goes_to_its_folder_in_one_click_but_never_while_it_runs(cx: &mut T
     cx.run_until_parked();
     let sent = commands.borrow();
     assert!(matches!(&sent[0], Command::Work(FileWork::Move { items, to })
-        if items[0].ends_with("a.jpg") && *to == PathBuf::from(r"C:\Pictures")));
+        if items[0].ends_with("a.jpg") && to == Path::new(r"C:\Pictures")));
     assert!(matches!(&sent[1], Command::Reveal(path) if path.ends_with("b.jpg")));
     drop(sent);
     close(&view, &folder, cx);
