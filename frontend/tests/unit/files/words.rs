@@ -2,16 +2,6 @@ use super::*;
 use std::time::{Duration, UNIX_EPOCH};
 
 #[test]
-fn sizes_are_short() {
-    let cases = [(0, "0 bytes"), (1, "1 byte"), (1023, "1023 bytes"), (1536, "1.5 KB"), (18 * 1024, "18 KB")];
-    for (bytes, text) in cases {
-        assert_eq!(size(bytes), text);
-    }
-    assert_eq!(size(1024 * 1024 - 1), "1.0 MB");
-    assert_eq!(size(u64::MAX), "16384 PB");
-}
-
-#[test]
 fn dates_are_as_people_say_them() {
     // Dec 27 2026, 14:00.
     let now = UNIX_EPOCH + Duration::from_secs(1_798_380_000);

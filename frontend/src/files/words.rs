@@ -9,7 +9,7 @@ use gpui::{Rgba, SharedString};
 
 use crate::ui::{
     icons,
-    text::{self, decimal, t, t_with},
+    text::{self, t, t_with},
     theme::Colors,
 };
 
@@ -88,26 +88,11 @@ pub fn type_name(is_folder: bool, ending: &str) -> String {
 /// Such as "1.9 GB". `total` is what a folder holds, when the index knows it.
 pub fn size_of(item: &Item, total: Option<&Total>) -> String {
     match total {
-        _ if item.kind != ItemKind::Folder => size(item.size),
-        Some(total) if total.is_partial => t_with("files.size.partial", size(total.bytes)),
-        Some(total) => size(total.bytes),
+        _ if item.kind != ItemKind::Folder => text::size(item.size),
+        Some(total) if total.is_partial => t_with("files.size.partial", text::size(total.bytes)),
+        Some(total) => text::size(total.bytes),
         None => String::new(),
     }
-}
-
-fn size(bytes: u64) -> String {
-    const UNITS: [&str; 5] = ["files.size.kb", "files.size.mb", "files.size.gb", "files.size.tb", "files.size.pb"];
-    if bytes < 1024 {
-        return text::size(bytes);
-    }
-    let mut value = bytes as f64 / 1024.;
-    let mut unit = 0;
-    // 1023.5 would be written as "1024 KB".
-    while value >= 1023.5 && unit + 1 < UNITS.len() {
-        value /= 1024.;
-        unit += 1;
-    }
-    t_with(UNITS[unit], decimal(value, usize::from(value < 9.95)))
 }
 
 const MONTHS: [&str; 12] = [
