@@ -1,14 +1,11 @@
 //! Whether a job goes on, stands still or ends. The PC stays awake for it, but not while it stands still.
 
-use std::{cell::RefCell, thread, time::Duration};
+use std::cell::RefCell;
 
 use backend_system::{operations::OperationError, shell::Awake};
 use plugin_api::Wish;
 
 use super::{talk::Talk, turns::Turn, work::Worker};
-
-/// How often work that stands still looks whether it may go on.
-const LOOK: Duration = Duration::from_millis(50);
 
 /// One stretch of work.
 pub struct Hold<'a> {
@@ -51,14 +48,18 @@ impl Hold<'_> {
         }
     }
 
-    /// Waits while the work has to stand still. False when it must end.
-    pub fn may_go_on(&self) -> bool {
-        loop {
-            match self.wish() {
-                Wish::GoOn => return true,
-                Wish::Rest => thread::sleep(LOOK),
-                Wish::Stop => return false,
-            }
+    /// Sleeps while the work has to stand still, until it may go on or must end.
+    pub fn rest(&self) {
+        if self.paused() {
+            self.turn.rest(&|| self.stopped());
+            // Keeps the PC awake again.
+            self.paused();
         }
+    }
+
+    /// Like [`Self::rest`]. False when the work must end.
+    pub fn may_go_on(&self) -> bool {
+        self.rest();
+        !self.stopped()
     }
 }

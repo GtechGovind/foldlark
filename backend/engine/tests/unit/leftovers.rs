@@ -1,3 +1,5 @@
+use std::os::windows::fs::OpenOptionsExt;
+
 use super::*;
 
 struct TestFolder(crate::free_folder::FreeFolder);
@@ -38,6 +40,11 @@ fn only_what_nobody_touched_for_long_is_a_leftover() {
     let film = &at(Kind::OldDownload, 91)[..];
     assert_eq!(names(film), [("film.mkv".into(), 9)]);
     assert_eq!(film[0].items, [folder.0.join("downloads").join("film.mkv")]);
+
+    // Windows' old mark for a file that is only online, which some cloud drives still use.
+    let mut online = fs::File::options();
+    online.write(true).create_new(true).attributes(0x1000).open(folder.0.join("downloads/online.mkv")).unwrap();
+    assert_eq!(names(&at(Kind::OldDownload, 91)), [("film.mkv".into(), 9)]);
 
     // One new file deep inside keeps the whole folder.
     let fresh = fs::File::options().write(true).open(folder.0.join("temp/setup/data/a")).unwrap();

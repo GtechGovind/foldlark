@@ -7,7 +7,7 @@ use std::{
 };
 
 use backend_core::items::ItemKind;
-use plugin_api::remote::{Part, Progress};
+use plugin_api::{Progress, remote::Part};
 
 use super::Item;
 

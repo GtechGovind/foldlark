@@ -9,7 +9,10 @@ use std::{
     time::{Duration, Instant, SystemTime},
 };
 
-use backend_core::settings::{Carried, Meeting, Seen, Settings, SettingsError};
+use backend_core::{
+    files::replace_file,
+    settings::{Carried, Meeting, Seen, Settings, SettingsError},
+};
 
 use super::{REST, SettingsStore, lock, with_changes};
 use crate::Running;
@@ -85,7 +88,7 @@ impl SettingsStore {
         Running::start("export settings", move |events, _| {
             let fields = store.read(Settings::to_carry);
             let text = serde_json::to_vec_pretty(&fields).map_err(|_| SettingsError::Failed);
-            events.send(text.and_then(|text| replace(&file, &text)).map_err(|error| error.code()));
+            events.send(text.and_then(|text| Ok(replace_file(&file, &text)?)).map_err(|error| error.code()));
         })
     }
 
@@ -150,7 +153,7 @@ impl SettingsStore {
         };
         let mut done = Exchanged::default();
         let Some(theirs) = theirs else {
-            replace(&shared, &seen.ours.write()?)?;
+            replace_file(&shared, &seen.ours.write()?)?;
             self.remember(&seen)?;
             return Ok(done);
         };
@@ -176,7 +179,7 @@ impl SettingsStore {
             }
             // Before the settings change, so that a crash in between only repeats this step.
             if new.saves != theirs.saves {
-                replace(&shared, &new.write()?)?;
+                replace_file(&shared, &new.write()?)?;
             }
             let mut carried = now.clone();
             carried.carry_in(&new.settings);
@@ -188,7 +191,7 @@ impl SettingsStore {
             seen.ours = new;
         } else {
             seen.ours.knows(&theirs);
-            replace(&shared, &seen.ours.write()?)?;
+            replace_file(&shared, &seen.ours.write()?)?;
         }
         self.remember(&seen)?;
         Ok(done)
@@ -203,26 +206,8 @@ impl SettingsStore {
     fn remember(&self, seen: &Seen) -> Result<(), SettingsError> {
         let text = serde_json::to_vec(seen).map_err(|_| SettingsError::Failed)?;
         fs::create_dir_all(&self.shared.data)?;
-        replace(&self.shared.data.join(SEEN_NAME), &text)
+        Ok(replace_file(&self.shared.data.join(SEEN_NAME), &text)?)
     }
-}
-
-/// A new file takes the place of the old one in one step, so nobody ever reads half of it.
-fn replace(path: &Path, text: &[u8]) -> Result<(), SettingsError> {
-    let mut new = path.as_os_str().to_owned();
-    new.push(".new");
-    let write = || {
-        let mut file = fs::File::create(&new)?;
-        io::Write::write_all(&mut file, text)?;
-        file.sync_all()?;
-        drop(file);
-        fs::rename(&new, path)
-    };
-    write().map_err(|error| {
-        // Whatever is left of it is of no use.
-        let _ = fs::remove_file(&new);
-        error.into()
-    })
 }
 
 /// Under the next free name in the shared folder.

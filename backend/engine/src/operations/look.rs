@@ -14,14 +14,15 @@ use backend_core::{
     navigation::is_remote,
     operations::{Stamp, Step, danger::ProtectedPlaces, undo::Facts},
 };
-use backend_system::{folders::long_path, operations::OperationError};
+use backend_system::{
+    folders::{is_only_in_cloud, long_path},
+    operations::OperationError,
+};
 use plugin_api::remote::Entry;
 
 use super::seen::Seen;
 use crate::remote::places;
 
-/// Reading such a file would download it: offline, recall on open, recall on data access.
-const CLOUD_ONLY: u32 = 0x1000 | 0x4_0000 | 0x40_0000;
 /// Counting for a question ends after this, so the user never waits long for it. Up to [`MANY`] it goes on.
 const COUNT_LIMIT: Duration = Duration::from_secs(3);
 const REMOTE_LIMIT: Duration = Duration::from_secs(10);
@@ -90,7 +91,7 @@ pub fn facts(step: &Step, seen: &mut Seen) -> Result<Facts, OperationError> {
 
 /// True when reading the file would download it.
 pub fn is_cloud_only(data: &Metadata) -> bool {
-    data.file_attributes() & CLOUD_ONLY != 0
+    is_only_in_cloud(data.file_attributes())
 }
 
 /// True when nothing is at `path`, and its drive is there to say so.

@@ -1,11 +1,12 @@
 use super::{MediaError, Pixels, load_picture, picture};
+use backend_core::locks::lock;
 use std::{
     fs,
     hash::{DefaultHasher, Hash, Hasher},
     io,
     path::{Path, PathBuf},
     sync::{
-        Mutex, PoisonError,
+        Mutex,
         atomic::{AtomicU64, Ordering},
     },
     time::SystemTime,
@@ -69,7 +70,7 @@ impl ThumbnailCache {
     }
 
     fn add(&self, size: u64) {
-        let mut used = self.used.lock().unwrap_or_else(PoisonError::into_inner);
+        let mut used = lock(&self.used);
         *used += size;
         if *used <= self.limit {
             return;

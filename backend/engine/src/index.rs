@@ -7,14 +7,17 @@ use std::{
     io,
     path::{Path, PathBuf},
     sync::{
-        Arc, Mutex, MutexGuard, PoisonError,
+        Arc, Mutex,
         atomic::{AtomicU64, Ordering},
     },
     thread::{self, JoinHandle},
     time::SystemTime,
 };
 
-use backend_core::logs::{Job, events};
+use backend_core::{
+    locks::lock,
+    logs::{Job, events},
+};
 use backend_index::News;
 
 use crate::session::{FindDrives, Session, find_drives, is_reading};
@@ -246,11 +249,6 @@ pub fn join(thread: Option<JoinHandle<()>>) {
         // It only returns an error after a panic, and then there is nothing left to wait for.
         let _ = thread.join();
     }
-}
-
-/// A lock is still good after a panic elsewhere.
-pub fn lock<T>(value: &Mutex<T>) -> MutexGuard<'_, T> {
-    value.lock().unwrap_or_else(PoisonError::into_inner)
 }
 
 #[cfg(test)]

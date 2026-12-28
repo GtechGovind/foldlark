@@ -6,12 +6,13 @@ use std::{
     collections::HashMap,
     io,
     path::PathBuf,
-    sync::{Arc, MutexGuard, PoisonError},
+    sync::{Arc, MutexGuard},
     thread,
 };
 
 use async_channel::{Receiver, Sender};
 use backend_core::{
+    locks::lock,
     logs::{Job, events},
     navigation::Place,
     organise::{Identity, List, ListId, Listed, MarkId, Marked, Organised, check_name, check_note},
@@ -254,7 +255,7 @@ impl Organise {
     }
 
     fn memory(&self) -> MutexGuard<'_, Memory> {
-        self.shared.organised.lock().unwrap_or_else(PoisonError::into_inner)
+        lock(&self.shared.organised)
     }
 }
 

@@ -6,11 +6,14 @@
 use std::{
     fs, io,
     path::{Path, PathBuf},
-    sync::{Arc, Mutex, MutexGuard, PoisonError},
+    sync::{Arc, Mutex, MutexGuard},
     time::Duration,
 };
 
-use backend_core::logs::{Job, events};
+use backend_core::{
+    locks::lock,
+    logs::{Job, events},
+};
 use backend_system::{operations::OperationError, shell::run_script};
 
 use crate::{Cancel, Running, Shared, archives::Archives};
@@ -113,7 +116,7 @@ impl Scripts {
     }
 
     fn running(&self) -> MutexGuard<'_, Vec<(PathBuf, Cancel)>> {
-        self.running.lock().unwrap_or_else(PoisonError::into_inner)
+        lock(&self.running)
     }
 }
 

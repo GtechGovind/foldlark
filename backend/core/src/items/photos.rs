@@ -3,7 +3,7 @@
 //! A camera writes the time on its own clock without saying where it was, so a time here is seconds since 1970
 //! on that clock, not world time.
 
-use super::{ItemKind, calendar};
+use super::{ItemKind, calendar, first_day};
 
 /// Seconds since 1970 on the clock of the place where a photo was taken.
 pub type Taken = i64;
@@ -31,9 +31,7 @@ pub fn taken_at(year: i64, month: i64, day: i64, hour: i64, minute: i64, second:
     if !is_time || !(1985..2100).contains(&year) || !(1..=12).contains(&month) || !(1..=31).contains(&day) {
         return None;
     }
-    // Counts from March, so the leap day comes last. `calendar` goes the other way.
-    let (from_march, years) = ((month + 9) % 12, year - i64::from(month < 3));
-    let days = 365 * years + years / 4 - years / 100 + years / 400 + (153 * from_march + 2) / 5 + day - 1 - 719_468;
+    let days = first_day(year, month) + day - 1;
     let (year_back, month_back, day_back) = calendar(days);
     // The 31st of April would be a day in May.
     let is_real = (year_back, month_back as i64, day_back) == (year, month, day);

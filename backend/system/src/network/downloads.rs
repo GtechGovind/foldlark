@@ -12,13 +12,13 @@ use backend_core::operations::download::Download;
 use windows::{
     Win32::Storage::{
         CloudFilters::{CF_SYNC_ROOT_BASIC_INFO, CF_SYNC_ROOT_INFO_BASIC, CfGetSyncRootInfoByPath},
-        FileSystem::{FILE_ATTRIBUTE_OFFLINE, FILE_ATTRIBUTE_RECALL_ON_DATA_ACCESS, FILE_ATTRIBUTE_RECALL_ON_OPEN},
+        FileSystem::FILE_ATTRIBUTE_RECALL_ON_OPEN,
     },
     core::HSTRING,
 };
 
 use super::{CloudRoot, cloud_roots};
-use crate::folders::long_path;
+use crate::folders::{is_only_in_cloud, long_path};
 
 /// Nobody waits longer for a number. What was not looked at by then counts as unknown.
 const LIMIT: Duration = Duration::from_secs(5);
@@ -81,8 +81,7 @@ pub fn downloads(items: &[PathBuf], to: Option<&Path>, stopped: &dyn Fn() -> boo
 }
 
 fn add(download: &mut Download, data: &Metadata) {
-    let away = FILE_ATTRIBUTE_OFFLINE | FILE_ATTRIBUTE_RECALL_ON_DATA_ACCESS | FILE_ATTRIBUTE_RECALL_ON_OPEN;
-    if data.file_attributes() & away.0 != 0 {
+    if is_only_in_cloud(data.file_attributes()) {
         download.files += 1;
         download.bytes += data.len();
     }

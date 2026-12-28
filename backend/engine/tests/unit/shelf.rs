@@ -1,5 +1,5 @@
 use super::*;
-use std::{fs::File, io::Write};
+use std::{fs::File, io::Write, os::windows::fs::OpenOptionsExt};
 
 struct TestFolder(crate::free_folder::FreeFolder);
 
@@ -53,6 +53,19 @@ fn a_running_download_is_never_offered_to_be_moved() {
     assert_eq!(named(&folder), [running("book.pdf"), running("movie.mp4"), running("plain.png")]);
     drop(open);
     assert_eq!(named(&folder)[2], ("plain.png".to_owned(), false, Some("C:\\Pictures".into())));
+}
+
+#[test]
+fn a_file_that_is_only_online_is_not_opened() {
+    let folder = TestFolder::new("online");
+    let path = folder.0.join("paper.pdf");
+    // Windows' old mark for it, which some cloud drives still use.
+    let open = File::options().write(true).create_new(true).attributes(0x1000).open(&path).unwrap();
+    fs::write(folder.0.join("paper.pdf:Zone.Identifier"), "ReferrerUrl=https://site.test/x").unwrap();
+    let all = read(&folder.0, SystemTime::now(), &place).unwrap();
+    // Opening it would show the other program and the mark.
+    assert!(!all[0].is_running && all[0].site.is_none());
+    drop(open);
 }
 
 #[test]

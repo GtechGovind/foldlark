@@ -4,9 +4,10 @@ use serde::Deserialize;
 use serde_json::{Map, Value};
 
 use super::Settings;
+use crate::files::replace_file;
 use std::{
-    fs::{self, File},
-    io::{self, ErrorKind, Write},
+    fs,
+    io::{self, ErrorKind},
     path::{Path, PathBuf},
 };
 
@@ -131,13 +132,7 @@ impl SettingsFile {
         if let Some(folder) = self.path.parent() {
             fs::create_dir_all(folder)?;
         }
-        let new = self.beside(".new");
-        let mut file = File::create(&new)?;
-        file.write_all(&text)?;
-        // Without this, a power cut could leave the new name with empty content.
-        file.sync_all()?;
-        drop(file);
-        fs::rename(&new, &self.path)?;
+        replace_file(&self.path, &text)?;
         self.known = Some(text);
         Ok(())
     }

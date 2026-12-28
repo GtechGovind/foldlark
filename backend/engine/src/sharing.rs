@@ -3,14 +3,7 @@
 //!
 //! Every reason that arrives is a code for the language file.
 
-use std::{
-    collections::HashMap,
-    io,
-    path::PathBuf,
-    sync::Arc,
-    thread,
-    time::{Duration, Instant},
-};
+use std::{collections::HashMap, io, path::PathBuf, sync::Arc, time::Duration};
 
 use backend_core::logs::{Job, events};
 use backend_system::network;
@@ -46,6 +39,7 @@ impl Sharing {
     pub fn nearby(&self, into: PathBuf, search: bool) -> io::Result<Running<Nearby>> {
         let plugin = self.0.clone();
         Running::start("nearby", move |events, cancel| {
+            let Ok(stop) = cancel.signal() else { return };
             loop {
                 let mut incoming = Incoming::default();
                 let question = Question::Nearby { into: into.clone(), search };
@@ -60,11 +54,7 @@ impl Sharing {
                     // It is started again, and gives up by itself when that does not help.
                     PluginError::Broken | PluginError::TooSlow => {
                         events.send(Nearby::Devices(Vec::new()));
-                        let next = Instant::now() + PAUSE;
-                        while Instant::now() < next && !cancel.is_stopped() {
-                            thread::sleep(PAUSE / 20);
-                        }
-                        if cancel.is_stopped() {
+                        if stop.wait(PAUSE) {
                             return;
                         }
                     }

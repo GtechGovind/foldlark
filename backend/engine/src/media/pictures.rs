@@ -10,6 +10,7 @@ use std::{
 };
 
 use backend_core::{
+    locks::lock,
     logs::{Job, events::THUMBS_LOAD},
     navigation::is_remote,
 };
@@ -40,7 +41,7 @@ impl Slots {
 
     /// Waits for a turn. `None` when the job was cancelled first.
     pub fn take(&self, cancel: &Cancel) -> Option<Slot<'_>> {
-        let mut free = self.free.lock().unwrap_or_else(PoisonError::into_inner);
+        let mut free = lock(&self.free);
         while !cancel.is_stopped() {
             if *free > 0 {
                 *free -= 1;
@@ -54,7 +55,7 @@ impl Slots {
 
 impl Drop for Slot<'_> {
     fn drop(&mut self) {
-        *self.0.free.lock().unwrap_or_else(PoisonError::into_inner) += 1;
+        *lock(&self.0.free) += 1;
         self.0.freed.notify_one();
     }
 }

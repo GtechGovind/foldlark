@@ -9,10 +9,7 @@ use std::{
 };
 
 use windows::{
-    Win32::Storage::FileSystem::{
-        CreateDirectoryExW, FILE_ATTRIBUTE_ENCRYPTED, FILE_ATTRIBUTE_OFFLINE, FILE_ATTRIBUTE_RECALL_ON_DATA_ACCESS,
-        FILE_ATTRIBUTE_RECALL_ON_OPEN, FILE_ATTRIBUTE_REPARSE_POINT,
-    },
+    Win32::Storage::FileSystem::{CreateDirectoryExW, FILE_ATTRIBUTE_ENCRYPTED, FILE_ATTRIBUTE_REPARSE_POINT},
     core::HSTRING,
 };
 
@@ -25,14 +22,10 @@ use super::{
     prepare::check_transfer,
     signals::Gate,
 };
-use crate::folders::long_path;
+use crate::folders::{is_only_in_cloud, long_path};
 
-/// Links, encrypted files, and files that are only online. Reading the last ones would download them.
-const NOT_OURS: u32 = FILE_ATTRIBUTE_REPARSE_POINT.0
-    | FILE_ATTRIBUTE_ENCRYPTED.0
-    | FILE_ATTRIBUTE_OFFLINE.0
-    | FILE_ATTRIBUTE_RECALL_ON_OPEN.0
-    | FILE_ATTRIBUTE_RECALL_ON_DATA_ACCESS.0;
+/// Links and encrypted files. Those that are only online are not ours either.
+const NOT_OURS: u32 = FILE_ATTRIBUTE_REPARSE_POINT.0 | FILE_ATTRIBUTE_ENCRYPTED.0;
 
 impl Found<'_> {
     /// Walks through everything. Only names, sizes and dates are read.
@@ -63,7 +56,7 @@ impl Found<'_> {
         let mut at = 0;
         while at < self.folders.len() {
             if Instant::now() >= next_report {
-                gate.follow(signals);
+                gate.follow_here(signals);
                 report(Progress { failures: std::mem::take(&mut progress.failures), ..*progress });
                 next_report = Instant::now() + TICK;
             }
@@ -96,7 +89,7 @@ impl Found<'_> {
             return self.fail_inside(index, inside, OperationError::LinkStays, progress);
         }
         let entry = Entry { index, inside: inside.into(), look: Look::of(data), attributes: data.file_attributes() };
-        let list = if entry.attributes & NOT_OURS != 0 {
+        let list = if entry.attributes & NOT_OURS != 0 || is_only_in_cloud(entry.attributes) {
             &mut self.for_windows
         } else if data.is_dir() {
             &mut self.folders
@@ -112,7 +105,7 @@ impl Found<'_> {
         let mut missing: HashSet<(usize, Box<Path>)> = HashSet::new();
         for at_folder in 0..self.folders.len() {
             if at_folder % 256 == 0 {
-                gate.follow(signals);
+                gate.follow_here(signals);
             }
             if !gate.pass() {
                 for folder in &self.folders {

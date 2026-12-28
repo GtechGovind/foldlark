@@ -271,6 +271,15 @@ pub fn calendar(day: i64) -> (i64, usize, i64) {
     (block * 400 + year + i64::from(month <= 2), month as usize, of_month)
 }
 
+/// The first day of a month, counted from 1970. The other way round than [`calendar`].
+///
+/// Years are counted from March, so the leap day comes last.
+pub fn first_day(year: i64, month: i64) -> i64 {
+    let year = if month <= 2 { year - 1 } else { year };
+    let of_year = (153 * ((month + 9) % 12) + 2) / 5;
+    year * 365 + year.div_euclid(4) - year.div_euclid(100) + year.div_euclid(400) + of_year - 719_468
+}
+
 #[cfg(test)]
 #[path = "../../tests/unit/items/groups.rs"]
 mod tests;
