@@ -13,11 +13,16 @@ use super::{
     others::{CLOUD, is_on},
     rows::{Menu, Row},
     scripts::SCRIPTS,
+    width,
 };
 use crate::app::Run;
 
 pub const MORE: &str = "menus.more";
 pub const OTHERS: &str = "menus.others";
+/// The list in "More" for the group with [`CHECKS`], when that is longer than [`MOST_TOOLS`].
+pub const TOOLS: &str = "menus.tools";
+const CHECKS: &str = "menus.check_for_viruses";
+const MOST_TOOLS: usize = 2;
 /// The only row of "Other apps" as long as more may come, or when nothing came.
 pub const WAITING: &str = "menus.others.looking";
 pub const NOTHING: &str = "menus.others.none";
@@ -90,6 +95,7 @@ impl Plain {
                 more.iter().position(|group| group[0].id() == CLOUD || (self.is_late && group[0].id() == SCRIPTS));
             let end = late.unwrap_or(more.len());
             more.insert(end, change.into_iter().collect());
+            more.iter_mut().for_each(fold_tools);
             last.push(Row::sub("more", MORE, Menu::new(more)));
         }
         if let Some(rows) = others {
@@ -97,10 +103,17 @@ impl Plain {
                 (true, _) => Some(Row::note(WAITING)),
                 (false, is_empty) => is_empty.then(|| Row::note(NOTHING)),
             };
-            last.push(Row::sub("grid", OTHERS, Menu::new(vec![rows, note.into_iter().collect()])));
+            last.push(Row::sub("shapes", OTHERS, Menu::new(vec![rows, note.into_iter().collect()])));
         }
         first.groups.push(last);
         Menu { tiles: first.tiles, ..Menu::new(first.groups) }
+    }
+}
+
+/// Makes one row of all that looks into the files or changes them.
+fn fold_tools(group: &mut Vec<Row>) {
+    if group.len() > MOST_TOOLS && group.iter().any(|row| row.id() == CHECKS) {
+        *group = vec![Row::sub("ruler", TOOLS, Menu::new(vec![std::mem::take(group)]))];
     }
 }
 
@@ -118,7 +131,12 @@ impl MenuLayer {
         cx: &mut Context<Self>,
     ) {
         let has_others = target.is_some() && is_on(cx);
-        levels.others = has_others.then(Vec::new);
+        if !has_others {
+            // Without a row for them, they stay within reach.
+            levels.more.extend(levels.others.take().filter(|rows| !rows.is_empty()));
+        } else {
+            levels.others.get_or_insert_default();
+        }
         self.plain = Plain { kind, levels, target, is_waiting: has_others, is_late: false };
         self.open_plain(position, run.clone(), window, cx);
         self.ask_scripts(run, cx);
@@ -147,7 +165,10 @@ impl MenuLayer {
         if let Some(open) = &mut self.open
             && let Some(live) = &open.live
         {
-            open.menu = self.plain.shown(live).one_deep();
+            let mut menu = self.plain.shown(live);
+            width::keep(&mut menu, &open.menu);
+            menu.unfold(&open.unfolded);
+            open.menu = menu;
             cx.notify();
         }
     }

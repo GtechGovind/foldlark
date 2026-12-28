@@ -58,6 +58,29 @@ fn a_folder_that_was_used_is_offered_first(cx: &mut TestAppContext) {
 }
 
 #[gpui::test]
+fn folders_nearby_are_offered_and_a_path_is_completed(cx: &mut TestAppContext) {
+    let place = Folder::new();
+    let file = place.file("from/a.txt", "a");
+    let (inside, beside) = (place.folder("from/Zq reports"), place.folder("Zq reports old"));
+    let mut test = Test::new(&place, cx);
+    open(&mut test, &[&file], true);
+    // The open folder comes before the one above it.
+    test.cx.simulate_input("reports");
+    let heard = until_heard(&mut test, "Zq reports old, ");
+    assert!(heard.find("Zq reports, ").unwrap() < heard.find("Zq reports old, ").unwrap());
+    test.press("escape");
+
+    open(&mut test, &[&file], true);
+    let half = beside.to_str().unwrap().strip_suffix("orts old").unwrap();
+    test.cx.simulate_input(half);
+    until_heard(&mut test, "Zq reports old, ");
+    test.press("enter");
+    test.ended();
+    assert_eq!(place.read("Zq reports old/a.txt"), "a");
+    assert!(inside.exists());
+}
+
+#[gpui::test]
 fn a_path_that_is_no_folder_moves_nothing(cx: &mut TestAppContext) {
     let place = Folder::new();
     let file = place.file("a.txt", "a");

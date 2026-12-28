@@ -2,9 +2,9 @@
 
 use backend_core::{
     actions::ActionId,
-    navigation::{Place, Tool},
+    navigation::{Place, Side, Tool},
 };
-use gpui::TestAppContext;
+use gpui::{TestAppContext, VisualTestContext, point, px};
 
 use super::{
     tests::{go, messages, place, run, start, until},
@@ -62,6 +62,33 @@ fn two_texts_are_side_by_side_and_n_goes_to_the_next_difference(cx: &mut TestApp
     // Up leads to the folder of the files.
     run(&view, Command::Action(ActionId::GoUp), cx);
     assert_eq!(place(&view, cx), Place::Folder(inside));
+}
+
+#[gpui::test]
+fn the_page_of_a_tool_gives_its_pane_back_and_backspace_leaves_it_alone(cx: &mut TestAppContext) {
+    let (folder, view, cx) = start(cx, |_| Place::Home);
+    let (left, right) = (folder.make("l"), folder.make("r"));
+    run(&view, Command::Action(ActionId::SplitPanes), cx);
+    go(&view, &left, cx);
+    let tool = Place::Tool(Tool::Compare(left.clone(), right));
+    run(&view, Command::Go(tool.clone()), cx);
+    cx.simulate_keystrokes("backspace");
+    assert_eq!(place(&view, cx), tool, "what was typed there would be lost");
+    let front = cx.debug_bounds("front").unwrap();
+    let pane = cx.debug_bounds("pane-Left").unwrap();
+    assert_eq!(pane.origin - front.origin, point(px(12.), px(12.)), "a tool has no head, and the corners are round");
+    let side = view.read_with(cx, |view, _| view.active_panes().unwrap().active_side());
+    let close = if side == Side::Left { "close-Left" } else { "close-Right" };
+    click(close, cx);
+    assert_eq!(place(&view, cx), Place::Folder(left));
+    let front = cx.debug_bounds("front").unwrap();
+    let pane = cx.debug_bounds(if side == Side::Left { "pane-Left" } else { "pane-Right" }).unwrap();
+    assert!(pane.top() > front.top() + px(60.), "the head of the folder is above it");
+    let is_split = |cx: &mut VisualTestContext| view.read_with(cx, |view, _| view.active_panes().unwrap().is_split());
+    assert!(is_split(cx));
+    // A folder still goes with its pane.
+    click(close, cx);
+    assert!(!is_split(cx));
 }
 
 #[gpui::test]

@@ -183,3 +183,20 @@ fn a_narrow_pane_still_shows_names(cx: &mut TestAppContext) {
     assert!(test.view.read_with(test.cx, |view, _| view.name_width()) >= 140.);
     assert!(test.view.read_with(test.cx, |view, _| view.column_width(&ColumnId::Type).is_some()));
 }
+
+#[gpui::test]
+fn what_is_wrong_with_a_name_never_covers_it(cx: &mut TestAppContext) {
+    let names: Vec<String> = (0..100).map(|at| format!("{at:03}.txt")).collect();
+    let mut test = Test::with(named(&names.iter().map(String::as_str).collect::<Vec<_>>()), cx);
+    // The first one has room below it, the last one stands at the end of the window.
+    for key in ["home", "end"] {
+        test.cx.simulate_keystrokes(key);
+        test.act(ActionId::Rename);
+        test.cx.simulate_input("a?");
+        test.cx.run_until_parked();
+        let name = test.cx.debug_bounds("rename").unwrap();
+        let problem = test.cx.debug_bounds("name-problem").unwrap();
+        assert!(!problem.intersects(&name), "{key}: {problem:?} {name:?}");
+        test.cx.simulate_keystrokes("escape");
+    }
+}

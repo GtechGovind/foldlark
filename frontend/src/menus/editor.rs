@@ -6,10 +6,12 @@ use gpui::{App, Context, Pixels, Point, Window};
 use super::{
     draw::name,
     edit::{can_move, edited, is_other, parts},
+    items::WITH_OTHERS,
     layer::{self, MenuLayer},
     levels::{Levels, MORE, OTHERS},
     naming,
     open::Beside,
+    others::OTHER,
     place::row_top,
     rows::{Menu, Row},
 };
@@ -108,7 +110,7 @@ fn entry(editing: &Editing, edit: &MenuEdit, shown: &Levels, row: &Row, lower: L
     let id = row.id();
     let (is_shown, is_pinned) = (!edit.is_hidden(id), edit.is_pinned(id));
     let level = match lower {
-        Lower::No if is_other(id) => "menus.edit.to_others",
+        Lower::No if is_other(id) || WITH_OTHERS.contains(&id) => "menus.edit.to_others",
         Lower::No => "menus.edit.to_more",
         _ => "menus.edit.to_first",
     };
@@ -187,7 +189,7 @@ impl MenuLayer {
         self.open_plain(editing.corner, editing.run, window, cx);
         // The editor came before all had answered, so they are asked again.
         if self.plain.is_waiting {
-            self.plain.levels.others = Some(Vec::new());
+            self.plain.levels.others.iter_mut().for_each(|rows| rows.retain(|row| row.label != OTHER));
             self.ask_others(cx);
         }
     }

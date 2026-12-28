@@ -132,7 +132,7 @@ anything else takes the offer away. Paths on other PCs are not offered.
 | Home | Alt+Home |
 | Refresh | F5 |
 
-Drag the icon beside the name of the folder to take the folder itself to the other side or to another app.
+Drag the name of the folder to take the folder itself to the other side or to another app.
 
 Backspace goes back. A setting changes it to go up. Another setting goes up when you double-click the empty part of a
 folder. A folder remembers its scroll position and selection when you
@@ -330,10 +330,11 @@ Everything here can also be reached from the right-click menu and from the searc
 
 **The right-click menu** shows what most people use daily. **More** has the rest: copy and move to, checksums, older
 versions, the other ways to copy a path, tags and collections, your commands, add-ons and scripts. **Other apps** has
-what your other programs add. A letter goes to the next row that starts with it. **Change this menu** shows, hides,
-renames and moves rows, and keeps one at the top. "Put on the first level" brings a row up from More or Other apps,
-and "Put into More" or "Put into Other apps" takes it back. **Bring everything back** undoes all of it. Folders, the
-empty space and each type of file have a menu of their own.
+what Windows and your other programs add, such as Edit and Print. A row with an arrow in one of the two opens its list
+below it. A letter goes to the next row that starts with it. **Change this menu** shows, hides, renames and moves
+rows, and keeps one at the top. "Put on the first level" brings a row up from More or Other apps, and "Put into More"
+or "Put into Other apps" takes it back. **Bring everything back** undoes all of it. Folders, the empty space and each
+type of file have a menu of their own.
 
 **Copy to and Move to.** A box opens with the folders you use most. Type a few letters of a folder's name, or a whole
 path, choose with the arrow keys and press Enter.
@@ -368,7 +369,7 @@ freely. Nothing starts until there is one line for each item. One undo brings al
 `/^IMG_\d+/`, choose a type and a date, and press Enter. What was selected before stays selected.
 
 **The shelf** keeps files from many folders for a while. Put the selected files on it with `Ctrl+Shift+B`, or drop files
-on the button that appears at the lower right while you drag. `Ctrl+B` opens it. **Copy here** and **Move here** put
+on its row, which appears below the Recycle Bin while you drag. `Ctrl+B` opens it. **Copy here** and **Move here** put
 everything into the open folder, and you can also drag files out of it. A file that was moved or deleted meanwhile is
 marked and skipped. The shelf is empty again after Foldlark has ended.
 
@@ -591,8 +592,8 @@ second chip says where files are looked for: **Everywhere**, **This drive**, **T
 it) or **Only this folder, not below**. The part beside the list shows a look inside the selected file and what can
 be done with it.
 
-Before you type, the box shows your last three searches and a few apps and folders you use often. The searches are
-kept only until the window closes.
+Before you type, the box shows your last two searches, two apps or folders you use often, and the commands for the
+settings and the terminal. The searches are kept only until the window closes.
 
 A command that cannot run now is grey and says why, for example "Select something first".
 

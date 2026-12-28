@@ -2,7 +2,10 @@
 
 use std::time::Duration;
 
-use backend_core::actions::{Focus, Found, Press};
+use backend_core::{
+    actions::{ActionId, Focus, Found, Press},
+    navigation::Place,
+};
 use gpui::{
     AnyElement, Context, InteractiveElement, IntoElement, KeyDownEvent, ParentElement, Role,
     StatefulInteractiveElement, Styled, Task, Window, div, px,
@@ -72,6 +75,12 @@ impl MainWindow {
             return false;
         }
         match app::action_for_key(event, before, focus, &keys(cx)) {
+            // What was typed on the page of a tool would be lost, and nobody expects that from this key.
+            Found::Action(ActionId::GoBack | ActionId::GoUp)
+                if event.keystroke.key == "backspace" && self.is_at_tool() =>
+            {
+                return false;
+            }
             Found::Action(action) => self.run_action(action, window, cx),
             Found::Waits => self.begun = app::press_of(event).map(|press| Begun { press, _forget: forget(cx) }),
             Found::Nothing => return false,
@@ -79,6 +88,10 @@ impl MainWindow {
         cx.notify();
         cx.stop_propagation();
         true
+    }
+
+    fn is_at_tool(&self) -> bool {
+        self.current().is_some_and(|(_, place)| matches!(place, Place::Tool(_)))
     }
 
     /// Says that a second press is expected.

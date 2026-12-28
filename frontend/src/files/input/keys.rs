@@ -52,6 +52,10 @@ impl FolderView {
             ActionId::SelectAll => self.selection.all(&self.rows.visible),
             ActionId::SelectMatching => self.open_pick(window, cx),
             ActionId::InvertSelection => self.selection.invert(&self.rows.visible),
+            // The first Escape is for the selection, the next one for the filter.
+            ActionId::ClearSelection if self.selection.count() == 0 && self.filter.is_some() => {
+                self.close_filter(window, cx);
+            }
             ActionId::ClearSelection => self.selection.clear(),
             ActionId::Rename => {
                 let item = self.selection.selected(&self.rows.visible).next();

@@ -20,17 +20,43 @@ const KEYS: Pixels = px(13.);
 const TILE_EDGE: Pixels = px(6.);
 const TILE_GAP: Pixels = px(6.);
 
+/// How far the rows of an open list are moved to the right.
+pub const INSIDE: Pixels = px(20.);
+
 /// Makes the menu, and those beside its rows, as wide as their longest row.
 pub fn fit(menu: &mut Menu, window: &Window, cx: &App) {
-    let rows = menu.groups.iter().flatten().map(|row| of_row(row, window, cx));
-    let widest = rows.fold(px(0.), Pixels::max);
+    fit_one(menu, false, window, cx);
+    for sub in menu.groups.iter_mut().flatten().filter_map(|row| row.sub.as_mut()) {
+        fit_one(sub, true, window, cx);
+    }
+}
+
+/// Keeps the widths of the menu before, so that nothing jumps.
+pub fn keep(menu: &mut Menu, before: &Menu) {
+    menu.width = before.width;
+    for row in menu.groups.iter_mut().flatten() {
+        let old = before.all().find(|old| old.id() == row.id()).and_then(|old| old.sub.as_ref());
+        if let Some((sub, old)) = row.sub.as_mut().zip(old) {
+            sub.width = old.width;
+        }
+    }
+}
+
+fn fit_one(menu: &mut Menu, is_beside: bool, window: &Window, cx: &App) {
+    let widest = widest(menu, is_beside, window, cx);
     let tiles = menu.tiles.iter().map(|tile| of_text(&name(tile), letters(12., cx), window) + TILE_EDGE * 2.);
     let tile = tiles.fold(px(0.), Pixels::max);
     let tiles = tile * menu.tiles.len() + TILE_GAP * menu.tiles.len().saturating_sub(1);
     menu.width = (widest.max(tiles) + PADDING * 2.).ceil().clamp(WIDTH, MOST);
-    for sub in menu.groups.iter_mut().flatten().filter_map(|row| row.sub.as_mut()) {
-        fit(sub, window, cx);
-    }
+}
+
+/// In a menu beside, the lists of its rows open inside it.
+fn widest(menu: &Menu, with_lists: bool, window: &Window, cx: &App) -> Pixels {
+    let of = |row: &Row| {
+        let list = row.sub.as_ref().filter(|_| with_lists).map(|menu| widest(menu, true, window, cx) + INSIDE);
+        of_row(row, window, cx).max(list.unwrap_or_default())
+    };
+    menu.groups.iter().flatten().map(of).fold(px(0.), Pixels::max)
 }
 
 fn of_row(row: &Row, window: &Window, cx: &App) -> Pixels {

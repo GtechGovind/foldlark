@@ -1,4 +1,4 @@
-//! How the shelf looks: a small button, and the card that it opens.
+//! How the shelf looks: its place in the sidebar, and the card that opens beside it.
 
 use std::{ops::Range, path::Path};
 
@@ -7,31 +7,31 @@ use backend_core::{
     items::{Held, ItemPath},
 };
 use gpui::{
-    AnyElement, Context, ExternalPaths, FontWeight, InteractiveElement, IntoElement, KeyDownEvent, MouseButton,
-    MouseDownEvent, MouseMoveEvent, MouseUpEvent, ParentElement, Role, Stateful, StatefulInteractiveElement, Styled,
-    Window, div, prelude::FluentBuilder, px, uniform_list,
+    AnyElement, Context, Div, ExternalPaths, FontWeight, InteractiveElement, IntoElement, KeyDownEvent, MouseButton,
+    MouseDownEvent, MouseMoveEvent, MouseUpEvent, ParentElement, Pixels, Role, Stateful, StatefulInteractiveElement,
+    Styled, Window, div, prelude::FluentBuilder, px, uniform_list,
 };
 use gpui_component::{Disableable, scroll::Scrollbar};
 
 use super::{
     MainWindow,
     shelf::{ShelfWork, kept},
+    sidebar::rows::{note, row_name, sign},
     spring::feels_files,
-    touch_bar,
     words::blocked,
 };
 use crate::{
     files::{InnerDrag, drag_files, dropped_on_disk, kind_icon, words::Kind},
     ui::{
-        controls::{icon_button, pressable, text_button},
-        icons::icon,
+        controls::{icon_button, text_button},
         text::{number, t, t_with},
         theme::{colors, letters, shadow},
-        touch,
     },
 };
 
 const WIDTH: f32 = 340.;
+/// About where its place is.
+const CARD_TOP: f32 = 150.;
 const ROW: f32 = 46.;
 /// Rows in sight. More of them scroll.
 const MOST_ROWS: usize = 6;
@@ -39,79 +39,60 @@ const MOST_ROWS: usize = 6;
 const DRAG_FROM: f32 = 5.;
 
 impl MainWindow {
-    /// `None` while there is nothing on it and no files are dragged over the window.
-    pub(super) fn shelf(&self, window: &Window, cx: &mut Context<Self>) -> Option<AnyElement> {
+    /// Its place below the Recycle Bin. `None` while there is nothing on it and no files are dragged over the window.
+    pub(super) fn shelf_place(&self, is_small: bool, cx: &mut Context<Self>) -> Option<AnyElement> {
         // A page of `tools` hides the files, and nothing may happen to them unseen.
-        if self.cover().is_some() {
-            return None;
-        }
         let count = kept(cx).map_or(0, |basket| basket.all().len());
-        if count == 0 && !self.spring.has_files {
+        if self.cover().is_some() || count == 0 && !self.spring.has_files {
             return None;
         }
-        let colors = colors(cx);
-        let shelf = if self.shelf.is_open && count > 0 {
-            self.shelf_card(count, window, cx)
+        let name = t(if count == 0 { "window.shelf.drop" } else { "window.shelf" });
+        let label = if count == 0 { name.into() } else { title(count) };
+        let place = if is_small {
+            self.rail_button("shelf", label, self.shelf.is_open, cx)
         } else {
-            self.shelf_button(count, cx)
+            self.row("shelf", label.clone().into(), label.into(), self.shelf.is_open, cx)
+                .child(sign("shelf", self.shelf.is_open, cx))
+                .child(row_name(name.into()))
+                .children((count > 0).then(|| note(number(count).into(), cx)))
         };
-        let shelf = shelf
+        let place = place
             .debug_selector(|| "shelf".into())
-            .occlude()
-            .absolute()
-            .right(px(26.))
-            // Above the bar for fingers.
-            .bottom(px(if touch::is_on() { 28. + touch_bar::HEIGHT } else { 28. }))
-            .rounded(px(14.))
-            .border_2()
-            .border_color(gpui::transparent_black())
-            .bg(colors.panel)
-            .shadow(shadow(true, cx))
-            .drag_over::<ExternalPaths>(move |style, _, _, _| style.border_color(colors.accent))
-            .map(|shelf| feels_files(shelf, |spring| spring.is_over_shelf = true, cx))
-            .on_drop(cx.listener(|this, files: &ExternalPaths, window, cx| {
-                cx.stop_propagation();
-                match dropped_on_disk(files, cx) {
-                    Some(files) => this.put_on_shelf(files, window, cx),
-                    None => this.tell(blocked(Needs::OnDisk), window, cx),
-                }
-            }))
-            .on_mouse_move(cx.listener(Self::drag_from_shelf))
-            .on_mouse_up(MouseButton::Left, cx.listener(Self::let_go_on_shelf))
-            .on_mouse_up(MouseButton::Right, cx.listener(Self::let_go_on_shelf));
-        Some(shelf.into_any_element())
-    }
-
-    fn shelf_button(&self, count: usize, cx: &mut Context<Self>) -> Stateful<gpui::Div> {
-        let label = match count {
-            0 => t("window.shelf.drop").into(),
-            1 => t("window.shelf.one").into(),
-            many => t_with("window.shelf.count", number(many)),
-        };
-        let text = if count == 0 { t("window.shelf.drop").into() } else { number(count) };
-        pressable("shelf", label, cx)
-            .h(px(44.))
-            .px(px(14.))
-            .flex()
-            .items_center()
-            .gap(px(9.))
-            .cursor_pointer()
-            .font_weight(FontWeight(640.))
-            .child(icon("shelf", px(20.)).text_color(colors(cx).accent_text))
-            .child(text)
             .on_mouse_down(
                 MouseButton::Left,
                 cx.listener(|this, event: &MouseDownEvent, _, _| {
                     this.shelf.press = Some((event.position, None));
                 }),
             )
-            .on_click(cx.listener(|this, _, window, cx| this.toggle_shelf(window, cx)))
+            .on_click(cx.listener(|this, _, window, cx| this.toggle_shelf(window, cx)));
+        Some(takes_files(place, cx).into_any_element())
     }
 
-    fn shelf_card(&self, count: usize, window: &Window, cx: &mut Context<Self>) -> Stateful<gpui::Div> {
+    /// The open shelf, beside its place.
+    pub(super) fn shelf_card(&self, left: Pixels, window: &Window, cx: &mut Context<Self>) -> Option<AnyElement> {
+        let count = kept(cx).map_or(0, |basket| basket.all().len());
+        if self.cover().is_some() || count == 0 || !self.shelf.is_open {
+            return None;
+        }
+        let card = self
+            .shelf_files(count, window, cx)
+            .debug_selector(|| "shelf-card".into())
+            .occlude()
+            .absolute()
+            .left(left)
+            .top(px(CARD_TOP))
+            .rounded(px(16.))
+            .border_2()
+            .border_color(gpui::transparent_black())
+            .bg(colors(cx).panel)
+            .shadow(shadow(true, cx));
+        Some(takes_files(card, cx).into_any_element())
+    }
+
+    fn shelf_files(&self, count: usize, window: &Window, cx: &mut Context<Self>) -> Stateful<Div> {
         let nowhere = self.shelf_target().is_none();
         let gone = kept(cx).map_or(0, |basket| basket.gone());
-        let title = if count == 1 { t("window.shelf.one").into() } else { t_with("window.shelf.count", number(count)) };
+        let title = title(count);
         let focused = colors(cx).accent_text;
         let rows = cx.processor(|this, rows: Range<usize>, _, cx| {
             rows.filter_map(|at| this.shelf_row(at, cx)).collect::<Vec<_>>()
@@ -222,6 +203,7 @@ impl MainWindow {
                 div().flex_1().min_w_0().child(div().truncate().child(name.clone())).child(
                     div()
                         .truncate()
+                        .text_ellipsis_start()
                         .text_size(letters(12., cx))
                         .text_color(if is_gone { colors.danger } else { colors.muted })
                         .child(place),
@@ -267,4 +249,25 @@ impl MainWindow {
             drag_files(files, self.run.clone(), window, cx);
         }
     }
+}
+
+fn title(count: usize) -> String {
+    if count == 1 { t("window.shelf.one").into() } else { t_with("window.shelf.count", number(count)) }
+}
+
+/// Files let go over the element are put on the shelf, and pressed ones are dragged off it.
+fn takes_files(element: Stateful<Div>, cx: &mut Context<MainWindow>) -> Stateful<Div> {
+    let accent = colors(cx).accent;
+    let element = element.drag_over::<ExternalPaths>(move |style, _, _, _| style.border_color(accent));
+    feels_files(element, |spring| spring.is_over_shelf = true, cx)
+        .on_drop(cx.listener(|this, files: &ExternalPaths, window, cx| {
+            cx.stop_propagation();
+            match dropped_on_disk(files, cx) {
+                Some(files) => this.put_on_shelf(files, window, cx),
+                None => this.tell(blocked(Needs::OnDisk), window, cx),
+            }
+        }))
+        .on_mouse_move(cx.listener(MainWindow::drag_from_shelf))
+        .on_mouse_up(MouseButton::Left, cx.listener(MainWindow::let_go_on_shelf))
+        .on_mouse_up(MouseButton::Right, cx.listener(MainWindow::let_go_on_shelf))
 }

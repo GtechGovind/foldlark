@@ -20,11 +20,12 @@ use crate::{
 };
 
 /// The app has these itself.
-const OURS: [&str; 16] = [
+const OURS: [&str; 17] = [
     "cmd",
     "edit",
     "explore",
     "find",
+    "new",
     "open",
     "openas",
     "opennew",

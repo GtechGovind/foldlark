@@ -75,7 +75,6 @@ impl MainWindow {
             .w(px(34.))
             .h(px(24.))
             .rounded(px(7.))
-            .bg(colors(cx).selected)
             .on_click(cx.listener(move |this, event: &ClickEvent, window, cx| {
                 cx.stop_propagation();
                 let name = |folder: &ItemPath| words::folder_name(folder, &this.sidebar.drives);

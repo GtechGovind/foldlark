@@ -230,7 +230,8 @@ pub fn sign_of(action: ActionId) -> &'static str {
         ActionId::ClearSelection => "close",
         ActionId::Open | ActionId::ShowInExplorer => "folder-open",
         ActionId::GoToTarget | ActionId::CopyPath => "link",
-        ActionId::CheckForViruses | ActionId::OpenTerminalAsAdmin => "shield",
+        ActionId::CheckForViruses => "shield",
+        ActionId::OpenTerminalAsAdmin => "shield-user",
         ActionId::OlderVersions => "history",
         ActionId::ShowProperties => "info",
         ActionId::ExtractHere | ActionId::ExtractToFolder | ActionId::ExtractSmart | ActionId::ExtractTo => "zip",
@@ -272,7 +273,7 @@ pub fn sign_of(action: ActionId) -> &'static str {
         | ActionId::CopyPathNetwork
         | ActionId::CopyPathLinux
         | ActionId::CopyPathWeb => "link",
-        ActionId::Checksums => "shield",
+        ActionId::Checksums => "binary",
         ActionId::ChangePictures => "image",
         ActionId::SplitInto10Mb | ActionId::SplitInto100Mb | ActionId::SplitInto1Gb | ActionId::SplitInto4Gb => "cut",
         ActionId::JoinParts => "file-plus",

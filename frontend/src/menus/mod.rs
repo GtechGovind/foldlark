@@ -43,7 +43,7 @@ use backend_core::{
     settings::{ViewAs, ViewSource},
 };
 use backend_engine::{archives::may_be_inside, menus::Target};
-use gpui::{App, Pixels, Point, SharedString, Window};
+use gpui::{App, Bounds, Pixels, Point, SharedString, Window, point};
 
 use crate::{
     app::{Backend, Run},
@@ -129,6 +129,13 @@ pub fn show_drop(request: DropRequest, heard: Heard<Dropped>, window: &mut Windo
         layer.close(window, cx);
         layer.start(String::new(), Levels { first: menu, ..Levels::default() }, target, position, run, window, cx);
     });
+}
+
+/// Opens the menu of a button below it, with their right edges in line.
+pub fn open_below(mut menu: Menu, button: Bounds<Pixels>, run: Run, window: &mut Window, cx: &mut App) {
+    width::fit(&mut menu, window, cx);
+    let position = button.bottom_right() + point(-menu.width, place::BESIDE);
+    open(menu, position, run, window, cx);
 }
 
 /// Opens any other menu with its corner at `position`.

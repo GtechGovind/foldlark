@@ -15,7 +15,7 @@ use gpui::{
 use super::{Sharing, words, work::part};
 use crate::{
     app::{Backend, Command},
-    home::words::clock,
+    files::words::clock,
     transfers::parts::{bar, row, small_button, text, word},
     ui::{
         controls::text_button,

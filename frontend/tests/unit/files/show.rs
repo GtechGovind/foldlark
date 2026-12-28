@@ -112,13 +112,29 @@ fn the_filter_narrows_and_escape_ends_it(cx: &mut TestAppContext) {
     test.until("fewer rows", |view| names(view) == ["cat.jpg", "cat.txt"]);
     test.act(ActionId::SelectAll);
     let facts = test.view.read_with(test.cx, |view, _| view.facts());
-    assert_eq!((facts.selected, facts.filtered_out, facts.is_filtered), (2, 1, true));
+    assert_eq!((facts.selected, facts.filtered_out), (2, 1));
     test.cx.simulate_keystrokes("escape");
     test.until("all rows", |view| view.rows.visible.len() == 3);
     assert!(test.view.read_with(test.cx, |view, _| view.filter.is_none()));
     // The keyboard is back in the list.
     test.cx.simulate_keystrokes("home");
     assert_eq!(test.selected(), ["cat.jpg"]);
+}
+
+#[gpui::test]
+fn down_leaves_the_filter_for_the_rows_and_a_second_escape_ends_it(cx: &mut TestAppContext) {
+    let folder = TestFolder::new(&["cat.jpg", "cat.txt", "dog.jpg"]);
+    let mut test = Test::at(Place::Folder(folder.0.clone()), cx);
+    test.until("rows", |view| view.state == State::Ready);
+    test.act(ActionId::FilterFolder);
+    test.cx.simulate_input("cat");
+    test.until("fewer rows", |view| names(view) == ["cat.jpg", "cat.txt"]);
+    test.cx.simulate_keystrokes("down home");
+    assert_eq!(test.selected(), ["cat.jpg"]);
+    test.act(ActionId::ClearSelection);
+    assert!(test.selected().is_empty() && test.view.read_with(test.cx, |view, _| view.filter.is_some()));
+    test.act(ActionId::ClearSelection);
+    test.until("all rows", |view| view.filter.is_none() && view.rows.visible.len() == 3);
 }
 
 #[gpui::test]

@@ -11,10 +11,12 @@ use backend_core::{
 };
 use backend_engine::shell::{App as OtherApp, Verb};
 
+use gpui::SharedString;
+
 use super::{
     Dropped, Leaves, Shown, Tools, arrange_menu, drive_menu, drop_menu, groups,
     items::{Apps, Kind, apps_menu, levels},
-    levels::{Levels, MORE, NOTHING, OTHERS, WAITING},
+    levels::{Levels, MORE, NOTHING, OTHERS, TOOLS, WAITING},
     new_menu, pin_group_menu, pin_menu, problem,
     rows::{Choice, Menu, Row},
     server_menu, sort_menu, tab_menu,
@@ -70,13 +72,17 @@ fn each_kind_of_item_has_its_own_rows() {
         "copy_to move_to folder_from_selection make_link put_on_shelf checksums older_versions check_for_viruses
         open_in_editor open_terminal_as_admin show_in_explorer copy_path_as",
     );
+    let others = rows(&one, &folder, &now, Some(&file)).others.unwrap();
+    assert_eq!(labels(&Menu::new(vec![others])), ["verb.edit", "verb.print"]);
+    let mounted = Kind { folder: false, verbs: vec![Verb::Mount] };
+    assert!(both(&rows(&one, &folder, &now, Some(&mounted)))[0].contains(&"mount"));
     let mut of_folder = more.clone();
     of_folder.insert(8, "share_folder");
     assert_eq!(
         both(&rows(&one, &folder, &now, Some(&file))),
         [
             words(
-                "cut copy rename delete open open_with preview verb.edit verb.print make_archive share send_to copy_path
+                "cut copy rename delete open open_with preview make_archive share send_to copy_path
                 open_terminal properties"
             ),
             more.clone()
@@ -314,7 +320,8 @@ fn every_text_is_in_the_language_file() {
     let everything = Situation { is_split: true, ..Situation::default() };
     let verbs = vec![Verb::Edit, Verb::Print, Verb::Play, Verb::SetAsWallpaper, Verb::PinToHome];
     let item = [PathBuf::from(r"C:\a")];
-    let app = OtherApp { name: "Notes".into(), id: "none".into() };
+    let app = OtherApp { name: "Notes".into(), id: "none".into(), icon: None };
+    let text = gpui::black().into();
     let mut menus = vec![
         pins(0, 1),
         drive_menu(&item[0], Leaves::Disconnects, Tools::None),
@@ -324,9 +331,9 @@ fn every_text_is_in_the_language_file() {
         tab_menu(true, &Situation::default(), Rc::new(|_, _, _| {})),
         tab_menu(false, &Situation::default(), Rc::new(|_, _, _| {})),
         drop_menu(Rc::new(|_: Dropped, _, _| {}), true, true),
-        apps_menu(Apps::Looking, &item[0]),
-        apps_menu(Apps::NotForFolders, &item[0]),
-        apps_menu(Apps::Found(vec![app], verbs.clone()), &item[0]),
+        apps_menu(Apps::Looking, &item[0], text),
+        apps_menu(Apps::NotForFolders, &item[0], text),
+        apps_menu(Apps::Found(vec![app], verbs.clone()), &item[0], text),
     ];
     for by in [SortBy::Name, SortBy::Date, SortBy::Type, SortBy::Size] {
         let order = SortOrder { by, ..SortOrder::default() };
@@ -336,14 +343,16 @@ fn every_text_is_in_the_language_file() {
         for folder in [true, false] {
             let kind = Kind { folder, verbs: verbs.clone() };
             for levels in [rows(&item, &place, &everything, Some(&kind)), rows(&[], &place, &everything, None)] {
-                menus.extend([levels.first, Menu::new(levels.more)]);
+                menus.extend([levels.first, Menu::new(levels.more), Menu::new(vec![levels.others.unwrap()])]);
             }
         }
     }
     let codes =
         ["not_found", "access_denied", "no_app", "clipboard_busy", "nothing_selected", "failed", "new"].map(problem);
     let keys = menus.iter().flat_map(Menu::all).flat_map(|row| [Some(row.label), row.blocked]).flatten();
-    for key in keys.chain(codes).chain(["menus.title", MORE, OTHERS, WAITING, NOTHING]).filter(|key| !key.is_empty()) {
+    for key in
+        keys.chain(codes).chain(["menus.title", MORE, TOOLS, OTHERS, WAITING, NOTHING]).filter(|key| !key.is_empty())
+    {
         assert_ne!(t(key), key);
     }
 }
@@ -398,15 +407,23 @@ fn photos_offer_nothing_that_belongs_to_one_folder() {
 }
 
 #[test]
-fn a_list_in_a_list_becomes_a_part_with_a_name() {
+fn a_list_in_a_list_opens_below_its_row_and_closes_again() {
     let row = |label| Row::new("copy", label, Choice::Nothing);
-    let deep =
-        Row::sub("copy", "inner", Menu::new(vec![vec![row("one"), Row::sub("copy", "deeper", Menu::default())]]));
-    let menu = Menu::new(vec![vec![Row::sub("copy", "outer", Menu::new(vec![vec![row("first"), deep, row("last")]]))]]);
-    let menu = menu.one_deep();
-    let groups = &menu.row(0).unwrap().sub.as_ref().unwrap().groups;
-    let labels: Vec<Vec<_>> = groups.iter().map(|group| group.iter().map(|row| row.label).collect()).collect();
-    assert_eq!(labels, [vec!["first"], vec!["inner", "one"], vec!["deeper"], vec!["last"]]);
-    assert!(groups.iter().flatten().all(|row| row.sub.is_none()));
-    assert!(groups[1][0].blocked.is_some());
+    let deeper = Row::sub("copy", "deeper", Menu::new(vec![vec![row("two")]]));
+    let deep = Row::sub("copy", "inner", Menu::new(vec![vec![row("one")], vec![deeper]]));
+    let beside = Menu::new(vec![vec![row("first"), deep, row("last")]]);
+    let mut menu = Menu::new(vec![vec![Row::sub("copy", "outer", beside)]]);
+    let mut shown = |names: &[&'static str]| {
+        menu.unfold(&names.iter().map(|name| SharedString::from(*name)).collect::<Vec<_>>());
+        let beside = menu.row(0).unwrap().sub.as_ref().unwrap();
+        assert_eq!(beside.is_unfolded(1), names.contains(&"inner"));
+        beside.all().map(|row| (row.label, row.inside)).collect::<Vec<_>>()
+    };
+    let closed = [("first", 0), ("inner", 0), ("last", 0)];
+    assert_eq!(shown(&[]), closed);
+    assert_eq!(shown(&["inner"]), [("first", 0), ("inner", 0), ("one", 1), ("deeper", 1), ("last", 0)]);
+    let all = [("first", 0), ("inner", 0), ("one", 1), ("deeper", 1), ("two", 2), ("last", 0)];
+    assert_eq!(shown(&["deeper", "inner"]), all);
+    assert_eq!(shown(&["deeper", "inner"]), all, "doing it again changes nothing");
+    assert_eq!(shown(&["deeper"]), closed);
 }

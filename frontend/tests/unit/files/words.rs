@@ -18,11 +18,11 @@ fn dates_are_as_people_say_them() {
     let ago = |hours: u64| date(Some(now - Duration::from_secs(hours * 3600)), now, 0);
     assert_eq!(date(Some(now), now, 0), "Just now");
     assert_eq!(date(Some(now - Duration::from_secs(18 * 60)), now, 0), "18 min ago");
-    assert_eq!((ago(5), ago(15), ago(39)), ("5 h ago".into(), "Yesterday".into(), "Dec 25".into()));
-    assert_eq!(ago(24 * 365), "Dec 27, 2025");
+    assert_eq!((ago(5), ago(15), ago(39)), ("5 h ago".into(), "Yesterday".into(), "25 Dec".into()));
+    assert_eq!(ago(24 * 365), "27 Dec 2025");
     // Someone 12 hours ahead is already in the next day.
     assert_eq!(date(Some(now - Duration::from_secs(5 * 3600)), now, 12 * 3600), "Yesterday");
-    assert_eq!(date(Some(now + Duration::from_secs(48 * 3600)), now, 0), "Dec 29");
+    assert_eq!(date(Some(now + Duration::from_secs(48 * 3600)), now, 0), "29 Dec");
     assert_eq!(date(None, now, 0), "");
 }
 

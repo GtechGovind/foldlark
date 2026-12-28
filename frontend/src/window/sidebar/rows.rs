@@ -15,7 +15,7 @@ use backend_engine::{
 };
 use gpui::{
     AnyElement, App, AppContext, Context, Div, FontWeight, InteractiveElement, IntoElement, MouseButton,
-    MouseDownEvent, ParentElement, SharedString, Stateful, StatefulInteractiveElement, Styled, Svg, Window, div,
+    MouseDownEvent, ParentElement, SharedString, Stateful, StatefulInteractiveElement, Styled, Window, div,
     prelude::FluentBuilder, px,
 };
 
@@ -27,7 +27,7 @@ use crate::{
     tools,
     ui::{
         controls::{pressable, with_shortcut},
-        icons::{file, folder, icon},
+        icons::{Icon, file, folder, icon},
         text::{number, size, t, t_with},
         theme::{colors, shadow, sizes},
         touch,
@@ -224,7 +224,7 @@ impl MainWindow {
         self.active_panes().is_some_and(|panes| panes.active().current().place == *place)
     }
 
-    pub(super) fn row(
+    pub(in crate::window) fn row(
         &self,
         id: impl Into<gpui::ElementId>,
         label: SharedString,
@@ -298,17 +298,17 @@ pub(super) fn opens(row: Stateful<Div>, place: Place, cx: &mut Context<MainWindo
 }
 
 /// The icon in front of a row.
-pub(super) fn sign(name: &'static str, is_here: bool, cx: &Context<MainWindow>) -> Svg {
+pub(in crate::window) fn sign(name: &'static str, is_here: bool, cx: &Context<MainWindow>) -> Icon {
     let colors = colors(cx);
     icon(name, px(20.)).text_color(if is_here { colors.accent_text } else { colors.text })
 }
 
-pub(super) fn row_name(name: SharedString) -> Div {
+pub(in crate::window) fn row_name(name: SharedString) -> Div {
     div().flex_1().min_w_0().truncate().child(name)
 }
 
 /// A few letters at the end of a row, such as the free space.
-pub(super) fn note(text: SharedString, cx: &Context<MainWindow>) -> Div {
+pub(in crate::window) fn note(text: SharedString, cx: &Context<MainWindow>) -> Div {
     div()
         .flex_none()
         .text_size(px(sizes(cx).text - 2.))

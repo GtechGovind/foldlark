@@ -86,6 +86,7 @@ pub(crate) mod words;
 mod workspaces;
 
 use std::{
+    cell::Cell,
     collections::{HashMap, HashSet},
     rc::Rc,
     time::Instant,
@@ -99,7 +100,7 @@ use backend_core::{
 };
 use backend_engine::archives::may_be_inside;
 use gpui::{
-    AppContext, Context, Entity, FocusHandle, IntoElement, ParentElement, Point, Render, ScrollHandle, Styled,
+    AppContext, Context, Entity, FocusHandle, IntoElement, ParentElement, Pixels, Point, Render, ScrollHandle, Styled,
     Subscription, Window, canvas, div, prelude::*, px,
 };
 
@@ -150,6 +151,8 @@ pub struct MainWindow {
     dragged: Option<TabId>,
     going: Option<Going>,
     tab_strip: ScrollHandle,
+    /// How wide the active tab was drawn. It changes with its name.
+    tab_width: Rc<Cell<Pixels>>,
     address: AddressBar,
     sidebar: Sidebar,
     /// The sheets behind the open one, slid apart.
@@ -212,6 +215,7 @@ impl MainWindow {
             dragged: None,
             going: None,
             tab_strip: ScrollHandle::new(),
+            tab_width: Rc::default(),
             address: AddressBar::new(window, cx),
             sidebar: Sidebar::new(window, cx),
             fan: Fan::default(),
@@ -368,7 +372,7 @@ impl Render for MainWindow {
             side.left(px(12.)).bottom(px(14.)).child(self.sidebar(cards, cx))
         };
         let has_times = Backend::engine(cx).settings.read(|settings| settings.show_frame_times);
-        let shelf = self.shelf(window, cx);
+        let shelf = self.shelf_card(layout.sheets.left(), window, cx);
         let (this, files, colors) = (cx.entity(), cx.entity(), colors(cx));
         div()
             .track_focus(&self.focus)

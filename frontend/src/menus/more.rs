@@ -75,7 +75,7 @@ fn selected(folder: Option<&ItemPath>, items: &[ItemPath], now: &Situation, is_f
     if now.in_archive || now.on_server {
         return vec![send];
     }
-    let mut checks = vec![Row::action(ActionId::Checksums, "shield", "menus.checksums", now)];
+    let mut checks = vec![Row::action(ActionId::Checksums, "binary", "menus.checksums", now)];
     if now.only_archives {
         checks.push(Row::action(ActionId::TestArchive, "check-circle", "menus.test_archive", now));
     }
@@ -160,5 +160,5 @@ fn show_in_explorer(place: &ItemPath) -> Row {
 
 pub fn terminal_as_admin(folder: &ItemPath) -> Row {
     let open = Command::OpenTerminal { folder: folder.clone(), as_admin: true };
-    Row::ask("shield", "menus.open_terminal_as_admin", open)
+    Row::ask("shield-user", "menus.open_terminal_as_admin", open)
 }

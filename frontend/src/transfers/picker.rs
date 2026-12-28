@@ -1,9 +1,17 @@
 //! Copy to and Move to: the folders used most, and all others by a few letters.
 
-use std::rc::Rc;
+use std::{collections::HashSet, path::Path, rc::Rc};
 
-use backend_core::{items::ItemPath, search::Words};
-use backend_engine::{drives::Found, home::HomeEvent};
+use backend_core::{
+    items::ItemPath,
+    navigation::{List, read_typed},
+    search::Words,
+};
+use backend_engine::{
+    drives::Found,
+    home::HomeEvent,
+    places::{Offered, Places},
+};
 use gpui::{
     App, AppContext, Context, Entity, FontWeight, IntoElement, Render, Role, SharedString, Subscription, Window, div,
     prelude::*, px,
@@ -37,6 +45,8 @@ const ROW: f32 = 48.;
 const ROWS: f32 = 7.;
 /// Folders shown before anything is typed.
 const OFTEN: usize = 12;
+/// As many of one folder. More letters lead to the others.
+const NEAR: usize = 20;
 
 /// Hears the chosen folder.
 type Chosen = Rc<dyn Fn(ItemPath, &mut Window, &mut App)>;
@@ -47,6 +57,8 @@ pub struct Picker {
     _typed: Subscription,
     chosen: Chosen,
     often: Vec<ItemPath>,
+    /// The folder of the items and the one above it.
+    near: Vec<ItemPath>,
     /// What fits the letters. `None` until the first answer.
     found: Option<Vec<ItemPath>>,
     selected: usize,
@@ -63,6 +75,7 @@ impl Transfers {
         }
         let key = if moving { "transfers.pick.move" } else { "transfers.pick.copy" };
         let title: SharedString = t_with(key, words::some(&items)).into();
+        let near = items[0].ancestors().skip(1).take(2).map(ItemPath::from).collect();
         let this = cx.weak_entity();
         let chosen: Chosen = Rc::new(move |to: ItemPath, window: &mut Window, cx: &mut App| {
             window.close_dialog(cx);
@@ -73,7 +86,7 @@ impl Transfers {
             // The window may be closing.
             let _ = this.update(cx, |this, cx| this.start(work, window, cx));
         });
-        let picker = cx.new(|cx| Picker::new(title.clone(), chosen, window, cx));
+        let picker = cx.new(|cx| Picker::new(title.clone(), near, chosen, window, cx));
         let input = picker.read(cx).input.clone();
         window.open_dialog(cx, move |dialog, _, cx| {
             sheet(dialog, WIDTH, 0., title.clone(), picker.clone(), cx).margin_top(px(TOP))
@@ -83,7 +96,13 @@ impl Transfers {
 }
 
 impl Picker {
-    fn new(title: SharedString, chosen: Chosen, window: &mut Window, cx: &mut Context<Self>) -> Self {
+    fn new(
+        title: SharedString,
+        near: Vec<ItemPath>,
+        chosen: Chosen,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) -> Self {
         let input = cx.new(|cx| InputState::new(window, cx).placeholder(t("transfers.pick.placeholder")));
         let typed = cx.subscribe(&input, |this, _, event: &InputEvent, cx| {
             if matches!(event, InputEvent::Change) {
@@ -108,6 +127,7 @@ impl Picker {
             _typed: typed,
             chosen,
             often: Vec::new(),
+            near,
             found: None,
             selected: 0,
             _often: often,
@@ -120,35 +140,67 @@ impl Picker {
         cx.notify();
     }
 
-    /// Finds what was typed: a whole path, or letters of a name.
+    /// Finds what was typed: a path, also a part of one, or letters of a name. Folders nearby come first.
     fn look(&mut self, cx: &mut Context<Self>) {
         (self.found, self.selected, self.search) = (None, 0, None);
         cx.notify();
         let text = self.input.read(cx).value().trim().trim_matches('"').to_owned();
+        if text.is_empty() {
+            return;
+        }
         let engine = Backend::engine(cx);
-        if text.contains(['\\', '/']) {
-            let Ok(job) = engine.drives.look(vec![text.replace('/', "\\").into()]) else { return };
-            self.search = Some(cx.spawn(async move |this, cx| {
-                while let Some((path, found)) = job.next().await {
-                    let folder = (found == Found::Folder && path.is_absolute()).then_some(path);
-                    let _ = this.update(cx, |this, cx| this.show_found(folder.into_iter().collect(), cx));
+        let is_path = text.contains(['\\', '/']);
+        let (lists, letters) = if is_path {
+            let typed = read_typed(&text, None, &Places::variable);
+            typed.map(|typed| (vec![typed.list], typed.start)).unwrap_or_default()
+        } else {
+            (self.near.iter().cloned().map(List::Folders).collect(), text.to_lowercase())
+        };
+        let show_hidden = engine.settings.read(|settings| settings.show_hidden);
+        let offers: Vec<_> =
+            lists.into_iter().filter_map(|list| engine.places.suggest(list, show_hidden).ok()).collect();
+        // The list leaves out what is hidden, but a whole path leads there.
+        let whole = is_path.then(|| engine.drives.look(vec![text.replace('/', "\\").into()]).ok()).flatten();
+        let words = if is_path { None } else { Words::parse(&text) };
+        let others = words.and_then(|words| engine.search.folders(words).ok());
+        self.search = Some(cx.spawn(async move |this, cx| {
+            let mut near = Vec::new();
+            if let Some(whole) = whole
+                && let Some((path, Found::Folder)) = whole.next().await
+            {
+                near.push(path);
+            }
+            for offers in offers {
+                let fits = |offered: &Offered| {
+                    let name = offered.name.to_lowercase();
+                    offered.is_folder && if is_path { name.starts_with(&letters) } else { name.contains(&letters) }
+                };
+                let offered = offers.next().await.unwrap_or_default().into_iter().filter(fits).take(NEAR);
+                // Without the line at the end, which is there to go on typing.
+                near.extend(offered.map(|offered| Path::new(&offered.text).components().collect::<ItemPath>()));
+            }
+            let mut seen = HashSet::new();
+            near.retain(|path| path.is_absolute() && seen.insert(path.clone()));
+            // The dialog may be closed by now.
+            if this.update(cx, |this, cx| this.show_near(&near, others.is_none(), cx)).is_err() {
+                return;
+            }
+            let Some(others) = others else { return };
+            while let Some(folders) = others.next().await {
+                let folders = folders.into_iter().filter(|folder| !seen.contains(folder));
+                let all = near.iter().cloned().chain(folders).collect();
+                if this.update(cx, |this, cx| this.show_found(all, cx)).is_err() {
+                    return;
                 }
-            }));
-        } else if let Some(words) = Words::parse(&text)
-            && let Ok(job) = engine.search.folders(words)
-        {
-            self.search = Some(cx.spawn(async move |this, cx| {
-                while let Some(folders) = job.next().await {
-                    if this.update(cx, |this, cx| this.show_found(folders, cx)).is_err() {
-                        return;
-                    }
-                }
-                let _ = this.update(cx, |this, cx| {
-                    // Nothing was sent when nothing was found.
-                    this.found.get_or_insert_default();
-                    cx.notify();
-                });
-            }));
+            }
+            let _ = this.update(cx, |this, cx| this.show_near(&near, true, cx));
+        }));
+    }
+
+    /// Shows the folders nearby until there is more. None are shown as "nothing found" only when all is `done`.
+    fn show_near(&mut self, near: &[ItemPath], done: bool, cx: &mut Context<Self>) {
+        if self.found.is_none() && (done || !near.is_empty()) {
+            self.show_found(near.to_vec(), cx);
         }
     }
 

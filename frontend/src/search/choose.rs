@@ -56,12 +56,18 @@ impl Palette {
         }
     }
 
-    /// Selects and opens a result, or shows a file in its folder.
-    pub(super) fn choose(&mut self, choice: Choice, reveal: bool, window: &mut Window, cx: &mut Context<Self>) {
+    pub(super) fn select(&mut self, choice: &Choice, cx: &mut Context<Self>) {
         let key = choice.key();
         if let Some(at) = self.rows.iter().position(|row| row.choice().is_some_and(|other| other.key() == key)) {
-            (self.selected, self.moved) = (at, true);
+            (self.selected, self.moved, self.message) = (at, true, None);
+            self.look_inside(cx);
+            cx.notify();
         }
+    }
+
+    /// Selects and opens a result, or shows a file in its folder.
+    pub(super) fn choose(&mut self, choice: Choice, reveal: bool, window: &mut Window, cx: &mut Context<Self>) {
+        self.select(&choice, cx);
         match choice {
             Choice::Command(_, Some(needs)) | Choice::Own(_, Some(needs)) => {
                 self.message = Some(words::reason_key(needs));

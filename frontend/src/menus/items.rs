@@ -10,7 +10,7 @@ use backend_engine::{
     archives::{is_archive, stem},
     shell::{App as OtherApp, Verb},
 };
-use gpui::SharedString;
+use gpui::{Rgba, SharedString};
 
 use super::{
     Shown,
@@ -18,6 +18,7 @@ use super::{
     more,
     others::send_to,
     parts::{sort_menu, view_menu},
+    picture::picture,
     rows::{Choice, Menu, Row},
     work::copy_paths,
 };
@@ -28,6 +29,10 @@ use crate::{
 
 /// More would only be hard to choose from. Windows' own chooser has the rest.
 const MOST_APPS: usize = 6;
+
+/// Verbs of Windows that are in "Other apps".
+pub const WITH_OTHERS: [&str; 4] =
+    ["menus.verb.edit", "menus.verb.print", "menus.verb.wallpaper", "menus.verb.pin_to_home"];
 
 /// What Windows says about the one item of a menu.
 pub struct Kind {
@@ -86,7 +91,10 @@ pub fn levels(items: &[ItemPath], place: &Place, now: &Situation, shown: &Shown,
         Place::Home if !items.is_empty() => more::on_home(items, is_folder(items, kind)),
         _ => Vec::new(),
     };
-    Levels { first, more, others: None }
+    // Windows does these with a program of its own, or with that of the file.
+    let mut others = if now.in_archive || now.on_server { Vec::new() } else { verbs(items, kind) };
+    others.retain(|row| WITH_OTHERS.contains(&row.label));
+    Levels { first, more, others: Some(others) }
 }
 
 /// For all drives, and for each one when there are several.
@@ -219,7 +227,7 @@ fn in_folder(
     // It works on what is selected, so nothing has to copy a long list of files.
     let properties = Row::action(ActionId::ShowProperties, "info", "menus.properties", now);
     let about = terminal.into_iter().chain([properties]).collect();
-    Menu { tiles, ..Menu::new(vec![open, verbs(items, kind), give, about]) }
+    Menu { tiles, ..Menu::new(vec![open, ways(items, kind), give, about]) }
 }
 
 /// These items are not the selection of a folder, so each command names them.
@@ -244,7 +252,7 @@ fn on_home(first: &ItemPath, items: &[ItemPath], kind: Option<&Kind>) -> Menu {
     if is_folder(items, kind) {
         about.insert(0, terminal(first, None));
     }
-    Menu::new(vec![open, verbs(items, kind), vec![share, send_to(), copy_path], about])
+    Menu::new(vec![open, ways(items, kind), vec![share, send_to(), copy_path], about])
 }
 
 /// What "Open with" shows.
@@ -256,13 +264,15 @@ pub enum Apps {
     NotForFolders,
 }
 
-pub fn apps_menu(apps: Apps, file: &ItemPath) -> Menu {
+/// `text` is the colour of the text beside the icons.
+pub fn apps_menu(apps: Apps, file: &ItemPath, text: Rgba) -> Menu {
     let (apps, late) = match apps {
         Apps::Looking => return Menu::new(vec![vec![Row::note("menus.looking_for_apps")]]),
         Apps::NotForFolders => return Menu::new(vec![vec![Row::note("menus.folder_opens_here")]]),
         Apps::Found(apps, late) => (apps, late),
     };
-    let app = |app: OtherApp| Row {
+    let app = |mut app: OtherApp| Row {
+        picture: app.icon.take().and_then(|icon| picture(icon, text)),
         name: Some(SharedString::from(app.name.clone())),
         ..Row::new("app", "menus.app", Choice::OpenWith(file.clone(), app))
     };
@@ -300,6 +310,13 @@ fn verbs(items: &[ItemPath], kind: Option<&Kind>) -> Vec<Row> {
     }
 }
 
+/// The verbs that open the item in another way. They are on the first level.
+fn ways(items: &[ItemPath], kind: Option<&Kind>) -> Vec<Row> {
+    let mut rows = verbs(items, kind);
+    rows.retain(|row| !WITH_OTHERS.contains(&row.label));
+    rows
+}
+
 fn verb_row(item: &ItemPath, verb: Verb) -> Row {
     let (icon, label) = match verb {
         Verb::Edit => (Some("edit"), "menus.verb.edit"),
@@ -308,7 +325,7 @@ fn verb_row(item: &ItemPath, verb: Verb) -> Row {
         Verb::SetAsWallpaper => (Some("image"), "menus.verb.wallpaper"),
         Verb::PinToHome => (Some("pin"), "menus.verb.pin_to_home"),
         Verb::Mount => (Some("drive"), "menus.mount"),
-        Verb::RunAsAdmin => (Some("shield"), "menus.verb.run_as_admin"),
+        Verb::RunAsAdmin => (Some("shield-user"), "menus.verb.run_as_admin"),
         Verb::RunAsUser => (None, "menus.verb.run_as_user"),
         Verb::Properties => (Some("info"), "menus.properties"),
     };
