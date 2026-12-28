@@ -5,6 +5,7 @@ use std::{io, thread, time::Duration};
 use backend_core::{
     items::ItemPath,
     logs::{self, events},
+    navigation::is_remote,
 };
 use backend_system::security::{self, holders};
 
@@ -28,7 +29,11 @@ pub enum LetGo {
 impl Operations {
     /// Sends the apps that hold any of `files`, and again when that changes. Ends when nobody holds them any more.
     pub fn holders(&self, files: Vec<ItemPath>) -> io::Result<Running<Vec<Holder>>> {
+        let archives = self.archives.clone();
         Running::start("holders", move |events, cancel| {
+            // Who holds a file on a server is not known here. For something in an archive it is the archive.
+            let on_disk = files.into_iter().filter(|file| !is_remote(file));
+            let files: Vec<_> = on_disk.map(|file| archives.split(&file).map_or(file, |place| place.file)).collect();
             let job = logs::Job::start(events::LOCK_FIND);
             let mut last = match holders(&files) {
                 Ok(found) => {

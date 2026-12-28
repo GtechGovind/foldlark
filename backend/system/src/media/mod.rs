@@ -6,6 +6,7 @@
 mod cache;
 mod com;
 mod convert;
+mod details;
 mod error;
 mod facts;
 mod file;
@@ -14,6 +15,8 @@ mod picture;
 #[cfg(test)]
 #[path = "../../tests/unit/media/samples.rs"]
 mod samples;
+mod shared;
+mod sound;
 #[cfg(test)]
 #[path = "../../tests/unit/media.rs"]
 mod tests;
@@ -22,11 +25,16 @@ mod thumbnails;
 pub use cache::ThumbnailCache;
 pub(crate) use com::use_com;
 pub(crate) use convert::png_of_bitmap;
+pub(crate) use details::write_details;
+pub use details::{Detail, read_details};
 pub use error::MediaError;
 pub use facts::{PictureFacts, picture_facts};
-pub use file::PreviewFile;
+pub(crate) use file::is_only_in_cloud;
+pub use file::{PreviewFile, open_shared};
 pub(crate) use icons::prepare_icons;
-pub use icons::{IconOf, load_icon};
+pub use icons::{IconOf, load_icon, load_icon_in};
 pub(crate) use picture::from_shell_bitmap;
-pub use picture::{Pixels, load_far_picture, load_picture};
-pub use thumbnails::{Thumbnail, Wanted, load_thumbnails, saved_thumbnail};
+pub use picture::{Pixels, from_icon, load_far_picture, load_picture};
+pub use shared::SharedMemory;
+pub use sound::Speaker;
+pub use thumbnails::{Thumbnail, Wanted, load_thumbnails, save_thumbnail, saved_thumbnail};

@@ -2,15 +2,22 @@
 
 use std::{
     collections::{BTreeSet, HashSet},
-    io,
+    fs, io,
     path::Path,
+    process,
+    sync::atomic::{AtomicU32, Ordering},
 };
 
 use backend_core::{
     items::{ItemKind, ItemPath},
+    navigation::is_remote,
     operations::{LinkKind, Step, journal::OperationKind, names::keep_both_name},
 };
-use backend_system::operations::{self as system, Outcome, Refused};
+use backend_system::{
+    operations::{self as system, OperationError, Outcome, Refused},
+    shell::{Template, TemplateContent},
+};
+use plugin_api::archives::Source;
 
 use super::{
     Operations, look,
@@ -33,20 +40,61 @@ impl Operations {
 
 impl Worker<'_> {
     /// Makes an empty item called `name`, or with a number when that is taken.
-    pub fn make(&mut self, inside: &Path, name: &str, kind: ItemKind) {
+    pub fn make_new(&mut self, inside: &Path, name: &str, kind: ItemKind) {
+        if self.operations.archives.split(inside).is_some() {
+            let empty = if kind == ItemKind::Folder { Source::EmptyFolder } else { Source::EmptyFile };
+            return self.make_packed(inside, name, kind, empty);
+        }
+        self.make(inside, name, kind, |path| Step::New { path, kind });
+    }
+
+    pub fn make_from(&mut self, inside: &Path, name: &str, template: Template) {
+        let name = format!("{name}{}", template.ending);
+        match template.content {
+            TemplateContent::Nothing => self.make_new(inside, &name, ItemKind::File),
+            TemplateContent::CopyOf(file) => self.make_copy(inside, &name, file),
+            TemplateContent::Bytes(bytes) => self.make_with(inside, &name, &bytes),
+        }
+    }
+
+    /// Makes an item called `name`, or with a number when that is taken.
+    fn make(&mut self, inside: &Path, name: &str, kind: ItemKind, step: impl FnOnce(ItemPath) -> Step) {
         let path = inside.join(free_name(name, kind, inside, &HashSet::new()));
-        if self.begin(OperationKind::New) && self.make_at(&path, kind) {
+        if self.begin(OperationKind::New) && self.make_at(&path, step(path.clone())) {
             self.summary.made = Some(path);
         }
     }
 
-    fn make_at(&mut self, path: &Path, kind: ItemKind) -> bool {
-        let steps = vec![Step::New { path: path.to_owned(), kind }];
-        self.run_units(&[Unit { from: path.to_owned(), to: None, steps }], &mut || {}) && self.summary.done == 1
+    fn make_at(&mut self, path: &Path, step: Step) -> bool {
+        self.run_units(&[Unit { from: path.to_owned(), to: None, steps: vec![step] }], &mut || {})
+            && self.summary.done == 1
+    }
+
+    fn make_copy(&mut self, inside: &Path, name: &str, file: ItemPath) {
+        if self.operations.archives.split(inside).is_some() {
+            return self.make_packed(inside, name, ItemKind::File, Source::Disk(file));
+        }
+        self.make(inside, name, ItemKind::File, |to| Step::Copy { from: file, to, replace: false });
+    }
+
+    /// From a file of ours it is copied like any other, also to a server or into an archive.
+    fn make_with(&mut self, inside: &Path, name: &str, content: &[u8]) {
+        static NEXT: AtomicU32 = AtomicU32::new(0);
+        let folder = self.operations.shared.data.join("templates");
+        let file = folder.join(format!("{}-{}", process::id(), NEXT.fetch_add(1, Ordering::Relaxed)));
+        match fs::create_dir_all(&folder).and_then(|()| fs::write(&file, content)) {
+            Ok(()) => self.make_copy(inside, name, file.clone()),
+            Err(error) => self.refuse(OperationError::from(error).code()),
+        }
+        // When it stays, the next start with this number writes over it.
+        let _ = fs::remove_file(file);
     }
 
     /// Makes a file with this content.
     pub fn save(&mut self, inside: &Path, name: &str, content: &[u8]) {
+        if is_remote(inside) || self.operations.archives.split(inside).is_some() {
+            return self.make_with(inside, name, content);
+        }
         let path = inside.join(free_name(name, ItemKind::File, inside, &HashSet::new()));
         let step = Step::New { path: path.clone(), kind: ItemKind::File };
         if !self.begin(OperationKind::New) {
@@ -68,6 +116,9 @@ impl Worker<'_> {
 
     /// Makes a link in `folder` for each item. A taken name gets a number.
     pub fn link(&mut self, items: Vec<ItemPath>, folder: &Path, kind: LinkKind) {
+        if is_remote(folder) || self.operations.archives.split(folder).is_some() || self.are_elsewhere(&items) {
+            return self.refuse(OperationError::NotSupported.code());
+        }
         if !self.begin(OperationKind::Link) {
             return;
         }
@@ -94,8 +145,13 @@ impl Worker<'_> {
     /// Puts `items`, which lie beside each other, into a new folder there. All of it is one entry of the history.
     pub fn gather(&mut self, items: Vec<ItemPath>, name: &str) {
         let Some(inside) = items.first().and_then(|item| item.parent()).map(Path::to_owned) else { return };
+        if self.are_elsewhere(&items) {
+            return self.refuse(OperationError::NotSupported.code());
+        }
         let folder = inside.join(free_name(name, ItemKind::Folder, &inside, &HashSet::new()));
-        if !self.begin(OperationKind::Gather) || !self.make_at(&folder, ItemKind::Folder) {
+        if !self.begin(OperationKind::Gather)
+            || !self.make_at(&folder, Step::New { path: folder.clone(), kind: ItemKind::Folder })
+        {
             return;
         }
         // The folder is not one of the items.
@@ -108,6 +164,11 @@ impl Worker<'_> {
         let units: Vec<_> = look::without_nested(items).into_iter().filter_map(unit).collect();
         self.run_units(&units, &mut || {});
         self.summary.made = Some(folder);
+    }
+
+    /// Whether one of them is on a server or in an archive, where Windows cannot do anything.
+    fn are_elsewhere(&self, items: &[ItemPath]) -> bool {
+        items.iter().any(|item| is_remote(item) || self.operations.archives.is_inside(item))
     }
 
     /// Does `work` and tells the user what is new in `folder`.

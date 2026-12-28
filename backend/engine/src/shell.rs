@@ -5,16 +5,20 @@
 
 use std::{io, path::PathBuf, sync::mpsc, thread, time::Duration};
 
-use backend_core::logs::{Job, events};
+use backend_core::{
+    logs::{Job, events},
+    settings::Terminal,
+};
 use backend_system::{
     apps::downloads_folder,
+    folders::link_target,
     input,
     shell::{self, ShellError},
 };
 
 pub use backend_system::{
-    input::{Content, Dragged},
-    shell::{App, Verb},
+    input::{Content, Dragged, is_pen},
+    shell::{App, Template, TemplateContent, Verb},
 };
 
 use crate::{Cancel, Events, Running};
@@ -88,9 +92,16 @@ impl Shell {
         })
     }
 
-    /// Runs a verb from [`Self::offers`], such as Print. Sends an error code when it failed.
-    pub fn run_verb(&self, file: PathBuf, verb: Verb) -> io::Result<Running<&'static str>> {
-        once("verb", move || shell::run_verb(&file, verb))
+    /// The kinds of new files for the "New" menu. Give the chosen one to `Task::NewFrom`. Sends one answer.
+    pub fn templates(&self) -> io::Result<Running<Vec<Template>>> {
+        Running::start("templates", |events, _| {
+            events.send(shell::templates());
+        })
+    }
+
+    /// Where the user puts their own templates, to show that folder.
+    pub fn template_folder(&self) -> Option<PathBuf> {
+        shell::template_folder().ok()
     }
 
     /// Opens a folder in File Explorer, or shows a file selected in its folder.
@@ -101,8 +112,8 @@ impl Shell {
     }
 
     /// Opens a terminal in `folder`. As administrator, Windows asks the user first.
-    pub fn open_terminal(&self, folder: PathBuf, as_admin: bool) -> io::Result<Running<&'static str>> {
-        once("terminal", move || shell::open_terminal(&folder, as_admin))
+    pub fn open_terminal(&self, folder: PathBuf, as_admin: bool, which: Terminal) -> io::Result<Running<&'static str>> {
+        once("terminal", move || shell::open_terminal(&folder, as_admin, which))
     }
 
     /// The user's Downloads folder, also when they moved it to another drive.
@@ -158,12 +169,37 @@ impl Shell {
         Running::start("clipboard", move |_, _| input::clear_cut_files(&moved))
     }
 
+    /// A place on this PC whose path was copied as text. Sends nothing when the clipboard holds anything else.
+    ///
+    /// The text may be private, so it goes no further than this look.
+    pub fn copied_path(&self) -> io::Result<Running<PathBuf>> {
+        Running::start("copied-path", move |events, _| {
+            if let Some(path) = input::path_on_clipboard().filter(|path| path.exists()) {
+                events.send(path);
+            }
+        })
+    }
+
+    /// Where a link or a shortcut leads. Sends nothing for other items.
+    pub fn link_target(&self, item: PathBuf) -> io::Result<Running<PathBuf>> {
+        Running::start("link-target", move |events, _| {
+            if let Some(target) = link_target(&item) {
+                events.send(target);
+            }
+        })
+    }
+
     /// Drags files out of our window until the user lets go. Windows needs this on the window's thread.
     ///
     /// The window keeps getting events meanwhile, so call it from `cx.spawn` and outside of any
     /// `update`. Called inside one, the next event would find the app already in use.
     pub fn drag(&self, files: &[PathBuf]) -> Dragged {
         input::drag_out(files)
+    }
+
+    /// Whether the pointer is over the window that the mouse button was pressed in.
+    pub fn is_over_own_window(&self) -> bool {
+        input::is_over_own_window()
     }
 }
 

@@ -8,7 +8,10 @@ use windows::{
     core::HSTRING,
 };
 
-/// Hears when something directly inside one folder changes.
+const FILES: FILE_NOTIFY_CHANGE =
+    FILE_NOTIFY_CHANGE(FILE_NOTIFY_CHANGE_FILE_NAME.0 | FILE_NOTIFY_CHANGE_SIZE.0 | FILE_NOTIFY_CHANGE_LAST_WRITE.0);
+
+/// Hears when something in a folder changes.
 pub struct Notice(HANDLE);
 
 /// Why [`Notice::wait`] came back.
@@ -23,26 +26,37 @@ pub enum Woken {
 impl Notice {
     /// Hears when files come, go or are written.
     pub fn of_files(folder: &Path) -> Result<Self, FolderError> {
-        Self::open(folder, FILE_NOTIFY_CHANGE_FILE_NAME | FILE_NOTIFY_CHANGE_SIZE | FILE_NOTIFY_CHANGE_LAST_WRITE)
+        Self::open(folder, false, FILES)
+    }
+
+    /// The same for everything below the folder too, and also for folders.
+    pub fn of_everything(folder: &Path) -> Result<Self, FolderError> {
+        Self::open(folder, true, FILES | FILE_NOTIFY_CHANGE_DIR_NAME)
     }
 
     /// Hears when folders come, go or get another name.
-    pub(super) fn of_folders(folder: &Path) -> Result<Self, FolderError> {
-        Self::open(folder, FILE_NOTIFY_CHANGE_DIR_NAME)
+    pub fn of_folders(folder: &Path) -> Result<Self, FolderError> {
+        Self::open(folder, false, FILE_NOTIFY_CHANGE_DIR_NAME)
     }
 
-    fn open(folder: &Path, what: FILE_NOTIFY_CHANGE) -> Result<Self, FolderError> {
+    fn open(folder: &Path, is_deep: bool, what: FILE_NOTIFY_CHANGE) -> Result<Self, FolderError> {
         let folder = HSTRING::from(long_path(folder)?.as_path());
         // SAFETY: the text lives until the call returns, and `drop` closes the handle.
-        Ok(Self(unsafe { FindFirstChangeNotificationW(&folder, false, what)? }))
+        Ok(Self(unsafe { FindFirstChangeNotificationW(&folder, is_deep, what)? }))
     }
 
     /// Sleeps until something changes, `stop` is set or `limit` has passed.
     pub fn wait(&self, stop: &Signal, limit: Option<Duration>) -> Woken {
-        match wait_any(&[stop.handle(), self.0], limit) {
+        Self::wait_for(&[self], stop, limit)
+    }
+
+    /// The same for several folders at once.
+    pub fn wait_for(notices: &[&Self], stop: &Signal, limit: Option<Duration>) -> Woken {
+        let handles: Vec<_> = [stop.handle()].into_iter().chain(notices.iter().map(|notice| notice.0)).collect();
+        match wait_any(&handles, limit) {
             Some(0) => Woken::Stopped,
-            Some(_) => {
-                self.listen_again();
+            Some(place) => {
+                notices[place - 1].listen_again();
                 Woken::Changed
             }
             None => Woken::Quiet,

@@ -4,7 +4,7 @@ use backend_core::settings::{Motion, Settings};
 use backend_engine::instance;
 use gpui::App;
 
-use super::Backend;
+use super::{Backend, dialogs, summon};
 use crate::{
     ui::{motion, theme},
     window,
@@ -25,6 +25,8 @@ pub fn change_settings(change: impl FnOnce(&mut Settings), cx: &mut App) {
     cx.defer(|cx| {
         apply_look(cx);
         window::settings_changed(cx);
+        summon::follow(cx);
+        dialogs::follow(cx);
     });
     let Ok(saved) = saved else { return window::tell("window.busy", cx) };
     cx.spawn(async move |cx| {

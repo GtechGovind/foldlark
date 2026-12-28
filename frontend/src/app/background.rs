@@ -9,8 +9,8 @@ use backend_core::logs::{self, events};
 use backend_engine::explorer::trim_memory;
 use gpui::{App, AppContext, Global, GraphicalEnvironment, Task, WindowingRequest};
 
-use super::{Backend, start::follow_settings};
-use crate::transfers;
+use super::{Backend, quit::quit_if_idle, start::follow_settings};
+use crate::{sharing, transfers};
 
 /// People often open the next window soon after closing one. That one needs no new start of the graphics.
 const REST_AFTER: Duration = Duration::from_secs(5);
@@ -28,6 +28,11 @@ struct Background {
 }
 
 impl Global for Background {}
+
+/// Whether later starts reach this copy, so that it is the one for the whole PC.
+pub fn is_reachable(cx: &App) -> bool {
+    cx.try_global::<Background>().is_some_and(|background| background.reachable)
+}
 
 pub fn set_reachable(reachable: bool, cx: &mut App) {
     cx.default_global::<Background>().reachable = reachable;
@@ -57,12 +62,15 @@ pub fn follow(cx: &mut App) {
 /// deletes are finished first.
 pub fn window_closed(cx: &mut App) {
     let reachable = cx.default_global::<Background>().reachable;
-    let works = transfers::window_closed(reachable, cx);
+    let shares = sharing::window_closed(cx);
+    let works = transfers::window_closed(reachable, cx) || shares;
     if !cx.windows().is_empty() {
         return;
     }
     let stays = Backend::engine(cx).settings.read(|settings| settings.keep_running);
-    if works || stays && reachable { rest(cx) } else { cx.quit() }
+    if works || stays && reachable || !quit_if_idle(cx) {
+        rest(cx);
+    }
 }
 
 /// Lets go of everything that only a window needs.

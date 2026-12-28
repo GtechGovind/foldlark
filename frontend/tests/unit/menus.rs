@@ -13,7 +13,10 @@ use std::{
     time::{Duration, Instant},
 };
 
-use backend_core::actions::ActionId;
+use backend_core::{
+    actions::ActionId,
+    logs::{Job, events::MENU_OPEN},
+};
 use backend_engine::{
     Engine, Running,
     shell::{App as OtherApp, Offer, Verb},
@@ -80,16 +83,16 @@ impl Render for Host {
 
 type Asked = Rc<RefCell<Vec<Command>>>;
 
-struct Test<'a> {
-    cx: &'a mut VisualTestContext,
+pub(super) struct Test<'a> {
+    pub cx: &'a mut VisualTestContext,
     host: Entity<Host>,
     list: FocusHandle,
-    asked: Asked,
+    pub asked: Asked,
     folder: Temp,
 }
 
 impl<'a> Test<'a> {
-    fn new(cx: &'a mut TestAppContext) -> Self {
+    pub fn new(cx: &'a mut TestAppContext) -> Self {
         let folder = Temp::new();
         // The answers come from real threads.
         cx.executor().allow_parking();
@@ -108,7 +111,7 @@ impl<'a> Test<'a> {
         Self { cx, host, list, asked: Asked::default(), folder }
     }
 
-    fn show(&mut self, items: Vec<PathBuf>, now: Situation, at: Point<Pixels>) {
+    pub fn show(&mut self, items: Vec<PathBuf>, now: Situation, at: Point<Pixels>) {
         let request = self.request(items, now, at);
         self.cx.update(|window, cx| show(request, window, cx));
         self.cx.run_until_parked();
@@ -116,7 +119,7 @@ impl<'a> Test<'a> {
 
     fn request(&self, items: Vec<PathBuf>, now: Situation, position: Point<Pixels>) -> Request {
         let place = Place::Folder(self.folder.0.clone());
-        Request { items, place, now, shown: Shown::default(), position, run: self.run() }
+        Request { items, is_folder: false, place, now, shown: Shown::default(), position, run: self.run() }
     }
 
     fn open(&mut self, menu: Menu, at: Point<Pixels>) {
@@ -130,12 +133,12 @@ impl<'a> Test<'a> {
         Rc::new(move |command, _, _| asked.borrow_mut().push(command))
     }
 
-    fn sees(&mut self, label: &'static str) -> Option<Bounds<Pixels>> {
+    pub fn sees(&mut self, label: &'static str) -> Option<Bounds<Pixels>> {
         self.cx.debug_bounds(label)
     }
 
     /// Waits for a thread of the engine. The clock of the window stands still meanwhile.
-    fn wait(&mut self, what: &str, mut done: impl FnMut(&mut Self) -> bool) {
+    pub fn wait(&mut self, what: &str, mut done: impl FnMut(&mut Self) -> bool) {
         let limit = Instant::now() + Duration::from_secs(10);
         while !done(self) {
             assert!(Instant::now() < limit, "{what}");
@@ -237,7 +240,9 @@ fn a_slow_answer_does_not_hold_the_menu_or_move_its_rows(cx: &mut TestAppContext
     })
     .unwrap();
     test.cx.update(|window, cx| {
-        layer::with(window, cx, |layer, window, cx| layer.show_one(request, item, offers, window, cx));
+        layer::with(window, cx, |layer, window, cx| {
+            layer.show_one(request, item, offers, Job::start(MENU_OPEN), window, cx)
+        });
     });
     test.cx.run_until_parked();
     assert!(test.sees("menus.delete").is_none());
@@ -314,7 +319,7 @@ fn a_right_click_beside_an_open_menu_opens_the_next_one(cx: &mut TestAppContext)
     let pressed: Pressed = Rc::new(move |at, window, cx| {
         let (items, place, run) = (vec![file.clone()], place.clone(), run.clone());
         let now = folder_with(1);
-        show(Request { items, place, now, shown: Shown::default(), position: at, run }, window, cx);
+        show(Request { items, is_folder: false, place, now, shown: Shown::default(), position: at, run }, window, cx);
     });
     test.host.update(test.cx, |host, cx| {
         host.pressed = Some(pressed);
@@ -337,7 +342,7 @@ fn open_with_works_when_windows_could_not_be_asked(cx: &mut TestAppContext) {
     // The file is missing, so Windows' chooser does not open.
     let item = [PathBuf::from(r"C:\no-such-7f3a\notes.txt")];
     let place = Place::Folder(r"C:\no-such-7f3a".into());
-    test.open(items::menu(&item, &place, &folder_with(1), Shown::default(), None), Point::default());
+    test.open(items::menu(&item, &place, &folder_with(1), &Shown::default(), None), Point::default());
     let row = test.sees("menus.open_with").unwrap();
     test.cx.simulate_click(row.center(), Modifiers::default());
     test.wait("the user is told", |test| !test.asked.borrow().is_empty());
@@ -356,7 +361,9 @@ fn every_app_can_be_reached_in_a_low_window(cx: &mut TestAppContext) {
     })
     .unwrap();
     test.cx.update(|window, cx| {
-        layer::with(window, cx, |layer, window, cx| layer.show_one(request, item, offers, window, cx));
+        layer::with(window, cx, |layer, window, cx| {
+            layer.show_one(request, item, offers, Job::start(MENU_OPEN), window, cx)
+        });
     });
     test.wait("the menu opens", |test| test.sees("menus.open").is_some());
     test.cx.simulate_keystrokes("down down right");
@@ -444,7 +451,7 @@ fn a_tab_a_pin_and_a_drop_run_their_own_work(cx: &mut TestAppContext) {
     let menus = [
         (tab_menu(false, Rc::new(move |id, _, _| say(&one, format!("{id:?}")))), "menus.tab.to_window"),
         (pin_menu(&r"C:\a".into(), 1, 3, Rc::new(move |to, _, _| say(&two, to.to_string()))), "menus.move_down"),
-        (drop_menu(Rc::new(move |how, _, _| say(&three, format!("{how:?}")))), "menus.drop.move"),
+        (drop_menu(Rc::new(move |how, _, _| say(&three, format!("{how:?}"))), true, true), "menus.drop.move"),
     ];
     for (menu, row) in menus {
         test.open(menu, point(px(40.), px(40.)));

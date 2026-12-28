@@ -119,6 +119,10 @@ impl Turn {
     pub fn must_rest(&self) -> bool {
         let mut tickets = self.line.lock();
         let Some(at) = tickets.place(self.id) else { return false };
+        if tickets.list[at].state == State::Away {
+            // It is not in the way of anybody, and nobody of it.
+            return tickets.list[at].paused;
+        }
         let rests = tickets.list[at].paused || !tickets.may_go_on(at);
         let state = if rests { State::Paused } else { State::Running };
         if std::mem::replace(&mut tickets.list[at].state, state) != state {

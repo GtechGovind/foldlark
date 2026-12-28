@@ -15,15 +15,20 @@ use std::{
 use backend_core::{
     items::{ItemKind, ItemPath},
     logs::{Job, events},
-    search::{Words, rank, small_letter},
+    search::{Filter, Words, rank, small_letter},
 };
 use backend_index::search_folder;
 use backend_system::{
     apps::{list_apps, load_app_icon},
     folders::{list_folder, long_path},
 };
+use plugin_api::Plugin;
 
 pub use crate::index::{IndexDrive, IndexInfo, IndexState};
+pub use crate::{
+    inside::InsideFiles,
+    text_index::{TextIndexInfo, TextIndexState},
+};
 pub use backend_index::{Explore, Explored, Found, KindShare, Scope};
 pub use backend_system::{
     apps::{App, SETTINGS_PAGES, SettingsPage},
@@ -32,13 +37,17 @@ pub use backend_system::{
 
 use crate::{
     Cancel, Events, Running, Shared,
+    git::Git,
     index::Indexing,
+    inside,
     session::{Session, find_drives},
     settings::SettingsStore,
+    text_index::TextIndex,
+    unignored::Unignored,
 };
 
 /// More than anyone reads. One more letter finds the rest.
-const LIMIT: usize = 200;
+pub(crate) const LIMIT: usize = 200;
 /// Folders to choose from in a small list, and how many names they are looked for among.
 const FOLDERS: usize = 40;
 const AMONG: usize = 5_000;
@@ -55,6 +64,12 @@ struct Inner {
     started: AtomicBool,
     index: Indexing,
     apps: Mutex<Apps>,
+    /// Looks inside files, and keeps the index of text.
+    plugin: Arc<Plugin>,
+    text_index: TextIndex,
+    git: Git,
+    /// Files that Git ignores are found too.
+    finds_ignored: AtomicBool,
 }
 
 /// The installed apps, in order of name.
@@ -67,6 +82,8 @@ pub struct Answer {
     /// How many names matched in all.
     pub total: usize,
     pub state: State,
+    /// Only when files were opened to look inside them.
+    pub inside: Option<InsideFiles>,
 }
 
 /// Whether more may come.
@@ -77,16 +94,27 @@ pub enum State {
     ReadingDrives,
     /// Without the index, folders are searched one by one.
     ReadingFolders,
+    /// Files are opened one by one to look inside them.
+    ReadingFiles,
 }
 
-type Send<'a> = &'a Events<Result<Answer, &'static str>>;
+pub(crate) type Send<'a> = &'a Events<Result<Answer, &'static str>>;
 
 impl Search {
-    pub(crate) fn new(shared: &Shared) -> Self {
+    pub(crate) fn new(shared: &Shared, git: Git) -> Self {
+        Self::with_plugin(shared, git, Plugin::new("text-index", &shared.data))
+    }
+
+    pub(crate) fn with_plugin(shared: &Shared, git: Git, plugin: Plugin) -> Self {
+        let plugin = Arc::new(plugin);
         Self(Arc::new(Inner {
             started: AtomicBool::new(false),
             index: Indexing::new(&shared.data.join("index")),
             apps: Mutex::default(),
+            text_index: TextIndex::new(plugin.clone(), shared.data.clone()),
+            plugin,
+            git,
+            finds_ignored: AtomicBool::new(true),
         }))
     }
 
@@ -106,14 +134,17 @@ impl Search {
         }
     }
 
-    /// Brings the index in line with the settings `index` and `index_skips`. Call it when they change.
-    /// Turning it off frees its memory and ends its threads. Returns at once. Does nothing before [`Self::start`].
+    /// Brings searching in line with the settings `index`, `index_skips`, `text_index`, `text_index_folders` and
+    /// `search_ignored`. Call it when they change.
+    /// Turning an index off frees its memory and ends its threads. Returns at once. Before [`Self::start`] nothing begins.
     pub fn follow(&self, settings: &SettingsStore) {
+        self.0.finds_ignored.store(settings.read(|settings| settings.search_ignored), Ordering::Relaxed);
         if !self.0.started.load(Ordering::Relaxed) {
             return;
         }
         let (on, skips) = settings.read(|settings| (settings.index, settings.index_skips.clone()));
         self.0.index.follow(on, skips);
+        settings.read(|settings| self.0.text_index.follow(settings.text_index, &settings.text_index_folders));
     }
 
     /// How the index is doing. Cheap, and never waits.
@@ -129,6 +160,16 @@ impl Search {
     /// Deletes the saved names in the background. An error while the index is on.
     pub fn forget(&self) -> io::Result<()> {
         self.0.index.forget()
+    }
+
+    /// How the index of text is doing. Cheap, and never waits.
+    pub fn text_index_info(&self) -> TextIndexInfo {
+        self.0.text_index.info()
+    }
+
+    /// Turns the index of text off and deletes it, both in the background. Change the setting before.
+    pub fn forget_text(&self) {
+        self.0.text_index.forget();
     }
 
     /// What the index knows about all drives, at most 200 rows. The error is a short code.
@@ -152,15 +193,23 @@ impl Search {
 
     /// Saves the names and ends the index. This waits for the disk, so call it from a worker when the app closes.
     pub fn close(&self) {
+        self.0.text_index.close();
         self.0.index.close();
     }
 
-    /// Finds files and folders. Drop the job when the words change.
+    /// Finds files and folders, by name or by what is inside when the words ask for that. Drop the job when the words change.
     pub fn files(&self, words: Words, scope: Scope) -> io::Result<Running<Result<Answer, &'static str>>> {
         let inner = self.0.clone();
-        Running::start("search", move |events, cancel| match inner.index_for(&scope) {
-            Some(session) => search_index(&session, &words, &scope, events, cancel),
-            None => search_live(&words, &scope, events, cancel),
+        Running::start("search", move |events, cancel| {
+            let finds_ignored = inner.finds_ignored.load(Ordering::Relaxed);
+            let mut unignored = Unignored::new((!finds_ignored).then(|| inner.git.clone()), cancel);
+            match inner.index_for(&scope) {
+                _ if words.needs_files() => {
+                    inside::find(&inner.plugin, &inner.text_index, &words, &scope, &mut unignored, events, cancel);
+                }
+                Some(session) => search_index(&session, &words, &scope, &mut unignored, events, cancel),
+                None => search_live(&words, &scope, &mut unignored, events, cancel),
+            }
         })
     }
 
@@ -271,7 +320,14 @@ fn is_link(folder: &Path) -> bool {
     found.is_some_and(|found| found.file_type().is_symlink())
 }
 
-fn search_index(session: &Session, words: &Words, scope: &Scope, events: Send, cancel: &Cancel) {
+fn search_index(
+    session: &Session,
+    words: &Words,
+    scope: &Scope,
+    unignored: &mut Unignored,
+    events: Send,
+    cancel: &Cancel,
+) {
     let Ok(stop) = cancel.signal() else { return };
     let mut looks_again = true;
     loop {
@@ -281,9 +337,10 @@ fn search_index(session: &Session, words: &Words, scope: &Scope, events: Send, c
         let is_behind = looks_again && !reading && session.index.is_behind();
         looks_again &= !is_behind;
         let has_names = session.index.status().iter().any(|drive| drive.online);
-        let Some(results) = session.index.search(words, scope, LIMIT, &|| cancel.is_stopped()) else { return };
+        let search = |limit| session.index.search(words, scope, limit, &|| cancel.is_stopped());
+        let Some(results) = unignored.best(LIMIT, search) else { return };
         let state = if reading { State::ReadingDrives } else { State::Complete };
-        let answer = Answer { found: results.found, total: results.total, state };
+        let answer = Answer { found: results.found, total: results.total, state, inside: None };
         if !events.send(Ok(answer))
             || !(reading || is_behind)
             || stop.wait(if has_names { LOOK_AGAIN } else { LOOK_SOON })
@@ -294,10 +351,14 @@ fn search_index(session: &Session, words: &Words, scope: &Scope, events: Send, c
 }
 
 /// Reads the folders themselves: with the index off, and on drives it does not cover.
-fn search_live(words: &Words, scope: &Scope, events: Send, cancel: &Cancel) {
+fn search_live(words: &Words, scope: &Scope, unignored: &mut Unignored, events: Send, cancel: &Cancel) {
     let stopped = || cancel.is_stopped();
-    let mut answer = Answer { found: Vec::new(), total: 0, state: State::ReadingFolders };
+    let mut answer = Answer { found: Vec::new(), total: 0, state: State::ReadingFolders, inside: None };
     let mut add = |batch: Vec<Found>| {
+        let batch = unignored.only(batch);
+        if batch.is_empty() {
+            return;
+        }
         answer.total += batch.len();
         answer.found.extend(batch);
         answer.found.sort_unstable_by_key(|found| Reverse(found.rank));
@@ -342,7 +403,11 @@ fn search_inside(
     let result = list_folder(folder, stopped, &mut |items| {
         let matches = items.into_iter().filter_map(|item| {
             let small: String = item.name.chars().map(small_letter).collect();
-            let rank = rank(words.place(small.as_bytes())?, seconds(item.modified), 1, now);
+            let (place, modified) = (words.place(small.as_bytes())?, seconds(item.modified));
+            let is_folder = item.kind == ItemKind::Folder;
+            let fits = |filter: &Filter| filter.fits(small.as_bytes(), is_folder, item.size, modified, now);
+            words.filter().is_none_or(fits).then_some(())?;
+            let rank = rank(place, modified, 1, now);
             Some(Found { path: folder.join(&item.name), item, rank })
         });
         let matches: Vec<Found> = matches.collect();

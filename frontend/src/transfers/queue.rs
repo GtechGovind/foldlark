@@ -3,7 +3,7 @@
 use gpui::{Context, prelude::*};
 use gpui_component::button::Button;
 
-use super::{Transfers, Work, panel::small_button};
+use super::{Transfers, Work, parts::small_button};
 use crate::ui::text::t;
 
 impl Transfers {

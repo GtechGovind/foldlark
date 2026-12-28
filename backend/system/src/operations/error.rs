@@ -36,6 +36,16 @@ pub enum OperationError {
     Blocked,
     /// The copy was not the same as the original, so it was removed.
     VerifyFailed,
+    /// The file is marked as read-only.
+    ReadOnly,
+    /// It is a link, or one file with several names. The others would keep the old content.
+    SeveralNames,
+    /// This kind of file cannot hold what it was given.
+    NotKept,
+    /// This drive or this edition of Windows cannot do it.
+    NotSupported,
+    /// A server said no, or could not be asked. The code says why.
+    Remote(&'static str),
     /// The job stopped before this item was finished.
     Cancelled,
     /// Windows gave a reason that has no code of ours.
@@ -62,6 +72,11 @@ impl OperationError {
             Self::CloudUnavailable => "cloud_unavailable",
             Self::Blocked => "blocked",
             Self::VerifyFailed => "verify_failed",
+            Self::ReadOnly => "read_only",
+            Self::SeveralNames => "several_names",
+            Self::NotKept => "not_kept",
+            Self::NotSupported => "not_supported",
+            Self::Remote(code) => code,
             Self::Cancelled => "cancelled",
             Self::Failed => "failed",
         }

@@ -21,6 +21,7 @@ fn a_job_waits_only_for_one_with_the_same_files() {
     let missing = Task::Copy { items: vec![place.path("from/c.txt")], to: place.path("to") };
     // The case of letters and the way a path is written do not matter.
     let small = Task::Rename { item: item.to_str().unwrap().to_lowercase().into(), name: "c.txt".into() };
+    let claims = |task: &Task| claims(task, &place.operations.archives);
     let shares = |one: &Task, other: &Task| claims(one).share_files(&claims(other));
     assert!(shares(&copy, &same) && shares(&same, &small) && shares(&copy, &small));
     assert!(!shares(&copy, &free) && !shares(&free, &same) && !shares(&copy, &missing));
@@ -79,4 +80,24 @@ fn only_the_files_that_failed_are_tried_again() {
         _ => super::super::Reply::Yes,
     });
     assert!(!place.path("to/tree").exists());
+}
+
+#[test]
+fn archives_and_servers_are_shared_like_files_and_drives() {
+    let place = Place::new();
+    let archive = place.file("x.zip", "only its name matters");
+    let file = place.file("a.txt", "a");
+    let claims = |task: &Task| claims(task, &place.operations.archives);
+    let copy = |item: &Path, to: &Path| Task::Copy { items: vec![item.into()], to: to.into() };
+    // Every change writes the whole archive again.
+    let (one, two) = (copy(&file, &archive.join("one")), copy(&place.path("b.txt"), &archive.join("two")));
+    assert!(claims(&one).share_files(&claims(&two)));
+    let out =
+        Task::Extract { archives: vec![archive.clone()], to: place.path("to"), layout: super::super::Layout::Here };
+    assert!(claims(&one).share_files(&claims(&out)));
+    assert!(!claims(&out).share_files(&claims(&copy(&file, &place.path("other")))));
+
+    let (up, down) = (copy(&file, Path::new(r"\\.\@One\")), copy(Path::new(r"\\.\@One\b"), &place.path("to")));
+    assert!(claims(&up).share_drive(&claims(&down)) && !claims(&up).share_files(&claims(&down)));
+    assert!(!claims(&up).share_drive(&claims(&copy(&file, Path::new(r"\\.\@Two\")))));
 }

@@ -10,7 +10,8 @@ use gpui_component::{WindowExt, dialog::DialogId};
 use super::{
     Transfers,
     confirm::{Step, Weight, ask_yes},
-    parts::{keep_enter, sheet, word},
+    error,
+    parts::{sheet, word},
     words,
 };
 use crate::{
@@ -154,7 +155,7 @@ impl Transfers {
                     Err(code) => {
                         // Said once, not after every job.
                         if this.history.problem.replace(code).is_none() {
-                            this.tell(t_with("transfers.history.problem", words::error(code)), cx);
+                            this.tell(t_with("transfers.history.problem", error(code)), cx);
                         }
                     }
                 }
@@ -180,7 +181,6 @@ impl Transfers {
         div()
             .id("transfers-history")
             .debug_selector(|| "transfers-history".into())
-            .on_key_down(keep_enter)
             .flex()
             .flex_col()
             .child(

@@ -9,7 +9,7 @@ use std::{
 use backend_system::operations::{self as system, OperationError};
 
 use super::{Event, Failure, Progress, Reply};
-use crate::{Cancel, Events};
+use crate::{Cancel, Events, remote::places::is_about_server};
 
 /// The speed shown is an average over about this many seconds.
 const SMOOTH: f64 = 3.0;
@@ -58,7 +58,7 @@ impl<'a> Talk<'a> {
 
     /// Stops the whole job when `reason` would hit every other file too.
     pub fn halt_on(&self, reason: OperationError) {
-        if reason.ends_all() {
+        if reason.ends_all() || is_about_server(reason) {
             self.halted.set(self.halted.get().or(Some(reason.code())));
         }
     }

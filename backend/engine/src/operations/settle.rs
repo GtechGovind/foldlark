@@ -14,7 +14,7 @@ use backend_core::{
 };
 use backend_system::operations::{self as system, OperationError};
 
-use super::{History, Operations, Task, look};
+use super::{History, Operations, Task, look, remote::is_on_server, seen::Seen};
 
 /// Entries of the history that a start keeps.
 const KEPT: usize = 1_000;
@@ -61,23 +61,41 @@ impl Operations {
         let (mut unfinished, mut never_made) = (0, HashSet::new());
         let (mut to_copy, mut to_move) = (Vec::new(), Vec::new());
         for cut in &cut_off {
+            let is_whole = !paths(&cut.step).any(|path| renamed.contains(path));
+            // Looking would sign in to a server only because the app was started. A copy that is not complete never
+            // has the real name there, so nothing broken stays behind.
+            if is_on_server(&cut.step) {
+                self.store(|store| journal::mark_not_done(store, &[cut.id]))?;
+                unfinished += 1;
+                match &cut.step {
+                    Step::Copy { from, to, .. } if is_whole => to_copy.push((from.clone(), to.clone())),
+                    Step::Move { from, to, .. } if is_whole => to_move.push((from.clone(), to.clone())),
+                    _ => {}
+                }
+                continue;
+            }
             // A drive that is not there now is asked again at the next start.
             if !paths(&cut.step).all(look::drive_is_there) {
                 continue;
             }
-            let Ok(facts) = look::facts(&cut.step) else {
+            let edited = if let Step::Edit { path, edits } = &cut.step {
+                system::clean_up_edits(path);
+                system::has_edits(path, edits)
+            } else {
+                false
+            };
+            let Ok(facts) = look::facts(&cut.step, &mut Seen::default()) else {
                 unfinished += 1;
                 continue;
             };
             // Without this, a file with the old name would look as if this step had made it.
             let had_nothing = cut.step.source().is_some_and(|source| never_made.contains(source));
-            if !had_nothing && was_done(&cut.step, &facts) {
+            if edited || !had_nothing && was_done(&cut.step, &facts) {
                 self.settle_done(cut)?;
             } else {
                 self.store(|store| journal::mark_not_done(store, &[cut.id]))?;
                 never_made.extend(cut.step.target());
                 let is_last = matches!(cut.step, Step::Rename { .. });
-                let is_whole = !paths(&cut.step).any(|path| renamed.contains(path));
                 unfinished += usize::from(is_last || is_whole);
                 match &cut.step {
                     Step::Copy { from, to, .. } if is_whole && facts.source.is_some() => {
@@ -90,6 +108,8 @@ impl Operations {
                 }
             }
         }
+        // Not before: whether a step was done also shows in what is left in these folders.
+        self.archives.remove_unfinished();
         let tasks = [(to_copy, false), (to_move, true)].into_iter().filter(|(items, _)| !items.is_empty());
         let cut_off = tasks.map(|(items, moving)| Task::Again { items, moving }).collect();
         // An older entry is more than anyone takes back. When this fails, the next start tries again.

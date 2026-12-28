@@ -7,11 +7,13 @@
 mod between;
 mod care;
 mod com;
+mod edits;
 mod error;
 mod exact;
 mod fast;
 mod fast_file;
 mod fast_look;
+mod hash;
 mod items;
 mod links;
 mod listener;
@@ -19,6 +21,7 @@ mod partial;
 mod perform;
 mod prepare;
 mod recycle_bin;
+mod safely;
 mod signals;
 mod streams;
 #[cfg(test)]
@@ -31,15 +34,19 @@ mod verify;
 
 pub use between::is_between_drives;
 pub use care::Care;
+pub use edits::{apply_edits, clean_up_edits, has_edits, read_field};
 pub use error::OperationError;
 pub use fast::{Copied, Inside};
+pub use hash::checksum;
 pub use links::{Refused, link, link_kinds, save};
 pub use partial::remove_partials;
 pub use recycle_bin::{BinItem, empty_recycle_bin, has_recycle_bin, list_recycle_bin};
 pub use signals::Signals;
 
 pub(crate) use com::on_com_thread;
-pub(crate) use items::{item_at, shell_path, take_text};
+pub(crate) use items::item_at;
+pub use items::{shell_path, take_text};
+pub(crate) use safely::change_safely;
 
 use std::{ffi::OsStr, path::Path};
 

@@ -2,8 +2,12 @@
 
 use std::rc::Rc;
 
-use backend_core::{actions::ActionId, items::ItemPath, navigation::Place};
-use backend_engine::shell::Content;
+use backend_core::{actions::ActionId, items::ItemPath, navigation::Place, operations::edits::Field};
+use backend_engine::{
+    archives::How,
+    operations::{Fetched, Layout},
+    shell::Content,
+};
 use gpui::{App, Pixels, Point, Window};
 
 /// Asks the window to run a command. Every screen gets one when it is made.
@@ -25,6 +29,14 @@ pub enum Command {
     OpenWith(ItemPath),
     /// The large preview of this item, which need not be in the open folder.
     Preview(ItemPath),
+    /// Everything about these items, with what can be changed.
+    ShowProperties(Vec<ItemPath>),
+    /// Let the antivirus look at these items.
+    CheckForViruses(Vec<ItemPath>),
+    /// Older copies of this item that Windows kept.
+    ShowVersions(ItemPath),
+    /// Send these to a phone or PC near by. The user chooses which.
+    Share(Vec<ItemPath>),
     /// Its path as text on the clipboard.
     CopyPath(ItemPath),
     /// A terminal in this folder.
@@ -32,6 +44,15 @@ pub enum Command {
         folder: ItemPath,
         as_admin: bool,
     },
+    /// Sign in at a server, asking what must be asked, and then show it.
+    OpenServer {
+        name: String,
+        then: Arrive,
+    },
+    /// The form to add a server, or to change the one with this name.
+    EditServer(Option<String>),
+    /// Take a server off the list, after a question.
+    RemoveServer(String),
     /// Start an installed app by its id.
     StartApp(String),
     /// Open a Windows Settings page by its `ms-settings:` address.
@@ -50,8 +71,20 @@ pub enum Command {
     Tell(&'static str),
 }
 
+/// What happens once a server has let us in.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum Arrive {
+    /// Its first folder is shown here.
+    Here,
+    InNewTab,
+    /// This folder could not be shown before. It is tried again.
+    At(ItemPath),
+}
+
 #[derive(Clone, Debug)]
 pub enum FileWork {
+    /// Files on a server, as copies that can only be read.
+    Open(Vec<ItemPath>),
     Copy {
         items: Vec<ItemPath>,
         to: ItemPath,
@@ -87,9 +120,39 @@ pub enum FileWork {
         items: Vec<ItemPath>,
         forever: bool,
     },
+    /// Gives all items the same new values, on everything in folders too when `inside`.
+    Edit {
+        items: Vec<ItemPath>,
+        changes: Vec<(Field, Option<String>)>,
+        inside: bool,
+    },
+    /// Copies an older version to a new full path.
+    RestoreVersion {
+        version: ItemPath,
+        to: ItemPath,
+    },
     /// Items of the Recycle Bin, by their file inside the bin.
     Restore(Vec<ItemPath>),
     EmptyRecycleBin,
+    /// Unpacks each archive into the folder `to`.
+    Extract {
+        archives: Vec<ItemPath>,
+        to: ItemPath,
+        layout: Layout,
+    },
+    /// Makes the archive `to`.
+    Pack {
+        items: Vec<ItemPath>,
+        to: ItemPath,
+        how: How,
+    },
+    /// Looks whether archives are complete.
+    Test(Vec<ItemPath>),
+    /// Takes items out of an open archive for a while. The window goes on once they are there.
+    Fetch {
+        items: Vec<ItemPath>,
+        reason: Fetched,
+    },
     Undo,
     Redo,
 }

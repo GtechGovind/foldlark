@@ -20,6 +20,8 @@ serde_json.workspace = true
 image.workspace = true
 
 [dev-dependencies]
+# Makes up what is in an archive.
+plugin-api.workspace = true
 gpui = { workspace = true, features = ["test-support"] }
 
 [build-dependencies]

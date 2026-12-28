@@ -2,6 +2,7 @@
 
 mod changes;
 pub(crate) mod follow;
+pub(crate) mod journal;
 pub(crate) mod list;
 pub(crate) mod refresh;
 pub(crate) mod watch;

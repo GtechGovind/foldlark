@@ -38,6 +38,11 @@ impl Claims {
         }
     }
 
+    /// The same, with these slow drives.
+    pub fn with_drives(self, drives: Vec<String>) -> Self {
+        Self { drives, ..self }
+    }
+
     /// Both touch the same item, and at least one of them changes it.
     pub fn share_files(&self, other: &Self) -> bool {
         self.everything

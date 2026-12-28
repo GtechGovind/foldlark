@@ -1,0 +1,34 @@
+[package]
+name = "plugin-archives"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[lib]
+# Without this the program and the library would want the same file name on the disk.
+name = "plugin_archives"
+
+[[bin]]
+name = "foldlark-archives"
+path = "src/main.rs"
+
+[dependencies]
+backend-core.workspace = true
+backend-system.workspace = true
+plugin-api.workspace = true
+windows = { workspace = true, features = [
+    "Win32_Foundation",
+    "Win32_Globalization",
+    "Win32_Storage_FileSystem",
+    "Win32_System_LibraryLoader",
+    "Win32_System_SystemInformation",
+    "Win32_System_SystemServices",
+    "Win32_System_Threading",
+] }
+
+[dev-dependencies]
+backend-engine.workspace = true
+
+[lints]
+workspace = true

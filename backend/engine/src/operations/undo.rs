@@ -1,6 +1,6 @@
 //! Takes finished operations back, and does them again.
 
-use std::{collections::HashSet, fs, path::Path};
+use std::{collections::HashSet, path::Path};
 
 use backend_core::{
     items::ItemPath,
@@ -16,8 +16,10 @@ use backend_system::operations::OperationError;
 
 use super::{
     Question, Reply,
+    edit::is_edited_again,
     journal::{Journal, Reverses},
     look,
+    seen::Seen,
     transfer::{Mode, Transfers},
     work::{Unit, Worker},
 };
@@ -33,7 +35,8 @@ pub fn next_undo(entries: &[HistoryEntry]) -> Option<OperationId> {
 /// What Redo does again next: the last one undone, unless something newer was done since.
 pub fn next_redo(entries: &[HistoryEntry]) -> Option<OperationId> {
     let newest_done = entries.iter().position(|entry| entry.can_undo).map_or(entries.len(), |at| at + 1);
-    entries[..newest_done].iter().rev().find(|entry| entry.can_redo).map(|entry| entry.id)
+    let undone = entries[..newest_done].iter().filter(|entry| entry.can_redo);
+    undone.max_by_key(|entry| entry.undone).map(|entry| entry.id)
 }
 
 /// Steps of one kind, sorted by what must happen first.
@@ -123,8 +126,7 @@ impl Worker<'_> {
                 Some(Reply::Yes) => {
                     folders_made = true;
                     for folder in asked.iter().filter_map(|step| step.step.target()?.parent()) {
-                        // When it fails, the step fails with the reason below.
-                        let _ = fs::create_dir_all(folder);
+                        self.make_folders(folder);
                     }
                 }
                 Some(_) => {
@@ -243,13 +245,15 @@ fn leave_out(left: &mut Vec<ReverseStep>, stuck: &mut HashSet<ItemPath>) {
 }
 
 fn sort(steps: &[ReverseStep], changed_is_fine: bool, folders_made: bool) -> Sorted {
-    let mut sorted = Sorted::default();
+    let (mut sorted, mut seen) = (Sorted::default(), Seen::default());
     for step in steps {
-        let list = match look::facts(&step.step).map(|facts| check(step, &facts)) {
+        let list = match look::facts(&step.step, &mut seen).map(|facts| check(step, &facts)) {
             Err(reason) => {
                 sorted.failed.push((step.clone(), reason));
                 continue;
             }
+            // Someone else changed the same value since.
+            Ok(None) if !changed_is_fine && is_edited_again(&step.step) => &mut sorted.changed,
             Ok(None) => &mut sorted.ready,
             Ok(Some(UndoProblem::Changed)) if changed_is_fine => &mut sorted.ready,
             Ok(Some(UndoProblem::Changed)) => &mut sorted.changed,

@@ -1,6 +1,6 @@
 //! Turns finished steps around, and checks that doing so loses nothing.
 
-use super::{Stamp, Step, journal::StepId, paths};
+use super::{Stamp, Step, edits::Edit, journal::StepId, paths};
 use crate::items::ItemPath;
 
 /// One step of an undo or redo, ready to run.
@@ -63,11 +63,14 @@ pub fn reverse(step: Step, bin: Option<ItemPath>) -> Option<Step> {
         return None;
     }
     Some(match step {
-        Step::Copy { to, .. } | Step::Restore { to, .. } | Step::Link { to, .. } => Step::Recycle { path: to },
+        Step::Copy { to, .. } | Step::Restore { to, .. } | Step::Link { to, .. } | Step::Unpack { to, .. } => {
+            Step::Recycle { path: to }
+        }
         Step::New { path, .. } => Step::Recycle { path },
         Step::Move { from, to, .. } => Step::Move { from: to, to: from, replace: false },
         Step::Rename { from, to } => Step::Rename { from: to, to: from },
         Step::Recycle { path } => Step::Restore { bin: bin?, to: path },
+        Step::Edit { path, edits } => Step::Edit { path, edits: edits.into_iter().rev().map(Edit::reversed).collect() },
         Step::Delete { .. } => return None,
     })
 }
@@ -77,6 +80,10 @@ pub fn check(reverse: &ReverseStep, now: &Facts) -> Option<UndoProblem> {
     let Some(source) = now.source else {
         return Some(UndoProblem::Missing);
     };
+    // It puts back single values, and leaves everything else in the file as it is now.
+    if matches!(reverse.step, Step::Edit { .. }) {
+        return None;
+    }
     let Some(target) = reverse.step.target() else {
         // Only steps that remove the item can lose newer work. A move takes the changes with it.
         return (reverse.made != Some(source)).then_some(UndoProblem::Changed);
@@ -98,7 +105,7 @@ pub fn was_done(step: &Step, now: &Facts) -> bool {
     match (step, now.source, now.target) {
         // A copy keeps its size and date.
         (Step::Copy { .. }, Some(source), Some(target)) => source == target,
-        (Step::Move { .. } | Step::Restore { .. }, None, Some(_)) => true,
+        (Step::Move { .. } | Step::Restore { .. } | Step::Unpack { .. }, None, Some(_)) => true,
         (Step::Rename { from, to }, source, Some(_)) => source.is_none() || paths::is_same(from, to),
         // The name was free before, and nobody else makes one like it.
         (Step::Link { .. }, _, Some(_)) => true,

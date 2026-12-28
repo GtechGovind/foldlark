@@ -3,24 +3,45 @@
 use std::{rc::Rc, time::Instant};
 
 use backend_engine::operations::{
-    Failure, Holder, Job, Progress, Question, Summary, Task, delete_for_good, leave, retry,
+    Failure, Holder, Job, Progress, Question, Summary, Task, as_admin, delete_for_good, leave, retry,
 };
 use gpui_component::dialog::DialogId;
 
 use super::conflict::Asked;
 
 /// Trying again would end the same way.
-const HOPELESS: [&str; 10] = [
+const HOPELESS: [&str; 31] = [
+    "archive_cannot_lock",
+    "archive_damaged",
+    "archive_device_name",
+    "archive_disc_only",
+    "archive_link",
+    "archive_name_twice",
+    "archive_no_library",
+    "archive_other_lock",
+    "archive_read_only",
+    "archive_special",
+    "archive_too_deep",
+    "archive_too_many",
+    "archive_unknown",
+    "archive_unsafe_name",
     "bad_name",
     "deleted_for_good",
     "empty_name",
     "ends_with_dot_or_space",
     "file_too_large",
     "forbidden_character",
+    "has_links",
+    "has_other_names",
     "into_itself",
     "missing",
     "name_too_long",
+    "not_local",
+    "plugin_missing",
+    "plugin_other_version",
     "reserved_name",
+    "too_many",
+    "windows_folder",
 ];
 
 /// The app was closed or killed in the middle of it.
@@ -46,7 +67,8 @@ pub struct Work {
     pub dialog: Option<DialogId>,
     pub failures: Vec<Failure>,
     pub summary: Summary,
-    /// What the buttons do after it ended: try again, and delete what the Recycle Bin refused.
+    /// What the buttons do after it ended: try again, delete what the Recycle Bin refused, and do with admin
+    /// rights what Windows refused.
     pub again: Option<Rc<Task>>,
     pub for_good: Option<Rc<Task>>,
     /// The apps that keep the failed files busy, and what looks for them.
@@ -54,6 +76,7 @@ pub struct Work {
     pub finder: Option<gpui::Task<()>>,
     /// The user wants it done as soon as those apps let go.
     pub when_free: bool,
+    pub as_admin: Option<Rc<Task>>,
     /// Dropping them stops the job.
     pub _readers: [gpui::Task<()>; 2],
 }
@@ -80,6 +103,7 @@ impl Work {
             holders: Vec::new(),
             finder: None,
             when_free: false,
+            as_admin: None,
             _readers: [gpui::Task::ready(()), gpui::Task::ready(())],
         }
     }
@@ -106,6 +130,12 @@ impl Work {
             || end.identical > 0
             || end.cannot_undo > 0
             || (end.cancelled && end.done > 0)
+            || self.is_proved()
+    }
+
+    /// Archives were read to the end. Nothing changed, so only this message says it.
+    pub fn is_proved(&self) -> bool {
+        self.job.is_none() && self.summary.tested.is_some() && self.summary.done > 0 && !self.summary.cancelled
     }
 
     pub fn find_ways_out(&mut self) {
@@ -118,6 +148,7 @@ impl Work {
         }
         .map(Rc::new);
         self.for_good = delete_for_good(&self.failures).map(Rc::new);
+        self.as_admin = as_admin(&self.task, &self.failures).map(Rc::new);
     }
 
     pub fn is_visible(&self) -> bool {

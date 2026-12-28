@@ -20,7 +20,7 @@ use serde_json::Value;
 use super::{MainWindow, going::Step, opening};
 use crate::{
     app::{Backend, Command},
-    transfers,
+    sharing, transfers,
     ui::theme,
 };
 
@@ -62,7 +62,10 @@ impl Drop for Folder {
             std::thread::sleep(Duration::from_millis(5));
             self.1.run_until_parked();
         }
-        self.1.update(|cx| drop(cx.remove_global::<Backend>()));
+        self.1.update(|cx| {
+            sharing::stop(cx);
+            drop(cx.remove_global::<Backend>());
+        });
         self.1.run_until_parked();
         // A late worker may still hold the database, or make it again, so the folder must stay away for a while.
         let mut gone = 0;

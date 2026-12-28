@@ -11,26 +11,39 @@ use std::{
 
 use backend_core::{
     items::{ItemKind, ItemPath},
+    navigation::is_remote,
     operations::{Stamp, Step, danger::ProtectedPlaces, undo::Facts},
 };
 use backend_system::{folders::long_path, operations::OperationError};
+use plugin_api::remote::Entry;
+
+use super::seen::Seen;
+use crate::remote::places;
 
 /// Reading such a file would download it: offline, recall on open, recall on data access.
 const CLOUD_ONLY: u32 = 0x1000 | 0x4_0000 | 0x40_0000;
 /// Counting for a question ends after this, so the user never waits long for it. Up to [`MANY`] it goes on.
 const COUNT_LIMIT: Duration = Duration::from_secs(3);
+const REMOTE_LIMIT: Duration = Duration::from_secs(10);
 /// The danger check wants to know whether there are more items than this.
 pub const MANY: u64 = 1_000;
 
-type Looked = Result<Option<Stamp>, OperationError>;
+pub type Looked = Result<Option<Stamp>, OperationError>;
 
 /// How the item at `path` looks, or `None` when nothing is there. For a folder only that it is one.
 pub fn look(path: &Path) -> Looked {
+    if is_remote(path) {
+        return Ok(places::look(path)?.as_ref().map(places::stamp));
+    }
     Ok(metadata(path)?.map(|data| quick_stamp(&data)))
 }
 
-/// Like [`look`], with the size and newest date of everything inside a folder.
+/// Like [`look`], with the size and newest date of everything inside a folder. Not on a server, where that would
+/// take a question for each folder.
 pub fn look_inside(path: &Path) -> Looked {
+    if is_remote(path) {
+        return look(path);
+    }
     let Some(data) = metadata(path)? else { return Ok(None) };
     let mut stamp = quick_stamp(&data);
     if stamp.kind == ItemKind::Folder {
@@ -53,19 +66,21 @@ pub fn look_inside(path: &Path) -> Looked {
 }
 
 /// What [`backend_core::operations::undo`] needs to know about `step`.
-pub fn facts(step: &Step) -> Result<Facts, OperationError> {
-    let source = |path| match step {
+pub fn facts(step: &Step, seen: &mut Seen) -> Result<Facts, OperationError> {
+    let mut source = |path| match step {
         // Its content decides whether newer work would be lost, or whether a copy is complete.
-        Step::Copy { .. } | Step::Recycle { .. } => look_inside(path),
-        _ => look(path),
+        Step::Copy { .. } | Step::Recycle { .. } => seen.look_inside(path),
+        _ => seen.look(path),
     };
-    let target = |path| if matches!(step, Step::Copy { .. }) { look_inside(path) } else { look(path) };
+    let source = step.source().map(&mut source).transpose()?.flatten();
+    let mut target = |path| if matches!(step, Step::Copy { .. }) { seen.look_inside(path) } else { seen.look(path) };
+    let target = step.target().map(&mut target).transpose()?.flatten();
     let folder = step.target().and_then(Path::parent);
     Ok(Facts {
-        source: step.source().map(source).transpose()?.flatten(),
-        target: step.target().map(target).transpose()?.flatten(),
+        source,
+        target,
         target_folder: match folder {
-            Some(folder) => look(folder)?.is_some_and(|stamp| stamp.kind == ItemKind::Folder),
+            Some(folder) => seen.look(folder)?.is_some_and(|stamp| stamp.kind == ItemKind::Folder),
             None => false,
         },
     })
@@ -97,6 +112,11 @@ pub fn drive_is_there(path: &Path) -> bool {
 /// The names of all items in `folder`, sorted so that the work has a steady order.
 pub fn children(folder: &Path) -> Result<Vec<ItemPath>, OperationError> {
     let mut names = Vec::new();
+    if is_remote(folder) {
+        names.extend(places::entries(folder)?.into_iter().map(|entry| PathBuf::from(entry.name)));
+        names.sort();
+        return Ok(names);
+    }
     for entry in fs::read_dir(exact(folder)?)? {
         names.push(PathBuf::from(entry?.file_name()));
     }
@@ -106,6 +126,12 @@ pub fn children(folder: &Path) -> Result<Vec<ItemPath>, OperationError> {
 
 /// True when `folder` holds nothing but folders, at any depth.
 pub fn only_folders(folder: &Path) -> bool {
+    if is_remote(folder) {
+        let inside = places::entries(folder);
+        let is_empty =
+            |entry: &Entry| places::stamp(entry).kind == ItemKind::Folder && only_folders(&folder.join(&entry.name));
+        return inside.is_ok_and(|entries| entries.iter().all(is_empty));
+    }
     matches!(look_inside(folder), Ok(Some(Stamp { kind: ItemKind::Folder, size: 0, modified: None })))
 }
 
@@ -117,9 +143,13 @@ pub fn remove_empty(folder: &Path) -> Result<(), OperationError> {
     Ok(fs::remove_dir(exact(folder)?)?)
 }
 
-/// True when both files have the same bytes. When in doubt, or when a file is only in the cloud, it says no.
+/// True when both files have the same bytes. When in doubt, or when a file is on a server or only in the cloud, it
+/// says no: nothing is downloaded for this.
 pub fn is_identical(one: &Path, other: &Path, stopped: &dyn Fn() -> bool) -> bool {
     let open = |path: &Path| {
+        if is_remote(path) {
+            return None;
+        }
         let data = metadata(path).ok()??;
         (!is_cloud_only(&data)).then(|| File::open(exact(path).ok()?).ok()).flatten()
     };
@@ -142,11 +172,14 @@ pub fn is_identical(one: &Path, other: &Path, stopped: &dyn Fn() -> bool) -> boo
 
 /// True when both paths lead to one item, also through a link or another way to write it.
 pub fn is_same_place(one: &Path, other: &Path) -> bool {
-    matches!((fs::canonicalize(one), fs::canonicalize(other)), (Ok(one), Ok(other)) if one == other)
+    one == other || matches!((fs::canonicalize(one), fs::canonicalize(other)), (Ok(one), Ok(other)) if one == other)
 }
 
 /// `path` with links and short names resolved. A link itself stays, because work is done on the link.
 pub fn real(path: &Path) -> ItemPath {
+    if is_remote(path) {
+        return path.to_owned();
+    }
     let is_link = fs::symlink_metadata(path).is_ok_and(|data| data.is_symlink());
     let resolved = match (is_link, path.parent(), path.file_name()) {
         (true, Some(folder), Some(name)) => fs::canonicalize(folder).map(|folder| folder.join(name)),
@@ -172,6 +205,9 @@ pub fn all_real(items: &[ItemPath]) -> Vec<ItemPath> {
 }
 
 fn real_folder(folder: &Path) -> ItemPath {
+    if is_remote(folder) {
+        return folder.to_owned();
+    }
     fs::canonicalize(folder).unwrap_or_else(|_| folder.to_owned())
 }
 
@@ -186,14 +222,22 @@ pub struct Count {
 /// Counts `items` and everything inside, up to `most`. Above [`MANY`] only for a few seconds.
 pub fn count(items: &[ItemPath], most: u64, stopped: &dyn Fn() -> bool) -> Count {
     let started = Instant::now();
+    let (on_servers, items): (Vec<_>, Vec<_>) = items.iter().cloned().partition(|item| is_remote(item));
     let mut count = Count { items: items.len() as u64, bytes: 0, all: true };
+    if !on_servers.is_empty() {
+        // Each folder is a question, so this may take long.
+        match places::count(&on_servers, &|| stopped() || started.elapsed() > REMOTE_LIMIT) {
+            Ok((items, bytes)) => (count.items, count.bytes) = (count.items + items, bytes),
+            Err(_) => (count.items, count.all) = (count.items + on_servers.len() as u64, false),
+        }
+    }
     let mut folders = Vec::new();
     let mut add = |count: &mut Count, path: PathBuf, data: std::io::Result<Metadata>| match data {
         Ok(data) if data.is_dir() => folders.push(path),
         Ok(data) => count.bytes += data.len(),
         Err(_) => count.all = false,
     };
-    for item in items {
+    for item in &items {
         add(&mut count, item.clone(), exact(item).map_or(Err(ErrorKind::InvalidInput.into()), fs::symlink_metadata));
     }
     while let Some(folder) = folders.pop() {

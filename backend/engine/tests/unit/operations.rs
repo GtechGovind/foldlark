@@ -300,3 +300,26 @@ fn a_careful_move_to_another_drive_can_be_undone() {
     assert_eq!((undone.done, undone.failed, emptied), (1, 0, 0));
     assert_eq!(place.tree("from"), ["tree/", "tree/a.txt=a"]);
 }
+
+#[test]
+fn a_new_file_from_a_template_can_be_undone() {
+    use backend_system::shell::{Template, TemplateContent};
+    let place = Place::new();
+    let own = place.file("mine/Letter.txt", "Dear");
+    let contents = [
+        (TemplateContent::Nothing, "New.txt", ""),
+        (TemplateContent::CopyOf(own), "New (2).txt", "Dear"),
+        (TemplateContent::Bytes(b"PK".into()), "New (3).txt", "PK"),
+    ];
+    place.folder("to");
+    for (content, name, text) in contents {
+        let template = Template { name: "Text".into(), ending: ".txt".into(), content, is_own: false };
+        let ran = place.run(Task::NewFrom { inside: place.path("to"), name: "New".into(), template });
+        assert_eq!(ran.summary.made, Some(place.path("to").join(name)));
+        assert_eq!(place.read(&format!("to/{name}")), text);
+    }
+    for _ in 0..3 {
+        assert_eq!(place.run(Task::Undo(None)).summary.done, 1);
+    }
+    assert!(place.tree("to").is_empty());
+}

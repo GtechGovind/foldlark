@@ -13,7 +13,8 @@ use backend_system::signal::Signal;
 
 use crate::{
     drive::Drive,
-    drive::list::{Entry, FOLDER},
+    drive::journal::{Position, changed_since, position},
+    drive::list::{Entry, FOLDER, list_folder},
     names::search::{Previous, Results, Scope, now, search},
     names::snapshot,
     names::{Names, ROOT},
@@ -104,7 +105,7 @@ fn speed_of_search_and_snapshot() {
 
     let file = std::env::temp_dir().join(format!("index-speed-{}.names", std::process::id()));
     let started = Instant::now();
-    snapshot::save(&names, &file).unwrap();
+    snapshot::save(&names, None, &file).unwrap();
     println!("save {:?}, {} MB", started.elapsed(), fs::metadata(&file).unwrap().len() >> 20);
     let mut loads: Vec<Duration> = (0..5)
         .map(|_| {
@@ -136,6 +137,9 @@ fn speed_of_search_and_snapshot() {
         ("report final 77", Scope::Everywhere),
         ("e t 1", Scope::Everywhere),
         ("nothing like this", Scope::Everywhere),
+        ("e type:photo", Scope::Everywhere),
+        ("type:photo", Scope::Everywhere),
+        ("changed:week", Scope::Everywhere),
         ("e", Scope::Below("R:\\".into())),
         ("e", Scope::Below(folder)),
     ] {
@@ -184,4 +188,28 @@ fn scan_of_real_drives() {
     }
     drop(index);
     fs::remove_dir_all(&folder).unwrap();
+}
+
+/// How long the next start takes after the app was closed for a while. Set INDEX_SCAN_ROOTS as above.
+#[test]
+#[ignore = "reads what changed on whole drives"]
+fn speed_of_catching_up_on_real_drives() {
+    let Ok(roots) = std::env::var("INDEX_SCAN_ROOTS") else { return };
+    for root in roots.split(';').map(Path::new) {
+        let now = position(root).unwrap();
+        for megabytes in [1, 4, 16, 28] {
+            let since = Position { next: (now.next - (megabytes << 20)) & !4095, ..now };
+            let started = Instant::now();
+            let folders = changed_since(root, since, &|| false).map(|(folders, _)| folders);
+            let found = started.elapsed();
+            for folder in folders.iter().flat_map(|folders| folders.keys()) {
+                let _ = list_folder(&root.join(folder));
+            }
+            let count = folders.map(|folders| folders.len());
+            println!(
+                "{megabytes} MB of the list: {count:?} folders, found {found:?}, all read {:?}",
+                started.elapsed()
+            );
+        }
+    }
 }

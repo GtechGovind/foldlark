@@ -1,7 +1,7 @@
 use super::{
     conflicts::{Answer, Conflict, Conflicts, Decision},
     danger::{Danger, DeleteRequest, ProtectedPlaces, check_delete},
-    names::{check_name, keep_both_name, rename_step, split_ending},
+    names::{check_name, keep_both_name, rename_step, split_ending, version_name},
     *,
 };
 use std::time::{Duration, UNIX_EPOCH};
@@ -282,4 +282,13 @@ fn the_history_shows_a_restored_item_by_its_real_name() {
     let ids = plan(&store, operation, &[step]).unwrap();
     mark_done(&store, ids[0], None, None).unwrap();
     assert_eq!(history(&store, 1).unwrap()[0].example, Path::new(r"C:\a.txt"));
+}
+
+#[test]
+fn an_older_version_has_its_date_in_the_name() {
+    let name = |name: &str, kind| version_name(name, kind, "2026-12-01 10.05");
+    assert_eq!(name("letter.txt", ItemKind::File), "letter (2026-12-01 10.05).txt");
+    assert_eq!(name("a.b", ItemKind::Folder), "a.b (2026-12-01 10.05)");
+    let long = name(&format!("{}.txt", "a".repeat(251)), ItemKind::File);
+    assert!(long.len() == 255 && check_name(&long).is_ok());
 }

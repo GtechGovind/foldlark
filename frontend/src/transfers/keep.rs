@@ -1,25 +1,10 @@
 //! File work does not end with its window. Another window takes it over, now or once one opens.
 
-use std::time::Duration;
-
 use backend_engine::operations::{Event, Job};
-use gpui::{App, Context, Entity, Global, Task, Window, prelude::*};
-use gpui_component::WindowExt;
+use gpui::{App, Context, Entity, Global, Task, Window};
 
-use super::{
-    Rc, Transfers, Work,
-    confirm::{WIDTH, body},
-    parts::{question, sheet},
-    stopped,
-};
-use crate::{
-    app,
-    ui::{controls::text_button, text::t, theme::colors},
-};
-
-/// How often to look whether stopped work has ended, before the windows close without it.
-const STOP_LIMIT: u32 = 60;
-const LOOK_EVERY: Duration = Duration::from_millis(50);
+use super::{Rc, Transfers, Work, stopped};
+use crate::app;
 
 /// The file work of every open window, and work that waits for a window.
 #[derive(Default)]
@@ -61,61 +46,10 @@ pub fn window_closed(is_reachable: bool, cx: &mut App) -> bool {
     is_working(cx)
 }
 
-/// Ends the app. Running work is stopped only after a clear yes.
-pub fn quit(window: &mut Window, cx: &mut App) {
-    if !is_working(cx) {
-        return cx.quit();
-    }
-    let safe = cx.focus_handle();
-    let focus = safe.clone();
-    window.open_dialog(cx, move |dialog, _, cx| {
-        let (title, why) = (t("transfers.quit"), t("transfers.quit.why"));
-        let head = question("warning", colors(cx).danger, title.into(), why.into(), cx);
-        let no = text_button("transfers-stay", t("transfers.quit.no"), true, cx)
-            .track_focus(&safe)
-            .debug_selector(|| "transfers-stay".into())
-            .on_click(|_, window, cx| window.close_dialog(cx));
-        let yes = text_button("transfers-quit", t("transfers.quit.yes"), false, cx)
-            .debug_selector(|| "transfers-quit".into())
-            .on_click(|_, window, cx| {
-                window.close_dialog(cx);
-                stop_and_quit(cx);
-            });
-        sheet(dialog, WIDTH, 24., title, body(head, None::<gpui::Div>, [no, yes]), cx)
-            .centered()
-            .overlay_closable(false)
-    });
-    focus.focus(window, cx);
-}
-
-fn stop_and_quit(cx: &mut App) {
+/// Stops all file work. It ends a moment later, once no file is half done.
+pub fn stop(cx: &mut App) {
     for one in &cx.default_global::<Everywhere>().0.clone() {
         one.read(cx).works.iter().filter_map(|work| work.job.as_ref()).for_each(|job| job.stop());
-    }
-    cx.spawn(async move |cx| {
-        // A half written file is removed before the work ends. The app never ends in the middle of an item: that could
-        // leave it half done, and Windows then slows down the file operations of every other program.
-        let mut looks = 0;
-        while cx.update(|cx| is_working(cx)) {
-            looks += 1;
-            if looks == STOP_LIMIT {
-                cx.update(close_windows);
-            } else if looks > STOP_LIMIT && !cx.update(|cx| cx.windows().is_empty()) {
-                // The user has opened the app again, so it stays.
-                return;
-            }
-            cx.background_executor().timer(LOOK_EVERY).await;
-        }
-        cx.update(|cx| cx.quit());
-    })
-    .detach();
-}
-
-/// A slow drive may take long to let go. Until then the app goes on without a window.
-fn close_windows(cx: &mut App) {
-    for window in cx.windows() {
-        // One that is closing already is no loss.
-        let _ = window.update(cx, |_, window, _| window.remove_window());
     }
 }
 

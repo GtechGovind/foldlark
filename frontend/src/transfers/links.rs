@@ -11,7 +11,7 @@ use gpui_component::WindowExt;
 
 use super::{
     Transfers,
-    parts::{keep_enter, sheet, text},
+    parts::{sheet, text},
     words,
 };
 use crate::{
@@ -150,7 +150,6 @@ impl Render for Links {
             rows.is_empty().then(|| t(if self.has_failed { "transfers.link.failed" } else { "transfers.preparing" }));
         div()
             .debug_selector(|| "transfers-links".into())
-            .on_key_down(keep_enter)
             .flex()
             .flex_col()
             .child(

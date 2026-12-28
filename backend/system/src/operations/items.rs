@@ -40,7 +40,7 @@ pub(super) fn check_name(name: &OsStr) -> Result<()> {
 }
 
 /// Writes `path` the way the shell wants it: only backslashes and no `\\?\` in front.
-pub(crate) fn shell_path(path: &Path) -> Result<PathBuf> {
+pub fn shell_path(path: &Path) -> Result<PathBuf> {
     let mut plain = PathBuf::new();
     for part in path.components() {
         match part {
@@ -81,7 +81,7 @@ fn long_path(path: &OsStr) -> Option<OsString> {
 }
 
 /// Copies text that Windows allocated, and frees the original.
-pub(crate) fn take_text(text: PWSTR) -> OsString {
+pub fn take_text(text: PWSTR) -> OsString {
     if text.is_null() {
         return OsString::new();
     }

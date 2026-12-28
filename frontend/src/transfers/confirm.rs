@@ -8,7 +8,7 @@ use gpui::{App, IntoElement, WeakEntity, Window, div, prelude::*, px};
 use gpui_component::{WindowExt, button::Button, dialog::DialogId};
 
 use super::{
-    Transfers,
+    Transfers, admin,
     parts::{question, sheet},
     words::{failure, fill, name},
 };
@@ -117,7 +117,11 @@ fn show(steps: Rc<Vec<Step>>, at: usize, heard: Heard, window: &mut Window, cx: 
 }
 
 /// A question with its buttons at the right below it.
-pub fn body(head: impl IntoElement, extra: Option<impl IntoElement>, buttons: [Button; 2]) -> impl IntoElement {
+pub fn body<const N: usize>(
+    head: impl IntoElement,
+    extra: Option<impl IntoElement>,
+    buttons: [Button; N],
+) -> impl IntoElement {
     div()
         .flex()
         .flex_col()
@@ -131,6 +135,7 @@ pub fn body(head: impl IntoElement, extra: Option<impl IntoElement>, buttons: [B
 pub fn steps(question: &Question) -> Vec<Step> {
     match question {
         Question::Delete(delete) => delete_steps(delete),
+        Question::Admin(question) => admin::steps(question),
         Question::EmptyRecycleBin => vec![Step {
             icon: "trash",
             title: t("transfers.ask.empty_bin").into(),
@@ -153,8 +158,15 @@ pub fn steps(question: &Question) -> Vec<Step> {
             weight: Weight::Danger,
         }],
         Question::Trouble(trouble) => vec![trouble_step(trouble)],
-        // It has its own dialog with both files.
-        Question::Conflict { .. } => Vec::new(),
+        Question::LargeArchive { archive } => vec![Step {
+            icon: "warning",
+            title: t_with("transfers.ask.large", name(archive)),
+            meaning: t("transfers.ask.large.why").into(),
+            yes: t("transfers.ask.large.yes"),
+            weight: Weight::Danger,
+        }],
+        // They have their own dialogs.
+        Question::Conflict { .. } | Question::Password { .. } => Vec::new(),
     }
 }
 
@@ -203,23 +215,26 @@ fn delete_steps(delete: &DeleteQuestion) -> Vec<Step> {
         ("transfers.ask.delete", "transfers.ask.delete.yes", "trash", Weight::Little)
     };
     let mut steps = vec![Step { icon, title: t_with(title, &what), meaning: lines.join(" "), yes: t(yes), weight }];
-    if !delete.dangers.is_empty() {
-        let reason = |danger: &Danger| {
-            t(match danger {
-                Danger::WholeDrive => "transfers.danger.whole_drive",
-                Danger::SystemFolder => "transfers.danger.system_folder",
-                Danger::ProgramFolder => "transfers.danger.program_folder",
-                Danger::UserFolder => "transfers.danger.user_folder",
-                Danger::ManyItems => "transfers.danger.many_items",
-            })
-        };
-        steps.push(Step {
-            icon: "warning",
-            title: t("transfers.danger").into(),
-            meaning: delete.dangers.iter().map(reason).collect::<Vec<_>>().join(" "),
-            yes: t("transfers.danger.yes"),
-            weight: Weight::Danger,
-        });
-    }
+    steps.extend(danger(&delete.dangers, "transfers.danger.yes"));
     steps
+}
+
+/// The second question, when there is a reason for one.
+pub fn danger(dangers: &[Danger], yes: &'static str) -> Option<Step> {
+    let reason = |danger: &Danger| {
+        t(match danger {
+            Danger::WholeDrive => "transfers.danger.whole_drive",
+            Danger::SystemFolder => "transfers.danger.system_folder",
+            Danger::ProgramFolder => "transfers.danger.program_folder",
+            Danger::UserFolder => "transfers.danger.user_folder",
+            Danger::ManyItems => "transfers.danger.many_items",
+        })
+    };
+    (!dangers.is_empty()).then(|| Step {
+        icon: "warning",
+        title: t("transfers.danger").into(),
+        meaning: dangers.iter().map(reason).collect::<Vec<_>>().join(" "),
+        yes: t(yes),
+        weight: Weight::Danger,
+    })
 }

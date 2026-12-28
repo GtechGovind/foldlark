@@ -9,33 +9,36 @@ use std::{
 };
 
 use backend_core::{
-    items::ItemPath,
+    items::{ItemKind, ItemPath},
     logs::{Job, events},
+    navigation::is_remote,
     operations::{
-        OperationError as CoreError, Step, check_target,
+        OperationError as CoreError, Stamp, Step, check_target,
         journal::{self, Direction, OperationKind, StepId},
         names,
+        queue::Claims,
     },
     store::Store,
 };
 use backend_system::operations::{OperationError, Outcome, remove_partials};
 
 use super::{
-    Care, Event, Failure, Operations, Question, Reply, Summary, Task,
-    check::trouble,
+    Care, Event, Failure, Fetched, Operations, Question, Reply, Summary, Task,
+    check::{Trouble, trouble},
     claims::claims,
     journal::{Journal, Reverses},
     look,
+    seen::Seen,
     settle::name_beside,
     talk::Talk,
     transfer::{Mode, Transfers},
     turns::Turn,
     windows::{happened_anyway, landed_elsewhere},
 };
+use crate::archives::{CANCELLED, READ_ONLY};
 
 /// The new file is complete, but the old one could not go. Both are there.
 pub const KEPT_BOTH: &str = "kept_both";
-const CANCELLED: &str = "cancelled";
 
 /// The steps for one item. Each starts only when the one before it worked.
 pub struct Unit {
@@ -55,6 +58,10 @@ pub struct Worker<'a> {
     pub inside: RefCell<HashMap<ItemPath, Vec<Failure>>>,
     /// The folder that items are brought into, and what is new in it.
     pub placed: Option<(ItemPath, BTreeSet<ItemPath>)>,
+    /// The folder where an archive was unpacked, and how the user knows it.
+    pub unpacked: Option<(ItemPath, ItemPath)>,
+    /// How servers were after the last batch.
+    seen: Seen,
 }
 
 impl<'a> Worker<'a> {
@@ -68,21 +75,33 @@ impl<'a> Worker<'a> {
             summary: Summary::default(),
             inside: RefCell::default(),
             placed: None,
+            unpacked: None,
+            seen: Seen::default(),
         }
     }
 
     /// Does the whole task and always ends with [`Event::Finished`].
     pub fn run(mut self, task: Task) {
-        self.turn.claim(claims(&task));
-        if self.wait_turn() {
+        if let Task::Open(files) = task {
+            // It changes nothing, so it need not wait for a long copy, and nothing waits for it.
+            self.turn.claim(Claims::default());
+            self.turn.leave();
+            self.open(files);
+        } else if self.claims_turn(&task) {
             match self.operations.settle() {
                 Ok(()) => self.work(task),
                 Err(code) => self.summary.problem = Some(code),
             }
         }
-        self.summary.cancelled = self.talk.cancelled();
+        self.summary.cancelled |= self.talk.cancelled();
         self.summary.problem = self.summary.problem.or(self.talk.halted());
         self.talk.tell(Event::Finished(self.summary));
+    }
+
+    /// Says what `task` will touch and waits until nobody else needs that.
+    fn claims_turn(&mut self, task: &Task) -> bool {
+        self.turn.claim(claims(task, &self.operations.archives));
+        self.wait_turn()
     }
 
     fn work(&mut self, task: Task) {
@@ -91,13 +110,16 @@ impl<'a> Worker<'a> {
             Task::Move { items, to } => self.bring_into(Mode::Move, items, &to),
             Task::Again { items, moving } => self.bring_again(if moving { Mode::Move } else { Mode::Copy }, items),
             Task::Rename { item, name } => self.rename(&item, &name),
-            Task::New { inside, name, kind } => self.make(&inside, &name, kind),
+            Task::New { inside, name, kind } => self.make_new(&inside, &name, kind),
+            Task::NewFrom { inside, name, template } => self.make_from(&inside, &name, template),
             Task::Save { inside, name, content } => self.save(&inside, &name, &content),
             Task::Link { items, to, kind } => self.link(items, &to, kind),
             Task::Gather { items, name } => self.gather(items, &name),
             Task::Delete { items, forever, ask } => self.delete(items, forever, ask),
+            Task::Edit { items, changes, inside } => self.edit(items, &changes, inside),
             Task::Restore(items) => self.restore(&items),
             Task::EmptyRecycleBin(drive) => self.empty_bin(drive.as_deref()),
+            Task::Open(files) => self.open(files),
             Task::Undo(id) => self.reverse(Direction::Undo, id),
             Task::Redo(id) => self.reverse(Direction::Redo, id),
             Task::ForgetHistory => {
@@ -105,15 +127,31 @@ impl<'a> Worker<'a> {
                     self.refuse(code);
                 }
             }
+            Task::Extract { archives, to, layout } => self.extract(&archives, &to, layout),
+            Task::Pack { items, to, how } => self.pack(items, &to, how),
+            Task::Test(archives) => self.test_archives(&archives),
+            Task::Fetch { items, reason } => self.fetch(&items, reason == Fetched::Open),
+            Task::Admin(task) => self.admin(task),
         }
     }
 
     fn bring_into(&mut self, mode: Mode, items: Vec<ItemPath>, folder: &Path) {
         let items = look::without_nested(items);
-        let checked = match fs::canonicalize(folder) {
-            Ok(real) => check_target(&look::all_real(&items), &real).map_err(|error| error.code()),
-            Err(error) => Err(OperationError::from(error).code()),
+        if self.operations.archives.split(folder).is_some() {
+            return self.add_to_archive(mode == Mode::Move, items, folder);
+        }
+        let real = if is_remote(folder) {
+            match look::look(folder) {
+                Ok(Some(Stamp { kind: ItemKind::Folder, .. })) => Ok(folder.to_owned()),
+                Ok(_) => Err(OperationError::NotFound),
+                Err(reason) => Err(reason),
+            }
+        } else {
+            fs::canonicalize(folder).map_err(OperationError::from)
         };
+        let checked = real
+            .map_err(|reason| reason.code())
+            .and_then(|real| check_target(&look::all_real(&items), &real).map_err(|error| error.code()));
         if let Err(code) = checked {
             return self.refuse(code);
         }
@@ -122,30 +160,48 @@ impl<'a> Worker<'a> {
             Some((item, to))
         };
         let items: Vec<_> = items.into_iter().filter_map(named).collect();
-        if self.agrees(mode, &items) {
+        // What an archive takes and needs is checked by the program that reads it.
+        let is_packed = items.first().is_some_and(|(from, _)| self.operations.archives.is_inside(from));
+        if is_packed || self.agrees(mode, &items) {
             self.note_new_in(folder, |this| this.bring(mode, items));
         }
     }
 
     /// Goes on with items that did not work before. What is complete there already is only counted.
     fn bring_again(&mut self, mode: Mode, items: Vec<(ItemPath, ItemPath)>) {
+        let archives = &self.operations.archives;
+        if items.first().is_some_and(|(from, to)| archives.is_inside(from) || archives.is_inside(to)) {
+            return self.bring(mode, items);
+        }
         if !self.agrees(mode, &items) || !self.begin(mode.kind()) {
             return;
         }
         Transfers::new(mode).again().run(self, items.clone());
         if !self.talk.stopped() && self.summary.failed == 0 {
             // The source may have changed since. Then the old part is of no use.
-            items.iter().for_each(|(_, to)| remove_partials(to));
+            items.iter().filter(|(_, to)| !is_remote(to)).for_each(|(_, to)| remove_partials(to));
         }
     }
 
     /// Looks for trouble before a long copy, and asks when there is some.
     fn agrees(&mut self, mode: Mode, items: &[(ItemPath, ItemPath)]) -> bool {
         let trouble = trouble(items, mode == Mode::Move, self.talk);
+        self.accepts(trouble)
+    }
+
+    /// Asks whether to do the rest when some of it will not work.
+    pub fn accepts(&mut self, trouble: Trouble) -> bool {
         trouble.is_none() || self.ask(Question::Trouble(trouble)) == Some(Reply::Yes)
     }
 
     pub fn bring(&mut self, mode: Mode, items: Vec<(ItemPath, ItemPath)>) {
+        if items.first().is_some_and(|(_, to)| self.operations.archives.is_inside(to)) {
+            return self.add_again(mode == Mode::Move, items);
+        }
+        if items.first().is_some_and(|(from, _)| self.operations.archives.is_inside(from)) {
+            // Only copies come out of an archive. Taking something away from it is a delete.
+            return if mode == Mode::Copy { self.take_out(items) } else { self.refuse(READ_ONLY) };
+        }
         if self.begin(mode.kind()) {
             Transfers::new(mode).run(self, items);
         }
@@ -153,6 +209,9 @@ impl<'a> Worker<'a> {
 
     fn rename(&mut self, item: &Path, name: &str) {
         let to = item.with_file_name(name);
+        if self.operations.archives.is_inside(item) {
+            return self.rename_packed(item, name);
+        }
         let taken = matches!(look::look(&to), Ok(Some(_)));
         match names::rename_step(item, name, taken) {
             Ok(None) => {}
@@ -201,7 +260,7 @@ impl<'a> Worker<'a> {
 
     pub fn fail(&mut self, path: &Path, to: Option<&Path>, code: &'static str) {
         self.summary.failed += 1;
-        self.talk.failed(vec![Failure { path: path.into(), to: to.map(Path::to_owned), code }]);
+        self.talk.failed(vec![Failure { path: self.known_as(path), to: to.map(Path::to_owned), code }]);
     }
 
     /// Runs all units: first the first step of each, then the second, so that undo can work in batches too.
@@ -224,6 +283,7 @@ impl<'a> Worker<'a> {
             self.forget(&given_up.iter().map(|at| ids[*at]).collect::<Vec<_>>());
             let batch: Vec<Step> = ready.iter().map(|at| steps[*at].clone()).collect();
             let outcomes = self.perform(&batch, phase > 0, heard);
+            self.seen = Seen::default();
             let mut not_done = Vec::new();
             for (at, outcome) in ready.into_iter().zip(outcomes) {
                 let last = phase + 1 == units[order[at].0].steps.len();
@@ -244,8 +304,9 @@ impl<'a> Worker<'a> {
                 Some(CANCELLED) => {}
                 Some(code) => match self.inside.get_mut().remove(&unit.from) {
                     // Those files say more than their folder, and only they have to be tried again.
-                    Some(files) => failures.extend(files),
-                    None => failures.push(Failure { path: unit.from.clone(), to: unit.to.clone(), code }),
+                    Some(files) => failures
+                        .extend(files.into_iter().map(|file| Failure { path: self.known_as(&file.path), ..file })),
+                    None => failures.push(Failure { path: self.known_as(&unit.from), to: unit.to.clone(), code }),
                 },
             }
         }
@@ -320,8 +381,11 @@ impl<'a> Worker<'a> {
             return;
         }
         // Undo only removes these when they still look like this.
-        let removes = matches!(step, Step::Copy { .. } | Step::New { .. } | Step::Restore { .. } | Step::Link { .. });
-        let made = step.target().filter(|_| removes).and_then(|path| look::look_inside(path).ok()?);
+        let removes = matches!(
+            step,
+            Step::Copy { .. } | Step::New { .. } | Step::Restore { .. } | Step::Unpack { .. } | Step::Link { .. }
+        );
+        let made = step.target().filter(|_| removes).and_then(|path| self.seen.look_inside(path).ok()?);
         let bin = now_at.filter(|_| matches!(step, Step::Recycle { .. }));
         let marked = self.store(|store| journal::mark_done(store, id, made, bin));
         self.note_history(marked);

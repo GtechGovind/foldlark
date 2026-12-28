@@ -2,7 +2,8 @@
 
 use std::time::{SystemTime, UNIX_EPOCH};
 
-use backend_core::items::{Age, Item, ItemKind, calendar, day_of};
+pub use backend_core::items::Kind;
+use backend_core::items::{Age, Common, Disguise, Item, ItemKind, SizeStep, calendar, day_of, disguise};
 use gpui::{Rgba, SharedString};
 
 use crate::ui::{
@@ -10,54 +11,15 @@ use crate::ui::{
     theme::Colors,
 };
 
-/// The few kinds of files we draw differently.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum Kind {
-    Folder,
-    Document,
-    Text,
-    Slides,
-    Image,
-    Video,
-    Sound,
-    Code,
-    Sheet,
-    Pdf,
-    Archive,
-    /// Drawn with its Windows icon.
-    /// A program, which has its own icon.
-    App,
-    Other,
+/// How the kinds of files look.
+pub trait KindLook {
+    fn color(self, colors: &Colors) -> Rgba;
+    /// What the badge on its icon says.
+    fn letters(self) -> &'static str;
 }
 
-const ENDINGS: [(Kind, &[&str]); 11] = [
-    (Kind::App, &["exe", "msi"]),
-    (Kind::Document, &["doc", "docx", "odt", "rtf"]),
-    (Kind::Text, &["txt", "md", "log"]),
-    (Kind::Slides, &["ppt", "pptx", "odp"]),
-    (Kind::Image, &["jpg", "jpeg", "png", "gif", "webp", "svg", "bmp", "tif", "tiff", "heic", "avif", "ico"]),
-    (Kind::Video, &["mp4", "mkv", "mov", "avi", "webm", "wmv", "m4v"]),
-    (Kind::Sound, &["mp3", "wav", "flac", "ogg", "m4a", "aac", "wma"]),
-    (
-        Kind::Code,
-        &["rs", "js", "ts", "json", "html", "css", "py", "c", "cpp", "h", "cs", "java", "toml", "yaml", "yml", "xml"],
-    ),
-    (Kind::Sheet, &["xls", "xlsx", "ods", "csv"]),
-    (Kind::Pdf, &["pdf"]),
-    (Kind::Archive, &["zip", "7z", "rar", "tar", "gz", "xz", "zst"]),
-];
-
-impl Kind {
-    pub fn of(item: &Item) -> Self {
-        if item.kind == ItemKind::Folder { Self::Folder } else { Self::of_ending(item.ending()) }
-    }
-
-    pub fn of_ending(ending: &str) -> Self {
-        let is_ours = |endings: &&(Kind, &[&str])| endings.1.iter().any(|own| own.eq_ignore_ascii_case(ending));
-        ENDINGS.iter().find(is_ours).map_or(Self::Other, |(kind, _)| *kind)
-    }
-
-    pub fn color(self, colors: &Colors) -> Rgba {
+impl KindLook for Kind {
+    fn color(self, colors: &Colors) -> Rgba {
         match self {
             Self::Folder => colors.accent,
             Self::Document => colors.document,
@@ -78,8 +40,7 @@ impl Kind {
         }
     }
 
-    /// What the badge on its icon says.
-    pub fn letters(self) -> &'static str {
+    fn letters(self) -> &'static str {
         match self {
             Self::Document => "W",
             Self::Text => "TXT",
@@ -93,22 +54,16 @@ impl Kind {
             Self::Folder | Self::Image | Self::Archive | Self::Other => "",
         }
     }
-
-    /// Whether the list shows what is inside instead of an icon.
-    pub fn is_picture(self) -> bool {
-        matches!(self, Self::Image | Self::Video)
-    }
-
-    /// Whether Windows may have a small picture of what is inside.
-    pub fn has_thumbnail(self) -> bool {
-        !matches!(self, Self::Folder | Self::Code | Self::Archive | Self::Other)
-    }
 }
 
 /// Such as "Picture" or "JSON file".
 pub fn type_of(item: &Item) -> String {
-    let ending = item.ending();
-    t(match Kind::of(item) {
+    type_name(item.kind == ItemKind::Folder, item.ending())
+}
+
+/// The same for a file that is not in a list.
+pub fn type_name(is_folder: bool, ending: &str) -> String {
+    t(match if is_folder { Kind::Folder } else { Kind::of_ending(ending) } {
         Kind::Folder => "files.type.folder",
         Kind::Document if ending.to_ascii_lowercase().starts_with("doc") => "files.type.word",
         Kind::Text => "files.type.text",
@@ -209,6 +164,18 @@ pub fn deleted(date: Option<SystemTime>, now: SystemTime, offset: i64) -> String
     if is_today { format!("{} {text}", t("files.group.today")) } else { text }
 }
 
+/// Such as "2 Dec 2025, 09:15".
+pub fn moment(date: SystemTime, offset: i64) -> String {
+    let (year, month, day) = calendar(day_of(date, offset));
+    format!("{day} {} {year}, {}", t(MONTHS[month - 1]), clock(date, offset))
+}
+
+/// The same for names of files, such as "2025-12-02 09.15", which sort by date.
+pub fn moment_in_names(date: SystemTime, offset: i64) -> String {
+    let (year, month, day) = calendar(day_of(date, offset));
+    format!("{year}-{month:02}-{day:02} {}", clock(date, offset).replace(':', "."))
+}
+
 /// Such as "09:15".
 fn clock(date: SystemTime, offset: i64) -> String {
     let seconds = match date.duration_since(UNIX_EPOCH) {
@@ -229,8 +196,44 @@ const WEEKDAYS: [&str; 7] = [
     "files.weekday.7",
 ];
 
-/// The title of a group, such as "Last week" or "March".
-pub fn age(age: Age) -> SharedString {
+/// The title of a group, such as "Last week", "Picture" or "A".
+pub fn group_name(common: &Common) -> SharedString {
+    let key = match common {
+        Common::Age(changed) => return age(*changed),
+        Common::Letter('#') => "files.group.signs",
+        Common::Letter('0') => "files.group.digits",
+        Common::Letter(letter) => return letter.to_string().into(),
+        Common::Ending(ending) if ending.is_empty() => "files.type.none",
+        Common::Ending(ending) => return t_with("files.type.other", ending).into(),
+        Common::Kind(kind) => match kind {
+            Kind::Folder => "files.group.folders",
+            Kind::Image => "files.group.images",
+            Kind::Video => "files.group.videos",
+            Kind::Sound => "files.group.sounds",
+            Kind::Document => "files.group.documents",
+            Kind::Sheet => "files.group.sheets",
+            Kind::Slides => "files.group.slides",
+            Kind::Pdf => "files.type.pdf",
+            Kind::Text => "files.type.text",
+            Kind::Code => "files.group.code",
+            Kind::Archive => "files.group.archives",
+            Kind::App => "files.group.apps",
+            Kind::Other => "files.type.none",
+        },
+        Common::Size(step) => match step {
+            SizeStep::Empty => "files.group.empty",
+            SizeStep::Tiny => "files.group.tiny",
+            SizeStep::Small => "files.group.small",
+            SizeStep::Medium => "files.group.medium",
+            SizeStep::Large => "files.group.large",
+            SizeStep::Huge => "files.group.huge",
+        },
+    };
+    SharedString::new_static(t(key))
+}
+
+/// When a group was changed, such as "Last week" or "March".
+fn age(age: Age) -> SharedString {
     let key = match age {
         Age::Today => "files.group.today",
         Age::Yesterday => "files.date.yesterday",
@@ -242,6 +245,14 @@ pub fn age(age: Age) -> SharedString {
         Age::Unknown => "files.group.unknown",
     };
     SharedString::new_static(t(key))
+}
+
+/// What to say about a file whose name pretends to be another kind.
+pub fn pretends(name: &str) -> Option<&'static str> {
+    Some(t(match disguise(name)? {
+        Disguise::Program => "properties.pretends.program",
+        Disguise::TurnedLetters => "properties.pretends.turned",
+    }))
 }
 
 const LONG_MONTHS: [&str; 12] = [
