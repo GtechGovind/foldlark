@@ -192,7 +192,9 @@ begin
   begin
     { Windows shows notes from the app under this name. }
     RegDeleteKeyIncludingSubkeys(HKCU64, 'Software\Classes\AppUserModelId\{#Folder}');
-    if SuppressibleMsgBox('Remove your settings, the undo history and the list of file names too?' + #13#10#13#10
+    if SuppressibleMsgBox('Remove everything that {#Name} has kept for you too?' + #13#10#13#10
+      + 'These are your settings, workspaces, tags, notes and collections, the scripts and add-ons you put in, '
+      + 'the undo history and the list of file names.' + #13#10#13#10
       + 'Choose No if you want to install {#Name} again. Your own files stay in any case.',
       mbConfirmation, MB_YESNO or MB_DEFBUTTON2, IDNO) = IDYES then
       DelTree(ExpandConstant('{localappdata}\{#Folder}'), True, True, True);

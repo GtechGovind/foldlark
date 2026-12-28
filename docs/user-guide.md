@@ -30,8 +30,8 @@ The files are not signed yet, so Windows may warn before the first start. [SECUR
 check a download.
 
 To remove the app, use "Installed apps" in Windows Settings. The uninstaller first lets folders open in File
-Explorer again, then removes the program, and then asks whether your settings, the undo history and the list of file
-names go too. Your own files are never touched.
+Explorer again, then removes the program, and then asks whether your settings, the undo history, the list of file
+names, your tags, notes, collections, workspaces, scripts and add-ons go too. Your own files are never touched.
 
 ### Run it from a folder
 
