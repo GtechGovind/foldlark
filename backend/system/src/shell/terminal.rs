@@ -106,19 +106,24 @@ fn for_admin(folder: &Path, terminal: Option<PathBuf>) -> Result<(PathBuf, OsStr
             Ok((terminal, format!("-d \"{name}{end}\"").into()))
         }
         _ => {
-            // PowerShell ends a quoted text at any of these signs. Two of them mean the sign itself.
-            let mut quoted = String::with_capacity(name.len());
-            for sign in name.chars() {
-                if matches!(sign, '\'' | '‘' | '’' | '‚' | '‛') {
-                    quoted.push(sign);
-                }
-                quoted.push(sign);
-            }
+            let quoted = quoted(name);
             let end = if name.ends_with('\\') { "." } else { "" };
             let command = format!("-NoExit -Command \"Set-Location -LiteralPath '{quoted}{end}'\"");
             Ok((powershell()?, command.into()))
         }
     }
+}
+
+/// Text for between two `'` in PowerShell. It ends such a text at any of these signs. Two of them mean the sign itself.
+pub fn quoted(name: &str) -> String {
+    let mut quoted = String::with_capacity(name.len());
+    for sign in name.chars() {
+        if matches!(sign, '\'' | '‘' | '’' | '‚' | '‛') {
+            quoted.push(sign);
+        }
+        quoted.push(sign);
+    }
+    quoted
 }
 
 fn run_as_admin(program: &Path, arguments: &OsString) -> Result<(), ShellError> {
@@ -145,7 +150,7 @@ fn windows_terminal() -> Option<PathBuf> {
 }
 
 /// The full path, so that no other powershell.exe can take its place.
-fn powershell() -> Result<PathBuf, ShellError> {
+pub(super) fn powershell() -> Result<PathBuf, ShellError> {
     Ok(system_folder()?.join(r"WindowsPowerShell\v1.0\powershell.exe"))
 }
 

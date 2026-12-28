@@ -20,6 +20,7 @@ mod session;
 pub mod settings;
 mod shared;
 pub mod shell;
+pub mod terminal;
 pub mod workspaces;
 
 use std::path::Path;
