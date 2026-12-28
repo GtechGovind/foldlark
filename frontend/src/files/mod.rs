@@ -176,6 +176,8 @@ pub struct FolderView {
     filter: Option<FilterBar>,
     pick: Option<PickBar>,
     renaming: Option<Renaming>,
+    /// This item gets another name now, but the rows still show the old one. A new item can have that name by then.
+    renamed: Option<usize>,
     pointer: Pointer,
     /// Where the view of the open folder comes from.
     origin: Origin,
@@ -238,6 +240,7 @@ impl FolderView {
             filter: None,
             pick: None,
             renaming: None,
+            renamed: None,
             pointer: Pointer::default(),
             origin: Origin::default(),
             parents: Parents::default(),
