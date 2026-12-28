@@ -842,6 +842,8 @@ Select two folders, or open them on two sides, and choose "Sync folders".
 - When a side is suddenly empty, nothing is changed, and the page asks whether the drive is the right one.
 - Replaced and deleted files go to the Recycle Bin. On a drive without one, they go to a folder `Foldlark kept
   files` inside the synced folder.
+- When something would be deleted, **Sync now** asks first and says how many items. If files change while it asks,
+  nothing is synced and the page shows the new list.
 - One undo takes a whole sync back.
 
 ## Sharing with devices nearby

@@ -25,7 +25,7 @@ use crate::{
     app::{Command, FileWork},
     ui::{
         text::{t, t_with},
-        theme::{colors, letters, low_shadow},
+        theme::{colors, letters, small_shadow},
     },
 };
 
@@ -237,7 +237,7 @@ impl FolderView {
                 .py(px(6.))
                 .rounded(px(10.))
                 .bg(colors.panel)
-                .shadow(low_shadow(cx))
+                .shadow(small_shadow(cx))
                 .text_size(letters(12.5, cx))
                 .when(problem.is_final, |text| text.text_color(colors.danger))
                 .child(problem.text.clone());

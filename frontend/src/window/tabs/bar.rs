@@ -18,7 +18,7 @@ use crate::ui::{
     icons::{folder, icon},
     keys,
     text::{t, t_with},
-    theme::{colors, letters, low_shadow, sizes},
+    theme::{colors, letters, sizes, small_shadow},
     touch,
 };
 use crate::window::{
@@ -46,7 +46,7 @@ impl Render for DragLabel {
             .truncate()
             .rounded(px(13.))
             .bg(colors.panel)
-            .shadow(low_shadow(cx))
+            .shadow(small_shadow(cx))
             .text_color(colors.text)
             .font_weight(gpui::FontWeight(640.))
             .child(self.0.clone())

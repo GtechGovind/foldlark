@@ -253,8 +253,8 @@ in Foldlark first, or the entry in Credential Manager.
 
 **By hand,** for the zip version or to be sure:
 
-1. In Settings, page "Windows", turn off "Open folders with this app" and "Start with Windows". Or run
-   `Foldlark.exe --give-back`.
+1. In Settings, turn off "Open folders with this app" (page "Windows") and "Start with Windows" (page "Start and
+   Home"). Or run `Foldlark.exe --give-back`.
 2. Choose "Quit completely". If you typed `lark --add-to-path`, type `lark --remove-from-path`.
 3. Delete the folder `%LOCALAPPDATA%\Foldlark`.
 4. Delete the folder `%LOCALAPPDATA%\Programs\Foldlark`, if it exists, and the folder you unpacked.

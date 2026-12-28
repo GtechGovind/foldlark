@@ -16,7 +16,7 @@ use crate::ui::{
     controls::{pressable, with_shortcut},
     icons::icon,
     text::t,
-    theme::{colors, low_shadow, sizes},
+    theme::{colors, sizes, small_shadow},
 };
 use crate::window::MainWindow;
 
@@ -206,7 +206,7 @@ impl MainWindow {
             .flex_col()
             .rounded(px(16.))
             .bg(colors.panel)
-            .shadow(low_shadow(cx))
+            .shadow(small_shadow(cx))
             .text_color(colors.text)
             .text_size(px(sizes(cx).text))
             .on_key_down(cx.listener(Self::on_list_key))

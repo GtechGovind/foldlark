@@ -20,7 +20,7 @@ use crate::menus;
 use crate::ui::{
     icons::icon,
     text::t,
-    theme::{colors, low_shadow},
+    theme::{colors, small_shadow},
     touch,
 };
 
@@ -47,7 +47,7 @@ impl Render for Dragged {
             .py(px(7.))
             .rounded(px(11.))
             .bg(colors.panel)
-            .shadow(low_shadow(cx))
+            .shadow(small_shadow(cx))
             .text_color(colors.text)
             .font_weight(FontWeight(560.))
             .child(self.1.clone())
