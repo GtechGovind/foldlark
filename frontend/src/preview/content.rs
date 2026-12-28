@@ -219,13 +219,11 @@ impl Content {
                 let mut buttons = Vec::new();
                 if view.read(cx).has_selection() {
                     let view = view.clone();
-                    let copy = icon_button("preview-copy", "copy", t("preview.copy_selected"))
-                        .debug_selector(|| "preview-copy".into());
+                    let copy = icon_button("preview-copy", "copy", t("preview.copy_selected"));
                     buttons.push(copy.on_click(move |_, window, cx| view.update(cx, |view, cx| view.copy(window, cx))));
                 }
                 let view = view.clone();
-                let find = icon_button("preview-search", "search", t("preview.find"))
-                    .debug_selector(|| "preview-search".into());
+                let find = icon_button("preview-search", "search", t("preview.find"));
                 buttons
                     .push(find.on_click(move |_, window, cx| view.update(cx, |view, cx| view.open_find(window, cx))));
                 buttons

@@ -18,7 +18,7 @@ use crate::{
     menus::{self, Grouping},
     transfers::{WIDTH, body, question, sheet},
     ui::{
-        controls::text_button,
+        controls::{close_button, text_button},
         text::t,
         theme::{colors, sizes},
     },
@@ -152,8 +152,7 @@ pub(in crate::window) fn ask_name(asked: &'static Asked, old: String, window: &m
         let title = t(asked.title);
         let head = question(asked.icon, colors(cx).accent_text, title.into(), String::new(), cx);
         let field = div().child(Input::new(&shown).aria_label(title));
-        let no =
-            text_button("group-no", t("transfers.cancel"), false, cx).on_click(|_, window, cx| window.close_dialog(cx));
+        let no = close_button("group-no", t("transfers.cancel"), false, cx);
         let (entered, finish) = (finish.clone(), finish.clone());
         let yes = text_button("group-yes", t(asked.button), true, cx)
             .disabled(shown.read(cx).value().trim().is_empty())

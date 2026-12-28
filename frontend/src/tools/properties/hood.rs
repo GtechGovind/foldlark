@@ -132,7 +132,6 @@ impl Properties {
         let target = from.join(to);
         let shown = to.to_string_lossy().trim_start_matches(r"\\?\").to_owned();
         let go = text_button("link-open", t("properties.show"), false, cx)
-            .debug_selector(|| "link-open".into())
             .on_click(cx.listener(move |this, _, window, cx| this.leave(Command::Reveal(target.clone()), window, cx)));
         fact("properties.link", shown, cx).child(go)
     }
@@ -158,7 +157,6 @@ impl Properties {
         match &self.under.sum {
             Sum::NotAsked => {
                 let start = text_button("sum-start", t("properties.checksum.start"), false, cx)
-                    .debug_selector(|| "sum-start".into())
                     .on_click(cx.listener(|this, _, window, cx| this.work_out_sum(window, cx)));
                 line(LABEL, cx).child(start).into_any_element()
             }
@@ -167,7 +165,6 @@ impl Properties {
             Sum::Done(sum) => {
                 let text = sum.clone();
                 let copy = text_button("sum-copy", t("properties.copy"), false, cx)
-                    .debug_selector(|| "sum-copy".into())
                     .on_click(move |_, _, cx| cx.write_to_clipboard(ClipboardItem::new_string(text.clone())));
                 fact(LABEL, sum.clone(), cx).child(copy).into_any_element()
             }

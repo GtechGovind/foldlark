@@ -12,7 +12,7 @@ use backend_engine::{
     menus::Target,
 };
 use gpui::{App, FutureExt, IntoElement, SharedString, Window, div, prelude::*, px};
-use gpui_component::{WindowExt, button::Button, dialog::DialogId};
+use gpui_component::{WindowExt, dialog::DialogId};
 
 use super::rows::{Menu, Row};
 use crate::{
@@ -23,7 +23,7 @@ use crate::{
         parts::{question, sheet, text},
     },
     ui::{
-        controls::text_button,
+        controls::{close_button, text_button},
         text::{t, t_with},
         theme::colors,
     },
@@ -142,13 +142,12 @@ fn working(name: &str, is_stopped: Rc<Cell<bool>>, window: &mut Window, cx: &mut
     let button = focus.clone();
     let dialog = window.open_dialog(cx, move |dialog, _, cx| {
         let (by_button, by_enter, by_escape) = (is_stopped.clone(), is_stopped.clone(), is_stopped.clone());
-        let stop = text_button("add-on-stop", t("menus.add_on.stop"), true, cx)
-            .track_focus(&button)
-            .debug_selector(|| "add-on-stop".into())
-            .on_click(move |_, window, cx| {
+        let stop = text_button("add-on-stop", t("menus.add_on.stop"), true, cx).track_focus(&button).on_click(
+            move |_, window, cx| {
                 by_button.set(true);
                 window.close_dialog(cx);
-            });
+            },
+        );
         let why = t("menus.add_on.working.why").into();
         let head = question("shapes", colors(cx).accent_text, title.clone(), why, cx);
         sheet(dialog, WIDTH, 24., title.clone(), body(head, None::<gpui::Div>, [stop]), cx)
@@ -182,7 +181,7 @@ fn say(title: String, words: String, icon: &'static str, window: &mut Window, cx
     let button = focus.clone();
     window.open_dialog(cx, move |dialog, _, cx| {
         let head = question(icon, colors(cx).accent_text, title.clone(), String::new(), cx);
-        let close = closes("add-on-close", "menus.add_on.close", true, cx).track_focus(&button);
+        let close = close_button("add-on-close", t("menus.add_on.close"), true, cx).track_focus(&button);
         sheet(dialog, WIDTH, 24., title.clone(), body(head, Some(quoted(&words)), [close]), cx).centered()
     });
     focus.focus(window, cx);
@@ -201,16 +200,14 @@ fn save(ask: &Ask, outcome: Outcome, window: &mut Window, cx: &mut App) {
     let focus = safe.clone();
     window.open_dialog(cx, move |dialog, _, cx| {
         let head = question("file-plus", colors(cx).accent_text, title.clone(), String::new(), cx);
-        let no = closes("add-on-no", "menus.add_on.save.no", false, cx).track_focus(&safe);
+        let no = close_button("add-on-no", t("menus.add_on.save.no"), false, cx).track_focus(&safe);
         let (run, work) = (run.clone(), work.clone());
-        let yes = text_button("add-on-save", t("menus.add_on.save"), true, cx)
-            .debug_selector(|| "add-on-save".into())
-            .on_click(move |_, window, cx| {
-                window.close_dialog(cx);
-                let (run, work) = (run.clone(), work.clone());
-                // After the dialog is gone, because the next one may take its place.
-                window.defer(cx, move |window, cx| run(work, window, cx));
-            });
+        let yes = text_button("add-on-save", t("menus.add_on.save"), true, cx).on_click(move |_, window, cx| {
+            window.close_dialog(cx);
+            let (run, work) = (run.clone(), work.clone());
+            // After the dialog is gone, because the next one may take its place.
+            window.defer(cx, move |window, cx| run(work, window, cx));
+        });
         sheet(dialog, WIDTH, 24., title.clone(), body(head, Some(quoted(&lines)), [no, yes]), cx)
             .centered()
             .overlay_closable(false)
@@ -222,12 +219,6 @@ fn save(ask: &Ask, outcome: Outcome, window: &mut Window, cx: &mut App) {
 fn quoted(words: &str) -> impl IntoElement + use<> {
     let words = text("add-on-words", words.to_owned());
     div().id("add-on-quote").debug_selector(|| "add-on-quote".into()).max_h(px(300.)).overflow_y_scroll().child(words)
-}
-
-fn closes(id: &'static str, label: &'static str, is_main: bool, cx: &App) -> Button {
-    text_button(id, t(label), is_main, cx)
-        .debug_selector(move || id.into())
-        .on_click(|_, window, cx| window.close_dialog(cx))
 }
 
 /// Why an action failed, as a key of the language file.

@@ -66,7 +66,6 @@ impl Render for PasswordView {
         let colors = colors(cx);
         let words = t(if self.is_wrong { "preview.password_wrong" } else { "preview.password_wanted" });
         let give = text_button("preview-unlock", t("preview.unlock"), true, cx)
-            .debug_selector(|| "preview-unlock".into())
             .loading(self.is_trying)
             .on_click(cx.listener(|this, _, _, cx| this.give(cx)));
         let line = if self.is_wrong { colors.danger } else { colors.line };

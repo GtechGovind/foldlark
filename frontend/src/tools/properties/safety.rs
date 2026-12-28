@@ -68,11 +68,9 @@ impl Properties {
         let change = self.items.first().map(|item| {
             let (item, run) = (item.clone(), self.run.clone());
             // Windows' own window has the page for it, and asks for an administrator when one is needed.
-            text_button("rights-change", t("properties.rights.change"), false, cx)
-                .debug_selector(|| "rights-change".into())
-                .on_click(move |_, window, cx| {
-                    menus::show_windows_properties(item.clone(), run.clone(), window, cx);
-                })
+            text_button("rights-change", t("properties.rights.change"), false, cx).on_click(move |_, window, cx| {
+                menus::show_windows_properties(item.clone(), run.clone(), window, cx);
+            })
         });
         div()
             .child(mine)

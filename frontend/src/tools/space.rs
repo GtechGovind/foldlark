@@ -193,7 +193,6 @@ impl SpaceView {
         let up = at.parent().map(Path::to_path_buf).filter(|_| self.show == Show::Map);
         let up = up.map(|up| {
             icon_button("space-up", "up", t("tools.space.up"))
-                .debug_selector(|| "space-up".into())
                 .on_click(cx.listener(move |view, _, _, cx| view.go_into(up.clone(), cx)))
         });
         let open = at.clone();

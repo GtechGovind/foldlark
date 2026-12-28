@@ -122,7 +122,6 @@ impl Properties {
             )
             .child(
                 icon_button("properties-close", "close", t("properties.close"))
-                    .debug_selector(|| "properties-close".into())
                     .on_click(cx.listener(|this, _, window, cx| this.close(window, cx))),
             )
     }
@@ -158,13 +157,11 @@ impl Properties {
         let windows = match self.items.as_slice() {
             [one] => {
                 let (item, run) = (one.clone(), self.run.clone());
-                Some(
-                    text_button("properties-windows", t("properties.windows"), false, cx)
-                        .debug_selector(|| "properties-windows".into())
-                        .on_click(move |_, window, cx| {
-                            menus::show_windows_properties(item.clone(), run.clone(), window, cx);
-                        }),
-                )
+                Some(text_button("properties-windows", t("properties.windows"), false, cx).on_click(
+                    move |_, window, cx| {
+                        menus::show_windows_properties(item.clone(), run.clone(), window, cx);
+                    },
+                ))
             }
             _ => None,
         };
@@ -189,13 +186,11 @@ impl Properties {
             .children(problem)
             .child(
                 text_button("properties-cancel", t("properties.cancel"), false, cx)
-                    .debug_selector(|| "properties-cancel".into())
                     .on_click(cx.listener(|this, _, window, cx| this.close(window, cx))),
             )
             .child(
                 text_button("properties-save", t("properties.save"), true, cx)
                     .disabled(!self.can_save())
-                    .debug_selector(|| "properties-save".into())
                     .on_click(cx.listener(|this, _, window, cx| this.save(window, cx))),
             )
     }

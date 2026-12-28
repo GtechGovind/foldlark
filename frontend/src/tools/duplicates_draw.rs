@@ -123,9 +123,8 @@ impl DuplicatesView {
         let again = || text_button("tool-again", t("tools.look_again"), false, cx).icon(component_icon("refresh"));
         match &self.state {
             State::Looking(finding) => {
-                let stop = text_button("tool-stop", t("tools.stop"), false, cx)
-                    .debug_selector(|| "tool-stop".into())
-                    .on_click(cx.listener(|this, _, _, cx| {
+                let stop =
+                    text_button("tool-stop", t("tools.stop"), false, cx).on_click(cx.listener(|this, _, _, cx| {
                         this._work = Task::ready(());
                         this.state = State::Stopped;
                         cx.notify();
@@ -171,7 +170,6 @@ impl DuplicatesView {
             says = format!("{says} {line}");
         }
         let remove = text_button("tool-run", t("tools.duplicates.remove"), true, cx)
-            .debug_selector(|| "tool-run".into())
             .disabled(going == 0)
             .on_click(cx.listener(|this, _, window, cx| this.remove(window, cx)));
         foot(self.is_alone, says, vec![remove]).into_any_element()

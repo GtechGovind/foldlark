@@ -108,7 +108,6 @@ impl BatchRename {
                 menus::open(page.presets_menu(cx), event.position(), page.run.clone(), window, cx);
             }));
         let start = text_button("rename-start", t("tools.rename.start"), true, cx)
-            .debug_selector(|| "rename-start".into())
             .disabled(!self.can_start())
             .on_click(cx.listener(|page, _, window, cx| page.start(window, cx)));
         let close = icon_button("tool-close", "close", t("tools.close"))

@@ -204,9 +204,7 @@ impl Transfers {
                         )
                     })
                     .child(
-                        icon_button("transfers-history-close", "close", t("transfers.history.close"))
-                            .debug_selector(|| "transfers-history-close".into())
-                            .on_click(close),
+                        icon_button("transfers-history-close", "close", t("transfers.history.close")).on_click(close),
                     ),
             )
             .child(div().px(px(12.)).pb(px(FOOT)).map(|body| {

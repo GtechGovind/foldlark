@@ -68,20 +68,14 @@ pub fn header(shown: &Shown, closer: Vec<Button>, cx: &mut Context<Preview>) -> 
         .child(div().flex().children(buttons).children(closer))
         .when(can_open && !is_in_bin(&shown.path) && !is_remote(&shown.path), |header| {
             let share = icon_button("preview-share", "share", t("preview.share"));
-            header.child(
-                share
-                    .debug_selector(|| "preview-share".into())
-                    .on_click(cx.listener(|this, _, window, cx| this.share(window, cx))),
-            )
+            header.child(share.on_click(cx.listener(|this, _, window, cx| this.share(window, cx))))
         })
         .when(can_open, |header| {
-            let open =
-                text_button("preview-open", t("preview.open"), true, cx).debug_selector(|| "preview-open".into());
+            let open = text_button("preview-open", t("preview.open"), true, cx);
             header.child(open.on_click(cx.listener(|this, _, window, cx| this.open_file(window, cx))))
         })
         .child(
             icon_button("preview-close", "close", t("preview.close"))
-                .debug_selector(|| "preview-close".into())
                 .on_click(cx.listener(|this, _, _, cx| this.hide(cx))),
         )
 }

@@ -88,7 +88,7 @@ use crate::{
         parts::{question, sheet},
     },
     ui::{
-        controls::text_button,
+        controls::{close_button, text_button},
         text::{number, t, t_with},
         theme::colors,
     },
@@ -164,17 +164,12 @@ fn ask_to_remove(list: List, items: usize, run: Run, window: &mut Window, cx: &m
     window.open_dialog(cx, move |dialog, _, cx| {
         let title = t_with("tools.remove.ask", &list.name);
         let head = question("tag", colors(cx).accent_text, title.clone(), t_with("tools.remove.why", count(items)), cx);
-        let no = text_button("tools-keep", t("tools.cancel"), false, cx)
-            .track_focus(&safe)
-            .debug_selector(|| "tools-keep".into())
-            .on_click(|_, window, cx| window.close_dialog(cx));
+        let no = close_button("tools-keep", t("tools.cancel"), false, cx).track_focus(&safe);
         let (run, id) = (run.clone(), list.id);
-        let yes = text_button("tools-remove", t("tools.remove"), true, cx)
-            .debug_selector(|| "tools-remove".into())
-            .on_click(move |_, window, cx| {
-                window.close_dialog(cx);
-                finish(Backend::engine(cx).organise.remove_list(id), run.clone(), window, cx);
-            });
+        let yes = text_button("tools-remove", t("tools.remove"), true, cx).on_click(move |_, window, cx| {
+            window.close_dialog(cx);
+            finish(Backend::engine(cx).organise.remove_list(id), run.clone(), window, cx);
+        });
         sheet(dialog, WIDTH, 24., title, body(head, None::<gpui::Div>, [no, yes]), cx)
             .centered()
             // Enter must not be a yes by accident.

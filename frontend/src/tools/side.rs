@@ -178,7 +178,6 @@ impl SideView {
     fn body(&self, cx: &mut Context<Self>) -> AnyElement {
         let again = || {
             text_button("tool-again", t("tools.look_again"), false, cx)
-                .debug_selector(|| "tool-again".into())
                 .icon(component_icon("refresh"))
                 .on_click(cx.listener(|this, _, _, cx| this.look(cx)))
         };
@@ -236,7 +235,6 @@ impl SideView {
             .on_click(cx.listener(|this, _, _, cx| this.go(false, cx)));
         let next = text_button("tool-next", t("tools.side.next"), false, cx)
             .icon(component_icon("down"))
-            .debug_selector(|| "tool-next".into())
             .on_click(cx.listener(|this, _, _, cx| this.go(true, cx)));
         Some(foot(self.is_alone, says, vec![before, next]).into_any_element())
     }

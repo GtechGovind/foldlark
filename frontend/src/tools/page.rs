@@ -239,7 +239,6 @@ pub fn message(sign: &'static str, says: impl Into<SharedString>, buttons: Vec<B
 pub fn to_settings(run: &Run, cx: &App) -> Button {
     let run = run.clone();
     text_button("tool-settings", t("tools.open_settings"), false, cx)
-        .debug_selector(|| "tool-settings".into())
         .icon(component_icon("gear"))
         .on_click(move |_, window, cx| run(Command::Action(ActionId::OpenSettings), window, cx))
 }

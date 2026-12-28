@@ -15,7 +15,7 @@ use crate::{
     app::{self, Backend},
     transfers::sheet,
     ui::{
-        controls::{choice, text_button},
+        controls::{choice, close_button, text_button},
         text::t,
         theme::letters,
     },
@@ -130,15 +130,10 @@ impl Render for FirstRun {
                     .flex()
                     .justify_end()
                     .gap(px(10.))
-                    .child(
-                        text_button("first-run-skip", t("first_run.skip"), false, cx)
-                            .debug_selector(|| "first-run-skip".into())
-                            .on_click(|_, window, cx| window.close_dialog(cx)),
-                    )
+                    .child(close_button("first-run-skip", t("first_run.skip"), false, cx))
                     .child(
                         text_button("first-run-start", t("first_run.start"), true, cx)
                             .track_focus(&self.focus)
-                            .debug_selector(|| "first-run-start".into())
                             .on_click(cx.listener(|page, _, window, cx| {
                                 page.apply(cx);
                                 window.close_dialog(cx);

@@ -119,7 +119,6 @@ impl ScanWindow {
         let remove = (!self.dangerous.is_empty()).then(|| {
             let run = self.run.clone();
             text_button("scan-remove", t("scan.remove"), true, cx)
-                .debug_selector(|| "scan-remove".into())
                 .on_click(move |_, window, cx| run(Command::OpenSettingsPage(REMOVE), window, cx))
         });
         div()
@@ -147,7 +146,6 @@ impl ScanWindow {
             .child(
                 div().flex().justify_end().gap(px(10.)).children(remove).child(
                     text_button("scan-close", t(if is_checking { "scan.stop" } else { "scan.close" }), false, cx)
-                        .debug_selector(|| "scan-close".into())
                         .on_click(cx.listener(|this, _, window, cx| this.close(window, cx))),
                 ),
             )

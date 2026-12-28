@@ -3,7 +3,7 @@
 use backend_core::settings::Server;
 use gpui::{
     AnyElement, App, AppContext, Context, Div, Entity, FontWeight, IntoElement, ParentElement, Render, Styled,
-    WeakEntity, Window, div, prelude::*, px,
+    WeakEntity, Window, div, px,
 };
 use gpui_component::{WindowExt, button::Button, dialog::DialogId, input::InputState};
 
@@ -15,7 +15,7 @@ use crate::{
         parts::{question, sheet, text},
     },
     ui::{
-        controls::{quiet, text_button},
+        controls::{close_button, quiet, text_button},
         servers::server_problem,
         text::{t, t_with},
         theme::{MONO, colors, letters},
@@ -35,7 +35,6 @@ pub fn wait(this: This, name: &str, window: &mut Window, cx: &mut App) -> Dialog
             let _ = this.update(cx, |this, cx| this.stop_connecting(window, cx));
         };
         let cancel = text_button("servers-stop", t("servers.cancel"), true, cx)
-            .debug_selector(|| "servers-stop".into())
             .on_click(move |_, window, cx| stop(&by_button, window, cx));
         let why = t("servers.connecting.why").to_owned();
         let head = question("network", colors(cx).accent_text, title.clone(), why, cx);
@@ -61,11 +60,11 @@ pub fn problem(this: This, name: String, then: Arrive, code: &str, window: &mut 
     window.open_dialog(cx, move |dialog, _, cx| {
         let title = t_with("servers.failed", &name);
         let head = question("link-off", colors(cx).accent_text, title.clone(), words.into(), cx);
-        let close = button("servers-close", "servers.close", false, cx);
+        let close = close_button("servers-close", t("servers.close"), false, cx);
         let change = Command::EditServer(Some(name.clone()));
-        let change = asks(button("servers-change", "servers.change", false, cx), &this, change);
+        let change = asks(text_button("servers-change", t("servers.change"), false, cx), &this, change);
         let retry = Command::OpenServer { name: name.clone(), then: then.clone() };
-        let main = button("servers-again", "servers.again", true, cx).track_focus(&again);
+        let main = text_button("servers-again", t("servers.again"), true, cx).track_focus(&again);
         let main = asks(main, &this, retry.clone());
         let by_enter = this.clone();
         sheet(dialog, WIDTH, 24., title, body(head, None::<Div>, [close, change, main]), cx).centered().on_ok(
@@ -106,16 +105,14 @@ pub fn identity(
             .bg(quiet(cx))
             .font_family(MONO)
             .text_size(letters(13., cx));
-        let no = button("servers-no", "servers.cancel", is_changed, cx).track_focus(&safe);
+        let no = close_button("servers-no", t("servers.cancel"), is_changed, cx).track_focus(&safe);
         let (this, name, then, shown) = (this.clone(), name.clone(), then.clone(), shown.clone());
-        let yes = text_button("servers-yes", t(yes), !is_changed, cx).debug_selector(|| "servers-yes".into()).on_click(
-            move |_, window, cx| {
-                window.close_dialog(cx);
-                let saving = Backend::engine(cx).remote.trust(&name, shown.clone());
-                // The window may be closing.
-                let _ = this.update(cx, |this, cx| connect_after(this, saving, name.clone(), then.clone(), window, cx));
-            },
-        );
+        let yes = text_button("servers-yes", t(yes), !is_changed, cx).on_click(move |_, window, cx| {
+            window.close_dialog(cx);
+            let saving = Backend::engine(cx).remote.trust(&name, shown.clone());
+            // The window may be closing.
+            let _ = this.update(cx, |this, cx| connect_after(this, saving, name.clone(), then.clone(), window, cx));
+        });
         let head = question(icon, color, title.clone(), why, cx);
         sheet(dialog, WIDTH, 24., title, body(head, Some(key), [no, yes]), cx).centered().overlay_closable(false)
     });
@@ -128,9 +125,9 @@ pub fn remove(this: This, name: String, window: &mut Window, cx: &mut App) {
     window.open_dialog(cx, move |dialog, _, cx| {
         let title = t_with("servers.remove", &name);
         let head = question("trash", colors(cx).accent_text, title.clone(), t("servers.remove.why").into(), cx);
-        let no = button("servers-no", "servers.cancel", false, cx).track_focus(&safe);
+        let no = close_button("servers-no", t("servers.cancel"), false, cx).track_focus(&safe);
         let (this, name) = (this.clone(), name.clone());
-        let yes = button("servers-yes", "servers.remove.yes", true, cx).on_click(move |_, window, cx| {
+        let yes = text_button("servers-yes", t("servers.remove.yes"), true, cx).on_click(move |_, window, cx| {
             window.close_dialog(cx);
             let removed = Backend::engine(cx).remote.remove(&name);
             // The window may be closing.
@@ -151,13 +148,6 @@ fn not_saved(code: &str) -> &'static str {
         "password_not_saved" => "servers.error.password_not_saved",
         other => crate::window::settings_problem(other),
     }
-}
-
-/// Closes the dialog. One that also asks for something does so through [`asks`].
-fn button(id: &'static str, label: &'static str, is_main: bool, cx: &App) -> Button {
-    text_button(id, t(label), is_main, cx)
-        .debug_selector(move || id.into())
-        .on_click(|_, window, cx| window.close_dialog(cx))
 }
 
 fn asks(button: Button, this: &This, command: Command) -> Button {
@@ -241,9 +231,8 @@ impl Render for Password {
             .children(remember(self.is_kept, |form: &mut Self, is_kept| form.is_kept = is_kept, cx))
             .child(muted("server-address", self.server.host.clone(), cx))
             .into_any_element();
-        let no = button("servers-no", "servers.cancel", false, cx);
+        let no = close_button("servers-no", t("servers.cancel"), false, cx);
         let yes = text_button("servers-yes", t("servers.sign_in"), true, cx)
-            .debug_selector(|| "servers-yes".into())
             .on_click(cx.listener(|form, _, window, cx| form.save(window, cx)));
         body(head, Some(inside), [no, yes])
     }

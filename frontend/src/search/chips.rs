@@ -114,11 +114,9 @@ impl Palette {
         self.to_save(cx)?;
         let with_keys = |label, keys: &Shortcut| format!("{label} ({})", shortcut(&Keys::from(*keys)));
         let open = icon_button("search-open", "folder-open", t("search.as_folder"))
-            .debug_selector(|| "search-open".into())
             .tooltip(with_keys(t("search.as_folder"), &AS_FOLDER))
             .on_click(cx.listener(|this, _, window, cx| this.open_as_folder(window, cx)));
         let save = icon_button("search-save", "pin", t("search.save"))
-            .debug_selector(|| "search-save".into())
             .tooltip(with_keys(t("search.save"), &SAVE))
             .on_click(cx.listener(|this, _, window, cx| this.save_search(window, cx)));
         Some(div().flex_none().flex().gap(px(4.)).child(open).child(save))

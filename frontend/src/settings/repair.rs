@@ -1,7 +1,7 @@
 //! Asks what to do when folders should open here, but another program or a stop halfway changed that.
 
 use backend_engine::explorer::{self, Takeover};
-use gpui::{App, Div, InteractiveElement, Window};
+use gpui::{App, Div, Window};
 use gpui_component::WindowExt;
 
 use super::takeover::Work;
@@ -35,7 +35,7 @@ fn ask_if_broken(state: Takeover, cx: &mut App) {
 fn ask(window: &mut Window, cx: &mut App) {
     window.open_dialog(cx, move |dialog, _, cx| {
         let answer = |id: &'static str, is_main: bool, work: fn() -> Work, cx: &App| {
-            text_button(id, t(id), is_main, cx).debug_selector(move || id.into()).on_click(move |_, window, cx| {
+            text_button(id, t(id), is_main, cx).on_click(move |_, window, cx| {
                 window.close_dialog(cx);
                 carry_out(work, cx);
             })

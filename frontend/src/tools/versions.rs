@@ -108,7 +108,6 @@ impl VersionsWindow {
             .child(
                 div().flex().justify_end().child(
                     text_button("versions-close", t("versions.close"), false, cx)
-                        .debug_selector(|| "versions-close".into())
                         .on_click(cx.listener(|this, _, window, cx| this.close(window, cx))),
                 ),
             )
@@ -123,7 +122,6 @@ impl VersionsWindow {
             |name: &'static str, text: &'static str, act: fn(&mut Self, usize, &mut Window, &mut Context<Self>)| {
                 text_button((name, at), t(text), false, cx)
                     .tooltip(t_with("versions.of", &when).replacen("{}", t(text), 1))
-                    .debug_selector(move || format!("{name}-{at}"))
                     .on_click(cx.listener(move |this, _, window, cx| act(this, at, window, cx)))
             };
         div()

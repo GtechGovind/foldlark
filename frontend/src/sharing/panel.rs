@@ -56,7 +56,6 @@ impl Render for Sharing {
             .child(
                 icon_button("sharing-hide", "close", t("sharing.hide"))
                     .size(px(34.))
-                    .debug_selector(|| "sharing-hide".into())
                     .on_click(cx.listener(|this, _, _, cx| this.hide(cx))),
             );
         // What needs an answer is always in sight.

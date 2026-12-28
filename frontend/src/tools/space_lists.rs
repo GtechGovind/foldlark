@@ -153,10 +153,8 @@ impl SpaceView {
             _ => line,
         };
         let every = text_button("space-all", t(if all { "tools.space.untick" } else { "tools.space.tick" }), false, cx)
-            .debug_selector(|| "space-all".into())
             .on_click(cx.listener(|view, _, _, cx| view.tick_all(cx)));
         let delete = text_button("space-delete", t("tools.space.delete"), true, cx)
-            .debug_selector(|| "space-delete".into())
             .disabled(count == 0)
             .on_click(cx.listener(|view, _, window, cx| view.delete(window, cx)));
         let head = div()

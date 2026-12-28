@@ -146,7 +146,7 @@ impl FolderView {
         // Signing in may need an answer of the user, and then this folder is tried again.
         let server_sign_in = server.filter(|_| server_problem(code).is_some()).map(|(name, folder)| {
             let label = if code == "unknown_server" { "servers.add_again" } else { "servers.sign_in" };
-            let button = text_button("sign-in", t(label), true, cx).debug_selector(|| "sign-in".into());
+            let button = text_button("sign-in", t(label), true, cx);
             button.icon(component_icon("network")).on_click(cx.listener(move |this, _, window, cx| {
                 let then = Arrive::At(folder.clone());
                 this.ask(Command::OpenServer { name: name.clone(), then }, window, cx);
@@ -163,7 +163,7 @@ impl FolderView {
         });
         let sign_in = server_sign_in.or(sign_in);
         let unlock = (code == "locked").then(|| {
-            let unlock = text_button("unlock", t("files.unlock"), true, cx).debug_selector(|| "unlock".into());
+            let unlock = text_button("unlock", t("files.unlock"), true, cx);
             unlock.on_click(cx.listener(|this, _, window, cx| this.unlock(window, cx)))
         });
         let up = above.map(|above| {

@@ -5,7 +5,7 @@
 
 use std::time::Duration;
 
-use gpui::{App, Window, prelude::*};
+use gpui::{App, Window};
 use gpui_component::WindowExt;
 
 use crate::{
@@ -14,7 +14,11 @@ use crate::{
         confirm::{WIDTH, body},
         parts::{question, sheet},
     },
-    ui::{controls::text_button, text::t, theme::colors},
+    ui::{
+        controls::{close_button, text_button},
+        text::t,
+        theme::colors,
+    },
 };
 
 /// How often to look whether stopped work has ended, before the windows close without it.
@@ -45,17 +49,12 @@ pub fn quit(window: &mut Window, cx: &mut App) {
     window.open_dialog(cx, move |dialog, _, cx| {
         let (title, why) = (t("transfers.quit"), t("transfers.quit.why"));
         let head = question("warning", colors(cx).danger, title.into(), why.into(), cx);
-        let no = text_button("transfers-stay", t("transfers.quit.no"), true, cx)
-            .track_focus(&safe)
-            .debug_selector(|| "transfers-stay".into())
-            .on_click(|_, window, cx| window.close_dialog(cx));
-        let yes = text_button("transfers-quit", t("transfers.quit.yes"), false, cx)
-            .debug_selector(|| "transfers-quit".into())
-            .on_click(|_, window, cx| {
-                window.close_dialog(cx);
-                sharing::stop(cx);
-                stop_and_quit(cx);
-            });
+        let no = close_button("transfers-stay", t("transfers.quit.no"), true, cx).track_focus(&safe);
+        let yes = text_button("transfers-quit", t("transfers.quit.yes"), false, cx).on_click(|_, window, cx| {
+            window.close_dialog(cx);
+            sharing::stop(cx);
+            stop_and_quit(cx);
+        });
         sheet(dialog, WIDTH, 24., title, body(head, None::<gpui::Div>, [no, yes]), cx)
             .centered()
             .overlay_closable(false)
