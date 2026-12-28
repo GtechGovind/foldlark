@@ -105,6 +105,12 @@ letter, and "Disconnect" in the menu of such a drive takes it away.
 When another PC is slow, its last known list is shown and says so, until the PC answers. After 20 seconds without an
 answer you can try again. These lists are kept in memory only, until the app ends.
 
+The menu of a drive, and "More" on This PC, open the tools of Windows: clean up, optimise, check for errors and format.
+Each asks in its own window before it changes anything. For the check, choose the page "Tools" in the window that opens.
+
+A disc image (ISO) or disk image (VHD, VHDX) opens as a drive, and Eject closes it again. Windows asks for an
+administrator for VHD and VHDX. When you open such files with another program, "Show as a drive" is in their menu.
+
 The folders of OneDrive, Dropbox, iCloud and other cloud services appear in the sidebar under "Elsewhere" as soon as
 they are set up, and go when they are removed. Google Drive has a drive letter and is among the drives.
 

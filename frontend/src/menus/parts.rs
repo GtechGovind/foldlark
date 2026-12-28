@@ -7,6 +7,7 @@ use backend_core::{
     items::{ItemPath, SortBy},
     navigation::Place,
 };
+use backend_engine::drive_tools::{DriveTool, can_format};
 use gpui::{App, Window};
 
 use super::{
@@ -109,7 +110,22 @@ pub enum Leaves {
     Disconnects,
 }
 
-pub fn drive_menu(root: &ItemPath, leaves: Leaves) -> Menu {
+/// The tools of Windows for a drive with files. Each one asks in a window of its own before it changes anything.
+fn drive_tools(root: &ItemPath) -> Vec<Row> {
+    let row = |tool, icon, label| Row::ask(icon, label, Command::DriveTool(root.clone(), tool));
+    let mut rows = vec![
+        row(DriveTool::Clean, "trash", "menus.drive.clean"),
+        row(DriveTool::Optimise, "refresh", "menus.drive.optimise"),
+        row(DriveTool::Check, "check-circle", "menus.drive.check"),
+    ];
+    if can_format(root) {
+        rows.push(row(DriveTool::Format, "warning", "menus.drive.format").danger());
+    }
+    rows
+}
+
+/// `has_tools` for a drive of this PC that files can be written to.
+pub fn drive_menu(root: &ItemPath, leaves: Leaves, has_tools: bool) -> Menu {
     let leave = match leaves {
         Leaves::Never => None,
         Leaves::Ejects => Some(Row::ask("eject", "menus.eject", Command::Eject(root.clone()))),
@@ -118,7 +134,9 @@ pub fn drive_menu(root: &ItemPath, leaves: Leaves) -> Menu {
             Some(Row::ask("unplugged", "menus.disconnect", command))
         }
     };
-    Menu::new(vec![going(root), terminals(root, None), leave.into_iter().collect(), vec![properties(root)]])
+    let tools = if has_tools { drive_tools(root) } else { Vec::new() };
+    let leave = leave.into_iter().collect();
+    Menu::new(vec![going(root), terminals(root, None), leave, tools, vec![properties(root)]])
 }
 
 /// `move_to` hears the new place of the pin that is at `at` now.

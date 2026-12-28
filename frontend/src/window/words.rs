@@ -59,6 +59,11 @@ pub fn place_icon(place: &Place) -> Option<&'static str> {
     }
 }
 
+/// Whether the tools of Windows can do something with such a drive.
+pub fn has_tools(kind: DriveKind) -> bool {
+    matches!(kind, DriveKind::Fixed | DriveKind::Removable)
+}
+
 /// Why an action cannot run now.
 pub fn blocked(needs: Needs) -> &'static str {
     match needs {

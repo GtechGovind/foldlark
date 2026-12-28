@@ -115,7 +115,7 @@ impl MainWindow {
             .child(sign("cloud", is_here, cx))
             .child(row_name(name))
             .map(|row| opens(row, place, cx))
-            .map(|row| right_click(row, cx, move |_, _| menus::drive_menu(&folder, Leaves::Never)))
+            .map(|row| right_click(row, cx, move |_, _| menus::drive_menu(&folder, Leaves::Never, false)))
             .into_any_element()
     }
 
@@ -155,13 +155,14 @@ impl MainWindow {
             .map(|row| opens(row, place, cx))
             .map(|row| {
                 let (root, is_elsewhere) = (drive.root.clone(), drive.kind == DriveKind::Network);
+                let has_tools = words::has_tools(drive.kind);
                 right_click(row, cx, move |_, cx| {
                     let leaves = match is_elsewhere {
                         true => Leaves::Disconnects,
                         false if Backend::engine(cx).drives.can_eject(&root) => Leaves::Ejects,
                         false => Leaves::Never,
                     };
-                    menus::drive_menu(&root, leaves)
+                    menus::drive_menu(&root, leaves, has_tools)
                 })
             })
             .into_any_element()

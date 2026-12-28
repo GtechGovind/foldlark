@@ -8,12 +8,14 @@ mod eject;
 mod health;
 mod image;
 mod leaving;
+mod tools;
 mod watch;
 
 pub use eject::{EjectError, can_eject, eject};
 pub use health::{Health, health};
-pub use image::{MountError, is_image, mount};
+pub use image::{MountError, is_image, mount, opens_as_drive};
 pub use leaving::Leaving;
+pub use tools::{DriveTool, can_format, open_tool};
 pub use watch::watch_drives;
 
 use crate::folders::{FolderError, long_path};

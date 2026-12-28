@@ -16,6 +16,7 @@
   "tools.changes.off": "Turn on the search index in Settings to see what changed",
   "tools.changes.show": "{name}, {what}, {when}. Show in its folder",
   "tools.changes.gone": "{name}, {what}, {when}",
+  "tools.drives.more": "More for {}",
   "tools.this_pc.title": "This PC",
   "tools.network.title": "Network",
   "tools.libraries.title": "Libraries",

@@ -26,7 +26,7 @@ use crate::{
         text::{size, t, t_with},
         theme::{colors, sizes},
     },
-    window::words::{drive_name, folder_name},
+    window::words::{drive_name, folder_name, has_tools},
 };
 
 pub struct DrivesView {
@@ -114,15 +114,14 @@ impl DrivesView {
     }
 
     fn open_menu(&self, root: &ItemPath, at: Point<Pixels>, window: &mut Window, cx: &mut Context<Self>) {
-        let mut drives = self.drives.iter().flatten();
-        let leaves = if drives.any(|drive| drive.root == *root && drive.kind == DriveKind::Network) {
-            Leaves::Disconnects
-        } else if self.care.iter().any(|care| care.root == *root && care.can_eject) {
-            Leaves::Ejects
-        } else {
-            Leaves::Never
+        let kind = self.drives.iter().flatten().find(|drive| drive.root == *root).map(|drive| drive.kind);
+        let can_eject = self.care.iter().any(|care| care.root == *root && care.can_eject);
+        let leaves = match kind {
+            Some(DriveKind::Network) => Leaves::Disconnects,
+            _ if can_eject => Leaves::Ejects,
+            _ => Leaves::Never,
         };
-        menus::open(menus::drive_menu(root, leaves), at, self.run.clone(), window, cx);
+        menus::open(menus::drive_menu(root, leaves, kind.is_some_and(has_tools)), at, self.run.clone(), window, cx);
     }
 
     fn drive(&self, at: usize, drive: &Drive, cx: &mut Context<Self>) -> AnyElement {
@@ -182,7 +181,12 @@ impl DrivesView {
             icon_button(("pc-eject", at), "eject", t_with("home.drive.eject", &name))
                 .on_click(cx.listener(move |view, _, window, cx| view.send(Command::Eject(root.clone()), window, cx)))
         });
-        div().flex().items_center().gap(px(8.)).child(row).children(eject).into_any_element()
+        let root = drive.root.clone();
+        let more =
+            icon_button(("pc-more", at), "more", t_with("tools.drives.more", &name)).on_click(cx.listener(
+                move |view, event: &ClickEvent, window, cx| view.open_menu(&root, event.position(), window, cx),
+            ));
+        div().flex().items_center().gap(px(8.)).child(row).children(eject).child(more).into_any_element()
     }
 }
 

@@ -78,10 +78,10 @@ fn each_kind_of_item_has_its_own_rows() {
     assert!(labels(&rows(&one, &folder, &split, Some(&file))).contains(&"move_to_other_pane"));
     assert_eq!(labels(&pins(0, 2)), words("open open_in_new_tab move_up move_down unpin"));
     assert_eq!(
-        labels(&drive_menu(&PathBuf::from(r"C:\"), Leaves::Never)),
+        labels(&drive_menu(&PathBuf::from(r"C:\"), Leaves::Never, false)),
         words("open open_in_new_tab open_terminal open_terminal_as_admin properties")
     );
-    assert!(labels(&drive_menu(&PathBuf::from(r"E:\"), Leaves::Ejects)).contains(&"eject"));
+    assert!(labels(&drive_menu(&PathBuf::from(r"E:\"), Leaves::Ejects, true)).contains(&"eject"));
 }
 
 #[test]
@@ -154,7 +154,7 @@ fn every_text_is_in_the_language_file() {
     let app = OtherApp { name: "Notes".into(), id: "none".into() };
     let mut menus = vec![
         pins(0, 1),
-        drive_menu(&item[0], Leaves::Disconnects),
+        drive_menu(&item[0], Leaves::Disconnects, true),
         new_menu(),
         tab_menu(true, Rc::new(|_, _, _| {})),
         tab_menu(false, Rc::new(|_, _, _| {})),
@@ -180,4 +180,16 @@ fn every_text_is_in_the_language_file() {
     for key in keys.chain(codes).chain(["menus.title"]).filter(|key| !key.is_empty()) {
         assert_ne!(t(key), key);
     }
+}
+
+#[test]
+fn only_drives_with_files_of_their_own_have_tools_and_that_of_windows_is_not_formatted() {
+    let tools = |root: &str, has_tools| {
+        let all = labels(&drive_menu(&PathBuf::from(root), Leaves::Never, has_tools));
+        all.into_iter().filter(|label| label.starts_with("drive.")).collect::<Vec<_>>()
+    };
+    assert_eq!(tools(r"Q:\", true), ["drive.clean", "drive.optimise", "drive.check", "drive.format"]);
+    assert!(tools(r"Q:\", false).is_empty());
+    let own = format!(r"{}\", std::env::var("SystemDrive").unwrap());
+    assert!(!tools(&own, true).contains(&"drive.format"));
 }

@@ -1,6 +1,11 @@
 {
+  "menus.drive.check": "Check for errors",
+  "menus.drive.clean": "Clean up",
+  "menus.drive.format": "Format",
+  "menus.drive.optimise": "Optimise",
   "menus.free_space": "Free up space",
   "menus.keep_here": "Keep on this PC",
+  "menus.mount": "Show as a drive",
   "menus.title": "Actions",
   "menus.open": "Open",
   "menus.open_in_new_tab": "Open in new tab",

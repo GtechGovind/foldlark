@@ -4,6 +4,7 @@
 //! and results arrive through the events of a [`Running`] job.
 
 pub mod cloud;
+pub mod drive_tools;
 pub mod drives;
 pub mod eject;
 pub mod explorer;

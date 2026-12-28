@@ -7,20 +7,18 @@ use windows::{
     Win32::{
         Foundation::{
             ERROR_CANCELLED, ERROR_DEVICE_IN_USE, ERROR_NOT_CONNECTED, ERROR_OPEN_FILES,
-            ERROR_SESSION_CREDENTIAL_CONFLICT, HWND, NO_ERROR, WIN32_ERROR,
+            ERROR_SESSION_CREDENTIAL_CONFLICT, NO_ERROR, WIN32_ERROR,
         },
         NetworkManagement::WNet::{
             CONNDLG_RO_PATH, CONNECT_INTERACTIVE, CONNECT_PROMPT, CONNECT_UPDATE_PROFILE, CONNECTDLGSTRUCT_FLAGS,
             CONNECTDLGSTRUCTW, NET_CONNECT_FLAGS, NETRESOURCEW, RESOURCETYPE_ANY, RESOURCETYPE_DISK,
             WNetAddConnection3W, WNetCancelConnection2W, WNetConnectionDialog1W, WNetGetConnectionW,
         },
-        System::Threading::GetCurrentProcessId,
-        UI::WindowsAndMessaging::{GetForegroundWindow, GetWindowThreadProcessId},
     },
     core::{HSTRING, PCWSTR, PWSTR},
 };
 
-use crate::folders::FolderError;
+use crate::{folders::FolderError, window::front_window};
 
 /// What the dialog of Windows answers when the user closed it.
 const CLOSED: u32 = u32::MAX;
@@ -72,7 +70,7 @@ pub fn sign_in(path: &Path) -> Result<(), ConnectError> {
         NETRESOURCEW { dwType: RESOURCETYPE_ANY, lpRemoteName: PWSTR(place.as_mut_ptr()), ..Default::default() };
     let flags = NET_CONNECT_FLAGS(CONNECT_INTERACTIVE.0 | CONNECT_PROMPT.0);
     // SAFETY: the resource and its name live until the call returns.
-    result(unsafe { WNetAddConnection3W(owner(), &resource, PCWSTR::null(), PCWSTR::null(), flags) })
+    result(unsafe { WNetAddConnection3W(front_window(), &resource, PCWSTR::null(), PCWSTR::null(), flags) })
 }
 
 /// Opens the window of Windows that gives a network folder a drive letter. `folder` is filled in when it is known.
@@ -84,7 +82,7 @@ pub fn map_drive(folder: Option<&Path>) -> Result<(), ConnectError> {
     }
     let mut dialog = CONNECTDLGSTRUCTW {
         cbStructure: size_of::<CONNECTDLGSTRUCTW>() as u32,
-        hwndOwner: owner().unwrap_or_default(),
+        hwndOwner: front_window().unwrap_or_default(),
         lpConnRes: &mut resource,
         // Windows shows a name that is filled in only when it cannot be changed.
         dwFlags: if place.is_some() { CONNDLG_RO_PATH } else { CONNECTDLGSTRUCT_FLAGS(0) },
@@ -132,17 +130,6 @@ fn remote_name(letter: u8) -> Option<String> {
 
 fn wide(text: &str) -> Vec<u16> {
     text.encode_utf16().chain([0]).collect()
-}
-
-/// Our window, when it is the one in front, so that the window of Windows comes up over it.
-fn owner() -> Option<HWND> {
-    let mut process = 0;
-    // SAFETY: only reads which window is in front, and whose it is.
-    unsafe {
-        let window = GetForegroundWindow();
-        GetWindowThreadProcessId(window, Some(&mut process));
-        (process == GetCurrentProcessId()).then_some(window)
-    }
 }
 
 #[cfg(test)]

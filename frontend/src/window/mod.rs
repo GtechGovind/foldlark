@@ -6,6 +6,7 @@ mod address_bar;
 mod cloud;
 mod details;
 mod details_panel;
+mod drive_tools;
 mod ejecting;
 mod gestures;
 mod going;

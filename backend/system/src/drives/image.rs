@@ -23,8 +23,9 @@ use windows::{
             VIRTUAL_DISK_ACCESS_READ, VIRTUAL_STORAGE_TYPE, VIRTUAL_STORAGE_TYPE_DEVICE_ISO,
             VIRTUAL_STORAGE_TYPE_DEVICE_UNKNOWN, VIRTUAL_STORAGE_TYPE_VENDOR_MICROSOFT,
         },
+        UI::Shell::{ASSOCF_INIT_IGNOREUNKNOWN, ASSOCSTR_PROGID, AssocQueryStringW},
     },
-    core::{GUID, HSTRING, PWSTR},
+    core::{GUID, HSTRING, PCWSTR, PWSTR},
 };
 
 use super::{
@@ -76,6 +77,20 @@ impl MountError {
 /// Whether Windows can show the inside of this file as a drive.
 pub fn is_image(file: &Path) -> bool {
     file.extension().is_some_and(|ending| ["iso", "vhd", "vhdx"].iter().any(|own| ending.eq_ignore_ascii_case(own)))
+}
+
+/// Whether a double-click on this file mounts it. False when the user opens such files with another program.
+pub fn opens_as_drive(file: &Path) -> bool {
+    let Some(ending) = file.extension() else { return false };
+    let (ending, mut name) = (HSTRING::from(format!(".{}", ending.to_string_lossy())), [0; 128]);
+    let mut length = name.len() as u32;
+    // SAFETY: the buffer is as long as said, and the texts live through the call.
+    let found = unsafe {
+        let place = Some(PWSTR(name.as_mut_ptr()));
+        AssocQueryStringW(ASSOCF_INIT_IGNOREUNKNOWN, ASSOCSTR_PROGID, &ending, PCWSTR::null(), place, &mut length)
+    };
+    // The names of Windows for these files, in every language.
+    found.is_ok() && is_image(file) && super::text(&name).starts_with("Windows.")
 }
 
 /// Mounts the image and returns its new drive. One that is mounted already gives its drive again.

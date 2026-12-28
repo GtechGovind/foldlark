@@ -3,6 +3,7 @@
 use std::rc::Rc;
 
 use backend_core::{actions::ActionId, items::ItemPath, navigation::Place};
+use backend_engine::drive_tools::DriveTool;
 use gpui::{App, Pixels, Point, Window};
 
 /// Asks the window to run a command. Every screen gets one when it is made.
@@ -41,6 +42,10 @@ pub enum Command {
     ShowInExplorer(ItemPath),
     /// Make the drive with this top folder safe to take out.
     Eject(ItemPath),
+    /// Show the inside of this disk image as a drive.
+    Mount(ItemPath),
+    /// Open a tool of Windows for the drive with this top folder.
+    DriveTool(ItemPath, DriveTool),
     /// Take the letter of this network drive away. `force` also when programs have files open on it.
     Disconnect {
         root: ItemPath,

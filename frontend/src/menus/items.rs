@@ -5,7 +5,10 @@ use backend_core::{
     items::ItemPath,
     navigation::Place,
 };
-use backend_engine::shell::{App as OtherApp, Verb};
+use backend_engine::{
+    drive_tools::is_image,
+    shell::{App as OtherApp, Verb},
+};
 use gpui::SharedString;
 
 use super::{
@@ -180,7 +183,10 @@ pub fn terminals(folder: &ItemPath, shortcut: Option<Shortcut<'static>>) -> Vec<
 /// What Windows itself offers for one item.
 fn verbs(items: &[ItemPath], kind: Option<&Kind>) -> Vec<Row> {
     match (items, kind) {
-        ([item], Some(kind)) => kind.verbs.iter().map(|verb| verb_row(item, *verb)).collect(),
+        ([item], Some(kind)) => {
+            let mount = is_image(item).then(|| Row::ask("drive", "menus.mount", Command::Mount(item.clone())));
+            mount.into_iter().chain(kind.verbs.iter().map(|verb| verb_row(item, *verb))).collect()
+        }
         _ => Vec::new(),
     }
 }
@@ -192,6 +198,7 @@ fn verb_row(item: &ItemPath, verb: Verb) -> Row {
         Verb::Play => (Some("play"), "menus.verb.play"),
         Verb::SetAsWallpaper => (Some("image"), "menus.verb.wallpaper"),
         Verb::PinToHome => (Some("pin"), "menus.verb.pin_to_home"),
+        Verb::Mount => (Some("drive"), "menus.mount"),
         Verb::Properties => (Some("info"), "menus.properties"),
     };
     Row { icon, ..Row::new("", label, Choice::Verb(item.clone(), verb)) }

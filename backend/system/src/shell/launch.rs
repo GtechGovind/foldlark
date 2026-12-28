@@ -27,6 +27,8 @@ pub enum Verb {
     SetAsWallpaper,
     /// Pins a folder to File Explorer's Home.
     PinToHome,
+    /// Shows a disk image as a drive. Windows asks for an administrator when it needs one.
+    Mount,
     /// Windows' own page about a file, folder or drive. There for all of them, so nobody has to ask.
     Properties,
 }
@@ -43,6 +45,7 @@ impl Verb {
             Self::Play => w!("play"),
             Self::SetAsWallpaper => w!("setdesktopwallpaper"),
             Self::PinToHome => w!("pintohome"),
+            Self::Mount => w!("mount"),
             Self::Properties => w!("properties"),
         }
     }

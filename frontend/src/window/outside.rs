@@ -3,7 +3,7 @@
 use std::io;
 
 use backend_core::{items::ItemPath, navigation::Place};
-use backend_engine::{Running, drives::Found};
+use backend_engine::{Running, drive_tools::is_image, drives::Found};
 use gpui::{Anchor, Context, SharedString, Window};
 use gpui_component::{WindowExt, notification::Notification};
 
@@ -68,6 +68,11 @@ impl MainWindow {
         }
         let engine = Backend::engine(cx);
         files.iter().for_each(|file| engine.home.opened(file, false));
+        let (images, files): (Vec<_>, Vec<_>) = files.into_iter().partition(|file| is_image(file));
+        images.into_iter().for_each(|image| self.open_image(image, window, cx));
+        if files.is_empty() {
+            return;
+        }
         self.tell_failures(engine.shell.open(files), not_opened, window, cx);
     }
 
