@@ -21,8 +21,9 @@ struct Test {
 
 impl Test {
     fn new(data: &Path) -> Self {
-        let archives = Archives::new(data);
-        Self { places: Places::new(&Shared::new(data), &archives), archives }
+        let shared = Shared::new(data);
+        let archives = Archives::new(&shared);
+        Self { places: Places::new(&shared, &archives), archives }
     }
 
     fn go(&self, text: &str, here: Option<&Path>) -> Target {
@@ -115,7 +116,7 @@ fn visited_folders_come_most_used_first_without_the_hidden_ones() {
             store.save_home_choices(&[], &never).unwrap();
         })
         .unwrap();
-    let running = Places::new(&shared, &Archives::new(&folder.0)).visited().unwrap();
+    let running = Places::new(&shared, &Archives::new(&shared)).visited().unwrap();
     assert_eq!(running.next_blocking().unwrap(), [PathBuf::from(r"C:\often"), PathBuf::from(r"C:\once")]);
 }
 

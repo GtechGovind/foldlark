@@ -45,6 +45,7 @@ mod path_text;
 pub mod photos;
 pub mod places;
 pub mod portable;
+mod present;
 pub mod private;
 pub mod properties;
 pub mod remote;
@@ -90,6 +91,7 @@ pub(crate) use shared::Shared;
 /// Everything the window may ask for. Cheap to clone.
 #[derive(Clone)]
 pub struct Engine {
+    archives: archives::Archives,
     pub cameras: cameras::Cameras,
     pub cloud: cloud::Cloud,
     pub compare: compare::Compare,
@@ -138,7 +140,7 @@ impl Engine {
     }
 
     fn with(shared: &Shared) -> Self {
-        let archives = archives::Archives::new(&shared.data);
+        let archives = archives::Archives::new(shared);
         let git = git::Git::new(&shared.data);
         let settings = settings::SettingsStore::new(shared);
         let extensions = extensions::Extensions::new(shared, &archives, &settings);
@@ -184,6 +186,7 @@ impl Engine {
             is_private: false,
             views: views::Views::new(shared, &settings),
             workspaces: workspaces::Workspaces::new(shared),
+            archives,
             settings,
         }
     }
@@ -199,8 +202,25 @@ impl Engine {
         }
     }
 
-    /// Lets go of the database, for the end of the app.
+    /// Whether no other copy uses the same data. Looks at the disk, so only for the start.
+    pub fn is_alone(&self) -> bool {
+        self.shared.when_alone(|| ()).is_some()
+    }
+
+    /// Removes what earlier copies left behind. Takes a while, so give it a thread.
+    pub fn clean_up(&self) {
+        self.archives.clean_up();
+    }
+
+    /// Removes the files that were taken out of archives with a password. One that a program has open goes at the
+    /// next start.
+    pub fn lock_archives(&self) {
+        self.archives.lock_up();
+    }
+
+    /// Lets go of the database and of what was unlocked, for the end of the app.
     pub fn close(&self) {
+        self.lock_archives();
         self.shared.close();
     }
 }

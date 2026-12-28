@@ -9,7 +9,7 @@ impl Data {
         let folder = crate::free_folder::free_folder(&format!("scripts-{name}"));
         fs::create_dir_all(folder.join("scripts")).unwrap();
         let shared = Shared::new(&folder);
-        let scripts = Scripts::new(&shared, &Archives::new(&shared.data));
+        let scripts = Scripts::new(&shared, &Archives::new(&shared));
         (Self(folder), scripts)
     }
 

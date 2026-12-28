@@ -196,7 +196,7 @@ fn page<'a>(
     Folder {
         place,
         gather: None,
-        archives: Archives::new(Path::new("")),
+        archives: Archives::new(&crate::Shared::new(Path::new(""))),
         look: Look::default(),
         rows: Rows::default(),
         sorted: Vec::new(),

@@ -245,7 +245,9 @@ fn picture(
         });
     };
     let result = thread::scope(|scope| {
-        if details.len() >= SMALL_COPY_FROM {
+        // The archive may have a password, so what was taken out of it must not stay behind as a small copy.
+        let is_taken_out = path.starts_with(parts.shared.data.join("archives"));
+        if details.len() >= SMALL_COPY_FROM && !is_taken_out {
             // Without a second thread there is only the sharp picture.
             let _ = thread::Builder::new().name("preview small".into()).spawn_scoped(scope, small);
         }

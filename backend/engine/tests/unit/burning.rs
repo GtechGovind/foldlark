@@ -19,7 +19,7 @@ fn files_from_earlier_are_named_before_anything_is_written() {
 /// Only asks.
 #[test]
 fn whether_a_disc_can_be_burned_is_said_once() {
-    let archives = crate::archives::Archives::new(Path::new(""));
+    let archives = crate::archives::Archives::new(&crate::Shared::new(Path::new("")));
     let job = Drives::new(&archives).can_burn().unwrap();
     assert!(job.next_blocking().is_some());
     assert_eq!(job.next_blocking(), None);

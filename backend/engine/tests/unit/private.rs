@@ -6,8 +6,14 @@ use backend_core::{
 };
 
 use super::*;
-use crate::last_session::LastTime;
-use crate::operations::{Event, Task, test_place::Place};
+use crate::{
+    last_session::LastTime,
+    operations::{
+        Event, Task,
+        test_place::{Place, wait_for_end},
+    },
+    remote::{NewServer, Server, ServerKind},
+};
 
 /// Every file below `folder` with what is in it.
 fn all_files(folder: &Path) -> BTreeMap<PathBuf, Vec<u8>> {
@@ -48,6 +54,7 @@ fn a_private_copy_leaves_no_trace() {
         usual.settings.change(|settings| settings.shared_folder = shared).unwrap();
         usual.themes.save_new(ThemeFile::default()).unwrap().next_blocking().unwrap().unwrap();
     }
+    wait_for_end(&data);
     let before = all_files(&data);
     assert!(before.len() >= 2, "settings and database");
 
@@ -79,6 +86,8 @@ fn a_private_copy_leaves_no_trace() {
     for (file, bytes) in all_files(&folder.path) {
         assert!(!String::from_utf8_lossy(&bytes).contains("secret"), "{}", file.display());
     }
+    // As at the end of the app. A thread of the engine may live a moment longer.
+    engine.close();
     drop((engine, folder));
     assert_eq!(all_files(&data), before);
     assert_eq!(fs::read_dir(&temp).unwrap().count(), 0);
@@ -107,4 +116,53 @@ fn what_a_crash_left_is_cleaned_up_and_nothing_else() {
     clean_up(&temp);
     assert!(!crashed.exists() && other.exists() && running.path.exists());
     clean_up(&place.path("never made"));
+}
+
+/// The one that the user saved stays as it is, whatever happens in the private window.
+#[test]
+fn passwords_of_a_private_window_go_with_it() {
+    let place = Place::new();
+    let (data, temp) = (place.folder("user"), place.folder("temp"));
+    let known = Server {
+        name: "Known".into(),
+        kind: ServerKind::Ftp,
+        host: format!("private-test-{}", std::process::id()),
+        ..Server::default()
+    };
+    Engine::new(&data).settings.change(|settings| settings.servers.push(known.clone())).unwrap();
+    secrets::save(&known.secret(), "of the user", false).unwrap();
+    let read = |server: &Server| secrets::read(&server.secret()).unwrap();
+    let wait = |running: Running<&'static str>| assert_eq!(running.next_blocking(), None);
+
+    for another_crashed in [false, true] {
+        let folder = PrivateFolder::new(&temp).unwrap();
+        let engine = Engine::private(&data, &folder).unwrap();
+        let remote = &engine.remote;
+        assert_eq!(read(&remote.server("Known").unwrap()).as_deref(), Some("of the user"));
+        wait(remote.set_password("Known", "typed here".into(), true).unwrap());
+        let new = Server { name: "New".into(), user: "me".into(), ..known.clone() };
+        let new = NewServer { before: None, server: new, password: "also here".into(), is_kept: true };
+        wait(remote.save(new).unwrap());
+        let mine = ["Known", "New"].map(|name| remote.server(name).unwrap());
+        assert_eq!(mine.each_ref().map(|server| read(server).unwrap()), ["typed here", "also here"]);
+        assert_eq!(read(&known).as_deref(), Some("of the user"));
+        if another_crashed {
+            let crashed = temp.join("foldlark-private-1-b");
+            fs::create_dir(&crashed).unwrap();
+            let left = Server { only_in: Some("foldlark-private-1-b".into()), ..known.clone() };
+            secrets::save(&left.secret(), "left", false).unwrap();
+            clean_up(&temp);
+            assert_eq!(read(&left), None);
+            assert_eq!(read(&mine[0]).as_deref(), Some("typed here"), "that window is still open");
+        }
+        drop((engine, folder));
+        assert_eq!(mine.each_ref().map(read), [None, None]);
+    }
+
+    // Taking it off the list there changes nothing for the user either.
+    let folder = PrivateFolder::new(&temp).unwrap();
+    let engine = Engine::private(&data, &folder).unwrap();
+    wait(engine.remote.remove("Known").unwrap());
+    assert_eq!(read(&known).as_deref(), Some("of the user"));
+    secrets::forget(&known.secret()).unwrap();
 }

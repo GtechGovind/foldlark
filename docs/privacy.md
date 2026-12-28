@@ -101,7 +101,8 @@ crash the copy stays until the next start from a read-only folder.
 | `addons\*` | The add-ons that you installed. Files that one made wait in `addons\work` until you decide, for a day at most after that. | 64 MB for each add-on |
 | `scripts\*` | The scripts that you put there. | Yours |
 | `opened\*` | Copies of files that you opened or previewed on a server. | Emptied with the first file after the next start |
-| `archives\*` | Copies of files that you opened, previewed or dragged out of an archive, and notes about archive work that was cut off. | Copies older than a day are removed |
+| `archives\*` | Copies of files that you opened, previewed or dragged out of an archive, and notes about archive work that was cut off. The copies are not encrypted, also when the archive has a password. | Copies older than a day are removed at the next start. Those from an archive with a password go when the last window closes, or at the next start when another app still uses them |
+| `running\*` | An empty file for each copy of the app that runs, so that two of them never take each other's work for their own. | Gone when the app ends |
 | `updates\*` | The newest version that was found, and a setup file that you downloaded. | A few small files and one setup |
 | `logs\*.log` | What the app and each of its programs did and how long it took, without names. See [Logs](#logs). | 5 files of 10 MB for each program |
 
@@ -114,14 +115,14 @@ sometimes copies such as `foldlark-settings-copy-1.json`. `settings-shared.json`
 PC saw last. The PCs have made-up names in these files. `themes` in the app's folder holds your own theme files.
 
 Beside these there can be short-lived or rescue files: `settings.json.new` and `session.json.new` while saving,
-`session.opening` while tabs are brought back, `workspaces.json.new` while saving, `workspaces.damaged.json` when
+`session.opening` while tabs are brought back, `workspaces.json.new` while saving, `workspaces.json.damaged-1` when
 that file could not be read, `settings.json.broken-1`
 when a hand-edited file could not be read, `app.db-wal` and `app.db-shm` from the database, and `app.db.damaged-1`
 when the database was damaged and replaced.
 
 The terminal in the window is PowerShell. As in a window of its own, it keeps the commands you type in its history file,
 `%APPDATA%\Microsoft\Windows\PowerShell\PSReadLine`. What Foldlark types there to change the folder is left out, and a
-copy that runs from a folder keeps no history at all. What the terminal shows is kept only in memory.
+copy that runs from a folder and a private window keep no history at all. What the terminal shows is kept only in memory.
 
 **A private window** uses none of these. It reads your settings, keeps its database only in memory, and keeps
 everything else in a folder in your temporary folder, which is deleted when it closes, or after a crash at the next
@@ -161,7 +162,8 @@ may list a file that you opened with it.
 
 Windows keeps them in its Credential Manager, under names that start with `Foldlark:`. Only your Windows account can
 read them. Removing a server removes its password. Without "Remember the password", Windows forgets it when you sign
-out. A copy that runs from a folder never asks, and always has them forgotten then. The app never writes a password into a file, a log or a command line.
+out. A copy that runs from a folder never asks, and always has them forgotten then. A password that you type in a private
+window is forgotten when that window closes. The app never writes a password into a file, a log or a command line.
 
 ### The list of file names
 
@@ -245,7 +247,9 @@ with its last window.
 
 **With the uninstaller.** Remove Foldlark in "Installed apps". The uninstaller gives folders back to File Explorer,
 removes the start with Windows, ends running copies and removes the program. Then it asks whether to remove your
-settings, the undo history and the list of file names. Answer **Yes** to delete `%LOCALAPPDATA%\Foldlark`.
+settings, the undo history, the list of file names, your tags, notes, collections, workspaces, scripts and add-ons.
+Answer **Yes** to delete all of `%LOCALAPPDATA%\Foldlark`. Passwords of servers stay in Windows until you remove the server
+in Foldlark first, or the entry in Credential Manager.
 
 **By hand,** for the zip version or to be sure:
 
