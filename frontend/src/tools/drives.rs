@@ -17,7 +17,7 @@ use gpui_component::scroll::ScrollableElement;
 
 use super::page::{INSIDE, arrows, note, page, waiting};
 use crate::{
-    app::{Backend, Command, Run, read_each},
+    app::{Backend, Command, Run, read_each, run_later},
     home::{opens_menu, words::health_hint},
     menus::{self, Leaves, Tools},
     ui::{
@@ -100,9 +100,7 @@ impl DrivesView {
     }
 
     fn send(&self, command: Command, window: &mut Window, cx: &mut Context<Self>) {
-        let run = self.run.clone();
-        // The window reads this page while it runs a command, so it must not be busy with this click.
-        window.defer(cx, move |window, cx| run(command, window, cx));
+        run_later(&self.run, command, window, cx);
     }
 
     fn go(&self, folder: &ItemPath, event: &ClickEvent, window: &mut Window, cx: &mut Context<Self>) {

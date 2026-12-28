@@ -17,7 +17,7 @@ use super::{
     words::{no_editor, no_terminal, not_opened, settings_problem},
 };
 use crate::{
-    app::{Backend, Command, FileWork},
+    app::{Backend, Command, FileWork, run_later},
     files,
     ui::controls::text_button,
 };
@@ -129,9 +129,7 @@ impl MainWindow {
                     let (run, command) = (run.clone(), command.clone());
                     text_button("offer", button, false, cx).on_click(cx.listener(move |offer, _, window, cx| {
                         offer.dismiss(window, cx);
-                        let (run, command) = (run.clone(), command.clone());
-                        // The window may be busy with this click.
-                        window.defer(cx, move |window, cx| run(command, window, cx));
+                        run_later(&run, command.clone(), window, cx);
                     }))
                 },
             );

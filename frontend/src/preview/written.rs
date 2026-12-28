@@ -16,7 +16,7 @@ use gpui_component::text::{TextView, TextViewState};
 
 use super::{is_shown_as_picture, panel::SIDE, pixels};
 use crate::{
-    app::{Backend, Command, Run},
+    app::{Backend, Command, Run, run_later},
     ui::{
         text::{number, t, t_with},
         theme::sizes,
@@ -157,14 +157,12 @@ impl WrittenView {
             }
             return;
         }
-        let run = self.run.clone();
         if is_page(link) {
             cx.open_url(link);
         } else if let Some(path) = beside(&self.folder, link) {
-            let path = ItemPath::from(path);
-            window.defer(cx, move |window, cx| run(Command::Preview(path), window, cx));
+            run_later(&self.run, Command::Preview(ItemPath::from(path)), window, cx);
         } else {
-            window.defer(cx, move |window, cx| run(Command::Tell("preview.no_link"), window, cx));
+            run_later(&self.run, Command::Tell("preview.no_link"), window, cx);
         }
     }
 }

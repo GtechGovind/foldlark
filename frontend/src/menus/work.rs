@@ -7,13 +7,13 @@ use backend_engine::{Running, menus::Target, shell::Verb};
 use gpui::{App, ClipboardItem, Window};
 
 use super::rows::Choice;
-use crate::app::{Backend, Command, Run};
+use crate::app::{Backend, Command, Run, run_later};
 
 pub fn carry_out(choice: Choice, run: Run, window: &mut Window, cx: &mut App) {
     let shell = Backend::engine(cx).shell;
     match choice {
         // After the menu has closed and the keyboard is back where it was, like for a shortcut.
-        Choice::Ask(command) => window.defer(cx, move |window, cx| run(command, window, cx)),
+        Choice::Ask(command) => run_later(&run, command, window, cx),
         Choice::Do(work) => window.defer(cx, move |window, cx| work(window, cx)),
         Choice::Verb(item, verb) => follow(Backend::engine(cx).menus.run_verb(item, verb), run, window, cx),
         Choice::ShowInExplorer(place) => follow(shell.show_in_explorer(place), run, window, cx),

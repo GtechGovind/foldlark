@@ -20,7 +20,7 @@ use super::{
     space_lists::Line,
 };
 use crate::{
-    app::{Backend, Command, Run, read_each},
+    app::{Backend, Command, Run, read_each, run_later},
     ui::{
         controls::{icon_button, pressable},
         icons::icon,
@@ -154,9 +154,7 @@ impl SpaceView {
     }
 
     pub(super) fn send(&self, command: Command, window: &mut Window, cx: &mut Context<Self>) {
-        let run = self.run.clone();
-        // The window reads this page while it runs a command, so it must not be busy with this click.
-        window.defer(cx, move |window, cx| run(command, window, cx));
+        run_later(&self.run, command, window, cx);
     }
 
     /// The drives, and the way up and out of the map.

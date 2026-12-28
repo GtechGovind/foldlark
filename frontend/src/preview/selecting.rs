@@ -12,7 +12,7 @@ use super::{
     pages::PagesView,
     panel::{self, Kind},
 };
-use crate::app::{Backend, Command};
+use crate::app::{Backend, Command, run_later};
 
 /// The part of the way outside the panel that is scrolled with each drawing.
 const FOLLOW: f64 = 0.15;
@@ -51,8 +51,7 @@ impl PagesView {
                 if !text.trim().is_empty() {
                     cx.write_to_clipboard(gpui::ClipboardItem::new_string(text));
                 }
-                let run = this.run.clone();
-                window.defer(cx, move |window, cx| run(Command::Tell(key), window, cx));
+                run_later(&this.run, Command::Tell(key), window, cx);
             });
         }));
     }

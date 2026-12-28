@@ -14,7 +14,7 @@ use super::{
     results::{Choice, Kind},
     words,
 };
-use crate::app::{Command, Organising};
+use crate::app::{Command, Organising, run_later};
 
 impl Palette {
     pub(super) fn selected(&self) -> Option<&Choice> {
@@ -132,8 +132,6 @@ impl Palette {
     pub(super) fn finish(&mut self, command: Command, window: &mut Window, cx: &mut Context<Self>) {
         self.remember();
         self.close(window, cx);
-        let run = self.run.clone();
-        // Later, because the window may ask this box something while it runs the command.
-        window.defer(cx, move |window, cx| run(command, window, cx));
+        run_later(&self.run, command, window, cx);
     }
 }

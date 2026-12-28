@@ -14,7 +14,7 @@ use gpui::{
 
 use super::page::{INSIDE, arrows, message, page, waiting};
 use crate::{
-    app::{Backend, Command, Run, read_each},
+    app::{Backend, Command, Run, read_each, run_later},
     ui::{
         controls::{component_icon, icon_button, pressable, text_button},
         icons::{self, icon},
@@ -87,9 +87,7 @@ impl PlacesView {
     }
 
     fn send(&self, command: Command, window: &mut Window, cx: &mut Context<Self>) {
-        let run = self.run.clone();
-        // The window reads this page while it runs a command, so it must not be busy with this click.
-        window.defer(cx, move |window, cx| run(command, window, cx));
+        run_later(&self.run, command, window, cx);
     }
 
     fn row(&self, at: usize, item: &PlaceItem, cx: &mut Context<Self>) -> AnyElement {

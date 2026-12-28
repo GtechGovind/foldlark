@@ -48,7 +48,7 @@ use gpui::{
 };
 use gpui_component::WindowExt;
 
-use crate::app::{Backend, Command, FileWork, Run};
+use crate::app::{Backend, Command, FileWork, Run, run_later};
 use closer::Closer;
 use content::Content;
 use panel::Kind;
@@ -226,10 +226,7 @@ impl Preview {
     fn delete(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         let Some(path) = self.shown.as_ref().map(|shown| shown.path.clone()) else { return };
         self.hide(cx);
-        let run = self.run.clone();
-        window.defer(cx, move |window, cx| {
-            run(Command::Work(FileWork::Delete { items: vec![path], forever: false }), window, cx);
-        });
+        run_later(&self.run, Command::Work(FileWork::Delete { items: vec![path], forever: false }), window, cx);
     }
 
     /// The panel for sharing takes its place.
@@ -306,8 +303,6 @@ impl Preview {
     fn open_file(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         let Some(path) = self.shown.as_ref().map(|shown| shown.path.clone()) else { return };
         self.hide(cx);
-        let run = self.run.clone();
-        // The window may be the one that is calling us, so it carries this out afterwards.
-        window.defer(cx, move |window, cx| run(Command::Open(vec![path]), window, cx));
+        run_later(&self.run, Command::Open(vec![path]), window, cx);
     }
 }

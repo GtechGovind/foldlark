@@ -13,7 +13,7 @@ use super::{
     draw::{fact, line, note},
 };
 use crate::{
-    app::{Backend, Command, answer},
+    app::{Backend, Command, answer, run_later},
     transfers,
     ui::{
         controls::{quiet, text_button},
@@ -148,8 +148,7 @@ impl Properties {
     /// Closes this window and does something in the one behind.
     fn leave(&mut self, command: Command, window: &mut Window, cx: &mut Context<Self>) {
         self.close(window, cx);
-        let run = self.run.clone();
-        window.defer(cx, move |window, cx| run(command, window, cx));
+        run_later(&self.run, command, window, cx);
     }
 
     fn checksum(&self, cx: &mut Context<Self>) -> AnyElement {

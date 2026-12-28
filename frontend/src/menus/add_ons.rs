@@ -16,7 +16,7 @@ use gpui_component::{WindowExt, dialog::DialogId};
 
 use super::rows::{Menu, Row};
 use crate::{
-    app::{Backend, Command, FileWork, Run},
+    app::{Backend, Command, FileWork, Run, run_later},
     transfers::{
         self,
         confirm::{WIDTH, body},
@@ -204,9 +204,8 @@ fn save(ask: &Ask, outcome: Outcome, window: &mut Window, cx: &mut App) {
         let (run, work) = (run.clone(), work.clone());
         let yes = text_button("add-on-save", t("menus.add_on.save"), true, cx).on_click(move |_, window, cx| {
             window.close_dialog(cx);
-            let (run, work) = (run.clone(), work.clone());
             // After the dialog is gone, because the next one may take its place.
-            window.defer(cx, move |window, cx| run(work, window, cx));
+            run_later(&run, work.clone(), window, cx);
         });
         sheet(dialog, WIDTH, 24., title.clone(), body(head, Some(quoted(&lines)), [no, yes]), cx)
             .centered()

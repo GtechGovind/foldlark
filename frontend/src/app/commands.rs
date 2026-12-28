@@ -22,6 +22,12 @@ use gpui::{App, Pixels, Point, Window};
 /// Asks the window to run a command. Every screen gets one when it is made.
 pub type Run = Rc<dyn Fn(Command, &mut Window, &mut App)>;
 
+/// Asks the window once this event is over. The window may read the page that asks, so that must not be busy.
+pub fn run_later(run: &Run, command: Command, window: &Window, cx: &mut App) {
+    let run = run.clone();
+    window.defer(cx, move |window, cx| run(command, window, cx));
+}
+
 #[derive(Clone, Debug)]
 pub enum Command {
     /// The same as pressing its shortcut.

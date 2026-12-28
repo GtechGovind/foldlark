@@ -97,7 +97,7 @@ use gpui::{
 };
 
 use crate::{
-    app::{Backend, Command, Run},
+    app::{Backend, Command, Run, run_later},
     files::{
         cloud::Clouds, draw::added::AddedColumns, draw::pictures::Pictures, draw::properties::Details,
         draw::states::State, draw::sums::Sums, filter::FilterBar, git::Git, input::mouse::Pointer,
@@ -383,8 +383,7 @@ impl FolderView {
 
     /// Asks the window. It may read this view to answer, so it runs once we are done.
     fn ask(&self, command: Command, window: &Window, cx: &mut App) {
-        let run = self.run.clone();
-        window.defer(cx, move |window, cx| run(command, window, cx));
+        run_later(&self.run, command, window, cx);
     }
 
     /// The full path of an item, by its position in the item list.

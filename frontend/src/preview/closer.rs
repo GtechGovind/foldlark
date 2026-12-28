@@ -15,7 +15,7 @@ use super::{
     sheet::SheetView,
 };
 use crate::{
-    app::{Backend, Command, answer},
+    app::{Backend, Command, answer, run_later},
     ui::{
         controls::icon_button,
         text::{size, t, t_with},
@@ -174,8 +174,7 @@ impl Preview {
     fn properties(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         let Some(path) = self.shown.as_ref().map(|shown| shown.path.clone()) else { return };
         self.hide(cx);
-        let run = self.run.clone();
-        window.defer(cx, move |window, cx| run(Command::ShowProperties(vec![path]), window, cx));
+        run_later(&self.run, Command::ShowProperties(vec![path]), window, cx);
     }
 
     /// The buttons at the top for the shown file.

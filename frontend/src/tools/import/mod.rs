@@ -20,7 +20,7 @@ use gpui::{App, Context, FocusHandle, Focusable, PathPromptOptions, Task, Window
 
 use self::browse::Browse;
 use crate::{
-    app::{Backend, Command, FileWork, Run, change_settings, read_each},
+    app::{Backend, Command, FileWork, Run, change_settings, read_each, run_later},
     ui::text::t,
 };
 
@@ -132,9 +132,7 @@ impl ImportView {
     }
 
     fn work(&self, import: Import, window: &mut Window, cx: &mut Context<Self>) {
-        let run = self.run.clone();
-        // The window may read this page to answer, so it runs once we are done.
-        window.defer(cx, move |window, cx| run(Command::Work(FileWork::Import(import)), window, cx));
+        run_later(&self.run, Command::Work(FileWork::Import(import)), window, cx);
     }
 
     fn change_folder(&mut self, window: &mut Window, cx: &mut Context<Self>) {
