@@ -10,6 +10,8 @@ pub enum Needs {
     /// A real folder on screen, not Home or the Recycle Bin.
     Folder,
     RecycleBin,
+    /// A folder that a cloud service keeps in step.
+    Cloud,
     /// Files on the clipboard.
     Clipboard,
     Back,
@@ -28,6 +30,7 @@ pub struct Situation {
     pub selected: usize,
     pub in_folder: bool,
     pub in_recycle_bin: bool,
+    pub in_cloud: bool,
     pub can_paste: bool,
     pub can_go_back: bool,
     pub can_go_forward: bool,
@@ -47,6 +50,7 @@ impl Needs {
             Self::OneItem => now.selected == 1,
             Self::Folder => now.in_folder,
             Self::RecycleBin => now.in_recycle_bin,
+            Self::Cloud => now.in_cloud,
             Self::Clipboard => now.can_paste,
             Self::Back => now.can_go_back,
             Self::Forward => now.can_go_forward,
@@ -65,6 +69,7 @@ impl Needs {
             Self::OneItem => "not_one_selected",
             Self::Folder => "not_in_folder",
             Self::RecycleBin => "not_in_recycle_bin",
+            Self::Cloud => "not_in_cloud",
             Self::Clipboard => "nothing_to_paste",
             Self::Back => "nothing_behind",
             Self::Forward => "nothing_ahead",

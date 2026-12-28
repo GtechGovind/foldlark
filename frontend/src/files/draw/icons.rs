@@ -38,7 +38,7 @@ impl FolderView {
             let disc = div().absolute().left(px(9.)).top(px(9.)).size(px(12.)).rounded_full().bg(ink(&frame.colors));
             disc.child(icon("play-mark", px(12.)).text_color(frame.colors.page))
         });
-        let cloud = item.cloud_only.then(|| self.cloud(11., frame));
+        let cloud = self.cloud_sign(position, 11., frame);
         div()
             .relative()
             .flex_none()
@@ -99,15 +99,10 @@ impl FolderView {
                 }
             }
             _ => {
-                let cloud = item.cloud_only.then(|| self.cloud(24., frame));
+                let cloud = self.cloud_sign(position, 24., frame);
                 div().relative().child(kind_icon(kind, tile.icon, cx)).children(cloud).into_any_element()
             }
         }
-    }
-
-    /// The file is not on this PC.
-    fn cloud(&self, size: f32, frame: &Frame) -> impl IntoElement + use<> {
-        icon("cloud", px(size)).absolute().bottom_0().right_0().text_color(frame.colors.muted)
     }
 }
 

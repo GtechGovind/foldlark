@@ -175,7 +175,7 @@ impl FolderView {
         div()
             .id(("item", position))
             .role(Role::ListBoxOption)
-            .aria_label(name)
+            .aria_label(self.label(position, &name))
             .aria_selected(self.selection.is_selected(position))
             .aria_position_in_set(row + 1)
             .when(has_keyboard, |item| item.aria_active_descendant())

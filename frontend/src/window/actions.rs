@@ -9,6 +9,7 @@ use backend_core::{
     navigation::{PaneError, Place, Tabs, Tool},
     settings::{NewTab as NewTabShows, OpensIn},
 };
+use backend_engine::cloud::Keep;
 use backend_engine::media::Wanted;
 use gpui::{Anchor, Context, Pixels, Point, SharedString, Window};
 use gpui_component::{WindowExt, notification::Notification};
@@ -147,6 +148,8 @@ impl MainWindow {
                 let is_here = id == Open;
                 self.run(if is_here { Command::Go(folder) } else { Command::GoInNewTab(folder) }, window, cx);
             }
+            (KeepOnThisPc, _) => self.keep_selected(Keep::OnThisPc, window, cx),
+            (FreeUpSpace, _) => self.keep_selected(Keep::Online, window, cx),
             (Open, _) => self.open_items(items(self, cx), false, window, cx),
             (OpenInNewTab, _) => self.open_items(items(self, cx), true, window, cx),
             (OpenWith, _) => {
@@ -277,11 +280,12 @@ impl MainWindow {
     /// What is true now. Asking the clipboard is a call to Windows, so only when it matters.
     pub(super) fn situation(&self, ask_clipboard: bool, cx: &Context<Self>) -> Situation {
         let (Some(panes), Some(pane)) = (self.active_panes(), self.active_pane()) else { return Situation::default() };
-        let history = panes.active();
+        let (history, facts) = (panes.active(), pane.facts(cx));
         let place = &history.current().place;
         let transfers = self.transfers.read(cx);
         Situation {
-            selected: pane.facts(cx).selected,
+            selected: facts.selected,
+            in_cloud: facts.is_in_cloud,
             in_folder: matches!(place, Place::Folder(_)),
             in_recycle_bin: *place == Place::RecycleBin,
             can_paste: ask_clipboard && Backend::engine(cx).shell.can_paste(),

@@ -9,7 +9,7 @@ use backend_core::{
 use backend_engine::files::{FolderEvent, Rows};
 use gpui::{AppContext, Context, Task, Window};
 
-use super::{FolderView, draw::states::State};
+use super::{FolderView, cloud::Clouds, draw::states::State};
 use crate::app::Backend;
 
 /// A folder that answers sooner than this never shows placeholders.
@@ -31,6 +31,7 @@ impl FolderView {
         self.not_watched = false;
         self.look_changed = false;
         self.pictures.clear(Some(window), cx);
+        self.clouds = Clouds::default();
         self.scroll_to(0.);
         self.state = State::Loading { waited: None };
         self.waiter = Task::ready(());

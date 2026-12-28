@@ -1,5 +1,10 @@
 {
   "files.bin": "Recycle Bin",
+  "files.cloud.failed": "Cannot be kept in step",
+  "files.cloud.here": "On this PC",
+  "files.cloud.kept": "Always on this PC",
+  "files.cloud.online": "Only online",
+  "files.cloud.syncing": "On its way",
   "files.column.date": "Changed",
   "files.column.name": "Name",
   "files.column.size": "Size",

@@ -1,4 +1,9 @@
 {
+  "window.blocked.not_in_cloud": "This works only in a folder of a cloud service.",
+  "window.cloud.failed": "The cloud service did not accept this.",
+  "window.cloud.freeing": "The space gets free once everything is online.",
+  "window.cloud.keeping": "These stay on this PC now.",
+  "window.cloud.some_failed": "The cloud service did not accept some of these.",
   "window.home": "Home",
   "window.recycle_bin": "Recycle Bin",
   "window.tabs": "Tabs",

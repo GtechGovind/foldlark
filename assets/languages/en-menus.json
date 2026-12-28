@@ -1,4 +1,6 @@
 {
+  "menus.free_space": "Free up space",
+  "menus.keep_here": "Keep on this PC",
   "menus.title": "Actions",
   "menus.open": "Open",
   "menus.open_in_new_tab": "Open in new tab",

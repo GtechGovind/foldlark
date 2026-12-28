@@ -3,6 +3,7 @@
 
 mod actions;
 mod address_bar;
+mod cloud;
 mod details;
 mod details_panel;
 mod ejecting;

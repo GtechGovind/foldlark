@@ -91,6 +91,14 @@ fn in_folder(folder: &ItemPath, items: &[ItemPath], now: &Situation, kind: Optio
         Vec::new()
     };
     let copy_path = Row::action(ActionId::CopyPath, "link", "menus.copy_path", now);
+    let cloud = if now.in_cloud {
+        vec![
+            Row::action(ActionId::KeepOnThisPc, "pin", "menus.keep_here", now),
+            Row::action(ActionId::FreeUpSpace, "cloud", "menus.free_space", now),
+        ]
+    } else {
+        Vec::new()
+    };
     let more = [verbs(items, kind), vec![copy_path]].concat();
     // In a selected folder, otherwise in the open one like the shortcut.
     let terminal = match items {
@@ -103,7 +111,7 @@ fn in_folder(folder: &ItemPath, items: &[ItemPath], now: &Situation, kind: Optio
         Row::action(ActionId::Rename, "edit", "menus.rename", now),
         Row::action(ActionId::Delete, "trash", "menus.delete", now),
     ];
-    Menu { tiles, ..Menu::new(vec![open, other_pane, more, terminal, about(items)]) }
+    Menu { tiles, ..Menu::new(vec![open, other_pane, cloud, more, terminal, about(items)]) }
 }
 
 /// These items are not the selection of a folder, so each command names them.

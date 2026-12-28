@@ -52,6 +52,8 @@
   "action.cut": "Cut",
   "action.copy": "Copy",
   "action.copy_path": "Copy path",
+  "action.keep_on_this_pc": "Keep on this PC",
+  "action.free_up_space": "Free up space",
   "action.show_properties": "Properties",
   "action.paste": "Paste",
   "action.rename": "Rename",

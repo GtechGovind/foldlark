@@ -144,6 +144,8 @@ impl FolderView {
         let far: Vec<_> = far.filter_map(|(_, loaded)| loaded.found.image()).collect();
         free(far.into_iter(), Some(window), cx);
 
+        let near_items = self.rows.visible[near.clone()].to_vec();
+        self.ask_clouds(&near_items, cx);
         let (mut thumbnails, mut icons, mut shared) = (Vec::new(), Vec::new(), Vec::new());
         // What is on screen comes first, then what comes next when scrolling on.
         for row in rows.start.min(count)..near.end {

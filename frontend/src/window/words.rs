@@ -66,6 +66,7 @@ pub fn blocked(needs: Needs) -> &'static str {
         Needs::OneItem => "window.blocked.not_one_selected",
         Needs::Folder => "window.blocked.not_in_folder",
         Needs::RecycleBin => "window.blocked.not_in_recycle_bin",
+        Needs::Cloud => "window.blocked.not_in_cloud",
         Needs::Clipboard => "window.blocked.nothing_to_paste",
         Needs::Back => "window.blocked.nothing_behind",
         Needs::Forward => "window.blocked.nothing_ahead",

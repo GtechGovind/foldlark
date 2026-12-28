@@ -59,6 +59,7 @@ impl FolderView {
                 _ => None,
             },
             bin_size: self.bin_size,
+            is_in_cloud: self.is_in_cloud(),
         }
     }
 }
@@ -85,4 +86,6 @@ pub struct FolderFacts {
     pub waited: Option<u64>,
     /// Bytes of everything in the Recycle Bin. Zero in a folder.
     pub bin_size: u64,
+    /// A cloud service keeps this folder in step.
+    pub is_in_cloud: bool,
 }

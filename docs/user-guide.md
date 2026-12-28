@@ -108,6 +108,13 @@ answer you can try again. These lists are kept in memory only, until the app end
 The folders of OneDrive, Dropbox, iCloud and other cloud services appear in the sidebar under "Elsewhere" as soon as
 they are set up, and go when they are removed. Google Drive has a drive letter and is among the drives.
 
+### Files of cloud services
+
+In a folder of OneDrive, Dropbox, iCloud or another service that uses the cloud files of Windows, a small sign on each
+file says where it is: only online, on this PC, always on this PC, on its way, or that the service has a problem with
+it. The menu has "Keep on this PC" and "Free up space" for all selected files and folders. The service does the work, so
+space gets free once everything is online. Listing, sorting, searching, thumbnails and the preview never download a file.
+
 ### List and icons
 
 - **List** (Ctrl+1) has the columns Name, Changed, Type and Size. Click a column name to sort by it, and click again
