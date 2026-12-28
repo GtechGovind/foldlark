@@ -95,7 +95,7 @@ fn an_archive_can_be_extracted_and_an_open_one_has_only_rows_that_work() {
     assert_eq!(
         labels(&closed),
         words(
-            "cut copy rename delete open open_in_new_tab open_with preview extract make_archive test_archive copy_path
+            "cut copy rename delete open open_in_new_tab open_with preview extract make_archive test_archive send_to copy_path
             open_terminal open_terminal_as_admin show_in_explorer properties"
         )
     );
