@@ -10,7 +10,7 @@ use gpui::{
 };
 
 use super::{
-    page::{self, foot, head, message, reason},
+    page::{self, foot, message, pane_head, reason},
     rows::Rows,
 };
 use crate::{
@@ -34,6 +34,8 @@ enum State {
 }
 
 pub struct SideView {
+    /// Without a split view. The pane says it when it draws the page.
+    pub(super) is_alone: bool,
     files: [ItemPath; 2],
     state: State,
     /// The first line of each place that differs.
@@ -45,8 +47,14 @@ pub struct SideView {
 
 impl SideView {
     pub fn new(files: [ItemPath; 2], cx: &mut Context<Self>) -> Self {
-        let mut this =
-            Self { files, state: State::Reading, places: Vec::new(), rows: Rows::new(cx), _work: Task::ready(()) };
+        let mut this = Self {
+            is_alone: true,
+            files,
+            state: State::Reading,
+            places: Vec::new(),
+            rows: Rows::new(cx),
+            _work: Task::ready(()),
+        };
         this.look(cx);
         this
     }
@@ -188,7 +196,7 @@ impl SideView {
             }
             State::Texts(texts) => {
                 let list = self.rows.list(t("tools.side"), texts.rows.len(), Self::draw_lines, cx);
-                list.px(px(page::SIDE - 14.)).into_any_element()
+                list.px(page::beside_lines(self.is_alone)).into_any_element()
             }
             State::Pictures(pictures) => {
                 let half = |at: usize, picture: &Option<Arc<RenderImage>>| {
@@ -210,7 +218,14 @@ impl SideView {
                         })
                 };
                 let halves = pictures.iter().enumerate().map(|(at, picture)| half(at, picture)).collect::<Vec<_>>();
-                div().flex_1().min_h_0().flex().gap(px(12.)).px(px(page::SIDE)).children(halves).into_any_element()
+                div()
+                    .flex_1()
+                    .min_h_0()
+                    .flex()
+                    .gap(px(12.))
+                    .px(page::side(self.is_alone))
+                    .children(halves)
+                    .into_any_element()
             }
         }
     }
@@ -218,7 +233,8 @@ impl SideView {
     fn sum(&self, cx: &mut Context<Self>) -> Option<AnyElement> {
         let State::Texts(texts) = &self.state else { return None };
         if self.places.is_empty() {
-            return (!texts.rows.is_empty()).then(|| foot(t("tools.side.same"), Vec::new()).into_any_element());
+            return (!texts.rows.is_empty())
+                .then(|| foot(self.is_alone, t("tools.side.same"), Vec::new()).into_any_element());
         }
         let says = t_with("tools.compare.differences", number(self.places.len()));
         let before = text_button("tool-before", t("tools.side.before"), false, cx)
@@ -228,7 +244,7 @@ impl SideView {
             .icon(component_icon("down"))
             .debug_selector(|| "tool-next".into())
             .on_click(cx.listener(|this, _, _, cx| this.go(true, cx)));
-        Some(foot(says, vec![before, next]).into_any_element())
+        Some(foot(self.is_alone, says, vec![before, next]).into_any_element())
     }
 }
 
@@ -258,7 +274,7 @@ impl Render for SideView {
             .on_key_down(cx.listener(Self::key))
             // Without the list the page itself has the keyboard, so that every shortcut still works.
             .when(!has_list, |page| page.track_focus(&self.rows.focus))
-            .child(head(t("tools.side"), Some(page::both(&self.files).into()), vec![refresh], cx))
+            .child(pane_head(self.is_alone, t("tools.side"), Some(page::both(&self.files).into()), vec![refresh], cx))
             .child(self.body(cx))
             .children(self.sum(cx))
     }

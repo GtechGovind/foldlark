@@ -18,19 +18,28 @@ use gpui_component::Disableable;
 
 use super::{
     compare::{CompareView, State},
-    page::{self, foot, head, message, progress, reason},
+    page::{self, foot, message, pane_head, pick, progress, reason},
 };
 use crate::{
     app::{Backend, Command, FileWork},
     files::file_icon,
     home::words::when,
     ui::{
-        controls::{choice, component_icon, icon_button, text_button},
+        controls::{component_icon, icon_button, text_button},
         icons::{self, icon},
         text::{number, size, t, t_with},
         theme::{colors, letters},
     },
 };
+
+const BY: [(By, &str); 4] = [
+    (By::Name, "tools.by.name"),
+    (By::Size, "tools.by.size"),
+    (By::Date, "tools.by.date"),
+    (By::Content, "tools.by.content"),
+];
+
+const SHOW: [(bool, &str); 2] = [(false, "tools.show.differences"), (true, "tools.show.all")];
 
 impl CompareView {
     fn draw_lines(&mut self, lines: Range<usize>, window: &mut Window, cx: &mut Context<Self>) -> Vec<AnyElement> {
@@ -105,7 +114,7 @@ impl CompareView {
             }
             State::Ready { .. } => {
                 let list = self.rows.list(t("tools.compare"), self.shown.len(), Self::draw_lines, cx);
-                list.px(px(page::SIDE - 14.)).into_any_element()
+                list.px(page::beside_lines(self.is_alone)).into_any_element()
             }
         }
     }
@@ -129,7 +138,7 @@ impl CompareView {
         };
         let left = button(Side::Left, "tool-to-left", "tools.compare.to_left", "back", cx);
         let right = button(Side::Right, "tool-to-right", "tools.compare.to_right", "forward", cx);
-        foot(says, vec![left, right]).into_any_element()
+        foot(self.is_alone, says, vec![left, right]).into_any_element()
     }
 }
 
@@ -209,12 +218,6 @@ impl Focusable for CompareView {
 impl Render for CompareView {
     fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let (view, other) = (cx.entity(), cx.entity());
-        let by = [
-            (By::Name, "tools.by.name"),
-            (By::Size, "tools.by.size"),
-            (By::Date, "tools.by.date"),
-            (By::Content, "tools.by.content"),
-        ];
         let change = move |by, _: &mut Window, cx: &mut App| {
             view.update(cx, |this, cx| {
                 this.by = by;
@@ -229,10 +232,9 @@ impl Render for CompareView {
                 cx.notify();
             });
         };
-        let which = [(false, "tools.show.differences"), (true, "tools.show.all")];
         let buttons = vec![
-            choice("tools.by", self.by, by, change, cx).into_any_element(),
-            choice("tools.show", self.shows_same, which, show, cx).into_any_element(),
+            pick(self.is_alone, "tools.by", self.by, &BY, change, &self.run, cx),
+            pick(self.is_alone, "tools.show", self.shows_same, &SHOW, show, &self.run, cx),
             icon_button("tool-refresh", "refresh", t("tools.look_again"))
                 .on_click(cx.listener(|this, _, _, cx| this.look(cx)))
                 .into_any_element(),
@@ -250,7 +252,7 @@ impl Render for CompareView {
             .on_key_down(cx.listener(Self::key))
             // Without the list the page itself has the keyboard, so that every shortcut still works.
             .when(!has_list, |page| page.track_focus(&self.rows.focus))
-            .child(head(t("tools.compare"), Some(page::both(&self.folders).into()), buttons, cx))
+            .child(pane_head(self.is_alone, t("tools.compare"), Some(page::both(&self.folders).into()), buttons, cx))
             .child(self.body(cx))
             .children(sum)
     }

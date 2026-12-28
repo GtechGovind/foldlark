@@ -38,7 +38,7 @@
   "tools.changes.deleted": "Gelöscht",
   "tools.changes.renamed": "Hieß {}",
   "tools.changes.unwatched": "Während Foldlark geschlossen war",
-  "tools.changes.known": "Beobachtet seit {}",
+  "tools.changes.known": "Beobachtet seit: {}",
   "tools.changes.more": "Nur die neuesten {} werden angezeigt",
   "tools.changes.none": "Nichts hat sich geändert",
   "tools.changes.not_read": "Die Laufwerke werden noch gelesen",

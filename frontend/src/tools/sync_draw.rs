@@ -18,14 +18,16 @@ use gpui_component::Disableable;
 
 use super::{
     compare_draw::{about, cells},
-    page::{self, foot, head, message, progress, reason},
+    page::{self, foot, message, pane_head, pick, progress, reason},
     sync::{State, SyncView},
 };
 use crate::ui::{
-    controls::{choice, component_icon, icon_button, text_button},
+    controls::{component_icon, icon_button, text_button},
     text::{number, size, t, t_with},
     theme::colors,
 };
+
+const WAYS: [(Way, &str); 2] = [(Way::ToRight, "tools.sync.one_way"), (Way::Both, "tools.sync.both_ways")];
 
 impl SyncView {
     fn draw_lines(&mut self, lines: Range<usize>, window: &mut Window, cx: &mut Context<Self>) -> Vec<AnyElement> {
@@ -126,7 +128,7 @@ impl SyncView {
             State::Ready => match &self.plan {
                 Some(plan) if !plan.changes.is_empty() => {
                     let list = self.rows.list(t("tools.sync"), plan.changes.len(), Self::draw_lines, cx);
-                    list.px(px(page::SIDE - 14.)).into_any_element()
+                    list.px(page::beside_lines(self.is_alone)).into_any_element()
                 }
                 _ => message("check", t("tools.sync.same"), vec![again()], cx).into_any_element(),
             },
@@ -156,7 +158,7 @@ impl SyncView {
             .debug_selector(|| "tool-run".into())
             .disabled(!has_work)
             .on_click(cx.listener(|this, _, window, cx| this.start(window, cx)));
-        foot(says.join(" "), vec![start]).into_any_element()
+        foot(self.is_alone, says.join(" "), vec![start]).into_any_element()
     }
 }
 
@@ -194,9 +196,8 @@ impl Render for SyncView {
                 }
             });
         };
-        let ways = [(Way::ToRight, "tools.sync.one_way"), (Way::Both, "tools.sync.both_ways")];
         let buttons = vec![
-            choice("tools.sync.way", self.way, ways, change, cx).into_any_element(),
+            pick(self.is_alone, "tools.sync.way", self.way, &WAYS, change, &self.run, cx),
             icon_button("tool-refresh", "refresh", t("tools.look_again"))
                 .on_click(cx.listener(|this, _, _, cx| this.refresh(cx)))
                 .into_any_element(),
@@ -212,7 +213,7 @@ impl Render for SyncView {
             .on_key_down(cx.listener(Self::key))
             // Without the list the page itself has the keyboard, so that every shortcut still works.
             .when(!has_list, |page| page.track_focus(&self.rows.focus))
-            .child(head(t("tools.sync"), Some(page::both(&self.folders).into()), buttons, cx))
+            .child(pane_head(self.is_alone, t("tools.sync"), Some(page::both(&self.folders).into()), buttons, cx))
             .child(self.body(cx))
             .children(foot)
     }

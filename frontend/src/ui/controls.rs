@@ -1,21 +1,22 @@
 //! Small building blocks that several parts of the screen share.
 
-use std::rc::Rc;
+use std::{cell::Cell, rc::Rc};
 
 use backend_core::actions::ActionId;
 use gpui::{
-    App, Div, ElementId, FontWeight, InteractiveElement, Rgba, Role, SharedString, Stateful, Styled, Window, div,
-    prelude::*, px,
+    App, Div, ElementId, FontWeight, InteractiveElement, Pixels, Point, Rgba, Role, SharedString, Stateful, Styled,
+    Window, div, prelude::*, px,
 };
 use gpui_component::{
-    Icon, Sizable,
+    ElementExt, Icon, Sizable,
     button::{Button, ButtonVariants},
 };
 
 use super::{
+    icons::icon,
     keys,
     text::t,
-    theme::{colors, shadow},
+    theme::{colors, low_shadow},
     touch,
 };
 
@@ -135,15 +136,53 @@ pub fn choice<T: Copy + PartialEq + 'static>(
             .aria_toggled(is_chosen.into())
             .min_h(px(touch::target(32.)))
             .max_w_full()
+            // When they need a second line, that one is full too.
+            .flex_grow(1.)
+            .justify_center()
             .px(px(16.))
             .rounded(px(9.))
             .cursor_pointer()
             .font_weight(FontWeight(if is_chosen { 640. } else { 480. }))
-            .when(is_chosen, |one| one.bg(colors.panel).shadow(shadow(false, cx)))
+            .when(is_chosen, |one| one.bg(colors.panel).shadow(low_shadow(cx)))
             .child(t(label))
             .on_click(move |_, window, cx| change(value, window, cx))
     };
     let track = Rgba { a: 1., ..colors.frame };
     let all = div().flex().flex_wrap().min_w_0().max_w_full().p(px(3.)).rounded(px(12.)).bg(track);
     all.children(values.into_iter().map(one))
+}
+
+/// A button that shows the chosen value, and where the menu of the others opens, known once it is drawn.
+pub fn drop_button(
+    label: &'static str,
+    chosen: impl Into<SharedString>,
+    cx: &App,
+) -> (Stateful<Div>, Rc<Cell<Point<Pixels>>>) {
+    let chosen = chosen.into();
+    let below = Rc::new(Cell::new(Point::default()));
+    let drawn = below.clone();
+    let button = box_button(label, format!("{}, {chosen}", t(label)), cx)
+        .h(px(36.))
+        .pl(px(14.))
+        .pr(px(12.))
+        .gap(px(10.))
+        .font_weight(FontWeight(560.))
+        .child(div().max_w(px(240.)).truncate().child(chosen))
+        .child(icon("chevron-down", px(16.)).text_color(colors(cx).text))
+        .on_prepaint(move |bounds, _, _| drawn.set(bounds.bottom_left() + gpui::point(px(0.), px(4.))));
+    (button, below)
+}
+
+/// A quiet box that works like a button, with room for more than a word.
+pub fn box_button(label: &'static str, spoken: impl Into<SharedString>, cx: &App) -> Stateful<Div> {
+    let raised = colors(cx).selected;
+    let spoken = spoken.into();
+    pressable(SharedString::from(format!("{label}-{spoken}")), spoken, cx)
+        .debug_selector(|| label.into())
+        .flex_none()
+        .rounded(px(11.))
+        .bg(quiet(cx))
+        .hover(move |style| style.bg(raised))
+        .whitespace_nowrap()
+        .cursor_pointer()
 }

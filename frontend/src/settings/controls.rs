@@ -1,16 +1,16 @@
 //! The controls of the settings. Each has a name for screen readers and works with the keyboard.
 
-use std::{cell::Cell, rc::Rc};
+use std::rc::Rc;
 
 use backend_core::{
     actions::Keys,
     settings::{Accent, Settings},
 };
 use gpui::{
-    App, Context, Div, FontWeight, InteractiveElement, ParentElement, Pixels, Point, Role, SharedString, Stateful,
+    App, Context, Div, FontWeight, InteractiveElement, ParentElement, Role, SharedString, Stateful,
     StatefulInteractiveElement, Styled, Window, div, prelude::FluentBuilder, px,
 };
-use gpui_component::{ElementExt, slider::Slider};
+use gpui_component::slider::Slider;
 
 use super::{
     SettingsView,
@@ -19,7 +19,7 @@ use super::{
 use crate::{
     menus::{self, Choice, Menu, Row},
     ui::{
-        controls::{pressable, quiet},
+        controls::{box_button, drop_button, pressable, quiet},
         icons::icon,
         text::{press_parts, t},
         theme::{ON_STRONG_ACCENT, accent_color, colors, letters},
@@ -96,27 +96,6 @@ pub fn list(
     }))
 }
 
-/// A button that shows the chosen value, and where the menu of the others opens, known once it is drawn.
-pub fn drop_button(
-    label: &'static str,
-    chosen: impl Into<SharedString>,
-    cx: &App,
-) -> (Stateful<Div>, Rc<Cell<Point<Pixels>>>) {
-    let chosen = chosen.into();
-    let below = Rc::new(Cell::new(Point::default()));
-    let drawn = below.clone();
-    let button = box_button(label, format!("{}, {chosen}", t(label)), cx)
-        .h(px(36.))
-        .pl(px(14.))
-        .pr(px(12.))
-        .gap(px(10.))
-        .font_weight(FontWeight(560.))
-        .child(div().max_w(px(240.)).truncate().child(chosen))
-        .child(icon("chevron-down", px(16.)).text_color(colors(cx).text))
-        .on_prepaint(move |bounds, _, _| drawn.set(bounds.bottom_left() + gpui::point(px(0.), px(4.))));
-    (button, below)
-}
-
 pub fn slider(view: &SettingsView, label: &'static str, range: &'static Range, cx: &App) -> Div {
     let accent = colors(cx).accent;
     let slider = view.sliders.get(label).map(|(slider, _)| {
@@ -179,19 +158,6 @@ pub fn button(
         .font_weight(FontWeight(620.))
         .children(name.map(|name| icon(name, px(18.)).text_color(colors(cx).text)))
         .child(t(label))
-}
-
-fn box_button(label: &'static str, spoken: impl Into<SharedString>, cx: &App) -> Stateful<Div> {
-    let raised = colors(cx).selected;
-    let spoken = spoken.into();
-    pressable(SharedString::from(format!("{label}-{spoken}")), spoken, cx)
-        .debug_selector(|| label.into())
-        .flex_none()
-        .rounded(px(11.))
-        .bg(quiet(cx))
-        .hover(move |style| style.bg(raised))
-        .whitespace_nowrap()
-        .cursor_pointer()
 }
 
 /// One cap for each key of a shortcut, and some room between two presses.

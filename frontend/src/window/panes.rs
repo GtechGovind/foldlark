@@ -8,10 +8,7 @@ use gpui::{
 use gpui_component::{Sizable, tooltip::Tooltip};
 
 use super::MainWindow;
-use crate::{
-    tools::PanePage,
-    ui::{controls::icon_button, icons::icon, motion, text::t, theme::colors, touch},
-};
+use crate::ui::{controls::icon_button, icons::icon, motion, text::t, theme::colors, touch};
 
 impl MainWindow {
     pub(super) fn panes(&self, cx: &mut Context<Self>) -> impl IntoElement {
@@ -68,7 +65,9 @@ impl MainWindow {
             .child(motion::replace(
                 div().flex_1().min_h_0().map(|content| match pane.shown_folder() {
                     Some(folder) => content.child(folder.clone()),
-                    None if pane.shown_tool().is_some() => content.children(pane.shown_tool().map(PanePage::draw)),
+                    None if pane.shown_tool().is_some() => {
+                        content.children(pane.shown_tool().map(|tool| tool.draw(!split, cx)))
+                    }
                     None if pane.place == Place::Settings => content.children(pane.settings.clone()),
                     None => content.children(pane.home.clone()),
                 }),

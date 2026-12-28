@@ -24,6 +24,8 @@ pub(super) enum State {
 
 pub struct CompareView {
     pub(super) run: Run,
+    /// Without a split view. The pane says it when it draws the page.
+    pub(super) is_alone: bool,
     pub(super) folders: [ItemPath; 2],
     pub(super) by: By,
     pub(super) shows_same: bool,
@@ -44,6 +46,7 @@ impl CompareView {
     pub fn new(folders: [ItemPath; 2], run: Run, cx: &mut Context<Self>) -> Self {
         let mut this = Self {
             run,
+            is_alone: true,
             folders,
             by: By::default(),
             shows_same: false,

@@ -36,6 +36,8 @@ pub(super) struct Sum {
 
 pub struct DuplicatesView {
     pub(super) run: Run,
+    /// Without a split view. The pane says it when it draws the page.
+    pub(super) is_alone: bool,
     pub(super) folder: ItemPath,
     pub(super) state: State,
     pub(super) copies: Vec<Copies>,
@@ -51,6 +53,7 @@ impl DuplicatesView {
     pub fn new(folder: ItemPath, run: Run, cx: &mut Context<Self>) -> Self {
         let mut this = Self {
             run,
+            is_alone: true,
             folder,
             state: State::Stopped,
             copies: Vec::new(),

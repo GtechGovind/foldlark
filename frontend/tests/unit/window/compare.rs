@@ -63,3 +63,24 @@ fn two_texts_are_side_by_side_and_n_goes_to_the_next_difference(cx: &mut TestApp
     run(&view, Command::Action(ActionId::GoUp), cx);
     assert_eq!(place(&view, cx), Place::Folder(inside));
 }
+
+#[gpui::test]
+fn in_a_split_view_only_the_bar_has_the_name_and_a_menu_the_choices(cx: &mut TestAppContext) {
+    let (folder, view, cx) = start(cx, |_| Place::Home);
+    let (left, right) = (folder.make(r"both\l"), folder.make(r"both\r"));
+    std::fs::write(left.join("same.txt"), "1").unwrap();
+    std::fs::write(left.join("new.txt"), "1").unwrap();
+    std::fs::copy(left.join("same.txt"), right.join("same.txt")).unwrap();
+    run(&view, Command::Go(Place::Tool(Tool::Compare(left, right))), cx);
+    until(cx, |cx| hears("new.txt, Only left", cx));
+    assert!(cx.debug_bounds("tool-title").is_some());
+    assert!(cx.debug_bounds("tools.show-tools.show.all").is_some());
+
+    run(&view, Command::Action(ActionId::SplitPanes), cx);
+    cx.run_until_parked();
+    assert!(cx.debug_bounds("tool-title").is_none());
+    assert!(cx.debug_bounds("tools.show-tools.show.all").is_none());
+    click("tools.show", cx);
+    cx.simulate_keystrokes("end enter");
+    until(cx, |cx| hears("same.txt, Same", cx));
+}

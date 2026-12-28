@@ -5,9 +5,9 @@ use gpui::{
     AnyElement, Context, FontWeight, InteractiveElement, IntoElement, ParentElement, StatefulInteractiveElement,
     Styled, div, prelude::FluentBuilder, px, relative, rgb,
 };
-use gpui_component::scroll::ScrollableElement;
+use gpui_component::{ElementExt, scroll::ScrollableElement};
 
-use super::space::SpaceView;
+use super::{page::INSIDE, space::SpaceView};
 use crate::{
     app::Command,
     ui::{
@@ -98,7 +98,14 @@ impl SpaceView {
         sizes.extend((others > 0).then_some(others.max(least)));
         let boxes = areas(&sizes).into_iter().enumerate();
         let boxes: Vec<_> = boxes.map(|(at, area)| self.part(at, area, parts.get(at), others, cx)).collect();
+        let (drawn, view) = (self.map_size.clone(), cx.weak_entity());
         let map = div()
+            .on_prepaint(move |area, window, _| {
+                if drawn.replace(area.size) != area.size {
+                    // Now it is known which boxes have room for words. The page may be closed by then.
+                    window.on_next_frame(move |_, cx| drop(view.update(cx, |_, cx| cx.notify())));
+                }
+            })
             .id("space-map")
             .debug_selector(|| "space-map".into())
             // Takes all that the list leaves.
@@ -148,7 +155,17 @@ impl SpaceView {
             .child(div().px(px(8.)).pb(px(6.)).font_weight(FontWeight(650.)).child(t("tools.space.largest")))
             .child(list);
         let list = div().relative().flex_grow(1.).flex_basis(px(286.)).min_h(px(HEIGHT)).child(list);
-        div().flex_1().min_h_0().pb(px(14.)).flex().flex_wrap().gap(px(12.)).child(map).child(list).into_any_element()
+        div()
+            .flex_1()
+            .min_h_0()
+            .px(px(INSIDE))
+            .pb(px(INSIDE))
+            .flex()
+            .flex_wrap()
+            .gap(px(12.))
+            .child(map)
+            .child(list)
+            .into_any_element()
     }
 
     /// Without a `part` it stands for all that are too small to be seen, which have `others` bytes.
@@ -163,15 +180,21 @@ impl SpaceView {
             |part| part.path.file_name().unwrap_or(part.path.as_os_str()).to_string_lossy().into_owned(),
         );
         let is_folder = part.is_some_and(|part| part.is_folder);
+        let room = self.map_size.get();
+        let (width, height) = (room.width * area.width as f32, room.height * area.height as f32);
+        // A word that is cut in half looks broken.
+        let has_name = width > letters(56., cx) && height > letters(40., cx);
+        let has_size = has_name && height > letters(62., cx);
         let content = div()
             .size_full()
-            .p(px(if colour.is_some() { 12. } else { 8. }))
+            .px(px(10.))
+            .py(px(8.))
             .rounded(px(12.))
             .bg(colour.unwrap_or(quiet(cx)))
             .when(colour.is_some(), |content| content.text_color(rgb(ON_STRONG_ACCENT)))
             .overflow_hidden()
-            .child(div().truncate().font_weight(FontWeight(640.)).child(name.clone()))
-            .child(div().truncate().text_size(letters(12.5, cx)).child(size(bytes)));
+            .children(has_name.then(|| div().truncate().font_weight(FontWeight(640.)).child(name.clone())))
+            .children(has_size.then(|| div().truncate().text_size(letters(12.5, cx)).child(size(bytes))));
         let place = div()
             .absolute()
             .left(relative(area.x as f32))

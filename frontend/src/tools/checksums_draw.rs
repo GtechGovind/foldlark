@@ -40,7 +40,7 @@ impl Render for Checksums {
             .flex()
             .flex_col()
             .text_color(colors(cx).text)
-            .child(head(title, None, self.buttons(cx), cx))
+            .child(head(title, self.buttons(cx), cx))
             .child(
                 div()
                     .flex_1()

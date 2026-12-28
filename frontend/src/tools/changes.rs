@@ -9,10 +9,10 @@ use backend_core::navigation::Tool;
 use backend_engine::sizes::{Changed, Changes, What};
 use gpui::{
     AnyElement, App, Context, FontWeight, InteractiveElement, IntoElement, ParentElement, Render,
-    StatefulInteractiveElement, Styled, Task, Window, div, prelude::FluentBuilder, px, uniform_list,
+    StatefulInteractiveElement, Styled, Task, Window, div, prelude::FluentBuilder, px, relative, uniform_list,
 };
 
-use super::page::{arrows, note, page, waiting};
+use super::page::{INSIDE, arrows, message, note, page, waiting};
 use crate::{
     app::{Backend, Command, Run},
     files::words::deleted as when,
@@ -52,6 +52,8 @@ enum List {
 
 pub struct ChangesView {
     run: Run,
+    /// Without a split view. The pane says it when it draws the page.
+    pub(super) is_alone: bool,
     back: Back,
     list: List,
     clock_offset: i64,
@@ -62,7 +64,8 @@ pub struct ChangesView {
 impl ChangesView {
     pub fn new(run: Run, cx: &mut Context<Self>) -> Self {
         let clock_offset = Backend::engine(cx).files.clock_offset();
-        let mut view = Self { run, back: Back::Week, list: List::Waiting, clock_offset, reading: Task::ready(()) };
+        let mut view =
+            Self { run, is_alone: true, back: Back::Week, list: List::Waiting, clock_offset, reading: Task::ready(()) };
         view.read(cx);
         view
     }
@@ -129,7 +132,7 @@ impl ChangesView {
             .debug_selector(|| format!("changed-{at}"))
             .w_full()
             .h(px(touch::target(letters(ROW, cx).into())))
-            .px(px(8.))
+            .px(px(INSIDE - 1.))
             .gap(px(12.))
             .rounded(px(10.))
             .child(icon(sign, px(18.)).text_color(colors.muted))
@@ -146,8 +149,15 @@ impl ChangesView {
                     )
                     .child(div().truncate().text_size(letters(12.5, cx)).text_color(colors.muted).child(folder)),
             )
-            .child(div().max_w(px(220.)).truncate().text_color(colors.muted).child(what))
-            .child(div().w(px(180.)).flex_none().truncate().text_right().text_color(colors.muted).child(when))
+            .child(
+                div()
+                    .flex_none()
+                    .max_w(relative(0.45))
+                    .text_right()
+                    .text_color(colors.muted)
+                    .child(div().truncate().child(what))
+                    .child(div().truncate().text_size(letters(12.5, cx)).child(when)),
+            )
             // What is gone has no folder to be shown in.
             .when(!is_gone, |row| {
                 row.cursor_pointer().hover(move |row| row.bg(colors.selected)).on_click(cx.listener(
@@ -159,22 +169,21 @@ impl ChangesView {
             .into_any_element()
     }
 
-    /// The line above the list, and whether there is a list.
-    fn state(&self) -> (String, bool) {
+    /// Why there is no list or that it is not all, and since when changes are known.
+    fn state(&self) -> (Option<String>, Option<String>) {
         let changes = match &self.list {
-            List::Waiting => return (String::new(), false),
-            List::Failed(key) => return (t(key).into(), false),
+            List::Waiting => return (None, None),
+            List::Failed(key) => return (Some(t(key).into()), None),
             List::Ready(changes) => changes,
         };
-        let Some(since) = changes.since else { return (t("tools.changes.not_read").into(), false) };
-        let since = when(Some(since), SystemTime::now(), self.clock_offset);
-        let mut line = vec![t_with("tools.changes.known", since)];
-        if changes.list.is_empty() {
-            line.insert(0, t("tools.changes.none").into());
-        } else if changes.has_more {
-            line.push(t_with("tools.changes.more", number(changes.list.len())));
-        }
-        (line.join(". "), !changes.list.is_empty())
+        let Some(since) = changes.since else { return (Some(t("tools.changes.not_read").into()), None) };
+        let known = t_with("tools.changes.known", when(Some(since), SystemTime::now(), self.clock_offset));
+        let says = if changes.list.is_empty() {
+            Some(t("tools.changes.none").into())
+        } else {
+            changes.has_more.then(|| t_with("tools.changes.more", number(changes.list.len())))
+        };
+        (says, Some(known))
     }
 }
 
@@ -186,15 +195,22 @@ impl Render for ChangesView {
             let _ = view.update(cx, |view, cx| view.choose(back, cx));
         };
         let back = choice("tools.changes.since", self.back, BACK, choose, cx).into_any_element();
-        let page = arrows(page(&Tool::Changes, vec![back], cx));
+        let page = arrows(page(&Tool::Changes, self.is_alone, vec![back], cx));
         if matches!(self.list, List::Waiting) {
             return page.child(waiting(cx));
         }
-        let (line, has_list) = self.state();
-        let List::Ready(changes) = &self.list else { return page.child(note(line, cx)) };
-        let rows = cx.processor(|view, rows: Range<usize>, _: &mut Window, cx| view.rows(rows, cx));
-        page.child(note(line, cx))
-            .when(has_list, |page| page.child(uniform_list("changes", changes.list.len(), rows).flex_1().min_h_0()))
+        let (says, known) = self.state();
+        match &self.list {
+            List::Ready(changes) if !changes.list.is_empty() => {
+                let rows = cx.processor(|view, rows: Range<usize>, _: &mut Window, cx| view.rows(rows, cx));
+                let line = known.into_iter().chain(says).collect::<Vec<_>>().join(". ");
+                page.child(note(line, cx)).child(uniform_list("changes", changes.list.len(), rows).flex_1().min_h_0())
+            }
+            _ => {
+                let known = known.map(|known| div().text_color(colors(cx).muted).child(known));
+                page.child(message("history", says.unwrap_or_default(), Vec::new(), cx).children(known))
+            }
+        }
     }
 }
 

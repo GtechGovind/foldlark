@@ -30,6 +30,8 @@ pub(super) enum State {
 
 pub struct SyncView {
     pub(super) run: Run,
+    /// Without a split view. The pane says it when it draws the page.
+    pub(super) is_alone: bool,
     pub(super) folders: [ItemPath; 2],
     pub(super) way: Way,
     pub(super) state: State,
@@ -45,6 +47,7 @@ impl SyncView {
     pub fn new(folders: [ItemPath; 2], run: Run, cx: &mut Context<Self>) -> Self {
         let mut this = Self {
             run,
+            is_alone: true,
             folders,
             way: Way::default(),
             state: State::Looking(0),

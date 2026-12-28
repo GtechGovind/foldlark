@@ -117,7 +117,7 @@ impl Render for Pictures {
             .flex()
             .flex_col()
             .text_color(colors(cx).text)
-            .child(head(title, None, vec![start.into_any_element(), close.into_any_element()], cx))
+            .child(head(title, vec![start.into_any_element(), close.into_any_element()], cx))
             .child(
                 div()
                     .id("pictures-choices")

@@ -12,11 +12,11 @@ use gpui::{
     StatefulInteractiveElement, Styled, Task, Window, div, prelude::FluentBuilder, px, uniform_list,
 };
 
-use super::page::{arrows, note, page, waiting};
+use super::page::{INSIDE, arrows, message, note, page, waiting};
 use crate::{
     app::{Backend, Command, Run},
     ui::{
-        controls::{pressable, text_button},
+        controls::{icon_button, pressable, text_button},
         icons::{self, icon},
         text::t,
         theme::colors,
@@ -36,6 +36,8 @@ enum State {
 pub struct PlacesView {
     tool: Tool,
     run: Run,
+    /// Without a split view. The pane says it when it draws the page.
+    pub(super) is_alone: bool,
     items: Vec<PlaceItem>,
     state: State,
     /// Dropping it ends the work.
@@ -44,7 +46,8 @@ pub struct PlacesView {
 
 impl PlacesView {
     pub fn new(tool: Tool, run: Run, cx: &mut Context<Self>) -> Self {
-        let mut view = Self { tool, run, items: Vec::new(), state: State::Reading, reading: Task::ready(()) };
+        let mut view =
+            Self { tool, run, is_alone: true, items: Vec::new(), state: State::Reading, reading: Task::ready(()) };
         view.read(cx);
         view
     }
@@ -112,7 +115,7 @@ impl PlacesView {
             .debug_selector(|| format!("place-{at}"))
             .w_full()
             .h(px(touch::target(ROW)))
-            .px(px(8.))
+            .px(px(INSIDE - 1.))
             .gap(px(12.))
             .rounded(px(10.))
             .cursor_pointer()
@@ -127,7 +130,7 @@ impl PlacesView {
 
     /// Reads it again, and leads to File Explorer when it cannot be shown here.
     fn buttons(&self, cx: &mut Context<Self>) -> Vec<AnyElement> {
-        let again = text_button("place-again", t("tools.places.again"), false, cx)
+        let again = icon_button("place-again", "refresh", t("tools.places.again"))
             .on_click(cx.listener(|view, _, _, cx| view.read(cx)))
             .into_any_element();
         let elsewhere = Backend::engine(cx).places.address(&self.tool).map(|address| {
@@ -142,20 +145,23 @@ impl PlacesView {
                 .on_click(cx.listener(|view, _, window, cx| view.send(Command::MapDrive(None), window, cx)))
                 .into_any_element()
         });
-        [connect, Some(again), elsewhere].into_iter().flatten().collect()
+        [connect, elsewhere, Some(again)].into_iter().flatten().collect()
     }
 }
 
 impl Render for PlacesView {
     fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
-        let page = arrows(page(&self.tool, self.buttons(cx), cx));
+        let page = arrows(page(&self.tool, self.is_alone, self.buttons(cx), cx));
         let is_empty = self.items.is_empty();
+        let sign = super::pages::icon(&self.tool);
         let note = match self.state {
             State::Reading if self.tool == Tool::Network => Some(note(t("tools.network.looking"), cx)),
             State::Reading => None,
-            State::Failed(key) => Some(note(t(key), cx)),
-            State::Ready if is_empty && self.tool == Tool::Network => Some(note(t("tools.network.none"), cx)),
-            State::Ready if is_empty => Some(note(t("tools.places.none"), cx)),
+            State::Failed(key) => Some(message(sign, t(key), Vec::new(), cx)),
+            State::Ready if is_empty && self.tool == Tool::Network => {
+                Some(message(sign, t("tools.network.none"), Vec::new(), cx))
+            }
+            State::Ready if is_empty => Some(message(sign, t("tools.places.none"), Vec::new(), cx)),
             State::Ready => None,
         };
         let is_waiting = is_empty && matches!(self.state, State::Reading);
