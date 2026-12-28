@@ -18,6 +18,7 @@ code as it is. Where something is planned but not built, it says so.
 | `tests` | `app-tests` | Tests of the whole workspace, such as the dependency rules below. |
 | `tools` | | Helpers for developers. They are never shipped. |
 | `installer` | | The installer, the uninstaller and the release package. |
+| `vendor` | | Libraries of others that had to be changed. [Why](../vendor/README.md). |
 | `assets` | | Icons, fonts, themes and all text the user reads. |
 
 The split has one purpose. Code that decides (`core`) can be tested in seconds without Windows. Code that waits for a
@@ -164,7 +165,7 @@ a `Cargo.toml` holds only a description. [plugins.md](plugins.md) explains how t
 | `foldlark-updater` | Fetches the signed note about the newest release, and its setup | The app checks the signature, not this program |
 | `foldlark-dialog-helper` | Recent folders in the Open and Save windows of other programs | Runs as long as the app, when the setting is on |
 | `foldlark-admin-helper` | Does one job as administrator, then ends | Started through Windows' own question. Talks through a named pipe, not through `plugins/api`'s messages. |
-| `lark` (`plugins/command-line`) | Opens and controls the app from a terminal | Started by the user. Asks the running app through its pipe. |
+| `foldlark` (`plugins/command-line`) | Opens and controls the app from a terminal | Started by the user. Asks the running app through its pipe. |
 
 `plugins/extensions` is the example add-on and the tests for add-ons. `plugins/airdrop` and
 `plugins/index-service` hold no program.

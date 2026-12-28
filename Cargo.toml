@@ -22,6 +22,7 @@ members = [
     "tests",
     "tools/logcheck",
 ]
+exclude = ["vendor"]
 
 [workspace.package]
 version = "0.1.0"
@@ -61,6 +62,10 @@ miniz_oxide = { version = "0.9", default-features = false, features = ["with-all
 
 # The database. SQLite is compiled in, because the library cannot use the copy inside Windows.
 rusqlite = { version = "0.44", default-features = false, features = ["bundled"] }
+
+# Our copy with one change: a window at rest uses no processor time. See vendor/README.md.
+[patch.crates-io]
+gpui_platform_windows = { path = "vendor/gpui_platform_windows" }
 
 [workspace.lints.clippy]
 unwrap_used = "deny"
