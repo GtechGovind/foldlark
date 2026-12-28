@@ -12,7 +12,7 @@ use backend_core::{
     actions::{ActionId, Focus},
     items::SortBy,
     logs::{Job, events},
-    navigation::{Place, Side},
+    navigation::{Place, Side, Tool},
     settings::{Backspace, NewTab, OpensIn, Settings},
 };
 use backend_engine::Running;
@@ -384,10 +384,9 @@ fn photos_and_the_page_for_cameras_are_places_like_others(cx: &mut TestAppContex
     assert_eq!(place(&view, cx), Place::Photos);
 
     run(&view, Command::Action(ActionId::ImportPhotos), cx);
-    assert_eq!(place(&view, cx), Place::Import);
-    let has_page = |cx: &mut VisualTestContext| {
-        view.read_with(cx, |view, _| view.panes.values().any(|pane| pane.import.is_some()))
-    };
+    assert_eq!(place(&view, cx), Place::Tool(Tool::Import));
+    let has_page =
+        |cx: &mut VisualTestContext| view.read_with(cx, |view, _| view.panes.values().any(|pane| pane.tool.is_some()));
     assert!(has_page(cx));
     run(&view, Command::Action(ActionId::GoUp), cx);
     assert_eq!(place(&view, cx), Place::Photos);

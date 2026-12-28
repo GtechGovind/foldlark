@@ -1,6 +1,6 @@
 use super::MediaError;
 use std::{
-    fs::{File, Metadata, OpenOptions},
+    fs::{self, File, Metadata, OpenOptions},
     io,
     os::windows::{
         fs::{FileExt, MetadataExt, OpenOptionsExt},
@@ -55,8 +55,13 @@ impl AsHandle for PreviewFile {
 
 /// Opens for reading. Rust already shares reading, writing and deleting with others.
 pub fn open_shared(path: &Path) -> Result<File, MediaError> {
-    // The flag makes sure that opening alone does not download either.
+    // Asked before opening, because some cloud services download a file as soon as it is opened for reading.
+    // Such a question opens the file without its content.
+    if is_only_in_cloud(&fs::symlink_metadata(path)?) {
+        return Err(MediaError::CloudOnly);
+    }
     let file = OpenOptions::new().read(true).custom_flags(FILE_FLAG_OPEN_NO_RECALL.0).open(path)?;
+    // The service may have taken it away just now.
     if is_only_in_cloud(&file.metadata()?) {
         return Err(MediaError::CloudOnly);
     }

@@ -4,9 +4,10 @@
 
 use std::{
     cell::Cell,
-    fs,
+    fs, mem,
     path::{Path, PathBuf},
     sync::{
+        Mutex,
         atomic::{AtomicUsize, Ordering},
         mpsc::{Receiver, RecvTimeoutError},
     },
@@ -20,9 +21,10 @@ use crate::{
     background::{self, Workers},
     drive::journal::{self, Position},
     drive::list::ListError,
-    drive::refresh::Refresh,
+    drive::refresh::{Refresh, Seen},
     drive::watch::{Change, Heard, watch},
     drive::{Drive, Message},
+    lock,
     names::search::now,
     names::snapshot::{self, Known},
     names::{Names, ROOT},
@@ -78,6 +80,8 @@ pub fn follow(drive: &Drive, folder: &Path, workers: &Workers, messages: &Receiv
             heard: Cell::default(),
             looked: Cell::new((Instant::now(), Duration::ZERO)),
             applying: Cell::default(),
+            is_following: Cell::new(false),
+            seen: Mutex::default(),
         };
         // Says whether watching began. An early search must not cut this short, or changes until then are missed.
         // Later changes wait until the scan is done, and an earlier hint from outside is answered by the scan itself.
@@ -103,6 +107,7 @@ pub fn follow(drive: &Drive, folder: &Path, workers: &Workers, messages: &Receiv
             *write(&drive.names) = Names::new();
         }
     }
+    drive.news.tell();
 }
 
 /// Uses the saved names when there are none yet. Returns the state that is on the disk, and up to where it is right.
@@ -120,6 +125,8 @@ fn load(drive: &Drive, file: &Path) -> Option<(u64, Option<Known>)> {
                 drive.updated.store(since.map_or(0, |since| since.as_secs() as u32), Ordering::Relaxed);
             }
             *write(&drive.names) = names;
+            drive.online.store(true, Ordering::Release);
+            drive.news.tell();
             job.done(Some(count as u64));
             Some((changes, known))
         }
@@ -153,6 +160,10 @@ pub(super) struct Worker<'a> {
     looked: Cell<(Instant, Duration)>,
     /// How long the last changes took to apply.
     applying: Cell<Duration>,
+    /// Since the first scan nothing was missed. What that one finds happened while nobody watched.
+    is_following: Cell<bool>,
+    /// What came and went since the journal was written last.
+    pub(super) seen: Mutex<Vec<Seen>>,
 }
 
 impl Worker<'_> {
@@ -168,9 +179,11 @@ impl Worker<'_> {
         let result = if is_right { Ok(()) } else { self.scan() };
         self.looked.set((Instant::now(), started.elapsed()));
         self.heard.set(None);
+        self.note_changes(Vec::new(), !self.is_following.replace(true));
         // Whoever sees that it is ready sees the new numbers too.
         self.drive.size();
         self.drive.scanning.store(false, Ordering::Release);
+        self.drive.news.tell();
         result
     }
 
@@ -207,6 +220,12 @@ impl Worker<'_> {
         let result = self.refresh(ROOT, self.drive.root.clone(), true);
         if result.is_ok() && !self.drive.is_stopping() {
             self.known.set(until.map(|until| Known { until, scanned: now() }));
+            let mut names = write(&self.drive.names);
+            if names.journal.since == 0 {
+                names.journal.since = now();
+                names.changes += 1;
+            }
+            drop(names);
             self.drive.is_right_now();
         }
         match result {
@@ -230,7 +249,22 @@ impl Worker<'_> {
         // One thread alone would need many minutes for a big drive.
         let pool = if whole_drive { self.workers.get() } else { None };
         let stopped = || self.drive.is_stopping();
-        Refresh { names, pool: pool.as_deref(), skipped, stopped: &stopped }.folder(id, path, everything)
+        let files = Mutex::default();
+        // The very first look at a drive finds everything, and nothing of it is news.
+        let seen = (read(names).journal.since != 0).then_some(&self.seen);
+        let refresh = Refresh {
+            names,
+            pool: pool.as_deref(),
+            skipped,
+            stopped: &stopped,
+            seen,
+            files: whole_drive.then_some(&files),
+        };
+        let result = refresh.folder(id, path, everything);
+        if whole_drive && result.is_ok() && !stopped() {
+            write(names).set_links(mem::take(&mut *lock(&files)));
+        }
+        result
     }
 
     /// `save` is called now and then, when there is something new.
@@ -246,10 +280,14 @@ impl Worker<'_> {
             }
             if !changes.is_empty() {
                 let (count, started) = (changes.len(), Instant::now());
+                let before = read(&self.drive.names).changes;
                 self.apply(changes);
                 self.applying.set(started.elapsed());
                 self.drive.applied(count);
                 self.drive.is_right_now();
+                if read(&self.drive.names).changes != before {
+                    self.drive.news.tell();
+                }
             }
             if scan_at.is_some_and(|at| at <= Instant::now()) {
                 scan_at = None;

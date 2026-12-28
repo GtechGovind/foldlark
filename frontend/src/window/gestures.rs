@@ -54,6 +54,8 @@ impl MainWindow {
                 let is_on = Backend::engine(cx).settings.read(|settings| settings.side_buttons);
                 if is_on && !this.is_covered(window, cx) {
                     this.run_action(action, window, cx);
+                    // What lay under the pointer is leaving, so it must not take the keyboard.
+                    cx.stop_propagation();
                 }
             });
         });

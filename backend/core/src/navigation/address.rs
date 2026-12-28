@@ -13,6 +13,9 @@ pub struct AddressPart {
 /// Splits a folder into parts, the drive or network share first.
 pub fn address_parts(folder: &Path) -> Vec<AddressPart> {
     let part = |folder: &Path| AddressPart { name: part_name(folder), folder: folder.to_owned() };
+    if let Some(server) = server_name(folder) {
+        return vec![AddressPart { name: format!(r"\\{server}"), folder: folder.to_owned() }];
+    }
     let mut parts: Vec<AddressPart> = folder.ancestors().filter(|part| *part != Path::new("")).map(part).collect();
     parts.reverse();
     parts
@@ -40,12 +43,23 @@ fn part_name(folder: &Path) -> String {
     }
 }
 
+/// The PC, when `path` names only that, such as `\\server`. Rust and Windows see no full path in it.
+pub fn server_name(path: &Path) -> Option<&str> {
+    let name = path.to_str()?.strip_prefix(r"\\")?.trim_end_matches('\\');
+    let is_name = !name.is_empty() && !name.contains(['\\', '/', '?']) && name != ".";
+    is_name.then_some(name)
+}
+
 /// Cleans a typed or pasted path. `None` when it is not a full path.
 ///
 /// Takes away quotes and spaces around it, the unseen mark that Windows' own property
 /// window puts in front of a copied path, and `..` parts.
 pub fn typed_path(text: &str) -> Option<ItemPath> {
     let text = text.trim_matches(|letter: char| letter.is_whitespace() || letter == '"' || letter == '\u{202A}');
+    let slashes = text.replace('/', r"\");
+    if let Some(server) = server_name(Path::new(&slashes)) {
+        return Some(format!(r"\\{server}").into());
+    }
     let mut path = ItemPath::new();
     for part in Path::new(text).components() {
         match part {

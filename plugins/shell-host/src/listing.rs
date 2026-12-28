@@ -9,6 +9,7 @@ use plugin_api::{
 
 use crate::{
     add_ons::{Found, find},
+    cloud::service,
     files::Files,
     jobs::{Job, LIMIT, ask_all},
     kinds::kinds,
@@ -16,7 +17,7 @@ use crate::{
 
 pub fn menu(target: &Target, skip: &[String], one_by_one: bool, reply: &Reply) -> Result<(), &'static str> {
     let files = Arc::new(Files::of(target).map_err(|_| "not_found")?);
-    let mut found = find(&kinds(target), target.items.len(), target.is_drop);
+    let mut found = find(&kinds(target), target.items.len(), target.is_drop, service(target).as_ref());
     found.retain(|found| !skip.contains(&found.add_on.id));
     if !one_by_one {
         ask(found, &files, reply);

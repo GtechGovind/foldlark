@@ -63,6 +63,7 @@ impl FolderView {
             (self.pointer.pen.over, self.pointer.pen.at) = (Some(path), at);
         }
         let item = self.rows.items[position].clone();
+        let size = size_of(&item, self.total(position));
         self.wait_for_pen(REST, cx, move |this, cx| {
             let Some(path) = this.pointer.pen.over.clone() else { return };
             let cover = cx.new(|cx| Cover::new(8., cx));
@@ -70,7 +71,7 @@ impl FolderView {
             if !item.cloud_only {
                 cover.update(cx, |cover, cx| cover.show(&path, item.kind, item.modified, cx));
             }
-            let about = [type_of(&item), size_of(&item)].into_iter().filter(|text| !text.is_empty());
+            let about = [type_of(&item), size].into_iter().filter(|text| !text.is_empty());
             let about = about.collect::<Vec<_>>().join(", ").into();
             this.pointer.pen.card = Some(Card { name: item.name.clone().into(), about, cover });
             this.wait_for_pen(GONE, cx, |this, cx| this.pen_left(cx));

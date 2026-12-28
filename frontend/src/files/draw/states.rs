@@ -58,7 +58,7 @@ impl FolderView {
         match self.state {
             State::Loading { .. } => self.is_slow() && self.rows.items.is_empty(),
             State::Ready => self.rows.visible.is_empty() && self.rows.groups.is_empty(),
-            State::Failed { .. } => true,
+            State::Failed { .. } => !self.rows.is_last_known,
         }
     }
 
@@ -118,6 +118,9 @@ impl FolderView {
             "bad_path" => ("link-off", "files.error.bad_path"),
             "drive_gone" => ("unplugged", "files.error.drive_gone"),
             "network" => ("unplugged", "files.error.network"),
+            "timeout" => ("unplugged", "files.error.timeout"),
+            "sign_in" => ("lock", "files.error.sign_in"),
+            "locked" => ("lock", "files.error.locked"),
             "stopped" => ("folder", "files.error.stopped"),
             _ => ("link-off", "files.error.other"),
         };
@@ -133,7 +136,7 @@ impl FolderView {
             _ => None,
         };
         // Signing in may need an answer of the user, and then this folder is tried again.
-        let sign_in = server.filter(|_| server_problem(code).is_some()).map(|(name, folder)| {
+        let server_sign_in = server.filter(|_| server_problem(code).is_some()).map(|(name, folder)| {
             let label = if code == "unknown_server" { "servers.add_again" } else { "servers.sign_in" };
             let button = text_button("sign-in", t(label), true, cx).debug_selector(|| "sign-in".into());
             button.icon(component_icon("network")).on_click(cx.listener(move |this, _, window, cx| {
@@ -146,6 +149,15 @@ impl FolderView {
             this.load(window, cx);
             this.focus(window, cx);
         }));
+        let sign_in = (code == "sign_in").then(|| {
+            let sign_in = text_button("sign-in", t("servers.sign_in"), true, cx);
+            sign_in.on_click(cx.listener(|this, _, window, cx| this.sign_in(window, cx)))
+        });
+        let sign_in = server_sign_in.or(sign_in);
+        let unlock = (code == "locked").then(|| {
+            let unlock = text_button("unlock", t("files.unlock"), true, cx).debug_selector(|| "unlock".into());
+            unlock.on_click(cx.listener(|this, _, window, cx| this.unlock(window, cx)))
+        });
         let up = above.map(|above| {
             let up = text_button("above", t("files.go_above"), false, cx).icon(component_icon("up"));
             up.on_click(cx.listener(move |this, _, window, cx| {
@@ -162,7 +174,7 @@ impl FolderView {
                 this.ask(Command::OpenWith(archive.clone()), window, cx);
             }))
         });
-        let all = sign_in.into_iter().chain([retry]).chain(other).chain(up);
+        let all = sign_in.into_iter().chain(unlock).chain([retry]).chain(other).chain(up);
         card(sign, text, cx).children(path).child(buttons(all)).into_any_element()
     }
 

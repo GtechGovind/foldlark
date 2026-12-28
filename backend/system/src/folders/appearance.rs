@@ -12,12 +12,12 @@ use windows::{
         Storage::FileSystem::{
             FILE_ATTRIBUTE_READONLY, FILE_ATTRIBUTE_SYSTEM, FILE_FLAG_BACKUP_SEMANTICS, FILE_WRITE_ATTRIBUTES,
         },
-        System::Environment::ExpandEnvironmentStringsW,
         UI::Shell::{FCS_FORCEWRITE, FCS_READ, FCSM_ICONFILE, SHFOLDERCUSTOMSETTINGS, SHGetSetFolderCustomSettings},
     },
     core::{HSTRING, PWSTR},
 };
 
+use super::path::expand;
 use crate::operations::{OperationError, on_com_thread, shell_path};
 
 const LONGEST: usize = 1024;
@@ -79,7 +79,7 @@ pub fn own_icon(folder: &Path) -> Option<(PathBuf, i32)> {
     }
     let look = folder_icon(folder).ok()??;
     let (file, number) = look.rsplit_once(',')?;
-    let file = folder.join(with_variables(file));
+    let file = folder.join(expand(file));
     let is_far = |path: &Path| match path.components().next() {
         Some(Component::Prefix(prefix)) => matches!(prefix.kind(), Prefix::UNC(..) | Prefix::VerbatimUNC(..)),
         _ => false,
@@ -92,19 +92,6 @@ fn has_windows_name(folder: &Path) -> bool {
     // It is in UTF-16 or in an older form. Without the zeros both read the same.
     let plain: Vec<u8> = text.into_iter().filter(|byte| *byte != 0).map(|byte| byte.to_ascii_lowercase()).collect();
     plain.windows(NAME.len()).any(|part| part == NAME)
-}
-
-/// Fills in `%SystemRoot%` and the like.
-fn with_variables(text: &str) -> String {
-    let text = HSTRING::from(text);
-    let mut full = [0_u16; LONGEST];
-    // SAFETY: Windows writes at most the length of `full`, and both outlive the call.
-    let length = unsafe { ExpandEnvironmentStringsW(&text, Some(&mut full)) } as usize;
-    // The length counts the end mark. More than there is room for, or nothing, means that it did not work.
-    match full.get(..length.saturating_sub(1)) {
-        Some(full) if !full.is_empty() => String::from_utf16_lossy(full),
-        _ => text.to_string_lossy(),
-    }
 }
 
 fn icon(file: PWSTR, length: u32, number: i32) -> SHFOLDERCUSTOMSETTINGS {

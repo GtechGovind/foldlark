@@ -1,11 +1,12 @@
 //! Every menu that opens with the right mouse button or from a button.
 //!
-//! [`show`] is the big one for files and folders. The small ones come from the functions of `parts`
+//! [`show`] is the big one for files and folders. The small ones come from the functions of `parts` and `drive`,
 //! and open with [`open`]. What other programs add comes later, from the engine, and goes
 //! into "Other apps".
 
 mod add_ons;
 mod draw;
+mod drive;
 mod edit;
 mod editor;
 mod items;
@@ -48,10 +49,11 @@ use crate::{
 };
 use levels::Levels;
 
+pub use drive::{Leaves, Tools, drive_menu};
 pub use layer::{MenuLayer, layer};
 pub use parts::{
-    Dropped, Grouping, Heard, arrange_menu, column_menu, drive_menu, drop_menu, groups, new_menu, pin_group_menu,
-    pin_menu, server_menu, sort_menu, tab_menu, view_menu, workspace_menu,
+    Dropped, Grouping, Heard, arrange_menu, column_menu, drop_menu, groups, new_menu, pin_group_menu, pin_menu,
+    server_menu, sort_menu, tab_menu, view_menu, workspace_menu,
 };
 pub use paths::{copy_paths_as, path_style};
 pub use rows::{Choice, Menu, Row};

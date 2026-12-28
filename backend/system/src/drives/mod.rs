@@ -2,19 +2,31 @@
 //!
 //! Each drive is asked on its own thread, so a sleeping or dead one never makes the others wait.
 
+mod bitlocker;
+mod blockers;
 mod burner;
 mod condition;
+mod detach;
 mod device;
+mod eject;
 mod health;
+mod image;
+mod leaving;
 mod linux;
+mod mounted;
 mod network;
 mod phone;
 mod speed;
+mod tools;
 mod versions;
 mod watch;
 
+pub use bitlocker::{Protection, lock, protection, unlock};
 pub use burner::{burn_folder, can_burn, open_burner};
-pub use condition::{Condition, DiskReport, disk_report};
+pub use condition::{Condition, DiskReport, conditions, disk_report};
+pub use eject::{EjectError, can_eject, eject};
+pub use image::{MountError, is_image, mount, opens_as_drive};
+pub use leaving::Leaving;
 pub use linux::{
     Permissions, default_linux_folder, linux_path, linux_permissions, linux_root, linux_systems, watch_linux_systems,
     wsl,
@@ -22,6 +34,7 @@ pub use linux::{
 pub use network::on_network;
 pub use phone::{OpenPhone, Phone, PhoneItem, has_camera_folder, list_phones};
 pub use speed::{Speed, WorkDrive, work_drive};
+pub use tools::{DriveTool, can_format, open_tool};
 pub use versions::{Version, versions};
 pub use watch::{watch_devices, watch_drives};
 
@@ -30,6 +43,7 @@ use crate::{
     shell::rules,
 };
 use backend_core::logs::{Job, events};
+use mounted::mounted_folders;
 use std::{
     path::{Path, PathBuf},
     sync::mpsc::{RecvTimeoutError, Sender, channel},
@@ -116,6 +130,11 @@ pub fn list_drives(stopped: &dyn Fn() -> bool, on_drive: &mut dyn FnMut(Drive)) 
         job.done(Some(count));
     }
     Ok(())
+}
+
+/// Like [`list_drives`], for drives that open as a folder. Ends without a word when there are none.
+pub fn list_mounted(stopped: &dyn Fn() -> bool, on_drive: &mut dyn FnMut(Drive)) {
+    ask_all(mounted_folders(), ask, ANSWER_LIMIT, stopped, on_drive);
 }
 
 /// The space on the drive that holds `folder`, network folders included. May wait for a sleeping drive.

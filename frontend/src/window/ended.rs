@@ -7,6 +7,7 @@ use gpui::{AppContext, Context, Entity, Window};
 use super::{MainWindow, pane::Pane};
 use crate::{
     app::Backend,
+    tools::pages,
     transfers::{Ended, Transfers},
 };
 
@@ -63,14 +64,11 @@ impl MainWindow {
                     cx.background_spawn(async move { while clearing.next().await.is_some() {} }).detach();
                 }
             }
-            Task::Import(_) => {
-                for import in self.panes.values().filter_map(|pane| pane.import.clone()) {
-                    import.update(cx, |import, cx| import.look_again(cx));
-                }
-            }
             Task::Open(_) if ended.all_done => self.tell("servers.copy_opened", window, cx),
             _ => {}
         }
+        let pages: Vec<_> = self.panes.values().filter_map(|pane| pane.tool.clone()).collect();
+        pages.iter().for_each(|page| pages::work_ended(page, &ended.task, cx));
         if matches!(ended.task, Task::Open(_)) {
             return;
         }

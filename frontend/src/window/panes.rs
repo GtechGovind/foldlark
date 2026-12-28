@@ -65,8 +65,8 @@ impl MainWindow {
             .child(motion::replace(
                 div().flex_1().min_h_0().map(|content| match pane.shown_folder() {
                     Some(folder) => content.child(folder.clone()),
+                    None if pane.tool.is_some() => content.children(pane.tool.clone()),
                     None if pane.place == Place::Settings => content.children(pane.settings.clone()),
-                    None if pane.place == Place::Import => content.children(pane.import.clone()),
                     None => content.children(pane.home.clone()),
                 }),
                 ("shown", pane.shown),

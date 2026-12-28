@@ -4,17 +4,22 @@
 //! and results arrive through the events of a [`Running`] job.
 
 pub mod archives;
+pub mod bitlocker;
 pub mod burning;
 pub mod cameras;
 pub mod checksums;
+pub mod cloud;
 pub mod connections;
 pub mod diagnostics;
 pub mod dialogs;
+pub mod drive_tools;
 pub mod drives;
 pub mod ease;
+pub mod eject;
 pub mod explorer;
 pub mod explorer_import;
 pub mod extensions;
+mod far;
 pub mod files;
 pub mod git;
 pub mod home;
@@ -23,8 +28,10 @@ mod index;
 mod inside;
 pub mod inspect;
 pub mod last_session;
+pub mod leftovers;
 pub mod media;
 pub mod menus;
+pub mod network;
 pub mod operations;
 mod own;
 mod path_text;
@@ -43,7 +50,10 @@ mod session;
 pub mod settings;
 mod shared;
 pub mod sharing;
+pub mod shelf;
 pub mod shell;
+pub mod sizes;
+pub mod space;
 pub mod sums;
 pub mod taskbar;
 pub mod terminal;
@@ -55,6 +65,7 @@ mod unignored;
 pub mod updates;
 pub mod versions;
 pub mod views;
+mod windows_places;
 pub mod workspaces;
 
 use std::{io, path::Path};
@@ -70,6 +81,7 @@ pub(crate) use shared::Shared;
 #[derive(Clone)]
 pub struct Engine {
     pub cameras: cameras::Cameras,
+    pub cloud: cloud::Cloud,
     pub connections: connections::Connections,
     pub diagnostics: diagnostics::Diagnostics,
     pub dialogs: dialogs::Dialogs,
@@ -83,6 +95,7 @@ pub struct Engine {
     pub is_private: bool,
     pub last_session: last_session::LastSession,
     pub media: media::Media,
+    pub network: network::Network,
     pub menus: menus::Menus,
     pub operations: operations::Operations,
     pub photos: photos::Photos,
@@ -115,31 +128,34 @@ impl Engine {
         let git = git::Git::new(&shared.data);
         let settings = settings::SettingsStore::new(shared);
         let extensions = extensions::Extensions::new(shared, &archives, &settings);
+        let search = search::Search::new(shared, git.clone());
         let home = home::Home::new(shared);
-        let files = files::Files::new(&archives);
+        let files = files::Files::new(&search, &archives);
         let operations = operations::Operations::new(shared, &archives);
         Self {
             cameras: cameras::Cameras,
             diagnostics: diagnostics::Diagnostics::new(shared),
+            cloud: cloud::Cloud,
             connections: connections::Connections::new(shared),
             dialogs: dialogs::Dialogs::new(shared, &home),
             drives: drives::Drives::new(&archives),
             extensions: extensions.clone(),
             photos: photos::Photos::new(shared, &files),
             files,
-            git: git.clone(),
+            git,
             home,
             inspect: inspect::Inspect,
             last_session: last_session::LastSession::new(shared),
             media: media::Media::new(shared, &archives, &extensions),
             menus: menus::Menus::new(shared, &settings),
+            network: network::Network,
             rules: rules::Rules::new(&operations),
             operations,
             places: places::Places::new(shared, &archives),
             properties: properties::Properties,
             remote: remote::Remote::new(shared, &settings),
             scripts: scripts::Scripts::new(shared, &archives),
-            search: search::Search::new(shared, git),
+            search,
             security: security::Security,
             sharing: sharing::Sharing::new(shared),
             shell: shell::Shell,

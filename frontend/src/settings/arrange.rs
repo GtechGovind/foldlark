@@ -166,6 +166,8 @@ fn field(settings: &mut Settings, part: HomePart) -> &mut bool {
     match part {
         HomePart::Continue => &mut settings.home_continue,
         HomePart::Apps => &mut settings.home_apps,
+        HomePart::Downloads => &mut settings.home_downloads,
+        HomePart::Drives => &mut settings.home_drives,
         HomePart::Recent => &mut settings.home_recent,
     }
 }
@@ -174,6 +176,8 @@ pub fn home_name(part: HomePart) -> &'static str {
     match part {
         HomePart::Continue => "settings.home_continue",
         HomePart::Apps => "settings.home_apps",
+        HomePart::Downloads => "settings.home_downloads",
+        HomePart::Drives => "settings.home_drives",
         HomePart::Recent => "settings.home_recent",
     }
 }

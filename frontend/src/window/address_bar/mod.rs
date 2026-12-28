@@ -4,7 +4,7 @@ pub(in crate::window) mod copied;
 mod menu;
 mod offers;
 
-use backend_core::navigation::Place;
+use backend_core::navigation::{Place, Tool};
 use backend_engine::places::Target;
 use gpui::{
     AnyElement, AppContext, Context, Entity, Focusable, InteractiveElement, IntoElement, KeyDownEvent, ParentElement,
@@ -12,7 +12,7 @@ use gpui::{
 };
 use gpui_component::input::{Input, InputEvent, InputState};
 
-use crate::window::{MainWindow, address_bar::menu::PlaceMenu, going::Step};
+use crate::window::{MainWindow, address_bar::menu::PlaceMenu, going::Step, words};
 use crate::{
     app::Backend,
     ui::{
@@ -97,6 +97,21 @@ impl AddressBar {
     }
 }
 
+/// A page by the name it has on screen.
+fn place_named(text: &str) -> Option<Place> {
+    const PLACES: [Place; 7] = [
+        Place::Home,
+        Place::RecycleBin,
+        Place::Settings,
+        Place::Tool(Tool::ThisPc),
+        Place::Tool(Tool::Network),
+        Place::Tool(Tool::Libraries),
+        Place::Tool(Tool::ControlPanel),
+    ];
+    let text = text.trim().to_lowercase();
+    PLACES.into_iter().find(|place| words::place_name(place, &[]).to_lowercase() == text)
+}
+
 impl MainWindow {
     /// Turns the head into a text box.
     pub(in crate::window) fn edit_address(&mut self, window: &mut Window, cx: &mut Context<Self>) {
@@ -131,6 +146,10 @@ impl MainWindow {
     }
 
     pub(super) fn go_to_typed(&mut self, text: String, window: &mut Window, cx: &mut Context<Self>) {
+        // The desktop has no page, but Windows knows its folder.
+        let is_desktop = text.trim().eq_ignore_ascii_case(t("window.desktop"));
+        let named = place_named(&text);
+        let text = if is_desktop { "shell:Desktop".into() } else { text };
         let Ok(find) = Backend::engine(cx).places.find(text, self.open_folder()) else {
             return self.tell("window.busy", window, cx);
         };
@@ -138,7 +157,13 @@ impl MainWindow {
             let Some(target) = find.next().await else { return };
             // The window may be closed by now.
             let _ = this.update_in(cx, |this, window, cx| {
+                // A folder here with the name of a page comes first.
+                let target = match (target, named) {
+                    (Target::Gone | Target::NotAPlace, Some(place)) => Target::Page(place),
+                    (target, _) => target,
+                };
                 match target {
+                    Target::Page(place) => this.go_to(Step::To(place), window, cx),
                     Target::Folder(path) => this.go_to(Step::To(Place::Folder(path)), window, cx),
                     Target::File(path) => this.reveal(&path, window, cx),
                     Target::Explorer(place) => this.show_in_explorer(place, window, cx),

@@ -11,6 +11,7 @@ use backend_core::{
 };
 use backend_engine::{
     archives::How,
+    drive_tools::DriveTool,
     operations::{Fetched, Import, Layout},
     shell::Content,
 };
@@ -32,6 +33,12 @@ pub enum Command {
     Reveal(ItemPath),
     /// Open files with their default app. Folders open here.
     Open(Vec<ItemPath>),
+    /// The same for files, after the user said yes to a large download.
+    OpenAndDownload(Vec<ItemPath>),
+    /// Always keep these on this PC, after the same yes.
+    KeepAndDownload(Vec<ItemPath>),
+    /// The window of Windows in which this folder is shared with others.
+    ShareFolder(ItemPath),
     OpenWith(ItemPath),
     /// The large preview of this item, which need not be in the open folder.
     Preview(ItemPath),
@@ -67,6 +74,24 @@ pub enum Command {
     OpenSettingsPage(&'static str),
     /// Change files. The transfers screen asks what must be asked, then does it.
     Work(FileWork),
+    /// A place that only File Explorer can show: a path, or a name such as `shell:AppsFolder`.
+    ShowInExplorer(ItemPath),
+    /// Make the drive with this top folder safe to take out.
+    Eject(ItemPath),
+    /// Show the inside of this disk image as a drive.
+    Mount(ItemPath),
+    /// Let Windows ask for the password of a drive that BitLocker has locked, or lock it again.
+    UnlockDrive(ItemPath),
+    LockDrive(ItemPath),
+    /// Open a tool of Windows for the drive with this top folder.
+    DriveTool(ItemPath, DriveTool),
+    /// Take the letter of this network drive away. `force` also when programs have files open on it.
+    Disconnect {
+        root: ItemPath,
+        force: bool,
+    },
+    /// Give a network folder a drive letter.
+    MapDrive(Option<ItemPath>),
     /// Runs a command that the user added, on what is selected.
     RunOwn(OwnCommand),
     /// Show the workspace with this name.
@@ -168,6 +193,8 @@ pub enum FileWork {
         items: Vec<ItemPath>,
         forever: bool,
     },
+    /// To the Recycle Bin when the user has it on. Always asks first.
+    DeleteAsking(Vec<ItemPath>),
     /// Gives all items the same new values, on everything in folders too when `inside`.
     Edit {
         items: Vec<ItemPath>,

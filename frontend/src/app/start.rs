@@ -10,7 +10,7 @@ use std::{
 use backend_core::{
     actions::{Action, action_named},
     logs::{self, Job, events},
-    navigation::Place,
+    navigation::{Place, Tool},
     settings::Trouble,
 };
 use backend_engine::{
@@ -263,7 +263,7 @@ pub fn open_window(ask: Ask, job: Job, cx: &mut App) {
     let (path, select, place) = match ask {
         Ask::Window | Ask::Ready | Ask::Run { .. } if cx.windows().is_empty() => return window::open_first(job, cx),
         Ask::Window | Ask::Ready | Ask::Run { .. } => return window::open(window::start_place(cx), job, cx).detach(),
-        Ask::Import => return window::go_from_outside(Place::Import, job, cx),
+        Ask::Import => return window::go_from_outside(Place::Tool(Tool::Import), job, cx),
         Ask::Folder(folder) => (folder, false, None),
         Ask::Select(item) => (item, true, None),
         Ask::OpenIn { path, select, place } => (path, select, Some(place)),

@@ -19,12 +19,12 @@ impl TestFolder {
     }
 }
 
+fn files_door() -> Files {
+    crate::Engine::new(Path::new("")).files
+}
+
 /// The names with what came out, and the lines nobody knows.
 type Checked = (Vec<(String, Sum)>, usize);
-
-fn files_door() -> Files {
-    Files::new(&crate::archives::Archives::new(Path::new("")))
-}
 
 fn all(running: Running<SumEvent>) -> Result<Checked, &'static str> {
     let (mut names, mut sums, mut others) = (Vec::new(), Vec::new(), 0);

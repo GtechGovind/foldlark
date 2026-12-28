@@ -1,8 +1,10 @@
 //! Back, Forward and Up for one pane.
 
+use std::path::{Component, Prefix};
+
 use serde::{Deserialize, Serialize};
 
-use super::{SavedPane, saved};
+use super::{SavedPane, saved, server_name};
 use crate::items::{ItemPath, SavedSelection};
 
 /// Something a pane can show.
@@ -16,8 +18,7 @@ pub enum Place {
     Folder(ItemPath),
     /// All photos and videos of the user's photo folders, by date.
     Photos,
-    /// Brings photos from a camera, a phone or a memory card.
-    Import,
+    Tool(Tool),
 }
 
 impl Place {
@@ -28,8 +29,25 @@ impl Place {
 
     /// Whether it shows files, not a page of its own.
     pub fn has_files(&self) -> bool {
-        !matches!(self, Self::Home | Self::Settings | Self::Import)
+        !matches!(self, Self::Home | Self::Settings | Self::Tool(_))
     }
+}
+
+/// A page of its own that is neither a folder nor about one.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum Tool {
+    /// All drives with their space.
+    ThisPc,
+    Network,
+    Libraries,
+    ControlPanel,
+    /// Brings photos from a camera, a phone or a memory card.
+    Import,
+    /// Files and folders that came, went or got a new name.
+    Changes,
+    /// What fills a drive, by its letter. Without one, the drive Windows runs from.
+    Space(Option<char>),
 }
 
 /// A visited place and how the user left it.
@@ -181,12 +199,25 @@ impl History {
     }
 }
 
+fn above_root(root: Prefix) -> Place {
+    match root {
+        Prefix::UNC(server, _) => Place::Folder(format!(r"\\{}", server.to_string_lossy()).into()),
+        _ => Place::Home,
+    }
+}
+
 fn above(place: &Place) -> Option<Place> {
     match place {
         Place::Home => None,
-        Place::RecycleBin | Place::Settings | Place::Photos => Some(Place::Home),
-        Place::Import => Some(Place::Photos),
-        Place::Folder(folder) => Some(folder.parent().map_or(Place::Home, |parent| Place::Folder(parent.to_owned()))),
+        Place::Tool(Tool::Import) => Some(Place::Photos),
+        Place::RecycleBin | Place::Settings | Place::Photos | Place::Tool(_) => Some(Place::Home),
+        // A share is on a PC, and that is in the network. Above a drive there is Home.
+        Place::Folder(folder) if server_name(folder).is_some() => Some(Place::Tool(Tool::Network)),
+        Place::Folder(folder) => Some(match (folder.parent(), folder.components().next()) {
+            (Some(parent), _) => Place::Folder(parent.to_owned()),
+            (None, Some(Component::Prefix(prefix))) => above_root(prefix.kind()),
+            (None, _) => Place::Home,
+        }),
     }
 }
 

@@ -30,12 +30,15 @@ pub struct Folder(pub PathBuf, TestAppContext);
 impl Folder {
     fn new(cx: &TestAppContext) -> Self {
         static NEXT: AtomicU32 = AtomicU32::new(0);
-        let name = format!("window-test-{}-{}", std::process::id(), NEXT.fetch_add(1, Ordering::Relaxed));
-        let path = std::env::temp_dir().join(name);
-        // Left by an earlier run with the same process id.
-        let _ = std::fs::remove_dir_all(&path);
-        std::fs::create_dir(&path).unwrap();
-        Self(path, cx.clone())
+        // Windows gives process ids again, so an earlier test program can have left one with this name.
+        loop {
+            let name = format!("window-test-{}-{}", std::process::id(), NEXT.fetch_add(1, Ordering::Relaxed));
+            let path = std::env::temp_dir().join(name);
+            match std::fs::create_dir(&path) {
+                Err(error) if error.kind() == std::io::ErrorKind::AlreadyExists => {}
+                made => break made.map(|()| Self(path, cx.clone())).unwrap(),
+            }
+        }
     }
 
     pub fn make(&self, name: &str) -> PathBuf {

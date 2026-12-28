@@ -9,7 +9,8 @@ pub use clock::clock_offset_at;
 pub(crate) use editors::editor_for;
 pub use editors::{Editor, editors};
 pub use recent::{
-    Look, RecentItem, downloads_folder, is_on_network, last_starts, look, pictures_folder, recent_items, start_of_today,
+    Look, MyFolder, RecentItem, downloads_folder, is_on_network, last_starts, look, my_folder, recent_items,
+    start_of_today,
 };
 pub use settings_pages::{SETTINGS_PAGES, SettingsPage};
 

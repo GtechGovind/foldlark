@@ -27,7 +27,7 @@ use crate::{
     ui::{
         controls::pressable,
         icons, motion,
-        text::{number, t, t_with},
+        text::{number, size, t, t_with},
         theme::{MONO, colors, letters, shadow, sizes},
     },
 };
@@ -68,7 +68,12 @@ impl MainWindow {
         }
         let Some((_, item)) = folder.only_selected() else {
             let (name, lines) = if facts.selected > 1 {
-                (t_with("window.selected", number(facts.selected)), together(&self.together.added))
+                let mut lines = together(&self.together.added);
+                // Folders may have no size, so nothing is better than "0 bytes".
+                if lines.is_empty() && facts.selected_size > 0 {
+                    lines.push(("window.details.size", size(facts.selected_size)));
+                }
+                (t_with("window.selected", number(facts.selected)), lines)
             } else {
                 let place = &self.active_panes()?.active().current().place;
                 (place_name(place, &self.sidebar.drives), vec![("window.details.items", number(facts.shown))])
@@ -86,7 +91,7 @@ impl MainWindow {
                 "window.details.target",
                 self.details.target.as_ref().map(|it| it.display().to_string()).unwrap_or_default(),
             ),
-            ("window.details.size", size_of(&item)),
+            ("window.details.size", size_of(&item, folder.total_of_selected())),
             ("window.details.pixels", picture.map(|it| format!("{} x {}", it.width, it.height)).unwrap_or_default()),
             match picture.and_then(|picture| picture.taken) {
                 Some(taken) => ("window.details.taken", when(taken, now, offset)),
@@ -97,8 +102,11 @@ impl MainWindow {
             ("window.details.rights", rights.map(|rights| mode_words(rights.mode)).unwrap_or_default()),
             ("window.details.owner", rights.map(owner_words).unwrap_or_default()),
         ];
-        if item.kind == ItemKind::Folder {
-            lines.splice(1..2, together(&self.together.added));
+        // Until the first number comes, the index may know the size.
+        let sums = together(&self.together.added);
+        if item.kind == ItemKind::Folder && !sums.is_empty() {
+            let at = lines.iter().position(|(label, _)| *label == "window.details.size").unwrap_or_default();
+            lines.splice(at..=at, sums);
         }
         Some(
             panel

@@ -8,7 +8,7 @@ use std::sync::{atomic::Ordering, mpsc::channel};
 
 fn drive(root: &str, files: &[(&str, u64, u32)]) -> Arc<Drive> {
     let mut names = Names::new();
-    let entry = |name: &str, size, modified, flags| Entry { name: name.into(), size, modified, flags };
+    let entry = |name: &str, size, modified, flags| Entry { name: name.into(), size, modified, flags, file: 0 };
     let folder = names.add(ROOT, &entry("Folder.big", 0, 99, FOLDER)).unwrap();
     for (name, size, modified) in files {
         names.add(folder, &entry(name, *size, *modified, 0)).unwrap();

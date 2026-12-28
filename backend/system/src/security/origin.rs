@@ -26,6 +26,13 @@ pub struct Origin {
     pub page: Option<String>,
 }
 
+impl Origin {
+    /// The website, such as "example.com". The page with the link says more than the server that sent the file.
+    pub fn site(&self) -> Option<String> {
+        [&self.page, &self.from].into_iter().flatten().find_map(|address| host(address))
+    }
+}
+
 /// `None` when the file has no mark.
 pub fn origin(path: &Path) -> io::Result<Option<Origin>> {
     Ok(mark(path)?.map(|mark| read_mark(&mark)))
@@ -76,6 +83,16 @@ fn read_mark(mark: &str) -> Origin {
     let zone = value("ZoneId").and_then(|zone| zone.parse::<u32>().ok());
     // 3 is the internet and 4 are places the user does not trust.
     Origin { is_blocked: zone.is_some_and(|zone| zone >= 3), from: value("HostUrl"), page: value("ReferrerUrl") }
+}
+
+fn host(address: &str) -> Option<String> {
+    let address = address.trim();
+    let rest = address.strip_prefix("https://").or_else(|| address.strip_prefix("http://"))?;
+    let host = rest.split(['/', '?', '#']).next()?;
+    // A name and password may stand in front, and a port behind.
+    let host = host.rsplit('@').next()?;
+    let host = host.split(':').next()?.trim_start_matches("www.").to_lowercase();
+    (!host.is_empty()).then_some(host)
 }
 
 #[cfg(test)]

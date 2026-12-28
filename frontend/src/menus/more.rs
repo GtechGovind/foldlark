@@ -6,7 +6,10 @@ use backend_core::{
     navigation::is_remote,
 };
 
+use backend_engine::drive_tools::is_image;
+
 use super::{
+    others::cloud_service,
     paths::{selected_as, these_as},
     rows::{Choice, Row, reason},
     work::copy_paths,
@@ -72,9 +75,12 @@ fn selected(folder: Option<&ItemPath>, items: &[ItemPath], now: &Situation, is_f
         checks.push(older_versions(item));
     }
     checks.push(Row::action(ActionId::CheckForViruses, "shield", "menus.check_for_viruses", now));
-    let mut places = Vec::new();
+    let mut places = drive_rows(items, is_folder);
     if is_folder || items.iter().all(is_text) {
         places.push(editor(now));
+    }
+    if now.in_cloud {
+        places.push(Row::action(ActionId::FreeUpSpace, "cloud", "menus.free_space", now));
     }
     if matches!(items, [item] if item.extension().is_some_and(|it| it.eq_ignore_ascii_case("lnk"))) {
         places.push(Row::action(ActionId::GoToTarget, "forward", "menus.go_to_target", now));
@@ -87,7 +93,8 @@ fn selected(folder: Option<&ItemPath>, items: &[ItemPath], now: &Situation, is_f
         }
         _ => places.extend(folder.map(terminal_as_admin)),
     }
-    vec![send, checks, places, vec![selected_as(now)]]
+    let cloud = if now.in_cloud { vec![cloud_service()] } else { Vec::new() };
+    vec![send, checks, places, vec![selected_as(now)], cloud]
 }
 
 /// These items are not the selection of a folder, so each command names them.
@@ -95,7 +102,7 @@ pub fn on_home(items: &[ItemPath], is_folder: bool) -> Vec<Vec<Row>> {
     if items.iter().any(|item| is_remote(item)) {
         return Vec::new();
     }
-    let (mut checks, mut places) = (Vec::new(), Vec::new());
+    let (mut checks, mut places) = (Vec::new(), drive_rows(items, is_folder));
     if let [item] = items {
         checks.push(older_versions(item));
         if is_folder {
@@ -115,6 +122,20 @@ fn editor(now: &Situation) -> Row {
 fn is_text(item: &ItemPath) -> bool {
     let ending = item.extension().unwrap_or_default().to_string_lossy();
     matches!(Kind::of_ending(&ending), Kind::Text | Kind::Code | Kind::Other)
+}
+
+/// An image can be shown as a drive, a folder on another PC can get a letter, and one on this PC can be shared.
+fn drive_rows(items: &[ItemPath], is_folder: bool) -> Vec<Row> {
+    let [item] = items else { return Vec::new() };
+    if is_folder && item.to_string_lossy().starts_with(r"\\") {
+        vec![Row::ask("network", "menus.connect_drive", Command::MapDrive(Some(item.clone())))]
+    } else if is_folder {
+        vec![Row::ask("network", "menus.share_folder", Command::ShareFolder(item.clone()))]
+    } else if is_image(item) {
+        vec![Row::ask("drive", "menus.mount", Command::Mount(item.clone()))]
+    } else {
+        Vec::new()
+    }
 }
 
 fn older_versions(item: &ItemPath) -> Row {

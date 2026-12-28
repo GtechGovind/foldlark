@@ -3,13 +3,11 @@
 use std::path::Path;
 
 use backend_core::{
-    items::{Group, Item, ItemPath, Kind, SortBy, SortOrder},
+    items::{Group, Item, ItemKind, ItemPath, Kind, SortBy, SortOrder},
     settings::{ViewAs, ViewSource},
 };
-use backend_engine::archives::InArchive;
+use backend_engine::{archives::InArchive, files::Rows, operations::ToRename, sizes::Total};
 use gpui::App;
-
-use backend_engine::operations::ToRename;
 
 use super::{FolderView, ShownColumn, draw::states::State};
 
@@ -58,6 +56,18 @@ impl FolderView {
             source: self.origin.source.clone().unwrap_or_default(),
             content: self.origin.content,
         }
+    }
+
+    /// What this folder holds in all, when the index knows it.
+    /// Only for items of the open folder itself: names may repeat in the folders inside it.
+    pub fn total(&self, position: usize) -> Option<&Total> {
+        total(&self.rows, position)
+    }
+
+    /// Like [`Self::total`], for the one selected item.
+    pub fn total_of_selected(&self) -> Option<&Total> {
+        let selected = self.selection.selected(&self.rows.visible).next();
+        self.total(selected.filter(|_| self.selection.count() == 1)?)
     }
 
     /// The drives whose deleted items are in the open Recycle Bin.
@@ -118,6 +128,7 @@ impl FolderView {
                 _ => None,
             },
             bin_size: self.bin_size,
+            is_in_cloud: self.is_in_cloud(),
         }
     }
 }
@@ -144,7 +155,7 @@ pub struct FolderFacts {
     pub shown: usize,
     pub filtered_out: usize,
     pub selected: usize,
-    /// Bytes of the selected files. Folders are not counted.
+    /// Bytes of what is selected, with the folders as far as the index knows them.
     pub selected_size: u64,
     /// Another number for another selection, also when a selected item has changed.
     pub selected_sign: u64,
@@ -157,4 +168,11 @@ pub struct FolderFacts {
     pub waited: Option<u64>,
     /// Bytes of everything in the Recycle Bin. Zero in a folder.
     pub bin_size: u64,
+    /// A cloud service keeps this folder in step.
+    pub is_in_cloud: bool,
+}
+
+pub(super) fn total(rows: &Rows, position: usize) -> Option<&Total> {
+    let item = rows.items.get(position).filter(|item| item.kind == ItemKind::Folder)?;
+    rows.sizes.get(&item.name).filter(|_| rows.below.folder(position) == Path::new(""))
 }

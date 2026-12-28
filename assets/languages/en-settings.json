@@ -126,6 +126,8 @@
   "settings.keep_running": "Keep ready in the background",
   "settings.home_continue": "Continue",
   "settings.home_apps": "Apps",
+  "settings.home_downloads": "New downloads",
+  "settings.home_drives": "Drives",
   "settings.home_recent": "Recent files",
   "settings.recent_files": "Files shown",
   "settings.tabs": "Tabs",

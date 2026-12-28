@@ -22,6 +22,9 @@ pub const A11Y_CHECK: &str = "a11y.check";
 /// One job with admin rights.
 pub const ADMIN_RUN: &str = "admin.run";
 pub const ACTION_RUN: &str = "action.run";
+pub const CLOUD_GUARD: &str = "cloud.guard";
+pub const CLOUD_KEEP: &str = "cloud.keep";
+pub const CLOUD_STATE: &str = "cloud.state";
 pub const DIAGNOSTICS_EXPORT: &str = "diagnostics.export";
 pub const BATCH_RUN: &str = "batch.run";
 pub const BASKET_CHANGE: &str = "basket.change";
@@ -37,6 +40,10 @@ pub const DRAG_DROP: &str = "drag.drop";
 /// Photos and files from a camera or a phone.
 pub const CAMERA_IMPORT: &str = "camera.import";
 pub const DRIVES_LIST: &str = "drives.list";
+pub const DRIVE_EJECT: &str = "drive.eject";
+pub const DRIVE_LOCK: &str = "drive.lock";
+pub const DRIVE_MOUNT: &str = "drive.mount";
+pub const DRIVE_UNLOCK: &str = "drive.unlock";
 /// Opening folders was switched to our app or back.
 pub const DEFAULT_SWITCH: &str = "default.switch";
 pub const EXPLORER_IMPORT: &str = "explorer.import";
@@ -53,6 +60,8 @@ pub const GIT_STATUS: &str = "git.status";
 pub const HOME_OPEN: &str = "home.open";
 pub const HOME_RANK: &str = "home.rank";
 pub const HOME_SAVE: &str = "home.save";
+pub const FOLDER_SHARE: &str = "folder.share";
+pub const HOME_SHELF: &str = "home.shelf";
 pub const HOME_WINDOWS: &str = "home.windows";
 pub const INSPECT_OPEN: &str = "inspect.open";
 /// What changed while the app was closed was looked up, without reading the whole drive.
@@ -60,6 +69,7 @@ pub const INDEX_CATCH_UP: &str = "index.catch_up";
 pub const INDEX_LOAD: &str = "index.load";
 pub const INDEX_RESCAN: &str = "index.rescan";
 pub const INDEX_SCAN: &str = "index.scan";
+pub const INDEX_SIZES: &str = "index.sizes";
 pub const LOCK_FIND: &str = "lock.find";
 /// Adding to the list of connections.
 pub const LEDGER_WRITE: &str = "ledger.write";
@@ -90,6 +100,9 @@ pub const SECURITY_READ: &str = "security.read";
 pub const SECURITY_SCAN: &str = "security.scan";
 pub const SELECTION_CHANGE: &str = "selection.change";
 pub const SETTINGS_SAVE: &str = "settings.save";
+pub const SPACE_EMPTY: &str = "space.empty";
+pub const SPACE_LEFTOVERS: &str = "space.leftovers";
+pub const SPACE_MAP: &str = "space.map";
 pub const SELECTION_KEEP: &str = "selection.keep";
 pub const SHARE_PAGE: &str = "share.page";
 pub const SHARE_RECEIVE: &str = "share.receive";

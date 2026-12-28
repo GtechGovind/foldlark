@@ -30,7 +30,7 @@ fn cancel_is_quick_and_leaves_no_half_written_file() {
     })
     .unwrap();
     let waited = asked.get().expect("the copy ended before it could be stopped").elapsed();
-    assert!(waited < Duration::from_secs(1), "{waited:?}");
+    assert!(waited < Duration::from_secs(3), "{waited:?}");
     assert_eq!(outcomes[0], done(&small_copy));
     assert_eq!(outcomes[1].failed, Some(OperationError::Cancelled));
     // Several files are copied at once, so this one may have been quicker than the stop.

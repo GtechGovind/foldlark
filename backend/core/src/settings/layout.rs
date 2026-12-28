@@ -18,7 +18,9 @@ pub enum Tool {
 pub enum HomePart {
     Continue,
     Apps,
+    Downloads,
     Recent,
+    Drives,
 }
 
 /// More is only in a file that is not ours.
@@ -46,14 +48,16 @@ impl Tool {
 }
 
 impl HomePart {
-    pub const ALL: [Self; 3] = [Self::Continue, Self::Apps, Self::Recent];
+    pub const ALL: [Self; 5] = [Self::Continue, Self::Apps, Self::Downloads, Self::Recent, Self::Drives];
 
     /// Its name in the settings file.
     pub fn name(self) -> &'static str {
         match self {
             Self::Continue => "continue",
             Self::Apps => "apps",
+            Self::Downloads => "downloads",
             Self::Recent => "recent",
+            Self::Drives => "drives",
         }
     }
 }

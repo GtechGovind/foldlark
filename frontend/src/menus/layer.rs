@@ -165,6 +165,8 @@ impl MenuLayer {
             levels.first.set_apps(apps_menu(Apps::Looking, item));
         }
         let target = others::target(request);
+        let has_others = target.is_some() && others::is_on(cx);
+        others::leave_out(&mut levels, target.is_some(), has_others);
         if let Some(target) = &target {
             let is_folder = kind.map_or(request.is_folder, |kind| kind.folder);
             levels.more.extend(add_ons::row(target, is_folder, &request.run, cx).map(|row| vec![row]));

@@ -14,7 +14,7 @@ fn key(place: &Place) -> Option<String> {
         Place::Folder(folder) => Some(parts(folder).join("\\")),
         // No path is like this, because it has no drive.
         Place::RecycleBin => Some("recycle bin".to_owned()),
-        Place::Home | Place::Settings | Place::Photos | Place::Import => None,
+        Place::Home | Place::Settings | Place::Photos | Place::Tool(_) => None,
     }
 }
 

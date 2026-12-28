@@ -40,7 +40,7 @@ fn the_name_of_a_new_folder_is_not_lost_with_an_old_one(cx: &mut TestAppContext)
     test.cx.simulate_input("mine");
     test.send(FolderEvent::Rows(Rows { places: Some(vec![None, Some(0)]), ..named(&["z.txt", "New folder"]) }));
     let facts = |test: &mut Test| test.view.read_with(test.cx, |view, cx| view.rename_facts(cx));
-    assert_eq!(facts(&mut test).unwrap().1, "mine");
+    assert_eq!(facts(&mut test).unwrap().0, "mine");
     test.send(instead(2, &["z.txt"]));
     assert!(facts(&mut test).is_none());
 }

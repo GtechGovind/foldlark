@@ -1,6 +1,9 @@
 //! The sidebar of a small window: icons only. Pins and drives open in a list beside them.
 
-use backend_core::{actions::ActionId, navigation::Place};
+use backend_core::{
+    actions::ActionId,
+    navigation::{Place, Tool},
+};
 use gpui::{
     AnyElement, Context, Div, FocusHandle, InteractiveElement, IntoElement, KeyDownEvent, ParentElement, Role,
     SharedString, Stateful, StatefulInteractiveElement, Styled, Window, anchored, deferred, div, point,
@@ -97,7 +100,8 @@ impl MainWindow {
             Place::Home => Spot::Home,
             Place::Settings => Spot::Settings,
             Place::RecycleBin => Spot::RecycleBin,
-            Place::Photos | Place::Import => Spot::Photos,
+            Place::Photos | Place::Tool(Tool::Import) => Spot::Photos,
+            Place::Tool(_) => return None,
             Place::Folder(folder) if self.sidebar.downloads.as_ref() == Some(folder) => Spot::Downloads,
             Place::Folder(folder) if self.sidebar.pins.iter().any(|pin| pin.path == *folder) => Spot::Pinned,
             Place::Folder(folder) if self.is_elsewhere(folder) => Spot::Elsewhere,

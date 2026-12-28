@@ -6,6 +6,7 @@ use super::{
     path::open_folder,
     records::{Buffer, name_at, records, u32_at},
 };
+use crate::drives::Leaving;
 use std::{
     fs::File,
     mem::offset_of,
@@ -62,6 +63,11 @@ impl Listener {
         listener.first_place = listener.current_place().to_vec();
         listener.ask()?;
         Ok(listener)
+    }
+
+    /// Hears that the drive is about to be ejected. Drop this listener before it.
+    pub fn leaving(&self) -> Option<Leaving> {
+        Leaving::of(&self.folder)
     }
 
     /// Is set when changes have arrived and can be taken.

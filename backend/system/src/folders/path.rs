@@ -9,12 +9,23 @@ use std::{
     path::{Component, Path, PathBuf, Prefix},
 };
 use windows::{
-    Win32::Storage::FileSystem::{
-        FILE_ATTRIBUTE_HIDDEN, FILE_FLAG_BACKUP_SEMANTICS, FILE_FLAGS_AND_ATTRIBUTES, FILE_LIST_DIRECTORY,
-        SetFileAttributesW,
+    Win32::{
+        Storage::FileSystem::{
+            FILE_ATTRIBUTE_HIDDEN, FILE_FLAG_BACKUP_SEMANTICS, FILE_FLAGS_AND_ATTRIBUTES, FILE_LIST_DIRECTORY,
+            SetFileAttributesW,
+        },
+        System::Environment::ExpandEnvironmentStringsW,
     },
     core::HSTRING,
 };
+
+/// Puts in what stands between two `%`, as in `%APPDATA%\Notes`.
+pub fn expand(text: &str) -> String {
+    let (text, mut room) = (HSTRING::from(text), vec![0; 32 * 1024]);
+    // SAFETY: the text ends with a zero, and the buffer is passed with its length.
+    let length = unsafe { ExpandEnvironmentStringsW(&text, Some(&mut room)) } as usize;
+    if length == 0 || length > room.len() { text.to_string() } else { String::from_utf16_lossy(&room[..length - 1]) }
+}
 
 /// The `\\?\` form of a full path, which Windows uses exactly as written.
 ///

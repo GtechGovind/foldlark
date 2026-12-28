@@ -3,25 +3,22 @@
 use std::{
     fs,
     path::{Path, PathBuf},
-    sync::atomic::{AtomicU32, Ordering::SeqCst},
 };
 
 use backend_core::settings::Server;
 use backend_system::security::secrets;
 
+use crate::free_folder::{FreeFolder, free_folder};
+
 pub const USER: &str = "test";
 pub const SECRET: &str = "s\"ecret ü";
 
 /// A folder of its own that goes away at the end.
-pub struct Folder(pub PathBuf);
+pub struct Folder(pub FreeFolder);
 
 impl Folder {
     pub fn new() -> Self {
-        static NEXT: AtomicU32 = AtomicU32::new(0);
-        let name = format!("foldlark-remote-{}-{}", std::process::id(), NEXT.fetch_add(1, SeqCst));
-        let path = std::env::temp_dir().join(name);
-        fs::create_dir(&path).unwrap();
-        Self(path)
+        Self(free_folder("foldlark-remote"))
     }
 
     pub fn write(&self, name: &str, bytes: &[u8]) -> PathBuf {
@@ -53,12 +50,6 @@ impl Folder {
         add(&self.0, &self.0, &mut all);
         all.sort();
         all
-    }
-}
-
-impl Drop for Folder {
-    fn drop(&mut self) {
-        let _ = fs::remove_dir_all(&self.0);
     }
 }
 

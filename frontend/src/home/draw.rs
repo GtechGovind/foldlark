@@ -77,18 +77,22 @@ impl HomeView {
             .children(self.recent.iter().enumerate().map(|(place, item)| draw_row(item, place, cx)))
     }
 
-    fn draw_first_day(&self, cx: &Context<Self>) -> impl IntoElement + use<> {
-        let drives = self.drives.iter().enumerate().map(|(place, row)| draw_drive(row, place, cx));
-        let muted = colors(cx).muted;
+    fn draw_downloads(&self, cx: &Context<Self>) -> impl IntoElement + use<> {
+        let rows = self.downloads.iter().enumerate().map(|(place, download)| self.draw_download(download, place, cx));
+        section("home.downloads", cx).children(rows)
+    }
+
+    fn draw_drives(&self, cx: &Context<Self>) -> impl IntoElement + use<> {
+        let drives = self.drives.iter().enumerate().map(|(place, row)| draw_drive(self, row, place, cx));
+        section("home.drives", cx).child(line_of(16., drives, CARDS, DRIVE).pt(px(12.)))
+    }
+
+    fn draw_first_day(cx: &Context<Self>) -> impl IntoElement + use<> {
         div()
             .debug_selector(|| "home-first".into())
-            .flex()
-            .flex_col()
-            .gap(px(30.))
-            .when(!self.drives.is_empty(), |part| {
-                part.child(section("home.drives", cx).child(line_of(16., drives, CARDS, DRIVE).pt(px(12.))))
-            })
-            .child(div().text_size(px(sizes(cx).text + 1.)).text_color(muted).child(t("home.first")))
+            .text_size(px(sizes(cx).text + 1.))
+            .text_color(colors(cx).muted)
+            .child(t("home.first"))
     }
 
     /// What went wrong, in place of the page.
@@ -148,6 +152,7 @@ impl Render for HomeView {
     fn render(&mut self, _window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         // The settings can change while this page is behind another tab.
         if self.parts != Parts::wanted(cx) {
+            self.follow_parts(cx);
             self.arrange(cx);
         }
         let is_empty = self.files.is_empty() && self.folders.is_empty();
@@ -155,6 +160,8 @@ impl Render for HomeView {
         let parts = self.parts.order.iter().map(|part| match part {
             HomePart::Continue => (!self.cards.is_empty()).then(|| self.draw_cards(cx).into_any_element()),
             HomePart::Apps => apps.then(|| self.draw_apps(cx).into_any_element()),
+            HomePart::Downloads => (!self.downloads.is_empty()).then(|| self.draw_downloads(cx).into_any_element()),
+            HomePart::Drives => (!self.drives.is_empty()).then(|| self.draw_drives(cx).into_any_element()),
             HomePart::Recent => (!self.recent.is_empty()).then(|| self.draw_recent(cx).into_any_element()),
         });
         let page = div()
@@ -164,7 +171,7 @@ impl Render for HomeView {
             .flex_col()
             .gap(px(30.))
             .children(parts.flatten())
-            .when(self.is_first_day(), |page| page.child(self.draw_first_day(cx)))
+            .when(self.is_first_day(), |page| page.child(Self::draw_first_day(cx)))
             .when(self.is_unreadable, |page| page.child(self.draw_problem(cx)))
             .when(is_empty && self.is_slow && !self.is_complete && !self.is_unreadable, |page| {
                 page.child(self.draw_waiting(&self.parts, cx))

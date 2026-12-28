@@ -126,6 +126,8 @@
   "settings.keep_running": "Im Hintergrund bereithalten",
   "settings.home_continue": "Weitermachen",
   "settings.home_apps": "Apps",
+  "settings.home_downloads": "Neue Downloads",
+  "settings.home_drives": "Laufwerke",
   "settings.home_recent": "Zuletzt verwendete Dateien",
   "settings.recent_files": "Gezeigte Dateien",
   "settings.tabs": "Tabs",

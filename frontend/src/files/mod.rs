@@ -4,9 +4,11 @@
 //! spread over `input`, and `draw` puts it on screen.
 
 mod choose;
+mod cloud;
 mod cut;
 mod draw;
 mod facts;
+mod far;
 mod filter;
 mod gallery;
 mod git;
@@ -97,9 +99,9 @@ use gpui::{
 use crate::{
     app::{Backend, Command, Run},
     files::{
-        draw::added::AddedColumns, draw::pictures::Pictures, draw::properties::Details, draw::states::State,
-        draw::sums::Sums, filter::FilterBar, git::Git, input::mouse::Pointer, input::rename::Renaming,
-        parents::Parents, pick::PickBar, settings::Chosen, sizes::TEXT_LINE, views::Origin,
+        cloud::Clouds, draw::added::AddedColumns, draw::pictures::Pictures, draw::properties::Details,
+        draw::states::State, draw::sums::Sums, filter::FilterBar, git::Git, input::mouse::Pointer,
+        input::rename::Renaming, parents::Parents, pick::PickBar, settings::Chosen, sizes::TEXT_LINE, views::Origin,
     },
     ui::theme::sizes,
 };
@@ -117,6 +119,8 @@ pub struct FolderView {
     state: State,
     /// Counts the seconds while the folder is being read, and ends with it.
     waiter: Task<()>,
+    /// Waits until the user has signed in to another PC.
+    signing_in: Task<()>,
     /// The user chose to go on waiting for a slow place.
     is_patient: bool,
     /// The rows took the place of placeholders, so they come up a little.
@@ -174,6 +178,7 @@ pub struct FolderView {
 
     git: Git,
     pictures: Pictures,
+    clouds: Clouds,
     sums: Sums,
     details: Details,
     added: AddedColumns,
@@ -201,6 +206,7 @@ impl FolderView {
             reader: Task::ready(()),
             state: State::Loading { waited: None },
             waiter: Task::ready(()),
+            signing_in: Task::ready(()),
             is_patient: false,
             rises: false,
             loads: 0,
@@ -239,6 +245,7 @@ impl FolderView {
             added: AddedColumns::default(),
             git: Git::default(),
             pictures: Pictures::default(),
+            clouds: Clouds::default(),
             filter: None,
             pick: None,
             renaming: None,
@@ -347,7 +354,7 @@ impl FolderView {
         self.origin.has_asked |= self.origin.source.is_none();
         if let Some(folder) = &self.folder {
             folder.look(self.look.clone());
-        } else if self.not_watched && self.state == State::Ready {
+        } else if self.rows.is_last_known || self.not_watched && self.state == State::Ready {
             // Reading was stopped halfway, and only the engine can bring the rows in another order.
             let (this, window) = (cx.weak_entity(), self.window);
             cx.defer(move |cx| {
@@ -372,7 +379,7 @@ impl FolderView {
                 Some(folder.join(self.rows.below.folder(item)).join(name))
             }
             Place::RecycleBin | Place::Photos => self.rows.bin.get(item).map(|item| item.path.clone()),
-            Place::Home | Place::Settings | Place::Import => None,
+            Place::Home | Place::Settings | Place::Tool(_) => None,
         }
     }
 
@@ -423,7 +430,8 @@ impl Render for FolderView {
             .child(list)
             .children(self.slow_note(cx))
             .children(self.below_note(cx))
-            .children(self.not_watched.then(|| self.note("files.not_watched", cx)))
+            .children(self.last_known_note(cx))
+            .children((self.not_watched && !self.rows.is_last_known).then(|| self.note("files.not_watched", cx)))
             .children(self.moving_line(cx))
             .children(self.drop_label(cx))
             .on_key_down(cx.listener(Self::key_down))

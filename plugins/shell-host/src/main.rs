@@ -5,6 +5,7 @@
 
 mod add_ons;
 mod classic;
+mod cloud;
 mod command;
 mod entries;
 mod files;

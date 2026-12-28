@@ -6,8 +6,9 @@ use backend_core::{
     items::ItemPath,
     navigation::{Place, is_remote},
 };
-use backend_engine::{Running, drives::Found, operations::Fetched};
-use gpui::{Context, Window};
+use backend_engine::{Running, drive_tools::is_image, drives::Found, operations::Fetched};
+use gpui::{Anchor, Context, SharedString, Window};
+use gpui_component::{WindowExt, notification::Notification};
 
 use super::links::folder_behind;
 use super::{
@@ -16,8 +17,9 @@ use super::{
     words::{no_editor, no_terminal, not_opened, settings_problem},
 };
 use crate::{
-    app::{Backend, FileWork},
+    app::{Backend, Command, FileWork},
     files,
+    ui::controls::text_button,
 };
 
 impl MainWindow {
@@ -74,8 +76,8 @@ impl MainWindow {
     }
 
     fn open_files(&mut self, files: Vec<ItemPath>, window: &mut Window, cx: &mut Context<Self>) {
-        let engine = Backend::engine(cx);
-        files.iter().for_each(|file| engine.home.opened(file, false));
+        let home = &Backend::engine(cx).home;
+        files.iter().for_each(|file| home.opened(file, false));
         // Other apps cannot read a server, so they get a copy.
         let (on_servers, files): (Vec<_>, Vec<_>) = files.into_iter().partition(|file| is_remote(file));
         if !on_servers.is_empty() {
@@ -84,7 +86,18 @@ impl MainWindow {
         if files.is_empty() {
             return;
         }
-        self.tell_failures(engine.shell.open(files), not_opened, window, cx);
+        // A disc image came as a folder, because it opens like an archive. Images of hard disks become drives.
+        let (images, files): (Vec<_>, Vec<_>) = files.into_iter().partition(|file| is_image(file));
+        images.into_iter().for_each(|image| self.open_image(image, window, cx));
+        if files.is_empty() {
+            return;
+        }
+        let command = Command::OpenAndDownload(files.clone());
+        self.guarded(files, command, |this, files, window, cx| this.open_now(files, window, cx), window, cx);
+    }
+
+    pub(super) fn open_now(&mut self, files: Vec<ItemPath>, window: &mut Window, cx: &mut Context<Self>) {
+        self.tell_failures(Backend::engine(cx).shell.open(files), not_opened, window, cx);
     }
 
     pub(super) fn choose_app(&mut self, item: ItemPath, window: &mut Window, cx: &mut Context<Self>) {
@@ -97,6 +110,32 @@ impl MainWindow {
         let engine = Backend::engine(cx);
         let opened = engine.shell.open_in_editor(items, engine.settings.read(|settings| settings.editor.clone()));
         self.tell_failures(opened, no_editor, window, cx);
+    }
+
+    /// A message at the bottom that stays, with a button that runs `command`.
+    pub(super) fn offer(
+        &mut self,
+        text: impl Into<SharedString>,
+        button: &'static str,
+        command: Command,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        struct Offer;
+        let run = self.run.clone();
+        let offer =
+            Notification::new().id::<Offer>().message(text).placement(Anchor::BottomCenter).autohide(false).action(
+                move |_, _, cx| {
+                    let (run, command) = (run.clone(), command.clone());
+                    text_button("offer", button, false, cx).on_click(cx.listener(move |offer, _, window, cx| {
+                        offer.dismiss(window, cx);
+                        let (run, command) = (run.clone(), command.clone());
+                        // The window may be busy with this click.
+                        window.defer(cx, move |window, cx| run(command, window, cx));
+                    }))
+                },
+            );
+        window.push_notification(offer, cx);
     }
 
     pub(super) fn show_in_explorer(&mut self, place: ItemPath, window: &mut Window, cx: &mut Context<Self>) {

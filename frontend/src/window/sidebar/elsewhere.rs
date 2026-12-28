@@ -1,4 +1,4 @@
-//! The rows for other computers: network drives, servers, and the Linux systems on this PC.
+//! The rows for places that are not simply on a drive: network drives, servers, Linux systems and cloud folders.
 
 use backend_core::{
     actions::ActionId,
@@ -6,6 +6,7 @@ use backend_core::{
 };
 use backend_engine::{
     drives::{DriveKind, linux_path, linux_root},
+    places::CloudRoot,
     remote::Server,
 };
 use gpui::{
@@ -16,7 +17,7 @@ use gpui::{
 use super::rows::{note, opens, right_click, row_name, sign};
 use crate::{
     app::{Arrive, Backend, Command},
-    menus,
+    menus::{self, Leaves, Tools},
     ui::text::t,
     window::MainWindow,
 };
@@ -35,6 +36,7 @@ impl MainWindow {
             rows.push(self.server_row(server, cx));
         }
         rows.extend(self.sidebar.linux.iter().map(|system| self.linux_row(system, cx)));
+        rows.extend(self.cloud_folders().map(|root| self.cloud_row(root, cx)));
         let add = t("servers.connect_to");
         rows.push(
             self.row("connect", add.into(), add.into(), false, cx)
@@ -50,10 +52,19 @@ impl MainWindow {
         rows
     }
 
+    /// Some services make a drive of their own, which has a row already.
+    fn cloud_folders(&self) -> impl Iterator<Item = &CloudRoot> {
+        let has_drive = |root: &&CloudRoot| self.sidebar.drives.iter().any(|drive| drive.root == root.folder);
+        self.sidebar.cloud.iter().filter(move |root| !has_drive(root))
+    }
+
     /// Whether the active pane shows a place that belongs into this section.
     pub(super) fn is_elsewhere(&self, folder: &std::path::Path) -> bool {
         let mut network = self.sidebar.drives.iter().filter(|drive| drive.kind == DriveKind::Network);
-        is_remote(folder) || linux_path(folder).is_some() || network.any(|drive| folder.starts_with(&drive.root))
+        is_remote(folder)
+            || linux_path(folder).is_some()
+            || network.any(|drive| folder.starts_with(&drive.root))
+            || self.cloud_folders().any(|root| folder.starts_with(&root.folder))
     }
 
     fn server_row(&self, server: Server, cx: &mut Context<Self>) -> AnyElement {
@@ -106,7 +117,7 @@ impl MainWindow {
         .child(sign("terminal", is_here, cx))
         .child(row_name(system.to_owned().into()))
         .map(|row| opens(row, place, cx))
-        .map(|row| right_click(row, cx, move |_, _| menus::drive_menu(&root)))
+        .map(|row| right_click(row, cx, move |_, _| menus::drive_menu(&root, Leaves::Never, Tools::None)))
         .into_any_element()
     }
 }

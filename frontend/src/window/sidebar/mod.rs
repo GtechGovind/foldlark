@@ -8,7 +8,7 @@ pub(in crate::window) mod sections;
 mod tree;
 
 use backend_core::{actions::ActionId, items::ItemPath, navigation::Place};
-use backend_engine::{drives::Drive, home::Pin};
+use backend_engine::{drives::Drive, home::Pin, places::CloudRoot};
 use gpui::{
     AnyElement, App, AppContext, Context, InteractiveElement, IntoElement, ParentElement, Role,
     StatefulInteractiveElement, Styled, Task, WeakEntity, Window, div, px, relative,
@@ -36,6 +36,8 @@ pub struct Sidebar {
     pub pins: Vec<Pin>,
     /// Kept up to date by the engine, sorted by letter.
     pub drives: Vec<Drive>,
+    /// The folders of cloud services that are set up now.
+    pub cloud: Vec<CloudRoot>,
     /// The Linux systems on this PC, by their names. Showing them does not start them.
     pub linux: Vec<String>,
     downloads: Option<ItemPath>,
@@ -45,6 +47,7 @@ pub struct Sidebar {
     _drives: Task<()>,
     _linux: Task<()>,
     _pins: Task<()>,
+    _cloud: Task<()>,
 }
 
 /// A section on its way to another position.
@@ -96,10 +99,26 @@ impl Sidebar {
                 }
             }
         });
+        let cloud = match engine.places.cloud() {
+            Ok(roots) => cx.spawn(async move |this, cx| {
+                while let Some(roots) = roots.next().await {
+                    let update = this.update(cx, |this, cx| {
+                        this.sidebar.cloud = roots;
+                        cx.notify();
+                    });
+                    if update.is_err() {
+                        return;
+                    }
+                }
+            }),
+            // As with the drives.
+            Err(_) => Task::ready(()),
+        };
         Self {
             sections: engine.settings.read(Sections::read),
             pins: engine.home.pins(),
             drives: Vec::new(),
+            cloud: Vec::new(),
             linux: Vec::new(),
             downloads: engine.shell.downloads(),
             popup: None,
@@ -107,6 +126,7 @@ impl Sidebar {
             _drives: drives,
             _linux: linux,
             _pins: pins,
+            _cloud: cloud,
         }
     }
 }

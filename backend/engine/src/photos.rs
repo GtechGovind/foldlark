@@ -19,7 +19,7 @@ use backend_core::{
     store::{PhotoDate, PhotoDates},
 };
 use backend_system::{
-    apps::pictures_folder,
+    apps::{MyFolder, my_folder},
     folders::{Notice, Woken, sum_up_and_see},
     media::{TakenBy, taken_by_start, taken_by_windows},
     signal::Signal,
@@ -60,7 +60,7 @@ impl Photos {
     pub fn folders(&self, settings: &SettingsStore) -> Vec<PathBuf> {
         let chosen: Vec<PathBuf> = settings
             .read(|now| now.photo_folders.iter().map(PathBuf::from).filter(|folder| !is_remote(folder)).collect());
-        if chosen.is_empty() { pictures_folder().into_iter().collect() } else { chosen }
+        if chosen.is_empty() { my_folder(MyFolder::Pictures).into_iter().collect() } else { chosen }
     }
 
     /// Where new photos go.

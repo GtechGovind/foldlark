@@ -4,7 +4,7 @@ use std::{
 };
 
 use super::*;
-use crate::{archives::Archives, files::Rows};
+use crate::{archives::Archives, files::Rows, git::Git, search::Search};
 use backend_core::{
     items::{Age, Common, SortBy, SortOrder, taken_at},
     settings::Settings,
@@ -22,7 +22,8 @@ impl Test {
         fs::create_dir_all(root.join("one")).unwrap();
         fs::create_dir_all(root.join("two")).unwrap();
         let shared = Shared::new(&root.join("data"));
-        Self { photos: Photos::new(&shared, &Files::new(&Archives::new(&shared.data))), root }
+        let search = Search::new(&shared, Git::new(&shared.data));
+        Self { photos: Photos::new(&shared, &Files::new(&search, &Archives::new(&shared.data))), root }
     }
 
     fn file(&self, name: &str) {

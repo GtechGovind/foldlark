@@ -32,8 +32,9 @@ fn pictures_shrink_turn_and_change_their_kind() {
     for (format, start) in
         [(PictureFormat::Jpeg, &b"\xFF\xD8"[..]), (PictureFormat::Tiff, b"II"), (PictureFormat::Png, b"\x89P")]
     {
-        fs::write(folder.path("a.webp"), WEBP).unwrap();
-        let new = convert(&folder, "a.webp", "new", PictureChange { format: Some(format), ..change() });
+        // Every Windows can read this kind.
+        encode(&folder.path("a.bmp"), GUID_ContainerFormatBmp, &quarters(64, 64), 1, 0).unwrap();
+        let new = convert(&folder, "a.bmp", "new", PictureChange { format: Some(format), ..change() });
         assert_eq!((new.width, seen(&new).as_str()), (64, "rgbw"));
         assert!(fs::read(folder.path("new")).unwrap().starts_with(start));
     }

@@ -100,6 +100,13 @@ actions! {
     OpenRecycleBin    "action.open_recycle_bin"    Window None, [];
     OpenPhotos        "action.open_photos"         Window None, [];
     ImportPhotos      "action.import_photos"       Window None, [];
+    ShowThisPc        "action.show_this_pc"        Window None, [];
+    ShowNetwork       "action.show_network"        Window None, [];
+    MapDrive          "action.map_drive"           Window None, [];
+    ShowLibraries     "action.show_libraries"      Window None, [];
+    ShowControlPanel  "action.show_control_panel"  Window None, [];
+    ShowChanges       "action.show_changes"        Window None, [];
+    ShowSpace         "action.show_space"          Window None, [];
     EditAddress       "action.edit_address"        Window alt("d"), [];
     FindVisited       "action.find_visited"        Window ctrl("g"), [];
     OpenPin1          "action.open_pin_1"          Window alt("1"), [Pin(1)];
@@ -195,6 +202,8 @@ actions! {
     PrintList         "action.print_list"          Window None, [Folder, OnDisk, OnThisPc];
     Delete            "action.delete"              Files key("delete"), [Selection, FilesHere, CanChange];
     DeleteForever     "action.delete_forever"      Files shift("delete"), [Selection, CanChange];
+    KeepOnThisPc      "action.keep_on_this_pc"     Files None, [Selection, OnDisk, OnThisPc, Cloud];
+    FreeUpSpace       "action.free_up_space"       Files None, [Selection, OnDisk, OnThisPc, Cloud];
     CheckForViruses   "action.check_for_viruses"   Files None, [FilesHere, OnDisk, OnThisPc];
     OlderVersions     "action.older_versions"      Files None, [Folder, OnDisk, OnThisPc];
     ShowProperties    "action.show_properties"     Files alt("enter"), [FilesHere, OnDisk, OnThisPc];

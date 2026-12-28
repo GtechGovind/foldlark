@@ -1,4 +1,4 @@
-//! The small menus: how a folder is sorted and shown, New, tabs, drives, pins and what to do with dropped files.
+//! The small menus: how a folder is sorted and shown, New, tabs, servers, pins and what to do with dropped files.
 
 use std::rc::Rc;
 
@@ -12,8 +12,6 @@ use gpui::{App, Window};
 
 use super::{
     Shown,
-    items::terminal,
-    more::terminal_as_admin,
     rows::{Choice, Menu, Row},
     views::rule_row,
 };
@@ -191,12 +189,6 @@ pub fn workspace_menu(now: &Situation) -> Menu {
     ])
 }
 
-pub fn drive_menu(root: &ItemPath) -> Menu {
-    // Without its shortcut, which is for what is selected in the files.
-    let about = Row::ask("info", "menus.properties", Command::ShowProperties(vec![root.clone()]));
-    Menu::new(vec![going(root), vec![terminal(root, None), terminal_as_admin(root)], vec![about]])
-}
-
 pub fn server_menu(name: &str) -> Menu {
     let open = |then| Command::OpenServer { name: name.to_owned(), then };
     Menu::new(vec![
@@ -290,7 +282,7 @@ pub fn drop_menu(run: Heard<Dropped>, can_move: bool, can_link: bool) -> Menu {
     ])
 }
 
-fn going(folder: &ItemPath) -> Vec<Row> {
+pub fn going(folder: &ItemPath) -> Vec<Row> {
     let place = Place::Folder(folder.clone());
     vec![
         Row::ask("folder", "menus.open", Command::Go(place.clone())),
