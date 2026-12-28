@@ -204,7 +204,7 @@ impl MainWindow {
         let rows = lines.into_iter().map(|(label, fact)| {
             div()
                 .flex()
-                .child(div().w(px(84.)).flex_none().text_color(muted).child(t(label)))
+                .child(div().w(px(sizes(cx).text * 6.)).flex_none().text_color(muted).child(t(label)))
                 .child(div().flex_1().min_w_0().font_weight(FontWeight(520.)).child(fact))
         });
         div()

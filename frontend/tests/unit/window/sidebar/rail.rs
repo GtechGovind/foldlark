@@ -28,6 +28,9 @@ fn named(label: &str, cx: &mut VisualTestContext) -> Option<Value> {
 fn a_small_window_has_icons_and_lists_beside_them(cx: &mut TestAppContext) {
     let (folder, view, cx) = start(cx, |_| Place::Home);
     cx.simulate_resize(size(px(760.), px(640.)));
+    run(&view, Command::Action(ActionId::NewTab), cx);
+    assert!(cx.debug_bounds("tab-0").is_some(), "the tab before is in sight too");
+    run(&view, Command::Action(ActionId::CloseTab), cx);
     let (one, two) = (folder.make("one"), folder.make("two"));
     for (at, pin) in [&one, &two].into_iter().enumerate() {
         run(&view, Command::Pin(pin.clone()), cx);

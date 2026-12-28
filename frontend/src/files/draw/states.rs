@@ -8,7 +8,7 @@ use backend_core::{
 use backend_engine::archives::{is_archive, may_be_inside};
 use gpui::{
     AnyElement, App, Context, Div, FontWeight, InteractiveElement, IntoElement, ParentElement, Role, SharedString,
-    Stateful, StatefulInteractiveElement, Styled, Window, div, px,
+    Stateful, StatefulInteractiveElement, Styled, Window, div, prelude::FluentBuilder, px,
 };
 use gpui_component::button::Button;
 
@@ -25,6 +25,9 @@ use crate::{
         theme::{colors, letters},
     },
 };
+
+/// Below this height a message leaves out its sign.
+const LOW: f32 = 220.;
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum State {
@@ -79,16 +82,16 @@ impl FolderView {
             let clear = text_button("clear-filter", t("files.filter.clear"), false, cx);
             let clear = clear.on_click(cx.listener(|this, _, window, cx| this.close_filter(window, cx)));
             let text = t_with("files.empty.filter", &self.look.filter);
-            return card("filter-off", text, cx).child(buttons([clear])).into_any_element();
+            return self.card("filter-off", text, cx).child(buttons([clear])).into_any_element();
         }
         if !self.rows.items.is_empty() {
-            return card("folder", t("files.empty.hidden"), cx).into_any_element();
+            return self.card("folder", t("files.empty.hidden"), cx).into_any_element();
         }
         if let Place::List(list) = &self.place {
-            return card(tools::icon_of_listed(list), t(tools::empty(list, cx)), cx).into_any_element();
+            return self.card(tools::icon_of_listed(list), t(tools::empty(list, cx)), cx).into_any_element();
         }
         if self.is_read_only() {
-            return card("zip", t("files.empty.archive"), cx).into_any_element();
+            return self.card("zip", t("files.empty.archive"), cx).into_any_element();
         }
         let ask = |action| {
             cx.listener(move |this: &mut Self, _: &gpui::ClickEvent, window: &mut Window, cx| {
@@ -96,7 +99,7 @@ impl FolderView {
             })
         };
         if self.place == Place::RecycleBin {
-            return card("trash", t("files.empty.bin"), cx).into_any_element();
+            return self.card("trash", t("files.empty.bin"), cx).into_any_element();
         }
         if self.is_gallery() {
             let import = text_button("import", t("action.import_photos"), true, cx).icon(component_icon("download"));
@@ -106,12 +109,12 @@ impl FolderView {
                 this.choose_photo_folders(window, cx);
             }));
             let both = [import.on_click(ask(ActionId::ImportPhotos)), folders];
-            return card("image", t("files.empty.photos"), cx).child(buttons(both)).into_any_element();
+            return self.card("image", t("files.empty.photos"), cx).child(buttons(both)).into_any_element();
         }
         let new = text_button("new-folder", t("files.empty.new"), true, cx).icon(component_icon("plus"));
         let paste = text_button("paste", t("files.empty.paste"), false, cx).icon(component_icon("paste"));
         let both = [new.on_click(ask(ActionId::NewFolder)), paste.on_click(ask(ActionId::Paste))];
-        card("folder", t("files.empty.folder"), cx).child(buttons(both)).into_any_element()
+        self.card("folder", t("files.empty.folder"), cx).child(buttons(both)).into_any_element()
     }
 
     fn failure(&self, code: &str, above: Option<ItemPath>, cx: &mut Context<Self>) -> AnyElement {
@@ -122,7 +125,7 @@ impl FolderView {
             "bad_path" => ("link-off", "files.error.bad_path"),
             "drive_gone" => ("unplugged", "files.error.drive_gone"),
             "network" => ("unplugged", "files.error.network"),
-            "list_removed" => return card("tag", t("tools.list_removed"), cx).into_any_element(),
+            "list_removed" => return self.card("tag", t("tools.list_removed"), cx).into_any_element(),
             "timeout" => ("unplugged", "files.error.timeout"),
             "sign_in" => ("lock", "files.error.sign_in"),
             "locked" => ("lock", "files.error.locked"),
@@ -180,7 +183,7 @@ impl FolderView {
             }))
         });
         let all = sign_in.into_iter().chain(unlock).chain([retry]).chain(other).chain(up);
-        card(sign, text, cx).children(path).child(buttons(all)).into_any_element()
+        self.card(sign, text, cx).children(path).child(buttons(all)).into_any_element()
     }
 
     /// The archive that could not be opened, when it is a file on the disk.
@@ -203,30 +206,35 @@ impl FolderView {
             None => self.load(window, cx),
         }
     }
+
+    /// A sign and a sentence in the middle of the sheet. A low pane has room only for the sentence.
+    fn card(&self, sign: &'static str, text: impl Into<SharedString>, cx: &App) -> Stateful<Div> {
+        let text = text.into();
+        let is_low = self.height < LOW;
+        div()
+            .id("message")
+            .role(Role::Status)
+            .aria_label(text.clone())
+            .size_full()
+            .flex()
+            .flex_col()
+            .items_center()
+            .map(|card| if is_low { card.pt(px(12.)) } else { card.justify_center().pb(px(36.)) })
+            .gap(px(10.))
+            .px(px(24.))
+            .overflow_y_scroll()
+            .when(!is_low, |card| card.child(icon(sign, px(40.)).text_color(colors(cx).muted)))
+            .child(
+                div()
+                    .max_w(px(300.))
+                    .text_center()
+                    .text_size(letters(16., cx))
+                    .font_weight(FontWeight(640.))
+                    .child(text),
+            )
+    }
 }
 
 fn buttons(all: impl IntoIterator<Item = Button>) -> Div {
     div().flex().flex_wrap().justify_center().gap(px(10.)).mt(px(8.)).children(all)
-}
-
-/// A sign and a sentence in the middle of the sheet.
-fn card(sign: &'static str, text: impl Into<SharedString>, cx: &App) -> Stateful<Div> {
-    let text = text.into();
-    div()
-        .id("message")
-        .role(Role::Status)
-        .aria_label(text.clone())
-        .size_full()
-        .flex()
-        .flex_col()
-        .items_center()
-        .justify_center()
-        .gap(px(10.))
-        .px(px(24.))
-        .pb(px(36.))
-        .overflow_y_scroll()
-        .child(icon(sign, px(40.)).text_color(colors(cx).muted))
-        .child(
-            div().max_w(px(300.)).text_center().text_size(letters(16., cx)).font_weight(FontWeight(640.)).child(text),
-        )
 }

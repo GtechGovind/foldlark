@@ -14,6 +14,8 @@ use super::{theme_contrast, theme_file, touch};
 
 /// The largest text in the lists, and how much larger the texts of a fixed size get. More has no room in the window.
 const MOST_TEXT: f32 = 28.;
+/// The size that all others are chosen for.
+const USUAL_TEXT: f32 = 14.;
 const MOST_LARGER: f32 = 1.5;
 /// The height of a row beside its text.
 const ROW: f32 = 1.9;
@@ -80,7 +82,7 @@ pub struct Sizes {
     pub corners: f32,
     /// How wide the sidebar is.
     pub sidebar: f32,
-    /// How much larger Windows wants texts of a fixed size.
+    /// How much larger texts of a fixed size are.
     letters: f32,
     /// From 0 to 1.
     shadow: f32,
@@ -183,14 +185,16 @@ pub fn apply(settings: &Settings, cx: &mut App) {
     cx.set_global(colors);
     let larger = ease.map_or(1., |ease| f32::from(ease.text) / 100.);
     let text = (f32::from(settings.text_size.clamp(12, 20)) * larger).min(MOST_TEXT);
-    let letters = larger.min(MOST_LARGER);
+    // Texts of a fixed size grow with the others.
+    let letters = (text / USUAL_TEXT).max(larger).min(MOST_LARGER);
     // The file may be edited by hand, so nothing in it may make the app unusable.
     cx.set_global(Sizes {
         text,
         row: touch::target(f32::from(settings.row_height.clamp(28, 60)).max(text * ROW)),
         letters,
         corners: f32::from(settings.corners.min(28)),
-        sidebar: f32::from(settings.sidebar_width.clamp(180, 360)),
+        // Its words need as much more room.
+        sidebar: (f32::from(settings.sidebar_width.clamp(180, 360)) * letters).min(360.),
         shadow: f32::from(settings.shadow.min(100)) / 100.,
         has_edges: contrast.is_some(),
     });

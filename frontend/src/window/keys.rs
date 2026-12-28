@@ -17,7 +17,7 @@ use crate::{
     ui::{
         keys::keys,
         text,
-        theme::{colors, shadow},
+        theme::{colors, low_shadow},
     },
 };
 
@@ -102,7 +102,7 @@ impl MainWindow {
             .py(px(9.))
             .rounded(px(11.))
             .bg(colors(cx).panel)
-            .shadow(shadow(true, cx))
+            .shadow(low_shadow(cx))
             .child(words);
         Some(div().absolute().bottom(px(28.)).left_0().right_0().flex().justify_center().child(note).into_any_element())
     }

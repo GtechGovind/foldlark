@@ -64,7 +64,8 @@ impl Render for Palette {
         };
         let the_box = div()
             .debug_selector(|| "search-box".into())
-            .w(px(if details.is_some() { WIDTH } else { NARROW }))
+            // Always the same, so that nothing moves when there is something to tell.
+            .w(px(if room.width >= WIDE { WIDTH } else { NARROW }))
             .max_w_full()
             .flex()
             .flex_col()
@@ -177,7 +178,7 @@ impl Palette {
                     .px_0()
                     .text_size(letters(22., cx))
                     // Room for the lower part of letters such as g.
-                    .line_height(px(32.))
+                    .line_height(letters(32., cx))
                     .font_weight(FontWeight(560.))
                     .aria_label(t("search.label")),
             )

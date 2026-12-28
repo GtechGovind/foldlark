@@ -21,7 +21,7 @@ use crate::{
         keys,
         motion::waiting,
         text::{number, t, t_with},
-        theme::{colors, sizes},
+        theme::{colors, letters, sizes},
     },
 };
 
@@ -178,7 +178,7 @@ impl Palette {
                     })),
             )
             .when(is_roomy && !about.is_empty(), |row| {
-                row.child(div().w(px(136.)).flex_none().truncate().text_color(quiet).child(about))
+                row.child(div().w(letters(136., cx)).flex_none().truncate().text_color(quiet).child(about))
             })
             .when(!end.is_empty() || !is_command, |row| {
                 row.child(div().min_w(px(78.)).flex_none().text_right().text_color(quiet).child(end))

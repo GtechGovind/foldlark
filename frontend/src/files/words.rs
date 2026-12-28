@@ -8,6 +8,7 @@ use backend_engine::sizes::Total;
 use gpui::{Rgba, SharedString};
 
 use crate::ui::{
+    icons,
     text::{self, decimal, t, t_with},
     theme::Colors,
 };
@@ -52,7 +53,9 @@ impl KindLook for Kind {
             Self::App => "EXE",
             Self::Video => "\u{25BA}",
             Self::Sound => "\u{266A}",
-            Self::Folder | Self::Image | Self::Archive | Self::Other => "",
+            Self::Image => icons::PICTURE,
+            // The first two are drawn as folders. Of the last nothing is known.
+            Self::Folder | Self::Archive | Self::Other => "",
         }
     }
 }

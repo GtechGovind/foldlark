@@ -77,17 +77,20 @@ pub fn archive(size: Pixels, cx: &App) -> impl IntoElement {
     layers([("folder-back", colors.folder_back), ("folder-front", colors.folder_front), zipper], size)
 }
 
-/// A sheet with a badge in the colour of its kind, such as `colors(cx).image`.
-pub fn file(kind: Rgba, size: Pixels, cx: &App) -> impl IntoElement {
-    file_with("", kind, size, cx)
-}
+/// On the badge of a picture, in place of letters.
+pub const PICTURE: &str = "mountains";
 
-/// Like [`file`], with up to three letters or a sign on the badge that say the kind, such as "PDF".
+/// A sheet with a badge in the colour of its kind, such as `colors(cx).pdf`. Up to three letters or a sign on it say
+/// the kind, such as "PDF". Without them there is no badge, because an empty one looks broken.
 pub fn file_with(letters: &'static str, kind: Rgba, size: Pixels, cx: &App) -> impl IntoElement {
     let colors = colors(cx);
+    let sheet = layers([("file-page", colors.page), ("file-edge", colors.page_edge)], size);
+    if letters.is_empty() {
+        return sheet;
+    }
     // Parts of a drawing that is 30 wide.
     let part = |of: f32| size * (of / 30.);
-    let (width, text) = if letters.chars().count() > 1 { (19., 7.5) } else { (12., 9.5) };
+    let (width, text) = if letters != PICTURE && letters.chars().count() > 1 { (19., 7.5) } else { (12., 9.5) };
     let badge = div()
         .absolute()
         .left(part(1.5))
@@ -105,8 +108,11 @@ pub fn file_with(letters: &'static str, kind: Rgba, size: Pixels, cx: &App) -> i
         .line_height(relative(1.))
         .font_weight(FontWeight(750.))
         .text_color(colors.page)
-        .child(letters);
-    layers([("file-page", colors.page), ("file-edge", colors.page_edge)], size).child(badge)
+        .child(match letters {
+            PICTURE => icon(PICTURE, part(9.)).text_color(colors.page).into_any_element(),
+            _ => letters.into_any_element(),
+        });
+    sheet.child(badge)
 }
 
 /// The real icon of an app.
@@ -139,7 +145,8 @@ fn find(name: &str) -> Option<String> {
 }
 
 /// Layers of the folder and the sheet, and the sign on a video.
-const FILLED: [(&str, &str); 11] = [
+const FILLED: [(&str, &str); 12] = [
+    (PICTURE, r#"<path d="M1 27 11 9l6.500 10L21 14l8 13Z"/><circle cx="22" cy="7" r="3.500"/>"#),
     // The shapes of tags.
     ("tag-circle", r#"<circle cx="15" cy="15" r="9"/>"#),
     ("tag-diamond", r#"<path d="M15 4 26 15 15 26 4 15Z"/>"#),
