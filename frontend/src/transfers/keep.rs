@@ -17,7 +17,7 @@ use crate::{
     ui::{controls::text_button, text::t, theme::colors},
 };
 
-/// How long stopped work may take to end cleanly before the app quits anyway.
+/// How often to look whether stopped work has ended, before the windows close without it.
 const STOP_LIMIT: u32 = 60;
 const LOOK_EVERY: Duration = Duration::from_millis(50);
 
@@ -93,16 +93,30 @@ fn stop_and_quit(cx: &mut App) {
         one.read(cx).works.iter().filter_map(|work| work.job.as_ref()).for_each(|job| job.stop());
     }
     cx.spawn(async move |cx| {
-        // A half written file is removed before the work ends.
-        for _ in 0..STOP_LIMIT {
-            if !cx.update(|cx| is_working(cx)) {
-                break;
+        // A half written file is removed before the work ends. The app never ends in the middle of an item: that could
+        // leave it half done, and Windows then slows down the file operations of every other program.
+        let mut looks = 0;
+        while cx.update(|cx| is_working(cx)) {
+            looks += 1;
+            if looks == STOP_LIMIT {
+                cx.update(close_windows);
+            } else if looks > STOP_LIMIT && !cx.update(|cx| cx.windows().is_empty()) {
+                // The user has opened the app again, so it stays.
+                return;
             }
             cx.background_executor().timer(LOOK_EVERY).await;
         }
         cx.update(|cx| cx.quit());
     })
     .detach();
+}
+
+/// A slow drive may take long to let go. Until then the app goes on without a window.
+fn close_windows(cx: &mut App) {
+    for window in cx.windows() {
+        // One that is closing already is no loss.
+        let _ = window.update(cx, |_, window, _| window.remove_window());
+    }
 }
 
 impl Transfers {
