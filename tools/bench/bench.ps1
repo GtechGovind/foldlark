@@ -20,7 +20,7 @@ powershell -ExecutionPolicy Bypass -File tools\bench\bench.ps1 -Keyboard -Also '
 #Requires -PSEdition Desktop
 param(
     # Our release build, from: cargo build --release --locked -p frontend
-    [string] $App = "$PSScriptRoot\..\..\target\release\foldlark.exe",
+    [string] $App,
     [ValidateRange(1, 1000)] [int] $Runs = 15,
     [int[]] $Folders = (10000, 100000),
     [int] $CopyFiles = 5000,
@@ -34,6 +34,7 @@ param(
     [string[]] $Also = @()
 )
 $ErrorActionPreference = 'Stop'
+if (-not $App) { $App = "$PSScriptRoot\..\..\target\release\foldlark.exe" }
 Add-Type -Path "$PSScriptRoot\watch.cs" -ReferencedAssemblies System.Drawing
 Add-Type -AssemblyName System.Windows.Forms
 . "$PSScriptRoot\programs.ps1"

@@ -16,12 +16,14 @@ powershell -ExecutionPolicy Bypass -File installer\package.ps1 -Out target\relea
 #>
 param(
     [Parameter(Mandatory)] [string] $Out,
-    [string] $Programs = "$PSScriptRoot\..\target\release",
+    # The folder with the programs. Without it, target\release.
+    [string] $Programs,
     [ValidateSet('x64', 'arm64')] [string] $Architecture = 'x64',
     [switch] $ZipOnly
 )
 $ErrorActionPreference = 'Stop'
 $root = Split-Path $PSScriptRoot
+if (-not $Programs) { $Programs = "$root\target\release" }
 $version = (Select-String -Path "$root\Cargo.toml" -Pattern '^version = "(.+)"').Matches[0].Groups[1].Value
 $target = @{ x64 = 'x86_64-pc-windows-msvc'; arm64 = 'aarch64-pc-windows-msvc' }[$Architecture]
 

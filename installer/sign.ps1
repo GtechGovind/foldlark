@@ -25,9 +25,11 @@ param(
     [Parameter(Mandatory, ParameterSetName = 'Restore')] [string] $Restore,
     [Parameter(Mandatory, ParameterSetName = 'Sign')] [string] $Setup,
     [string] $KeyFile = "$env:APPDATA\Foldlark signing key.txt",
-    [string] $Public = "$PSScriptRoot\update-key.txt"
+    [string] $Public
 )
 $ErrorActionPreference = 'Stop'
+# Not above: with "powershell -File" the folder of the script is not known there yet.
+if (-not $Public) { $Public = "$PSScriptRoot\update-key.txt" }
 Add-Type -AssemblyName System.Core
 $privateKind = [Security.Cryptography.CngKeyBlobFormat]::EccPrivateBlob
 $publicKind = [Security.Cryptography.CngKeyBlobFormat]::EccPublicBlob
@@ -39,8 +41,10 @@ function Get-FullPath([string] $path) { $ExecutionContext.SessionState.Path.GetU
 # The public half without its head of 8 bytes, as the app has it.
 function Get-Public($key) { ConvertTo-Hex ($key.Export($publicKind)[8..71]) }
 
+function Assert-NoKey { if (Test-Path $KeyFile) { throw "There is a key in $KeyFile already. It is not replaced." } }
+
 function Save-Key([string] $text) {
-    if (Test-Path $KeyFile) { throw "There is a key in $KeyFile already. It is not replaced." }
+    Assert-NoKey
     ConvertTo-SecureString $text -AsPlainText -Force | ConvertFrom-SecureString | Set-Content $KeyFile
 }
 
@@ -51,13 +55,15 @@ if ($NewKey) {
     if ($known -match '^[0-9a-f]') { throw 'The app has a key. With another one, no installed copy could update any more.' }
     $Backup = Get-FullPath $Backup
     if (Test-Path $Backup) { throw "$Backup exists already." }
+    Assert-NoKey
     $how = New-Object Security.Cryptography.CngKeyCreationParameters
     $how.ExportPolicy = 'AllowPlaintextExport'
     # Not $null: PowerShell would make an empty name of it, and Windows would then keep the key.
     $key = [Security.Cryptography.CngKey]::Create([Security.Cryptography.CngAlgorithm]::ECDsaP256, [NullString]::Value, $how)
     $text = [Convert]::ToBase64String($key.Export($privateKind))
-    Save-Key $text
+    # First, so that a stick that cannot be written leaves nothing behind.
     [IO.File]::WriteAllText($Backup, $text)
+    Save-Key $text
     [IO.File]::WriteAllText((Get-FullPath $Public), (($known + (Get-Public $key)) -join "`n") + "`n")
     "Made. The private key is in $Backup. Put it in a safe place, away from this PC."
     "The public key is in $Public. Commit that file."
