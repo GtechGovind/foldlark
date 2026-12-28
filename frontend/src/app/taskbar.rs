@@ -9,14 +9,14 @@ use backend_engine::{
 };
 use gpui::{App, Global, Task};
 
-use super::{Backend, NAME, change_settings};
+use super::{Backend, NAME, change_settings, portable::is_portable};
 use crate::{transfers, ui::text::t};
 
 struct Icon {
     taskbar: Taskbar,
     progress: TaskbarProgress,
     list: Option<JumpList>,
-    /// A copy with other data must not replace the list of the user, and a private one must not add to it.
+    /// A copy with other data must not replace the list of the user. A private or portable one must not add to it.
     has_list: bool,
     _follow: [Task<()>; 2],
 }
@@ -39,7 +39,7 @@ pub fn start(cx: &mut App) {
             cx.update(|cx| change_settings(move |settings| keep_off(settings, &folders), cx));
         }
     });
-    let has_list = std::env::var_os(DATA).is_none() && !is_private;
+    let has_list = std::env::var_os(DATA).is_none() && !is_private && !is_portable(cx);
     let icon =
         Icon { taskbar, progress: TaskbarProgress::None, list: None, has_list, _follow: [follow_pins, follow_removed] };
     cx.set_global(icon);
