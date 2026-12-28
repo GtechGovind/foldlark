@@ -163,10 +163,11 @@ fn speed_of_search_and_snapshot() {
 #[ignore = "needs a release build and a few hundred MB of memory"]
 fn speed_of_folder_sizes() {
     let mut names = made_up_names();
-    let before = names.memory();
     let ids: Vec<u32> = (1..NAMES as u32).filter(|id| !names.is_folder(*id)).step_by(100).collect();
     names.set_links(ids.iter().enumerate().map(|(at, id)| (at as u64 / 2, *id)).collect());
-    let more = names.memory() - before;
+    // A table keeps an eighth free, and one more byte for each place.
+    let places = (names.links.capacity() * 8 / 7).next_power_of_two();
+    let more = places * (size_of::<(u32, u64)>() + 1);
     println!("{} names of shared files take {} KB, or {} bytes each", ids.len(), more >> 10, more / ids.len());
     let mut times: Vec<Duration> = (0..9)
         .map(|_| {
