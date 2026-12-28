@@ -53,7 +53,8 @@ The first version.
 - **Share with devices nearby,** with nothing to install there: Android phones through Quick Share, any phone
   through a QR code and its browser, and Windows PCs through the sharing of Windows. Receiving asks first.
 - **Copy, move, rename and delete with undo.** Undo still works after a restart, and each entry of the history can
-  be taken back on its own. Nothing is replaced without asking, and a replaced file goes to the Recycle Bin.
+  be taken back on its own. Nothing is replaced without asking, and a replaced file goes to the Recycle Bin, where
+  the drive has one.
 - **Jobs side by side,** with pause, and a copy that goes on after the app was closed or the drive was away. A copy
   can be checked against its original.
 - **When Windows says no,** the job can be done as administrator, after a question. The app itself never runs as

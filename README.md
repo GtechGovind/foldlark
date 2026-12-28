@@ -32,7 +32,8 @@ a restart.
 **Keep your files safe**
 
 - Undo and redo for file work, with a history where each line can be taken back on its own.
-- Nothing is replaced without a question, unless you choose so in Settings. A replaced file goes to the Recycle Bin.
+- Nothing is replaced without a question, unless you choose so in Settings. A replaced file goes to the Recycle Bin,
+  where the drive has one. Where it has none, the question says that the old file is lost.
 - A copy that was cut off, by a crash or a pulled drive, can go on where it stopped.
 - A copy can be checked against its original.
 
@@ -119,8 +120,8 @@ rest.
   happened.
 - **Risky work runs outside.** Archives, previews of PDF and video, code of other programs, servers and sharing
   each run in a program of their own. One that crashes is ended, and the app goes on.
-- **Nothing is drawn when nothing happens.** A still window rests. What is left, 0.1 to 0.2 % of one core on our
-  PC, is mostly the list of file names following what other programs change on your drives.
+- **Nothing is drawn when nothing happens.** A still window rests. The little work that is left is mostly the list
+  of file names following what other programs change on your drives.
 
 [docs/architecture.md](docs/architecture.md) explains the parts and the rules between them.
 

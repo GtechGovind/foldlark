@@ -1330,6 +1330,10 @@ button beside **Version** looks when you press it.
 F1 shows the most important shortcuts. Every action shows its shortcut in the search box (Ctrl+K). The tables
 below show the usual keys. All of them can be changed in Settings, page "Shortcuts".
 
+Everything can be reached with the keyboard: an action has a shortcut, or it is in the search box. Controls have a
+visible focus and a name for screen readers, and a screen reader says how a copy, a move or a delete ended. Few
+screen readers were tried so far. See [New and little tried](#new-and-little-tried).
+
 ### Window
 
 | Shortcut | Action |
