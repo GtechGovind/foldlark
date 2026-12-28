@@ -9,7 +9,7 @@ use serde::{Deserialize, Serialize};
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub enum Question {
-    /// Until it is stopped: shows this PC to phones and PCs near by, and receives what the user accepts.
+    /// Until it is stopped: shows this PC to phones and PCs nearby, and receives what the user accepts.
     /// Sends [`Nearby`] as parts.
     Nearby {
         /// Received files are saved here.

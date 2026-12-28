@@ -1,4 +1,4 @@
-//! Sharing with phones and PCs near by: the panel, what is on its way, and requests from others.
+//! Sharing with phones and PCs nearby: the panel, what is on its way, and requests from others.
 //!
 //! The whole app has one of these, because this PC is seen once by others. One window at a time shows its panel.
 
@@ -184,7 +184,7 @@ impl Sharing {
         cx.notify();
     }
 
-    /// Something came from the plugin, about devices near by or about the page.
+    /// Something came from the plugin, about devices nearby or about the page.
     fn heard(&mut self, event: Nearby, from_page: bool, cx: &mut Context<Self>) {
         cx.notify();
         match event {

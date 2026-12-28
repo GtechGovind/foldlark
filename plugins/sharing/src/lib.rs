@@ -1,4 +1,4 @@
-//! Shares files with devices near by that have no app of ours. `main.rs` answers the app with this.
+//! Shares files with devices nearby that have no app of ours. `main.rs` answers the app with this.
 
 pub mod crypto;
 pub mod desk;

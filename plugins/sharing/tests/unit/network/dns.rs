@@ -11,7 +11,7 @@ use crate::crypto::{random, text};
 /// Windows does not answer questions about services of its own PC, so only a second device can show that
 /// [`resolve`] as a whole works. These tests cover its parts.
 ///
-/// Uses a service of its own that leads to nothing, so no device near by shows it.
+/// Uses a service of its own that leads to nothing, so no device nearby shows it.
 #[test]
 fn a_service_is_found_until_it_is_gone() {
     let name = text(&random::<6>().unwrap()).replace(['-', '_'], "x");

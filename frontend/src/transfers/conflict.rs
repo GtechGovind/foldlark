@@ -137,7 +137,8 @@ impl Transfers {
         let button = |answer: Answer, name: &'static str, label: &'static str, icon: &str| {
             text_button(name, t(label), answer == Answer::KeepBoth, cx)
                 .icon(component_icon(icon))
-                .flex_1()
+                // At least as wide as its words, so that none are cut.
+                .flex_auto()
                 .min_w(px(110.))
                 .debug_selector(move || name.into())
                 .on_click(cx.listener(move |this, event: &ClickEvent, window, cx| {

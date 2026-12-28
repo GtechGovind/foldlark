@@ -17,7 +17,7 @@ use windows::Win32::{
 use super::is_test;
 use crate::files::Code;
 
-/// The address in the network at home. A connection of a VPN has none that a phone near by could use.
+/// The address in the network at home. A connection of a VPN has none that a phone nearby could use.
 pub fn address() -> Result<Ipv4Addr, Code> {
     if is_test() {
         return Ok(Ipv4Addr::LOCALHOST);

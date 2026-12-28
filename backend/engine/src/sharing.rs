@@ -1,4 +1,4 @@
-//! Sends files to phones and PCs near by, and receives them. `plugins/sharing` does the work, and starts only when
+//! Sends files to phones and PCs nearby, and receives them. `plugins/sharing` does the work, and starts only when
 //! something here is called.
 //!
 //! Every reason that arrives is a code for the language file.
@@ -34,7 +34,7 @@ impl Sharing {
         Self(Arc::new(plugin))
     }
 
-    /// While this runs, devices near by see this PC, and what they send is offered as [`Nearby::Request`]. With
+    /// While this runs, devices nearby see this PC, and what they send is offered as [`Nearby::Request`]. With
     /// `search` it also looks for them. Accepted files are saved in `into`.
     pub fn nearby(&self, into: PathBuf, search: bool) -> io::Result<Running<Nearby>> {
         let plugin = self.0.clone();

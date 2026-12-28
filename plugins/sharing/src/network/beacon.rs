@@ -1,4 +1,4 @@
-//! Tells Android phones near by over Bluetooth that somebody wants to share. Only then do they show themselves on
+//! Tells Android phones nearby over Bluetooth that somebody wants to share. Only then do they show themselves on
 //! the Wi-Fi.
 //!
 //! Source: google/nearby (Apache 2.0), sharing/fast_initiation and its fast_init_ble_beacon.h.
