@@ -22,7 +22,7 @@ use crate::{
     ui::{
         controls::{component_icon, field, icon_button, pressable, switch, text_button},
         icons::icon,
-        text::{number, t, t_with},
+        text::{number, t, t_with, t_with_both},
         theme::{colors, letters, sizes},
     },
 };
@@ -243,7 +243,7 @@ impl BatchRename {
         let is_bad = line.is_some_and(|line| line.problem.is_some()) || (note.is_none() && warning.is_some());
         let note = note.or(warning);
         let mut spoken = match &new {
-            Some(new) => t_with("tools.rename.becomes", &old).replacen("{}", new, 1),
+            Some(new) => t_with_both("tools.rename.becomes", &old, new),
             None => t_with("tools.rename.stays", &old),
         };
         if let Some(note) = note {

@@ -26,7 +26,7 @@ use crate::{
     ui::{
         controls::{component_icon, field, icon_button, switch, text_button},
         icons::icon,
-        text::{number, t, t_with},
+        text::{number, t, t_with, t_with_both},
         theme::{colors, letters, sizes},
     },
 };
@@ -222,7 +222,7 @@ impl RulesPage {
             Err(code) => (transfers::error(code).to_owned(), colors.danger, "alert"),
         };
         let spoken = match &line.to {
-            Ok(_) => t_with("tools.rules.goes", &name).replacen("{}", &to, 1),
+            Ok(_) => t_with_both("tools.rules.goes", &name, &to),
             Err(_) => format!("{name}. {to}"),
         };
         let half = || div().flex_1().min_w_0().truncate();

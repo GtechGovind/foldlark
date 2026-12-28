@@ -17,6 +17,7 @@ use super::rows::Rows;
 use crate::{
     app::{Backend, Command, FileWork, Run},
     transfers::ask_sync_delete,
+    window,
 };
 
 pub(super) enum State {
@@ -158,6 +159,9 @@ impl SyncView {
             let _ = this.update(cx, |this, cx| {
                 if this.plan.as_ref() == Some(&asked) {
                     this.run_plan(window, cx);
+                } else {
+                    // Later, because the message needs this window.
+                    cx.defer(|cx| window::tell("tools.sync.changed", cx));
                 }
             });
         };

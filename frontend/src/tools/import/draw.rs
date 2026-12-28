@@ -125,7 +125,7 @@ impl ImportView {
                 .icon(component_icon("refresh"))
                 .on_click(cx.listener(|this, _, _, cx| this.look_again(cx))),
             Ok(_) => {
-                let words = if self.is_importing { "tools.import.running" } else { "tools.import.start" };
+                let words = if self.importing.is_some() { "tools.import.running" } else { "tools.import.start" };
                 text_button("import-start", t(words), true, cx)
                     .icon(component_icon("download"))
                     .disabled(!self.can_import())

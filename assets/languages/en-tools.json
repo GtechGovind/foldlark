@@ -429,6 +429,7 @@
   "tools.sync.start": "Sync now",
   "tools.sync.same": "Both folders are the same",
   "tools.sync.anew": "Start anew",
+  "tools.sync.changed": "Files changed meanwhile, so nothing was synced. Look at the new list first.",
   "tools.sync.left_empty": "The left folder is empty now. Is its drive the right one? Nothing was changed.",
   "tools.sync.right_empty": "The right folder is empty now. Is its drive the right one? Nothing was changed.",
   "tools.sync.to_left": "Change the left side",

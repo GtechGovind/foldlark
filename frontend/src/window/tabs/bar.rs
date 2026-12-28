@@ -140,9 +140,9 @@ impl MainWindow {
             .children(Backend::engine(cx).is_private.then(|| private_mark(is_small, cx)))
             .child(drag_area().min_w(px(24.)))
             .child(if is_small {
-                button("search", "window.find", ActionId::ShowCommands, cx).into_any_element()
+                stay_in_pane(button("search", "window.find", ActionId::ShowCommands, cx)).into_any_element()
             } else {
-                search_box(cx).into_any_element()
+                stay_in_pane(search_box(cx)).into_any_element()
             })
             .child(div().w(px(6.)).flex_none())
             .child(
@@ -290,10 +290,16 @@ fn more_tabs(is_left: bool, cx: &App) -> impl IntoElement + use<> {
         .map(|fade| if is_left { fade.left_0() } else { fade.right_0() })
 }
 
+/// A click leaves the keyboard where it is, so that a command from the search reaches the files.
+fn stay_in_pane<E: InteractiveElement>(element: E) -> E {
+    element.on_mouse_down(MouseButton::Left, |_, window, _| window.prevent_default())
+}
+
 /// Looks like a box to type in, and opens the search.
-fn search_box(cx: &mut Context<MainWindow>) -> impl IntoElement + use<> {
+fn search_box(cx: &mut Context<MainWindow>) -> Stateful<Div> {
     let muted = colors(cx).muted;
     pressable("search", with_shortcut(t("window.find"), ActionId::ShowCommands, cx), cx)
+        .debug_selector(|| "search".into())
         .w(px(300.))
         // It gives its room away before a tab is out of sight.
         .flex_shrink(1000.)

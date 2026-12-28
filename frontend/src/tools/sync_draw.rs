@@ -23,7 +23,7 @@ use super::{
 };
 use crate::ui::{
     controls::{component_icon, icon_button, text_button},
-    text::{number, size, t, t_with},
+    text::{number, size, t, t_with, t_with_both},
     theme::colors,
 };
 
@@ -45,7 +45,7 @@ impl SyncView {
         let to_right = if left == right {
             t("tools.sync.by_side").to_owned()
         } else {
-            t_with("tools.sync.one_way", left).replacen("{}", &right, 1)
+            t_with_both("tools.sync.one_way", left, right)
         };
         vec![
             (Way::ToRight, "tools.sync.one_way", to_right.into()),

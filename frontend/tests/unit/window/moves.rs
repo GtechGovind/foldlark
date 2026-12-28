@@ -352,3 +352,20 @@ fn work_that_ends_leaves_another_selection_alone(cx: &mut TestAppContext) {
     until(cx, |cx| is_idle(&view, cx));
     assert_eq!(selected(&view, cx), [one.join("a.txt")]);
 }
+
+#[gpui::test]
+fn after_a_click_on_the_search_the_keys_reach_the_files_again(cx: &mut TestAppContext) {
+    let (folder, view, cx) = start(cx, |folder| Place::Folder(folder.make("one")));
+    fs::write(folder.0.join("one").join("a.txt"), "a").unwrap();
+    until(cx, |cx| {
+        view.update(cx, |view, cx| view.active_pane().unwrap().shown_folder().unwrap().read(cx).facts().shown == 1)
+    });
+    let search = cx.debug_bounds("search").unwrap().center();
+    cx.simulate_click(search, Modifiers::none());
+    cx.run_until_parked();
+    assert!(view.read_with(cx, |view, cx| view.palette.read(cx).is_open()));
+    cx.simulate_keystrokes("escape");
+    cx.run_until_parked();
+    cx.simulate_keystrokes("ctrl-a");
+    assert_eq!(view.update(cx, |view, cx| view.selected(cx)).len(), 1);
+}

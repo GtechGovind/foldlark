@@ -1171,9 +1171,8 @@ opens in it.
 | Setting | Choices | Default |
 |---|---|---|
 | Open with | Last tabs, Home, Downloads | Last tabs |
-| Start with Windows | On, Off | Off |
-| Offer import when a camera is plugged in | Adds Foldlark to the choices of AutoPlay. See [Photos](#photos). Off by default. |
-| Keep ready in the background | On, Off | On |
+| Start with Windows | On, Off. Starts the app without a window when you sign in. | Off |
+| Keep ready in the background | On, Off. After the last window closes, the app stays in memory so that the next window opens at once. | On |
 | Show Home | On, Off. When off, Downloads takes its place. | On |
 | Continue, New on USB drives, Apps, Open together again, New downloads, Recent files, Drives | On, Off for each part of Home. The arrows change their order. | On |
 | Files shown | 4 to 20 | 8 |
@@ -1293,8 +1292,6 @@ unblocked in its properties.
 |---|---|
 | Open folders with this app | See [In place of File Explorer](#in-place-of-file-explorer). Off by default. |
 | Pins and options of File Explorer | **Bring over** adds the pins of File Explorer and takes over how it shows folders. What you have changed in Foldlark stays, and nothing comes twice. File Explorer itself is not changed. |
-| Keep ready in the background | After the last window closes, the app stays in memory so that the next window opens at once. On by default. |
-| Start with Windows | Starts the app without a window when you sign in. Off by default. |
 | Offer import when a camera is plugged in | Adds Foldlark to the choices of AutoPlay. See [Photos](#photos). Off by default. |
 | Receive from nearby devices while a window is open | See [Sharing](#sharing-with-devices-nearby). Off by default. |
 | Recent folders in Open and Save windows | Puts a button below such windows of other apps, while Foldlark runs. It opens a list of the folders you used last, and Ctrl+G does the same. Off by default. |
@@ -1306,7 +1303,7 @@ unblocked in its properties.
 | Same settings on all PCs | Choose a folder that a cloud drive or another program keeps in step. Every PC that uses the same folder has the same settings. When two PCs change them at the same time, the newest win and the others are kept there as a copy. |
 | Logs and crash reports | **Look** shows every line that a report has: crashes and the newest logs, all without names of files. **Save** writes exactly that to a file. Nothing is sent. |
 | Show frame times | Shows in a corner how long the window took to draw the last time, and the slowest of the last 120 times. |
-| All settings: Reset | Sets everything back to the defaults, after a question. |
+| All settings: Reset | Sets everything back to the defaults, after a question. What you made yourself stays: servers, rules for folders, saved rename steps, your own commands and add-ons. |
 
 The settings file can be edited by hand. The app takes over a saved edit at once. If the file has a mistake, the last
 good settings stay in use and a message says so.

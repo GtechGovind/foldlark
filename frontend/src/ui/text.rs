@@ -14,6 +14,13 @@ pub fn t_with(key: &'static str, value: impl std::fmt::Display) -> String {
     t(key).replacen("{}", &value.to_string(), 1)
 }
 
+/// A text with two values, each in its own gap. The first may hold "{}" itself, as names of files can.
+pub fn t_with_both(key: &'static str, first: impl std::fmt::Display, second: impl std::fmt::Display) -> String {
+    let text = t(key);
+    let (before, after) = text.split_once("{}").unwrap_or((text, ""));
+    format!("{before}{first}{}", after.replacen("{}", &second.to_string(), 1))
+}
+
 /// A number with its thousands apart, such as "100,000".
 pub fn number(number: usize) -> String {
     let between = t("window.number.thousands");

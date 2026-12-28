@@ -17,7 +17,7 @@ use crate::{
         controls::{choice_of, component_icon, drop_button, quiet, text_button},
         icons::icon,
         motion,
-        text::{t, t_with},
+        text::{t, t_with_both},
         theme::{colors, letters, sizes},
     },
 };
@@ -187,7 +187,7 @@ pub fn both(two: &[ItemPath; 2]) -> String {
     if left == right {
         [left, right] = two.each_ref().map(|path| path.to_string_lossy().into_owned());
     }
-    t_with("tools.compare.between", left).replacen("{}", &right, 1)
+    t_with_both("tools.compare.between", left, right)
 }
 
 pub fn file_name(path: &ItemPath) -> String {

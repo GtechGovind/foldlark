@@ -5,7 +5,7 @@ use std::path::PathBuf;
 use backend_engine::sharing::{Device, Kind, Request, Step};
 
 use super::work::{State, What, Work};
-use crate::ui::text::{number, size, t, t_with};
+use crate::ui::text::{number, size, t, t_with, t_with_both};
 
 /// The place for Windows' own sharing in the list. It is always there, also when no PC was found.
 pub fn windows_device() -> Device {
@@ -82,7 +82,7 @@ pub fn told(work: &Work) -> (String, String) {
     let title = |key| t_with(key, &with);
     match (&work.state, &work.what) {
         (State::Asking, What::Receive { request, .. }) => {
-            (title("sharing.asks").replacen("{}", &files(request.count), 1), asked(request))
+            (t_with_both("sharing.asks", &with, files(request.count)), asked(request))
         }
         (State::Asking, What::Send { .. }) => (title("sharing.connecting"), String::new()),
         (State::Running(Step::Waiting { code }), _) if code.is_empty() => (title("sharing.connecting"), String::new()),
@@ -92,7 +92,7 @@ pub fn told(work: &Work) -> (String, String) {
         }
         (State::Running(Step::Done { .. }), What::Send { items: sent, .. }) => (title("sharing.sent_to"), items(sent)),
         (State::Running(Step::Done { files: count, .. }), _) => {
-            (title("sharing.received").replacen("{}", &files(*count), 1), t("sharing.in_downloads").into())
+            (t_with_both("sharing.received", &with, files(*count)), t("sharing.in_downloads").into())
         }
         (State::Running(Step::Failed(code)), _) => {
             (title(if sends { "sharing.not_sent_to" } else { "sharing.not_received" }), problem(code).into())

@@ -14,7 +14,7 @@ use crate::{
     files::file_icon,
     ui::{
         controls::text_button,
-        text::{size, t, t_with},
+        text::{size, t_with, t_with_both},
         theme::colors,
         touch,
     },
@@ -107,7 +107,7 @@ fn about(download: &Download, now: SystemTime, cx: &gpui::App) -> SharedString {
     }
     let when = words::when(Some(download.came), now, Backend::engine(cx).files.clock_offset());
     match &download.site {
-        Some(site) => t("home.line").replacen("{}", site, 1).replacen("{}", &when, 1).into(),
+        Some(site) => t_with_both("home.line", site, &when).into(),
         None => when,
     }
 }

@@ -12,7 +12,7 @@ use gpui::SharedString;
 
 use crate::{
     files::words::{changed, date},
-    ui::text::{size, t, t_with},
+    ui::text::{size, t, t_with, t_with_both},
 };
 
 /// The one plain reason under a suggestion.
@@ -71,7 +71,7 @@ pub fn line(
     if used.is_none() || folder.is_empty() {
         return reason.clone();
     }
-    t_with("home.line", folder).replacen("{}", &date(used, now, offset), 1).into()
+    t_with_both("home.line", folder, date(used, now, offset)).into()
 }
 
 /// Written as in the lists of files: "16:24", "Yesterday", "Fri 16:20" or "2 Dec".

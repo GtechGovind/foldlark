@@ -8,6 +8,11 @@ fn numbers_and_sizes_read_well() {
 }
 
 #[test]
+fn a_name_with_a_gap_in_it_keeps_its_place() {
+    assert_eq!(t_with_both("tools.sync.one_way", "a{}", "b"), "a{} to b");
+}
+
+#[test]
 fn shortcuts_read_well() {
     let read = |keys| shortcut(&Keys::parse(keys).unwrap());
     assert_eq!(read("alt+left"), "Alt Left");

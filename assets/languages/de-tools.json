@@ -429,6 +429,7 @@
   "tools.sync.start": "Jetzt abgleichen",
   "tools.sync.same": "Beide Ordner sind gleich",
   "tools.sync.anew": "Neu beginnen",
+  "tools.sync.changed": "Inzwischen haben sich Dateien geändert, deshalb wurde nichts abgeglichen. Bitte erst die neue Liste ansehen.",
   "tools.sync.left_empty": "Der linke Ordner ist jetzt leer. Ist es das richtige Laufwerk? Nichts wurde geändert.",
   "tools.sync.right_empty": "Der rechte Ordner ist jetzt leer. Ist es das richtige Laufwerk? Nichts wurde geändert.",
   "tools.sync.to_left": "Die linke Seite ändern",

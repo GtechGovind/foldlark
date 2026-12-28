@@ -105,8 +105,8 @@ impl PanePage {
     pub fn work_ended(&self, task: &Task, cx: &mut App) {
         match &self.page {
             Page::Import(page) => {
-                if matches!(task, Task::Import(_)) {
-                    page.update(cx, ImportView::look_again);
+                if let Task::Import(ended) = task {
+                    page.update(cx, |page, cx| page.work_ended(ended, cx));
                 }
             }
             Page::Duplicates(page) => page.update(cx, |page, cx| page.work_ended(task, cx)),
