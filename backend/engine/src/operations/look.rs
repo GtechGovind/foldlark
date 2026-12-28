@@ -27,6 +27,8 @@ const COUNT_LIMIT: Duration = Duration::from_secs(3);
 const REMOTE_LIMIT: Duration = Duration::from_secs(10);
 /// The danger check wants to know whether there are more items than this.
 pub const MANY: u64 = 1_000;
+/// Deeper than this is no real folder, but a server that plays with us.
+const DEEPEST: usize = 256;
 
 pub type Looked = Result<Option<Stamp>, OperationError>;
 
@@ -127,20 +129,34 @@ pub fn children(folder: &Path) -> Result<Vec<ItemPath>, OperationError> {
 /// True when `folder` holds nothing but folders, at any depth.
 pub fn only_folders(folder: &Path) -> bool {
     if is_remote(folder) {
-        let inside = places::entries(folder);
-        let is_empty =
-            |entry: &Entry| places::stamp(entry).kind == ItemKind::Folder && only_folders(&folder.join(&entry.name));
-        return inside.is_ok_and(|entries| entries.iter().all(is_empty));
+        let mut folders = vec![(folder.to_owned(), 0)];
+        while let Some((folder, depth)) = folders.pop() {
+            let is_folder = |entry: &Entry| places::stamp(entry).kind == ItemKind::Folder;
+            match places::entries(&folder) {
+                Ok(inside) if depth < DEEPEST && inside.iter().all(is_folder) => {
+                    folders.extend(inside.iter().map(|entry| (folder.join(&entry.name), depth + 1)));
+                }
+                _ => return false,
+            }
+        }
+        return true;
     }
     matches!(look_inside(folder), Ok(Some(Stamp { kind: ItemKind::Folder, size: 0, modified: None })))
 }
 
 /// Removes a folder that holds only folders. Windows refuses each one that is not empty, so no file can be lost.
 pub fn remove_empty(folder: &Path) -> Result<(), OperationError> {
-    for name in children(folder)? {
-        remove_empty(&folder.join(name))?;
+    let mut folders = vec![folder.to_owned()];
+    let mut at = 0;
+    while let Some(folder) = folders.get(at).cloned() {
+        folders.extend(children(&folder)?.into_iter().map(|name| folder.join(name)));
+        at += 1;
     }
-    Ok(fs::remove_dir(exact(folder)?)?)
+    // What is inside goes before its folder.
+    for folder in folders.iter().rev() {
+        fs::remove_dir(exact(folder)?)?;
+    }
+    Ok(())
 }
 
 /// True when both files have the same bytes. When in doubt, or when a file is on a server or only in the cloud, it

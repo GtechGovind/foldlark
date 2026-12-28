@@ -132,20 +132,22 @@ struct Weight {
 
 /// `None` when something in it cannot be read, is only in the cloud, or when `stopped` said so. Links are not followed.
 fn weigh(path: &Path, data: &Metadata, stopped: &dyn Fn() -> bool) -> Option<Weight> {
-    let times = [data.modified().ok()?, data.created().unwrap_or(SystemTime::UNIX_EPOCH)];
-    let mut weight = Weight { bytes: 0, newest: times[0].max(times[1]) };
-    if stopped() || data.file_attributes() & CLOUD_ONLY != 0 {
-        return None;
-    }
-    if !data.is_dir() {
-        weight.bytes = data.len();
-        return Some(weight);
-    }
-    for entry in fs::read_dir(long_path(path).ok()?).ok()? {
-        let entry = entry.ok()?;
-        let part = weigh(&entry.path(), &entry.metadata().ok()?, stopped)?;
-        weight.bytes += part.bytes;
-        weight.newest = weight.newest.max(part.newest);
+    let mut weight = Weight { bytes: 0, newest: SystemTime::UNIX_EPOCH };
+    let mut waiting = vec![(path.to_owned(), data.clone())];
+    while let Some((path, data)) = waiting.pop() {
+        if stopped() || data.file_attributes() & CLOUD_ONLY != 0 {
+            return None;
+        }
+        let created = data.created().unwrap_or(SystemTime::UNIX_EPOCH);
+        weight.newest = weight.newest.max(data.modified().ok()?).max(created);
+        if !data.is_dir() {
+            weight.bytes += data.len();
+            continue;
+        }
+        for entry in fs::read_dir(long_path(&path).ok()?).ok()? {
+            let entry = entry.ok()?;
+            waiting.push((entry.path(), entry.metadata().ok()?));
+        }
     }
     Some(weight)
 }

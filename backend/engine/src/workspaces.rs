@@ -4,7 +4,7 @@
 
 use std::{
     fs, io,
-    path::Path,
+    path::{Path, PathBuf},
     sync::{Arc, Mutex, MutexGuard, PoisonError},
 };
 
@@ -17,8 +17,6 @@ use backend_core::{
 use crate::{Running, Shared, shared::replace_file};
 
 const FILE: &str = "workspaces.json";
-/// A file that cannot be read gets this name, so that nothing is lost.
-const DAMAGED: &str = "workspaces.damaged.json";
 
 /// `Err` is a short fixed reason.
 type Done<T = ()> = Result<T, &'static str>;
@@ -128,7 +126,7 @@ impl Workspaces {
         match fs::read(&file) {
             Ok(text) => organise::Workspaces::read(&text).ok_or_else(|| {
                 // Said once. After that a new file is made, and the old one is still there.
-                match fs::rename(&file, self.folder.join(DAMAGED)) {
+                match fs::rename(&file, self.free_place()) {
                     Ok(()) => "damaged",
                     Err(error) => code(&error),
                 }
@@ -136,6 +134,12 @@ impl Workspaces {
             Err(error) if error.kind() == io::ErrorKind::NotFound => Ok(organise::Workspaces::default()),
             Err(error) => Err(code(&error)),
         }
+    }
+
+    /// For a file that cannot be read, so that nothing is lost.
+    fn free_place(&self) -> PathBuf {
+        let mut places = (1..).map(|number| self.folder.join(format!("{FILE}.damaged-{number}")));
+        places.find(|place| !place.exists()).unwrap_or_default()
     }
 }
 
