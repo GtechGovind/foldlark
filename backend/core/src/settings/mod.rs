@@ -48,6 +48,7 @@ pub struct Settings {
     /// Free space beside each drive.
     pub show_free_space: bool,
 
+    pub language: Language,
     /// The name of a theme file in the app's folder. Empty for our own two themes.
     pub theme_file: String,
     pub accent: Accent,
@@ -163,6 +164,7 @@ impl Default for Settings {
             thumbnails: true,
             show_details: true,
             show_free_space: true,
+            language: Language::default(),
             theme_file: String::new(),
             accent: Accent::default(),
             accent_folders: false,
@@ -226,6 +228,17 @@ pub struct WindowPlace {
     pub width: u16,
     pub height: u16,
     pub maximized: bool,
+}
+
+/// The language of every text.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum Language {
+    /// The first language of Windows that we have too.
+    #[default]
+    Automatic,
+    English,
+    German,
 }
 
 /// Light, dark, or whatever Windows uses.

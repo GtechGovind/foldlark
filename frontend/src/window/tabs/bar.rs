@@ -18,7 +18,7 @@ use crate::ui::{
     icons::{folder, icon},
     keys,
     text::{t, t_with},
-    theme::{colors, shadow, sizes},
+    theme::{colors, letters, shadow, sizes},
 };
 use crate::window::{
     MainWindow,
@@ -248,7 +248,7 @@ fn search_box(cx: &mut Context<MainWindow>) -> impl IntoElement + use<> {
         .cursor_text()
         .child(icon("search", px(18.)).text_color(muted))
         .child(div().flex_1().child(t("window.find")))
-        .children(keys::text_of(ActionId::ShowCommands, cx).map(|keys| div().text_size(px(12.)).child(keys)))
+        .children(keys::text_of(ActionId::ShowCommands, cx).map(|keys| div().text_size(letters(12., cx)).child(keys)))
         .on_click(cx.listener(|this, _, window, cx| this.run_action(ActionId::ShowCommands, window, cx)))
 }
 

@@ -15,7 +15,7 @@ use crate::{
         controls::{pressable, quiet},
         motion,
         text::{number, size, t, t_with},
-        theme::colors,
+        theme::{colors, letters},
     },
 };
 
@@ -116,7 +116,8 @@ impl SettingsView {
         let path = found.path.clone();
         let name = path.file_name().unwrap_or(path.as_os_str()).to_string_lossy().into_owned();
         let folder = path.parent().map(|folder| folder.to_string_lossy().into_owned());
-        let folder = folder.map(|folder| div().truncate().text_size(px(12.5)).text_color(colors.muted).child(folder));
+        let folder =
+            folder.map(|folder| div().truncate().text_size(letters(12.5, cx)).text_color(colors.muted).child(folder));
         pressable(("settings-found", place), t_with("settings.explore.show", path.display()), cx)
             .debug_selector(|| format!("settings-found-{place}"))
             .min_h(px(46.))
@@ -172,5 +173,5 @@ fn note(key: &'static str, cx: &App) -> Div {
 }
 
 fn small(text: String, cx: &App) -> Div {
-    div().flex_none().text_size(px(13.)).text_color(colors(cx).muted).child(text)
+    div().flex_none().text_size(letters(13., cx)).text_color(colors(cx).muted).child(text)
 }

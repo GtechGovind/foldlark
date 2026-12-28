@@ -12,14 +12,14 @@ use backend_core::{
     navigation::Place,
 };
 use backend_engine::{
-    Running, explorer,
+    Running, ease, explorer,
     instance::{Ask, Listener, Request},
     settings::SettingsNews,
 };
 use gpui::{App, Global, Task};
 
 use super::{Backend, background, taskbar};
-use crate::{transfers, window};
+use crate::{transfers, ui::theme::WindowsEase, window};
 
 /// The window waits no longer than this for the log file. The app also works without logs.
 const LOG_LIMIT: Duration = Duration::from_millis(50);
@@ -76,6 +76,7 @@ pub fn start_work(cx: &mut App) {
     cx.set_global(Working { problem: engine.settings.problem() });
     engine.search.start(&engine.settings);
     taskbar::start(cx);
+    follow_windows(cx);
     // A copy for a test must not replace the program of the user.
     if std::env::var_os(super::DATA).is_none() {
         explorer::refresh_program();
@@ -100,6 +101,21 @@ pub fn follow_settings(cx: &mut App) -> Task<()> {
             });
         }
     })
+}
+
+/// Contrast colours, text size and movement change while the app runs.
+fn follow_windows(cx: &mut App) {
+    // Without a thread the app follows at its next start.
+    let Ok(changes) = ease::watch() else { return };
+    cx.spawn(async move |cx| {
+        while let Some(now) = changes.next().await {
+            cx.update(|cx| {
+                cx.set_global(WindowsEase(now));
+                super::settings_changed(cx);
+            });
+        }
+    })
+    .detach();
 }
 
 fn follow_later_starts(listener: Listener, cx: &mut App) {

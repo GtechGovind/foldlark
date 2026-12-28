@@ -389,6 +389,7 @@ Ctrl+, opens Settings in a tab. "Find a setting" searches all pages. Every chang
 
 | Setting | Choices | Default |
 |---|---|---|
+| Language | Automatic (as Windows), English, Deutsch | Automatic |
 | Theme | Automatic (as Windows), Light, Dark | Automatic |
 | Own theme | None, your theme files, New theme | None |
 | Accent | Blue, Teal, Green, Orange, Red, Purple | Blue |
@@ -407,6 +408,10 @@ Ctrl+, opens Settings in a tab. "Find a setting" searches all pages. Every chang
 A small sample on the page follows every slider. Blur and See-through need Windows 11 version 22H2 or newer with
 transparency effects turned on, and they show only when the theme is the same as the theme of Windows. With
 Animations on, the app follows the animation setting of Windows.
+
+What you set in Windows under "Accessibility" is followed at once, also while Foldlark runs: a contrast theme with its
+colours, the text size, and "Animation effects" turned off. A contrast theme comes before your own colours, makes
+everything solid and draws lines in place of shadows.
 
 ### Files and folders
 
@@ -593,7 +598,8 @@ Open in File Explorer, Pin, New file, Restore, Empty Recycle Bin, Undo history.
 
 ## Known limits
 
-- Windows only, for PCs with an Intel or AMD processor. The app is in English.
+- Windows only, for PCs with an Intel or AMD processor. The app is in English and German.
+- Languages written from right to left are not there yet. Names in them show and can be typed.
 - Zip files and other archives open in File Explorer or in their own app. Foldlark does not look into them.
 - Phones, cameras, the Control Panel and libraries are shown by File Explorer.
 - Items that other programs add to the right-click menu of File Explorer are not shown.

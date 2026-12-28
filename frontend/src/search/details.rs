@@ -21,7 +21,7 @@ use crate::{
         controls::pressable,
         icons::{self, icon},
         text::{size, t},
-        theme::{colors, sizes},
+        theme::{colors, letters, sizes},
     },
 };
 
@@ -86,7 +86,7 @@ impl Palette {
                         .child(
                             div()
                                 .truncate()
-                                .text_size(px(16.))
+                                .text_size(letters(16., cx))
                                 .font_weight(FontWeight(660.))
                                 .child(choice.name().to_owned()),
                         )

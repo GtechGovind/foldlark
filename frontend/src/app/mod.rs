@@ -13,7 +13,7 @@ use std::{path::PathBuf, time::Duration};
 
 use backend_core::logs::{self, events};
 use backend_engine::{
-    Engine, explorer,
+    Engine, ease, explorer,
     instance::{self, Ask, Start},
 };
 use gpui::{App, Global, QuitMode, WindowingRequest};
@@ -80,6 +80,8 @@ pub fn run() {
         cx.set_app_identity(NAME, NAME);
         gpui_component::init(cx);
         ui::theme::allow_mica(instance::can_draw_mica(), cx);
+        cx.set_global(ui::theme::WindowsEase(ease::Ease::read()));
+        cx.set_global(ui::language::WindowsLanguages(ease::languages()));
         Backend::install(engine, cx);
         look::apply_look(cx);
         cx.set_global(start::LaterStarts(listener));

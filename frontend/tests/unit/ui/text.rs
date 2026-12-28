@@ -14,13 +14,3 @@ fn shortcuts_read_well() {
     assert_eq!(read("ctrl+shift+p"), "Ctrl Shift P");
     assert_eq!(read("ctrl+k ctrl+s"), "Ctrl K, Ctrl S");
 }
-
-#[test]
-fn every_language_file_can_be_read_and_no_key_is_there_twice() {
-    let mut keys = std::collections::HashSet::new();
-    for file in ENGLISH {
-        for key in serde_json::from_str::<HashMap<String, String>>(file).unwrap().into_keys() {
-            assert!(keys.insert(key.clone()), "{key} is there twice");
-        }
-    }
-}

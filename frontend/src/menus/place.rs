@@ -12,7 +12,8 @@ pub const LINE: Pixels = px(13.);
 pub const TILE: Pixels = px(58.);
 /// Between the tiles and the rows.
 pub const TILE_GAP: Pixels = px(8.);
-const WIDTH: Pixels = px(300.);
+/// The least width. Long words need more.
+pub const WIDTH: Pixels = px(300.);
 /// Space that stays free between the menu and the edge of the window.
 const EDGE: Pixels = px(8.);
 /// Between a menu and the one beside it.
@@ -61,7 +62,7 @@ pub fn beside(menu: &Menu, parent: Bounds<Pixels>, row_top: Pixels, window: Size
 }
 
 fn fitted(menu: &Menu, window: Size<Pixels>) -> Size<Pixels> {
-    size(WIDTH.min(window.width - EDGE * 2.), height(menu).min(window.height - EDGE * 2.))
+    size(menu.width.min(window.width - EDGE * 2.), height(menu).min(window.height - EDGE * 2.))
 }
 
 #[cfg(test)]

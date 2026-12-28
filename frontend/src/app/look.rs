@@ -1,12 +1,14 @@
 //! Makes the settings visible: colours, glass and motion, in every window.
 
 use backend_core::settings::{Motion, Settings};
-use backend_engine::instance;
 use gpui::App;
 
 use super::{Backend, own_theme, taskbar};
 use crate::{
-    ui::{keys, motion, theme},
+    ui::{
+        keys, language, motion,
+        theme::{self, WindowsEase},
+    },
     window,
 };
 
@@ -19,7 +21,9 @@ pub fn apply_look(cx: &mut App) {
 
 pub(super) fn show_look(cx: &mut App) {
     let settings = Backend::engine(cx).settings.read(Settings::clone);
-    cx.set_reduce_motion(settings.motion == Motion::Off || !instance::has_animations());
+    language::set(settings.language, cx);
+    let has_animations = cx.try_global::<WindowsEase>().is_none_or(|ease| ease.0.has_animations);
+    cx.set_reduce_motion(settings.motion == Motion::Off || !has_animations);
     keys::set(&settings, cx);
     motion::set(&settings, cx);
     theme::apply(&settings, cx);

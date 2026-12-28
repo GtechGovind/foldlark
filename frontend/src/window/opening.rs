@@ -127,6 +127,15 @@ pub fn tell(key: &'static str, cx: &mut App) {
 }
 
 impl MainWindow {
+    /// Empty text boxes say what they are for. They keep that text, so a new language has to be given to them.
+    fn name_boxes(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        self.address.name_box(window, cx);
+        self.palette.update(cx, |palette, cx| palette.name_box(window, cx));
+        for folder in self.panes.values().filter_map(|pane| pane.folder.as_ref()) {
+            folder.update(cx, |folder, cx| folder.name_filter(window, cx));
+        }
+    }
+
     /// When Home has been switched off, no tab stays there.
     fn leave_home(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         let place = home(cx);
@@ -163,6 +172,7 @@ pub fn settings_changed(cx: &mut App) {
                     folder.update(cx, FolderView::settings_changed);
                 }
                 this.leave_home(window, cx);
+                this.name_boxes(window, cx);
                 this.details_follow(window, cx);
             });
         });

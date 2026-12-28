@@ -2,13 +2,15 @@
 //!
 //! The key is given by whoever uses it, so tests work below a key of their own.
 
+use crate::signal::Signal;
 use windows::{
     Win32::{
-        Foundation::{ERROR_FILE_NOT_FOUND, ERROR_NO_MORE_ITEMS, WIN32_ERROR},
+        Foundation::{ERROR_FILE_NOT_FOUND, ERROR_NO_MORE_ITEMS, HANDLE, WIN32_ERROR},
         System::Registry::{
-            HKEY, HKEY_CURRENT_USER, KEY_READ, KEY_WRITE, REG_DWORD, REG_OPTION_NON_VOLATILE, REG_SAM_FLAGS, REG_SZ,
-            REG_VALUE_TYPE, RegCloseKey, RegCreateKeyExW, RegDeleteKeyW, RegDeleteTreeW, RegDeleteValueW,
-            RegEnumKeyExW, RegOpenKeyExW, RegQueryInfoKeyW, RegQueryValueExW, RegSetValueExW,
+            HKEY, HKEY_CURRENT_USER, KEY_READ, KEY_WRITE, REG_DWORD, REG_NOTIFY_CHANGE_LAST_SET,
+            REG_NOTIFY_CHANGE_NAME, REG_OPTION_NON_VOLATILE, REG_SAM_FLAGS, REG_SZ, REG_VALUE_TYPE, RegCloseKey,
+            RegCreateKeyExW, RegDeleteKeyW, RegDeleteTreeW, RegDeleteValueW, RegEnumKeyExW, RegNotifyChangeKeyValue,
+            RegOpenKeyExW, RegQueryInfoKeyW, RegQueryValueExW, RegSetValueExW,
         },
     },
     core::{HSTRING, PWSTR, Result},
@@ -16,6 +18,20 @@ use windows::{
 
 /// An open key. Paths are below it.
 pub struct Key(HKEY);
+
+/// Is set once something changes in a key.
+pub struct Heard {
+    /// Must close first, because that sets the signal too.
+    _key: Key,
+    signal: Signal,
+}
+
+impl Heard {
+    /// For waiting on several things at once. Valid as long as this lives.
+    pub fn handle(&self) -> HANDLE {
+        self.signal.handle()
+    }
+}
 
 /// A value with its type, kept exactly as Windows stores it.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -40,6 +56,17 @@ impl Value {
 }
 
 impl Key {
+    /// Hears the next change of the names and values in the key at `path`, or also in all keys below it.
+    /// Only while the thread that asks goes on. `None` when there is no such key.
+    pub fn hear(&self, path: &str, below: bool) -> Option<Heard> {
+        let key = self.open(path).ok()??;
+        let signal = Signal::new().ok()?;
+        let what = REG_NOTIFY_CHANGE_LAST_SET | REG_NOTIFY_CHANGE_NAME;
+        // SAFETY: the key and the signal are open, and `Heard` keeps both.
+        let asked = unsafe { RegNotifyChangeKeyValue(key.0, below, what, Some(signal.handle()), true) };
+        asked.is_ok().then_some(Heard { _key: key, signal })
+    }
+
     /// The settings of the signed-in user. Needs no admin rights.
     pub fn of_user() -> Self {
         Self(HKEY_CURRENT_USER)

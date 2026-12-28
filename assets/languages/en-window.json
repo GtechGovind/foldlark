@@ -67,6 +67,8 @@
   "window.selected": "{} selected",
   "window.selected_of": "{} of {all} selected",
   "window.filtered": "{} hidden by the filter",
+  "window.number.thousands": ",",
+  "window.number.decimal": ".",
   "window.size.bytes": "{} bytes",
   "window.size.kb": "{} KB",
   "window.size.mb": "{} MB",

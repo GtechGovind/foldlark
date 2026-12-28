@@ -45,6 +45,7 @@ pub const SETTINGS_SAVE: &str = "settings.save";
 pub const STORE_OPEN: &str = "store.open";
 pub const STORE_UPGRADE: &str = "store.upgrade";
 pub const TAB_OPEN: &str = "tab.open";
+pub const LANGUAGE_CHANGE: &str = "language.change";
 pub const TERMINAL_OPEN: &str = "terminal.open";
 pub const THEME_CHANGE: &str = "theme.change";
 pub const THUMBS_LOAD: &str = "thumbs.load";

@@ -74,3 +74,43 @@ fn a_wild_edit_of_the_file_cannot_make_the_app_unusable(cx: &mut gpui::TestAppCo
         assert!(colors(cx).frame.a > 0.39);
     });
 }
+
+#[gpui::test]
+fn a_contrast_theme_and_the_text_size_of_windows_come_first(cx: &mut gpui::TestAppContext) {
+    use backend_engine::ease::ContrastColors;
+    cx.update(|cx| {
+        gpui_component::init(cx);
+        allow_mica(true, cx);
+        let settings = Settings { theme: settings::Theme::Light, shadow: 100, ..Settings::default() };
+        apply(&settings, cx);
+        let (text, row, before) = (sizes(cx).text, sizes(cx).row, letters(13., cx));
+        let night = ContrastColors {
+            window: 0,
+            text: 0xFF_FFFF,
+            button: 0,
+            selected: 0xD6_B4FD,
+            on_selected: 0x2B_2B2B,
+            link: 0x80_80FF,
+        };
+        cx.set_global(WindowsEase(Ease { contrast: Some(night), text: 200, has_animations: false }));
+        let own = theme_file::OwnTheme { file: Some(theme_file::from_colors("Mine", ours(false))), problem: None };
+        cx.set_global(own);
+        apply(&settings, cx);
+        let now = colors(cx);
+        assert_eq!(
+            (now.panel, now.text, now.accent, now.dark, now.frame.a),
+            (rgb(0), rgb(0xFF_FFFF), rgb(0xD6_B4FD), true, 1.)
+        );
+        assert_eq!(
+            shadow(true, cx).first().map(|line| line.blur_radius),
+            Some(px(0.)),
+            "a line in place of the shadow"
+        );
+        assert!(
+            sizes(cx).text == (text * 2.).min(MOST_TEXT) && sizes(cx).row > row && letters(13., cx) == before * 1.5
+        );
+        cx.set_global(WindowsEase(Ease { contrast: None, text: 100, has_animations: true }));
+        apply(&settings, cx);
+        assert_eq!((sizes(cx).text, colors(cx).dark, letters(13., cx)), (text, false, before));
+    });
+}

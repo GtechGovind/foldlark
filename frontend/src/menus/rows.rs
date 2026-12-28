@@ -7,8 +7,9 @@ use backend_core::{
     items::ItemPath,
 };
 use backend_engine::shell::{App as OtherApp, Verb};
-use gpui::{App, SharedString, Window};
+use gpui::{App, Pixels, SharedString, Window};
 
+use super::place::WIDTH;
 use crate::app::Command;
 
 /// Buttons side by side at the top, and below them the rows, in groups with a line between them.
@@ -16,6 +17,8 @@ use crate::app::Command;
 pub struct Menu {
     pub tiles: Vec<Row>,
     pub groups: Vec<Vec<Row>>,
+    /// Set when it opens, once the words are known.
+    pub width: Pixels,
 }
 
 /// One row. Texts are keys from the language file.
@@ -57,7 +60,8 @@ pub enum Choice {
 impl Menu {
     /// Leaves out empty groups.
     pub fn new(groups: Vec<Vec<Row>>) -> Self {
-        Self { tiles: Vec::new(), groups: groups.into_iter().filter(|group| !group.is_empty()).collect() }
+        let groups = groups.into_iter().filter(|group| !group.is_empty()).collect();
+        Self { tiles: Vec::new(), groups, width: WIDTH }
     }
 
     /// The tiles and then the rows, in the order they are counted in.

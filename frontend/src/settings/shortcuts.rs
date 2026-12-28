@@ -16,7 +16,7 @@ use crate::ui::{
     controls::pressable,
     keys::map_of,
     text::{shortcut, t, t_with},
-    theme::colors,
+    theme::{colors, letters},
 };
 
 pub const PAGE: Page = Page {
@@ -149,7 +149,11 @@ impl SettingsView {
             });
         let taken = owner.map(|owner| {
             let words = t_with("settings.keys.taken", t(owner.action().name));
-            div().debug_selector(|| "keys-taken".into()).text_size(px(13.)).text_color(colors(cx).danger).child(words)
+            div()
+                .debug_selector(|| "keys-taken".into())
+                .text_size(letters(13., cx))
+                .text_color(colors(cx).danger)
+                .child(words)
         });
         let mut choices = div().pb(px(6.)).flex().flex_wrap().items_center().justify_end().gap(px(8.)).children(taken);
         let mut choice = |label: &'static str, work: fn(&mut Self, ActionId, &mut Context<Self>)| {

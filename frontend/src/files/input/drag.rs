@@ -22,7 +22,7 @@ use crate::{
     app::{Backend, Command, FileWork},
     ui::{
         text::{number, t, t_with},
-        theme::{colors, shadow},
+        theme::{colors, letters, shadow},
     },
 };
 
@@ -237,7 +237,7 @@ impl FolderView {
                 div().min_w_0().child(div().truncate().font_weight(FontWeight(640.)).child(what)).child(
                     div()
                         .truncate()
-                        .text_size(px(12.5))
+                        .text_size(letters(12.5, cx))
                         .text_color(colors.muted)
                         .when(over.how.is_err(), |text| text.text_color(colors.danger))
                         .child(text),

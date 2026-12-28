@@ -11,7 +11,10 @@ use gpui::{
 use super::{SettingsView, controls::button, draw::row};
 use crate::{
     app::{self, Backend},
-    ui::{text::t, theme::colors},
+    ui::{
+        text::t,
+        theme::{colors, letters},
+    },
     window,
 };
 
@@ -35,7 +38,8 @@ impl SettingsView {
         }
         let stop = button(None, "settings.share.stop", t("settings.share.stop_it"), cx)
             .on_click(cx.listener(|_, _, _, cx| Self::share(None, cx)));
-        let path = div().min_w_0().truncate().text_size(px(13.)).text_color(colors(cx).muted).child(folder.clone());
+        let path =
+            div().min_w_0().truncate().text_size(letters(13., cx)).text_color(colors(cx).muted).child(folder.clone());
         row(t(label), controls().child(path).child(choose).child(stop)).into_any_element()
     }
 

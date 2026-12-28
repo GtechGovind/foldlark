@@ -25,7 +25,7 @@ use crate::{
         icons::icon,
         motion,
         text::{number, t, t_with},
-        theme::{colors, shadow, sizes},
+        theme::{colors, letters, shadow, sizes},
     },
 };
 
@@ -174,7 +174,7 @@ impl Palette {
                     .flex_1()
                     .h(px(44.))
                     .px_0()
-                    .text_size(px(22.))
+                    .text_size(letters(22., cx))
                     // Room for the lower part of letters such as g.
                     .line_height(px(32.))
                     .font_weight(FontWeight(560.))
@@ -295,7 +295,7 @@ impl Palette {
             .pt(px(48.))
             .px(px(20.))
             .child(icon("search-x", px(34.)).text_color(muted))
-            .child(div().max_w_full().truncate().text_size(px(17.)).font_weight(FontWeight(660.)).child(title))
+            .child(div().max_w_full().truncate().text_size(letters(17., cx)).font_weight(FontWeight(660.)).child(title))
             .when(can_widen, |block| {
                 let button = text_button("everywhere", t("search.look_everywhere"), false, cx);
                 block.child(button.mt(px(8.)).icon(component_icon("drive")).on_click(everywhere))

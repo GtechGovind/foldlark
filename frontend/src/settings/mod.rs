@@ -203,6 +203,7 @@ impl SettingsView {
         if (new.index, &new.index_skips) != (self.saved.index, &self.saved.index_skips) {
             self.read_index(cx);
         }
+        self.find.update(cx, |find, cx| find.set_placeholder(t("settings.find"), window, cx));
         self.saved = new.clone();
         self.now = new;
         for (slider, range) in self.sliders.values() {

@@ -27,7 +27,7 @@ use crate::{
         controls::pressable,
         icons, motion,
         text::{number, t, t_with},
-        theme::{MONO, colors, shadow, sizes},
+        theme::{MONO, colors, letters, shadow, sizes},
     },
 };
 
@@ -150,7 +150,7 @@ impl MainWindow {
                     .children(title.clone().map(|title| {
                         div()
                             .flex_none()
-                            .text_size(px(16.))
+                            .text_size(letters(16., cx))
                             .line_height(relative(1.25))
                             .font_weight(FontWeight(700.))
                             .child(title)
@@ -158,7 +158,7 @@ impl MainWindow {
                     .child(
                         div()
                             .whitespace_nowrap()
-                            .text_size(px(11.))
+                            .text_size(letters(11., cx))
                             .line_height(px(16.))
                             .when(title.is_none(), |rows| rows.font_family(MONO))
                             .child(rows.clone()),
@@ -190,7 +190,9 @@ impl MainWindow {
             .flex()
             .flex_col()
             .gap(px(PADDING))
-            .child(div().text_size(px(16.)).line_height(relative(1.3)).font_weight(FontWeight(660.)).child(name))
+            .child(
+                div().text_size(letters(16., cx)).line_height(relative(1.3)).font_weight(FontWeight(660.)).child(name),
+            )
             .child(div().flex().flex_col().gap(px(9.)).children(rows))
     }
 }

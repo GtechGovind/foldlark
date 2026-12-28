@@ -16,7 +16,7 @@ use crate::ui::{
     controls::pressable,
     icons::{folder, icon},
     text::{number, t, t_with},
-    theme::{colors, shadow, sizes},
+    theme::{colors, letters, shadow, sizes},
 };
 
 impl MainWindow {
@@ -61,7 +61,7 @@ impl MainWindow {
                 .px(px(24.))
                 .pt(px(19.))
                 .when(moved < 0., |under| under.flex().justify_end())
-                .text_size(px(24.))
+                .text_size(letters(24., cx))
                 .font_weight(gpui::FontWeight(680.))
                 .text_color(colors.muted)
                 .child(words::place_name(place, &self.sidebar.drives))
@@ -204,11 +204,9 @@ impl MainWindow {
             .font_weight(gpui::FontWeight(560.))
             .when(starts_with_drive, |row| row.child(icon("drive", px(17.)).text_color(colors.muted)))
             .children(parts)
-            .children(
-                count
-                    .filter(|_| is_open)
-                    .map(|count| div().pl(px(4.)).text_size(px(13.)).font_weight(gpui::FontWeight(400.)).child(count)),
-            )
+            .children(count.filter(|_| is_open).map(|count| {
+                div().pl(px(4.)).text_size(letters(13., cx)).font_weight(gpui::FontWeight(400.)).child(count)
+            }))
     }
 
     /// The folders of an opened sheet, with the one we are in marked.

@@ -9,7 +9,7 @@ use gpui_component::dialog::{Dialog, DialogEntrance};
 use crate::ui::{
     controls::pressable,
     icons::icon,
-    theme::{colors, shadow, sizes},
+    theme::{colors, letters, shadow, sizes},
 };
 
 /// Text that a screen reader can stop at.
@@ -82,7 +82,7 @@ pub fn question(name: &'static str, color: Rgba, title: String, meaning: String,
             .min_w_0()
             .child(
                 text("transfers-ask", title)
-                    .text_size(px(18.))
+                    .text_size(letters(18., cx))
                     .line_height(relative(1.3))
                     .font_weight(FontWeight(680.)),
             )

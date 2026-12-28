@@ -22,7 +22,7 @@ use crate::{
         controls::{pressable, quiet},
         icons::icon,
         text::{press_parts, t},
-        theme::{accent_color, colors},
+        theme::{accent_color, colors, letters},
     },
 };
 
@@ -78,10 +78,10 @@ pub fn segments<T: Copy + PartialEq + 'static>(
             .debug_selector(|| format!("{label}-{name}"))
             .role(Role::RadioButton)
             .aria_toggled(is_chosen.into())
-            .h(px(32.))
+            .min_h(px(32.))
+            .max_w_full()
             .px(px(16.))
             .rounded(px(9.))
-            .whitespace_nowrap()
             .cursor_pointer()
             .font_weight(FontWeight(if is_chosen { 640. } else { 480. }))
             .when(is_chosen, |segment| segment.bg(colors.panel))
@@ -89,7 +89,9 @@ pub fn segments<T: Copy + PartialEq + 'static>(
             .on_click(move |_, window, cx| choose(value, window, cx))
     };
     let frame = gpui::Rgba { a: 1., ..colors.frame };
-    div().flex().flex_none().p(px(3.)).rounded(px(12.)).bg(frame).children(values.into_iter().map(segment))
+    // Long words of a language go to a second line.
+    let segments = div().flex().flex_wrap().min_w_0().max_w_full().p(px(3.)).rounded(px(12.)).bg(frame);
+    segments.children(values.into_iter().map(segment))
 }
 
 /// The chosen value, which opens a menu with the others.
@@ -223,7 +225,7 @@ pub fn key_caps(names: impl IntoIterator<Item = String>, cx: &App) -> Div {
             .justify_center()
             .rounded(px(7.))
             .bg(quiet(cx))
-            .text_size(px(12.5))
+            .text_size(letters(12.5, cx))
             .font_weight(FontWeight(560.))
             .child(name)
     };

@@ -19,7 +19,7 @@ use crate::{
     app::{Command, FileWork},
     ui::{
         text::{t, t_with},
-        theme::{colors, shadow},
+        theme::{colors, letters, shadow},
     },
 };
 
@@ -181,7 +181,7 @@ impl FolderView {
                 .rounded(px(10.))
                 .bg(colors.panel)
                 .shadow(shadow(true, cx))
-                .text_size(px(12.5))
+                .text_size(letters(12.5, cx))
                 .when(problem.is_final, |text| text.text_color(colors.danger))
                 .child(problem.text.clone());
             // Drawn above the rows below it.

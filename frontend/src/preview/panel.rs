@@ -15,7 +15,7 @@ use crate::ui::{
     icons::icon,
     motion,
     text::{number, size as bytes, t, t_with},
-    theme::{colors, shadow, sizes},
+    theme::{colors, letters, shadow, sizes},
 };
 
 const HEADER: f32 = 70.;
@@ -200,7 +200,7 @@ fn header(shown: &Shown, cx: &mut Context<Preview>) -> impl IntoElement + use<> 
                         .role(Role::Label)
                         .aria_label(shown.name.clone())
                         .truncate()
-                        .text_size(px(17.))
+                        .text_size(letters(17., cx))
                         .line_height(px(23.))
                         .font_weight(FontWeight(660.))
                         .child(shown.name.clone()),
@@ -214,7 +214,7 @@ fn header(shown: &Shown, cx: &mut Context<Preview>) -> impl IntoElement + use<> 
                         .h(px(18.))
                         .line_height(px(18.))
                         .truncate()
-                        .text_size(px(13.))
+                        .text_size(letters(13., cx))
                         .text_color(muted)
                         .child(facts(shown, cx)),
                 ),
@@ -287,7 +287,7 @@ fn problem(code: &'static str, cx: &App) -> AnyElement {
         .max_w_full()
         .px(px(20.))
         .text_center()
-        .text_size(px(16.))
+        .text_size(letters(16., cx))
         .font_weight(FontWeight(640.))
         .child(icon(sign, px(40.)).text_color(colors(cx).muted))
         .child(problem_text(code))

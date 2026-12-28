@@ -6,7 +6,7 @@ use backend_core::{
 };
 
 use super::{arrange::home_name, shortcuts::actions_about};
-use crate::ui::text::{t, t_with};
+use crate::ui::text::{decimal, t, t_with};
 
 pub struct Page {
     /// Its name, as a key of the language file.
@@ -112,7 +112,7 @@ impl Range {
         match self.words {
             Words::Pixels => t_with("settings.pixels", value),
             Words::Percent => t_with("settings.percent", value),
-            Words::Times => t_with("settings.times", format!("{:.1}", f32::from(value) / 100.)),
+            Words::Times => t_with("settings.times", decimal(f64::from(value) / 100., 1)),
             Words::Number => value.to_string(),
             Words::Names(names) => {
                 let part = usize::from(value.saturating_sub(self.least)) * names.len();

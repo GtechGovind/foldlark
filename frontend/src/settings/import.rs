@@ -8,7 +8,7 @@ use crate::{
     app::{self, Backend},
     ui::{
         text::{number, t, t_with},
-        theme::colors,
+        theme::{colors, letters},
     },
 };
 
@@ -40,7 +40,7 @@ impl SettingsView {
             .items_center()
             .justify_end()
             .gap(px(12.))
-            .child(div().text_size(px(13.)).text_color(color).child(words))
+            .child(div().text_size(letters(13., cx)).text_color(color).child(words))
             .child(start);
         row(t(label), control).into_any_element()
     }

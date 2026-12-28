@@ -18,6 +18,7 @@ mod rows_tests;
 #[cfg(test)]
 #[path = "../../tests/unit/menus.rs"]
 mod tests;
+mod width;
 mod work;
 
 use backend_core::{actions::Situation, items::ItemPath, items::SortOrder, navigation::Place};

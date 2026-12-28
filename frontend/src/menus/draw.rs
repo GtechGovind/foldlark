@@ -15,7 +15,7 @@ use crate::ui::{
     icons::icon,
     keys,
     text::t,
-    theme::{Colors, colors, shadow, sizes},
+    theme::{Colors, colors, letters, shadow, sizes},
 };
 
 /// One of the two menus on the screen.
@@ -161,7 +161,7 @@ fn tile(row: &Row, at: usize, part: Part, cx: &mut Context<MenuLayer>) -> impl I
         .rounded(px(11.))
         .when(part.lit != Some(at), |tile| tile.bg(quiet))
         .children(row.icon.map(|name| icon(name, px(20.)).text_color(text_color(row, &colors(cx)))))
-        .child(div().text_size(px(12.)).line_height(relative(1.2)).child(t(row.label)))
+        .child(div().text_size(letters(12., cx)).line_height(relative(1.2)).child(t(row.label)))
 }
 
 fn line_of(row: &Row, at: usize, part: Part, cx: &mut Context<MenuLayer>) -> impl IntoElement + use<> {
@@ -176,7 +176,7 @@ fn line_of(row: &Row, at: usize, part: Part, cx: &mut Context<MenuLayer>) -> imp
         .child(mark(row, has_icons, &colors))
         // A long app name is cut short instead of making the menu wider.
         .child(div().flex_1().min_w_0().truncate().child(name(row)))
-        .children(hint.map(|hint| div().flex_none().text_size(px(12.5)).text_color(colors.muted).child(hint)))
+        .children(hint.map(|hint| div().flex_none().text_size(letters(12.5, cx)).text_color(colors.muted).child(hint)))
         .when(row.checked == Some(true), |line| line.child(icon("check", px(17.)).text_color(colors.accent_text)))
         .when(row.sub.is_some(), |line| line.child(icon("chevron-right", px(17.)).text_color(colors.muted)))
 }
@@ -215,12 +215,12 @@ fn text_color(row: &Row, colors: &Colors) -> Rgba {
     }
 }
 
-fn name(row: &Row) -> SharedString {
+pub fn name(row: &Row) -> SharedString {
     row.name.clone().unwrap_or_else(|| t(row.label).into())
 }
 
 /// The keys at the right, or why the row cannot be chosen.
-fn hint(row: &Row, cx: &App) -> Option<SharedString> {
+pub fn hint(row: &Row, cx: &App) -> Option<SharedString> {
     match (row.blocked, row.shortcut) {
         (Some(""), _) | (None, None) => None,
         (Some(reason), _) => Some(t(reason).into()),

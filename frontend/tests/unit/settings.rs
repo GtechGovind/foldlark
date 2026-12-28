@@ -16,10 +16,11 @@ use std::{
 
 use backend_core::{
     items::{Item, ItemKind},
-    settings::{Accent, NewTab, Theme},
+    settings::{Accent, Language, NewTab, Theme},
 };
 use backend_engine::{
     Engine,
+    ease::Ease,
     search::{Explored, IndexDrive, IndexInfo, IndexState, KindShare},
 };
 use gpui::{
@@ -393,6 +394,34 @@ fn nothing_is_read_again_for_a_page_that_is_not_on_the_screen(cx: &mut TestAppCo
 #[gpui::test]
 fn every_page_fits_in_a_large_and_in_the_smallest_window(cx: &mut TestAppContext) {
     let mut test = Test::new(cx);
+    all_pages_fit(&mut test);
+}
+
+#[gpui::test]
+fn long_german_words_and_larger_text_fit_too(cx: &mut TestAppContext) {
+    let mut test = Test::new(cx);
+    test.cx.update(|_, cx| {
+        let ease = Ease { contrast: None, text: 150, has_animations: true };
+        cx.set_global(theme::WindowsEase(ease));
+        app::change_settings(|new| new.language = Language::German, cx);
+    });
+    test.until("the language", |saved| saved.language == Language::German);
+    assert_eq!(t("settings.title"), "Einstellungen");
+    all_pages_fit(&mut test);
+}
+
+#[gpui::test]
+fn letters_of_every_writing_can_be_typed(cx: &mut TestAppContext) {
+    let mut test = Test::new(cx);
+    test.click("settings-find");
+    for word in ["写真", "しゃしん", "तस्वीरें", "صور"] {
+        test.cx.simulate_keystrokes("ctrl-a");
+        test.cx.simulate_input(word);
+        assert_eq!(test.view.read_with(test.cx, |view, _| view.wanted.clone()), word);
+    }
+}
+
+fn all_pages_fit(test: &mut Test) {
     for sheet in SHEETS {
         test.resize(sheet);
         for page in PAGES {

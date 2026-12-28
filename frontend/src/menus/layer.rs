@@ -16,6 +16,7 @@ use super::{
     open::{Beside, Open},
     place,
     rows::Menu,
+    width,
     work::carry_out,
 };
 use crate::app::{Backend, Run};
@@ -134,10 +135,18 @@ impl MenuLayer {
         self.place(menu, position, run, window, cx);
     }
 
-    fn place(&mut self, menu: Menu, position: Point<Pixels>, run: Run, window: &mut Window, cx: &mut Context<Self>) {
+    fn place(
+        &mut self,
+        mut menu: Menu,
+        position: Point<Pixels>,
+        run: Run,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
         if menu.is_empty() {
             return;
         }
+        width::fit(&mut menu, window, cx);
         let before = window.focused(cx);
         let focus = cx.focus_handle();
         focus.focus(window, cx);

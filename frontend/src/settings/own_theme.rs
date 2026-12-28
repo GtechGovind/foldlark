@@ -18,7 +18,7 @@ use crate::{
     menus::{self, Choice, Menu, Row},
     ui::{
         text::t,
-        theme::colors,
+        theme::{colors, letters},
         theme_file::{OwnTheme, from_colors},
     },
     window,
@@ -57,8 +57,9 @@ impl SettingsView {
                 .on_click(cx.listener(|view, _, _, cx| view.edit_theme(cx)))
         });
         let problem = cx.try_global::<OwnTheme>().and_then(|own| own.problem).filter(|_| !file.is_empty());
-        let problem = problem
-            .map(|problem| div().text_size(px(13.)).text_color(colors(cx).danger).child(t(problem)).into_any_element());
+        let problem = problem.map(|problem| {
+            div().text_size(letters(13., cx)).text_color(colors(cx).danger).child(t(problem)).into_any_element()
+        });
         let controls =
             div().flex().flex_wrap().items_center().justify_end().gap(px(8.)).children(problem).children(edit);
         row(t(label), controls.child(choose)).into_any_element()

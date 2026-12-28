@@ -14,7 +14,7 @@ use crate::ui::{
     controls::{pressable, quiet},
     icons::icon,
     text::t,
-    theme::colors,
+    theme::{colors, letters},
 };
 
 /// How much fits side by side.
@@ -83,7 +83,9 @@ impl SettingsView {
                     .role(Role::Heading)
                     .aria_label(t("settings.title"))
                     .flex_1()
-                    .text_size(px(24.))
+                    .min_w_0()
+                    .truncate()
+                    .text_size(letters(24., cx))
                     .font_weight(FontWeight(680.))
                     .child(t("settings.title")),
             )
@@ -171,7 +173,7 @@ impl SettingsView {
             .pl(side)
             .pr(px(if self.room == Room::Narrow { 16. } else { 30. }))
             .pb(px(26.))
-            .text_size(px(15.))
+            .text_size(letters(15., cx))
             .child(
                 div()
                     .id("settings-page-title")
@@ -179,7 +181,7 @@ impl SettingsView {
                     .aria_label(title)
                     .pt(px(8.))
                     .pb(px(18.))
-                    .text_size(px(20.))
+                    .text_size(letters(20., cx))
                     .font_weight(FontWeight(680.))
                     .child(title),
             )
@@ -288,7 +290,12 @@ fn column(groups: Vec<AnyElement>) -> Div {
 
 fn titled(title: &'static str, rows: Vec<AnyElement>, cx: &App) -> AnyElement {
     let title = (!title.is_empty()).then(|| {
-        div().pb(px(4.)).text_size(px(13.)).font_weight(FontWeight(640.)).text_color(colors(cx).muted).child(title)
+        div()
+            .pb(px(4.))
+            .text_size(letters(13., cx))
+            .font_weight(FontWeight(640.))
+            .text_color(colors(cx).muted)
+            .child(title)
     });
     div().children(title).children(rows).into_any_element()
 }

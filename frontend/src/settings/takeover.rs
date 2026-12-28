@@ -17,7 +17,7 @@ use crate::{
     app::Command,
     ui::{
         text::{t, t_with},
-        theme::colors,
+        theme::{colors, letters},
     },
     window,
 };
@@ -63,7 +63,7 @@ impl SettingsView {
             .flex()
             .items_center()
             .gap(px(12.))
-            .child(div().text_size(px(13.)).text_color(color).child(t(words)))
+            .child(div().text_size(letters(13., cx)).text_color(color).child(t(words)))
             .child(switch(t(label), state.is_some_and(|state| state != Takeover::Off), change, cx));
         // The switch alone would hide that something is wrong, so both ways out are shown.
         let repair = (state == Some(Takeover::Broken)).then(|| {

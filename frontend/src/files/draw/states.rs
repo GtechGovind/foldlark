@@ -14,7 +14,7 @@ use crate::{
         controls::{component_icon, text_button},
         icons::icon,
         text::{t, t_with},
-        theme::colors,
+        theme::{colors, letters},
     },
 };
 
@@ -152,5 +152,7 @@ fn card(sign: &'static str, text: impl Into<SharedString>, cx: &App) -> Stateful
         .pb(px(36.))
         .overflow_y_scroll()
         .child(icon(sign, px(40.)).text_color(colors(cx).muted))
-        .child(div().max_w(px(300.)).text_center().text_size(px(16.)).font_weight(FontWeight(640.)).child(text))
+        .child(
+            div().max_w(px(300.)).text_center().text_size(letters(16., cx)).font_weight(FontWeight(640.)).child(text),
+        )
 }

@@ -6,7 +6,7 @@ use backend_core::items::{Age, Item, ItemKind, calendar, day_of};
 use gpui::{Rgba, SharedString};
 
 use crate::ui::{
-    text::{t, t_with},
+    text::{decimal, t, t_with},
     theme::Colors,
 };
 
@@ -143,7 +143,7 @@ fn size(bytes: u64) -> String {
         value /= 1024.;
         unit += 1;
     }
-    t_with(UNITS[unit], if value < 9.95 { format!("{value:.1}") } else { format!("{value:.0}") })
+    t_with(UNITS[unit], decimal(value, usize::from(value < 9.95)))
 }
 
 const MONTHS: [&str; 12] = [
@@ -178,7 +178,7 @@ pub fn date(date: Option<SystemTime>, now: SystemTime, offset: i64) -> String {
             _ => {}
         }
     }
-    let day = t_with("files.date.day", t(MONTHS[month - 1])).replacen("{}", &of_month.to_string(), 1);
+    let day = t_with("files.date.day", t(MONTHS[month - 1])).replacen("{day}", &of_month.to_string(), 1);
     if year == this_year { day } else { t_with("files.date.year", day).replacen("{}", &year.to_string(), 1) }
 }
 
@@ -197,7 +197,8 @@ pub fn changed(date: Option<SystemTime>, now: SystemTime, offset: i64, has_title
         _ => {
             let ((year, month, of_month), (this_year, ..)) = (calendar(day), calendar(today));
             let month = t(MONTHS[month - 1]);
-            if year == this_year { format!("{of_month} {month}") } else { format!("{of_month} {month} {year}") }
+            let day = t_with("files.date.short", month).replacen("{day}", &of_month.to_string(), 1);
+            if year == this_year { day } else { format!("{day} {year}") }
         }
     }
 }

@@ -4,7 +4,7 @@ use std::path::Path;
 
 use backend_core::{items::ItemKind, navigation::Place, settings::HomePart};
 use gpui::{
-    ClickEvent, Context, Div, FontWeight, IntoElement, MouseButton, ParentElement, Render, Role, Stateful, Styled,
+    App, ClickEvent, Context, Div, FontWeight, IntoElement, MouseButton, ParentElement, Render, Role, Stateful, Styled,
     Window, div, prelude::*, px, relative,
 };
 use gpui_component::scroll::ScrollableElement;
@@ -21,7 +21,7 @@ use crate::{
         icons::icon,
         motion::waiting,
         text::t,
-        theme::{colors, sizes},
+        theme::{colors, letters, sizes},
     },
 };
 
@@ -64,16 +64,17 @@ impl HomeView {
     fn draw_apps(&self, cx: &Context<Self>) -> impl IntoElement + use<> {
         let apps = self.apps.iter().enumerate();
         let apps = apps.map(|(place, app)| draw_app(app, self.icons.get(&app.id).cloned(), place, cx));
-        section("home.apps").child(line_of(20., apps, APPS, APP).pt(px(10.)))
+        section("home.apps", cx).child(line_of(20., apps, APPS, APP).pt(px(10.)))
     }
 
     fn draw_cards(&self, cx: &Context<Self>) -> impl IntoElement + use<> {
         let cards = self.cards.iter().enumerate().map(|(place, (item, cover))| draw_card(item, cover, place, cx));
-        section("home.continue").child(line_of(28., cards, CARDS, CARD))
+        section("home.continue", cx).child(line_of(28., cards, CARDS, CARD))
     }
 
     fn draw_recent(&self, cx: &Context<Self>) -> impl IntoElement + use<> {
-        section("home.recent").children(self.recent.iter().enumerate().map(|(place, item)| draw_row(item, place, cx)))
+        section("home.recent", cx)
+            .children(self.recent.iter().enumerate().map(|(place, item)| draw_row(item, place, cx)))
     }
 
     fn draw_first_day(&self, cx: &Context<Self>) -> impl IntoElement + use<> {
@@ -85,7 +86,7 @@ impl HomeView {
             .flex_col()
             .gap(px(30.))
             .when(!self.drives.is_empty(), |part| {
-                part.child(section("home.drives").child(line_of(16., drives, CARDS, DRIVE).pt(px(12.))))
+                part.child(section("home.drives", cx).child(line_of(16., drives, CARDS, DRIVE).pt(px(12.))))
             })
             .child(div().text_size(px(sizes(cx).text + 1.)).text_color(muted).child(t("home.first")))
     }
@@ -105,7 +106,7 @@ impl HomeView {
                 div()
                     .max_w(px(300.))
                     .text_center()
-                    .text_size(px(16.))
+                    .text_size(letters(16., cx))
                     .font_weight(FontWeight(640.))
                     .child(t("home.error.read")),
             )
@@ -136,9 +137,9 @@ impl HomeView {
             .flex_col()
             .gap(px(30.))
             .when(parts.cards, |page| {
-                page.child(section("home.continue").child(line_of(28., cards, CARDS, CARD).pt(px(10.))))
+                page.child(section("home.continue", cx).child(line_of(28., cards, CARDS, CARD).pt(px(10.))))
             })
-            .when(parts.recent, |page| page.child(section("home.recent").children(rows)));
+            .when(parts.recent, |page| page.child(section("home.recent", cx).children(rows)));
         waiting(page, "home-waiting")
     }
 }
@@ -185,7 +186,7 @@ impl Render for HomeView {
 }
 
 /// A titled part of the page.
-fn section(title: &'static str) -> Stateful<Div> {
+fn section(title: &'static str, cx: &App) -> Stateful<Div> {
     div().id(title).role(Role::Region).aria_label(t(title)).flex().flex_col().child(
         div()
             .id("title")
@@ -194,7 +195,7 @@ fn section(title: &'static str) -> Stateful<Div> {
             .h(px(30.))
             .flex()
             .items_center()
-            .text_size(px(17.))
+            .text_size(letters(17., cx))
             .font_weight(FontWeight(660.))
             .child(t(title)),
     )

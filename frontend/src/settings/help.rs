@@ -18,7 +18,7 @@ use crate::{
         controls::icon_button,
         keys::keys,
         text::t,
-        theme::{colors, shadow},
+        theme::{colors, letters, shadow},
     },
 };
 
@@ -86,12 +86,12 @@ pub fn show_help(window: &mut Window, cx: &mut App) {
             .border_0()
             .bg(colors(cx).panel)
             .shadow(shadow(true, cx))
-            .child(head())
+            .child(head(cx))
             .child(div().max_h(tallest).child(columns).overflow_y_scrollbar())
     });
 }
 
-fn head() -> Div {
+fn head(cx: &App) -> Div {
     div()
         .h(px(HEAD))
         .flex()
@@ -104,7 +104,7 @@ fn head() -> Div {
                 .role(Role::Heading)
                 .aria_label(t("settings.help.title"))
                 .flex_1()
-                .text_size(px(22.))
+                .text_size(letters(22., cx))
                 .font_weight(FontWeight(680.))
                 .child(t("settings.help.title")),
         )
@@ -115,8 +115,12 @@ fn head() -> Div {
 }
 
 fn column(title: &'static str, lines: Vec<AnyElement>, cx: &App) -> Div {
-    let title =
-        div().pb(px(6.)).text_size(px(13.)).font_weight(FontWeight(640.)).text_color(colors(cx).muted).child(t(title));
+    let title = div()
+        .pb(px(6.))
+        .text_size(letters(13., cx))
+        .font_weight(FontWeight(640.))
+        .text_color(colors(cx).muted)
+        .child(t(title));
     div().flex_1().min_w_0().child(title).children(lines)
 }
 
@@ -126,17 +130,17 @@ fn window_lines(cx: &App) -> Vec<AnyElement> {
     // Only what is switched on.
     if scroll {
         let keys = ["window.key.alt", "settings.help.key.scroll"].map(|key| t(key).to_string());
-        lines.push(with_caps("settings.help.stack", key_caps(keys, cx)));
+        lines.push(with_caps("settings.help.stack", key_caps(keys, cx), cx));
     }
     if swipe {
-        lines.push(with_caps("settings.help.swipe", key_caps([t("settings.help.key.swipe").to_string()], cx)));
+        lines.push(with_caps("settings.help.swipe", key_caps([t("settings.help.key.swipe").to_string()], cx), cx));
     }
     lines.extend(REST.iter().map(|(name, id)| line(name, *id, cx)));
     lines
 }
 
 fn line(name: &'static str, id: ActionId, cx: &App) -> AnyElement {
-    with_caps(name, div().children(keys_of(id, cx).map(|keys| caps(&keys, cx))))
+    with_caps(name, div().children(keys_of(id, cx).map(|keys| caps(&keys, cx))), cx)
 }
 
 /// The shortcut people know best. Backspace does what the user chose.
@@ -150,14 +154,14 @@ fn keys_of(id: ActionId, cx: &App) -> Option<Keys> {
     known.or_else(|| map.of(id).next()).cloned()
 }
 
-fn with_caps(name: &'static str, caps: Div) -> AnyElement {
+fn with_caps(name: &'static str, caps: Div, cx: &App) -> AnyElement {
     div()
         .debug_selector(|| name.into())
         .h(px(36.))
         .flex()
         .items_center()
         .gap(px(10.))
-        .text_size(px(14.))
+        .text_size(letters(14., cx))
         .font_weight(FontWeight(500.))
         .child(div().flex_1().min_w_0().truncate().child(t(name)))
         .child(caps)
