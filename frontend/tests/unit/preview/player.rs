@@ -27,11 +27,22 @@ fn a_video_plays_jumps_and_waits_for_the_window(cx: &mut TestAppContext) {
     cx.simulate_keystrokes("k");
     cx.run_until_parked();
     let view = preview.read_with(cx, |preview, _| view(preview).unwrap());
-    let rest = |cx: &mut gpui::VisualTestContext| {
-        // What was on its way when it stopped.
+    let now = |cx: &mut gpui::VisualTestContext| {
         std::thread::sleep(std::time::Duration::from_millis(150));
         cx.run_until_parked();
         view.read_with(cx, |view, _| (view.is_playing, view.at))
+    };
+    // On a busy PC, pictures from before it stopped arrive later. One that plays on would never rest.
+    let rest = |cx: &mut gpui::VisualTestContext| {
+        let mut last = now(cx);
+        for _ in 0..10 {
+            let next = now(cx);
+            if next == last {
+                break;
+            }
+            last = next;
+        }
+        last
     };
     let first = rest(cx);
     assert!(!first.0);

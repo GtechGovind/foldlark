@@ -78,6 +78,9 @@ pub fn others(test: &mut Test) -> Sender<Vec<Entry>> {
     test.cx.update(|window, cx| {
         layer::with(window, cx, |layer, _, cx| {
             layer.others = vec![MenuLayer::add_entries(entries, target(), cx)];
+            // The real ones may have answered already.
+            (layer.plain.is_waiting, layer.plain.levels.others) = (true, Some(Vec::new()));
+            layer.refresh(cx);
         });
     });
     answer
@@ -113,6 +116,7 @@ fn when_nothing_comes_the_menu_says_so(cx: &mut TestAppContext) {
     let mut test = Test::new(cx);
     test.show(Vec::new(), folder_with(0), point(px(40.), px(40.)));
     let answer = others(&mut test);
+    test.sees(OTHERS).expect("the row is there at once");
     test.cx.simulate_keystrokes("up right");
     assert!(test.sees(WAITING).is_some());
     drop(answer);

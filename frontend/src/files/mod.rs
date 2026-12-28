@@ -283,6 +283,11 @@ impl FolderView {
     }
 
     fn await_names(&mut self, names: Vec<String>, rename: bool, cx: &mut Context<Self>) {
+        // Work that ends now must not take away the name the user is typing, or is about to type.
+        let is_naming = self.renaming.is_some() || matches!(self.awaited, Some((_, true)));
+        if is_naming && !rename {
+            return;
+        }
         self.restore = None;
         self.awaited = Some((names, rename));
         let (this, window) = (cx.weak_entity(), self.window);

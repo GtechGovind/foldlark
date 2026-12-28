@@ -46,10 +46,16 @@ fn waiting_work_can_go_first(cx: &mut TestAppContext) {
         test.view.read_with(test.cx, |view, _| view.works.iter().map(|work| work.id).collect::<Vec<_>>())
     };
     for name in ["one", "two"] {
+        // Each of them asks too, so none is done before we look.
+        place.file(&format!("other/{name}"), "old");
         test.start(FileWork::Copy {
             items: vec![place.file(&format!("from/{name}"), name)],
             to: place.folder("other"),
         });
+    }
+    test.until("both stand still", |view| view.works.iter().all(|work| work.waiting || work.conflict.is_some()));
+    while test.view.read_with(test.cx, |view, _| view.works.iter().any(|work| work.dialog.is_some())) {
+        test.press("escape");
     }
     // Only what is shown matters here. The order of the work itself is tested where it is made.
     test.view.update(test.cx, |view, cx| {
