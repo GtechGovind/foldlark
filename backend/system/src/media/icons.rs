@@ -19,7 +19,7 @@ use windows::{
 #[derive(Clone, Copy, Debug)]
 pub enum IconOf<'a> {
     Folder,
-    /// Every file with this ending, such as "txt". Needs no file.
+    /// Every file with this ending, such as "txt", or with none. Needs no file.
     Type(&'a str),
     /// A program or icon file with its own icon.
     Program(&'a Path),
@@ -33,16 +33,13 @@ pub fn load_icon(of: IconOf, size: u32) -> Result<Pixels, MediaError> {
     let size = size.clamp(16, 256);
     match of {
         IconOf::Folder => system_icon("folder", FILE_ATTRIBUTE_DIRECTORY, size),
-        IconOf::Type(ending) => system_icon(&format!(".{ending}"), FILE_ATTRIBUTE_NORMAL, size),
+        IconOf::Type(ending) => type_icon(ending, size),
         IconOf::Program(path) => {
             // Only to be sure that it exists and is on this PC.
             open_shared(path)?;
             match icon_inside(path, 0, size) {
                 Some(icon) => from_icon(icon.0, size),
-                None => {
-                    let ending = path.extension().unwrap_or_default().to_string_lossy();
-                    system_icon(&format!(".{ending}"), FILE_ATTRIBUTE_NORMAL, size)
-                }
+                None => type_icon(&path.extension().unwrap_or_default().to_string_lossy(), size),
             }
         }
         IconOf::Numbered(path, number) => {
@@ -97,6 +94,12 @@ fn icon_index(name: &str, attributes: FILE_FLAGS_AND_ATTRIBUTES) -> Result<i32, 
         SHGetFileInfoW(&HSTRING::from(name), attributes, Some(&mut info), size_of::<SHFILEINFOW>() as u32, flags)
     };
     if found == 0 { Err(MediaError::Windows) } else { Ok(info.iIcon) }
+}
+
+fn type_icon(ending: &str, size: u32) -> Result<Pixels, MediaError> {
+    // Without an ending, "." alone would be a folder for Windows, with any icon.
+    let name = if ending.is_empty() { "file".into() } else { format!(".{ending}") };
+    system_icon(&name, FILE_ATTRIBUTE_NORMAL, size)
 }
 
 /// The icon Windows uses for a name.

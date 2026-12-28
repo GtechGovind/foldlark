@@ -49,6 +49,8 @@ use windows::{
 };
 
 const LIMIT: Duration = Duration::from_secs(20);
+/// The plugin has the list of folders for the window that is open.
+static HAS_FOLDERS: AtomicBool = AtomicBool::new(false);
 
 fn main() {
     let mut arguments = std::env::args().skip(1);
@@ -157,6 +159,7 @@ struct Helper {
 
 impl Helper {
     fn start(place: &Place) -> Self {
+        HAS_FOLDERS.store(false, Ordering::Relaxed);
         let program = env!("CARGO_BIN_EXE_undofold-dialog-helper").into();
         let plugin = Arc::new(Plugin::at(program, vec![place.0.clone().into()]));
         let (stop, folders) = (Arc::new(AtomicBool::new(false)), place.folders());
@@ -172,6 +175,7 @@ impl Helper {
                         let (plugin, question) = (plugin.clone(), DialogQuestion::Folders(folders.clone()));
                         thread::spawn(move || {
                             plugin.call::<_, ()>(&question, LIMIT, &|| false, &mut |_: ()| ()).unwrap();
+                            HAS_FOLDERS.store(true, Ordering::Relaxed);
                         });
                     }
                 },
@@ -277,8 +281,7 @@ fn choose(line: usize) {
     let bar = until("the button", bar);
     // SAFETY: a plain question.
     let button = unsafe { FindWindowExW(Some(bar), None, w!("BUTTON"), None).unwrap() };
-    // The list may still be on its way to the plugin.
-    thread::sleep(Duration::from_millis(300));
+    until("the list of folders", || HAS_FOLDERS.load(Ordering::Relaxed).then_some(()));
     post(button, BM_CLICK, 0);
     // SAFETY: as above.
     until("the menu", || unsafe { FindWindowW(w!("#32768"), None).ok() });

@@ -15,6 +15,11 @@ fn icons_come_in_the_wanted_size() {
 }
 
 #[test]
+fn a_file_without_an_ending_has_the_plain_icon() {
+    assert_eq!(load_icon(IconOf::Type(""), 48).unwrap(), load_icon(IconOf::Type("no-such-type"), 48).unwrap());
+}
+
+#[test]
 fn many_threads_can_ask_for_the_first_icon_at_once() {
     thread::scope(|scope| {
         let threads: Vec<_> = (0..16).map(|_| scope.spawn(|| load_icon(IconOf::Type("txt"), 32))).collect();

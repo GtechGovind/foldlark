@@ -4,6 +4,13 @@ What changed for people who use the app, newest first. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow
 [Semantic Versioning](https://semver.org). Before 1.0.0, a new middle number may change how things work.
 
+## Not released yet
+
+### Fixed
+
+- A file without an ending, such as `LICENSE` or `.gitignore`, has the plain file icon. It could have a wrong one.
+- "Recent folders" in Open and Save windows tries again when the window misses the first click.
+
 ## 0.1.1 (beta, 2026-12-29)
 
 The app has a new name: **Undofold**. Version 0.1.0 was called Foldlark, and another app has that name. This is

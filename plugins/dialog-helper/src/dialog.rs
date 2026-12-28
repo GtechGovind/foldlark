@@ -33,7 +33,9 @@ use windows::{
 /// A program that hangs gets no more time than this for one message, in milliseconds.
 const PATIENCE: u32 = 1000;
 /// How long the field at the top may take to appear after the click.
-const FIELD_LIMIT: Duration = Duration::from_secs(2);
+const FIELD_LIMIT: Duration = Duration::from_millis(500);
+/// How often we click. A window that just changes its path misses a click.
+const CLICKS: usize = 4;
 /// No path is longer.
 const LONGEST: usize = 32_768;
 /// How far from the right end the click goes, in pixels. The path begins at the left, and some space stays free.
@@ -85,9 +87,23 @@ impl Dialog {
 
     /// Clicks on the free space behind the path, which turns it into a field.
     fn open_field(&self) -> Option<HWND> {
-        if let Some(field) = self.field() {
-            return Some(field);
+        self.field().or_else(|| (0..CLICKS).find_map(|_| self.click_path()))
+    }
+
+    fn click_path(&self) -> Option<HWND> {
+        let limit = Instant::now() + FIELD_LIMIT;
+        self.click();
+        while Instant::now() < limit {
+            thread::sleep(Duration::from_millis(15));
+            if let Some(field) = self.field() {
+                return Some(field);
+            }
         }
+        None
+    }
+
+    /// `None` when there is no path to click on at the moment.
+    fn click(&self) -> Option<()> {
         let path = below(self.address).into_iter().find(|part| {
             // The other small bars in there have no path.
             class(*part) == "ToolbarWindow32"
@@ -100,16 +116,8 @@ impl Dialog {
             GetClientRect(path, &raw mut area).ok()?;
             let at = LPARAM(((area.bottom / 2) << 16 | (area.right - FROM_THE_END).max(0)) as isize);
             PostMessageW(Some(path), WM_LBUTTONDOWN, WPARAM(1), at).ok()?;
-            PostMessageW(Some(path), WM_LBUTTONUP, WPARAM(0), at).ok()?;
+            PostMessageW(Some(path), WM_LBUTTONUP, WPARAM(0), at).ok()
         }
-        let limit = Instant::now() + FIELD_LIMIT;
-        while Instant::now() < limit {
-            thread::sleep(Duration::from_millis(15));
-            if let Some(field) = self.field() {
-                return Some(field);
-            }
-        }
-        None
     }
 
     fn field(&self) -> Option<HWND> {
