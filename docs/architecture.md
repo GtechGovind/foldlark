@@ -4,6 +4,22 @@ Foldlark is a file manager for Windows, written in Rust. The window is drawn wit
 This page explains the parts of the program, which part may use which, and how the main jobs work. It describes the
 code as it is. Where something is planned but not built, it says so.
 
+Three ideas hold the design together:
+
+- **The window never waits.** The frontend asks the engine, and the answer comes later as events.
+- **File work is written down first.** Every step is in the undo journal before it is done.
+- **Risky work runs outside.** A plugin is a program of its own, which can crash without the app.
+
+| To learn | Read |
+|---|---|
+| Which code is where, and who may use whom | [The parts](#the-parts), [Who may use whom](#who-may-use-whom), [Where things go](#where-things-go) |
+| How a click becomes rows on the screen | [From a click to an event](#from-a-click-to-an-event) |
+| What a plugin is, and which programs exist | [Plugins](#plugins), [The programs](#the-programs) |
+| How search finds a name on every drive | [The index](#the-index) |
+| Why a file is not lost | [Safety of file operations](#safety-of-file-operations) |
+| What is stored, and how the app runs without a window | [Settings and data](#settings-and-data), [Running without a window](#running-without-a-window) |
+| How it takes the place of File Explorer | [In place of File Explorer](#in-place-of-file-explorer) |
+
 ## The parts
 
 | Folder | Package | What it does |
@@ -252,6 +268,34 @@ The order is always the same:
 3. To undo, build the opposite steps, check each one against the disk, and go on as in 1 and 2.
 4. At the next start, look at every step that was saved but never marked, and decide from the disk whether it
    happened. When in doubt the answer is no, so undo never removes a file that may not be ours.
+
+The life of one job, such as a copy:
+
+```mermaid
+sequenceDiagram
+    participant W as Window
+    participant E as engine/operations
+    participant C as core/operations
+    participant J as Journal in app.db
+    participant S as system/operations
+    W->>E: copy these items to that folder
+    E->>J: begin an entry in the undo history
+    Note over E,J: if that fails, nothing is done
+    loop the items, some at a time
+        E->>C: which steps are these?
+        C-->>E: a list of Steps
+        opt a name is taken
+            E-->>W: a question, while the other items go on
+            W->>E: the answer
+        end
+        E->>J: save the steps before they are done
+        E->>S: do the steps
+        S-->>E: each one done, or failed with a code
+        E->>J: mark it done, or forget it
+        E-->>W: progress
+    end
+    Note over W,J: undo builds the opposite steps and takes the same way
+```
 
 Rules that follow from this:
 

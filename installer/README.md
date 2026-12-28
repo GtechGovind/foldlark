@@ -1,6 +1,11 @@
 # installer
 
-Setup and clean uninstall.
+Setup and clean uninstall, the files of a release, and the key that signs updates.
+
+On this page: [Updates and their key](#updates-and-their-key) ·
+[Which programs are in it](#which-programs-are-in-it) · [The command in a terminal](#the-command-in-a-terminal) ·
+[What the uninstaller does](#what-the-uninstaller-does-in-this-order) ·
+[Opening folders instead of File Explorer](#opening-folders-instead-of-file-explorer)
 
 | File | What it does |
 |---|---|
@@ -13,6 +18,15 @@ Setup and clean uninstall.
 
 A tag such as `v0.1.0` starts `.github/workflows/release.yml`, which does all of this and makes a draft release. Its
 "Run workflow" button makes and tries the same files without a release.
+
+```mermaid
+flowchart LR
+    tag["A tag, such as v0.2.0"] --> build["GitHub builds, packs and tries the files"]
+    build --> draft["A draft release"]
+    draft --> sign["The owner tries the setup and signs it"]
+    sign --> note["update-x64.txt is added"]
+    note --> publish["The release is published"]
+```
 
 ## Updates and their key
 
@@ -44,9 +58,10 @@ gh release upload v0.2.0 update-x64.txt
 
 Try that setup before you sign it. Without `update-x64.txt` the release works, but no app finds it.
 
-**If the key is lost,** nobody can sign for the installed copies any more. Take the old line out of
-`update-key.txt`, make a new key as above, and ask people to install the next version by hand. **If somebody else
-has it,** do the same at once, and say so in [SECURITY.md](../SECURITY.md): the old copies still trust the old key.
+> [!WARNING]
+> **If the key is lost,** nobody can sign for the installed copies any more. Take the old line out of
+> `update-key.txt`, make a new key as above, and ask people to install the next version by hand. **If somebody else
+> has it,** do the same at once, and say so in [SECURITY.md](../SECURITY.md): the old copies still trust the old key.
 
 An update runs the normal setup without questions, and only after the user pressed the button. The app itself is
 replaced last. When the setup stops halfway, the old one still runs, says so and offers the update again.

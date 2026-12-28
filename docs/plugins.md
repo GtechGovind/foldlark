@@ -5,14 +5,23 @@ needed, asks it questions, and ends it when it misbehaves. This page shows how t
 
 [architecture.md](architecture.md#plugins) explains why plugins are separate programs.
 
+> [!NOTE]
+> Plugins are part of this repository and are built with the app. Programs of other people are add-ons. They run
+> shut in, and [add-ons.md](add-ons.md) is their interface.
+
+| Step | Where |
+|---|---|
+| 1. Make the folder and the package | [The folder](#the-folder) |
+| 2. Answer questions with `serve` | [The plugin's side](#the-plugins-side) |
+| 3. Ask from the engine with `Plugin::call` | [The app's side](#the-apps-side) |
+| 4. Know when the program starts and ends | [The life of a plugin program](#the-life-of-a-plugin-program) |
+| 5. Test with real processes, and go through the list | [Tests](#tests), [Checklist](#checklist) |
+
 ## State of this version
 
 `plugins/api` (package `plugin-api`) is complete and has tests with real processes. Each folder under `plugins` has a
 `README.md` with its job. A folder without a `Cargo.toml` holds no program. `plugins/git` is a small complete example.
 This page describes the interface as it is in the code.
-
-Plugins are part of this repository and are built with the app. Programs of other people are add-ons. They run shut in,
-and [add-ons.md](add-ons.md) is their interface.
 
 ## What a plugin may use
 
@@ -213,6 +222,19 @@ One good answer sets the count of failures back to zero. Every error has a `code
 `plugin_too_slow`. The feature that uses the plugin must go on without it and tell the user what is not available.
 
 ## The life of a plugin program
+
+```mermaid
+stateDiagram-v2
+    direction LR
+    [*] --> Resting
+    Resting --> Starting: the first call
+    Starting --> Running: greeting within 5 seconds
+    Starting --> Resting: no greeting, or another version
+    Running --> Resting: goodbye after one minute without a question
+    Running --> Resting: ended, because it was too slow or broken
+    Resting --> Off: three new starts in a row failed
+    Off --> [*]: the app ends
+```
 
 1. The first `call` starts the program without a window. Its standard input and output are pipes that only the app
    holds.

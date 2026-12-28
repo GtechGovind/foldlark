@@ -7,12 +7,27 @@ to remove them.
 
 The statements here name the code they come from, so that they can be checked.
 
+| Question | Short answer | More |
+|---|---|---|
+| Does it send anything? | No. It connects only for what you ask, and Settings lists every connection. | [Nothing is sent](#nothing-is-sent) |
+| What does it remember? | Settings, tabs, the undo history, what Home shows, tags, and a list of file names for search. | [What is stored](#what-is-stored) |
+| Where is that? | Normally in `%LOCALAPPDATA%\Foldlark`, in your own Windows account. | [What is stored](#what-is-stored) |
+| Can a log hold a file name? | No. A line holds only numbers and words from the source code. | [Logs](#logs) |
+| What does it change in Windows? | Only things in your own account, and most of them only when you turn a setting on. | [What is changed in Windows](#what-is-changed-in-windows) |
+| How do I remove all of it? | With the uninstaller, or by hand in four steps. | [Remove everything](#remove-everything) |
+
 ## Nothing is sent
 
-- The app connects to nothing by itself. Three programs of ours can open a connection, each only for what you ask:
-  `foldlark-remote.exe` to a server that you added and opened, `foldlark-sharing.exe` to devices near you while you
-  share, and `foldlark-updater.exe` to look for a new version. The window library (GPUI) defines an interface for an
-  HTTP client, and the app does not supply one.
+The app connects to nothing by itself. Three programs of ours can open a connection, each only for what you ask:
+
+| Program | Connects to | When |
+|---|---|---|
+| `foldlark-remote.exe` | A server that you added | When you open it |
+| `foldlark-sharing.exe` | Devices near you, in your own network | While you share |
+| `foldlark-updater.exe` | The releases page on GitHub | When you look for a new version |
+
+The window library (GPUI) defines an interface for an HTTP client, and the app does not supply one.
+
 - The page "Network" of Settings lists every connection of these three: when, with which computer, what for, and how
   much went each way. A test fails when code opens a connection in one of the usual ways without adding its line
   (`tests/structure.rs`). The list stays on this PC, and **Clear list** there removes it from the disk. Git and
@@ -72,7 +87,8 @@ Add-ons that you install get the names or the content of files only when you agr
 asked about. They run without access to the network, so they can send nothing (`plugins/api/src/locked.rs`). An add-on
 can still find out three things: the path behind a file that it was given, the path of its own program, which has
 your Windows user name in it, and what Windows lets every app container read, such as its own system files. What an
-add-on answers is shown or saved on this PC only. Your own scripts can do everything you can do.
+add-on answers is shown or saved on this PC only. [add-ons.md](add-ons.md#what-an-add-on-can-still-learn) has more
+about this. Your own scripts can do everything you can do.
 
 Menus, icons and previews of your other programs are run by `foldlark-shell-host.exe`. Those programs work under
 their own rules, as they do in File Explorer.
@@ -113,11 +129,16 @@ When you share the settings of several PCs through a folder of yours, that folde
 sometimes copies such as `foldlark-settings-copy-1.json`. `settings-shared.json` in the app's folder remembers what
 this PC saw last. The PCs have made-up names in these files. `themes` in the app's folder holds your own theme files.
 
-Beside these there can be short-lived or rescue files: `settings.json.new` and `session.json.new` while saving,
-`session.opening` while tabs are brought back, `workspaces.json.new` while saving, `workspaces.json.damaged-1` when
-that file could not be read, `settings.json.broken-1`
-when a hand-edited file could not be read, `app.db-wal` and `app.db-shm` from the database, and `app.db.damaged-1`
-when the database was damaged and replaced.
+Beside these there can be short-lived or rescue files:
+
+| File | When it is there |
+|---|---|
+| `settings.json.new`, `session.json.new`, `workspaces.json.new` | While that file is saved |
+| `session.opening` | While tabs are brought back |
+| `workspaces.json.damaged-1` | When that file could not be read |
+| `settings.json.broken-1` | When a hand-edited file could not be read |
+| `app.db-wal`, `app.db-shm` | From the database |
+| `app.db.damaged-1` | When the database was damaged and replaced |
 
 The terminal in the window is PowerShell. As in a window of its own, it keeps the commands you type in its history
 file, in `%APPDATA%\Microsoft\Windows\PowerShell\PSReadLine`. What Foldlark types there to change the folder is left
@@ -246,9 +267,9 @@ with its last window.
 
 ## Remove everything
 
-**With the uninstaller.** The beta 0.1.0 is only a zip file and has none, so use the steps by hand below. With an
-installed app, remove Foldlark in "Installed apps". The uninstaller gives folders back to File Explorer,
-removes the start with Windows, ends running copies and removes the program. Then it asks whether to remove your
+**With the uninstaller.** The zip version has none, so use the steps by hand below. With an installed app, remove
+Foldlark in "Installed apps". The uninstaller gives folders back to File Explorer, removes the start with Windows,
+ends running copies and removes the program. Then it asks whether to remove your
 settings, the undo history, the list of file names, your tags, notes, collections, workspaces, scripts and add-ons.
 Answer **Yes** to delete all of `%LOCALAPPDATA%\Foldlark`. Passwords of servers stay in Windows until you remove the
 server in Foldlark first, or the entry in Credential Manager.

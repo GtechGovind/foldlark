@@ -151,8 +151,8 @@ fn changes_that_were_lost_are_found_by_another_look() {
     folder.file("disk\\deep\\new\\two.txt");
     wait_for(&|| has(4));
     drive.applied(MOST_WAITING + 1);
-    wait_for(&|| !index.is_behind());
-    assert!(has(4));
+    // The late reports may start one more look, which must find the same.
+    wait_for(&|| !index.is_behind() && has(4));
 }
 
 #[test]

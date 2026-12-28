@@ -1,0 +1,488 @@
+<!doctype html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Foldlark, a file manager for Windows that lets you take things back</title>
+<meta name="description" content="Foldlark is a free and open source file manager for Windows 10 and 11. Undo still works after a restart, folders lie behind each other as layers, and nothing leaves your PC unless you ask.">
+<link rel="canonical" href="https://gtechgovind.github.io/foldlark/">
+<meta name="theme-color" content="#D5E1EC" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#0A111C" media="(prefers-color-scheme: dark)">
+<meta name="color-scheme" content="light dark">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Foldlark">
+<meta property="og:title" content="Foldlark, a file manager for Windows that lets you take things back">
+<meta property="og:description" content="Free and open source. Undo still works after a restart, folders lie behind each other as layers, and nothing leaves your PC unless you ask.">
+<meta property="og:url" content="https://gtechgovind.github.io/foldlark/">
+<meta property="og:image" content="https://gtechgovind.github.io/foldlark/window-dark.png">
+<meta property="og:image:width" content="1778">
+<meta property="og:image:height" content="1149">
+<meta property="og:image:alt" content="A folder open in Foldlark, with the folders above it behind and a picture shown beside the list">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 256 256'%3E%3Crect x='48' y='16' width='160' height='64' rx='20' fill='%23FFCE52'/%3E%3Crect x='32' y='48' width='192' height='80' rx='22' fill='%23B3CAFF'/%3E%3Cpath fill='%232F5FE8' d='M40 80h56c8 0 13 3 18 8l8 8c5 5 10 8 18 8h76a24 24 0 0 1 24 24v88a24 24 0 0 1-24 24H40a24 24 0 0 1-24-24V104a24 24 0 0 1 24-24z'/%3E%3C/svg%3E">
+<script>document.documentElement.className='js'</script>
+<style>
+:root{
+  color-scheme:light dark;
+  --frame:#D5E1EC;--b0:#E3EBF3;--b1:#EFF4F9;--panel:#FFFFFF;--raised:#EEF3F8;--line:#D5DEE8;
+  --text:#0F1B2A;--muted:#4C5C73;--accent:#1F4FE0;--on-accent:#FFFFFF;--selected:#E3EBFF;
+  --fold-a:#F2B632;--fold-b:#FFD466;--note:#FFF6DC;--note-line:#E9C766;--note-ink:#8A5A00;
+  --shadow:0 1px 2px rgba(24,48,80,.06),0 18px 40px -18px rgba(24,48,80,.28);
+  --gut:clamp(10px,3vw,32px);
+  --ease:cubic-bezier(.2,.8,.2,1);
+}
+@media (prefers-color-scheme:dark){:root{
+  --frame:#0A111C;--b0:#121C2B;--b1:#19263A;--panel:#213047;--raised:#2A3B56;--line:#34455F;
+  --text:#EDF2F9;--muted:#A9B8CD;--accent:#9DB9FF;--on-accent:#0A111C;--selected:#2F4570;
+  --fold-a:#E0A526;--note:#2B2A22;--note-line:#7A6220;--note-ink:#FFD466;
+  --shadow:0 1px 2px rgba(0,0,0,.3),0 18px 40px -18px rgba(0,0,0,.7);
+}}
+*,*::before,*::after{box-sizing:border-box}
+html{-webkit-text-size-adjust:100%;text-size-adjust:100%;scroll-padding-top:16px}
+body{margin:0;background:var(--frame);color:var(--text);
+  font:400 1.0625rem/1.6 "Segoe UI Variable Text","Segoe UI Variable","Segoe UI",system-ui,-apple-system,"Helvetica Neue",Arial,sans-serif;
+  overflow-wrap:break-word}
+h1,h2,h3{font-family:"Segoe UI Variable Display","Segoe UI Variable","Segoe UI",system-ui,-apple-system,"Helvetica Neue",Arial,sans-serif;
+  font-weight:700;letter-spacing:-.02em;line-height:1.08;margin:0;text-wrap:balance}
+p{margin:0}
+ul,ol,dl,dd{margin:0;padding:0;list-style:none}
+img,svg{display:block;max-width:100%}
+img{height:auto}
+a{color:var(--accent);text-underline-offset:.18em;text-decoration-thickness:.08em}
+a:hover{text-decoration-thickness:.14em}
+:focus-visible{outline:3px solid var(--accent);outline-offset:3px;border-radius:8px}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+.skip{position:absolute;left:12px;top:-60px;z-index:9;background:var(--panel);color:var(--text);padding:10px 16px;border-radius:10px}
+.skip:focus{top:12px}
+.wrap{width:min(1180px,100% - 2*var(--gut));margin-inline:auto}
+.ico{width:1.25em;height:1.25em;flex:none;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+kbd{display:inline-block;font:600 .82em/1 "Segoe UI Variable Text","Segoe UI",system-ui,sans-serif;color:var(--text);
+  background:var(--raised);border:1px solid var(--line);border-bottom-width:2px;border-radius:7px;padding:.36em .52em;white-space:nowrap}
+
+/* The bar on top, like the title bar of the app */
+.bar{display:flex;align-items:center;gap:8px;padding-block:14px 26px}
+.tab{display:flex;align-items:center;gap:10px;background:var(--panel);color:var(--text);text-decoration:none;font-weight:600;
+  padding:9px 18px 9px 12px;border-radius:12px}
+.tab svg{width:26px;height:26px}
+.bar ul{display:flex;gap:2px;margin-left:10px}
+.bar li a{display:block;color:var(--muted);text-decoration:none;font-weight:600;font-size:.95rem;padding:8px 12px;border-radius:10px}
+.bar li a:hover{background:var(--b1);color:var(--text)}
+.bar .right{margin-left:auto;display:flex;gap:6px;align-items:center}
+@media (max-width:760px){.bar ul{display:none}}
+@media (max-width:420px){.bar .code{display:none}}
+
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:.6em;min-height:48px;padding:11px 22px;border-radius:14px;
+  font-weight:600;text-decoration:none;border:1px solid transparent;cursor:pointer;transition:transform .15s var(--ease),background-color .15s}
+.btn:active{transform:scale(.98)}
+.btn.main{background:var(--accent);color:var(--on-accent)}
+.btn.main:hover{background:color-mix(in srgb,var(--accent) 88%,var(--text))}
+.btn.plain{background:var(--raised);color:var(--text);border-color:var(--line)}
+.btn.plain:hover{background:var(--selected)}
+.btn.small{min-height:40px;padding:7px 15px;border-radius:11px;font-size:.95rem}
+.btn .tag{font-size:.78em;font-weight:600;border:1px solid currentColor;border-radius:99px;padding:.12em .7em;white-space:nowrap}
+
+/* A stack: the open sheet, and the sheets above it behind */
+.stack{margin-top:clamp(28px,5vw,56px)}
+.bar+main>.stack:first-child{margin-top:0}
+.far,.near{color:var(--muted);font-weight:600;font-size:.95rem;position:relative;
+  transition:transform .8s var(--ease)}
+.far{background:var(--b0);margin-inline:clamp(14px,4%,46px);border-radius:20px 20px 0 0;padding:11px clamp(14px,2.4vw,26px) 30px;z-index:0}
+.near{background:var(--b1);margin:-20px clamp(7px,2%,23px) 0;border-radius:24px 24px 0 0;padding:11px clamp(16px,2.6vw,30px) 32px;z-index:1}
+.sheet{background:var(--panel);margin-top:-20px;border-radius:clamp(20px,3vw,30px);padding:clamp(20px,4.4vw,54px);position:relative;z-index:2;box-shadow:var(--shadow)}
+.crumbs{display:flex;align-items:center;flex-wrap:nowrap;white-space:nowrap;overflow:hidden}
+.crumbs li{display:flex;align-items:center;flex:none}
+.crumbs li+li::before{content:"";width:.5em;height:.5em;border:solid currentColor;border-width:1.5px 1.5px 0 0;transform:rotate(45deg);margin:0 .9em 0 .65em;opacity:.7;flex:none}
+.crumbs .ico{margin-right:.55em}
+.far a,.near a{color:inherit;text-decoration:none;border-radius:6px}
+.far a:hover,.near a:hover{color:var(--text);text-decoration:underline}
+@media (max-width:520px){.crumbs .opt{display:none}}
+@media (max-width:420px){.w{display:none}}
+.js .stack:not(.in) .far{transform:translateY(40px)}
+.js .stack:not(.in) .near{transform:translateY(24px)}
+.stack.in .far{transition-delay:.12s}
+
+.head{display:flex;align-items:baseline;flex-wrap:wrap;gap:.2em 1em;margin-bottom:clamp(18px,3vw,30px)}
+.head h2{font-size:clamp(1.75rem,3.6vw,2.6rem)}
+.head span{color:var(--muted);font-size:.98rem}
+.lede{font-size:clamp(1.08rem,1.5vw,1.24rem);line-height:1.55;max-width:38em}
+.lede+.lede{margin-top:.8em}
+
+/* First sheet */
+.name{display:flex;align-items:center;gap:12px;font-weight:700;font-size:1.3rem;letter-spacing:-.01em;margin-bottom:clamp(18px,3vw,30px)}
+.name svg{width:44px;height:44px}
+.name span{font-weight:400;font-size:.98rem;color:var(--muted);letter-spacing:0}
+h1{font-size:clamp(2.15rem,6vw,4.4rem);max-width:13.5em}
+.hero .lede{margin-top:clamp(16px,2.2vw,26px)}
+.go{display:flex;flex-wrap:wrap;gap:12px;margin-top:clamp(22px,3vw,34px)}
+.small-note{color:var(--muted);font-size:.95rem;margin-top:16px;max-width:44em}
+.shot{margin:clamp(24px,4vw,48px) 0 0}
+.shot img{width:100%;border-radius:clamp(10px,1.6vw,20px);background:var(--frame)}
+.hero .shot{margin-inline:calc(clamp(20px,4.4vw,54px)*-.5);margin-bottom:calc(clamp(20px,4.4vw,54px)*-.5)}
+figcaption{color:var(--muted);font-size:.95rem;margin-top:12px}
+
+/* Layers */
+.two{display:grid;grid-template-columns:minmax(0,1fr);gap:clamp(24px,4vw,56px);align-items:center}
+@media (min-width:900px){.two{grid-template-columns:minmax(0,1fr) minmax(0,1.05fr)}}
+.steps{margin-top:1.3em;display:grid;gap:.75em}
+.steps li{display:grid;grid-template-columns:auto 1fr;gap:.9em;align-items:center}
+.steps li>span:first-child{min-width:6.6em}
+.demo{margin:0}
+.mock{background:var(--frame);border-radius:22px;padding:20px 14px 14px;font-size:.9rem;user-select:none;-webkit-user-select:none}
+.m-far,.m-near{color:var(--muted);font-weight:600}
+.m-far{background:var(--b0);margin-inline:clamp(14px,5%,24px);border-radius:14px 14px 0 0;padding:9px 14px 24px}
+.m-near{background:var(--b1);margin:-15px 12px 0;border-radius:17px 17px 0 0;padding:9px 16px 25px;position:relative}
+.m-open{background:var(--panel);margin-top:-15px;border-radius:19px;padding:16px 18px 10px;position:relative;box-shadow:var(--shadow)}
+.m-open b{font-size:1.25rem;letter-spacing:-.01em;margin-right:.6em}
+.m-open small{color:var(--muted);font-size:.85rem}
+.m-open ul{margin-top:8px}
+.m-open li{display:flex;align-items:center;gap:12px;padding:7px 8px;border-radius:9px;font-weight:600}
+.m-open li.on{background:var(--selected)}
+.m-open li i{margin-left:auto;font-style:normal;font-weight:400;color:var(--muted)}
+.fold{width:22px;height:22px;flex:none}
+.kids{display:grid;grid-template-rows:0fr;transition:grid-template-rows .5s var(--ease)}
+.kids>div{overflow:hidden;min-height:0}
+.kids p{display:flex;flex-wrap:wrap;gap:6px 8px;padding-top:10px}
+.kids span{display:inline-flex;align-items:center;gap:7px;background:var(--panel);color:var(--text);border-radius:9px;padding:5px 11px 5px 8px;font-weight:600;font-size:.86rem}
+.kids span.on{box-shadow:inset 0 0 0 1.5px var(--accent)}
+.kids .fold{width:17px;height:17px}
+#apart:checked~.mock .kids{grid-template-rows:1fr}
+.demo label{margin-top:14px}
+#apart:focus-visible~label{outline:3px solid var(--accent);outline-offset:3px}
+#apart:checked~label .a,#apart:not(:checked)~label .b{display:none}
+.demo label .ico{transition:transform .4s var(--ease)}
+#apart:checked~label .ico{transform:rotate(180deg)}
+
+/* The list of what is different, like a folder in list view */
+.list-head,.list li{display:grid;grid-template-columns:minmax(0,17em) minmax(0,1fr) 7.5em;gap:0 clamp(14px,2.4vw,32px);align-items:center}
+.list-head{color:var(--muted);font-weight:600;padding:0 14px 10px}
+.list-head span{font-size:.92rem}
+.list-head span:first-child{padding-left:58px}
+.list-head .key{text-align:right}
+.list li{padding:14px;border-radius:14px;transition:background-color .15s}
+.list li:hover{background:var(--selected)}
+.list h3{display:flex;align-items:center;gap:16px;font-size:1.12rem;letter-spacing:-.005em;line-height:1.25}
+.list h3 .pic{width:42px;height:42px;border-radius:12px;background:var(--selected);color:var(--accent);display:grid;place-items:center;flex:none}
+.list li:hover .pic{background:var(--panel)}
+.list p{color:var(--text)}
+.list .key{text-align:right;white-space:nowrap}
+.list .key span{color:var(--muted);font-size:.92rem}
+@media (max-width:860px){
+  .list-head{display:none}
+  .list li{grid-template-columns:1fr auto;gap:8px 12px;padding:14px 4px;border-radius:0;border-top:1px solid var(--line)}
+  .list li:first-child{border-top:0}
+  .list li:hover{background:none}
+  .list p{grid-column:1/-1;grid-row:2;padding-left:58px}
+}
+@media (max-width:420px){.list p{padding-left:0}}
+
+/* Pictures */
+.shots{display:grid;grid-template-columns:minmax(0,1fr);gap:clamp(20px,3vw,36px)}
+@media (min-width:760px){.shots{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.shots .shot{margin:0}
+.shots b{color:var(--text)}
+
+/* Keys */
+.keys{display:grid;grid-template-columns:minmax(0,1fr);gap:0 clamp(24px,4vw,56px);margin-top:clamp(18px,3vw,30px)}
+@media (min-width:760px){.keys{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.keys div{display:flex;align-items:center;gap:14px;padding:11px 2px;border-top:1px solid var(--line)}
+.keys dt{flex:none;min-width:9.2em;display:flex;gap:5px;flex-wrap:wrap}
+@media (max-width:380px){.keys dt{min-width:7.6em}}
+
+/* Beta */
+.note{display:flex;gap:.8em;align-items:flex-start;background:var(--note);border:1px solid var(--note-line);border-radius:18px;padding:clamp(16px,2.4vw,26px);font-size:clamp(1.12rem,1.9vw,1.45rem);font-weight:600;line-height:1.4;letter-spacing:-.005em}
+.note .ico{width:1.3em;height:1.3em;margin-top:.05em;color:var(--note-ink)}
+.facts{display:grid;grid-template-columns:minmax(0,1fr);gap:0 clamp(24px,4vw,56px);margin-top:clamp(20px,3vw,34px)}
+@media (min-width:760px){.facts{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.facts div{padding:15px 0;border-top:1px solid var(--line)}
+.facts dt{font-weight:700}
+
+footer{padding:clamp(36px,6vw,72px) 0 44px;color:var(--muted);font-size:.98rem}
+.foot{display:grid;gap:30px clamp(24px,4vw,56px);grid-template-columns:repeat(auto-fit,minmax(150px,1fr))}
+.foot>div:first-child{grid-column:span 2;min-width:0}
+@media (max-width:420px){.foot>div:first-child{grid-column:auto}}
+.foot .name{margin-bottom:10px;color:var(--text)}
+.foot .name svg{width:34px;height:34px}
+.foot h2{font-family:inherit;font-size:.82rem;line-height:1.4;letter-spacing:.06em;text-transform:uppercase;color:var(--muted);margin-bottom:8px}
+.foot li a{display:inline-block;padding:5px 0;color:var(--text);text-decoration:none}
+.foot li a:hover{text-decoration:underline}
+
+@media (prefers-reduced-motion:no-preference){html{scroll-behavior:smooth}}
+@media (prefers-reduced-motion:reduce){
+  *,*::before,*::after{transition:none!important;animation:none!important}
+  .js .stack:not(.in) .far,.js .stack:not(.in) .near{transform:none}
+}
+@media print{.js .stack .far,.js .stack .near{transform:none!important}}
+</style>
+</head>
+<body>
+<a class="skip" href="#main">Skip to the content</a>
+
+<svg width="0" height="0" style="position:absolute" aria-hidden="true" focusable="false">
+  <defs>
+    <linearGradient id="g-far" gradientUnits="userSpaceOnUse" x1="0" y1="16" x2="0" y2="48"><stop stop-color="#FFDC7D"/><stop offset=".55" stop-color="#FFCE52"/><stop offset="1" stop-color="#F2B632"/></linearGradient>
+    <linearGradient id="g-near" gradientUnits="userSpaceOnUse" x1="0" y1="48" x2="0" y2="104"><stop stop-color="#CFDEFF"/><stop offset=".45" stop-color="#B3CAFF"/><stop offset="1" stop-color="#7FA3FA"/></linearGradient>
+    <linearGradient id="g-open" gradientUnits="userSpaceOnUse" x1="0" y1="80" x2="0" y2="240"><stop stop-color="#5C8DFF"/><stop offset="1" stop-color="#1F4FE0"/></linearGradient>
+  </defs>
+  <symbol id="logo" viewBox="0 0 256 256">
+    <rect x="48" y="16" width="160" height="64" rx="20" fill="url(#g-far)"/>
+    <rect x="32" y="48" width="192" height="80" rx="22" fill="url(#g-near)"/>
+    <path fill="url(#g-open)" d="M40 80h56c8 0 13 3 18 8l8 8c5 5 10 8 18 8h76a24 24 0 0 1 24 24v88a24 24 0 0 1-24 24H40a24 24 0 0 1-24-24V104a24 24 0 0 1 24-24z"/>
+  </symbol>
+  <symbol id="folder" viewBox="0 0 24 24"><path fill="var(--fold-a)" d="M2 6.5A2.5 2.5 0 0 1 4.5 4h4.3c.7 0 1.3.3 1.8.8L12 6h7.5A2.5 2.5 0 0 1 22 8.5V11H2z"/><rect x="2" y="8.5" width="20" height="11.5" rx="2.5" fill="var(--fold-b)"/></symbol>
+  <symbol id="i-file" viewBox="0 0 24 24"><path d="M7 3h7l4 4v12a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2zM14 3v4h4"/></symbol>
+  <symbol id="i-drive" viewBox="0 0 24 24"><rect x="3" y="8" width="18" height="9" rx="2.5"/><path d="M7 12.5h.01M10.5 12.5h.01"/></symbol>
+  <symbol id="i-down" viewBox="0 0 24 24"><path d="M12 4v11M7.5 10.5 12 15l4.5-4.5M5 20h14"/></symbol>
+  <symbol id="i-code" viewBox="0 0 24 24"><path d="m8 7-5 5 5 5M16 7l5 5-5 5"/></symbol>
+  <symbol id="i-undo" viewBox="0 0 24 24"><path d="M8.5 13.5 4 9l4.5-4.5M4 9h10a6 6 0 0 1 0 12h-3"/></symbol>
+  <symbol id="i-layers" viewBox="0 0 24 24"><path d="M7 3.5h10M5 7h14"/><rect x="3" y="10.5" width="18" height="10.5" rx="3"/></symbol>
+  <symbol id="i-search" viewBox="0 0 24 24"><circle cx="11" cy="11" r="6.5"/><path d="m16 16 4.5 4.5"/></symbol>
+  <symbol id="i-eye" viewBox="0 0 24 24"><path d="M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12z"/><circle cx="12" cy="12" r="2.8"/></symbol>
+  <symbol id="i-box" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="5" rx="1.5"/><path d="M5 9v9a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V9M10 13h4"/></symbol>
+  <symbol id="i-shield" viewBox="0 0 24 24"><path d="m12 3 8 3v6c0 4.8-3.3 7.9-8 9-4.7-1.1-8-4.2-8-9V6zM9 12l2.2 2.2L15.2 10"/></symbol>
+  <symbol id="i-warn" viewBox="0 0 24 24"><path d="M12 4 2.5 20h19zM12 10v4.5M12 17.5h.01"/></symbol>
+  <symbol id="i-chev" viewBox="0 0 24 24"><path d="m6 14 6-6 6 6"/></symbol>
+</svg>
+
+<header class="bar wrap">
+  <a class="tab" href="#top" aria-label="Foldlark, to the top of the page"><svg aria-hidden="true"><use href="#logo"/></svg>Foldlark</a>
+  <nav aria-label="Parts of this page">
+    <ul>
+      <li><a href="#layers">Layers</a></li>
+      <li><a href="#different">Different</a></li>
+      <li><a href="#keyboard">Keyboard</a></li>
+      <li><a href="#beta">Beta</a></li>
+    </ul>
+  </nav>
+  <div class="right">
+    <a class="btn plain small code" href="https://github.com/GtechGovind/foldlark"><svg class="ico" aria-hidden="true"><use href="#i-code"/></svg>Code</a>
+    <a class="btn main small" href="https://github.com/GtechGovind/foldlark/releases/tag/v0.1.0">Download</a>
+  </div>
+</header>
+
+<main id="main" class="wrap">
+
+<section class="stack hero" id="top" aria-labelledby="h-top">
+  <div class="far"><ol class="crumbs"><li><svg class="ico" aria-hidden="true"><use href="#i-drive"/></svg>Open source</li><li>Windows</li></ol></div>
+  <div class="near">File managers</div>
+  <div class="sheet">
+    <p class="name"><svg aria-hidden="true"><use href="#logo"/></svg>Foldlark <span>beta 0.1.0<span class="w">, free and open source</span></span></p>
+    <h1 id="h-top">A file manager for Windows that lets you take things back.</h1>
+    <p class="lede">File work is written down before it is done, so undo still works after you close the app or restart the PC. Foldlark is written in Rust and drawn with GPUI.</p>
+    <div class="go">
+      <a class="btn main" href="https://github.com/GtechGovind/foldlark/releases/tag/v0.1.0"><svg class="ico" aria-hidden="true"><use href="#i-down"/></svg><span>Download<span class="w"> for Windows</span></span> <span class="tag">beta 0.1.0</span></a>
+      <a class="btn plain" href="https://github.com/GtechGovind/foldlark"><svg class="ico" aria-hidden="true"><use href="#i-code"/></svg>Read the code</a>
+    </div>
+    <p class="small-note">For Windows 10 (version 1809 or newer) and Windows 11, on a PC with an Intel or AMD processor. It is a beta, so please read <a href="#beta">the note on the beta</a> first.</p>
+    <figure class="shot">
+      <picture>
+        <source media="(prefers-color-scheme: dark)" srcset="window-dark.png">
+        <img src="window-light.png" width="1778" height="1149" fetchpriority="high" alt="A folder named Lakeside open in Foldlark. The folders above it lie behind it as narrower sheets, and a picture is shown beside the list of files.">
+      </picture>
+    </figure>
+  </div>
+</section>
+
+<section class="stack" id="layers" aria-labelledby="h-layers">
+  <div class="far"><ol class="crumbs"><li><svg class="ico" aria-hidden="true"><use href="#i-drive"/></svg>Windows</li><li>File managers</li></ol></div>
+  <div class="near"><a href="#top">Foldlark</a></div>
+  <div class="sheet">
+    <div class="two">
+      <div>
+        <div class="head"><h2 id="h-layers">Folders as layers</h2><span>the way back stays in sight</span></div>
+        <p class="lede">Open a folder. It lies on top as a sheet, and the folders above it stay behind it as narrower sheets. Click one to go there.</p>
+        <p class="lede">Slide the sheets apart and each one shows its folders, so a folder beside the way is one click too. This page is made the same way: the strips above each part lead back up.</p>
+        <ul class="steps">
+          <li><span><kbd>Alt</kbd> <kbd>Down</kbd></span><span>opens and closes the sheets behind</span></li>
+          <li><span><kbd>Alt</kbd> <kbd>Up</kbd></span><span>goes up one folder</span></li>
+          <li><span><kbd>Esc</kbd></span><span>closes them</span></li>
+        </ul>
+      </div>
+      <figure class="demo">
+        <input class="sr" type="checkbox" id="apart">
+        <div class="mock" role="img" aria-label="A drawing of the idea: the folder Lakeside is the open sheet. Behind it lie the sheet of its parent, Projects, and the sheet with the path Windows (C:), Work, Studio.">
+          <div class="m-back">
+            <div class="m-far">
+              <ol class="crumbs"><li><svg class="ico" aria-hidden="true"><use href="#i-drive"/></svg>Windows (C:)</li><li class="opt">Work</li><li>Studio</li></ol>
+              <div class="kids"><div><p><span class="on"><svg class="fold" aria-hidden="true"><use href="#folder"/></svg>Projects</span><span><svg class="fold" aria-hidden="true"><use href="#folder"/></svg>Clients</span><span><svg class="fold" aria-hidden="true"><use href="#folder"/></svg>Templates</span></p></div></div>
+            </div>
+            <div class="m-near">
+              Projects
+              <div class="kids"><div><p><span class="on"><svg class="fold" aria-hidden="true"><use href="#folder"/></svg>Lakeside</span><span><svg class="fold" aria-hidden="true"><use href="#folder"/></svg>Harbour</span><span><svg class="fold" aria-hidden="true"><use href="#folder"/></svg>Old mill</span></p></div></div>
+            </div>
+          </div>
+          <div class="m-open">
+            <b>Lakeside</b><small>10 items</small>
+            <ul>
+              <li><svg class="fold" aria-hidden="true"><use href="#folder"/></svg>Archive<i>Folder</i></li>
+              <li><svg class="fold" aria-hidden="true"><use href="#folder"/></svg>Brand<i>Folder</i></li>
+              <li><svg class="fold" aria-hidden="true"><use href="#folder"/></svg>Invoices<i>Folder</i></li>
+              <li class="on"><svg class="fold" aria-hidden="true"><use href="#folder"/></svg>Photos<i>Folder</i></li>
+              <li><svg class="ico" style="width:22px;height:22px;color:var(--muted)" aria-hidden="true"><use href="#i-file"/></svg>Guide.pdf<i>PDF</i></li>
+            </ul>
+          </div>
+        </div>
+        <label class="btn plain small" for="apart"><svg class="ico" aria-hidden="true"><use href="#i-chev"/></svg><span class="a">Slide the sheets apart</span><span class="b">Lay them together again</span></label>
+        <figcaption>A drawing of the idea, not the app itself. In Foldlark you scroll up over the sheets behind to slide them apart.</figcaption>
+      </figure>
+    </div>
+  </div>
+</section>
+
+<section class="stack" id="different" aria-labelledby="h-different">
+  <div class="far"><ol class="crumbs"><li><svg class="ico" aria-hidden="true"><use href="#i-drive"/></svg>File managers</li><li><a href="#top">Foldlark</a></li></ol></div>
+  <div class="near"><a href="#layers">Layers</a></div>
+  <div class="sheet">
+    <div class="head"><h2 id="h-different">What makes it different</h2><span>6 things</span></div>
+    <div class="list-head" aria-hidden="true"><span>Name</span><span>What it does</span><span class="key">Key</span></div>
+    <ul class="list">
+      <li>
+        <h3><span class="pic"><svg class="ico" aria-hidden="true"><use href="#i-undo"/></svg></span>Undo that survives a restart</h3>
+        <p>Each step of a copy, move, rename or delete is saved before it is done. So undo and redo still work after the app or the PC was restarted, and each line of the history can be taken back on its own.</p>
+        <div class="key"><kbd>Ctrl</kbd> <kbd>Z</kbd></div>
+      </li>
+      <li>
+        <h3><span class="pic"><svg class="ico" aria-hidden="true"><use href="#i-layers"/></svg></span>Layers</h3>
+        <p>The open folder is a sheet, and the folders above it lie behind it. You always see where you are and how you came there.</p>
+        <div class="key"><kbd>Alt</kbd> <kbd>Down</kbd></div>
+      </li>
+      <li>
+        <h3><span class="pic"><svg class="ico" aria-hidden="true"><use href="#i-search"/></svg></span>One box for everything</h3>
+        <p>Type a few letters to find a file on any drive, an app, a page of Windows Settings or a command of Foldlark. The list of file names is made and kept on your PC.</p>
+        <div class="key"><kbd>Ctrl</kbd> <kbd>K</kbd></div>
+      </li>
+      <li>
+        <h3><span class="pic"><svg class="ico" aria-hidden="true"><use href="#i-eye"/></svg></span>Look before you open</h3>
+        <p>Preview pictures, text, Markdown, tables, PDF, fonts, 3D models, sound and video. Left and Right go to the file before and after.</p>
+        <div class="key"><kbd>Space</kbd></div>
+      </li>
+      <li>
+        <h3><span class="pic"><svg class="ico" aria-hidden="true"><use href="#i-box"/></svg></span>Archives open like folders</h3>
+        <p>Walk into zip, 7z, rar, tar and more, as if they were folders. Extract them, make new ones and test them.</p>
+        <div class="key"><kbd>Enter</kbd></div>
+      </li>
+      <li>
+        <h3><span class="pic"><svg class="ico" aria-hidden="true"><use href="#i-shield"/></svg></span>No account, no telemetry</h3>
+        <p>Nothing leaves your PC unless you ask. The app connects only for what you ask, and Settings lists every connection it made.</p>
+        <div class="key"><span>always</span></div>
+      </li>
+    </ul>
+  </div>
+</section>
+
+<section class="stack" id="pictures" aria-labelledby="h-pictures">
+  <div class="far"><ol class="crumbs"><li><svg class="ico" aria-hidden="true"><use href="#i-drive"/></svg><a href="#top">Foldlark</a></li><li><a href="#layers">Layers</a></li></ol></div>
+  <div class="near"><a href="#different">Different</a></div>
+  <div class="sheet">
+    <div class="head"><h2 id="h-pictures">Two more looks</h2><span>2 pictures of the app</span></div>
+    <div class="shots">
+      <figure class="shot">
+        <img src="preview.png" width="1778" height="1149" loading="lazy" decoding="async" alt="The preview of a PDF named Guide.pdf, opened over the window with the space bar">
+        <figcaption><b>Preview with the space bar.</b> Space or Esc closes it again.</figcaption>
+      </figure>
+      <figure class="shot">
+        <img src="two-folders.png" width="1778" height="1149" loading="lazy" decoding="async" alt="Two folders side by side in one tab: a list of files on the left and pictures as icons on the right">
+        <figcaption><b>Two folders side by side.</b> A tab can show up to four.</figcaption>
+      </figure>
+    </div>
+  </div>
+</section>
+
+<section class="stack" id="keyboard" aria-labelledby="h-keyboard">
+  <div class="far"><ol class="crumbs"><li><svg class="ico" aria-hidden="true"><use href="#i-drive"/></svg><a href="#top">Foldlark</a></li><li class="opt"><a href="#layers">Layers</a></li><li><a href="#different">Different</a></li></ol></div>
+  <div class="near"><a href="#pictures">Pictures</a></div>
+  <div class="sheet">
+    <div class="head"><h2 id="h-keyboard">At home on the keyboard</h2><span>10 keys to learn first</span></div>
+    <p class="lede">Everything can be reached with the keyboard: an action has a shortcut, or it is in the <kbd>Ctrl</kbd> <kbd>K</kbd> box. <kbd>F1</kbd> shows the most important keys, and all of them can be changed in Settings.</p>
+    <dl class="keys">
+      <div><dt><kbd>Ctrl</kbd><kbd>K</kbd></dt><dd>Search and commands: files, apps, settings and every action</dd></div>
+      <div><dt><kbd>Space</kbd></dt><dd>Preview the selected file</dd></div>
+      <div><dt><kbd>Ctrl</kbd><kbd>Z</kbd> <kbd>Ctrl</kbd><kbd>Y</kbd></dt><dd>Undo, redo</dd></div>
+      <div><dt><kbd>F2</kbd></dt><dd>Rename one item or many</dd></div>
+      <div><dt><kbd>Ctrl</kbd><kbd>F</kbd></dt><dd>Filter this folder</dd></div>
+      <div><dt><kbd>Alt</kbd><kbd>D</kbd></dt><dd>Type a folder path</dd></div>
+      <div><dt><kbd>Ctrl</kbd><kbd>T</kbd> <kbd>Ctrl</kbd><kbd>W</kbd></dt><dd>New tab, close tab</dd></div>
+      <div><dt><kbd>Ctrl</kbd><kbd>Shift</kbd><kbd>P</kbd></dt><dd>Two sides</dd></div>
+      <div><dt><kbd>Ctrl</kbd><kbd>J</kbd></dt><dd>Show or hide the terminal</dd></div>
+      <div><dt><kbd>Ctrl</kbd><kbd>,</kbd></dt><dd>Settings</dd></div>
+    </dl>
+    <p class="small-note">The <a href="https://github.com/GtechGovind/foldlark/blob/main/docs/user-guide.md#keyboard-shortcuts">user guide</a> has all the others.</p>
+  </div>
+</section>
+
+<section class="stack" id="beta" aria-labelledby="h-beta">
+  <div class="far"><ol class="crumbs"><li><svg class="ico" aria-hidden="true"><use href="#i-drive"/></svg><a href="#top">Foldlark</a></li><li class="opt"><a href="#different">Different</a></li><li><a href="#pictures">Pictures</a></li></ol></div>
+  <div class="near"><a href="#keyboard">Keyboard</a></div>
+  <div class="sheet">
+    <div class="head"><h2 id="h-beta">An honest word on the beta</h2><span>version 0.1.0</span></div>
+    <p class="note"><svg class="ico" aria-hidden="true"><use href="#i-warn"/></svg><span>Version 0.1.0 is a beta for trying it out. Expect mistakes, and keep a backup of important files.</span></p>
+    <dl class="facts">
+      <div><dt>What it needs</dt><dd>Windows 10 (version 1809 or newer) or Windows 11, on a PC with an Intel or AMD processor.</dd></div>
+      <div><dt>Windows may warn</dt><dd>The files have no Windows certificate yet, so Windows may warn before the first start. <a href="https://github.com/GtechGovind/foldlark/blob/main/SECURITY.md">SECURITY.md</a> shows how to check what you downloaded.</dd></div>
+      <div><dt>One place for downloads</dt><dd>The releases page of the repository on GitHub is the only official one.</dd></div>
+      <div><dt>New and little tried</dt><dd>Sharing, touch screens, work as administrator, and drives and discs were tried on few devices so far. If you try them, your report helps a lot.</dd></div>
+    </dl>
+    <div class="go">
+      <a class="btn main" href="https://github.com/GtechGovind/foldlark/releases/tag/v0.1.0"><svg class="ico" aria-hidden="true"><use href="#i-down"/></svg>Download <span class="tag">beta 0.1.0</span></a>
+      <a class="btn plain" href="https://github.com/GtechGovind/foldlark/issues">Tell us what broke</a>
+    </div>
+    <p class="small-note">Not there yet, but planned: see <a href="https://github.com/GtechGovind/foldlark#coming-soon">Coming soon</a>.</p>
+  </div>
+</section>
+
+</main>
+
+<footer class="wrap">
+  <div class="foot">
+    <div>
+      <p class="name"><svg aria-hidden="true"><use href="#logo"/></svg>Foldlark</p>
+      <p>Free and open source, under Apache 2.0.<br>No account, no telemetry.</p>
+    </div>
+    <nav aria-label="Read">
+      <h2>Read</h2>
+      <ul>
+        <li><a href="https://github.com/GtechGovind/foldlark/blob/main/docs/user-guide.md">User guide</a></li>
+        <li><a href="https://github.com/GtechGovind/foldlark/blob/main/docs/privacy.md">Privacy</a></li>
+        <li><a href="https://github.com/GtechGovind/foldlark/blob/main/CHANGELOG.md">Changelog</a></li>
+      </ul>
+    </nav>
+    <nav aria-label="Take part">
+      <h2>Take part</h2>
+      <ul>
+        <li><a href="https://github.com/GtechGovind/foldlark/blob/main/CONTRIBUTING.md">Contributing</a></li>
+        <li><a href="https://github.com/GtechGovind/foldlark/discussions">Discussions</a></li>
+        <li><a href="https://github.com/GtechGovind/foldlark/issues">Issues</a></li>
+      </ul>
+    </nav>
+    <nav aria-label="Project">
+      <h2>Project</h2>
+      <ul>
+        <li><a href="https://github.com/GtechGovind/foldlark">Code on GitHub</a></li>
+        <li><a href="https://github.com/GtechGovind/foldlark/releases/tag/v0.1.0">Download beta 0.1.0</a></li>
+        <li><a href="https://github.com/GtechGovind/foldlark/blob/main/LICENSE">Licence</a></li>
+      </ul>
+    </nav>
+  </div>
+</footer>
+
+<script>
+(function(){
+  var stacks=document.querySelectorAll('.stack');
+  setTimeout(function(){stacks[0].classList.add('in')},60);
+  if('IntersectionObserver' in window){
+    var io=new IntersectionObserver(function(es){es.forEach(function(e){if(e.isIntersecting){e.target.classList.add('in');io.unobserve(e.target)}})},{rootMargin:'0px 0px -12% 0px'});
+    stacks.forEach(function(s){io.observe(s)});
+  }else{stacks.forEach(function(s){s.classList.add('in')})}
+  // As in the app: scroll up over the sheets behind to slide them apart, scroll down to close them.
+  var box=document.getElementById('apart'),back=document.querySelector('.m-back');
+  if(box&&back){
+    back.addEventListener('wheel',function(e){
+      var open=e.deltaY<0;
+      if(e.deltaY&&open!==box.checked){box.checked=open;e.preventDefault()}
+    },{passive:false});
+    back.addEventListener('click',function(){box.checked=!box.checked});
+    back.style.cursor='pointer';
+  }
+})();
+</script>
+</body>
+</html>

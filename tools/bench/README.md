@@ -12,9 +12,13 @@ This takes about an hour. With `-Keyboard` it also copies files and searches, wh
 clipboard for some minutes. A quick look: `tools\bench\bench.ps1 -Runs 3 -Folders 1000 -IdleSeconds 10`. `-Parts`
 runs only some of Open, Idle, Scroll, Copy and Find, such as `-Parts Open,Idle`.
 
-Before you start: restart the PC, wait some minutes, plug it in, and close everything else. Start it in
-a PowerShell window, not in the background, and then leave mouse, keyboard and screen alone. Windows flash in front
-while it runs.
+> [!IMPORTANT]
+> Before you start: restart the PC, wait some minutes, plug it in, and close everything else. Start it in a
+> PowerShell window, not in the background, and then leave mouse, keyboard and screen alone. Windows flash in front
+> while it runs.
+
+On this page: [What it touches](#what-it-touches) · [How it measures](#how-it-measures) · [Our limits](#our-limits) ·
+[What it cannot compare fairly](#what-it-cannot-compare-fairly)
 
 ## What it touches
 
@@ -51,13 +55,15 @@ another one, and the table shows the median, the middle half and the lowest and 
 | Find | The name of one file among 10,000 is typed in the search box. Ends with the last visible change |
 
 `results` holds the table, every number, and a picture of each program after its first run. Look at the pictures: they
-show whether every program really showed the same folder. They also show your name and your sidebar, so check them before
-you share them.
+show whether every program really showed the same folder.
+
+> [!WARNING]
+> The pictures also show your name and your sidebar, so check them before you share them.
 
 ## Our limits
 
-At the end the report compares our app with its own limits, which are in `limits.ps1`. The script ends with 1 when one is
-broken. Some moments, such as the first rows of a folder, cannot be told apart from outside, so for these the script
+At the end the report compares our app with its own limits, which are in `limits.ps1`. The script ends with 1 when one
+is broken. Some moments, such as the first rows of a folder, cannot be told apart from outside, so for these the script
 reads the log of our app. They are never compared with other programs. A limit says "not measured" when its part did not
 run: search needs `-Keyboard`, and menus and previews are only in the log when somebody opened them.
 

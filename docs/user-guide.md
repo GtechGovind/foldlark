@@ -3,43 +3,51 @@
 Foldlark is a file manager for Windows 10 and 11. This guide describes every screen, shortcut and setting of
 version 0.1.0.
 
-Contents: [Install](#install) · [The window](#the-window) · [Folders](#folders) · [Working with
-files](#working-with-files) · [Undo](#undo-and-the-history) · [Search](#search-and-commands) · [Tags and
-collections](#tags-and-collections) · [Preview](#preview) · [Archives](#archives) · [Duplicates, compare and
-sync](#duplicates-compare-and-sync) · [Sharing](#sharing-with-devices-nearby) · [Home](#home) · [Tabs and two
-sides](#tabs-and-two-sides) · [Workspaces](#workspaces) · [Terminal](#terminal) · [The command
-foldlark](#the-command-foldlark) · [Servers and Linux](#servers-and-linux) · [Recycle Bin](#recycle-bin) ·
-[Photos](#photos) · [Ejecting a drive](#ejecting-a-drive) · [In place of File
-Explorer](#in-place-of-file-explorer) · [Settings](#settings) · [Updates](#updates) · [Keyboard
-shortcuts](#keyboard-shortcuts) · [New and little tried](#new-and-little-tried) · [Coming soon](#coming-soon) ·
-[Known limits](#known-limits)
+> [!TIP]
+> In a hurry? Press Ctrl+K in the app and type what you want to do. Every action is there, with its shortcut, and
+> F1 shows the most important keys.
+
+## Contents
+
+| Part | Sections |
+|---|---|
+| **Start** | [Install](#install) · [Run it from a folder](#run-it-from-a-folder) · [The first start](#the-first-start) · [The window](#the-window) · [The sidebar](#the-sidebar) · [The sheets behind](#the-sheets-behind) · [Typing a path](#typing-a-path) |
+| **Folders** | [Going places](#going-places) · [Places of Windows](#places-of-windows) · [Files of cloud services](#files-of-cloud-services) · [Share a folder in the network](#share-a-folder-in-the-network) · [List and icons](#list-and-icons) · [Git](#git) · [Filter](#filter) · [Selecting](#selecting) · [With a pen](#with-a-pen) · [With fingers](#with-fingers) |
+| **Files** | [Working with files](#working-with-files) · [The right-click menu](#the-right-click-menu) · [Cut, copy and paste](#cut-copy-and-paste) · [Links](#links) · [Rename one item or many](#rename-one-item-or-many) · [Select and collect](#select-and-collect) · [Tools for files](#tools-for-files) · [Open, run and pin](#open-run-and-pin) · [Check what is safe](#check-what-is-safe) · [Properties](#properties) · [Burning a disc](#burning-a-disc) |
+| **Safety of file work** | [Same name](#same-name) · [Deleting](#deleting) · [Progress](#progress) · [Work as administrator](#work-as-administrator) · [Undo and the history](#undo-and-the-history) · [Recycle Bin](#recycle-bin) |
+| **Find and organise** | [Search and commands](#search-and-commands) · [Filters](#filters) · [Text inside files](#text-inside-files) · [Saved searches](#saved-searches-and-results-as-a-folder) · [Windows Search](#windows-search) · [What changed](#what-changed) · [Where the space went](#where-the-space-went) · [The list of file names](#the-list-of-file-names) · [Tags and collections](#tags-and-collections) · [Home](#home) · [Photos](#photos) |
+| **Look inside** | [Preview](#preview) · [Archives](#archives) · [Find duplicates](#find-duplicates) · [Compare](#compare) · [Sync folders](#sync-folders) |
+| **Other places** | [Sharing with devices nearby](#sharing-with-devices-nearby) · [Servers and Linux](#servers-and-linux) · [Importing from a camera or phone](#importing-from-a-camera-or-phone) · [Ejecting a drive](#ejecting-a-drive) |
+| **Your way of working** | [Tabs and two sides](#tabs-and-two-sides) · [Workspaces](#workspaces) · [Terminal](#terminal) · [The command foldlark](#the-command-foldlark) · [In place of File Explorer](#in-place-of-file-explorer) |
+| **Settings** | [Look](#look) · [Files and folders](#files-and-folders) · [Start and Home](#start-and-home) · [Search](#search) · [Keys and mouse](#keys-and-mouse) · [Own themes](#own-themes) · [Shortcuts](#shortcuts) · [Preview](#preview-1) · [Copy and delete](#copy-and-delete) · [Network](#network) · [Add-ons](#add-ons) · [Windows](#windows) · [Updates](#updates) |
+| **Reference** | [Keyboard shortcuts](#keyboard-shortcuts) · [New and little tried](#new-and-little-tried) · [Coming soon](#coming-soon) · [Known limits](#known-limits) |
 
 ## Install
 
-Version 0.1.0 is a beta for trying it out. Everything in the [changelog](../CHANGELOG.md) is in it, but expect
-mistakes, and keep a backup of important files. Its
-[release page](https://github.com/GtechGovind/foldlark/releases/tag/v0.1.0) has `Foldlark-0.1.0-x64.zip` and
-`SHA256SUMS.txt`. This beta has no installer. From a later version on, each release has two files:
+Foldlark is for Windows 10 (version 1809 or newer) and Windows 11, on PCs with an Intel or AMD processor. Download
+it only from the [releases page](https://github.com/GtechGovind/foldlark/releases) of the project on GitHub.
 
-- **`Foldlark-<version>-x64-setup.exe`** installs the app for the signed-in user. It needs no administrator rights
-  and installs to `%LOCALAPPDATA%\Programs\Foldlark`. It asks whether to open folders from a terminal with the
-  command `foldlark`. It is not in the beta 0.1.0.
-- **`Foldlark-<version>-x64.zip`** needs no installation. Unpack it and start `Foldlark.exe`. Keep all files
-  together. For the command, type `.\foldlark --add-to-path` once in that folder, and `foldlark --remove-from-path`
-  before you delete it.
+> [!WARNING]
+> Version 0.1.0 is a beta for trying it out. Everything in the [changelog](../CHANGELOG.md) is in it, but expect
+> mistakes, and keep a backup of important files.
+>
+> The files have no Windows certificate yet, so Windows may warn before the first start.
+> [SECURITY.md](../SECURITY.md#check-what-you-downloaded) shows how to check a download.
 
-Both are for Windows 10 (version 1809 or newer) and Windows 11, on PCs with an Intel or AMD processor, and both
-normally keep their data in `%LOCALAPPDATA%\Foldlark`.
-[privacy.md](privacy.md) lists what is stored there.
+Each release has two files to choose from, and `SHA256SUMS.txt`:
 
-The files have no Windows certificate yet, so Windows may warn before the first start.
-[SECURITY.md](../SECURITY.md) shows how to check a download. Download the app only from the releases page of the
-project on GitHub.
+| File | What it is |
+|---|---|
+| `Foldlark-<version>-x64-setup.exe` | Installs the app for the signed-in user. It needs no administrator rights and installs to `%LOCALAPPDATA%\Programs\Foldlark`. It asks whether to open folders from a terminal with the command `foldlark`. |
+| `Foldlark-<version>-x64.zip` | Needs no installation. Unpack it and start `Foldlark.exe`. Keep all files together. For the command, type `.\foldlark --add-to-path` once in that folder, and `foldlark --remove-from-path` before you delete it. |
 
-The zip version has no uninstaller. [privacy.md](privacy.md#remove-everything) says how to remove it by hand.
+Both normally keep their data in `%LOCALAPPDATA%\Foldlark`. [privacy.md](privacy.md) lists what is stored there.
 
-To remove an installed app, use "Installed apps" in Windows Settings. The uninstaller first lets folders open in File
-Explorer again, then removes the program, and then asks whether your settings, the undo history, the list of file
+**To remove the zip version,** follow the steps by hand in [privacy.md](privacy.md#remove-everything). It has no
+uninstaller.
+
+**To remove an installed app,** use "Installed apps" in Windows Settings. The uninstaller first lets folders open in
+File Explorer again, then removes the program, and then asks whether your settings, the undo history, the list of file
 names, your tags, notes, collections, workspaces, scripts and add-ons go too. Your own files are never touched.
 
 ### Run it from a folder
@@ -338,18 +346,40 @@ Everything here can also be reached from the right-click menu and from the searc
 | Terminal in this folder | Shift+F4 |
 | Undo, redo | Ctrl+Z, Ctrl+Y |
 
-**The right-click menu** shows what most people use daily. **More** has the rest: copy and move to, checksums, older
-versions, the other ways to copy a path, tags and collections, your commands, add-ons and scripts. **Other apps** has
-what Windows and your other programs add, such as Edit and Print. A row with an arrow in one of the two opens its list
-below it. A letter goes to the next row that starts with it. **Change this menu** shows, hides, renames and moves
-rows, and keeps one at the top. "Put on the first level" brings a row up from More or Other apps, and "Put into More"
-or "Put into Other apps" takes it back. **Bring everything back** undoes all of it. Folders, the empty space and each
-type of file have a menu of their own.
+### The right-click menu
+
+The menu shows what most people use daily.
+
+- **More** has the rest: copy and move to, checksums, older versions, the other ways to copy a path, tags and
+  collections, your commands, add-ons and scripts.
+- **Other apps** has what Windows and your other programs add, such as Edit and Print.
+- A row with an arrow in one of the two opens its list below it. A letter goes to the next row that starts with it.
+- **Change this menu** shows, hides, renames and moves rows, and keeps one at the top. "Put on the first level"
+  brings a row up from More or Other apps, and "Put into More" or "Put into Other apps" takes it back. **Bring
+  everything back** undoes all of it.
+- Folders, the empty space and each type of file have a menu of their own.
+
+### Cut, copy and paste
+
+**Cut and copy** use the Windows clipboard, so files can be pasted into other programs and from them. Cut files look
+paler until they are pasted.
 
 **Copy to and Move to.** A box opens with the folders you use most. Type a few letters of a folder's name, or a whole
 path, choose with the arrow keys and press Enter.
 
-**Links.** "Make a link" asks which kind and puts the link beside the item:
+**Paste a picture or a text.** When you copied a picture or a text, not a file, Ctrl+Shift+V saves it in the open
+folder as `New picture.png` or `New text.txt`.
+
+**Drag and drop.** Hold files still over a folder, a tab or a part of the path to open it. If they leave the window
+without being dropped, it goes back. Drag files onto a folder in the list, into the other side, or into another
+program. Within one drive a drag moves, and to another drive it copies. Hold Ctrl to copy or Shift to move. A label at
+the pointer says what will happen. Files dragged in from another program are copied unless you hold Shift. Drag with
+the right button to get a menu when you let go. Hold Alt, or choose "Make a shortcut here" in that menu, to make a
+shortcut to the items in place of a copy.
+
+### Links
+
+"Make a link" asks which kind and puts the link beside the item:
 
 | Kind | What it is |
 |---|---|
@@ -362,18 +392,19 @@ A kind that is not possible here is grey and says why. A link never replaces any
 gets a number. **Paste special** (Ctrl+Shift+V) makes the same links from files that you copied. Links are for drives,
 not for archives or servers. Undo removes a link again.
 
-**Paste a picture or a text.** When you copied a picture or a text, not a file, Ctrl+Shift+V saves it in the open
-folder as `New picture.png` or `New text.txt`.
+### Rename one item or many
 
-**Rename.** The name becomes a text box with the name selected, without its ending. Enter saves and Esc gives up. Tab
-saves and renames the next item, Shift+Tab the one before. A name that Windows does not allow is explained below the
-box.
+Press F2. The name becomes a text box with the name selected, without its ending. Enter saves and Esc gives up.
+Tab saves and renames the next item, Shift+Tab the one before. A name that Windows does not allow is explained below
+the box.
 
 With several items selected, F2 opens a page that renames them all. Add steps at the left: replace text or a regular
 expression, add text, numbers, dates or details of a photo, and change capitals. The new names show at the right while
 you type. A name that is taken or not allowed is marked, and nothing starts until all names work. Files may also swap
 names. **Saved steps** keeps a set of steps for the next time. **Edit as text** shows the names as lines of text to edit
 freely. Nothing starts until there is one line for each item. One undo brings all old names back.
+
+### Select and collect
 
 **Select by name, type or date** with `Ctrl+Shift+L`: type a name, a pattern such as `*.jpg` or a regex such as
 `/^IMG_\d+/`, choose a type and a date, and press Enter. What was selected before stays selected.
@@ -383,22 +414,23 @@ on its row, which appears below the Recycle Bin while you drag. `Ctrl+B` opens i
 everything into the open folder, and you can also drag files out of it. A file that was moved or deleted meanwhile is
 marked and skipped. The shelf is empty again after Foldlark has ended.
 
+### Tools for files
+
 **Checksums.** "Checksums" in the right-click menu shows the SHA-256, BLAKE3 or MD5 of the selected files. Paste a
 checksum from elsewhere to see at once whether a file matches. **Save the list** puts a file such as `photo.jpg.sha256`
 beside them, which other programs can read too. Choose "Checksums" on such a list to check its files. A file that
 changes while it is read gets no checksum, and the page says so.
+
+**Checksums as a column.** "Checksum" under **Columns in the list** in the **View** menu, or "Show or hide
+checksums" in the search box, adds a column with the start of the SHA-256 checksum of each file. It fills
+in by itself, first for the files on screen. Hold the pointer over one to see all of it. Files that are only online
+are not read.
 
 **Change pictures.** "Change pictures" in the right-click menu makes the selected pictures smaller, turns them, saves
 them as JPEG, PNG or TIFF, or removes the place, the camera and other details. The new pictures lie beside the old
 ones. With **Replace the originals** the old ones go to the Recycle Bin, and on a drive without one nothing is
 replaced. Another file type keeps only the date, camera, title, author, copyright and keywords. Animations and scans
 with several pages are left as they are.
-
-**Your commands.** "Your commands" in the right-click menu starts programs of your choice, and Ctrl K finds them too.
-"Edit commands" opens the page to add them: a name, a program and its arguments. `{items}` stands for all selected
-items, `{item}` starts the program once for each of them, and `{folder}` is the open folder. Put quotation marks around
-an argument with spaces. File names are always handed over whole. Programs such as `cmd`, which would read a name as a
-command, get none: write a script file and start that.
 
 **Split and join.** "Split into parts" in the right-click menu writes parts of 10 MB, 100 MB, 1 GB or 4 GB beside a
 large file, such as `film.mp4.001`, and a small file with its checksum. There can be 999 parts at most. Choose "Join
@@ -407,22 +439,20 @@ as before is not kept.
 
 **Rules for a folder.** "Rules for this folder" in the right-click menu of the empty space moves files to other folders.
 Say which files a rule is for, such as `*.pdf`, and where they go. The folder can have the year, the month or the
-ending of the file in its name. The first rule that fits decides. The list shows what
-would happen before anything moves. "Sort new files as they arrive" works while Foldlark runs, waits until a file is
-complete, and leaves the files that are there already. Undo brings sorted files back.
+ending of the file in its name. The first rule that fits decides. The list shows what would happen before anything
+moves. "Sort new files as they arrive" works while Foldlark runs, waits until a file is complete, and leaves the files
+that are there already. Undo brings sorted files back.
 
 **List of files.** The right-click menu saves the names, sizes and dates of the selected files, or of all that are
 shown, as text, CSV or JSON in the open folder, or prints them.
 
-**Cut and copy** use the Windows clipboard, so files can be pasted into other programs and from them. Cut files look
-paler until they are pasted.
+**Your commands.** "Your commands" in the right-click menu starts programs of your choice, and Ctrl+K finds them too.
+"Edit commands" opens the page to add them: a name, a program and its arguments. `{items}` stands for all selected
+items, `{item}` starts the program once for each of them, and `{folder}` is the open folder. Put quotation marks around
+an argument with spaces. File names are always handed over whole. Programs such as `cmd`, which would read a name as a
+command, get none: write a script file and start that.
 
-**Drag and drop.** Hold files still over a folder, a tab or a part of the path to open it. If they leave the window
-without being dropped, it goes back. Drag files onto a folder in the list, into the other side, or into another
-program. Within one drive a drag moves, and to another drive it copies. Hold Ctrl to copy or Shift to move. A label at
-the pointer says what will happen. Files dragged in from another program are copied unless you hold Shift. Drag with
-the right button to get a menu when you let go. Hold Alt, or choose "Make a shortcut here" in that menu, to make a
-shortcut to the items in place of a copy.
+### Open, run and pin
 
 **Open with.** The right-click menu of a file lists the apps that can open it, and **Another app** opens the chooser
 of Windows. The menu also has what Windows offers for the file type: Edit, Print, Play, Set as desktop background,
@@ -433,29 +463,26 @@ Settings, page "Files and folders", can choose PowerShell, the command prompt or
 "Terminal as administrator" in the menu asks Windows for administrator rights for the terminal only. Foldlark itself
 never runs as administrator.
 
-**Check for viruses** lets Microsoft Defender look at the selected files and folders, and shows what it says. Nothing
-is removed: a button leads to Windows Security for that. With another antivirus, use the one you have.
+**Open in File Explorer** in the right-click menu shows the folder or item there.
 
-**Older versions.** Right-click a file or folder and choose "Older versions". The list shows the copies that Windows
-kept with restore points, backups and File History. **Look** shows a file or opens a folder. **Restore** puts the
-copy next to the current one, with its date in the name. When Windows keeps none, the list is empty.
+**Pin.** "Pin to sidebar" in the right-click menu of a folder adds it to **Pinned** in the sidebar. For a file, use
+"Pin to Home" in the search box.
 
 **Private window.** "New private window" in the search box opens a window that remembers nothing after it closes: no
 history, nothing on Home, no pins, no changed settings. Undo works until it closes. What you do to files stays done.
 
-**Checksums as a column.** "Checksum" under **Columns in the list** in the **View** menu, or "Show or hide
-checksums" in the search box, adds a column with the start of the SHA-256 checksum of each file. It fills
-in by itself, first for the files on screen. Hold the pointer over one to see all of it. Files that are only online
-are not read.
+### Check what is safe
+
+**Check for viruses** lets Microsoft Defender look at the selected files and folders, and shows what it says. Nothing
+is removed: a button leads to Windows Security for that. With another antivirus, use the one you have.
 
 **Names that pretend.** A warning sign stands before a program whose name looks like another kind of file, such as
 `photo.jpg.exe`, and before a name with hidden signs that turn its letters around. Such a name is always shown in
 full and in its real order.
 
-**Pin.** "Pin to sidebar" in the right-click menu of a folder adds it to **Pinned** in the sidebar. For a file, use
-"Pin to Home" in the search box.
-
-**Open in File Explorer** in the right-click menu shows the folder or item there.
+**Older versions.** Right-click a file or folder and choose "Older versions". The list shows the copies that Windows
+kept with restore points, backups and File History. **Look** shows a file or opens a folder. **Restore** puts the
+copy next to the current one, with its date in the name. When Windows keeps none, the list is empty.
 
 ### Properties
 
@@ -984,8 +1011,7 @@ the terminal stays in the folder where it was.
 ## The command foldlark
 
 `foldlark` opens and controls Foldlark from a terminal. The installer asks whether terminals should find it from every
-folder. With the zip version, which is all that the beta 0.1.0 has, see [Install](#install). In Git Bash, type
-`foldlark.com`.
+folder. With the zip version, see [Install](#install). In Git Bash, type `foldlark.com`.
 
 ```text
 foldlark .                                     opens this folder
@@ -1285,9 +1311,9 @@ An add-on is a small program of somebody else that adds rows to the right-click 
 no other program, and no files but those it is asked about. New files that it makes are saved only after a question.
 
 A switch turns each add-on off, and "Remove" deletes it. One that is too slow or stops working three times in a row is
-switched off, and a message names it. Its columns are in lists with enough room, for the files they are made for, and not
-with two sides. In archives and on servers there are no add-ons and scripts. [add-ons.md](add-ons.md) explains how to
-write one.
+switched off, and a message names it. Its columns are in lists with enough room, for the files they are made for, and
+not with two sides. In archives and on servers there are no add-ons and scripts. [add-ons.md](add-ons.md) explains how
+to write one.
 
 **Scripts** are your own PowerShell files. "Open the folder" shows where they go. A file such as `Zip it.ps1` is then
 under Scripts, in More of the right-click menu, for files and folders, and gets their full paths as its arguments
@@ -1305,7 +1331,7 @@ unblocked in its properties.
 | Receive from nearby devices while a window is open | See [Sharing](#sharing-with-devices-nearby). Off by default. |
 | Recent folders in Open and Save windows | Puts a button below such windows of other apps, while Foldlark runs. It opens a list of the folders you used last, and Ctrl+G does the same. Off by default. |
 | Quit completely | Ends the app, also the part without a window. |
-| Version | The version of the app, and a button that looks for a newer one. "Download" fetches it, and "Install and open again" replaces the app. That waits until no files are being copied. |
+| Version | The version of the app, and a button that looks for a newer one. See [Updates](#updates). |
 | Look for a newer version once a day | Asks GitHub once a day and tells you in a short message. It never downloads anything by itself. Off by default. |
 | Settings file | Opens `settings.json` in a text editor. |
 | Take settings along | **Export** writes the settings to a file, **Import** takes them over from one. The place of the window, the index, starting with Windows and pins stay as they are on this PC. |
@@ -1329,8 +1355,7 @@ button beside **Version** looks when you press it.
 - Each update is signed by the owner of the project. The app checks this after the download and again right before
   the setup starts, and installs nothing else.
 - If the setup does not work, the old version runs on and says so at the next start.
-- The zip version does not replace itself. **What is new** shows where to download the new one. The beta 0.1.0 is
-  only a zip, so it never downloads or runs a setup.
+- The zip version does not replace itself. **What is new** shows where to download the new one.
 - The app does not find the beta 0.1.0 or offer it. Later versions will have a higher number.
 - A private window does not look once a day.
 
@@ -1342,6 +1367,21 @@ below show the usual keys. All of them can be changed in Settings, page "Shortcu
 Everything can be reached with the keyboard: an action has a shortcut, or it is in the search box. Controls have a
 visible focus and a name for screen readers, and a screen reader says how a copy, a move or a delete ended. Few
 screen readers were tried so far. See [New and little tried](#new-and-little-tried).
+
+### Ten to learn first
+
+| Shortcut | Action |
+|---|---|
+| Ctrl+K | Search and commands: files, apps, settings and every action |
+| Space | Preview the selected file |
+| Ctrl+Z, Ctrl+Y | Undo, redo |
+| F2 | Rename one item or many |
+| Ctrl+F | Filter this folder |
+| Alt+D | Type a folder path |
+| Ctrl+T, Ctrl+W | New tab, close tab |
+| Ctrl+Shift+P | Two sides |
+| Ctrl+J | Show or hide the terminal |
+| Ctrl+, | Settings |
 
 ### Window
 
@@ -1424,10 +1464,10 @@ Compare, Sync folders, the actions for archives, Restore, Empty Recycle Bin and 
 
 ## New and little tried
 
-Version 0.1.0 is the first one, and a beta. The code has automatic tests, but some parts depend on devices and on
-Windows itself, and were tried on few PCs so far. Expect rough edges there, keep a backup of important files, and
-please tell us what you find. Not tried yet: sharing with many phones, work as administrator on many PCs, and the
-speed beside File Explorer. Each line is an open issue with what still has to be tried:
+Version 0.1.0 is the first one. The code has automatic tests, but some parts depend on devices and on Windows
+itself, and were tried on few PCs so far. Expect rough edges there, and please tell us what you find. Not tried
+yet: sharing with many phones, work as administrator on many PCs, and the speed beside File Explorer. Each line is
+an open issue with what still has to be tried:
 
 - [Sharing with real phones and PCs](https://github.com/GtechGovind/foldlark/issues/8)
 - [Work with administrator rights](https://github.com/GtechGovind/foldlark/issues/9)
@@ -1474,7 +1514,6 @@ None of this exists yet. Each line is an open issue, where you can follow it or 
 - Add-ons cannot add places to the sidebar, and their columns show only in the list.
 - The zip version finds a new version but does not replace itself. It opens the page to download it from.
 - The release files have no Windows certificate yet, so Windows may warn before the first start.
-- The beta 0.1.0 is only a zip file. The installer comes with a later version.
 
 Known mistakes that are not corrected yet:
 

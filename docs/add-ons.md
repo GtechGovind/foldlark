@@ -5,6 +5,14 @@ file list, or previews. Foldlark asks it questions and draws the answers. This p
 
 [plugins/extensions](../plugins/extensions/README.md) is a complete example in one file, ready to copy.
 
+| To learn | Read |
+|---|---|
+| What the sandbox gives and what it keeps away | [What an add-on can and cannot do](#what-an-add-on-can-and-cannot-do) |
+| What goes into the zip file | [The zip file](#the-zip-file) |
+| How the two programs talk | [Messages](#messages) |
+| What is asked, and how much time you have | [Questions and answers](#questions-and-answers) |
+| What ends or switches off an add-on | [Limits](#limits) |
+
 ## What an add-on can and cannot do
 
 An add-on runs in a Windows app container without any rights. It cannot open files by their path, reach the network,
@@ -76,6 +84,18 @@ Foldlark starts the program with the first question. They talk through its stand
 length in four bytes, lowest byte first, and then that many bytes of JSON in UTF-8. At most 16 MB. Never print anything
 else.
 
+```mermaid
+sequenceDiagram
+    participant F as Foldlark
+    participant A as Add-on
+    F->>A: starts the program with the first question
+    A->>F: Hello, within 5 seconds
+    F->>A: Ask, with an id
+    A->>F: Done or Failed, with the same id
+    F-->>A: Cancel, when nobody wants the answer any more
+    Note over F,A: one minute after the last answer, Foldlark ends the program
+```
+
 1. Within 5 seconds of its start the add-on sends `{"Hello":{"version":1}}`.
 2. Foldlark asks: `{"Ask":{"id":7,"body":QUESTION}}`.
 3. The add-on answers once, with the same `id`: `{"Done":{"id":7,"body":ANSWER}}`, or
@@ -90,6 +110,12 @@ Answer a question that you do not know with `Failed`. A later Foldlark may add f
 do not know.
 
 ## Questions and answers
+
+| Question | When it comes | Time you have |
+|---|---|---|
+| `Action` | The user chose a row of the menu | 60 seconds |
+| `Column` | Rows with your column are on the screen | 200 ms for all of them |
+| `View` | One file is previewed | 5 seconds |
 
 An item:
 

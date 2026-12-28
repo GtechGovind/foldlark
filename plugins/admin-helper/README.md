@@ -54,21 +54,21 @@ The attacker is a program that runs as the same user, without admin rights, and 
 
 ### What is left
 
-- The app is installed for one user, in a folder that this user can write to. A program can replace the app or the helper
-  there **before** the user starts a job. A copy in Program Files would not help: the same program could also just show
-  Windows' question for a file of its own. So the question of Windows is the only border, and nothing here gets around
-  it or remembers a yes. No service and no task stays behind with admin rights. A signature would let the user see
-  in that question who made the program. That is still open.
-- A program that takes over the running app can change what the app asks for. The user still has to say yes to Windows, but
-  Windows does not show what the job is.
-- Files that others can write to can change between our check and the end of the job. A copied file is locked while it is
-  copied, and a folder is compared again afterwards.
+- The app is installed for one user, in a folder that this user can write to. A program can replace the app or the
+  helper there **before** the user starts a job. A copy in Program Files would not help: the same program could also
+  just show Windows' question for a file of its own. So the question of Windows is the only border, and nothing here
+  gets around it or remembers a yes. No service and no task stays behind with admin rights. A signature would let the
+  user see in that question who made the program. That is still open.
+- A program that takes over the running app can change what the app asks for. The user still has to say yes to Windows,
+  but Windows does not show what the job is.
+- Files that others can write to can change between our check and the end of the job. A copied file is locked while it
+  is copied, and a folder is compared again afterwards.
 - After an uninstall, notes about ownership stay in `Program Files\Foldlark`. Removing them needs admin rights.
 
 ## Tests
 
-`tests/whole_job.rs` does every job through a real pipe with a second program, without admin rights and on its own files.
-What needs a real yes to Windows can only be tried by hand.
+`tests/whole_job.rs` does every job through a real pipe with a second program, without admin rights and on its own
+files. What needs a real yes to Windows can only be tried by hand.
 
 May use: plugins/api, core, system, index.
 Must never use: frontend, engine, another plugin.

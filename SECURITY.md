@@ -1,5 +1,11 @@
 # Security
 
+How to report a problem, what counts as one, what the app promises, and how to check a download.
+
+On this page: [Report a problem](#report-a-problem) · [What counts](#what-counts) ·
+[How the app is built to be safe](#how-the-app-is-built-to-be-safe) ·
+[Check what you downloaded](#check-what-you-downloaded)
+
 ## Report a problem
 
 Please do not open a public issue. Use
@@ -48,53 +54,43 @@ Not a security problem, but welcome as a normal issue:
 
 These are the properties we defend. A way around one of them is a vulnerability.
 
-- **No administrator rights.** The app never runs as administrator. When Windows refuses a job, the user can let a
-  small program do this one job as administrator, after our question and the one of Windows. It does only jobs from a
-  fixed list, and it ends with the job. [Its README](plugins/admin-helper/README.md) says who could attack it.
-- **Only your own account.** Changes to the registry are under `HKEY_CURRENT_USER`. The program and its data are in
-  your profile. Only the small program for administrator work can write outside it, in the one job you allowed.
-- **Nothing is sent.** No account and no telemetry. The app looks for updates only when the user wants it. See
-  [docs/privacy.md](docs/privacy.md).
-- **Sharing stays near and asks first.** It uses only the local network, and listens only while the Share panel is
-  open or "Always receive" is on. Nothing is saved before you accept, nothing is replaced, and a received file keeps
-  the mark of a download. The page behind a QR code has a long secret in its address, works for one phone and closes
-  after ten minutes. It is not encrypted, and the panel says so.
-- **Updates are signed.** The app starts the setup of an update only when the owner of the project signed exactly
-  this file. The private key for that is not on GitHub. Its public half is built into the app, from
-  `installer/update-key.txt`. See [installer/README.md](installer/README.md).
-- **One user.** A second start of the app talks to the running copy through a named pipe that only the same user
-  can open.
-- **Plugins are separate programs.** A plugin is asked through its own standard input and output, which no other
-  program can open. A plugin that crashes or hangs is ended, and Windows ends all plugins with the app.
-- **Servers must prove who they are.** Certificates are always checked. A server with a new SSH key gets nothing until
-  you have said yes, and one whose key has changed stops with a warning. Plain FTP says that it is not private.
-- **Passwords stay with Windows.** They are only in its Credential Manager, never in a file, a log or a command line.
-- **A repository starts nothing.** The Git marks are read from Git's files. No program, hook or filter that a
-  repository names is ever run.
-- **Untrusted input.** File names, file contents, answers of network drives and plugin replies are checked before
-  they are used. Sizes are checked before memory is reserved.
-- **Names cannot become commands.** A terminal starts in a folder as its working folder. Where the folder name must
-  be part of a command line, for the terminal as administrator, it is quoted so that no sign in it can start a
-  command. The terminal is started from its full path, so that no other program with the same name runs.
-- **Code of other programs stays outside.** The app does not load the menu entries, icons and previews of other
-  programs. A program of its own, `foldlark-shell-host.exe`, loads them. When one of them crashes or hangs, only
-  that program ends.
-- **Risky files are opened without rights.** PDF, fonts, icons, 3D models, sound and video are read by a program in
-  a Windows app container. It cannot open your files, reach the network or start a program. It gets one open file.
-- **Add-ons are shut in.** An add-on of somebody else runs in the same kind of container, and gets only what you
-  agreed to. [docs/add-ons.md](docs/add-ons.md) says what it can still learn. Your own scripts are different: they
-  have all your rights.
-- **Archives cannot leave their folder.** Names that lead out of it are refused, links are never made, nothing is
-  written over a file, and an archive that grows suspiciously large needs a yes.
-- **No downloads by accident.** Files that are only online are not read for previews or thumbnails. An SVG drawing
-  cannot make the app load another file.
-- **Libraries are pinned.** `Cargo.lock` fixes every version, releases are built with `--locked`, and `cargo deny`
-  refuses libraries from unknown sources.
+### Rights
+
+| Property | How it is kept |
+|---|---|
+| **No administrator rights** | The app never runs as administrator. When Windows refuses a job, the user can let a small program do this one job as administrator, after our question and the one of Windows. It does only jobs from a fixed list, and it ends with the job. [Its README](plugins/admin-helper/README.md) says who could attack it. |
+| **Only your own account** | Changes to the registry are under `HKEY_CURRENT_USER`. The program and its data are in your profile. Only the small program for administrator work can write outside it, in the one job you allowed. |
+| **One user** | A second start of the app talks to the running copy through a named pipe that only the same user can open. |
+| **Names cannot become commands** | A terminal starts in a folder as its working folder. Where the folder name must be part of a command line, for the terminal as administrator, it is quoted so that no sign in it can start a command. The terminal is started from its full path, so that no other program with the same name runs. |
+
+### The network
+
+| Property | How it is kept |
+|---|---|
+| **Nothing is sent** | No account and no telemetry. The app looks for updates only when the user wants it. See [docs/privacy.md](docs/privacy.md). |
+| **Sharing stays near and asks first** | It uses only the local network, and listens only while the Share panel is open or "Always receive" is on. Nothing is saved before you accept, nothing is replaced, and a received file keeps the mark of a download. The page behind a QR code has a long secret in its address, works for one phone and closes after ten minutes. It is not encrypted, and the panel says so. |
+| **Updates are signed** | The app starts the setup of an update only when the owner of the project signed exactly this file. The private key for that is not on GitHub. Its public half is built into the app, from `installer/update-key.txt`. See [installer/README.md](installer/README.md). |
+| **Servers must prove who they are** | Certificates are always checked. A server with a new SSH key gets nothing until you have said yes, and one whose key has changed stops with a warning. Plain FTP says that it is not private. |
+| **Passwords stay with Windows** | They are only in its Credential Manager, never in a file, a log or a command line. |
+| **No downloads by accident** | Files that are only online are not read for previews or thumbnails. An SVG drawing cannot make the app load another file. |
+
+### Files and code from outside
+
+| Property | How it is kept |
+|---|---|
+| **Untrusted input** | File names, file contents, answers of network drives and plugin replies are checked before they are used. Sizes are checked before memory is reserved. |
+| **Plugins are separate programs** | A plugin is asked through its own standard input and output, which no other program can open. A plugin that crashes or hangs is ended, and Windows ends all plugins with the app. |
+| **Code of other programs stays outside** | The app does not load the menu entries, icons and previews of other programs. A program of its own, `foldlark-shell-host.exe`, loads them. When one of them crashes or hangs, only that program ends. |
+| **Risky files are opened without rights** | PDF, fonts, icons, 3D models, sound and video are read by a program in a Windows app container. It cannot open your files, reach the network or start a program. It gets one open file. |
+| **Add-ons are shut in** | An add-on of somebody else runs in the same kind of container, and gets only what you agreed to. [docs/add-ons.md](docs/add-ons.md) says what it can still learn. Your own scripts are different: they have all your rights. |
+| **Archives cannot leave their folder** | Names that lead out of it are refused, links are never made, nothing is written over a file, and an archive that grows suspiciously large needs a yes. |
+| **A repository starts nothing** | The Git marks are read from Git's files. No program, hook or filter that a repository names is ever run. |
+| **Libraries are pinned** | `Cargo.lock` fixes every version, releases are built with `--locked`, and `cargo deny` refuses libraries from unknown sources. |
 
 ## Check what you downloaded
 
-Version 0.1.0 is a beta. Its files are not signed with a Windows certificate yet, so Windows may warn before the
-first start. Check the file before you run it.
+Download the app only from the releases page of this project on GitHub, `github.com/GtechGovind/foldlark/releases`.
+There is no other official place.
 
 Each release has the file `SHA256SUMS.txt`. In PowerShell:
 
@@ -104,15 +100,13 @@ Get-FileHash Foldlark-0.1.0-x64.zip -Algorithm SHA256
 
 The result must be the same as the line for that file in `SHA256SUMS.txt`.
 
-The beta 0.1.0 was built on the PC of the owner of the project and not by GitHub. So `gh attestation verify` does
-not work for it, and the checksum is the only check. This beta is only a zip file and has no installer.
-
-For a later version that GitHub builds, the [GitHub command line](https://cli.github.com) can also prove that
-GitHub built the file from this code:
+GitHub builds the release files from the tag of the version. The [GitHub command line](https://cli.github.com) can
+prove that GitHub built a file from this code, for the setup and for the zip:
 
 ```text
-gh attestation verify Foldlark-<version>-x64-setup.exe --repo GtechGovind/foldlark
+gh attestation verify Foldlark-0.1.0-x64-setup.exe --repo GtechGovind/foldlark
 ```
 
-Download the app only from the releases page of this project on GitHub, `github.com/GtechGovind/foldlark/releases`.
-There is no other official place.
+> [!WARNING]
+> Version 0.1.0 is a beta. Its files are not signed with a Windows certificate yet, so Windows may warn before the
+> first start. Do one of the two checks above before you run a file.

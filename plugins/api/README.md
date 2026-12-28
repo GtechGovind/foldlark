@@ -15,11 +15,12 @@ Messages, the pipe they travel through, starting and stopping plugins.
   memory than it may have. It gets open files and shared memory through `Plugin::call_with`, and nothing by name.
   A crash is expected there, so only failed starts count. Each `Lock` has a name, and programs with different names
   cannot meet. With `draws: false` Windows refuses all calls for windows and drawing.
-- `src/extensions.rs` holds the interface for add-ons of other people. It only grows. See [add-ons.md](../../docs/add-ons.md).
+- `src/extensions.rs` holds the interface for add-ons of other people. It only grows. See
+  [add-ons.md](../../docs/add-ons.md).
 - `src/viewer.rs` holds the messages of `plugins/viewer-host`, because the app must not depend on a plugin.
 
-`AdminHelper` and `do_one_job` are the same for the one plugin with admin rights. It cannot inherit our input and output,
-so it comes back through a named pipe. See [admin-helper](../admin-helper/README.md).
+`AdminHelper` and `do_one_job` are the same for the one plugin with admin rights. It cannot inherit our input and
+output, so it comes back through a named pipe. See [admin-helper](../admin-helper/README.md).
 
 Never call `Plugin::call` or `AdminHelper::run` from the window: they wait for the answer.
 

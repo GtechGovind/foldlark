@@ -3,14 +3,21 @@
 Thank you for helping. A clear bug report is worth as much as code. Please read the
 [code of conduct](CODE_OF_CONDUCT.md) first.
 
+On this page: [Ways to help](#ways-to-help) · [Build and run](#build-and-run) · [Find your way](#find-your-way) ·
+[The rules in short](#the-rules-in-short) · [Before a pull request](#before-a-pull-request) ·
+[What a pull request needs](#what-a-pull-request-needs) · [Texts and translations](#texts-and-translations) ·
+[Good first tasks](#good-first-tasks)
+
 ## Ways to help
 
-- **Report a bug** with the [bug form](https://github.com/GtechGovind/foldlark/issues/new/choose). Say what you did,
-  what you expected and what happened, with the version of the app and of Windows.
-- **Propose an idea** with the idea form. For anything larger than a small fix, open an issue before you write
-  code, so that no work is lost.
-- **Report a security problem privately.** See [SECURITY.md](SECURITY.md). Do not open an issue for it.
-- **Send a pull request.** The rest of this page says how.
+| You want to | Do this |
+|---|---|
+| Report a bug | Use the [bug form](https://github.com/GtechGovind/foldlark/issues/new/choose). Say what you did, what you expected and what happened, with the version of the app and of Windows. |
+| Propose an idea | Use the idea form. For anything larger than a small fix, open an issue before you write code, so that no work is lost. |
+| Ask a question | Use the [discussions](https://github.com/GtechGovind/foldlark/discussions). |
+| Report a security problem | Do it privately, as [SECURITY.md](SECURITY.md) says. Do not open an issue for it. |
+| Try the app on your devices | See [Good first tasks](#good-first-tasks). This needs no code. |
+| Send a pull request | The rest of this page says how. |
 
 ## Build and run
 
@@ -35,13 +42,14 @@ plugins, each a program of its own beside the app. `cargo build --workspace --bi
 the app runs, and says what is not available. The command for terminals is built as `foldlark-command.exe`. A
 release gives it to people as `foldlark.com`.
 
-A copy that you start this way uses the same data folder as an installed one, and hands over to a copy that is
-already running. To keep your own settings and your running copy out of it, give the test copy its own folder:
-
-```text
-$env:FOLDLARK_DATA = "$env:TEMP\foldlark-data"
-cargo run -p frontend
-```
+> [!TIP]
+> A copy that you start this way uses the same data folder as an installed one, and hands over to a copy that is
+> already running. To keep your own settings and your running copy out of it, give the test copy its own folder:
+>
+> ```text
+> $env:FOLDLARK_DATA = "$env:TEMP\foldlark-data"
+> cargo run -p frontend
+> ```
 
 The installer is only needed for a release. It is described in [installer/README.md](installer/README.md).
 
@@ -71,9 +79,10 @@ Every folder has a `README.md` or a comment at the top of its `mod.rs` that says
 - **For everybody.** Each control has a name for screen readers, a visible focus and a key.
 - **Tests are in `tests/unit`,** in the same folders as the code, never between the code.
 - **Text for the user is in `assets/languages`,** never in the code.
-- **No code under GPL, LGPL or AGPL.** Do not copy from it, and do not read it to write a part of this project.
-
 [docs/code-guide.md](docs/code-guide.md) has the full text and the reasons.
+
+> [!IMPORTANT]
+> No code under GPL, LGPL or AGPL. Do not copy from it, and do not read it to write a part of this project.
 
 ## Before a pull request
 
@@ -103,7 +112,8 @@ search, also run the commands in [docs/code-guide.md](docs/code-guide.md#budgets
 - **Updated documents.** A new setting, shortcut or stored file belongs in the user guide or the privacy page, and a
   change that users notice belongs in [CHANGELOG.md](CHANGELOG.md).
 
-A maintainer reviews and merges. Commit messages say in one plain line what changed.
+A maintainer reviews and merges. A pull request from somebody else needs green checks and one approval before it is
+merged. Commit messages say in one plain line what changed.
 
 ## Texts and translations
 

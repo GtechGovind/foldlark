@@ -6,6 +6,11 @@ what.
 The aim is code that a new person understands at the first read. Simple comes first. Fast comes where a measurement
 says it matters.
 
+On this page: [The rules](#the-rules) · [Frontend](#frontend) · [Backend](#backend) · [Plugins](#plugins) ·
+[Speed](#speed) and its [budgets](#budgets) · [Small code, small program](#small-code-small-program) ·
+[Tests](#tests) · [Logs](#logs) · [Comments and documents](#comments-and-documents) · [Licences](#licences) ·
+[Before every commit](#before-every-commit)
+
 ## The rules
 
 1. **Plain names.** `copy_queue`, not `op_mgr`. No abbreviations except very common ones such as `id`, `url` and
@@ -120,7 +125,7 @@ Some limits are checked by tests. They count only in a release build, because a 
 | Build the right-click menu for 100,000 selected files | 50 ms | `cargo test -p frontend` |
 
 The app also writes how long each action took into its log, for example `folder.open.first_rows` with `ms`. See
-"Logs" below.
+[Logs](#logs).
 
 ## Small code, small program
 
@@ -182,8 +187,11 @@ The app writes one line of JSON per event to a local file:
 Foldlark is under the Apache 2.0 licence. Libraries may be under MIT, Apache 2.0, BSD, ISC, zlib and similar
 licences. `deny.toml` holds the exact list, and `cargo deny` checks it on every pull request.
 
-Do not copy from code under GPL, LGPL or AGPL, and do not read such code to write a part of this project. That
-would put the licence of the whole app in question. A file taken from elsewhere says where it came from.
+> [!IMPORTANT]
+> Do not copy from code under GPL, LGPL or AGPL, and do not read such code to write a part of this project. That
+> would put the licence of the whole app in question.
+
+A file taken from elsewhere says where it came from.
 
 A library that had to be changed lies in `vendor`, with its licence. [Its README](../vendor/README.md) names each
 change and the reason, and each changed place says "Foldlark" in a comment.

@@ -5,7 +5,6 @@ name: Checks
 
 on:
   pull_request:
-    paths-ignore: ["**.md", "docs/**"]
   push:
     branches: [main]
   workflow_call:

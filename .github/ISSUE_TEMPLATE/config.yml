@@ -3,3 +3,6 @@ contact_links:
   - name: A security problem
     url: https://github.com/GtechGovind/foldlark/security/advisories/new
     about: Please report it privately, not as an issue.
+  - name: A question
+    url: https://github.com/GtechGovind/foldlark/discussions
+    about: Ask here when something is unclear, or show how you use the app.
