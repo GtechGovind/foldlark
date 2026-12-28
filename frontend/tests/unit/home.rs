@@ -2,7 +2,6 @@ use std::{
     cell::RefCell,
     fs,
     path::{Path, PathBuf},
-    sync::atomic::{AtomicU32, Ordering},
     thread,
     time::{Duration, Instant},
 };
@@ -23,32 +22,11 @@ use crate::{
 };
 
 /// A fresh folder under the system temp folder that removes itself.
-struct TestFolder(PathBuf);
+struct TestFolder(crate::free_folder::FreeFolder);
 
 impl TestFolder {
     fn new() -> Self {
-        static NEXT: AtomicU32 = AtomicU32::new(0);
-        // Windows gives process ids again, so an earlier test program can have left one with this name.
-        loop {
-            let name = format!("home-view-test-{}-{}", std::process::id(), NEXT.fetch_add(1, Ordering::Relaxed));
-            let folder = std::env::temp_dir().join(name);
-            match fs::create_dir(&folder) {
-                Err(error) if error.kind() == std::io::ErrorKind::AlreadyExists => {}
-                made => break made.map(|()| Self(folder)).unwrap(),
-            }
-        }
-    }
-}
-
-impl Drop for TestFolder {
-    fn drop(&mut self) {
-        // A worker may hold the database for another moment.
-        for _ in 0..200 {
-            if fs::remove_dir_all(&self.0).is_ok() {
-                break;
-            }
-            thread::sleep(Duration::from_millis(10));
-        }
+        Self(crate::free_folder::free_folder("home-view-test"))
     }
 }
 

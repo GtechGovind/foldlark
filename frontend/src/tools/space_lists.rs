@@ -20,7 +20,7 @@ use crate::{
         controls::{icon_button, pressable, text_button},
         icons::icon,
         text::{number, size, t, t_with},
-        theme::colors,
+        theme::{colors, letters},
         touch,
     },
 };
@@ -232,7 +232,7 @@ impl SpaceView {
                     .flex_1()
                     .min_w_0()
                     .child(div().truncate().font_weight(FontWeight(500.)).child(name.clone()))
-                    .child(div().truncate().text_size(px(12.5)).text_color(colors.muted).child(folder)),
+                    .child(div().truncate().text_size(letters(12.5, cx)).text_color(colors.muted).child(folder)),
             )
             .children(kind.map(|kind| div().flex_none().text_color(colors.muted).child(kind)))
             .children(bytes.map(|bytes| div().w(px(90.)).flex_none().text_right().child(bytes)))
@@ -241,7 +241,7 @@ impl SpaceView {
             .on_click(cx.listener(move |view, _, window, cx| view.send(Command::Reveal(path.clone()), window, cx)));
         div()
             .w_full()
-            .h(px(touch::target(ROW)))
+            .h(px(touch::target(letters(ROW, cx).into())))
             .pr(px(10.))
             .flex()
             .items_center()

@@ -99,7 +99,8 @@ fn windows_itself_and_our_own_app_are_never_ended() {
 
 #[test]
 fn a_free_or_missing_file_has_no_holder() {
-    let file = std::env::temp_dir().join(format!("free-{}.txt", std::process::id()));
+    let folder = crate::free_folder::free_folder("free");
+    let file = folder.join("a.txt");
     fs::write(&file, "").unwrap();
     assert_eq!(holders(std::slice::from_ref(&file)).unwrap(), []);
     fs::remove_file(&file).unwrap();

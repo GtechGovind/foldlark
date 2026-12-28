@@ -5,9 +5,14 @@
 //! `plugins/shell-host`, never inside the app.
 
 mod apps;
+pub mod autoplay;
 mod awake;
+mod choices;
 mod console;
+mod crash;
 mod data_folder;
+mod ease;
+mod editor;
 mod elevate;
 mod error;
 mod explorer;
@@ -30,6 +35,7 @@ mod shortcut;
 mod shown_folder;
 mod system;
 pub mod takeover;
+mod taskbar;
 mod templates;
 mod terminal;
 pub mod terminal_path;
@@ -37,7 +43,11 @@ mod user;
 
 pub use apps::{App, apps_for, choose_app, open_with};
 pub use awake::Awake;
+pub use choices::{explorer_choices, explorer_pins};
 pub use console::{Console, History, Pipes};
+pub use crash::watch_crashes;
+pub use ease::{ContrastColors, Ease, languages, watch_ease};
+pub use editor::open_in_editor;
 pub use elevate::start_as_admin;
 pub use error::ShellError;
 pub use explorer::{is_special, open_in_file_explorer, pass_on};
@@ -52,5 +62,6 @@ pub use script::run_script;
 pub use selection::wait_for_selection;
 pub(crate) use shortcut::{ShortcutPart, read_shortcut, write_shortcut};
 pub use system::system_folder;
+pub use taskbar::{JumpGroup, TaskbarProgress, set_jump_list, show_progress};
 pub use templates::{Template, TemplateContent, template_folder, templates};
 pub use terminal::{open_terminal, quoted};

@@ -23,7 +23,8 @@ use crate::{
         controls::{pressable, quiet, text_button},
         icons::icon,
         text::t,
-        theme::colors,
+        theme::{colors, letters},
+        touch,
     },
 };
 
@@ -45,7 +46,7 @@ pub fn choose_columns(folder: Entity<FolderView>, window: &mut Window, cx: &mut 
     let filter = chooser.read(cx).filter.clone();
     window.open_dialog(cx, move |dialog, _, cx| {
         let title = text("columns-title", t("files.columns.choose"));
-        let title = title.pb(px(14.)).text_size(px(20.)).font_weight(FontWeight(680.));
+        let title = title.pb(px(14.)).text_size(letters(20., cx)).font_weight(FontWeight(680.));
         sheet(dialog, WIDTH, 24., t("files.columns.choose"), div().child(title).child(chooser.clone()), cx).centered()
     });
     filter.update(cx, |filter, cx| filter.focus(window, cx));
@@ -88,7 +89,7 @@ impl Chooser {
                 .debug_selector(move || format!("choose-column-{at}"))
                 .role(Role::CheckBox)
                 .aria_toggled(is_shown.into())
-                .h(px(LINE))
+                .h(px(touch::target(LINE)))
                 .w_full()
                 .px(px(10.))
                 .gap(px(10.))

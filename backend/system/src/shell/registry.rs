@@ -4,7 +4,7 @@
 
 use windows::{
     Win32::{
-        Foundation::{ERROR_FILE_NOT_FOUND, WIN32_ERROR},
+        Foundation::{ERROR_FILE_NOT_FOUND, HANDLE, WIN32_ERROR},
         System::Registry::{
             HKEY, HKEY_CLASSES_ROOT, HKEY_CURRENT_USER, HKEY_LOCAL_MACHINE, KEY_READ, KEY_WRITE, REG_DWORD,
             REG_EXPAND_SZ, REG_NOTIFY_CHANGE_LAST_SET, REG_NOTIFY_CHANGE_NAME, REG_OPTION_NON_VOLATILE, REG_SAM_FLAGS,
@@ -20,6 +20,20 @@ use crate::signal::Signal;
 
 /// An open key. Paths are below it.
 pub struct Key(HKEY);
+
+/// Is set once something changes in a key.
+pub struct Heard {
+    /// Must close first, because that sets the signal too.
+    _key: Key,
+    signal: Signal,
+}
+
+impl Heard {
+    /// For waiting on several things at once. Valid as long as this lives.
+    pub fn handle(&self) -> HANDLE {
+        self.signal.handle()
+    }
+}
 
 /// A value with its type, kept exactly as Windows stores it.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -56,6 +70,10 @@ impl Value {
         }
         let units: Vec<u16> = self.data.as_chunks().0.iter().map(|unit| u16::from_le_bytes(*unit)).collect();
         String::from_utf16(units.split(|unit| *unit == 0).next()?).ok()
+    }
+
+    pub fn bytes(&self) -> &[u8] {
+        &self.data
     }
 
     pub fn into_bytes(self) -> Vec<u8> {
@@ -175,9 +193,22 @@ impl Key {
 
     /// Sets `changed` once, when something in this key or below it changes.
     pub fn tell_changes(&self, changed: &Signal) -> Result<()> {
+        self.tell(changed, true)
+    }
+
+    fn tell(&self, changed: &Signal, below: bool) -> Result<()> {
         let what = REG_NOTIFY_CHANGE_NAME | REG_NOTIFY_CHANGE_LAST_SET;
         // SAFETY: the key and the event are open. When either is closed Windows forgets the wish.
-        unsafe { RegNotifyChangeKeyValue(self.0, true, what, Some(changed.handle()), true) }.ok()
+        unsafe { RegNotifyChangeKeyValue(self.0, below, what, Some(changed.handle()), true) }.ok()
+    }
+
+    /// Hears the next change of the names and values in the key at `path`, or also in all keys below it.
+    /// Only while the thread that asks goes on. `None` when there is no such key.
+    pub fn hear(&self, path: &str, below: bool) -> Option<Heard> {
+        let key = self.open(path).ok()??;
+        let signal = Signal::new().ok()?;
+        key.tell(&signal, below).ok()?;
+        Some(Heard { _key: key, signal })
     }
 
     /// Writes a value, or removes it for `None`.

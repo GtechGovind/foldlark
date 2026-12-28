@@ -1,27 +1,13 @@
 use super::*;
-use std::{
-    fs,
-    path::Path,
-    sync::atomic::{AtomicU32, Ordering},
-    time::Instant,
-};
+use std::{fs, path::Path, time::Instant};
 
 /// A folder of its own for one test, removed afterwards.
-struct Temp(PathBuf);
+struct Temp(crate::free_folder::FreeFolder);
 
 impl Temp {
     fn new() -> Self {
-        static NEXT: AtomicU32 = AtomicU32::new(0);
-        let name = format!("explorer-shell-{}-{}", std::process::id(), NEXT.fetch_add(1, Ordering::Relaxed));
-        let folder = std::env::temp_dir().join(name);
-        fs::create_dir(&folder).unwrap();
+        let folder = crate::free_folder::free_folder("explorer-shell");
         Self(folder)
-    }
-}
-
-impl Drop for Temp {
-    fn drop(&mut self) {
-        let _ = fs::remove_dir_all(&self.0);
     }
 }
 

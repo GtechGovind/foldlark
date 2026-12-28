@@ -11,7 +11,8 @@ use crate::{
         icons::icon,
         motion,
         text::{t, t_with},
-        theme::{colors, sizes},
+        theme::{colors, letters, sizes},
+        touch,
     },
 };
 
@@ -147,7 +148,9 @@ pub fn message(sign: &'static str, says: impl Into<SharedString>, buttons: Vec<B
         .px(px(SIDE))
         .pb(px(36.))
         .child(icon(sign, px(40.)).text_color(colors(cx).muted))
-        .child(div().max_w(px(340.)).text_center().text_size(px(16.)).font_weight(FontWeight(640.)).child(says))
+        .child(
+            div().max_w(px(340.)).text_center().text_size(letters(16., cx)).font_weight(FontWeight(640.)).child(says),
+        )
         .child(div().flex().flex_wrap().justify_center().gap(px(10.)).mt(px(8.)).children(buttons))
 }
 
@@ -166,7 +169,7 @@ pub fn progress(says: impl Into<SharedString>, part: Option<f32>, stop: Button, 
         .gap(px(14.))
         .px(px(SIDE))
         .pb(px(36.))
-        .child(div().text_size(px(16.)).font_weight(FontWeight(640.)).child(says))
+        .child(div().text_size(letters(16., cx)).font_weight(FontWeight(640.)).child(says))
         .children(part.map(|part| div().w_full().max_w(px(340.)).child(bar(part, 6., cx))))
         .child(stop)
 }
@@ -187,7 +190,7 @@ pub fn foot(says: impl Into<SharedString>, buttons: Vec<Button>) -> Div {
 
 /// The small title over a part of a page.
 pub fn part_title(title: &'static str, cx: &App) -> Div {
-    div().text_size(px(13.)).font_weight(FontWeight(640.)).text_color(colors(cx).muted).child(title)
+    div().text_size(letters(13., cx)).font_weight(FontWeight(640.)).text_color(colors(cx).muted).child(title)
 }
 
 /// The frame around a long list, which shows when the keyboard is in it.
@@ -230,7 +233,7 @@ pub fn row_for(event: &KeyDownEvent, row: usize) -> Option<usize> {
 pub fn text_box(input: Input, cx: &App) -> Div {
     div()
         .flex_1()
-        .h(px(36.))
+        .h(px(touch::target(36.)))
         .flex()
         .items_center()
         .px(px(12.))

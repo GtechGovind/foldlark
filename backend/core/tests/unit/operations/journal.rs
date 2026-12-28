@@ -300,7 +300,8 @@ fn helper_stops_between_the_writes() {
     let store = Store::open(&folder.join("data.db")).unwrap().0;
     let steps = one_of_each(&folder.join("work"));
     // The owner of this folder is the parent process, so it must stay when this one ends.
-    let desk = std::mem::ManuallyDrop::new(Desk { folder: TempFolder(folder.clone()), store });
+    let desk =
+        std::mem::ManuallyDrop::new(Desk { folder: TempFolder(crate::free_folder::FreeFolder(folder.clone())), store });
     let operation = begin(&desk.store, OperationKind::Move).unwrap();
     let ids = plan(&desk.store, operation, &steps).unwrap();
     desk.finish(&ids[..3], &steps[..3]);

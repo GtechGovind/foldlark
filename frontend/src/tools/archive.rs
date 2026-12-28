@@ -20,7 +20,7 @@ use crate::{
     ui::{
         controls::{choice, quiet, text_button},
         text::{number, t, t_with},
-        theme::colors,
+        theme::{colors, letters},
     },
 };
 
@@ -169,7 +169,7 @@ impl Render for Form {
                 .flex()
                 .flex_col()
                 .gap(px(7.))
-                .child(div().text_size(px(13.)).text_color(colors.muted).child(t(label)))
+                .child(div().text_size(letters(13., cx)).text_color(colors.muted).child(t(label)))
                 .child(inside)
                 .children(note.map(|note| {
                     let id = SharedString::from(format!("{label}-note"));
@@ -177,7 +177,7 @@ impl Render for Form {
                         .id(id)
                         .role(Role::Status)
                         .aria_label(note.clone())
-                        .text_size(px(13.))
+                        .text_size(letters(13., cx))
                         .text_color(colors.muted)
                         .child(note)
                 }))
@@ -263,7 +263,7 @@ impl Render for Form {
                     .id("archive-problem")
                     .role(Role::Alert)
                     .aria_label(t(problem))
-                    .text_size(px(13.))
+                    .text_size(letters(13., cx))
                     .text_color(colors.danger)
                     .child(t(problem))
             }))
@@ -292,7 +292,7 @@ impl Render for Form {
             .flex()
             .flex_col()
             .gap(px(18.))
-            .child(div().text_size(px(20.)).font_weight(gpui::FontWeight(680.)).child(title))
+            .child(div().text_size(letters(20., cx)).font_weight(gpui::FontWeight(680.)).child(title))
             .child(div().max_h(tallest).child(fields).overflow_y_scrollbar())
             .child(div().flex().justify_end().gap(px(10.)).child(cancel).child(make))
     }

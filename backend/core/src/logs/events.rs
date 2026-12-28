@@ -7,6 +7,10 @@
 pub const APP_LOG_READY: &str = "app.log.ready";
 /// No window is open any more, but the app stays ready.
 pub const APP_BACKGROUND: &str = "app.background";
+/// The app is about to end because of a mistake in it.
+pub const APP_CRASH: &str = "app.crash";
+/// The last run ended with a crash.
+pub const APP_CRASH_FOUND: &str = "app.crash.found";
 
 // Jobs.
 /// The whole life of the app: `.start`, `.ready` once everything runs, `.stop` when it ends, then `.done`.
@@ -21,6 +25,7 @@ pub const ACTION_RUN: &str = "action.run";
 pub const CLOUD_GUARD: &str = "cloud.guard";
 pub const CLOUD_KEEP: &str = "cloud.keep";
 pub const CLOUD_STATE: &str = "cloud.state";
+pub const DIAGNOSTICS_EXPORT: &str = "diagnostics.export";
 pub const BATCH_RUN: &str = "batch.run";
 pub const BASKET_CHANGE: &str = "basket.change";
 pub const CHECKSUM_RUN: &str = "checksum.run";
@@ -36,6 +41,8 @@ pub const ARCHIVE_TEST: &str = "archive.test";
 pub const AUTOMATION_RUN: &str = "automation.run";
 pub const CLI_OPEN: &str = "cli.open";
 pub const DRAG_DROP: &str = "drag.drop";
+/// Photos and files from a camera or a phone.
+pub const CAMERA_IMPORT: &str = "camera.import";
 pub const DRIVES_LIST: &str = "drives.list";
 pub const DRIVE_EJECT: &str = "drive.eject";
 pub const DRIVE_LOCK: &str = "drive.lock";
@@ -43,6 +50,7 @@ pub const DRIVE_MOUNT: &str = "drive.mount";
 pub const DRIVE_UNLOCK: &str = "drive.unlock";
 /// Opening folders was switched to our app or back.
 pub const DEFAULT_SWITCH: &str = "default.switch";
+pub const EXPLORER_IMPORT: &str = "explorer.import";
 pub const EXPLORER_REFRESH: &str = "explorer.refresh";
 pub const EXPLORER_START: &str = "explorer.start_with_windows";
 /// An add-on of somebody else was asked something.
@@ -99,6 +107,7 @@ pub const SESSION_SAVE: &str = "session.save";
 pub const SECURITY_READ: &str = "security.read";
 pub const SECURITY_SCAN: &str = "security.scan";
 pub const SELECTION_CHANGE: &str = "selection.change";
+pub const SETTINGS_SAVE: &str = "settings.save";
 pub const SPACE_EMPTY: &str = "space.empty";
 pub const SPACE_LEFTOVERS: &str = "space.leftovers";
 pub const SPACE_MAP: &str = "space.map";
@@ -109,6 +118,7 @@ pub const SHARE_SEND: &str = "share.send";
 pub const STORE_OPEN: &str = "store.open";
 pub const STORE_UPGRADE: &str = "store.upgrade";
 pub const TAB_OPEN: &str = "tab.open";
+pub const LANGUAGE_CHANGE: &str = "language.change";
 /// A tag, a note or a collection was changed.
 pub const TAG_CHANGE: &str = "tag.change";
 pub const TERMINAL_OPEN: &str = "terminal.open";

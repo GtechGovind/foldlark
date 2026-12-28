@@ -21,6 +21,7 @@ mod places;
 mod records;
 mod seen;
 mod streams;
+mod sum;
 #[cfg(test)]
 #[path = "../../tests/unit/folders/test_folder.rs"]
 pub(crate) mod test_folder;
@@ -46,5 +47,6 @@ pub(crate) use places::known_folder;
 pub use places::{admin_folder, places_of_windows};
 pub use seen::Listed;
 pub use streams::{Stream, names, streams};
+pub use sum::{Found, Sum, sum_up, sum_up_and_see};
 pub use watch::{Change, FolderWatch, Update};
 pub use windows_places::{PlaceItem, list_place};

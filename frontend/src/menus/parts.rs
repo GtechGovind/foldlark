@@ -48,7 +48,7 @@ pub fn sort_menu(shown: &Shown) -> Menu {
         true => Row::new(icon, label, Choice::Nothing).checked(true),
         false => act(turn, icon, label).checked(false),
     };
-    Menu::new(vec![
+    let menu = Menu::new(vec![
         vec![
             by(SortBy::Name, ActionId::SortByName, "sort-name", "menus.sort.name"),
             by(SortBy::Date, ActionId::SortByDate, "clock", "menus.sort.date"),
@@ -58,7 +58,21 @@ pub fn sort_menu(shown: &Shown) -> Menu {
         vec![direction(!shown.order.descending, "up", up), direction(shown.order.descending, "down", down)],
         vec![act(ActionId::FoldersFirst, "folder", "menus.sort.folders_first").checked(shown.order.folders_first)],
         vec![Row::sub("shelf", "menus.group", group_menu(shown))],
-    ])
+    ]);
+    if shown.in_photos { for_photos(menu) } else { menu }
+}
+
+/// Photos come from many folders, so what belongs to one folder is not offered.
+fn for_photos(menu: Menu) -> Menu {
+    let now = Situation { in_list: true, ..Situation::default() };
+    let is_for_one_folder = |row: &Row| row.shortcut.is_some_and(|id| id.action().blocked_by(&now).is_some());
+    let kept = |row: Row| match row.sub {
+        Some(sub) => {
+            Some(for_photos(sub)).filter(|sub| !sub.groups.is_empty()).map(|sub| Row { sub: Some(sub), ..row })
+        }
+        None => (!is_for_one_folder(&row)).then_some(row),
+    };
+    Menu::new(menu.groups.into_iter().map(|group| group.into_iter().filter_map(kept).collect()).collect())
 }
 
 /// Choosing the one that is on again ends it.
@@ -80,7 +94,7 @@ fn group_menu(shown: &Shown) -> Menu {
 }
 
 pub fn view_menu(shown: &Shown) -> Menu {
-    Menu::new(vec![
+    let menu = Menu::new(vec![
         vec![
             act(ActionId::ViewDetails, "list", "menus.view.list").checked(shown.view_as == ViewAs::Rows),
             act(ActionId::ViewNames, "columns", "menus.view.names").checked(shown.view_as == ViewAs::Names),
@@ -101,7 +115,8 @@ pub fn view_menu(shown: &Shown) -> Menu {
             act(ActionId::ShowDetails, "panel", "menus.view.details").checked(shown.details),
         ],
         vec![rule_row(shown)],
-    ])
+    ]);
+    if shown.in_photos { for_photos(menu) } else { menu }
 }
 
 /// Shows and hides the columns beside the names.
@@ -147,7 +162,7 @@ pub fn new_menu() -> Menu {
 pub fn tab_menu(is_pinned: bool, now: &Situation, run: Heard<ActionId>) -> Menu {
     let row = |id: ActionId, icon, label| {
         let run = run.clone();
-        Row { shortcut: id.action().shortcut, ..Row::run(icon, label, move |window, cx| run(id, window, cx)) }
+        Row { shortcut: Some(id), ..Row::run(icon, label, move |window, cx| run(id, window, cx)) }
     };
     let (icon, pin) = if is_pinned { ("unpin", "menus.tab.unpin") } else { ("pin", "menus.tab.pin") };
     Menu::new(vec![

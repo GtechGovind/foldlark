@@ -1,7 +1,9 @@
 use super::{
     conflicts::{Answer, Conflict, Conflicts, Decision},
     danger::{Danger, DeleteRequest, ProtectedPlaces, check_delete},
-    names::{check_name, is_same_name, keep_both_name, rename_step, split_ending, version_name},
+    names::{
+        check_name, clean_name, is_same_name, keep_both_name, rename_step, split_ending, version_name, without_number,
+    },
     *,
 };
 use std::time::{Duration, UNIX_EPOCH};
@@ -282,6 +284,33 @@ fn the_history_shows_a_restored_item_by_its_real_name() {
     let ids = plan(&store, operation, &[step]).unwrap();
     mark_done(&store, ids[0], None, None).unwrap();
     assert_eq!(history(&store, 1).unwrap()[0].example, Path::new(r"C:\a.txt"));
+}
+
+#[test]
+fn names_of_other_systems_become_names_for_windows() {
+    for (name, clean) in [
+        ("IMG 1.jpg", "IMG 1.jpg"),
+        ("a:b/c.jpg", "a_b_c.jpg"),
+        ("trip. ", "trip"),
+        ("con.jpg", "_con.jpg"),
+        ("..", "_"),
+        ("", "_"),
+        ("a\n.jpg", "a_.jpg"),
+    ] {
+        assert_eq!(clean_name(name), clean);
+        assert_eq!(check_name(&clean_name(name)), Ok(()));
+    }
+    let long = clean_name(&format!("{}.jpg", "ü".repeat(400)));
+    assert!(long.ends_with("ü.jpg") && check_name(&long) == Ok(()));
+}
+
+#[test]
+fn a_number_comes_off_again() {
+    let numbered = keep_both_name("a.jpg", ItemKind::File, &|_| false);
+    assert_eq!(without_number(&numbered), "a.jpg");
+    for name in ["a.jpg", "a (b).jpg", "a ().jpg", "a(2).jpg", "(2).jpg"] {
+        assert_eq!(without_number(name), name);
+    }
 }
 
 #[test]

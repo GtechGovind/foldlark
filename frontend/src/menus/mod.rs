@@ -31,6 +31,7 @@ mod scripts;
 #[path = "../../tests/unit/menus.rs"]
 mod tests;
 mod views;
+mod width;
 mod work;
 
 use std::sync::Arc;
@@ -82,6 +83,8 @@ pub struct Shown {
     pub bin_drives: Vec<(SharedString, ItemPath)>,
     /// The details panel is open.
     pub details: bool,
+    /// These are the photos, which come from many folders.
+    pub in_photos: bool,
 }
 
 /// What a right-click was on.

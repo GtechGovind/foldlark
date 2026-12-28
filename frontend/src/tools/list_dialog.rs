@@ -23,7 +23,7 @@ use crate::{
     ui::{
         controls::{pressable, quiet, text_button},
         text::t,
-        theme::colors,
+        theme::{colors, letters},
     },
 };
 
@@ -182,7 +182,7 @@ impl Render for ListDialog {
             .flex()
             .flex_col()
             .gap(px(14.))
-            .child(div().text_size(px(18.)).font_weight(FontWeight(680.)).child(t(title(&self.list))))
+            .child(div().text_size(letters(18., cx)).font_weight(FontWeight(680.)).child(t(title(&self.list))))
             .child(
                 div()
                     .rounded(px(11.))

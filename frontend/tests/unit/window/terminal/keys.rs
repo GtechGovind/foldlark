@@ -1,7 +1,7 @@
 use super::*;
 
 fn press(keys: &'static str) -> Option<Key> {
-    meaning(&Keystroke::parse(keys).unwrap(), false)
+    meaning(&Keystroke::parse(keys).unwrap(), false, &KeyMap::default())
 }
 
 fn sent(keys: &'static str) -> String {
@@ -36,7 +36,7 @@ fn keys_send_the_codes_of_a_terminal() {
     for (keys, code) in codes {
         assert_eq!(sent(keys), code, "{keys}");
     }
-    assert_eq!(meaning(&Keystroke::parse("up").unwrap(), true), Some(Key::Send("\u{1b}OA".into())));
+    assert_eq!(meaning(&Keystroke::parse("up").unwrap(), true, &KeyMap::default()), Some(Key::Send("\u{1b}OA".into())));
 }
 
 #[test]

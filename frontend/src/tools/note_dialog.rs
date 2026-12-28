@@ -16,6 +16,7 @@ use crate::{
     ui::{
         controls::{quiet, text_button},
         text::{t, t_with},
+        theme::letters,
     },
 };
 
@@ -82,7 +83,7 @@ impl Render for NoteDialog {
             .gap(px(14.))
             .child(
                 div()
-                    .text_size(px(18.))
+                    .text_size(letters(18., cx))
                     .font_weight(FontWeight(680.))
                     .truncate()
                     .child(t_with("tools.note.about", name)),

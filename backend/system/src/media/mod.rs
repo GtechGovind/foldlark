@@ -19,10 +19,12 @@ mod properties;
 mod samples;
 mod shared;
 mod sound;
+mod taken;
 #[cfg(test)]
 #[path = "../../tests/unit/media.rs"]
 mod tests;
 mod thumbnails;
+mod words;
 
 pub(crate) use bitmap::png_of_bitmap;
 pub use cache::ThumbnailCache;
@@ -41,4 +43,6 @@ pub use picture::{Pixels, from_icon, load_far_picture, load_picture};
 pub use properties::{Property, all_properties, read_properties};
 pub use shared::SharedMemory;
 pub use sound::Speaker;
+pub use taken::{TakenBy, clock_at, photo_taken, taken_by_start, taken_by_windows, time_of};
 pub use thumbnails::{Thumbnail, Wanted, load_thumbnails, save_thumbnail, saved_thumbnail};
+pub use words::{PictureText, picture_text};

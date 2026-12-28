@@ -11,7 +11,7 @@ use std::{
 
 use backend_core::logs::{Job, events};
 use backend_system::shell::{
-    ShellError, pass_on,
+    ShellError, autoplay, pass_on,
     program::{self, installed_program},
     registry::Key,
     takeover, terminal_path, wait_for_selection,
@@ -53,7 +53,34 @@ pub fn give_back() -> io::Result<Running<Done>> {
 
 /// Like [`give_back`], for a start that does only this. Waits until it is done.
 pub fn give_back_now() -> Done {
-    logged(events::DEFAULT_SWITCH, give_back_registered)
+    logged(events::DEFAULT_SWITCH, || {
+        // The program is on its way out, so nothing of Windows may start it any more.
+        autoplay::turn_off(&Key::of_user())?;
+        give_back_registered()
+    })
+}
+
+/// Whether Windows offers our app when a camera or a memory card is plugged in.
+pub fn is_in_autoplay() -> io::Result<Running<bool>> {
+    Running::start("autoplay state", |events, _| {
+        let is_on = installed_program().and_then(|program| autoplay::is_on(&Key::of_user(), &program));
+        events.send(is_on.unwrap_or(false));
+    })
+}
+
+/// Adds our app to the choices of Windows' AutoPlay, or takes it out. `words` is what the choice says.
+/// Which one is used stays with the user, in Windows' own settings.
+pub fn set_autoplay(on: bool, words: String) -> io::Result<Running<Done>> {
+    job("autoplay", events::DEFAULT_SWITCH, move || {
+        let (root, program) = (Key::of_user(), installed_program()?);
+        if on {
+            program::install(&std::env::current_exe()?, &program)?;
+            autoplay::turn_on(&root, &program, &words)?;
+        } else {
+            autoplay::turn_off(&root)?;
+        }
+        uninstall_unused(&root, &program)
+    })
 }
 
 /// Starts the app without a window when the user signs in, or no longer.
@@ -110,7 +137,9 @@ fn give_back_registered() -> Result<(), ShellError> {
 
 /// Whether Windows starts the copy for anything.
 fn is_used(root: &Key, program: &Path) -> Result<bool, ShellError> {
-    Ok(takeover::state(root, program)? != Takeover::Off || program::starts_with_windows(root, program)?)
+    Ok(takeover::state(root, program)? != Takeover::Off
+        || program::starts_with_windows(root, program)?
+        || autoplay::is_on(root, program)?)
 }
 
 fn uninstall_unused(root: &Key, program: &Path) -> Result<(), ShellError> {

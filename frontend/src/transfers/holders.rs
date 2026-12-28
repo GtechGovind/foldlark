@@ -14,7 +14,7 @@ use crate::{
     ui::{
         controls::{component_icon, text_button},
         text::{t, t_with},
-        theme::colors,
+        theme::{colors, letters},
     },
 };
 
@@ -162,7 +162,7 @@ impl Transfers {
                 .flex_col()
                 .gap(px(6.))
                 .pt(px(8.))
-                .text_size(px(13.))
+                .text_size(letters(13., cx))
                 .font_weight(FontWeight(520.))
                 .children(lines)
                 .children(wait.map(|wait| div().flex().child(wait))),

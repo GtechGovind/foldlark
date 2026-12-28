@@ -65,6 +65,8 @@ pub enum Preview {
     Table(Table),
     /// JSON.
     Tree(Vec<JsonLine>),
+    /// A folder on this PC. [`super::Media::inside`] looks through it.
+    Folder,
     /// It opens only with a password. [`super::Media::unlock`] takes it.
     Password {
         /// The one before did not fit.
@@ -107,7 +109,7 @@ pub fn open(parts: &Parts, path: &Path, edge: u32, columns: usize, events: &Even
 fn open_here(parts: &Parts, path: &Path, edge: u32, columns: usize, events: &Events<Preview>, cancel: &Cancel) {
     let result = match fs::metadata(path) {
         Err(error) => Err(MediaError::from(error).code()),
-        Ok(details) if details.is_dir() => Err("folder"),
+        Ok(details) if details.is_dir() => Ok(Preview::Folder),
         Ok(_) if is_archive(path) => parts.archives.contents(path, &|| cancel.is_stopped()).map(Preview::Archive),
         Ok(_) if is_drawing(path) => drawing(path).map(Preview::Drawing),
         Ok(_) if let Some(shown) = viewed(parts, path, cancel) => shown,

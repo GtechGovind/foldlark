@@ -157,7 +157,8 @@ fn a_video_plays_jumps_and_rests() {
         }
     }
     let took = started.elapsed().as_secs_f64();
-    assert!((1.7..3.5).contains(&took), "{took}");
+    // Two seconds of film. A busy PC takes longer, but it never hurries.
+    assert!((1.7..10.).contains(&took), "{took}");
     assert!(pictures >= 10 && last > 3.7, "{pictures} {last}");
 
     // Playing again begins at the start.

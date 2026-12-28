@@ -8,13 +8,11 @@ use std::{
 use super::*;
 
 /// A folder of its own under the system temp folder, removed at the end.
-struct Folder(PathBuf);
+struct Folder(crate::free_folder::FreeFolder);
 
 impl Folder {
     fn new(name: &str) -> Self {
-        let path = std::env::temp_dir().join(format!("terminal-{}-{name}", std::process::id()));
-        let _ = fs::remove_dir_all(&path);
-        fs::create_dir(&path).unwrap();
+        let path = crate::free_folder::free_folder(&format!("terminal-{name}"));
         Self(path)
     }
 
@@ -22,12 +20,6 @@ impl Folder {
         let folder = self.0.join(name);
         fs::create_dir(&folder).unwrap();
         folder
-    }
-}
-
-impl Drop for Folder {
-    fn drop(&mut self) {
-        let _ = fs::remove_dir_all(&self.0);
     }
 }
 
@@ -97,7 +89,13 @@ fn dropping_the_job_ends_powershell() {
     let (terminal, running) = open(&folder.0, (80, 25), History::NotKept).unwrap();
     until(&terminal, waits);
     terminal.type_text("ping -t 127.0.0.1\r");
-    until(&terminal, |terminal| text(terminal).contains("127.0.0.1:"));
+    until(&terminal, |terminal| {
+        // The window takes the news too. The terminal waits when nobody does.
+        while running.is_waiting() {
+            running.next_blocking();
+        }
+        text(terminal).contains("127.0.0.1:")
+    });
     // Its output goes on, so only the end of everything keeps the last state.
     let shared = Arc::downgrade(&terminal.shared);
     drop((terminal, running));

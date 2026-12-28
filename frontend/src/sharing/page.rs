@@ -22,7 +22,7 @@ use crate::{
         icons::icon,
         motion,
         text::{t, t_with},
-        theme::{QR, colors},
+        theme::{QR, colors, letters},
     },
 };
 
@@ -113,7 +113,7 @@ impl Sharing {
         let (does, address) =
             (if page.items.is_empty() { "sharing.page.give" } else { "sharing.page.take" }, &open.address);
         let address = address.clone();
-        let line = |id, line: String| text(id, line).text_color(muted).text_size(px(13.));
+        let line = |id, line: String| text(id, line).text_color(muted).text_size(letters(13., cx));
         div()
             .id("sharing-page")
             .debug_selector(|| "sharing-page".into())
@@ -196,7 +196,7 @@ impl Sharing {
                     .when(page.is_moving(), |words| {
                         words.child(div().pt(px(8.)).pb(px(6.)).child(bar(page.part(), 6., cx)))
                     })
-                    .child(div().text_size(px(13.)).text_color(colors.muted).child(detail)),
+                    .child(div().text_size(letters(13., cx)).text_color(colors.muted).child(detail)),
             )
             .children(again)
             .child(

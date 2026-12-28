@@ -9,11 +9,20 @@ use gpui::{
 use gpui_component::scroll::Scrollbar;
 
 use super::page::row_for;
-use crate::ui::theme::colors;
+use crate::ui::{
+    theme::{colors, letters},
+    touch,
+};
 
-pub const LINE: Pixels = px(48.);
+/// How high each line is. It grows with the text and for a finger.
+pub fn line_height(cx: &App) -> Pixels {
+    px(touch::target(letters(48., cx).into()))
+}
+
 /// A line of a text.
-pub const THIN: Pixels = px(24.);
+fn thin_height(cx: &App) -> Pixels {
+    letters(24., cx)
+}
 
 pub struct Rows {
     /// The line with the keyboard.
@@ -58,7 +67,7 @@ impl Rows {
         self.at = (at..count).chain((0..at).rev()).find(|at| can_stop(*at)).unwrap_or(0);
     }
 
-    /// The list itself. `draw` makes the lines, each as high as [`LINE`].
+    /// The list itself. `draw` makes the lines, each as high as [`line_height`].
     pub fn list<T: 'static>(
         &self,
         name: impl Into<SharedString>,
@@ -83,7 +92,7 @@ impl Rows {
 
     /// One line of a text, without room around it.
     pub fn thin_line(&self, at: usize, name: impl Into<SharedString>, window: &Window, cx: &App) -> Stateful<Div> {
-        self.line(at, name, false, window, cx).h(THIN).gap(px(8.)).px(px(4.)).rounded(px(4.))
+        self.line(at, name, false, window, cx).h(thin_height(cx)).gap(px(8.)).px(px(4.)).rounded(px(4.))
     }
 
     /// One line, with a frame when the keyboard is on it.
@@ -107,7 +116,7 @@ impl Rows {
             .aria_position_in_set(at + 1)
             .when(has_keyboard, |line| line.aria_active_descendant())
             .w_full()
-            .h(LINE)
+            .h(line_height(cx))
             .flex()
             .items_center()
             .gap(px(12.))

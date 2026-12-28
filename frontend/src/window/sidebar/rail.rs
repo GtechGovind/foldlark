@@ -1,6 +1,9 @@
 //! The sidebar of a small window: icons only. Pins and drives open in a list beside them.
 
-use backend_core::{actions::ActionId, navigation::Place};
+use backend_core::{
+    actions::ActionId,
+    navigation::{Place, Tool},
+};
 use gpui::{
     AnyElement, Context, Div, FocusHandle, InteractiveElement, IntoElement, KeyDownEvent, ParentElement, Role,
     SharedString, Stateful, StatefulInteractiveElement, Styled, Window, anchored, deferred, div, point,
@@ -39,6 +42,7 @@ pub struct Popup {
 pub enum Spot {
     Home,
     Downloads,
+    Photos,
     RecycleBin,
     Pinned,
     Drives,
@@ -64,8 +68,9 @@ impl MainWindow {
             .flex()
             .flex_col()
             .gap(px(4.))
-            .child(place(Spot::Home, "home", "window.home", Place::Home, cx))
+            .children(super::has_home(cx).then(|| place(Spot::Home, "home", "window.home", Place::Home, cx)))
             .children(downloads.map(|folder| place(Spot::Downloads, "download", "window.downloads", folder, cx)))
+            .child(place(Spot::Photos, "image", "window.photos", Place::Photos, cx))
             .child(place(Spot::RecycleBin, "trash", "window.recycle_bin", Place::RecycleBin, cx))
             .child(self.list_button(List::Pinned, "pin", "window.section.pinned", here == Some(Spot::Pinned), cx))
             .child(self.list_button(List::Drives, "drive", "window.section.drives", here == Some(Spot::Drives), cx))
@@ -81,13 +86,13 @@ impl MainWindow {
             ))
             .child(div().flex_1())
             .child(
-                self.rail_button("share", with_shortcut(t("action.share"), ActionId::Share), false, cx)
+                self.rail_button("share", with_shortcut(t("action.share"), ActionId::Share, cx), false, cx)
                     .on_click(cx.listener(|this, _, window, cx| this.run_action(ActionId::Share, window, cx))),
             )
             .child(
                 self.rail_button(
                     "gear",
-                    with_shortcut(t("window.open_settings"), ActionId::OpenSettings),
+                    with_shortcut(t("window.open_settings"), ActionId::OpenSettings, cx),
                     here == Some(Spot::Settings),
                     cx,
                 )
@@ -101,6 +106,7 @@ impl MainWindow {
             Place::Home => Spot::Home,
             Place::Settings => Spot::Settings,
             Place::RecycleBin => Spot::RecycleBin,
+            Place::Photos | Place::Tool(Tool::Import) => Spot::Photos,
             Place::List(_) => Spot::Organised,
             Place::Tool(_) => return None,
             Place::Folder(folder) if self.sidebar.downloads.as_ref() == Some(folder) => Spot::Downloads,

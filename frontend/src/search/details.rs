@@ -22,7 +22,7 @@ use crate::{
         controls::pressable,
         icons::{self, icon},
         text::{size, t},
-        theme::{colors, sizes},
+        theme::{colors, letters, sizes},
     },
 };
 
@@ -87,7 +87,7 @@ impl Palette {
                         .child(
                             div()
                                 .truncate()
-                                .text_size(px(16.))
+                                .text_size(letters(16., cx))
                                 .font_weight(FontWeight(660.))
                                 .child(choice.name().to_owned()),
                         )
@@ -180,7 +180,7 @@ fn about_file(found: &Found) -> SharedString {
 }
 
 /// The icon of a command. Those without one of their own look like something to type.
-fn sign_of(action: ActionId) -> &'static str {
+pub fn sign_of(action: ActionId) -> &'static str {
     match action {
         ActionId::OpenSettings => "gear",
         ActionId::ShowHelp => "help",
@@ -194,12 +194,16 @@ fn sign_of(action: ActionId) -> &'static str {
         ActionId::NewWindow => "window",
         ActionId::NewPrivateWindow => "lock",
         ActionId::NewTab => "plus",
+        ActionId::ReopenTab | ActionId::BringBackSession => "history",
+        ActionId::FindVisited => "clock",
         ActionId::NextTab | ActionId::MoveTabRight | ActionId::Redo => "forward",
         ActionId::PreviousTab | ActionId::MoveTabLeft => "back",
         ActionId::MoveTabToWindow | ActionId::OpenInNewTab => "window",
         ActionId::SwitchPane | ActionId::ShowDetails => "panel",
         ActionId::CloseTab => "close",
         ActionId::SplitPanes => "split",
+        ActionId::OpenPhotos => "image",
+        ActionId::ImportPhotos => "download",
         ActionId::SplitDown => "split-down",
         ActionId::ShowTerminal => "terminal",
         ActionId::SaveWorkspace | ActionId::RenameWorkspace | ActionId::RemoveWorkspace => "tab",
@@ -245,6 +249,36 @@ fn sign_of(action: ActionId) -> &'static str {
         ActionId::NewFile => "file-plus",
         ActionId::Undo | ActionId::RestoreFromBin => "undo",
         ActionId::ShowUndoHistory => "history",
+        ActionId::ShowCommands => "search",
+        ActionId::OpenWith => "grid",
+        ActionId::OpenInEditor => "code",
+        ActionId::PutOnShelf | ActionId::ShowShelf => "shelf",
+        ActionId::SwapPanes => "replace",
+        ActionId::OpenPin1
+        | ActionId::OpenPin2
+        | ActionId::OpenPin3
+        | ActionId::OpenPin4
+        | ActionId::OpenPin5
+        | ActionId::OpenPin6
+        | ActionId::OpenPin7
+        | ActionId::OpenPin8
+        | ActionId::OpenPin9 => "pin",
+        ActionId::SelectMatching | ActionId::SelectNext | ActionId::SelectPrevious => "check",
+        ActionId::SelectFirst => "up",
+        ActionId::SelectLast => "down",
+        ActionId::CopyName
+        | ActionId::CopyPathQuoted
+        | ActionId::CopyPathRelative
+        | ActionId::CopyPathNetwork
+        | ActionId::CopyPathLinux
+        | ActionId::CopyPathWeb => "link",
+        ActionId::Checksums => "shield",
+        ActionId::ChangePictures => "image",
+        ActionId::SplitInto10Mb | ActionId::SplitInto100Mb | ActionId::SplitInto1Gb | ActionId::SplitInto4Gb => "cut",
+        ActionId::JoinParts => "file-plus",
+        ActionId::FolderRules => "filter",
+        ActionId::EditCommands => "gear",
+        ActionId::SaveListAsText | ActionId::SaveListAsCsv | ActionId::SaveListAsJson | ActionId::PrintList => "list",
         ActionId::FindDuplicates => "copy",
         ActionId::Compare => "split",
         ActionId::SyncFolders => "refresh",

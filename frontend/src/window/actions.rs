@@ -56,6 +56,9 @@ impl MainWindow {
             Command::Open(items) => self.open_items(items, false, window, cx),
             Command::OpenWith(item) => self.choose_app(item, window, cx),
             Command::Preview(item) => self.show_preview(item, window, cx),
+            Command::ShowProperties(items) | Command::Share(items) if self.are_packed(&items, cx) => {
+                self.tell(blocked(Needs::OnDisk), window, cx);
+            }
             Command::ShowProperties(items) => self.show_properties(items, window, cx),
             Command::CheckForViruses(items) => {
                 scan::show(items, self.run.clone(), window, cx);
@@ -160,7 +163,7 @@ impl MainWindow {
                     .current()
                     .map(|(_, place)| place)
                     .filter(|place| same && !matches!(place, Place::Settings | Place::Tool(_)));
-                self.open_tab(here.unwrap_or(Place::Home), window, cx);
+                self.open_tab(here.unwrap_or_else(|| opening::home(cx)), window, cx);
             }
             ReopenTab => self.reopen_tab(window, cx),
             // Later, because it may add to this window too.
@@ -183,9 +186,11 @@ impl MainWindow {
             GoBack => self.go_to(Step::Back, window, cx),
             GoForward => self.go_to(Step::Forward, window, cx),
             GoUp => self.go_to(Step::Up, window, cx),
-            GoHome => self.go_to(Step::To(Place::Home), window, cx),
+            GoHome => self.go_to(Step::To(opening::home(cx)), window, cx),
             OpenStack => self.toggle_fan(window, cx),
             OpenRecycleBin => self.go_to(Step::To(Place::RecycleBin), window, cx),
+            OpenPhotos => self.go_to(Step::To(Place::Photos), window, cx),
+            ImportPhotos => self.go_to(Step::To(Place::Tool(Tool::Import)), window, cx),
             ShowThisPc => self.go_to(Step::To(Place::Tool(Tool::ThisPc)), window, cx),
             ShowNetwork => self.go_to(Step::To(Place::Tool(Tool::Network)), window, cx),
             MapDrive => self.map_drive(None, window, cx),
@@ -236,6 +241,10 @@ impl MainWindow {
                 if let Some(item) = items(self, cx).into_iter().next() {
                     self.choose_app(item, window, cx);
                 }
+            }
+            (OpenInEditor, Some(folder)) => {
+                let selected = items(self, cx);
+                self.open_in_editor(if selected.is_empty() { vec![folder] } else { selected }, window, cx);
             }
             (OpenTerminal | OpenTerminalAsAdmin, Some(folder)) => {
                 self.open_terminal(folder, id == OpenTerminalAsAdmin, window, cx);
@@ -459,6 +468,7 @@ impl MainWindow {
             hidden,
             columns: view.columns,
             details,
+            in_photos: self.active_panes().is_some_and(|panes| panes.active().current().place == Place::Photos),
         })
     }
 
@@ -482,14 +492,15 @@ impl MainWindow {
             selected: facts.selected,
             in_cloud: facts.is_in_cloud,
             in_folder: matches!(place, Place::Folder(_)),
-            in_list: matches!(place, Place::List(_)),
+            in_list: matches!(place, Place::Photos | Place::List(_)),
             on_server: matches!(place, Place::Folder(folder) if is_remote(folder)),
             in_recycle_bin: *place == Place::RecycleBin,
             can_paste,
             can_paste_special: can_paste || ask_clipboard && Backend::engine(cx).shell.has_content(),
             can_go_back: history.can_go_back(),
             can_go_forward: history.can_go_forward(),
-            can_go_up: history.can_go_up(),
+            can_go_up: history.can_go_up()
+                && (history.above() != Some(Place::Home) || opening::home(cx) == Place::Home),
             is_split: panes.is_split(),
             other_in_folder: panes.copy_target().is_ok(),
             can_undo: transfers.can_undo(),

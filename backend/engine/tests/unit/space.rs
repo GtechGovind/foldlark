@@ -3,13 +3,11 @@ use std::{fs, sync::Arc};
 use super::*;
 use crate::{Engine, session::Session};
 
-struct TestFolder(PathBuf);
+struct TestFolder(crate::free_folder::FreeFolder);
 
 impl TestFolder {
     fn new(name: &str) -> (Self, Engine) {
-        let folder = Self(env::temp_dir().join(format!("engine-space-{name}-{}", std::process::id())));
-        // A test that was cut off may have left one behind.
-        let _ = fs::remove_dir_all(&folder.0);
+        let folder = Self(crate::free_folder::free_folder(name));
         fs::create_dir_all(folder.disk()).unwrap();
         let engine = Engine::new(&folder.0.join("data"));
         (folder, engine)
@@ -31,12 +29,6 @@ impl TestFolder {
         let session = Session::new(&self.0.join("index"), Vec::new(), nothing, news).unwrap();
         session.index.add_drive(&self.disk()).unwrap();
         engine.search.index().use_for_test(session)
-    }
-}
-
-impl Drop for TestFolder {
-    fn drop(&mut self) {
-        let _ = fs::remove_dir_all(&self.0);
     }
 }
 

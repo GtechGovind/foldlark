@@ -15,6 +15,8 @@ mod tests;
 mod view;
 mod words;
 
+pub use details::sign_of;
+
 use std::{collections::HashMap, rc::Rc, sync::Arc, time::SystemTime};
 
 use backend_core::{
@@ -142,6 +144,11 @@ pub struct Palette {
 type Inside = (ItemPath, ItemKind, Option<SystemTime>);
 
 impl Palette {
+    /// In the language of now.
+    pub fn name_box(&self, window: &mut Window, cx: &mut Context<Self>) {
+        self.input.update(cx, |input, cx| input.set_placeholder(t("search.placeholder"), window, cx));
+    }
+
     pub fn new(run: Run, window: &mut Window, cx: &mut Context<Self>) -> Self {
         let input = cx.new(|cx| InputState::new(window, cx).placeholder(t("search.placeholder")));
         let typed = cx.subscribe_in(&input, window, |this, input, event: &InputEvent, window, cx| {

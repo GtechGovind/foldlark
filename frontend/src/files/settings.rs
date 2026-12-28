@@ -75,8 +75,9 @@ impl FolderView {
     pub fn settings_changed(&mut self, cx: &mut Context<Self>) {
         let settings = Backend::engine(cx).settings.read(Settings::clone);
         let sizes = sizes(cx);
-        // What the user or a rule says about this folder is stronger.
-        let is_usual = !settings.remember_views || matches!(self.origin.source, None | Some(ViewSource::Usual));
+        // What the user or a rule says about this folder is stronger, and photos have a look of their own.
+        let is_usual = !self.is_gallery()
+            && (!settings.remember_views || matches!(self.origin.source, None | Some(ViewSource::Usual)));
         // The file keeps whole pixels, and our own size comes back from it after zooming.
         let is_ours = !is_usual || self.saver.is_some() || self.icon_size.round() == icons_of(&settings);
         let icons = if is_ours { self.icon_size } else { icons_of(&settings) };

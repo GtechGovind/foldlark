@@ -14,6 +14,7 @@ mod jump;
 mod kinds;
 mod names;
 mod path_text;
+mod photos;
 mod removal;
 mod saved;
 mod selection;
@@ -30,6 +31,7 @@ pub use groups::{Age, Common, Group, SizeStep, Today, calendar, day_of, fold, gr
 pub use jump::Jump;
 pub use kinds::Kind;
 pub use path_text::{PathStyle, path_text};
+pub use photos::{Taken, day_folders, is_photo, taken_at, taken_in_name};
 pub use removal::{move_rows, remove_items};
 pub use saved::SavedSelection;
 pub use selection::Selection;

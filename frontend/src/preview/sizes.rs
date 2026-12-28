@@ -7,7 +7,10 @@ use gpui::{Context, RenderImage, Role, ScrollHandle, Subscription, Window, div, 
 use gpui_component::scroll::Scrollbar;
 
 use super::pixels::to_image;
-use crate::ui::{text::t, theme::colors};
+use crate::ui::{
+    text::t,
+    theme::{colors, letters},
+};
 
 const GAP: f32 = 28.;
 /// What a key scrolls.
@@ -67,7 +70,7 @@ impl Render for SizesView {
                 .gap(px(8.))
                 // One pixel of the file is one pixel of the screen, so that nothing is blurred.
                 .child(img(image.clone()).w(px(*width as f32 / scale)).h(px(*height as f32 / scale)))
-                .child(div().text_size(px(13.)).text_color(colors.muted).child(name))
+                .child(div().text_size(letters(13., cx)).text_color(colors.muted).child(name))
         });
         let all = div()
             .id("preview-sizes")

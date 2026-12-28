@@ -5,7 +5,7 @@
 use std::{cell::Cell, rc::Rc};
 
 use backend_core::{
-    actions::Shortcut,
+    actions::{Keys, Shortcut},
     organise::ListKind,
     search::{Detail, Words, filter_value, with_filter},
 };
@@ -115,7 +115,7 @@ impl Palette {
     /// What can be done with the whole search, once something was typed.
     pub fn whole_search(&self, cx: &Context<Self>) -> Option<Div> {
         self.to_save(cx)?;
-        let with_keys = |label, keys: &Shortcut| format!("{label} ({})", shortcut(keys));
+        let with_keys = |label, keys: &Shortcut| format!("{label} ({})", shortcut(&Keys::from(*keys)));
         let open = icon_button("search-open", "folder-open", t("search.as_folder"))
             .debug_selector(|| "search-open".into())
             .tooltip(with_keys(t("search.as_folder"), &AS_FOLDER))

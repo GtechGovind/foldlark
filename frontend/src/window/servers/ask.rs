@@ -18,7 +18,7 @@ use crate::{
         controls::{quiet, text_button},
         servers::server_problem,
         text::{t, t_with},
-        theme::{MONO, colors},
+        theme::{MONO, colors, letters},
     },
     window::MainWindow,
 };
@@ -105,7 +105,7 @@ pub fn identity(
             .rounded(px(11.))
             .bg(quiet(cx))
             .font_family(MONO)
-            .text_size(px(13.));
+            .text_size(letters(13., cx));
         let no = button("servers-no", "servers.cancel", is_changed, cx).track_focus(&safe);
         let (this, name, then, shown) = (this.clone(), name.clone(), then.clone(), shown.clone());
         let yes = text_button("servers-yes", t(yes), !is_changed, cx).debug_selector(|| "servers-yes".into()).on_click(

@@ -21,8 +21,9 @@ fn main() {
     if let Ok(slow) = env::var(PLAYS_APP) {
         return play_app(Duration::from_millis(slow.parse().unwrap()));
     }
-    let tests: [(&str, Test); 6] = [
+    let tests: [(&str, Test); 7] = [
         ("words_need_no_app", words_need_no_app),
+        ("it_speaks_the_language_of_the_app", it_speaks_the_language_of_the_app),
         ("the_running_app_gets_the_question", the_running_app_gets_the_question),
         ("the_app_is_started_when_none_runs", the_app_is_started_when_none_runs),
         ("an_action_waits_for_the_app_and_runs_once", an_action_waits_for_the_app_and_runs_once),
@@ -158,6 +159,19 @@ fn words_need_no_app(place: &Place) {
     // Without a window there is nothing to run an action on, and none opens for it.
     check(&place.lark(0, &["--run", "refresh"]), 4);
     assert_eq!(place.heard(), "");
+}
+
+fn it_speaks_the_language_of_the_app(place: &Place) {
+    let says = |language: &str, words: &str| {
+        fs::write(place.path(r"data\settings.json"), format!("{{\"language\": \"{language}\"}}")).unwrap();
+        let help = String::from_utf8(place.lark(0, &["--help"]).stdout).unwrap();
+        assert!(help.contains(words), "{help}");
+    };
+    says("german", "Terminal.\n\n  lark [Optionen]");
+    says("english", "terminal.\n\n  lark [options]");
+    // A mistake in the file harms nothing and stays for the app to tell.
+    says("no such language", "lark [");
+    assert_eq!(fs::read_dir(place.path("data")).unwrap().count(), 1);
 }
 
 fn the_running_app_gets_the_question(place: &Place) {

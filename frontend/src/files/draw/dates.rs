@@ -17,7 +17,7 @@ pub struct Dates {
     offset: i64,
     /// The titles of the groups say the day already.
     has_title: bool,
-    is_bin: bool,
+    pub is_bin: bool,
     is_full: bool,
 }
 

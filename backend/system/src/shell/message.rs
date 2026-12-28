@@ -30,6 +30,8 @@ pub enum Ask {
     Select(PathBuf),
     /// Only be ready in the background.
     Ready,
+    /// Bring photos from a camera.
+    Import,
     /// Like [`Ask::Folder`] and [`Ask::Select`], but `place` counts and not the user's setting.
     OpenIn {
         path: PathBuf,
@@ -70,6 +72,7 @@ pub(super) fn to_message(ask: &Ask, date: u64) -> Vec<u8> {
         Ask::Folder(folder) => (1, path(folder)),
         Ask::Select(item) => (2, path(item)),
         Ask::Ready => (3, Vec::new()),
+        Ask::Import => (6, Vec::new()),
         Ask::OpenIn { path: item, select, place } => {
             let how = [*place as u8, u8::from(*select)];
             (4, [vec![u16::from_le_bytes(how)], path(item)].concat())
@@ -110,6 +113,7 @@ pub(super) fn from_message(message: &[u8]) -> Option<(Ask, u64)> {
             let end = units.iter().position(|unit| *unit == 0).filter(|end| (1..=MAX_NAME).contains(end))?;
             Ask::Run { action: String::from_utf16(&units[..end]).ok()?, on: path(&units[end + 1..]) }
         }
+        6 if units.is_empty() => Ask::Import,
         _ => return None,
     };
     Some((ask, u64::from_le_bytes(*date)))

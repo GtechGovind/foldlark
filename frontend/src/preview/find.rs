@@ -16,7 +16,7 @@ use crate::{
         controls::icon_button,
         icons::icon,
         text::{number, t},
-        theme::{colors, shadow},
+        theme::{colors, letters, shadow},
     },
 };
 
@@ -205,7 +205,7 @@ impl Find {
                     .role(Role::Status)
                     .aria_label(hint.clone())
                     .flex_none()
-                    .text_size(px(13.))
+                    .text_size(letters(13., cx))
                     .text_color(colors.muted)
                     .child(hint),
             )

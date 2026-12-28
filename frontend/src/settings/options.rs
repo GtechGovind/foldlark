@@ -1,8 +1,12 @@
 //! What a page of the settings is made of. The pages are plain lists, so the search finds everything in them.
 
-use backend_core::settings::Settings;
+use backend_core::{
+    actions::Area,
+    settings::{HomePart, Settings},
+};
 
-use crate::ui::text::{t, t_with};
+use super::{arrange::home_name, shortcuts::actions_about};
+use crate::ui::text::{decimal, t, t_with};
 
 pub struct Page {
     /// Its name, as a key of the language file.
@@ -77,13 +81,27 @@ pub enum Part {
     Extensions,
     Scripts,
     Shortcuts,
+    /// The keys of all actions that work there.
+    Keys(Area),
+    ResetKeys,
+    Toolbar,
+    HomeParts,
+    Editor,
+    OwnTheme,
+    Carry,
+    SharedFolder,
+    FromExplorer,
     Connections,
     Summon,
     Takeover,
+    AutoPlay,
+    PhotoFolders,
+    ImportFolder,
     Quit,
     Version,
     DailyLook,
     SettingsFile,
+    Diagnostics,
     Reset,
 }
 
@@ -94,6 +112,8 @@ impl Setting {
         has(self.label)
             || match &self.control {
                 Control::Choice(picks) | Control::List(picks) => picks.iter().any(|pick| has(pick.label)),
+                Control::Part(Part::Keys(area)) => actions_about(*area, wanted).next().is_some(),
+                Control::Part(Part::HomeParts) => HomePart::ALL.iter().any(|part| has(home_name(*part))),
                 _ => false,
             }
     }
@@ -110,7 +130,7 @@ impl Range {
         match self.words {
             Words::Pixels => t_with("settings.pixels", value),
             Words::Percent => t_with("settings.percent", value),
-            Words::Times => t_with("settings.times", format!("{:.1}", f32::from(value) / 100.)),
+            Words::Times => t_with("settings.times", decimal(f64::from(value) / 100., 1)),
             Words::Number => value.to_string(),
             Words::Names(names) => {
                 let part = usize::from(value.saturating_sub(self.least)) * names.len();

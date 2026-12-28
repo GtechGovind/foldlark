@@ -16,7 +16,7 @@ use crate::{
         icons::icon,
         motion,
         text::{t, t_with},
-        theme::{colors, shadow, sizes},
+        theme::{colors, letters, shadow, sizes},
     },
 };
 
@@ -48,7 +48,7 @@ impl Render for Sharing {
                     .flex_1()
                     .min_w_0()
                     .truncate()
-                    .text_size(px(17.))
+                    .text_size(letters(17., cx))
                     .font_weight(FontWeight(660.)),
             )
             .child(
@@ -192,7 +192,7 @@ impl Sharing {
                     .px(px(12.))
                     .py(px(6.))
                     .child(icon("alert", px(18.)).text_color(colors(cx).danger))
-                    .child(div().flex_1().min_w_0().text_size(px(13.)).child(line))
+                    .child(div().flex_1().min_w_0().text_size(letters(13., cx)).child(line))
             })
             .collect();
         let looking = (is_looking && self.devices.is_empty()).then(|| {
@@ -201,7 +201,11 @@ impl Sharing {
                     .flex_1()
                     .min_w_0()
                     .child(text("sharing-looking", t("sharing.looking")).font_weight(FontWeight(600.)))
-                    .child(text("sharing-looking-why", t("sharing.looking.why")).text_size(px(13.)).text_color(muted)),
+                    .child(
+                        text("sharing-looking-why", t("sharing.looking.why"))
+                            .text_size(letters(13., cx))
+                            .text_color(muted),
+                    ),
             )
         });
         let later = (!is_looking && !has_ended)
@@ -242,7 +246,7 @@ impl Sharing {
             .gap(px(6.))
             .px(px(12.))
             .pb(px(8.))
-            .text_size(px(13.))
+            .text_size(letters(13., cx))
             .text_color(muted)
             .child(
                 div()

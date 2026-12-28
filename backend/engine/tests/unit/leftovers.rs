@@ -1,14 +1,10 @@
 use super::*;
 
-struct TestFolder(PathBuf);
+struct TestFolder(crate::free_folder::FreeFolder);
 
 impl TestFolder {
     fn new(name: &str) -> Self {
-        let folder = Self(env::temp_dir().join(format!("engine-leftovers-{name}-{}", std::process::id())));
-        // A test that was cut off may have left one behind.
-        let _ = fs::remove_dir_all(&folder.0);
-        fs::create_dir(&folder.0).unwrap();
-        folder
+        Self(crate::free_folder::free_folder(name))
     }
 
     fn file(&self, name: &str, size: usize) {
@@ -20,12 +16,6 @@ impl TestFolder {
     fn places(&self) -> Where {
         let folder = |name| Some(self.0.join(name));
         Where { temporary: folder("temp"), local: folder("local"), downloads: folder("downloads") }
-    }
-}
-
-impl Drop for TestFolder {
-    fn drop(&mut self) {
-        let _ = fs::remove_dir_all(&self.0);
     }
 }
 

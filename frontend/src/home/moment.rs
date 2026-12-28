@@ -137,14 +137,14 @@ impl HomeView {
                     draw_row("home-device", file, place - 1, cx).into_any_element()
                 })
                 .collect();
-            parts.push(titled(title).children(rows));
+            parts.push(titled(title, cx).children(rows));
         }
         div().flex().flex_col().gap(px(30.)).children(parts)
     }
 
     pub(super) fn draw_groups(&self, cx: &Context<Self>) -> impl IntoElement + use<> {
         let groups = self.groups.iter().enumerate().map(|(place, group)| draw_group(group, place, cx));
-        titled(t("home.together")).child(line_of(16., groups, GROUPS, GROUP).pt(px(10.)))
+        titled(t("home.together"), cx).child(line_of(16., groups, GROUPS, GROUP).pt(px(10.)))
     }
 
     pub(super) fn open_group(&self, group: &Group, window: &mut Window, cx: &mut Context<Self>) {

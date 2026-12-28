@@ -13,11 +13,18 @@ use gpui::TestAppContext;
 
 use super::*;
 
+/// The folder stays as long as the app of the test.
+struct Kept(#[expect(dead_code, reason = "only kept until then")] crate::free_folder::FreeFolder);
+
+impl Global for Kept {}
+
 pub fn install(name: &str, cx: &mut App) -> PathBuf {
-    let data = std::env::temp_dir().join(format!("updates-view-{name}-{}", std::process::id()));
+    let folder = crate::free_folder::free_folder(&format!("updates-{name}"));
+    let data = folder.to_path_buf();
     let mut engine = Engine::new(&data);
     engine.updates = Engines::with(&data, None, UpdateKey::read(&"a".repeat(128)), "0.1.0", || true);
     Backend::install(engine, cx);
+    cx.set_global(Kept(folder));
     data
 }
 

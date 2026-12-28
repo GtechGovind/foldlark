@@ -22,7 +22,7 @@ use crate::{
         icons::icon,
         servers::server_problem,
         text::{t, t_with},
-        theme::colors,
+        theme::{colors, letters},
     },
 };
 
@@ -84,9 +84,6 @@ impl FolderView {
         if !self.rows.items.is_empty() {
             return card("folder", t("files.empty.hidden"), cx).into_any_element();
         }
-        if self.place == Place::RecycleBin {
-            return card("trash", t("files.empty.bin"), cx).into_any_element();
-        }
         if let Place::List(list) = &self.place {
             return card(tools::icon_of_listed(list), t(tools::empty(list, cx)), cx).into_any_element();
         }
@@ -98,6 +95,19 @@ impl FolderView {
                 this.ask(Command::Action(action), window, cx);
             })
         };
+        if self.place == Place::RecycleBin {
+            return card("trash", t("files.empty.bin"), cx).into_any_element();
+        }
+        if self.is_gallery() {
+            let import = text_button("import", t("action.import_photos"), true, cx).icon(component_icon("download"));
+            let import = import.debug_selector(|| "import-photos".into());
+            let folders = text_button("photo-folders", t("files.photos.folders"), false, cx);
+            let folders = folders.icon(component_icon("folder")).on_click(cx.listener(|this, _, window, cx| {
+                this.choose_photo_folders(window, cx);
+            }));
+            let both = [import.on_click(ask(ActionId::ImportPhotos)), folders];
+            return card("image", t("files.empty.photos"), cx).child(buttons(both)).into_any_element();
+        }
         let new = text_button("new-folder", t("files.empty.new"), true, cx).icon(component_icon("plus"));
         let paste = text_button("paste", t("files.empty.paste"), false, cx).icon(component_icon("paste"));
         let both = [new.on_click(ask(ActionId::NewFolder)), paste.on_click(ask(ActionId::Paste))];
@@ -216,5 +226,7 @@ fn card(sign: &'static str, text: impl Into<SharedString>, cx: &App) -> Stateful
         .pb(px(36.))
         .overflow_y_scroll()
         .child(icon(sign, px(40.)).text_color(colors(cx).muted))
-        .child(div().max_w(px(300.)).text_center().text_size(px(16.)).font_weight(FontWeight(640.)).child(text))
+        .child(
+            div().max_w(px(300.)).text_center().text_size(letters(16., cx)).font_weight(FontWeight(640.)).child(text),
+        )
 }

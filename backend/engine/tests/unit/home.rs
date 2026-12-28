@@ -1,20 +1,14 @@
 //! Tests for `home.rs`.
 
 use super::*;
-use std::{
-    fs,
-    sync::atomic::{AtomicU32, Ordering},
-};
+use std::fs;
 
 /// A fresh folder under the system temp folder that removes itself.
-struct TestFolder(PathBuf);
+struct TestFolder(crate::free_folder::FreeFolder);
 
 impl TestFolder {
     fn new() -> Self {
-        static NEXT: AtomicU32 = AtomicU32::new(0);
-        let name = format!("engine-home-test-{}-{}", std::process::id(), NEXT.fetch_add(1, Ordering::Relaxed));
-        let folder = std::env::temp_dir().join(name);
-        fs::create_dir(&folder).unwrap();
+        let folder = crate::free_folder::free_folder("engine-home-test");
         Self(folder)
     }
 
@@ -27,18 +21,6 @@ impl TestFolder {
         fs::create_dir_all(path.parent().unwrap()).unwrap();
         fs::write(&path, "test").unwrap();
         path
-    }
-}
-
-impl Drop for TestFolder {
-    fn drop(&mut self) {
-        // A worker may hold the database for another moment.
-        for _ in 0..200 {
-            if fs::remove_dir_all(&self.0).is_ok() {
-                break;
-            }
-            thread::sleep(Duration::from_millis(10));
-        }
     }
 }
 

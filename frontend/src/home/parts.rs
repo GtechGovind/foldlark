@@ -21,7 +21,8 @@ use crate::{
         controls::{icon_button, pressable, quiet},
         icons::{self, icon},
         text::{t, t_with},
-        theme::{colors, shadow, sizes},
+        theme::{colors, letters, shadow, sizes},
+        touch,
     },
 };
 
@@ -107,7 +108,7 @@ pub(super) fn draw_app(
             .justify_center()
             .rounded(px(10.))
             .bg(quiet(cx))
-            .text_size(px(17.))
+            .text_size(letters(17., cx))
             .font_weight(FontWeight(660.))
             .child(app.letter.clone())
             .into_any_element(),
@@ -140,7 +141,7 @@ pub(super) fn draw_row(
     let label = format!("{}, {}, {}, {}", item.name, item.reason, item.place, item.when);
     let muted = |text: &SharedString| div().text_color(colors.muted).child(text.clone());
     press((id, place), label, Target::Item(item.clone()), cx, |row| {
-        row.h(px(44.))
+        row.h(px(touch::target(44.)))
             .w_full()
             .gap(px(14.))
             .rounded(px(10.))

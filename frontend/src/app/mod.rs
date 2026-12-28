@@ -6,18 +6,20 @@ mod commands;
 mod dialogs;
 mod keys;
 mod look;
+mod own_theme;
 pub(crate) mod portable;
 mod quit;
 mod rules;
 mod start;
 mod summon;
+pub mod taskbar;
 pub mod updates;
 
 use std::{path::Path, time::Duration};
 
 use backend_core::logs::{self, events};
 use backend_engine::{
-    Engine, explorer,
+    Engine, ease, explorer,
     instance::{self, Ask, Listener, NAME, Start},
     portable::ReadOnlyCopy,
     private::PrivateFolder,
@@ -26,7 +28,7 @@ use gpui::{App, Global, QuitMode, WindowingRequest};
 
 pub use background::window_closed;
 pub use commands::{Arrive, Command, FileWork, Organising, Run};
-pub use keys::action_for_key;
+pub use keys::{action_for_key, press_of};
 pub use look::{apply_look, change_settings, follow_changes, set_touch_mode};
 pub use portable::is_portable;
 pub use quit::{is_working, quit, quit_if_idle};
@@ -122,6 +124,8 @@ fn run_with(engine: Engine, data: &Path, ask: Ask, listener: Option<Listener>, i
         }
         gpui_component::init(cx);
         ui::theme::allow_mica(instance::can_draw_mica(), cx);
+        cx.set_global(ui::theme::WindowsEase(ease::Ease::read()));
+        cx.set_global(ui::language::WindowsLanguages(ease::languages()));
         Backend::install(engine, cx);
         look::apply_look(cx);
         cx.set_global(start::LaterStarts(listener));
@@ -133,7 +137,7 @@ fn run_with(engine: Engine, data: &Path, ask: Ask, listener: Option<Listener>, i
             let engine = Backend::engine(cx);
             cx.background_executor().spawn(async move {
                 // Such as where the window was. Without a disk to write to, nothing more can be done.
-                let _ = engine.settings.change(|_| ());
+                let _ = engine.settings.save_now();
                 engine.last_session.finish();
                 engine.workspaces.finish();
                 engine.search.close();

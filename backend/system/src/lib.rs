@@ -13,3 +13,7 @@ pub mod security;
 pub mod shell;
 pub mod signal;
 mod window;
+
+#[cfg(test)]
+#[path = "../../../tests/shared/free_folder.rs"]
+mod free_folder;

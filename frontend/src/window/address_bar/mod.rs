@@ -15,7 +15,12 @@ use gpui_component::input::{Input, InputEvent, InputState};
 use crate::window::{MainWindow, address_bar::menu::PlaceMenu, going::Step, words};
 use crate::{
     app::Backend,
-    ui::{icons::icon, text::t, theme::colors, touch},
+    ui::{
+        icons::icon,
+        text::t,
+        theme::{colors, letters},
+        touch,
+    },
 };
 use offers::{Offers, Row};
 
@@ -70,6 +75,11 @@ impl AddressBar {
         });
         let offers = Offers::default();
         Self { input, typing: None, looking: None, offers, places: None, _events: [typed, tab] }
+    }
+
+    /// In the language of now.
+    pub fn name_box(&self, window: &mut Window, cx: &mut Context<MainWindow>) {
+        self.input.update(cx, |input, cx| input.set_placeholder(t("window.address.example"), window, cx));
     }
 
     pub fn is_typing(&self) -> bool {
@@ -224,12 +234,10 @@ impl MainWindow {
             .border_color(colors.accent)
             .capture_key_down(cx.listener(Self::address_key))
             .child(sign)
-            .child(
-                div()
-                    .flex_1()
-                    .child(Input::new(&self.address.input).aria_label(t(name)).appearance(false).text_size(px(16.))),
-            )
-            .child(div().text_size(px(12.5)).text_color(colors.muted).child(t("window.key.escape")))
+            .child(div().flex_1().child(
+                Input::new(&self.address.input).aria_label(t(name)).appearance(false).text_size(letters(16., cx)),
+            ))
+            .child(div().text_size(letters(12.5, cx)).text_color(colors.muted).child(t("window.key.escape")))
             .into_any_element()
     }
 }

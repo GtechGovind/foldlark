@@ -15,6 +15,7 @@ mod cover;
 mod drives;
 mod duplicates;
 mod duplicates_draw;
+mod import;
 mod list_dialog;
 mod menu;
 mod note_dialog;

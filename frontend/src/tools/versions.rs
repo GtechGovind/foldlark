@@ -18,7 +18,7 @@ use crate::{
         controls::text_button,
         icons::icon,
         text::{size, t, t_with},
-        theme::colors,
+        theme::{colors, letters},
     },
 };
 
@@ -105,7 +105,7 @@ impl VersionsWindow {
             .flex()
             .flex_col()
             .gap(px(14.))
-            .child(div().text_size(px(18.)).font_weight(FontWeight(680.)).child(t("versions.title")))
+            .child(div().text_size(letters(18., cx)).font_weight(FontWeight(680.)).child(t("versions.title")))
             .child(div().truncate().text_color(colors(cx).muted).child(transfers::name(&self.item)))
             .child(list)
             .child(

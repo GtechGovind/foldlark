@@ -4,22 +4,24 @@ use std::path::Path;
 
 use backend_core::navigation::{is_remote, split_remote};
 use gpui::{App, Context, FontWeight, IntoElement, Role, div, prelude::*, px};
+use gpui_component::button::Button;
 
 use super::{Content, Preview, Shown, panel::HEADER};
 use crate::ui::{
     controls::{icon_button, text_button},
     text::{size as bytes, t, t_with},
-    theme::colors,
+    theme::{colors, letters},
 };
 
-pub fn header(shown: &Shown, cx: &mut Context<Preview>) -> impl IntoElement + use<> {
+pub fn header(shown: &Shown, closer: Vec<Button>, cx: &mut Context<Preview>) -> impl IntoElement + use<> {
     let muted = colors(cx).muted;
     // Only what works on a file that is here. Quick files never get here, so their buttons do not flash.
     let waits = shown.is_loading && shown.is_slow;
     // Opening an online file would download it, and a file that is gone cannot be opened.
     let can_open = !waits && !matches!(shown.content, Content::Problem("cloud_only" | "not_found"));
     let mut buttons = Vec::new();
-    if !waits {
+    // Another look at the file has nothing to turn or to copy.
+    if !waits && shown.closer.other.is_none() {
         buttons = shown.content.buttons(cx);
         if matches!(shown.content, Content::Picture(_)) && !is_in_bin(&shown.path) {
             let delete = icon_button("preview-delete", "trash", t("preview.delete"));
@@ -44,7 +46,7 @@ pub fn header(shown: &Shown, cx: &mut Context<Preview>) -> impl IntoElement + us
                         .role(Role::Label)
                         .aria_label(shown.name.clone())
                         .truncate()
-                        .text_size(px(17.))
+                        .text_size(letters(17., cx))
                         .line_height(px(23.))
                         .font_weight(FontWeight(660.))
                         .child(shown.name.clone()),
@@ -58,12 +60,12 @@ pub fn header(shown: &Shown, cx: &mut Context<Preview>) -> impl IntoElement + us
                         .h(px(18.))
                         .line_height(px(18.))
                         .truncate()
-                        .text_size(px(13.))
+                        .text_size(letters(13., cx))
                         .text_color(muted)
                         .child(facts(shown, cx)),
                 ),
         )
-        .child(div().flex().children(buttons))
+        .child(div().flex().children(buttons).children(closer))
         .when(can_open && !is_in_bin(&shown.path) && !is_remote(&shown.path), |header| {
             let share = icon_button("preview-share", "share", t("preview.share"));
             header.child(
@@ -91,6 +93,9 @@ fn is_in_bin(path: &Path) -> bool {
 
 /// Such as "8.4 MB, 4032 x 2688" or "4 KB, 11 lines".
 fn facts(shown: &Shown, cx: &App) -> String {
+    if let Some(facts) = shown.closer.facts(cx) {
+        return facts;
+    }
     let mut parts = shown.content.facts(cx);
     if let (true, Some(facts)) = (parts.is_empty(), shown.facts) {
         parts = vec![bytes(facts.size), format!("{} x {}", facts.width, facts.height)];

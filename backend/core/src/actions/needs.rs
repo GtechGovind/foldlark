@@ -8,7 +8,7 @@ pub enum Needs {
     OneItem,
     /// A real folder on screen, not Home or the Recycle Bin.
     Folder,
-    /// Files and folders in their own places: a folder, or a tag, collection or saved search.
+    /// Files in their own places: a folder, or a list of files from many, such as a tag or the photos.
     FilesHere,
     /// Not a folder on a server, which other programs cannot see.
     OnThisPc,
@@ -54,7 +54,7 @@ pub enum Needs {
 pub struct Situation {
     pub selected: usize,
     pub in_folder: bool,
-    /// A tag, a collection or a saved search is on screen.
+    /// A list of files from many folders is on screen: a tag, a collection, a saved search or the photos.
     pub in_list: bool,
     pub on_server: bool,
     pub in_recycle_bin: bool,

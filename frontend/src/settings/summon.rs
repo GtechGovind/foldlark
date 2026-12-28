@@ -3,13 +3,15 @@
 use backend_core::settings::SummonKeys;
 use gpui::{
     AnyElement, Context, InteractiveElement, IntoElement, ParentElement, Role, StatefulInteractiveElement, Styled, div,
-    px,
 };
 
 use super::{SettingsView, controls::list, draw::row, options::Pick};
 use crate::{
     app::summon_is_taken,
-    ui::{text::t, theme::colors},
+    ui::{
+        text::t,
+        theme::{colors, letters},
+    },
 };
 
 pub const KEYS: &[Pick] = &[
@@ -48,7 +50,7 @@ impl SettingsView {
                 .debug_selector(|| "summon-taken".into())
                 .role(Role::Alert)
                 .aria_label(t("settings.summon.taken"))
-                .text_size(px(13.))
+                .text_size(letters(13., cx))
                 .text_color(colors(cx).danger)
                 .child(t("settings.summon.taken"))
         });

@@ -24,6 +24,41 @@ impl Drop for TestKey {
     }
 }
 
+/// Keys in a file in the temporary folder. Nothing in the registry of the user changes.
+pub struct TestHive(pub Option<Key>, std::path::PathBuf);
+
+impl TestHive {
+    pub fn new() -> Self {
+        use windows::Win32::System::Registry::{KEY_ALL_ACCESS, RegLoadAppKeyW};
+        static NEXT: AtomicU32 = AtomicU32::new(0);
+        let name = format!("hive-test-{}-{}", std::process::id(), NEXT.fetch_add(1, Ordering::Relaxed));
+        let folder = std::env::temp_dir().join(name);
+        std::fs::create_dir(&folder).unwrap();
+        let mut key = HKEY::default();
+        // SAFETY: the path and `key` outlive the call.
+        unsafe { RegLoadAppKeyW(&HSTRING::from(folder.join("keys").as_path()), &mut key, KEY_ALL_ACCESS.0, 0, None) }
+            .ok()
+            .unwrap();
+        Self(Some(Key(key)), folder)
+    }
+
+    pub fn root(&self) -> &Key {
+        self.0.as_ref().unwrap()
+    }
+
+    pub fn set(&self, path: &str, name: &str, kind: REG_VALUE_TYPE, data: &[u8]) {
+        self.root().write(path, name, Some(&Value { kind, data: data.to_vec() })).unwrap();
+    }
+}
+
+impl Drop for TestHive {
+    fn drop(&mut self) {
+        // Closing the last key lets go of the file.
+        self.0 = None;
+        let _ = std::fs::remove_dir_all(&self.1);
+    }
+}
+
 #[test]
 fn values_keep_their_type_and_only_empty_keys_go() {
     let key = TestKey::new();

@@ -1,29 +1,19 @@
-use std::path::PathBuf;
-
 use backend_core::navigation::{Place, Tabs};
 
 use super::*;
 
 /// A folder of its own under the system temp folder, removed at the end.
-struct Folder(PathBuf);
+struct Folder(crate::free_folder::FreeFolder);
 
 impl Folder {
     fn new(name: &str) -> Self {
-        let path = std::env::temp_dir().join(format!("workspaces-{}-{name}", std::process::id()));
-        let _ = fs::remove_dir_all(&path);
-        fs::create_dir(&path).unwrap();
+        let path = crate::free_folder::free_folder(&format!("workspaces-{name}"));
         Self(path)
     }
 
     /// Like a new start of the app.
     fn start(&self) -> Workspaces {
         Workspaces::new(&Shared::new(&self.0))
-    }
-}
-
-impl Drop for Folder {
-    fn drop(&mut self) {
-        let _ = fs::remove_dir_all(&self.0);
     }
 }
 

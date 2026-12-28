@@ -16,7 +16,7 @@ use crate::{
         controls::{icon_button, pressable, quiet, text_button},
         icons::icon,
         text::{t, t_with},
-        theme::{colors, sizes},
+        theme::{colors, letters, sizes},
     },
 };
 
@@ -116,7 +116,7 @@ impl Properties {
                     .flex_1()
                     .min_w_0()
                     .truncate()
-                    .text_size(px(18.))
+                    .text_size(letters(18., cx))
                     .font_weight(FontWeight(680.))
                     .child(self.title()),
             )

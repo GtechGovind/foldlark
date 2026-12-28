@@ -5,6 +5,7 @@ use crate::signal::{Signal, wait_any};
 use std::{
     io,
     sync::{Mutex, MutexGuard, PoisonError},
+    time::Duration,
 };
 use windows::{
     Win32::{
@@ -68,6 +69,26 @@ pub fn watch_drives(stop: &Signal, on_change: &mut dyn FnMut()) {
     }
 }
 
+/// Calls `on_change` each time something is plugged in, taken out or unlocked, until `stop` is set.
+///
+/// Windows tells it several times for one device, so news that comes close together counts as one.
+pub fn watch_devices(stop: &Signal, on_change: &mut dyn FnMut()) {
+    let Ok(window) = HiddenWindow::new() else {
+        wait_any(&[stop.handle()], None);
+        return;
+    };
+    while window.wait(stop) {
+        if stop.wait(SETTLED) {
+            return;
+        }
+        window.forget_news();
+        on_change();
+    }
+}
+
+/// A device needs about this long until it can be asked.
+const SETTLED: Duration = Duration::from_millis(700);
+
 impl HiddenWindow {
     fn new() -> io::Result<Self> {
         // SAFETY: "STATIC" is a class every program has, and all other pointers are left out.
@@ -94,12 +115,20 @@ impl HiddenWindow {
                 // Never seen. Without this, a failure would be asked again and again.
                 wait_any(&handles, None);
             }
+        }
+        self.forget_news();
+        !stop.is_set()
+    }
+
+    /// Takes everything Windows has told until now.
+    fn forget_news(&self) {
+        // SAFETY: `message` outlives each call, and only this thread's messages are taken.
+        unsafe {
             let mut message = MSG::default();
             while PeekMessageW(&mut message, None, 0, 0, PM_REMOVE).as_bool() {
                 DispatchMessageW(&message);
             }
         }
-        !stop.is_set()
     }
 }
 

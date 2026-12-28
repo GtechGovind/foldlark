@@ -1,5 +1,6 @@
 //! Thumbnails, icons and previews.
 
+mod closer;
 mod facts;
 mod glance;
 mod looks;
@@ -34,6 +35,7 @@ use crate::{Running, Shared, archives::Archives, extensions::Extensions, remote:
 use pictures::Slots;
 use preview::MAX_FAR_PICTURE;
 
+pub use closer::{Bytes, Inside, NewFile, PictureText, Sheet};
 pub use facts::PictureFacts;
 pub use glance::Glance;
 pub use looks::{Badge, Look, LookWanted};

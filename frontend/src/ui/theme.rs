@@ -6,10 +6,17 @@ use backend_core::{
     logs::{Job, events},
     settings::{self, Accent, Blur, Settings},
 };
-use gpui::{App, BoxShadow, Global, Hsla, Rgba, WindowAppearance, point, px, rgb, rgba};
+use backend_engine::ease::Ease;
+use gpui::{App, BoxShadow, Global, Hsla, Pixels, Rgba, WindowAppearance, point, px, rgb, rgba};
 use gpui_component::theme::{Theme, ThemeMode};
 
-use super::touch;
+use super::{theme_contrast, theme_file, touch};
+
+/// The largest text in the lists, and how much larger the texts of a fixed size get. More has no room in the window.
+const MOST_TEXT: f32 = 28.;
+const MOST_LARGER: f32 = 1.5;
+/// The height of a row beside its text.
+const ROW: f32 = 1.9;
 
 /// Dark and light of a QR code. Cameras need them like this, also in the dark theme.
 pub const QR: [u32; 2] = [0x000000, 0xffffff];
@@ -73,8 +80,11 @@ pub struct Sizes {
     pub corners: f32,
     /// How wide the sidebar is.
     pub sidebar: f32,
+    /// How much larger Windows wants texts of a fixed size.
+    letters: f32,
     /// From 0 to 1.
     shadow: f32,
+    has_edges: bool,
 }
 
 impl Global for Sizes {}
@@ -84,8 +94,18 @@ pub fn sizes(cx: &App) -> Sizes {
     *cx.global::<Sizes>()
 }
 
+/// A text size that belongs to one place, made larger as the user has set it in Windows.
+pub fn letters(size: f32, cx: &App) -> Pixels {
+    px(size * sizes(cx).letters)
+}
+
 /// Under a sheet, or with `high` under something that lies above everything.
 pub fn shadow(high: bool, cx: &App) -> Vec<BoxShadow> {
+    if sizes(cx).has_edges {
+        // In a contrast theme a line stands for the shadow.
+        let (offset, blur_radius, spread_radius) = (point(px(0.), px(0.)), px(0.), px(1.5));
+        return vec![BoxShadow { color: colors(cx).text.into(), offset, blur_radius, spread_radius, inset: false }];
+    }
     let strength = sizes(cx).shadow;
     if strength == 0. {
         return Vec::new();
@@ -102,6 +122,11 @@ pub fn shadow(high: bool, cx: &App) -> Vec<BoxShadow> {
         inset: false,
     }]
 }
+
+/// How the user has set up Windows to see it better. Without it, nothing is changed for that.
+pub struct WindowsEase(pub Ease);
+
+impl Global for WindowsEase {}
 
 /// Whether Windows can draw something soft behind our windows.
 struct Mica(bool);
@@ -126,29 +151,46 @@ fn solid(blur: Blur, see_through: u16) -> f32 {
 /// Follows the settings, and Windows when the theme is automatic. Call it again when either changes.
 pub fn apply(settings: &Settings, cx: &mut App) {
     let windows_is_dark = matches!(cx.window_appearance(), WindowAppearance::Dark | WindowAppearance::VibrantDark);
-    let dark = match settings.theme {
+    // The user's own theme says itself what it is.
+    let dark = theme_file::is_dark(cx).unwrap_or(match settings.theme {
         settings::Theme::Automatic => windows_is_dark,
         settings::Theme::Light => false,
         settings::Theme::Dark => true,
-    };
+    });
     let changed = cx.try_global::<Colors>().is_some_and(|colors| colors.dark != dark);
     let job = changed.then(|| Job::start(events::THEME_CHANGE));
-    let mut colors = colors_of(dark, settings.accent, settings.accent_folders);
+    let ease = cx.try_global::<WindowsEase>().map(|ease| ease.0);
+    // The user needs a contrast theme to read, so it comes before every wish for beauty.
+    let contrast = ease.and_then(|ease| ease.contrast).map(|from| theme_contrast::colors(&from));
+    let mut colors = contrast.unwrap_or_else(|| {
+        let mut colors = colors_of(dark, settings.accent, settings.accent_folders);
+        theme_file::paint(&mut colors, cx);
+        colors
+    });
+    let dark = colors.dark;
     // Mica is always in Windows' own theme. Under the other one, texts would be hard to read.
-    if dark == windows_is_dark && cx.try_global::<Mica>().is_some_and(|mica| mica.0) {
+    if contrast.is_none() && dark == windows_is_dark && cx.try_global::<Mica>().is_some_and(|mica| mica.0) {
         colors.frame.a = solid(settings.blur, settings.see_through);
     }
     cx.set_global(colors);
+    let larger = ease.map_or(1., |ease| f32::from(ease.text) / 100.);
+    let text = (f32::from(settings.text_size.clamp(12, 20)) * larger).min(MOST_TEXT);
+    let letters = larger.min(MOST_LARGER);
     // The file may be edited by hand, so nothing in it may make the app unusable.
     cx.set_global(Sizes {
-        text: f32::from(settings.text_size.clamp(12, 20)),
-        row: touch::target(f32::from(settings.row_height.clamp(28, 60))),
+        text,
+        row: touch::target(f32::from(settings.row_height.clamp(28, 60)).max(text * ROW)),
+        letters,
         corners: f32::from(settings.corners.min(28)),
         sidebar: f32::from(settings.sidebar_width.clamp(180, 360)),
         shadow: f32::from(settings.shadow.min(100)) / 100.,
+        has_edges: contrast.is_some(),
     });
     Theme::change(if dark { ThemeMode::Dark } else { ThemeMode::Light }, None, cx);
-    Theme::update(cx, |theme| give_to_components(theme, &colors));
+    Theme::update(cx, |theme| {
+        give_to_components(theme, &colors);
+        theme.font_size = px(16. * letters);
+    });
     cx.refresh_windows();
     if let Some(job) = job {
         job.done(None);
@@ -185,7 +227,8 @@ pub fn terminal_colors(cx: &App) -> [Rgba; 16] {
 }
 
 fn colors_of(dark: bool, accent: Accent, accent_folders: bool) -> Colors {
-    let mut colors = if dark { dark_colors() } else { light_colors() };
+    let mut colors = ours(dark);
+    // The drawn colours already have the blue one.
     if accent != Accent::Blue {
         colors.accent = accent_color(accent, dark);
         colors.accent_text = colors.accent;
@@ -211,6 +254,11 @@ pub const ON_STRONG_ACCENT: u32 = 0xFF_FFFF;
 pub fn mix(one: Rgba, other: Rgba, part: f32) -> Rgba {
     let mix = |one: f32, other: f32| one * part + other * (1. - part);
     Rgba { r: mix(one.r, other.r), g: mix(one.g, other.g), b: mix(one.b, other.b), a: 1. }
+}
+
+/// Our own colours, with the usual accent.
+pub fn ours(dark: bool) -> Colors {
+    if dark { dark_colors() } else { light_colors() }
 }
 
 fn dark_colors() -> Colors {

@@ -14,7 +14,7 @@ use crate::ui::{
     motion,
     servers::server_problem,
     text::{t, t_with},
-    theme::{colors, shadow, sizes},
+    theme::{colors, letters, shadow, sizes},
 };
 
 pub const HEADER: f32 = 70.;
@@ -79,6 +79,7 @@ impl Render for Preview {
         let (frame, body) = (frame(kind, window), body(kind, window).size);
         let pad = if kind == Kind::Text { TEXT_PAD } else { 0. };
         let inside = match &shown.content {
+            _ if shown.closer.other.is_some() => shown.closer.draw().unwrap_or_else(|| div().into_any_element()),
             Content::Opening if shown.is_slow => tools::placeholder(kind, body, cx),
             Content::Problem(code) => problem(code, cx),
             content => content.draw().unwrap_or_else(|| div().into_any_element()),
@@ -122,7 +123,7 @@ impl Render for Preview {
             .shadow(shadow(true, cx))
             // A click in the panel does not close it.
             .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
-            .child(header::header(shown, cx))
+            .child(header::header(shown, self.closer_buttons(cx), cx))
             .child(content)
             .when(has_strip && !self.strip.is_empty(), |sheet| sheet.child(self.strip.draw(&shown.path, cx)));
         let place = div().absolute().inset_0().child(
@@ -176,7 +177,7 @@ fn problem(code: &'static str, cx: &App) -> AnyElement {
         .max_w_full()
         .px(px(20.))
         .text_center()
-        .text_size(px(16.))
+        .text_size(letters(16., cx))
         .font_weight(FontWeight(640.))
         .child(icon(sign, px(40.)).text_color(colors(cx).muted))
         .child(problem_text(code))

@@ -19,7 +19,7 @@ use crate::{
     home::words::when,
     ui::{
         text::{number, size, t, t_with},
-        theme::colors,
+        theme::{colors, letters},
     },
     window,
 };
@@ -137,7 +137,7 @@ fn line(at: usize, entry: &Entry, now: SystemTime, offset: i64, cx: &App) -> Sta
                 .flex_1()
                 .min_w_0()
                 .child(div().truncate().child(entry.with.clone()))
-                .child(div().truncate().text_size(px(12.5)).text_color(muted).child(about)),
+                .child(div().truncate().text_size(letters(12.5, cx)).text_color(muted).child(about)),
         )
-        .child(div().flex_none().text_size(px(13.)).text_color(muted).child(much))
+        .child(div().flex_none().text_size(letters(13., cx)).text_color(muted).child(much))
 }

@@ -130,6 +130,7 @@ pub fn task_title(task: &Task) -> String {
         // Files in the bin have names that mean nothing to people.
         Task::Restore(items) if items.len() == 1 => t("transfers.task.restore_one").into(),
         Task::Restore(items) => t_with("transfers.task.restore", items.len()),
+        Task::Import(import) => t_with("transfers.task.import", name(&import.to)),
         Task::EmptyRecycleBin(_) => t("transfers.task.empty_bin").into(),
         Task::Open(items) => t_with("transfers.task.open", some(items)),
         Task::Undo(_) => t("transfers.task.undo").into(),
@@ -156,7 +157,7 @@ pub fn when_free(task: &Task) -> &'static str {
 /// The icon of work that runs.
 pub fn task_icon(task: &Task) -> &'static str {
     match task {
-        Task::Copy { .. } | Task::Again { moving: false, .. } => "copy",
+        Task::Copy { .. } | Task::Again { moving: false, .. } | Task::Import(_) => "copy",
         Task::Move { .. } | Task::Again { moving: true, .. } => "move",
         Task::Rename { .. } | Task::RenameMany(_) | Task::Edit { .. } => "edit",
         Task::Sync { .. } => "refresh",
@@ -292,6 +293,7 @@ pub fn entry_title(entry: &HistoryEntry) -> String {
         OperationKind::Delete => t_with("transfers.done.delete", what),
         OperationKind::Edit => t_with("transfers.done.edit", what),
         OperationKind::Restore => t_with("transfers.done.restore", what),
+        OperationKind::Import => t_with("transfers.done.import", what),
         OperationKind::Sync => t_with("transfers.done.sync", what),
         OperationKind::Extract => t_with("transfers.done.extract", what),
         OperationKind::Pack => t_with("transfers.done.new", what),
@@ -310,6 +312,7 @@ pub fn entry_icon(kind: OperationKind) -> &'static str {
         OperationKind::Gather => "folder-plus",
         OperationKind::Delete => "trash",
         OperationKind::Restore => "undo",
+        OperationKind::Import => "image",
         OperationKind::Sync => "refresh",
         OperationKind::Extract | OperationKind::Pack | OperationKind::ChangeArchive => "zip",
     }

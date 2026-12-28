@@ -36,8 +36,7 @@ fn read_until(output: &mpsc::Receiver<Vec<u8>>, wanted: &str) -> String {
 
 #[test]
 fn powershell_runs_inside_and_lets_go_of_its_folder() {
-    let folder = env::temp_dir().join(format!("console it's {}", std::process::id()));
-    fs::create_dir_all(&folder).unwrap();
+    let folder = crate::free_folder::free_folder("console it's");
     let (console, Pipes { output, mut input }) = Console::open(&folder, 100, 30, History::NotKept).unwrap();
     let (reader, drawn) = read(output);
     // It says when it waits for a command.
@@ -62,8 +61,7 @@ fn a_folder_that_is_gone_starts_nothing() {
 
 #[test]
 fn our_own_lines_stay_out_of_the_history() {
-    let folder = env::temp_dir().join(format!("console-history-{}", std::process::id()));
-    fs::create_dir_all(&folder).unwrap();
+    let folder = crate::free_folder::free_folder("console-history");
     let (console, Pipes { output, mut input }) = Console::open(&folder, 200, 30, History::NotKept).unwrap();
     let (reader, drawn) = read(output);
     read_until(&drawn, "\u{1b}]133;A");
@@ -79,5 +77,4 @@ fn our_own_lines_stay_out_of_the_history() {
     reader.join().unwrap();
     let history = fs::read_to_string(&file).unwrap();
     assert!(history.contains("typed") && !history.contains("own"), "{history}");
-    fs::remove_dir_all(&folder).unwrap();
 }

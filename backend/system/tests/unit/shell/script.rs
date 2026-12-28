@@ -1,15 +1,14 @@
-use std::{env, fs, process};
+use std::fs;
 
 use super::*;
 
 const LONG: Duration = Duration::from_secs(60);
 
-struct Folder(PathBuf);
+struct Folder(crate::free_folder::FreeFolder);
 
 impl Folder {
     fn new(name: &str) -> Self {
-        let folder = env::temp_dir().join(format!("script-test-{}-{name}", process::id()));
-        fs::create_dir(&folder).unwrap();
+        let folder = crate::free_folder::free_folder(&format!("script-test-{name}"));
         Self(folder)
     }
 
@@ -17,12 +16,6 @@ impl Folder {
         let path = self.0.join(name);
         fs::write(&path, text).unwrap();
         path
-    }
-}
-
-impl Drop for Folder {
-    fn drop(&mut self) {
-        let _ = fs::remove_dir_all(&self.0);
     }
 }
 

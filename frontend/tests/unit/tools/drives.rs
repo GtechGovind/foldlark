@@ -29,7 +29,7 @@ fn a_drive_says_its_type_and_space_or_what_is_wrong() {
 
 #[gpui::test]
 fn drives_open_eject_and_warn(cx: &mut TestAppContext) {
-    let data = std::env::temp_dir().join(format!("frontend-drives-{}", std::process::id()));
+    let data = crate::free_folder::free_folder("frontend-drives");
     cx.executor().allow_parking();
     cx.update(|cx| {
         gpui_component::init(cx);
@@ -75,7 +75,6 @@ fn drives_open_eject_and_warn(cx: &mut TestAppContext) {
     assert!(matches!(&asked[0], Command::Go(Place::Folder(folder)) if *folder == root));
     assert!(matches!(&asked[1], Command::Eject(ejected) if *ejected == root));
     assert!(matches!(&asked[2], Command::Go(Place::Folder(folder)) if folder.ends_with("Desktop")));
-    let _ = std::fs::remove_dir_all(&data);
 }
 
 #[test]

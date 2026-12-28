@@ -16,7 +16,7 @@ use crate::{
         controls::{choice, icon_button, switch, text_button},
         servers::server_problem,
         text::{t, t_with},
-        theme::colors,
+        theme::{colors, letters},
     },
     window::MainWindow,
 };
@@ -63,7 +63,8 @@ pub fn open(this: WeakEntity<MainWindow>, name: Option<&str>, window: &mut Windo
     let spoken = title.clone();
     window.open_dialog(cx, move |dialog, _, cx| {
         let by_enter = form.clone();
-        let head = text("server-title", title.clone()).pb(px(16.)).text_size(px(20.)).font_weight(FontWeight(680.));
+        let head =
+            text("server-title", title.clone()).pb(px(16.)).text_size(letters(20., cx)).font_weight(FontWeight(680.));
         sheet(dialog, WIDTH, 24., spoken.clone(), div().child(head).child(form.clone()), cx)
             .centered()
             .overlay_closable(false)

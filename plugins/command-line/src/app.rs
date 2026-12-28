@@ -157,7 +157,7 @@ fn arguments(ask: &Ask) -> Option<OsString> {
         }
         // The app shows a file selected in its folder too.
         Ask::Folder(path) | Ask::Select(path) | Ask::OpenIn { path, .. } => Some(path.into()),
-        Ask::Window | Ask::Ready | Ask::Run { .. } => None,
+        Ask::Window | Ask::Import | Ask::Ready | Ask::Run { .. } => None,
     }
 }
 

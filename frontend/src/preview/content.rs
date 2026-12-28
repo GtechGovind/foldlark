@@ -10,6 +10,7 @@ use gpui_component::button::Button;
 use super::{
     Preview, Shown,
     archive::ArchiveView,
+    folder::FolderLook,
     is_page, is_shown_as_picture,
     model::ModelView,
     pages::PagesView,
@@ -41,6 +42,8 @@ pub enum Content {
     Table(Entity<TableView>),
     Tree(Entity<TreeView>),
     Password(Entity<PasswordView>),
+    /// What it holds with everything inside.
+    Folder(Entity<FolderLook>),
     Problem(&'static str),
 }
 
@@ -48,11 +51,11 @@ impl Shown {
     /// By its name until it is open, so that the panel does not change its size later.
     pub fn kind(&self) -> Kind {
         match self.content {
+            _ if self.closer.other.is_some() => Kind::Text,
             Content::Picture(_) | Content::Sizes(_) => Kind::Picture,
             Content::Pages(_) | Content::Model(_) | Content::Player(_) | Content::Password(_) => Kind::Wide,
-            Content::Text(_) | Content::Archive(_) | Content::Written(_) | Content::Table(_) | Content::Tree(_) => {
-                Kind::Text
-            }
+            Content::Text(_) | Content::Archive(_) | Content::Folder(_) => Kind::Text,
+            Content::Written(_) | Content::Table(_) | Content::Tree(_) => Kind::Text,
             Content::Opening | Content::Problem(_) => usual_kind(&self.path),
         }
     }
@@ -138,6 +141,7 @@ impl Content {
             Self::Table(view) => view.clone().into_any_element(),
             Self::Tree(view) => view.clone().into_any_element(),
             Self::Password(view) => view.clone().into_any_element(),
+            Self::Folder(view) => view.clone().into_any_element(),
         })
     }
 
@@ -164,6 +168,7 @@ impl Content {
             Self::Written(view) => view.update(cx, |view, cx| view.key(key, cx)),
             Self::Table(view) => view.update(cx, |view, cx| view.key(key, window, cx)),
             Self::Tree(view) => view.update(cx, |view, cx| view.key(key, cx)),
+            Self::Folder(view) => view.update(cx, |view, cx| view.key(key, cx)),
             Self::Opening | Self::Password(_) | Self::Problem(_) => false,
         }
     }
@@ -273,6 +278,7 @@ impl Content {
             Self::Written(view) => vec![view.read(cx).facts()],
             Self::Table(view) => view.read(cx).facts(cx),
             Self::Tree(view) => vec![tree::values(view.read(cx).values())],
+            Self::Folder(view) => vec![view.read(cx).words()],
             Self::Opening | Self::Picture(_) | Self::Password(_) | Self::Problem(_) => Vec::new(),
         }
     }

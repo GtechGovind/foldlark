@@ -10,6 +10,7 @@ mod draw;
 mod facts;
 mod far;
 mod filter;
+mod gallery;
 mod git;
 mod input;
 mod lines;
@@ -29,6 +30,9 @@ mod tests_archives;
 #[cfg(test)]
 #[path = "../../tests/unit/files/change.rs"]
 mod tests_change;
+#[cfg(test)]
+#[path = "../../tests/unit/files/gallery.rs"]
+mod tests_gallery;
 #[cfg(test)]
 #[path = "../../tests/unit/files/git.rs"]
 mod tests_git;
@@ -75,6 +79,8 @@ pub use input::inner_drag::InnerDrag;
 
 pub use git::Branch;
 use std::path::Path;
+
+use std::hash::{DefaultHasher, Hash, Hasher};
 
 use backend_core::{
     items::{ItemKind, ItemPath, Jump, SavedSelection, Selection},
@@ -130,6 +136,7 @@ pub struct FolderView {
 
     selection: Selection,
     selected_size: u64,
+    selected_sign: u64,
     /// Every selected item is an archive.
     only_archives: bool,
     /// Exactly two folders are selected.
@@ -168,6 +175,8 @@ pub struct FolderView {
     /// Finds how wide the columns have to be.
     fitter: Task<()>,
     clock_offset: i64,
+    /// The look is the one of the photos.
+    has_gallery_look: bool,
 
     git: Git,
     pictures: Pictures,
@@ -211,6 +220,7 @@ impl FolderView {
             look_changed: false,
             selection: Selection::default(),
             selected_size: 0,
+            selected_sign: 0,
             only_archives: false,
             two_folders: false,
             bin_size: 0,
@@ -234,6 +244,7 @@ impl FolderView {
             saver: None,
             fitter: Task::ready(()),
             clock_offset: engine.files.clock_offset(),
+            has_gallery_look: false,
             sums: Sums::default(),
             details: Details::default(),
             added: AddedColumns::default(),
@@ -252,6 +263,7 @@ impl FolderView {
                 this.pictures.clear(None, cx);
             }),
         };
+        view.look_for_place();
         view.load(window, cx);
         view
     }
@@ -260,6 +272,7 @@ impl FolderView {
     pub fn open(&mut self, visit: &Visit, window: &mut Window, cx: &mut Context<Self>) {
         self.save_now(cx);
         self.place = visit.place.clone();
+        self.look_for_place();
         self.restore = Some((visit.scroll, visit.selection.clone()));
         self.awaited = None;
         self.look.filter.clear();
@@ -326,9 +339,16 @@ impl FolderView {
 
     /// Call it after every change, so the status bar never has to count.
     fn selection_changed(&mut self, cx: &mut Context<Self>) {
-        let selected = || self.selection.selected(&self.rows.visible);
-        self.selected_size = selected().map(|item| self.rows.items[item].size).sum();
-        self.only_archives = self.selection.count() > 0 && selected().all(|item| self.is_archive(item));
+        let mut sign = DefaultHasher::new();
+        self.selected_size = 0;
+        for item in self.selection.selected(&self.rows.visible) {
+            let (folder, item) = (self.rows.below.folder(item), &self.rows.items[item]);
+            self.selected_size += item.size;
+            (folder, &item.name, item.size, item.modified).hash(&mut sign);
+        }
+        self.selected_sign = sign.finish();
+        let mut selected = self.selection.selected(&self.rows.visible);
+        self.only_archives = self.selection.count() > 0 && selected.all(|item| self.is_archive(item));
         self.two_folders = self.two_selected().is_some_and(|two| two.iter().all(|(_, kind)| *kind == ItemKind::Folder));
         self.has_focused_row = self.selection.focused_row(&self.rows.visible).is_some();
         cx.notify();
@@ -365,7 +385,7 @@ impl FolderView {
                 let name = &self.rows.items.get(item)?.name;
                 Some(folder.join(self.rows.below.folder(item)).join(name))
             }
-            Place::RecycleBin | Place::List(_) => self.rows.bin.get(item).map(|item| item.path.clone()),
+            Place::RecycleBin | Place::Photos | Place::List(_) => self.rows.bin.get(item).map(|item| item.path.clone()),
             Place::Home | Place::Settings | Place::Tool(_) => None,
         }
     }

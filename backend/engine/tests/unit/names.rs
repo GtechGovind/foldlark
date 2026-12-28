@@ -11,7 +11,7 @@ use crate::{
 
 /// A folder of its own with a disk to search and the app's data beside it.
 struct Test {
-    root: PathBuf,
+    root: crate::free_folder::FreeFolder,
     engine: Engine,
 }
 
@@ -20,7 +20,7 @@ const NAMES: [&str; 6] =
 
 impl Test {
     fn new(name: &str) -> Self {
-        let root = std::env::temp_dir().join(format!("engine-names-{name}-{}", std::process::id()));
+        let root = crate::free_folder::free_folder(name);
         fs::create_dir_all(root.join("disk/inner")).unwrap();
         for name in NAMES {
             fs::write(root.join("disk").join(name), "budget").unwrap();
@@ -71,18 +71,6 @@ impl Test {
         let mut found = self.find(typed);
         found.sort_unstable();
         found
-    }
-}
-
-impl Drop for Test {
-    fn drop(&mut self) {
-        self.engine = Engine::new(Path::new(""));
-        for _ in 0..300 {
-            if fs::remove_dir_all(&self.root).is_ok() {
-                break;
-            }
-            thread::sleep(Duration::from_millis(10));
-        }
     }
 }
 

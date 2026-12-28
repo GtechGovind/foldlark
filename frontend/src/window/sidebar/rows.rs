@@ -79,7 +79,8 @@ impl MainWindow {
         };
         let label = problem.map_or_else(|| name.clone(), |problem| format!("{name}, {problem}"));
         let path_text = path.to_string_lossy();
-        let tooltip = OPEN_PIN.get(at).map_or_else(|| path_text.to_string(), |open| with_shortcut(&path_text, *open));
+        let tooltip =
+            OPEN_PIN.get(at).map_or_else(|| path_text.to_string(), |open| with_shortcut(&path_text, *open, cx));
         let is_here = is_folder && self.is_here(&Place::Folder(path.clone()));
         let row = self
             .row(("pin", at), label.into(), tooltip.into(), is_here, cx)
@@ -212,7 +213,7 @@ impl MainWindow {
     pub(in crate::window) fn settings_row(&self, cx: &mut Context<Self>) -> Stateful<Div> {
         let label = t("window.open_settings");
         let is_here = self.is_here(&Place::Settings);
-        self.row("gear", label.into(), with_shortcut(label, ActionId::OpenSettings).into(), is_here, cx)
+        self.row("gear", label.into(), with_shortcut(label, ActionId::OpenSettings, cx).into(), is_here, cx)
             .child(sign("gear", is_here, cx))
             .child(row_name(label.into()))
             .on_click(cx.listener(|this, _, window, cx| this.run_action(ActionId::OpenSettings, window, cx)))

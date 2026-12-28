@@ -12,7 +12,7 @@ use crate::{
         controls::text_button,
         icons::icon,
         text::{t, t_with},
-        theme::colors,
+        theme::{colors, letters},
     },
 };
 
@@ -128,7 +128,7 @@ impl ScanWindow {
             .flex()
             .flex_col()
             .gap(px(14.))
-            .child(div().text_size(px(18.)).font_weight(FontWeight(680.)).child(t("scan.title")))
+            .child(div().text_size(letters(18., cx)).font_weight(FontWeight(680.)).child(t("scan.title")))
             .child(div().truncate().text_color(colors.muted).child(what))
             .child(
                 div()

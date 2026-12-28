@@ -19,7 +19,7 @@ use crate::ui::{
     controls::{quiet, text_button},
     motion,
     text::{t, t_with},
-    theme::colors,
+    theme::{colors, letters},
 };
 
 /// Seconds until a place counts as slow and can be stopped.
@@ -149,7 +149,7 @@ impl FolderView {
             .gap(px(16.))
             .pb(px(80.))
             .child(motion::spinner(34., cx))
-            .child(div().text_center().text_size(px(18.)).font_weight(FontWeight(660.)).child(text))
+            .child(div().text_center().text_size(letters(18., cx)).font_weight(FontWeight(660.)).child(text))
             .child(self.slow_buttons(cx))
             .into_any_element()
     }

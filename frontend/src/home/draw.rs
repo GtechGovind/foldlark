@@ -2,9 +2,9 @@
 
 use std::path::Path;
 
-use backend_core::{items::ItemKind, navigation::Place};
+use backend_core::{items::ItemKind, navigation::Place, settings::HomePart};
 use gpui::{
-    ClickEvent, Context, Div, FontWeight, IntoElement, MouseButton, ParentElement, Render, Role, SharedString,
+    App, ClickEvent, Context, Div, FontWeight, IntoElement, MouseButton, ParentElement, Render, Role, SharedString,
     Stateful, Styled, Window, div, prelude::*, px, relative,
 };
 use gpui_component::scroll::ScrollableElement;
@@ -21,7 +21,7 @@ use crate::{
         icons::icon,
         motion::waiting,
         text::t,
-        theme::{colors, sizes},
+        theme::{colors, letters, sizes},
     },
 };
 
@@ -64,27 +64,27 @@ impl HomeView {
     fn draw_apps(&self, cx: &Context<Self>) -> impl IntoElement + use<> {
         let apps = self.apps.iter().enumerate();
         let apps = apps.map(|(place, app)| draw_app(app, self.icons.get(&app.id).cloned(), place, cx));
-        section("home.apps").child(line_of(20., apps, APPS, APP).pt(px(10.)))
+        section("home.apps", cx).child(line_of(20., apps, APPS, APP).pt(px(10.)))
     }
 
     fn draw_cards(&self, cx: &Context<Self>) -> impl IntoElement + use<> {
         let cards = self.cards.iter().enumerate().map(|(place, (item, cover))| draw_card(item, cover, place, cx));
-        section("home.continue").child(line_of(28., cards, CARDS, CARD))
+        section("home.continue", cx).child(line_of(28., cards, CARDS, CARD))
     }
 
     fn draw_recent(&self, cx: &Context<Self>) -> impl IntoElement + use<> {
-        section("home.recent")
+        section("home.recent", cx)
             .children(self.recent.iter().enumerate().map(|(place, item)| draw_row("home-recent", item, place, cx)))
     }
 
     fn draw_downloads(&self, cx: &Context<Self>) -> impl IntoElement + use<> {
         let rows = self.downloads.iter().enumerate().map(|(place, download)| self.draw_download(download, place, cx));
-        section("home.downloads").children(rows)
+        section("home.downloads", cx).children(rows)
     }
 
     fn draw_drives(&self, cx: &Context<Self>) -> impl IntoElement + use<> {
         let drives = self.drives.iter().enumerate().map(|(place, row)| draw_drive(self, row, place, cx));
-        section("home.drives").child(line_of(16., drives, CARDS, DRIVE).pt(px(12.)))
+        section("home.drives", cx).child(line_of(16., drives, CARDS, DRIVE).pt(px(12.)))
     }
 
     fn draw_first_day(cx: &Context<Self>) -> impl IntoElement + use<> {
@@ -110,7 +110,7 @@ impl HomeView {
                 div()
                     .max_w(px(300.))
                     .text_center()
-                    .text_size(px(16.))
+                    .text_size(letters(16., cx))
                     .font_weight(FontWeight(640.))
                     .child(t("home.error.read")),
             )
@@ -118,7 +118,7 @@ impl HomeView {
     }
 
     /// Soft shapes where the page will be.
-    fn draw_waiting(&self, parts: Parts, cx: &Context<Self>) -> impl IntoElement + use<> {
+    fn draw_waiting(&self, parts: &Parts, cx: &Context<Self>) -> impl IntoElement + use<> {
         let line = colors(cx).line;
         let bone = move |width: f32, height: f32| div().h(px(height)).w(relative(width)).rounded(px(6.)).bg(line);
         let cards = (0..CARDS).map(|_| {
@@ -141,9 +141,9 @@ impl HomeView {
             .flex_col()
             .gap(px(30.))
             .when(parts.cards, |page| {
-                page.child(section("home.continue").child(line_of(28., cards, CARDS, CARD).pt(px(10.))))
+                page.child(section("home.continue", cx).child(line_of(28., cards, CARDS, CARD).pt(px(10.))))
             })
-            .when(parts.recent, |page| page.child(section("home.recent").children(rows)));
+            .when(parts.recent, |page| page.child(section("home.recent", cx).children(rows)));
         waiting(page, "home-waiting")
     }
 }
@@ -157,23 +157,30 @@ impl Render for HomeView {
         }
         let is_empty = self.files.is_empty() && self.folders.is_empty();
         let apps = self.parts.apps && !self.apps.is_empty();
+        let parts = self.parts.order.iter().map(|part| match part {
+            HomePart::Continue => (!self.cards.is_empty()).then(|| self.draw_cards(cx).into_any_element()),
+            HomePart::Apps => apps.then(|| self.draw_apps(cx).into_any_element()),
+            HomePart::Devices => {
+                (self.parts.devices && self.has_devices()).then(|| self.draw_devices(cx).into_any_element())
+            }
+            HomePart::Together => {
+                (self.parts.together && !self.groups.is_empty()).then(|| self.draw_groups(cx).into_any_element())
+            }
+            HomePart::Downloads => (!self.downloads.is_empty()).then(|| self.draw_downloads(cx).into_any_element()),
+            HomePart::Drives => (!self.drives.is_empty()).then(|| self.draw_drives(cx).into_any_element()),
+            HomePart::Recent => (!self.recent.is_empty()).then(|| self.draw_recent(cx).into_any_element()),
+        });
         let page = div()
             .px(px(32.))
             .py(px(26.))
             .flex()
             .flex_col()
             .gap(px(30.))
-            .when(!self.cards.is_empty(), |page| page.child(self.draw_cards(cx)))
-            .when(self.parts.devices && self.has_devices(), |page| page.child(self.draw_devices(cx)))
-            .when(apps, |page| page.child(self.draw_apps(cx)))
-            .when(self.parts.together && !self.groups.is_empty(), |page| page.child(self.draw_groups(cx)))
-            .when(!self.downloads.is_empty(), |page| page.child(self.draw_downloads(cx)))
-            .when(!self.recent.is_empty(), |page| page.child(self.draw_recent(cx)))
-            .when(!self.drives.is_empty(), |page| page.child(self.draw_drives(cx)))
+            .children(parts.flatten())
             .when(self.is_first_day(), |page| page.child(Self::draw_first_day(cx)))
             .when(self.is_unreadable, |page| page.child(self.draw_problem(cx)))
             .when(is_empty && self.is_slow && !self.is_complete && !self.is_unreadable, |page| {
-                page.child(self.draw_waiting(self.parts, cx))
+                page.child(self.draw_waiting(&self.parts, cx))
             });
         let view = cx.entity();
         div()
@@ -192,11 +199,11 @@ impl Render for HomeView {
 }
 
 /// A titled part of the page.
-fn section(title: &'static str) -> Stateful<Div> {
-    titled(t(title))
+fn section(title: &'static str, cx: &App) -> Stateful<Div> {
+    titled(t(title), cx)
 }
 
-pub(super) fn titled(title: impl Into<SharedString>) -> Stateful<Div> {
+pub(super) fn titled(title: impl Into<SharedString>, cx: &App) -> Stateful<Div> {
     let title = title.into();
     div().id(title.clone()).role(Role::Region).aria_label(title.clone()).flex().flex_col().child(
         div()
@@ -206,7 +213,7 @@ pub(super) fn titled(title: impl Into<SharedString>) -> Stateful<Div> {
             .h(px(30.))
             .flex()
             .items_center()
-            .text_size(px(17.))
+            .text_size(letters(17., cx))
             .font_weight(FontWeight(660.))
             .child(title),
     )

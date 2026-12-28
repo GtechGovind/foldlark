@@ -1,29 +1,39 @@
 //! The settings: one readable file that may be edited by hand.
 
+mod carried;
 mod columns;
+mod explorer;
 mod extensions;
 mod file;
+mod layout;
 mod menus;
 mod servers;
-#[cfg(test)]
-#[path = "../../tests/unit/settings.rs"]
-mod tests;
+mod themes;
 mod views;
+
+use std::path::PathBuf;
 
 use serde::{Deserialize, Deserializer, Serialize, de::IgnoredAny};
 use serde_json::{Map, Value};
 
+pub use carried::{Carried, Meeting, Seen};
 pub use columns::{ColumnId, ColumnView, move_column, show_column, usual_columns};
+pub use explorer::ExplorerChoices;
 pub use extensions::{
     AddedAction, AddedColumn, AddedViewer, Extension, INTERFACE, MANIFEST, MOST_ITEMS, Manifest, Want,
 };
 pub use file::{SettingsError, SettingsFile};
+pub use layout::{HomePart, Tool, home_parts, tools};
 pub use menus::{MenuEdit, can_shift};
 pub use servers::{Server, ServerKind};
+pub use themes::{ThemeError, ThemeFile};
 pub use views::{Applies, View, ViewAs, ViewRule, ViewSource, main_kind, rule_for};
 
 use crate::{
-    actions::own::OwnCommand, items::SortBy, operations::rename_rules::RenamePreset, organise::rules::FolderRules,
+    actions::{KeySet, UserKeys, own::OwnCommand},
+    items::SortBy,
+    operations::rename_rules::RenamePreset,
+    organise::rules::FolderRules,
 };
 
 /// Reads a list without the entries that this version does not know, such as a step that a newer one saved. They must
@@ -85,6 +95,9 @@ pub struct Settings {
     /// Free space beside each drive.
     pub show_free_space: bool,
 
+    pub language: Language,
+    /// The name of a theme file in the app's folder. Empty for our own two themes.
+    pub theme_file: String,
     pub accent: Accent,
     /// Folders in the accent instead of yellow.
     pub accent_folders: bool,
@@ -112,6 +125,10 @@ pub struct Settings {
     pub terminal: Terminal,
     /// What the first window shows. Later ones open Home, or Downloads if that is chosen.
     pub start_in: StartIn,
+    /// Off means no Home page at all.
+    pub show_home: bool,
+    /// The parts of Home from the top. Read it with [`home_parts`].
+    pub home_order: Vec<String>,
     pub home_continue: bool,
     pub home_apps: bool,
     pub home_recent: bool,
@@ -147,6 +164,14 @@ pub struct Settings {
     pub swipe_distance: u16,
     pub backspace: Backspace,
     pub typing: Typing,
+    /// Which ready keys the app starts from.
+    pub key_set: KeySet,
+    /// Keys the user chose, by the name of their action.
+    pub keys: UserKeys,
+    /// The buttons above the files. Read it with [`tools`].
+    pub toolbar: Vec<String>,
+    /// The program for "Open in editor", by its short name. Empty means the first one found.
+    pub editor: String,
     /// Keys that show or hide the app from everywhere.
     pub summon: SummonKeys,
 
@@ -209,6 +234,18 @@ pub struct Settings {
     /// Stay ready without a window after the last one closes.
     pub keep_running: bool,
     pub start_with_windows: bool,
+    /// What came over from File Explorer once: names of settings, and paths of pins.
+    pub from_explorer: Vec<String>,
+    /// A folder through which several PCs share these settings. Empty when they do not.
+    pub shared_folder: String,
+    /// The folders whose photos and videos are shown by date. Without any it is Windows' Pictures folder.
+    pub photo_folders: Vec<String>,
+    /// Where photos from a camera go. Empty means the first photo folder.
+    pub import_folder: String,
+    /// How long the window takes to draw, in a corner of it.
+    pub show_frame_times: bool,
+    /// Folders the user has taken off the list of the taskbar icon.
+    pub not_on_taskbar: Vec<String>,
     /// A button with recent folders beside the Open and Save windows of other programs, while the app runs.
     pub dialog_folders: bool,
     /// Ask GitHub once a day for a newer version. The app sends nothing before the user turns this on.
@@ -222,6 +259,19 @@ pub struct Settings {
     /// Fields we do not know, such as those of a newer version. Kept as they are.
     #[serde(flatten)]
     pub other: Map<String, Value>,
+}
+
+impl Settings {
+    /// Adds folders whose photos are shown, each once. The first ones come beside `usual`, which count without any.
+    pub fn add_photo_folders(&mut self, usual: &[PathBuf], new: &[PathBuf]) {
+        let first = if self.photo_folders.is_empty() { usual } else { &[] };
+        // A name that is not valid text cannot be saved.
+        for folder in first.iter().chain(new).filter_map(|folder| folder.to_str()) {
+            if !self.photo_folders.iter().any(|known| known.eq_ignore_ascii_case(folder)) {
+                self.photo_folders.push(folder.into());
+            }
+        }
+    }
 }
 
 impl Default for Settings {
@@ -248,6 +298,8 @@ impl Default for Settings {
             mark_types: false,
             show_details: true,
             show_free_space: true,
+            language: Language::default(),
+            theme_file: String::new(),
             accent: Accent::default(),
             accent_folders: false,
             blur: Blur::default(),
@@ -264,6 +316,8 @@ impl Default for Settings {
             terminal_height: 260,
             terminal: Terminal::default(),
             start_in: StartIn::default(),
+            show_home: true,
+            home_order: layout::home_order(),
             home_continue: true,
             home_apps: true,
             home_recent: true,
@@ -284,6 +338,10 @@ impl Default for Settings {
             swipe_distance: 120,
             backspace: Backspace::default(),
             typing: Typing::default(),
+            key_set: KeySet::default(),
+            keys: UserKeys::new(),
+            toolbar: layout::toolbar(),
+            editor: String::new(),
             summon: SummonKeys::default(),
             ask_before_delete: false,
             use_recycle_bin: true,
@@ -312,6 +370,12 @@ impl Default for Settings {
             servers: Vec::new(),
             keep_running: true,
             start_with_windows: false,
+            from_explorer: Vec::new(),
+            shared_folder: String::new(),
+            photo_folders: Vec::new(),
+            import_folder: String::new(),
+            show_frame_times: false,
+            not_on_taskbar: Vec::new(),
             dialog_folders: false,
             look_for_updates: false,
             welcomed: false,
@@ -350,6 +414,29 @@ pub struct WindowPlace {
     pub width: u16,
     pub height: u16,
     pub maximized: bool,
+}
+
+/// The language of every text.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum Language {
+    /// The first language of Windows that we have too.
+    #[default]
+    Automatic,
+    English,
+    German,
+}
+
+impl Language {
+    /// The first of the user's languages that we have too, or English. Names are such as "de-AT".
+    pub fn best_of(names: &[String]) -> Self {
+        let known = |name: &String| match name.split('-').next()?.to_ascii_lowercase().as_str() {
+            "en" => Some(Self::English),
+            "de" => Some(Self::German),
+            _ => None,
+        };
+        names.iter().find_map(known).unwrap_or(Self::English)
+    }
 }
 
 /// A part of another program that adds something to the app.
@@ -537,3 +624,7 @@ pub enum SearchIn {
     /// The open folder and everything below it.
     Folder,
 }
+
+#[cfg(test)]
+#[path = "../../tests/unit/settings.rs"]
+mod tests;

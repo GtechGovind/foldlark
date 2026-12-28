@@ -14,11 +14,11 @@ code as it is. Where something is planned but not built, it says so.
 | `backend/system` | `backend-system` | Everything that calls Windows: folders, file operations, the shell, drives, pictures, the clipboard. |
 | `backend/index` | `backend-index` | The list of all file names in memory, for search on every drive. |
 | `plugins/api` | `plugin-api` | The messages between the app and a plugin, and starting and ending plugin programs. |
-| `plugins/<name>` | `plugin-<name>` | One extra service each, as a separate program. |
+| `plugins/<name>` | `plugin-<name>` | One extra service each, as a separate program. [The list](#the-programs) is below. |
 | `tests` | `app-tests` | Tests of the whole workspace, such as the dependency rules below. |
 | `tools` | | Helpers for developers. They are never shipped. |
 | `installer` | | The installer, the uninstaller and the release package. |
-| `assets` | | Icons and all text the user reads. |
+| `assets` | | Icons, fonts, themes and all text the user reads. |
 
 The split has one purpose. Code that decides (`core`) can be tested in seconds without Windows. Code that waits for a
 disk or for Windows (`system`, `index`) is out of reach of the frontend, so slow work cannot be called from the thread
@@ -58,7 +58,8 @@ flowchart TD
 
 `tests/structure.rs` reads every `Cargo.toml` under `frontend`, `backend` and `plugins` and fails when a package
 depends on one it may not use. It also fails when `backend-core` depends on a crate whose name starts with `windows`
-or `gpui`. Dependencies that are only for tests (`dev-dependencies`) are free. When the table and the test disagree,
+or `gpui`, when a view names a colour of its own, when a test is placed in `src`, and when code opens a connection
+without adding it to the list of connections. Dependencies that are only for tests (`dev-dependencies`) are free. When the table and the test disagree,
 the test is right, and this page must be corrected.
 
 The test checks package dependencies. It cannot see that the frontend avoids `std::fs`. That rule is kept by review.
@@ -105,9 +106,9 @@ The same steps in words:
    (`frontend/src/app/commands.rs`), for example `Command::Action(id)` or `Command::Go(place)`.
    `frontend/src/window/actions.rs` carries it out. An action that cannot run now is not started, and the window says
    why.
-3. **The window asks the engine.** `Engine` (`backend/engine/src/lib.rs`) has one field for each area: `files`,
-   `operations`, `search`, `media`, `home`, `drives`, `shell` and `settings`. A method starts a worker thread and
-   returns a `Running<T>` (`backend/engine/src/running.rs`).
+3. **The window asks the engine.** `Engine` (`backend/engine/src/lib.rs`) has one field for each area, such as
+   `files`, `operations`, `search`, `media`, `home`, `drives`, `remote`, `sharing` and `settings`. A method starts a
+   worker thread and returns a `Running<T>` (`backend/engine/src/running.rs`).
 4. **The worker sends events.** A `Running<T>` is the receiving end of a channel with room for 64 events. When the
    window is slower than the worker, the worker pauses. It never fills memory.
 5. **The view takes the events.** It awaits `running.next()` in a GPUI task, stores what arrived and calls
@@ -130,7 +131,7 @@ Why separate programs:
 - **Risky input stays outside.** Parsers for archives, documents and network data handle untrusted bytes. In their
   own process they can be given fewer rights than the app.
 - **Nobody pays for what they do not use.** A plugin starts with the first question and closes itself after one
-  minute without one.
+  minute without one. The few exceptions are in the table below.
 - **Other licences and other needs stay separate.** A service that needs administrator rights or a driver does not
   force them on the app.
 
@@ -139,7 +140,7 @@ How they talk:
 - The plugin's standard input and output carry the messages. Only the app holds these two handles, so no other
   program can ask a plugin anything, and no code is needed to check who is asking.
 - A message is four bytes of length and then JSON, at most 16 MB. The first message from the plugin carries a
-  protocol version. A plugin with another version is refused.
+  protocol version. A plugin with another version is refused. Add-ons of other people keep a version of their own.
 - Each question has a time limit for silence. A plugin that is silent for too long, crashes or sends an invalid
   message is ended and started again with the next question. After three new starts in a row that also failed, it
   stays off until the app starts again.
@@ -147,7 +148,33 @@ How they talk:
   its plugins.
 
 The `README.md` in each folder under `plugins` says what that plugin does and what it may touch. A folder without
-a `Cargo.toml` holds only that description. [plugins.md](plugins.md) explains how to write a plugin.
+a `Cargo.toml` holds only a description. [plugins.md](plugins.md) explains how to write a plugin.
+
+### The programs
+
+| Program | What it does | Good to know |
+|---|---|---|
+| `foldlark-archives` | Looks into archives, extracts, makes, changes and tests them | Uses the archive library of Windows. Never writes over a file. |
+| `foldlark-viewer-host` | Shows PDF, fonts, icons, 3D models, sound and video | Locked in an app container without rights. Gets only open files. |
+| `foldlark-shell-host` | Runs code of other installed programs: their menu entries, icons and previews | So that such code never runs inside the app |
+| `foldlark-git` | Reads the branch and the changes of a Git repository | Reads Git's files itself. Runs nothing. |
+| `foldlark-remote` | Folders on servers: SFTP, FTP, WebDAV and S3 | Connects only to servers the user added |
+| `foldlark-sharing` | Sends files to devices nearby and receives them | Stays in the local network. With "Always receive" it starts with the first window. |
+| `foldlark-text-index` | Looks for text inside files, and keeps the optional list for it | Documents are read in a second process |
+| `foldlark-updater` | Fetches the signed note about the newest release, and its setup | The app checks the signature, not this program |
+| `foldlark-dialog-helper` | Recent folders in the Open and Save windows of other programs | Runs as long as the app, when the setting is on |
+| `foldlark-admin-helper` | Does one job as administrator, then ends | Started through Windows' own question. Talks through a named pipe, not through `plugins/api`'s messages. |
+| `lark` (`plugins/command-line`) | Opens and controls the app from a terminal | Started by the user. Asks the running app through its pipe. |
+
+`plugins/extensions` is the example add-on and the tests for add-ons. `plugins/airdrop` and
+`plugins/index-service` hold no program.
+
+### Add-ons and scripts
+
+An add-on is a program of somebody else, installed from a zip file. `backend/engine/src/extensions` starts it with
+`Plugin::locked`, in an app container without rights, and hands it only the files it is asked about, already open.
+Its answers are checked for size and form before they are shown. [add-ons.md](add-ons.md) is its interface. The
+user's own PowerShell scripts run with all rights of the user (`backend/system/src/shell/script.rs`).
 
 ### Folders on servers
 
@@ -166,13 +193,16 @@ calls "Office". Windows cannot have such a path, so none is ever handed to it by
 Search by name works on every drive at once because the app keeps a list of all file names in memory
 (`backend/index`).
 
-- **What it holds.** For each file and folder: its name, size, date of the last change and its parent folder. It does
-  not hold or read file contents.
+- **What it holds.** For each file and folder: its name, size, date of the last change, its parent folder, and
+  whether it is hidden or only online. For each drive also the last 10,000 changes, for the page "What changed". It
+  does not hold or read file contents.
 - **How it is stored.** All names lie in one block of bytes, in lower case, with one bit per byte that remembers the
   capitals. Size, date and parent are plain lists side by side. A search is one fast pass over the block.
-- **How it is built.** Each drive has its own thread. It loads the saved copy from the last run, then reads the drive
-  folder by folder. Reading uses normal folder listing, so it needs no administrator rights. These threads run in
-  the background mode of Windows, so other work goes first.
+- **How it is built.** Each drive has its own thread. It loads the saved copy from the last run. Then it catches up
+  with the list of changes that Windows keeps for each fixed NTFS or ReFS drive, which every user may read. The
+  whole drive is read folder by folder only the first time, when that list does not reach back far enough, or when
+  the last full reading is a week old. Reading uses normal folder listing, so it needs no administrator rights.
+  The threads that read whole drives run in the background mode of Windows, so other work goes first.
 - **How it stays current.** Windows reports changes below the drive's root. A report only says where to look. The
   app then reads that file or folder again, so mixed or lost reports cannot leave the index wrong. When too much
   changed at once, the drive is read again.
@@ -193,12 +223,23 @@ matches when it contains every typed word, in any order, and capitals do not mat
 Limits: the first scan of a large drive takes time, and names that it has not reached are not found yet. A search
 returns the best 200 results.
 
+### Text inside files
+
+Looking inside files is a job of `foldlark-text-index`, asked through `backend/engine/src/text_index.rs`. Without
+more, it reads the files of the folder one by one. When the user turns the setting on and adds folders, it keeps a
+SQLite file that says which groups of three letters each file holds. That list only names files that may fit. Each
+one is read again before it is shown, so a result is never out of date. Documents are read by the filters that
+Windows and Office install, in a second process, because such a filter can crash.
+
+A plain search by name can also go to the search of Windows first, if the user chose that
+(`backend/system/src/apps/windows_search.rs`).
+
 ## Safety of file operations
 
-Only `backend/engine/src/operations` changes files. It joins three parts:
+Changes to the user's files go through `backend/engine/src/operations`. It joins three parts:
 
 - `backend/core/src/operations` decides. It describes work as a list of `Step`s (copy, move, rename, new, recycle,
-  restore, delete) and touches no file.
+  restore, delete, link, unpack, edit) and touches no file.
 - `backend/system/src/operations` carries out steps with the copy engine of Windows (`IFileOperation`). Windows never
   shows a question of its own. Every conflict is decided before a step is handed over.
 - The undo journal in the database (`%LOCALAPPDATA%\Foldlark\app.db`) records every step.
@@ -226,14 +267,21 @@ Rules that follow from this:
   was changed since, or its old folder is gone, or the name is taken, undo asks first.
 - **A folder never goes into itself.**
 - **Cloud files are not downloaded by accident.** Comparing and looking at items skips files that are only online.
-- **One operation runs at a time,** in the order the user started them. An operation goes on when its window closes,
-  and another window takes over its questions.
+- **Jobs that disturb each other wait.** Two jobs on the same files, or on the same slow drive, run in the order
+  the user started them. All others run side by side (`backend/core/src/operations/queue.rs`). A job goes on when
+  its window closes, and another window takes over its questions.
+- **Work as administrator is outside the journal.** `foldlark-admin-helper` does it, after the app's question and
+  the one of Windows. It checks every item again before the first one is changed, and undo does not know this
+  work. Its README names who could attack it and what stops that.
+- **What comes from outside never replaces a file.** Files from an archive, from a device nearby or from an add-on
+  are written as new files, and a name that is taken gets a number or a question.
 
 What survives: the database uses SQLite's write-ahead log, so a killed app loses nothing that was saved. Journal steps
 are written with a full sync before the file change, so they also survive a power cut.
 
 What cannot be undone: deleting for good, replacing where there is no Recycle Bin, and emptying the Recycle Bin. The
-app asks before each of them. The undo history has no size limit and is not trimmed in this version.
+app asks before each of them. The undo history keeps the newest 1,000 pieces of work. Older ones are dropped at the
+start, and the user can clear it.
 
 ## Settings and data
 
@@ -277,6 +325,8 @@ Command line of `Foldlark.exe`:
 | `/select,<path>` | Opens the folder of the item and selects it |
 | `/e`, `/n`, `/root`, `/separate` | Accepted and ignored, for programs that call it like `explorer.exe` |
 | `--background` | Starts without a window |
+| `--private` | Opens a private window, which remembers nothing after it closes |
+| `--import` | Opens the page that imports photos. AutoPlay starts the app this way |
 | `--give-back` | Lets folders open in File Explorer again, then ends |
 
 ## In place of File Explorer
@@ -293,6 +343,17 @@ registers that copy for the signed-in user, under `HKCU\Software\Classes`, for t
 - There are three ways back: the switch in Settings, `Foldlark.exe --give-back`, and the script
   `Give folders back to File Explorer.cmd` beside the program, which works without the app. See
   [installer/README.md](../installer/README.md).
+
+## Photos and cameras
+
+- The timeline (`backend/engine/src/photos.rs`) goes through the chosen folders and reads the date of each photo once.
+  The dates are kept in the table `photo_dates` and used as long as size and time of the file are the same.
+- Phones and cameras are read through Windows' portable devices, with read-only access
+  (`backend/system/src/drives/phone.rs`). Memory cards are drives with a folder `DCIM`.
+- An import (`backend/engine/src/operations/import.rs`) is file work like a copy. A photo is written beside its place
+  with the ending `.part` and gets its name when it is complete.
+- The choice in AutoPlay is written for the signed-in user only, and which program Windows starts is not changed
+  (`backend/system/src/shell/autoplay.rs`).
 
 ## Where things go
 

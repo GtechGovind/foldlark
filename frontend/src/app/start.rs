@@ -10,10 +10,11 @@ use std::{
 use backend_core::{
     actions::{Action, action_named},
     logs::{self, Job, events},
+    navigation::{Place, Tool},
     settings::Trouble,
 };
 use backend_engine::{
-    Running, explorer,
+    Running, diagnostics, ease, explorer,
     hotkey::Screen,
     instance::{self, Ask, Listener, Request},
     private,
@@ -24,9 +25,13 @@ use gpui::{App, AppContext, Global, Task};
 use super::{
     Backend, background, dialogs,
     quit::{is_working, quit_if_idle},
-    summon, updates,
+    summon, taskbar, updates,
 };
-use crate::{settings, sharing, ui::text::t_with, window};
+use crate::{
+    settings, sharing,
+    ui::{text::t_with, theme::WindowsEase},
+    window,
+};
 
 /// The window waits no longer than this for the log file. The app also works without logs.
 const LOG_LIMIT: Duration = Duration::from_millis(50);
@@ -35,6 +40,11 @@ const LOG_LIMIT: Duration = Duration::from_millis(50);
 pub struct LaterStarts(pub Option<Listener>);
 
 impl Global for LaterStarts {}
+
+/// The last run ended with a crash, and the user does not know that there is a report.
+struct Crashed;
+
+impl Global for Crashed {}
 
 /// Set once [`start_work`] ran.
 struct Working {
@@ -52,22 +62,28 @@ struct Life(Job);
 impl Global for Life {}
 
 /// Starts logging away from the window's thread, and then the job that lasts as long as the app.
-pub fn start_logs(folder: PathBuf) -> Receiver<Job> {
+/// Also says whether the last run ended with a crash.
+pub fn start_logs(folder: PathBuf) -> Receiver<(Job, bool)> {
     let (sender, start) = sync_channel(1);
     // Without a thread the app runs without logs.
     let _ = thread::Builder::new().name("start logs".into()).spawn(move || {
         let _ = logs::start_logging(&folder, "app");
         let job = Job::start(events::APP);
         logs::note(events::APP_LOG_READY);
+        let has_crashed = diagnostics::watch_crashes(&folder);
         // The window may have stopped waiting.
-        let _ = sender.send(job);
+        let _ = sender.send((job, has_crashed));
     });
     start
 }
 
 /// Keeps the job from [`start_logs`], or a new one when the disk is slow, until [`life`] takes it.
-pub fn begin(start: &Receiver<Job>, cx: &mut App) {
-    cx.set_global(Life(start.recv_timeout(LOG_LIMIT).unwrap_or_else(|_| Job::start(events::APP))));
+pub fn begin(start: &Receiver<(Job, bool)>, cx: &mut App) {
+    let (job, has_crashed) = start.recv_timeout(LOG_LIMIT).unwrap_or_else(|_| (Job::start(events::APP), false));
+    cx.set_global(Life(job));
+    if has_crashed {
+        cx.set_global(Crashed);
+    }
 }
 
 /// The job of the whole app, to end it.
@@ -96,6 +112,10 @@ pub fn after_first_frame(cx: &mut App) {
     if let Some(code) = std::mem::take(&mut cx.global_mut::<Working>().problem) {
         window::tell(window::settings_problem(code), cx);
     }
+    if cx.has_global::<Crashed>() {
+        cx.remove_global::<Crashed>();
+        window::tell("window.crashed", cx);
+    }
     super::portable::tell_read_only(cx);
     summon::say_if_taken(cx);
     updates::window_opened(cx);
@@ -113,6 +133,8 @@ pub fn start_work(cx: &mut App) {
     let is_the_users = std::env::var_os(instance::DATA).is_none() && !engine.is_private && !super::is_portable(cx);
     cx.set_global(Working { problem: engine.settings.problem(), checks_takeover: is_the_users });
     engine.search.start(&engine.settings);
+    taskbar::start(cx);
+    follow_windows(cx);
     follow_add_ons(cx);
     if is_the_users {
         explorer::refresh_program();
@@ -155,10 +177,26 @@ pub fn follow_settings(cx: &mut App) -> Task<()> {
             cx.update(|cx| match news {
                 SettingsNews::Changed => super::follow_changes(cx),
                 SettingsNews::NotUsed(_) => window::tell("window.settings.edit_not_used", cx),
+                SettingsNews::KeptCopy => window::tell("settings.share.kept_copy", cx),
                 SettingsNews::DatabaseReplaced => window::tell("window.database_replaced", cx),
             });
         }
     })
+}
+
+/// Contrast colours, text size and movement change while the app runs.
+fn follow_windows(cx: &mut App) {
+    // Without a thread the app follows at its next start.
+    let Ok(changes) = ease::watch() else { return };
+    cx.spawn(async move |cx| {
+        while let Some(now) = changes.next().await {
+            cx.update(|cx| {
+                cx.set_global(WindowsEase(now));
+                super::follow_changes(cx);
+            });
+        }
+    })
+    .detach();
 }
 
 fn follow_later_starts(listener: Listener, cx: &mut App) {
@@ -225,6 +263,7 @@ pub fn open_window(ask: Ask, job: Job, cx: &mut App) {
     let (path, select, place) = match ask {
         Ask::Window | Ask::Ready | Ask::Run { .. } if cx.windows().is_empty() => return window::open_first(job, cx),
         Ask::Window | Ask::Ready | Ask::Run { .. } => return window::open(window::start_place(cx), job, cx).detach(),
+        Ask::Import => return window::go_from_outside(Place::Tool(Tool::Import), job, cx),
         Ask::Folder(folder) => (folder, false, None),
         Ask::Select(item) => (item, true, None),
         Ask::OpenIn { path, select, place } => (path, select, Some(place)),

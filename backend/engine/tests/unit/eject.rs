@@ -1,4 +1,4 @@
-use std::{fs, path::PathBuf};
+use std::path::PathBuf;
 
 use super::*;
 use crate::operations::Task;
@@ -19,8 +19,7 @@ fn the_health_comes_after_the_rest() {
 
 #[test]
 fn it_waits_for_a_copy_to_that_drive_and_for_no_other() {
-    let folder = std::env::temp_dir().join(format!("engine-eject-{}", std::process::id()));
-    fs::create_dir_all(&folder).unwrap();
+    let folder = crate::free_folder::free_folder("engine-eject");
     let engine = Engine::new(&folder);
     let task = |to: &str| Task::Copy { items: vec![PathBuf::from(r"Q:\a")], to: to.into() };
     let using = engine.operations.use_drives(&task(r"R:\Backup"));
@@ -33,5 +32,4 @@ fn it_waits_for_a_copy_to_that_drive_and_for_no_other() {
     drop(using);
     assert_eq!(busy.next_blocking(), Some(Ejecting::Failed(EjectError::BuiltIn)));
     assert!(!engine.operations.uses(Path::new(r"R:\")));
-    let _ = fs::remove_dir_all(&folder);
 }

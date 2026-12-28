@@ -11,6 +11,7 @@ What a file or folder is; sort, group, filter, select, columns.
 | `selection.rs` | click, Ctrl, Shift, box, all and invert |
 | `saved.rs` | remembers a selection by name for history and relisting |
 | `removal.rs` | takes items out and keeps rows and selection right |
+| `photos.rs` | which files are photos, the day in a name, and the folders for a day |
 | `jump.rs` | typed letters go to a name |
 | `speed.rs` | speed limits, checked in release builds |
 

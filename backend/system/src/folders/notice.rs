@@ -63,6 +63,20 @@ impl Notice {
         }
     }
 
+    /// Like [`Self::wait`], and also hears `other`. True when the change was there.
+    pub fn wait_with(&self, other: Option<&Self>, stop: &Signal, limit: Option<Duration>) -> (Woken, bool) {
+        let Some(other) = other else { return (self.wait(stop, limit), false) };
+        match wait_any(&[stop.handle(), self.0, other.0], limit) {
+            Some(0) => (Woken::Stopped, false),
+            Some(at) => {
+                let is_other = at == 2;
+                if is_other { other } else { self }.listen_again();
+                (Woken::Changed, is_other)
+            }
+            None => (Woken::Quiet, false),
+        }
+    }
+
     pub(super) fn handle(&self) -> HANDLE {
         self.0
     }

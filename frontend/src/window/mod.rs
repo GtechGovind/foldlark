@@ -9,14 +9,17 @@ mod cloud;
 mod cover;
 mod details;
 mod details_panel;
+mod details_sum;
 mod drive_tools;
 mod ejecting;
 mod ended;
 mod fingers;
+mod frame_times;
 mod from_outside;
 mod gestures;
 mod going;
 mod head;
+mod keys;
 mod links;
 mod many;
 mod network;
@@ -75,6 +78,7 @@ mod tests_sync;
 #[cfg(test)]
 #[path = "../../tests/unit/window/tags.rs"]
 mod tests_tags;
+mod toolbar;
 mod touch;
 mod touch_bar;
 mod travel;
@@ -84,14 +88,14 @@ mod workspaces;
 use std::{
     collections::{HashMap, HashSet},
     rc::Rc,
+    time::Instant,
 };
 
 use backend_core::{
-    actions::{ActionId, Focus},
     items::ItemPath,
     logs::Job,
     navigation::{Panes, Place, Side, Tab, TabId, Tabs, is_remote},
-    settings::{Backspace, WindowPlace},
+    settings::WindowPlace,
 };
 use backend_engine::archives::may_be_inside;
 use gpui::{
@@ -100,7 +104,9 @@ use gpui::{
 };
 
 pub use details_panel::when;
-pub use from_outside::{can_run_from_outside, open_from_outside, run_from_outside, select_from_outside};
+pub use from_outside::{
+    can_run_from_outside, go_from_outside, open_from_outside, run_from_outside, select_from_outside,
+};
 pub use opening::{in_front, open, open_on, say, settings_changed, start_place, tell};
 pub use session::{open_first, open_waiting, quit};
 pub use words::{settings_problem, view_problem};
@@ -160,6 +166,10 @@ pub struct MainWindow {
     sharing: Entity<Sharing>,
     connecting: servers::Connecting,
     details: details::Details,
+    together: details_sum::Together,
+    frame_times: frame_times::FrameTimes,
+    /// The first press of a shortcut with two.
+    begun: Option<keys::Begun>,
     touch: touch::Touching,
     _touch: gpui::Task<()>,
     pasted: Option<pasted::Pasted>,
@@ -208,7 +218,11 @@ impl MainWindow {
             palette: cx.new(|cx| Palette::new(run.clone(), window, cx)),
             _remembered: remember::follow(window, cx),
             _subscriptions: vec![
-                cx.observe(&transfers, |_, _, cx| cx.notify()),
+                cx.observe(&transfers, |_, _, cx| {
+                    // Later, because the work is being changed right now.
+                    cx.defer(app::taskbar::work_changed);
+                    cx.notify();
+                }),
                 cx.observe(&sharing, |_, _, cx| cx.notify()),
                 cx.subscribe(&preview, Self::preview_beside),
                 cx.subscribe_in(&transfers, window, Self::work_ended),
@@ -239,6 +253,9 @@ impl MainWindow {
             sharing,
             connecting: servers::Connecting::default(),
             details: details::Details::default(),
+            together: details_sum::Together::default(),
+            frame_times: frame_times::FrameTimes::default(),
+            begun: None,
             touch: touch::Touching::default(),
             _touch: touch::follow(window, cx),
             pasted: None,
@@ -318,41 +335,18 @@ impl MainWindow {
             });
         }
     }
-
-    /// The file list moves with Page Up and other keys, so the window's own shortcuts come before it.
-    fn on_key_first(&mut self, event: &gpui::KeyDownEvent, window: &mut Window, cx: &mut Context<Self>) {
-        let focus = self.focus_now(window, cx);
-        if self.escapes_fan(&event.keystroke.key, focus, cx) {
-            cx.stop_propagation();
-        } else if app::action_for_key(event, Focus::Other).is_some() && focus == Focus::Files {
-            self.on_key(event, window, cx);
-        }
-    }
-
-    fn on_key(&mut self, event: &gpui::KeyDownEvent, window: &mut Window, cx: &mut Context<Self>) {
-        // A question must be answered first.
-        if gpui_component::WindowExt::has_active_dialog(window, cx) {
-            return;
-        }
-        if let Some(mut action) = app::action_for_key(event, self.focus_now(window, cx)) {
-            cx.stop_propagation();
-            let backspace = event.keystroke.key == "backspace";
-            if backspace && Backend::engine(cx).settings.read(|settings| settings.backspace) == Backspace::Up {
-                action = ActionId::GoUp;
-            }
-            self.run_action(action, window, cx);
-        }
-    }
 }
 
 impl Render for MainWindow {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        let started = Instant::now();
         if let Some(start) = self.start.take() {
             // By then this one is on the screen.
             window.on_next_frame(|_, cx| {
                 start.step(".first_frame", None);
                 start.done(None);
-                app::after_first_frame(cx);
+                // Later, because it has things to say, and this window cannot be told anything while it is drawn.
+                cx.defer(app::after_first_frame);
             });
         }
         self.drop_old_cover();
@@ -367,6 +361,7 @@ impl Render for MainWindow {
             let cards = cards.into_iter().flatten().collect();
             side.left(px(12.)).bottom(px(14.)).child(self.sidebar(cards, cx))
         };
+        let has_times = Backend::engine(cx).settings.read(|settings| settings.show_frame_times);
         let shelf = self.shelf(window, cx);
         let (this, files, colors) = (cx.entity(), cx.entity(), colors(cx));
         div()
@@ -393,6 +388,8 @@ impl Render for MainWindow {
             .child(self.preview.clone())
             .child(self.palette.clone())
             .children(self.address.places.as_ref().and_then(|places| places.element()))
+            .children(self.begun_keys(cx))
             .child(menus::layer(window, cx))
+            .children(has_times.then(|| self.frame_times.draw(started, cx)))
     }
 }

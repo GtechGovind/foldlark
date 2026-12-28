@@ -21,7 +21,7 @@ use crate::{
         controls::icon_button,
         icons::icon,
         text::{t, t_with},
-        theme::colors,
+        theme::{colors, letters},
     },
 };
 
@@ -192,7 +192,11 @@ impl Transfers {
                     .pl(px(26.))
                     .pr(px(14.))
                     .child(
-                        div().flex_1().text_size(px(20.)).font_weight(FontWeight(680.)).child(t("transfers.history")),
+                        div()
+                            .flex_1()
+                            .text_size(letters(20., cx))
+                            .font_weight(FontWeight(680.))
+                            .child(t("transfers.history")),
                     )
                     .when(count > 0, |head| {
                         let name = t("transfers.history.clear.yes");
@@ -227,7 +231,7 @@ impl Transfers {
                 return row
                     .items_end()
                     .pb(px(6.))
-                    .text_size(px(13.))
+                    .text_size(letters(13., cx))
                     .font_weight(FontWeight(640.))
                     .text_color(colors.muted)
                     .child(day.clone())

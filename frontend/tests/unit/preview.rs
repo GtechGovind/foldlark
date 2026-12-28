@@ -3,10 +3,7 @@ use std::{
     fs,
     path::{Path, PathBuf},
     rc::Rc,
-    sync::{
-        Arc, Once,
-        atomic::{AtomicU32, Ordering},
-    },
+    sync::{Arc, Once},
     time::{Duration, Instant},
 };
 
@@ -21,14 +18,11 @@ use super::{picture::PictureView, text::TextView, *};
 use crate::ui::theme;
 
 /// A new folder under the system's temp folder, removed at the end of the test.
-pub struct TestFolder(PathBuf);
+pub struct TestFolder(crate::free_folder::FreeFolder);
 
 impl TestFolder {
     pub fn new() -> Self {
-        static NEXT: AtomicU32 = AtomicU32::new(0);
-        let name = format!("preview-test-{}-{}", std::process::id(), NEXT.fetch_add(1, Ordering::Relaxed));
-        let folder = std::env::temp_dir().join(name);
-        fs::create_dir(&folder).unwrap();
+        let folder = crate::free_folder::free_folder("preview-test");
         Self(folder)
     }
 
@@ -36,18 +30,6 @@ impl TestFolder {
         let path = self.0.join(name);
         fs::write(&path, bytes).unwrap();
         path
-    }
-}
-
-impl Drop for TestFolder {
-    fn drop(&mut self) {
-        // A cancelled worker may still finish its last file for a moment.
-        for _ in 0..50 {
-            if fs::remove_dir_all(&self.0).is_ok() {
-                return;
-            }
-            std::thread::sleep(Duration::from_millis(50));
-        }
     }
 }
 
@@ -431,7 +413,6 @@ fn files_that_cannot_be_shown_say_why(cx: &mut TestAppContext) {
     let (preview, _, cx) = open_window(&folder, cx);
     for (path, code) in [
         (folder.0.join("gone.txt"), "not_found"),
-        (folder.0.clone(), "folder"),
         (folder.file("a.bin", [0, 1, 2, 3, 0, 0, 7]), "no_preview"),
         (folder.file("a.jpg", "no picture"), "damaged"),
     ] {
@@ -453,6 +434,9 @@ fn every_problem_and_name_has_a_text() {
     let texts: std::collections::HashMap<String, String> =
         serde_json::from_str(include_str!("../../../assets/languages/en-preview.json")).unwrap();
     let code = [
+        include_str!("../../src/preview/bytes.rs"),
+        include_str!("../../src/preview/closer.rs"),
+        include_str!("../../src/preview/folder.rs"),
         include_str!("../../src/preview/mod.rs"),
         include_str!("../../src/preview/content.rs"),
         include_str!("../../src/preview/find.rs"),
@@ -463,6 +447,7 @@ fn every_problem_and_name_has_a_text() {
         include_str!("../../src/preview/panel.rs"),
         include_str!("../../src/preview/password.rs"),
         include_str!("../../src/preview/picture.rs"),
+        include_str!("../../src/preview/sheet.rs"),
         include_str!("../../src/preview/player.rs"),
         include_str!("../../src/preview/selecting.rs"),
         include_str!("../../src/preview/sizes.rs"),
@@ -641,4 +626,81 @@ fn speed(cx: &mut TestAppContext) {
             eprintln!("{kind}, {name}: sharp after {:?}", start.elapsed());
         }
     }
+}
+
+fn other(preview: &Preview) -> Option<&closer::Other> {
+    preview.shown.as_ref()?.closer.other.as_ref()
+}
+
+fn first_bytes(preview: &Preview, cx: &gpui::App) -> Option<String> {
+    let closer::Other::Bytes(view) = other(preview)? else { return None };
+    view.read(cx).shown_row(0)
+}
+
+#[gpui::test]
+fn any_file_shows_its_bytes_and_goes_back_to_its_own_look(cx: &mut TestAppContext) {
+    let folder = TestFolder::new();
+    let bytes: Vec<u8> = (0..2_000_000_u32).flat_map(|number| (number * 16).to_be_bytes()).collect();
+    let path = folder.file("a.zzz", &bytes);
+    let (preview, _, cx) = open_window(&folder, cx);
+    show(&preview, &path, cx);
+    wait(&preview, cx, |preview, _| problem(preview).is_some());
+    cx.simulate_keystrokes("b");
+    wait(&preview, cx, |preview, cx| first_bytes(preview, cx).is_some());
+    let row = |preview: &Preview, cx: &gpui::App| first_bytes(preview, cx).unwrap_or_default();
+    preview.read_with(cx, |preview, cx| assert!(row(preview, cx).starts_with("00 00 00 00 00 00 00 10  ")));
+    cx.simulate_keystrokes("down");
+    preview.read_with(cx, |preview, cx| assert!(row(preview, cx).starts_with("00 00 00 40 ")));
+    // Far away, where nothing was read yet.
+    cx.simulate_keystrokes("end");
+    let last = format!("{:02X?}", (1_999_999_u32 * 16).to_be_bytes()).replace([',', '[', ']'], "");
+    let has_last = |preview: &Preview, cx: &gpui::App| {
+        let Some(closer::Other::Bytes(view)) = other(preview) else { return false };
+        (0..60).filter_map(|at| view.read(cx).shown_row(at)).any(|row| row.contains(&last))
+    };
+    wait(&preview, cx, has_last);
+    cx.simulate_keystrokes("b");
+    preview.read_with(cx, |preview, _| assert!(other(preview).is_none() && problem(preview) == Some("no_preview")));
+}
+
+#[gpui::test]
+fn the_details_of_a_picture_are_one_sheet(cx: &mut TestAppContext) {
+    let folder = TestFolder::new();
+    let path = folder.file("a.bmp", bmp(300, 200, [9, 20, 200]));
+    let (preview, _, cx) = open_window(&folder, cx);
+    show(&preview, &path, cx);
+    // Nothing to look at closer yet.
+    cx.simulate_keystrokes("i");
+    preview.read_with(cx, |preview, _| assert!(other(preview).is_none()));
+    wait(&preview, cx, |preview, _| picture(preview).is_some());
+    cx.simulate_keystrokes("i");
+    let is_here = |preview: &Preview, cx: &gpui::App| matches!(other(preview), Some(closer::Other::Sheet(view)) if view.read(cx).is_here());
+    wait(&preview, cx, is_here);
+    assert!(cx.debug_bounds("preview-sheet").is_some());
+    cx.simulate_keystrokes("i");
+    preview.read_with(cx, |preview, _| assert!(other(preview).is_none() && picture(preview).is_some()));
+}
+
+#[gpui::test]
+fn a_folder_shows_what_is_inside_and_opens_its_newest_file(cx: &mut TestAppContext) {
+    let folder = TestFolder::new();
+    let shown = folder.0.join("shown");
+    fs::create_dir_all(shown.join("deep")).unwrap();
+    fs::write(shown.join("deep").join("new.txt"), "hello").unwrap();
+    let (preview, _, cx) = open_window(&folder, cx);
+    show(&preview, &shown, cx);
+    let done = |preview: &Preview, cx: &gpui::App| match preview.shown.as_ref().map(|shown| &shown.content) {
+        Some(Content::Folder(view)) => view.read(cx).inside().is_done,
+        _ => false,
+    };
+    wait(&preview, cx, done);
+    let sum = preview.read_with(cx, |preview, cx| match &preview.shown.as_ref().unwrap().content {
+        Content::Folder(view) => view.read(cx).inside().sum,
+        _ => unreachable!(),
+    });
+    assert_eq!((sum.files, sum.folders, sum.size), (1, 1, 5));
+    let new = cx.debug_bounds("preview-new-file-0").unwrap().center();
+    cx.simulate_click(new, Modifiers::default());
+    wait(&preview, cx, |preview, cx| !visible(preview, cx).is_empty());
+    preview.read_with(cx, |preview, cx| assert_eq!(visible(preview, cx)[0].1, "hello"));
 }

@@ -15,6 +15,7 @@ mod leaving;
 mod linux;
 mod mounted;
 mod network;
+mod phone;
 mod speed;
 mod tools;
 mod versions;
@@ -31,10 +32,11 @@ pub use linux::{
     wsl,
 };
 pub use network::on_network;
+pub use phone::{OpenPhone, Phone, PhoneItem, has_camera_folder, list_phones};
 pub use speed::{Speed, WorkDrive, work_drive};
 pub use tools::{DriveTool, can_format, open_tool};
 pub use versions::{Version, versions};
-pub use watch::watch_drives;
+pub use watch::{watch_devices, watch_drives};
 
 use crate::{
     folders::{FolderError, long_path},

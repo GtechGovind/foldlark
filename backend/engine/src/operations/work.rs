@@ -131,6 +131,7 @@ impl<'a> Worker<'a> {
             Task::Sync { folders, changes } => self.sync(&folders, &changes),
             Task::Edit { items, changes, inside } => self.edit(items, &changes, inside),
             Task::Restore(items) => self.restore(&items),
+            Task::Import(import) => self.import(&import),
             Task::EmptyRecycleBin(drive) => self.empty_bin(drive.as_deref()),
             Task::Open(files) => self.open(files),
             Task::Undo(id) => self.reverse(Direction::Undo, id),

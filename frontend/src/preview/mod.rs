@@ -1,10 +1,13 @@
 //! The large preview over the window, opened with Space.
 
 mod archive;
+mod bytes;
+mod closer;
 mod content;
 mod cover;
 mod fetching;
 mod find;
+mod folder;
 mod header;
 mod letters;
 mod model;
@@ -18,6 +21,7 @@ mod pixels;
 mod player;
 mod scroll_bar;
 mod selecting;
+mod sheet;
 mod sizes;
 mod strip;
 mod table;
@@ -45,6 +49,7 @@ use gpui::{
 use gpui_component::WindowExt;
 
 use crate::app::{Backend, Command, FileWork, Run};
+use closer::Closer;
 use content::Content;
 use panel::Kind;
 use player::Volume;
@@ -89,6 +94,7 @@ struct Shown {
     name: SharedString,
     content: Content,
     facts: Option<PictureFacts>,
+    closer: Closer,
     /// Until all of it is on screen. A small copy may show before that.
     is_loading: bool,
     is_slow: bool,
@@ -172,6 +178,7 @@ impl Preview {
             path,
             content: Content::Opening,
             facts: None,
+            closer: Closer::default(),
             is_loading: true,
             is_slow: false,
             started: Instant::now(),
@@ -287,6 +294,7 @@ impl Preview {
                 cx.emit(PreviewEvent::Next);
                 true
             }
+            name if self.closer_key(name, cx) => true,
             name => self.shown.as_ref().is_some_and(|shown| shown.content.key(name, window, cx)),
         };
         if used {

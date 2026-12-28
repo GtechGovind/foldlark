@@ -5,7 +5,7 @@ use backend_core::{
     settings::{ColumnId, Settings, Terminal, ViewAs},
 };
 
-use super::options::{Control::*, Group, Page, Pick, Range, Setting, Words};
+use super::options::{Control::*, Group, Page, Part, Pick, Range, Setting, Words};
 
 fn is_sorted(now: &Settings, by: SortBy, descending: bool) -> bool {
     now.sort_by == by && now.sort_descending == descending
@@ -242,6 +242,21 @@ pub const PAGE: Page = Page {
                         },
                     ]),
                 }],
+            },
+            Group {
+                title: "settings.toolbar",
+                rows: &[Setting { label: "settings.toolbar.buttons", control: Part(Part::Toolbar) }],
+            },
+            Group {
+                title: "settings.photos",
+                rows: &[
+                    Setting { label: "settings.photo_folders", control: Part(Part::PhotoFolders) },
+                    Setting { label: "settings.import_folder", control: Part(Part::ImportFolder) },
+                ],
+            },
+            Group {
+                title: "settings.other_apps",
+                rows: &[Setting { label: "settings.editor", control: Part(Part::Editor) }],
             },
         ],
     ],

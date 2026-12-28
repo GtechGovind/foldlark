@@ -133,6 +133,11 @@ impl Sidebar {
     }
 }
 
+/// Home can be switched off.
+fn has_home(cx: &App) -> bool {
+    Backend::engine(cx).settings.read(|settings| settings.show_home)
+}
+
 impl MainWindow {
     /// The wide sidebar. `cards` lie above Settings, such as the progress of a copy.
     pub(in crate::window) fn sidebar(
@@ -164,13 +169,14 @@ impl MainWindow {
             .flex_col()
             .gap(px(2.))
             .overflow_y_scroll()
-            .child(self.place_row("home", "window.home", Place::Home, cx))
+            .children(has_home(cx).then(|| self.place_row("home", "window.home", Place::Home, cx)))
             .children(
                 self.sidebar
                     .downloads
                     .clone()
                     .map(|folder| self.place_row("download", "window.downloads", Place::Folder(folder), cx)),
             )
+            .child(self.place_row("image", "window.photos", Place::Photos, cx))
             .child(self.place_row("trash", "window.recycle_bin", Place::RecycleBin, cx))
             .children(sections)
             .context_menu(move |menu, _, _| hidden_menu(menu, &state, &this));
@@ -194,13 +200,13 @@ impl MainWindow {
                     .child(
                         icon_button("share", "share", t("action.share"))
                             .size(px(36.))
-                            .tooltip(with_shortcut(t("action.share"), ActionId::Share))
+                            .tooltip(with_shortcut(t("action.share"), ActionId::Share, cx))
                             .on_click(cx.listener(|this, _, window, cx| this.run_action(ActionId::Share, window, cx))),
                     )
                     .child(
                         icon_button("help", "help", t("action.show_help"))
                             .size(px(36.))
-                            .tooltip(with_shortcut(t("action.show_help"), ActionId::ShowHelp))
+                            .tooltip(with_shortcut(t("action.show_help"), ActionId::ShowHelp, cx))
                             .on_click(
                                 cx.listener(|this, _, window, cx| this.run_action(ActionId::ShowHelp, window, cx)),
                             ),

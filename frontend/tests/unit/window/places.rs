@@ -12,7 +12,7 @@ use backend_core::{
     actions::{ActionId, Focus},
     items::SortBy,
     logs::{Job, events},
-    navigation::{Place, Side},
+    navigation::{Place, Side, Tool},
     settings::{Backspace, NewTab, OpensIn, Settings},
 };
 use backend_engine::Running;
@@ -353,6 +353,45 @@ fn the_window_obeys_what_the_user_set(cx: &mut TestAppContext) {
     set(|settings| settings.side_buttons = false, cx);
     press_side_button(NavigationDirection::Back, cx);
     assert_eq!(place(&view, cx), Place::Folder(inside));
+}
+
+#[gpui::test]
+fn photos_and_the_page_for_cameras_are_places_like_others(cx: &mut TestAppContext) {
+    let (folder, view, cx) = start(cx, |_| Place::Home);
+    let photos = folder.make("photos");
+    std::fs::write(photos.join("IMG_20190305_101112.jpg"), "photo").unwrap();
+    let chosen = photos.to_string_lossy().into_owned();
+    cx.update(|_, cx| Backend::engine(cx).settings.change(|settings| settings.photo_folders = vec![chosen])).unwrap();
+
+    run(&view, Command::Action(ActionId::OpenPhotos), cx);
+    assert_eq!(place(&view, cx), Place::Photos);
+    let select_all = |cx: &mut VisualTestContext| run(&view, Command::Action(ActionId::SelectAll), cx);
+    until(cx, |cx| {
+        select_all(cx);
+        !view.update(cx, |view, cx| view.selected(cx)).is_empty()
+    });
+    // The photo can be used from here as in its folder.
+    let now = view.update(cx, |view, cx| view.situation(false, cx));
+    for action in [ActionId::Copy, ActionId::Rename, ActionId::Delete] {
+        assert_eq!(action.action().blocked_by(&now), None, "{action:?}");
+    }
+    assert!(ActionId::NewFolder.action().blocked_by(&now).is_some());
+    let photo = view.update(cx, |view, cx| view.selected(cx)).remove(0);
+    assert_eq!(photo, photos.join("IMG_20190305_101112.jpg"));
+    run(&view, Command::Reveal(photo), cx);
+    assert_eq!(place(&view, cx), Place::Folder(photos));
+    run(&view, Command::Action(ActionId::GoBack), cx);
+    assert_eq!(place(&view, cx), Place::Photos);
+
+    run(&view, Command::Action(ActionId::ImportPhotos), cx);
+    assert_eq!(place(&view, cx), Place::Tool(Tool::Import));
+    let has_page = |cx: &mut VisualTestContext| {
+        view.read_with(cx, |view, _| view.panes.values().any(|pane| pane.shown_tool().is_some()))
+    };
+    assert!(has_page(cx));
+    run(&view, Command::Action(ActionId::GoUp), cx);
+    assert_eq!(place(&view, cx), Place::Photos);
+    assert!(!has_page(cx), "nobody watches for cameras any more");
 }
 
 #[gpui::test]

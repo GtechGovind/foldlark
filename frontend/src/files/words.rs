@@ -8,7 +8,7 @@ use backend_engine::sizes::Total;
 use gpui::{Rgba, SharedString};
 
 use crate::ui::{
-    text::{t, t_with},
+    text::{decimal, t, t_with},
     theme::Colors,
 };
 
@@ -104,10 +104,10 @@ fn size(bytes: u64) -> String {
         value /= 1024.;
         unit += 1;
     }
-    t_with(UNITS[unit], if value < 9.95 { format!("{value:.1}") } else { format!("{value:.0}") })
+    t_with(UNITS[unit], decimal(value, usize::from(value < 9.95)))
 }
 
-const MONTHS: [&str; 12] = [
+pub const MONTHS: [&str; 12] = [
     "files.month.1",
     "files.month.2",
     "files.month.3",
@@ -139,7 +139,7 @@ pub fn date(date: Option<SystemTime>, now: SystemTime, offset: i64) -> String {
             _ => {}
         }
     }
-    let day = t_with("files.date.day", t(MONTHS[month - 1])).replacen("{}", &of_month.to_string(), 1);
+    let day = t_with("files.date.day", t(MONTHS[month - 1])).replacen("{day}", &of_month.to_string(), 1);
     if year == this_year { day } else { t_with("files.date.year", day).replacen("{}", &year.to_string(), 1) }
 }
 
@@ -158,7 +158,8 @@ pub fn changed(date: Option<SystemTime>, now: SystemTime, offset: i64, has_title
         _ => {
             let ((year, month, of_month), (this_year, ..)) = (calendar(day), calendar(today));
             let month = t(MONTHS[month - 1]);
-            if year == this_year { format!("{of_month} {month}") } else { format!("{of_month} {month} {year}") }
+            let day = t_with("files.date.short", month).replacen("{day}", &of_month.to_string(), 1);
+            if year == this_year { day } else { format!("{day} {year}") }
         }
     }
 }
@@ -183,7 +184,7 @@ pub fn moment_in_names(date: SystemTime, offset: i64) -> String {
 }
 
 /// Such as "09:15".
-fn clock(date: SystemTime, offset: i64) -> String {
+pub fn clock(date: SystemTime, offset: i64) -> String {
     let seconds = match date.duration_since(UNIX_EPOCH) {
         Ok(since) => since.as_secs() as i64,
         Err(before) => -(before.duration().as_secs() as i64),
@@ -247,6 +248,7 @@ fn age(age: Age) -> SharedString {
         Age::LastWeek => "files.group.last_week",
         Age::ThisMonth => "files.group.this_month",
         Age::Month(month) => LONG_MONTHS[month - 1],
+        Age::MonthOf(year, month) => return format!("{} {year}", t(LONG_MONTHS[month - 1])).into(),
         Age::Year(year) => return year.to_string().into(),
         Age::Unknown => "files.group.unknown",
     };

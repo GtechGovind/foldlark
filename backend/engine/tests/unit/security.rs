@@ -13,7 +13,8 @@ fn a_program_of_windows_is_trusted_and_belongs_to_windows() {
 
 #[test]
 fn a_text_has_no_signature_and_a_missing_file_a_reason() {
-    let file = std::env::temp_dir().join(format!("engine-security-{}.txt", std::process::id()));
+    let folder = crate::free_folder::free_folder("security");
+    let file = folder.join("a.txt");
     fs::write(&file, "text").unwrap();
     let trust = Security.read(file.clone()).unwrap().next_blocking().unwrap().unwrap();
     assert_eq!(trust.signature, None);

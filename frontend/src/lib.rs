@@ -12,3 +12,7 @@ pub mod tools;
 pub mod transfers;
 pub mod ui;
 pub mod window;
+
+#[cfg(test)]
+#[path = "../../tests/shared/free_folder.rs"]
+mod free_folder;

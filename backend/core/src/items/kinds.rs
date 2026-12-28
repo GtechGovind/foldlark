@@ -24,13 +24,14 @@ pub enum Kind {
     Other,
 }
 
-const ENDINGS: [(Kind, &[&str]); 11] = [
+const ENDINGS: [(Kind, &[&str]); 12] = [
     (Kind::App, &["exe", "msi"]),
     (Kind::Document, &["doc", "docx", "odt", "rtf"]),
     (Kind::Text, &["txt", "md", "log"]),
     (Kind::Slides, &["ppt", "pptx", "odp"]),
     (Kind::Image, &["jpg", "jpeg", "png", "gif", "webp", "svg", "bmp", "tif", "tiff", "heic", "avif", "ico"]),
-    (Kind::Video, &["mp4", "mkv", "mov", "avi", "webm", "wmv", "m4v"]),
+    (Kind::Image, &["heif", "jfif", "arw", "cr2", "cr3", "dng", "nef", "orf", "pef", "raf", "rw2", "srw"]),
+    (Kind::Video, &["mp4", "mkv", "mov", "avi", "webm", "wmv", "m4v", "3gp", "mpg", "mts", "m2ts"]),
     (Kind::Sound, &["mp3", "wav", "flac", "ogg", "m4a", "aac", "wma"]),
     (
         Kind::Code,

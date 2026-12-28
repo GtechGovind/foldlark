@@ -4,7 +4,7 @@ use super::{
     FolderError,
     far::read_far,
     path::open_folder,
-    records::{Buffer, name_at, records, u32_at, u64_at},
+    records::{Buffer, fill, name_at, records, u32_at, u64_at},
 };
 use crate::network::is_far;
 use crate::shell::rules::Drives;
@@ -16,17 +16,11 @@ use std::{
     ffi::OsString,
     fs,
     mem::offset_of,
-    os::windows::{ffi::OsStringExt, io::AsRawHandle},
+    os::windows::ffi::OsStringExt,
     path::Path,
     time::{Duration, SystemTime},
 };
-use windows::{
-    Win32::{
-        Foundation::{ERROR_FILE_NOT_FOUND, ERROR_NO_MORE_FILES, HANDLE},
-        Storage::FileSystem::*,
-    },
-    core::HSTRING,
-};
+use windows::{Win32::Storage::FileSystem::*, core::HSTRING};
 
 /// About 300 items for each read. Measured side by side on a busy PC, 100,000 files: 76 ms, against 135 ms with 64 KB,
 /// 80 ms with 16 KB and 110 ms with FindFirstFileExW.
@@ -101,22 +95,7 @@ pub(super) fn read(
         if stopped() {
             return Ok(None);
         }
-        // SAFETY: the handle is open, and the pointer and size describe one buffer we own.
-        let filled = unsafe {
-            GetFileInformationByHandleEx(
-                HANDLE(folder.as_raw_handle()),
-                FileFullDirectoryInfo,
-                buffer.pointer(),
-                buffer.size(),
-            )
-        };
-        let more = match filled {
-            Ok(()) => true,
-            Err(error) if error.code() == ERROR_NO_MORE_FILES.to_hresult() => false,
-            // An empty drive has no `.` entry, so its very first read finds nothing.
-            Err(error) if first && error.code() == ERROR_FILE_NOT_FOUND.to_hresult() => false,
-            Err(error) => return Err(error.into()),
-        };
+        let more = fill(&folder, &mut buffer, first)?;
         if more {
             let before = batch.len();
             batch.extend(records(buffer.units()).filter_map(item_from_record));
@@ -186,12 +165,18 @@ fn new_item(name: OsString, attributes: u32, size: u64, modified: u64) -> Item {
         modified: time_from_windows(modified),
         hidden: has(FILE_ATTRIBUTE_HIDDEN),
         system: has(FILE_ATTRIBUTE_SYSTEM),
-        cloud_only: has(FILE_ATTRIBUTE_OFFLINE | FILE_ATTRIBUTE_RECALL_ON_OPEN | FILE_ATTRIBUTE_RECALL_ON_DATA_ACCESS),
+        cloud_only: is_cloud_only(attributes),
     }
 }
 
+/// Whether only the cloud has the content.
+pub(super) fn is_cloud_only(attributes: u32) -> bool {
+    let away = FILE_ATTRIBUTE_OFFLINE | FILE_ATTRIBUTE_RECALL_ON_OPEN | FILE_ATTRIBUTE_RECALL_ON_DATA_ACCESS;
+    attributes & away.0 != 0
+}
+
 /// `ticks` are tenths of a microsecond since 1601. Zero means the drive does not know the time.
-fn time_from_windows(ticks: u64) -> Option<SystemTime> {
+pub(super) fn time_from_windows(ticks: u64) -> Option<SystemTime> {
     if ticks == 0 {
         return None;
     }

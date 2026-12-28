@@ -129,6 +129,7 @@ impl FolderView {
             filtered_out: self.rows.filtered_out,
             selected: self.selection.count(),
             selected_size: self.selected_size,
+            selected_sign: self.selected_sign,
             only_archives: self.only_archives,
             two_folders: self.two_folders,
             is_filtered: self.rows.filtered_out > 0,
@@ -167,6 +168,8 @@ pub struct FolderFacts {
     pub selected: usize,
     /// Bytes of what is selected, with the folders as far as the index knows them.
     pub selected_size: u64,
+    /// Another number for another selection, also when a selected item has changed.
+    pub selected_sign: u64,
     /// Every selected item is an archive.
     pub only_archives: bool,
     pub two_folders: bool,

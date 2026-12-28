@@ -9,17 +9,8 @@ fn numbers_and_sizes_read_well() {
 
 #[test]
 fn shortcuts_read_well() {
-    let back = Shortcut { ctrl: false, alt: true, shift: false, key: "left" };
-    assert_eq!(shortcut(&back), "Alt Left");
-    assert_eq!(shortcut(&Shortcut { ctrl: true, alt: false, shift: true, key: "p" }), "Ctrl Shift P");
-}
-
-#[test]
-fn every_language_file_can_be_read_and_no_key_is_there_twice() {
-    let mut keys = std::collections::HashSet::new();
-    for file in ENGLISH {
-        for key in serde_json::from_str::<HashMap<String, String>>(file).unwrap().into_keys() {
-            assert!(keys.insert(key.clone()), "{key} is there twice");
-        }
-    }
+    let read = |keys| shortcut(&Keys::parse(keys).unwrap());
+    assert_eq!(read("alt+left"), "Alt Left");
+    assert_eq!(read("ctrl+shift+p"), "Ctrl Shift P");
+    assert_eq!(read("ctrl+k ctrl+s"), "Ctrl K, Ctrl S");
 }

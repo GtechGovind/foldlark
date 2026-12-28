@@ -25,7 +25,7 @@ use crate::{
         controls::{choice, component_icon, icon_button, text_button},
         icons::{self, icon},
         text::{number, size, t, t_with},
-        theme::colors,
+        theme::{colors, letters},
     },
 };
 
@@ -59,7 +59,7 @@ impl CompareView {
                     .flex()
                     .flex_col()
                     .items_center()
-                    .text_size(px(12.))
+                    .text_size(letters(12., cx))
                     .child(icon(sign(pair.difference), px(18.)).text_color(colors.accent_text))
                     .child(says),
             )

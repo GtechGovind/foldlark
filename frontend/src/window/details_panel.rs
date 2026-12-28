@@ -15,6 +15,7 @@ use gpui::{
 use super::{
     MainWindow,
     details::{Inside, is_empty_yet},
+    details_sum::lines as together,
 };
 use crate::{
     app::Backend,
@@ -27,7 +28,7 @@ use crate::{
         controls::pressable,
         icons, motion,
         text::{number, size, t, t_with},
-        theme::{MONO, colors, shadow, sizes},
+        theme::{MONO, colors, letters, shadow, sizes},
     },
 };
 
@@ -67,10 +68,12 @@ impl MainWindow {
         }
         let Some((path, item)) = folder.only_selected() else {
             let (name, lines) = if facts.selected > 1 {
-                let name = t_with("window.selected", number(facts.selected));
+                let mut lines = together(&self.together.added);
                 // Folders may have no size, so nothing is better than "0 bytes".
-                let bytes = if facts.selected_size > 0 { size(facts.selected_size) } else { String::new() };
-                (name, vec![("window.details.size", bytes)])
+                if lines.is_empty() && facts.selected_size > 0 {
+                    lines.push(("window.details.size", size(facts.selected_size)));
+                }
+                (t_with("window.selected", number(facts.selected)), lines)
             } else {
                 let place = &self.active_panes()?.active().current().place;
                 (self.place_name(place, cx), vec![("window.details.items", number(facts.shown))])
@@ -82,7 +85,7 @@ impl MainWindow {
         let now = SystemTime::now();
         let picture = self.details.picture;
         let rights = self.details.rights.as_ref();
-        let lines = vec![
+        let mut lines = vec![
             ("window.details.type", type_of(&item)),
             (
                 "window.details.target",
@@ -99,6 +102,12 @@ impl MainWindow {
             ("window.details.rights", rights.map(|rights| mode_words(rights.mode)).unwrap_or_default()),
             ("window.details.owner", rights.map(owner_words).unwrap_or_default()),
         ];
+        // Until the first number comes, the index may know the size.
+        let sums = together(&self.together.added);
+        if item.kind == ItemKind::Folder && !sums.is_empty() {
+            let at = lines.iter().position(|(label, _)| *label == "window.details.size").unwrap_or_default();
+            lines.splice(at..=at, sums);
+        }
         Some(
             panel
                 .child(self.look(&item, cx))
@@ -162,7 +171,7 @@ impl MainWindow {
                     .children(title.clone().map(|title| {
                         div()
                             .flex_none()
-                            .text_size(px(16.))
+                            .text_size(letters(16., cx))
                             .line_height(relative(1.25))
                             .font_weight(FontWeight(700.))
                             .child(title)
@@ -170,7 +179,7 @@ impl MainWindow {
                     .child(
                         div()
                             .whitespace_nowrap()
-                            .text_size(px(11.))
+                            .text_size(letters(11., cx))
                             .line_height(px(16.))
                             .when(title.is_none(), |rows| rows.font_family(MONO))
                             .child(rows.clone()),
@@ -202,7 +211,9 @@ impl MainWindow {
             .flex()
             .flex_col()
             .gap(px(PADDING))
-            .child(div().text_size(px(16.)).line_height(relative(1.3)).font_weight(FontWeight(660.)).child(name))
+            .child(
+                div().text_size(letters(16., cx)).line_height(relative(1.3)).font_weight(FontWeight(660.)).child(name),
+            )
             .child(div().flex().flex_col().gap(px(9.)).children(rows))
     }
 }
@@ -280,8 +291,10 @@ pub fn when(date: SystemTime, now: SystemTime, offset: i64) -> String {
     let name = match today - day {
         0 => t("window.details.today").into(),
         1 => t("window.details.yesterday").into(),
-        _ if year == this_year => format!("{of_month} {}", t(MONTHS[month - 1])),
-        _ => format!("{of_month} {} {year}", t(MONTHS[month - 1])),
+        _ => {
+            let day = t_with("files.date.short", t(MONTHS[month - 1])).replacen("{day}", &of_month.to_string(), 1);
+            if year == this_year { day } else { format!("{day} {year}") }
+        }
     };
     let seconds = match date.duration_since(UNIX_EPOCH) {
         Ok(since) => since.as_secs() as i64,

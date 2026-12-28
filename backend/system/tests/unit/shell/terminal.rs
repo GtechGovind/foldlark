@@ -56,7 +56,7 @@ fn every_choice_keeps_the_folder_name_out_of_the_commands() {
 /// Runs a hidden prompt with the real command, and lets it say where it is.
 #[test]
 fn a_folder_named_like_a_command_is_only_a_folder() {
-    let place = env::temp_dir().join(format!("terminal-{}", std::process::id()));
+    let place = crate::free_folder::free_folder("terminal");
     let folder = place.join("x & echo ran & %OS% ^ (1)");
     std::fs::create_dir_all(&folder).unwrap();
     let said = Command::new(in_windows(PROMPT).unwrap())
@@ -65,7 +65,6 @@ fn a_folder_named_like_a_command_is_only_a_folder() {
         .creation_flags(windows::Win32::System::Threading::CREATE_NO_WINDOW.0)
         .output()
         .unwrap();
-    std::fs::remove_dir_all(&place).unwrap();
     assert_eq!(String::from_utf8_lossy(&said.stdout).trim(), folder.to_str().unwrap());
 }
 

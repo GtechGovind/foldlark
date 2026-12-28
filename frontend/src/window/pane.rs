@@ -53,7 +53,7 @@ impl Pane {
 
     /// The folder on screen, `None` on Home.
     pub fn shown_folder(&self) -> Option<&Entity<FolderView>> {
-        self.folder.as_ref().filter(|_| !matches!(self.place, Place::Home | Place::Settings | Place::Tool(_)))
+        self.folder.as_ref().filter(|_| self.place.has_files())
     }
 
     /// The page of a tool on screen.

@@ -20,7 +20,7 @@ use crate::{
         controls::{choice, pressable},
         icons::icon,
         text::{number, t, t_with},
-        theme::colors,
+        theme::{colors, letters},
         touch,
     },
 };
@@ -128,7 +128,7 @@ impl ChangesView {
         pressable(("changed", at), label, cx)
             .debug_selector(|| format!("changed-{at}"))
             .w_full()
-            .h(px(touch::target(ROW)))
+            .h(px(touch::target(letters(ROW, cx).into())))
             .px(px(8.))
             .gap(px(12.))
             .rounded(px(10.))
@@ -144,7 +144,7 @@ impl ChangesView {
                             .when(is_gone, |name| name.text_color(colors.muted))
                             .child(name),
                     )
-                    .child(div().truncate().text_size(px(12.5)).text_color(colors.muted).child(folder)),
+                    .child(div().truncate().text_size(letters(12.5, cx)).text_color(colors.muted).child(folder)),
             )
             .child(div().max_w(px(220.)).truncate().text_color(colors.muted).child(what))
             .child(div().w(px(180.)).flex_none().truncate().text_right().text_color(colors.muted).child(when))

@@ -2,11 +2,14 @@
 //!
 //! Menus, buttons, keys and Ctrl K all read [`ACTIONS`]. To add an action, add one line in `list.rs`.
 
+mod key_sets;
+mod keys;
 mod list;
 mod needs;
 pub mod own;
 
-use list::ALSO;
+pub use key_sets::KeySet;
+pub use keys::{Found, KeyMap, Keys, Press, UserKeys};
 pub use list::{ACTIONS, ActionId};
 pub use needs::{Needs, Situation};
 
@@ -16,6 +19,7 @@ pub struct Action {
     pub id: ActionId,
     /// The key of its text in `assets/languages`.
     pub name: &'static str,
+    /// Its usual keys. The ones in use are in [`KeyMap`].
     pub shortcut: Option<Shortcut<'static>>,
     pub area: Area,
     /// What must be true before it can run.
@@ -55,6 +59,17 @@ impl ActionId {
         // The list makes the ids and the table together, so they are always in the same order.
         &ACTIONS[self as usize]
     }
+
+    /// Its name in the settings file, such as "new_tab".
+    pub fn name(self) -> &'static str {
+        let name = self.action().name;
+        name.strip_prefix("action.").unwrap_or(name)
+    }
+
+    /// The action with this name in the settings file.
+    pub fn named(name: &str) -> Option<Self> {
+        ACTIONS.iter().map(|action| action.id).find(|id| id.name() == name)
+    }
 }
 
 impl Action {
@@ -73,24 +88,6 @@ impl Action {
 pub fn action_named(name: &str) -> Option<&'static Action> {
     let name = name.replace('-', "_").to_ascii_lowercase();
     ACTIONS.iter().find(|action| action.short_name() == name)
-}
-
-/// Every shortcut of an action, the one to show first at the start.
-pub fn shortcuts(id: ActionId) -> impl Iterator<Item = Shortcut<'static>> {
-    let also = ALSO.iter().filter(move |(_, action)| *action == id).filter_map(|(shortcut, _)| *shortcut);
-    id.action().shortcut.into_iter().chain(also)
-}
-
-/// The action for a pressed key. `None` leaves the key to whatever has the keyboard.
-pub fn action_for(pressed: Shortcut, focus: Focus) -> Option<&'static Action> {
-    ACTIONS
-        .iter()
-        .filter(|action| action.area == Area::Window || focus == Focus::Files)
-        .find(|action| action.shortcut == Some(pressed))
-        .or_else(|| {
-            let also = ALSO.iter().filter(|_| focus != Focus::TextBox).find(|(shortcut, _)| *shortcut == Some(pressed));
-            also.map(|(_, id)| id.action())
-        })
 }
 
 #[cfg(test)]

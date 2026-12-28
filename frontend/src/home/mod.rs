@@ -27,6 +27,7 @@ use backend_core::{
     home::{Never, Reason},
     items::{ItemKind, ItemPath},
     logs::{Job, events},
+    settings::{HomePart, home_parts},
 };
 use backend_engine::{
     eject::Care,
@@ -101,8 +102,10 @@ pub struct HomeView {
 }
 
 /// The parts of the page that the user wants.
-#[derive(Clone, Copy, PartialEq, Eq)]
+#[derive(Clone, PartialEq, Eq)]
 struct Parts {
+    /// From the top.
+    order: Vec<HomePart>,
     cards: bool,
     apps: bool,
     recent: bool,
@@ -353,6 +356,7 @@ impl HomeView {
 impl Parts {
     fn wanted(cx: &gpui::App) -> Self {
         Backend::engine(cx).settings.read(|now| Self {
+            order: home_parts(&now.home_order),
             cards: now.home_continue,
             apps: now.home_apps,
             recent: now.home_recent,

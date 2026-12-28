@@ -1,6 +1,6 @@
 //! The page "Look": colours, glass, movement and sizes.
 
-use backend_core::settings::{Blur, Motion, Theme, Touch};
+use backend_core::settings::{Blur, Language, Motion, Theme, Touch};
 
 use super::options::{Control::*, Group, Page, Part, Pick, Range, Setting, Words};
 
@@ -11,6 +11,29 @@ pub const PAGE: Page = Page {
     icon: "palette",
     columns: [
         &[
+            Group {
+                title: "settings.texts",
+                rows: &[Setting {
+                    label: "settings.language",
+                    control: List(&[
+                        Pick {
+                            label: "settings.automatic",
+                            is_chosen: |now| now.language == Language::Automatic,
+                            choose: |new| new.language = Language::Automatic,
+                        },
+                        Pick {
+                            label: "settings.language.english",
+                            is_chosen: |now| now.language == Language::English,
+                            choose: |new| new.language = Language::English,
+                        },
+                        Pick {
+                            label: "settings.language.german",
+                            is_chosen: |now| now.language == Language::German,
+                            choose: |new| new.language = Language::German,
+                        },
+                    ]),
+                }],
+            },
             Group {
                 title: "settings.colour",
                 rows: &[
@@ -34,6 +57,7 @@ pub const PAGE: Page = Page {
                             },
                         ]),
                     },
+                    Setting { label: "settings.own_theme", control: Part(Part::OwnTheme) },
                     Setting { label: "settings.accent", control: Accent },
                     Setting {
                         label: "settings.folders",

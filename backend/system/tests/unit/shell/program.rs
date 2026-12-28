@@ -3,12 +3,11 @@ use std::os::windows::fs::OpenOptionsExt;
 use std::time::{Duration, SystemTime};
 
 /// A folder of its own for one test, removed afterwards.
-struct Temp(PathBuf);
+struct Temp(crate::free_folder::FreeFolder);
 
 impl Temp {
     fn new(name: &str) -> Self {
-        let folder = std::env::temp_dir().join(format!("explorer-program-{name}-{}", std::process::id()));
-        fs::create_dir(&folder).unwrap();
+        let folder = crate::free_folder::free_folder(&format!("explorer-program-{name}"));
         Self(folder)
     }
 
@@ -18,12 +17,6 @@ impl Temp {
         let made = SystemTime::now() - Duration::from_secs(age);
         fs::File::options().write(true).open(&path).unwrap().set_modified(made).unwrap();
         path
-    }
-}
-
-impl Drop for Temp {
-    fn drop(&mut self) {
-        let _ = fs::remove_dir_all(&self.0);
     }
 }
 

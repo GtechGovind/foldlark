@@ -65,6 +65,7 @@
   "menus.problem.clipboard_busy": "Another app is using the clipboard. Please try again.",
   "menus.problem.nothing_selected": "Select something first.",
   "menus.problem.failed": "Windows could not do this. Please try again.",
+  "menus.open_in_editor": "Open in editor",
   "menus.open_terminal": "Terminal here",
   "menus.open_terminal_as_admin": "Terminal as administrator",
   "menus.app": "App",

@@ -15,7 +15,7 @@ use crate::{
     ui::{
         icons,
         motion::waiting,
-        theme::{MONO, colors},
+        theme::{MONO, colors, letters},
     },
 };
 
@@ -148,7 +148,7 @@ impl Render for Cover {
                 .bg(colors.page)
                 .text_color(colors.page_edge)
                 .font_family(MONO)
-                .text_size(px(11.))
+                .text_size(letters(11., cx))
                 .line_height(px(16.))
                 // Cut off at the margin of the paper and not at its edge.
                 .child(

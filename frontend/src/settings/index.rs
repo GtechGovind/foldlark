@@ -15,7 +15,7 @@ use crate::{
     app::Backend,
     ui::{
         text::{number, size, t, t_with},
-        theme::colors,
+        theme::{colors, letters},
     },
     window,
 };
@@ -107,7 +107,7 @@ impl SettingsView {
                 .flex()
                 .items_center()
                 .gap(px(12.))
-                .child(div().text_size(px(13.)).text_color(colors(cx).muted).child(count))
+                .child(div().text_size(letters(13., cx)).text_color(colors(cx).muted).child(count))
                 .child(switch(t_with("settings.index.drive", &name), is_on, change, cx));
             row(name, control)
         });

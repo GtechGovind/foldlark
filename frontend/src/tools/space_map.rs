@@ -13,7 +13,7 @@ use crate::{
     ui::{
         controls::{pressable, quiet},
         text::{size, t, t_with},
-        theme::colors,
+        theme::{colors, letters},
     },
 };
 
@@ -121,7 +121,7 @@ impl SpaceView {
                         .flex_1()
                         .min_w_0()
                         .child(div().truncate().font_weight(FontWeight(500.)).child(name))
-                        .child(div().truncate().text_size(px(12.5)).text_color(colors.muted).child(folder)),
+                        .child(div().truncate().text_size(letters(12.5, cx)).text_color(colors.muted).child(folder)),
                 )
                 .child(div().flex_none().text_color(colors.muted).child(bytes))
                 .on_click(cx.listener(move |view, _, window, cx| view.send(Command::Reveal(path.clone()), window, cx)))
@@ -152,7 +152,7 @@ impl SpaceView {
             .p(px(7.))
             .overflow_hidden()
             .child(div().truncate().font_weight(FontWeight(600.)).child(name.clone()))
-            .child(div().truncate().text_size(px(12.5)).text_color(colors.muted).child(size(bytes)));
+            .child(div().truncate().text_size(letters(12.5, cx)).text_color(colors.muted).child(size(bytes)));
         let place = div()
             .absolute()
             .left(relative(area.x as f32))

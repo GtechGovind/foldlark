@@ -1,7 +1,7 @@
 //! The menus for files, folders, the empty part of a folder, the Recycle Bin and Home.
 
 use backend_core::{
-    actions::{ActionId, Shortcut, Situation},
+    actions::{ActionId, Situation},
     items::ItemPath,
     navigation::{Place, is_remote},
     organise::{Listed, LookFor},
@@ -41,6 +41,15 @@ pub fn levels(items: &[ItemPath], place: &Place, now: &Situation, shown: &Shown,
     let first = match (place, items) {
         (Place::Folder(folder), []) => empty_space(folder, now, shown),
         (Place::Folder(folder), [first, ..]) => in_folder(Some(folder), first, items, now, kind),
+        (Place::Photos, []) => Menu::new(vec![
+            vec![Row::action(ActionId::ImportPhotos, "download", "action.import_photos", now)],
+            vec![
+                Row::sub("sort", "menus.sort", sort_menu(shown)),
+                Row::sub("grid", "menus.view", view_menu(shown)),
+                Row::action(ActionId::SelectAll, "check", "menus.select_all", now),
+                Row::action(ActionId::Refresh, "refresh", "menus.refresh", now),
+            ],
+        ]),
         (Place::List(list), []) => {
             let save = |search: &LookFor| {
                 let save = Command::Organise(Organising::SaveSearch(search.clone()));
@@ -54,7 +63,7 @@ pub fn levels(items: &[ItemPath], place: &Place, now: &Situation, shown: &Shown,
             ];
             Menu::new(vec![own, if let Listed::Found(search) = list { save(search) } else { Vec::new() }])
         }
-        (Place::List(_), [first, ..]) => in_folder(None, first, items, now, kind),
+        (Place::Photos | Place::List(_), [first, ..]) => in_folder(None, first, items, now, kind),
         (Place::RecycleBin, []) => Menu::new(vec![
             vec![
                 Row::action(ActionId::SelectAll, "check", "menus.select_all", now),
@@ -71,7 +80,9 @@ pub fn levels(items: &[ItemPath], place: &Place, now: &Situation, shown: &Shown,
     };
     let more = match place {
         Place::Folder(folder) => more::in_folder(Some(folder), items, now, is_folder(items, kind)),
-        Place::List(_) if !items.is_empty() => more::in_folder(None, items, now, is_folder(items, kind)),
+        Place::Photos | Place::List(_) if !items.is_empty() => {
+            more::in_folder(None, items, now, is_folder(items, kind))
+        }
         Place::Home if !items.is_empty() => more::on_home(items, is_folder(items, kind)),
         _ => Vec::new(),
     };
@@ -112,7 +123,7 @@ fn empty_space(folder: &ItemPath, now: &Situation, shown: &Shown) -> Menu {
         } else if now.on_server {
             Vec::new()
         } else {
-            let shortcut = ActionId::OpenTerminal.action().shortcut;
+            let shortcut = Some(ActionId::OpenTerminal);
             vec![terminal(folder, shortcut), properties(std::slice::from_ref(folder))]
         },
     ])
@@ -172,6 +183,9 @@ fn in_folder(
     let mut open =
         opening(items, kind, open, || Row::action(ActionId::OpenInNewTab, "tab", "menus.open_in_new_tab", now));
     open.push(Row::action(ActionId::Preview, "eye", "menus.preview", now));
+    if let ([item], None) = (items, folder) {
+        open.push(Row::ask("up", "menus.show_in_folder", Command::Reveal(item.clone())));
+    }
     if is_folder(items, kind) {
         open.push(Row::action(ActionId::Pin, "pin", "menus.pin", now));
     }
@@ -200,20 +214,18 @@ fn in_folder(
     // In a selected folder, otherwise in the open one like the shortcut.
     let terminal = match items {
         [inner] if is_folder(items, kind) => Some(terminal(inner, None)),
-        _ => folder.map(|folder| terminal(folder, ActionId::OpenTerminal.action().shortcut)),
+        _ => folder.map(|folder| terminal(folder, Some(ActionId::OpenTerminal))),
     };
     // It works on what is selected, so nothing has to copy a long list of files.
     let properties = Row::action(ActionId::ShowProperties, "info", "menus.properties", now);
-    Menu {
-        tiles,
-        ..Menu::new(vec![open, verbs(items, kind), give, terminal.into_iter().chain([properties]).collect()])
-    }
+    let about = terminal.into_iter().chain([properties]).collect();
+    Menu { tiles, ..Menu::new(vec![open, verbs(items, kind), give, about]) }
 }
 
 /// These items are not the selection of a folder, so each command names them.
 fn on_home(first: &ItemPath, items: &[ItemPath], kind: Option<&Kind>) -> Menu {
     let open = Row {
-        shortcut: ActionId::Open.action().shortcut,
+        shortcut: Some(ActionId::Open),
         ..Row::ask(open_icon(items, kind), "menus.open", Command::Open(items.to_vec()))
     };
     let mut open = opening(items, kind, open, || {
@@ -275,7 +287,7 @@ fn opening(items: &[ItemPath], kind: Option<&Kind>, open: Row, new_tab: impl Fn(
     rows
 }
 
-pub fn terminal(folder: &ItemPath, shortcut: Option<Shortcut<'static>>) -> Row {
+pub fn terminal(folder: &ItemPath, shortcut: Option<ActionId>) -> Row {
     let open = Command::OpenTerminal { folder: folder.clone(), as_admin: false };
     Row { shortcut, ..Row::ask("terminal", "menus.open_terminal", open) }
 }
@@ -313,7 +325,7 @@ fn is_folder(items: &[ItemPath], kind: Option<&Kind>) -> bool {
 
 pub fn properties(items: &[ItemPath]) -> Row {
     Row {
-        shortcut: ActionId::ShowProperties.action().shortcut,
+        shortcut: Some(ActionId::ShowProperties),
         ..Row::ask("info", "menus.properties", Command::ShowProperties(items.to_vec()))
     }
 }

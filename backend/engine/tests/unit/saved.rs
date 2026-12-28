@@ -1,4 +1,4 @@
-use std::{fs, path::Path, sync::atomic::AtomicU32, time::Instant};
+use std::{fs, time::Instant};
 
 use backend_core::{
     navigation::Place,
@@ -14,15 +14,13 @@ use crate::{
 use super::*;
 
 struct Test {
-    root: PathBuf,
+    root: crate::free_folder::FreeFolder,
     engine: Engine,
 }
 
 impl Test {
     fn new() -> Self {
-        static NEXT: AtomicU32 = AtomicU32::new(0);
-        let name = format!("saved-test-{}-{}", std::process::id(), NEXT.fetch_add(1, Ordering::Relaxed));
-        let root = std::env::temp_dir().join(name);
+        let root = crate::free_folder::free_folder("saved");
         fs::create_dir_all(root.join("disk/inner")).unwrap();
         let test = Self { engine: Engine::new(&root.join("data")), root };
         for name in ["report.txt", "inner/old report.txt", "inner/other.txt"] {
@@ -42,19 +40,6 @@ impl Test {
             List { id: ListId::NEW, kind: ListKind::Search, name: "Mine".into(), look: TagLook::default(), search };
         let id = self.engine.organise.save_list(list, Vec::new()).unwrap().next_blocking().unwrap().unwrap();
         self.engine.open(&Place::List(Listed::Saved(id)), Look::default()).unwrap()
-    }
-}
-
-impl Drop for Test {
-    fn drop(&mut self) {
-        self.engine = Engine::new(Path::new(""));
-        // A thread may hold the database for another moment.
-        for _ in 0..300 {
-            if fs::remove_dir_all(&self.root).is_ok() {
-                break;
-            }
-            thread::sleep(Duration::from_millis(10));
-        }
     }
 }
 

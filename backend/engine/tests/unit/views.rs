@@ -12,14 +12,13 @@ use crate::{
 
 /// An app with its own data and folders of its own, removed at the end.
 struct Test {
-    folder: std::path::PathBuf,
+    folder: crate::free_folder::FreeFolder,
     engine: Engine,
 }
 
 impl Test {
     fn new(name: &str) -> Self {
-        let folder = std::env::temp_dir().join(format!("engine-views-{name}-{}", std::process::id()));
-        fs::create_dir(&folder).unwrap();
+        let folder = crate::free_folder::free_folder(&format!("engine-views-{name}"));
         Self { engine: Engine::new(&folder.join("data")), folder }
     }
 
@@ -42,13 +41,6 @@ impl Test {
     fn remember(&self, place: &Place, view: Option<View>) {
         let saving = self.engine.views.remember(place, view).unwrap();
         assert_eq!(saving.next_blocking(), None);
-    }
-}
-
-impl Drop for Test {
-    fn drop(&mut self) {
-        // The database may still be open.
-        let _ = fs::remove_dir_all(&self.folder);
     }
 }
 

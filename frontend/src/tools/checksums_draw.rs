@@ -20,7 +20,7 @@ use crate::{
         controls::{choice, component_icon, icon_button, text_button},
         icons::icon,
         text::{t, t_with},
-        theme::{MONO, colors, sizes},
+        theme::{MONO, colors, letters, sizes},
     },
 };
 
@@ -54,7 +54,7 @@ impl Render for Checksums {
                     .child(
                         div().flex().flex_none().gap(px(14.)).child(part_title(t("tools.sums.files"), cx)).child(
                             div()
-                                .text_size(px(13.))
+                                .text_size(letters(13., cx))
                                 .text_color(if failed { colors(cx).danger } else { colors(cx).muted })
                                 .child(status),
                         ),
@@ -191,7 +191,7 @@ impl Checksums {
                     .flex_1()
                     .min_w_0()
                     .truncate()
-                    .when(is_hash, |text| text.font_family(MONO).text_size(px(12.5)))
+                    .when(is_hash, |text| text.font_family(MONO).text_size(letters(12.5, cx)))
                     .when(!is_hash, |text| text.text_color(colors.muted))
                     .child(text),
             )

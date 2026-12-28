@@ -94,6 +94,7 @@ fn every_control_changes_the_field_it_names_and_no_other() {
     // No other field is without a control. Drives, folders of text and both kinds of add-ons come from what is there,
     // rules for views are made in the menu of a folder, servers have a window of their own, the pages of `tools` keep
     // the rules of folders, own commands and saved renames, the window is moved, and the first screen is shown once.
+    // The keys, the buttons, the editor and the parts of Home are lists that their page draws itself.
     let others = [
         "add_ons",
         "extensions",
@@ -108,7 +109,26 @@ fn every_control_changes_the_field_it_names_and_no_other() {
         "welcomed",
         "window",
     ];
-    fields.extend(others.map(String::from));
+    let drawn = [
+        "keys",
+        "toolbar",
+        "editor",
+        "home_order",
+        "theme_file",
+        "shared_folder",
+        "from_explorer",
+        "not_on_taskbar",
+        "home_continue",
+        "home_apps",
+        "home_recent",
+        "home_together",
+        "home_devices",
+        "home_downloads",
+        "home_drives",
+        "photo_folders",
+        "import_folder",
+    ];
+    fields.extend(others.into_iter().chain(drawn).map(String::from));
     let mut every: Vec<_> = serde_json::to_value(&start).unwrap().as_object().unwrap().keys().cloned().collect();
     every.sort();
     fields.sort();
@@ -141,11 +161,14 @@ fn every_text_is_in_the_language_file() {
 #[test]
 fn the_search_finds_settings_by_name_and_by_value() {
     let find = |wanted: &str| all().filter(|row| row.is_about(wanted)).map(|row| row.label).collect::<Vec<_>>();
-    assert_eq!(find("recycle"), ["settings.use_recycle_bin"]);
+    assert_eq!(find("recycle"), ["settings.use_recycle_bin", "settings.keys.files", "settings.keys.window"]);
     assert_eq!(find("two clicks"), ["settings.open_with"]);
     assert_eq!(find("newest"), ["settings.sort"]);
     assert!(find("background").contains(&"settings.keep_running"));
     assert!(find("no such thing").is_empty());
+    assert_eq!(find("recent files"), ["settings.home_parts"]);
+    // Keys are found by the name of their action.
+    assert_eq!(find("invert"), ["settings.keys.files"]);
 }
 
 #[test]

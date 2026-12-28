@@ -20,7 +20,7 @@ use crate::{
     app::{Command, FileWork},
     ui::{
         text::{t, t_with},
-        theme::{colors, shadow},
+        theme::{colors, letters, shadow},
     },
 };
 
@@ -31,6 +31,8 @@ pub struct Renaming {
     problem: Option<Problem>,
     /// A folder that was just made. Its name can be several folders, such as `a\b`.
     is_new: bool,
+    /// The name an item was just made with. The list may still show one with this name that is gone by now.
+    made: Option<String>,
     _events: [Subscription; 2],
 }
 
@@ -44,7 +46,7 @@ impl FolderView {
     /// Puts the text box on a row, with the name selected but not its ending.
     pub(in crate::files) fn start_rename(&mut self, row: usize, window: &mut Window, cx: &mut Context<Self>) {
         let Some(&item) = self.rows.visible.get(row) else { return };
-        if !matches!(self.place, Place::Folder(_) | Place::List(_)) || self.is_read_only() {
+        if !matches!(self.place, Place::Folder(_) | Place::Photos | Place::List(_)) || self.is_read_only() {
             return;
         }
         let (name, kind) = (self.rows.items[item].name.clone(), self.rows.items[item].kind);
@@ -82,7 +84,8 @@ impl FolderView {
             // The pane may be closing.
             let _ = this.update(cx, |this, cx| this.leave_rename(step, window, cx));
         });
-        self.renaming = Some(Renaming { item, input, problem: None, is_new: false, _events: [events, keys] });
+        self.renaming =
+            Some(Renaming { item, input, problem: None, is_new: false, made: None, _events: [events, keys] });
         self.reveal(row);
         cx.notify();
     }
@@ -94,6 +97,7 @@ impl FolderView {
         let Some(item) = self.renaming.as_ref().map(|renaming| renaming.item) else { return };
         let on_disk = on_disk && self.path(item).is_some_and(|path| !is_remote(&path));
         if let Some(renaming) = &mut self.renaming {
+            renaming.made = Some(self.rows.items[item].name.clone());
             renaming.is_new = on_disk && self.rows.items[item].kind == ItemKind::Folder;
         }
     }
@@ -172,15 +176,22 @@ impl FolderView {
         cx.notify();
     }
 
-    /// The box follows its file. When the file is gone, so is the box.
+    /// The box follows its file. When the file is gone, so is the box, unless a new one of that name was just made.
     pub(in crate::files) fn rename_moved(
         &mut self,
         place: impl Fn(usize) -> Option<usize>,
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
-        if let Some(renaming) = &mut self.renaming {
-            match place(renaming.item) {
+        let made = |name: &String| {
+            (0..self.rows.items.len()).find(|item| self.is_at_top(*item) && self.rows.items[*item].name == *name)
+        };
+        let now = self
+            .renaming
+            .as_ref()
+            .map(|renaming| place(renaming.item).or_else(|| renaming.made.as_ref().and_then(made)));
+        if let (Some(renaming), Some(now)) = (&mut self.renaming, now) {
+            match now {
                 Some(item) => renaming.item = item,
                 None => {
                     self.renaming = None;
@@ -209,7 +220,7 @@ impl FolderView {
                 .rounded(px(10.))
                 .bg(colors.panel)
                 .shadow(shadow(true, cx))
-                .text_size(px(12.5))
+                .text_size(letters(12.5, cx))
                 .when(problem.is_final, |text| text.text_color(colors.danger))
                 .child(problem.text.clone());
             // Drawn above the rows below it.

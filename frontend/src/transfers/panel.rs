@@ -21,7 +21,7 @@ use crate::ui::{
     icons::icon,
     motion,
     text::{t, t_with},
-    theme::{colors, shadow, sizes},
+    theme::{colors, letters, shadow, sizes},
 };
 
 const WIDTH: f32 = 540.;
@@ -56,7 +56,7 @@ impl Render for Transfers {
             .h(px(46.))
             .pl(px(12.))
             .pr(px(4.))
-            .child(div().flex_1().text_size(px(17.)).font_weight(FontWeight(660.)).child(t("transfers.work")))
+            .child(div().flex_1().text_size(letters(17., cx)).font_weight(FontWeight(660.)).child(t("transfers.work")))
             .child(
                 word("transfers-show-history", t("transfers.history"), t("transfers.history"), cx)
                     .on_click(cx.listener(|this, _, window, cx| this.show_history(window, cx))),
@@ -218,7 +218,7 @@ impl Transfers {
                         div()
                             .flex()
                             .gap(px(8.))
-                            .text_size(px(13.))
+                            .text_size(letters(13., cx))
                             .text_color(colors.muted)
                             .child(div().flex_1().min_w_0().child(detail))
                             .children(speed),
@@ -269,7 +269,7 @@ impl Transfers {
             .debug_selector(|| "transfers-failures".into())
             .role(Role::List)
             .aria_label(t("transfers.failures"))
-            .text_size(px(13.))
+            .text_size(letters(13., cx))
             .h(px(FAILURE_HEIGHT * count.min(FAILURES) as f32))
             .child(uniform_list(("transfers-failure-list", id), count, lines).size_full())
     }
@@ -297,7 +297,7 @@ impl Transfers {
                     .flex_1()
                     .min_w_0()
                     .child(div().truncate().font_weight(FontWeight(600.)).child(title))
-                    .child(div().text_size(px(13.)).text_color(colors.muted).child(when)),
+                    .child(div().text_size(letters(13., cx)).text_color(colors.muted).child(when)),
             )
             .child(undo)
     }

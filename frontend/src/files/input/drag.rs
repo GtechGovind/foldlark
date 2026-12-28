@@ -27,7 +27,7 @@ use crate::{
     menus,
     ui::{
         text::{number, t, t_with},
-        theme::{colors, shadow},
+        theme::{colors, letters, shadow},
     },
 };
 
@@ -99,7 +99,7 @@ impl FolderView {
     /// Hands the selected files to Windows until the user lets go.
     pub(in crate::files) fn drag_out(&mut self, window: &Window, cx: &mut Context<Self>) {
         let files = self.selected();
-        if files.is_empty() || !matches!(self.place, Place::Folder(_) | Place::List(_)) {
+        if files.is_empty() || !matches!(self.place, Place::Folder(_) | Place::Photos | Place::List(_)) {
             return;
         }
         drag_files(files, self.run.clone(), window, cx);
@@ -292,7 +292,7 @@ impl FolderView {
                 div().min_w_0().child(div().truncate().font_weight(FontWeight(640.)).child(what)).child(
                     div()
                         .truncate()
-                        .text_size(px(12.5))
+                        .text_size(letters(12.5, cx))
                         .text_color(colors.muted)
                         .when(over.how.is_err(), |text| text.text_color(colors.danger))
                         .child(text),

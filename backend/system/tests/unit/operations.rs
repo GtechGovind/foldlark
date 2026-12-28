@@ -4,24 +4,17 @@ use std::{
     fs::{self, File},
     os::windows::fs::{MetadataExt, OpenOptionsExt},
     path::PathBuf,
-    sync::atomic::{AtomicU32, Ordering},
     time::{Duration, SystemTime},
 };
 
 use super::*;
 
 /// A folder of its own for one test. It is removed at the end, also when the test fails.
-pub(super) struct Temp(pub PathBuf);
+pub(super) struct Temp(pub crate::free_folder::FreeFolder);
 
 impl Temp {
     pub fn new() -> Self {
-        static NEXT: AtomicU32 = AtomicU32::new(0);
-        let name = format!("explorer-operations-{}-{}", std::process::id(), NEXT.fetch_add(1, Ordering::Relaxed));
-        let folder = std::env::temp_dir().join(name);
-        fs::create_dir(&folder).unwrap();
-        // The temporary folder may be written in the short 8.3 form.
-        let long = fs::canonicalize(&folder).unwrap();
-        Self(PathBuf::from(long.to_str().unwrap().trim_start_matches(r"\\?\")))
+        Self(crate::free_folder::free_folder("explorer-operations"))
     }
 
     pub fn path(&self, name: &str) -> PathBuf {
@@ -33,12 +26,6 @@ impl Temp {
         fs::create_dir_all(path.parent().unwrap()).unwrap();
         fs::write(&path, text).unwrap();
         path
-    }
-}
-
-impl Drop for Temp {
-    fn drop(&mut self) {
-        let _ = fs::remove_dir_all(&self.0);
     }
 }
 

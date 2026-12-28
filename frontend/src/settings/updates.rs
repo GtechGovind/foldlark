@@ -19,7 +19,7 @@ use crate::{
     ui::{
         motion,
         text::{size, t, t_with},
-        theme::colors,
+        theme::{colors, letters},
     },
 };
 
@@ -60,7 +60,7 @@ fn update(step: &UpdateStep, cx: &App) -> AnyElement {
             .debug_selector(|| "update-said".into())
             .role(if is_wrong { Role::Alert } else { Role::Status })
             .aria_label(SharedString::from(words.clone()))
-            .text_size(px(13.))
+            .text_size(letters(13., cx))
             .text_color(if is_wrong { colors.danger } else { colors.muted })
             .child(words)
     });

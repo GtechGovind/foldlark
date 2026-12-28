@@ -33,7 +33,7 @@ use crate::{
         controls::{component_icon, pressable, quiet, text_button},
         icons::{self, icon},
         text::{size, t, t_with},
-        theme::colors,
+        theme::{colors, letters},
         touch,
     },
 };
@@ -164,7 +164,12 @@ impl Transfers {
             .flex()
             .flex_col()
             .gap(px(20.))
-            .child(text("transfers-conflict-title", title).truncate().text_size(px(20.)).font_weight(FontWeight(680.)))
+            .child(
+                text("transfers-conflict-title", title)
+                    .truncate()
+                    .text_size(letters(20., cx))
+                    .font_weight(FontWeight(680.)),
+            )
             .child(
                 div()
                     .flex()
@@ -261,9 +266,9 @@ fn side(
         .child(div().h(px(PICTURE)).flex().items_center().justify_center().child(picture))
         .child(div().pt(px(12.)).font_weight(FontWeight(640.)).child(t(title)))
         .child(
-            div().flex().gap(px(8.)).text_size(px(13.)).text_color(colors.muted).child(date).children(
+            div().flex().gap(px(8.)).text_size(letters(13., cx)).text_color(colors.muted).child(date).children(
                 newer.map(|word| div().text_color(colors.accent_text).font_weight(FontWeight(640.)).child(word)),
             ),
         )
-        .child(div().text_size(px(13.)).text_color(colors.muted).child(size))
+        .child(div().text_size(letters(13., cx)).text_color(colors.muted).child(size))
 }

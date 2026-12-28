@@ -17,7 +17,7 @@ use crate::{
     ui::{
         icons::{folder, icon},
         text::t,
-        theme::{colors, shadow},
+        theme::{colors, letters, shadow},
         touch,
     },
     window::{MainWindow, words},
@@ -193,7 +193,7 @@ impl MainWindow {
                     Row::Copied(_) => div().flex_1().min_w_0().truncate().text_ellipsis_middle().child(name),
                     _ => div().flex_none().max_w(px(300.)).truncate().child(name),
                 })
-                .child(div().min_w_0().truncate().text_size(px(12.5)).text_color(colors.muted).child(detail))
+                .child(div().min_w_0().truncate().text_size(letters(12.5, cx)).text_color(colors.muted).child(detail))
                 // Before the click outside the box ends the typing.
                 .on_mouse_down(
                     MouseButton::Left,

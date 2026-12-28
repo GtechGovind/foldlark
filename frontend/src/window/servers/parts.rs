@@ -14,7 +14,7 @@ use crate::{
         controls::{quiet, switch},
         icons::icon,
         text::t,
-        theme::colors,
+        theme::{colors, letters},
     },
     window::{MainWindow, servers::ask},
 };
@@ -75,7 +75,7 @@ pub fn remember<T: 'static>(is_on: bool, change: fn(&mut T, bool), cx: &Context<
 }
 
 pub fn muted(id: &'static str, words: impl Into<SharedString>, cx: &App) -> Stateful<Div> {
-    text(id, words).text_size(px(12.5)).line_height(relative(1.4)).text_color(colors(cx).muted)
+    text(id, words).text_size(letters(12.5, cx)).line_height(relative(1.4)).text_color(colors(cx).muted)
 }
 
 /// A line with a sign that nobody misses.

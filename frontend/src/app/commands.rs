@@ -14,7 +14,7 @@ use backend_core::{
 use backend_engine::{
     archives::How,
     drive_tools::DriveTool,
-    operations::{Fetched, Layout},
+    operations::{Fetched, Import, Layout},
     shell::Content,
 };
 use gpui::{App, Pixels, Point, Window};
@@ -153,6 +153,8 @@ pub enum Arrive {
 
 #[derive(Clone, Debug)]
 pub enum FileWork {
+    /// From a camera or a phone.
+    Import(Import),
     /// Files on a server, as copies that can only be read.
     Open(Vec<ItemPath>),
     Copy {

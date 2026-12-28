@@ -1,9 +1,4 @@
-use std::{
-    fs,
-    path::Path,
-    sync::atomic::{AtomicU32, Ordering},
-    time::Duration,
-};
+use std::{fs, path::Path};
 
 use backend_core::organise::{ListKind, TagLook};
 
@@ -16,18 +11,15 @@ use crate::{
 
 /// A folder of its own with the app's data beside the files. It is removed at the end.
 struct Test {
-    root: PathBuf,
+    root: crate::free_folder::FreeFolder,
     organise: Organise,
     operations: Operations,
 }
 
 impl Test {
     fn new() -> Self {
-        static NEXT: AtomicU32 = AtomicU32::new(0);
-        let name = format!("organise-test-{}-{}", std::process::id(), NEXT.fetch_add(1, Ordering::Relaxed));
-        let root = std::env::temp_dir().join(name);
-        fs::create_dir(&root).unwrap();
-        let root = PathBuf::from(fs::canonicalize(&root).unwrap().to_str().unwrap().trim_start_matches(r"\\?\"));
+        let mut root = crate::free_folder::free_folder("organise");
+        root.0 = PathBuf::from(fs::canonicalize(&root).unwrap().to_str().unwrap().trim_start_matches(r"\\?\"));
         let shared = Shared::new(&root.join("data"));
         Self {
             root,
@@ -59,20 +51,6 @@ impl Test {
     fn look_at_the_disk(&self) {
         self.organise.load().unwrap();
         self.organise.find_moved().unwrap();
-    }
-}
-
-impl Drop for Test {
-    fn drop(&mut self) {
-        let shared = Shared::new(Path::new(""));
-        (self.organise, self.operations) =
-            (Organise::new(&shared), Operations::new(&shared, &Archives::new(&shared.data)));
-        for _ in 0..100 {
-            if fs::remove_dir_all(&self.root).is_ok() {
-                return;
-            }
-            thread::sleep(Duration::from_millis(20));
-        }
     }
 }
 

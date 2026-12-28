@@ -23,7 +23,8 @@ use backend_system::{
 };
 
 use super::{
-    DAY, FolderEvent, Gather, Look, Message, REPLACED_IN, Rows, SHOW_EVERY, below::Reading, changes::in_top, read::read,
+    DAY, FolderEvent, Gather, Look, Message, REPLACED_IN, Rows, SHOW_EVERY, SHOW_SHARE, below::Reading,
+    changes::in_top, read::read,
 };
 use crate::{Cancel, Events, archives::Archives, far::Far, views::Views};
 
@@ -200,9 +201,12 @@ impl Folder<'_> {
         }
         self.rows.is_loading = true;
         let mut shown_at = None;
-        let (place, cancel, archives) = (self.place.clone(), self.cancel, self.archives.clone());
-        let gather = self.gather.take();
-        let read = read(&place, gather.as_ref(), &archives, cancel, &mut |items, bin| {
+        // What went into the list since it was last shown.
+        let mut cost = Duration::ZERO;
+        let (place, gather, cancel) = (self.place.clone(), self.gather.take(), self.cancel);
+        let archives = self.archives.clone();
+        let listed = read(&place, gather.as_ref(), &archives, cancel, &mut |items, bin| {
+            let started = Instant::now();
             // Empty ones only say that another PC is still silent.
             let has_items = !items.is_empty();
             Arc::make_mut(&mut self.rows.items).extend(items);
@@ -211,14 +215,18 @@ impl Folder<'_> {
                 self.find_view();
             }
             let is_new = has_items | self.take_looks();
-            if is_new && shown_at.is_none_or(|at: Instant| at.elapsed() >= SHOW_EVERY) {
+            // A long list that comes slowly must not be sorted for most of the time.
+            let is_due = shown_at.is_none_or(|at: Instant| at.elapsed() >= SHOW_EVERY.max(cost * SHOW_SHARE));
+            if is_new && is_due {
+                cost = Duration::ZERO;
                 self.sort();
                 self.send(None);
                 shown_at = Some(Instant::now());
             }
+            cost += started.elapsed();
         });
         self.gather = gather;
-        self.rows.archive = read?;
+        self.rows.archive = listed?;
         self.rows.is_loading = false;
         // An empty folder sends no items, but may have a view of its own.
         self.find_view();
@@ -247,15 +255,15 @@ impl Folder<'_> {
     pub(super) fn list_again(&mut self) -> Result<(), &'static str> {
         self.wait_for_archive();
         let (mut items, mut bin) = (Vec::new(), Vec::new());
-        let (place, cancel, archives) = (self.place.clone(), self.cancel, self.archives.clone());
-        let gather = self.gather.take();
-        let read = read(&place, gather.as_ref(), &archives, cancel, &mut |more, more_bin| {
+        let (place, gather, cancel) = (self.place.clone(), self.gather.take(), self.cancel);
+        let archives = self.archives.clone();
+        let listed = read(&place, gather.as_ref(), &archives, cancel, &mut |more, more_bin| {
             items.extend(more);
             bin.extend(more_bin);
             self.look_meanwhile();
         });
         self.gather = gather;
-        self.rows.archive = read?;
+        self.rows.archive = listed?;
         if self.cancel.is_stopped() {
             return Ok(());
         }

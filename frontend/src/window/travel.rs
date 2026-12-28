@@ -35,7 +35,7 @@ impl MainWindow {
         div()
             .debug_selector(move || name.into())
             .child(
-                icon_button(name, name, with_shortcut(t(label), action))
+                icon_button(name, name, with_shortcut(t(label), action, cx))
                     .disabled(is_off)
                     .on_click(cx.listener(move |this, _, window, cx| this.run_action(action, window, cx))),
             )

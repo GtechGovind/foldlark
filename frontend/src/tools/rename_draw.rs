@@ -23,7 +23,7 @@ use crate::{
         controls::{component_icon, icon_button, pressable, switch, text_button},
         icons::icon,
         text::{number, t, t_with},
-        theme::{colors, sizes},
+        theme::{colors, letters, sizes},
     },
 };
 
@@ -204,13 +204,13 @@ impl BatchRename {
             .gap(px(10.))
             .child(
                 div()
-                    .h(px(20.))
+                    .min_h(px(20.))
                     .flex_none()
                     .flex()
                     .items_center()
                     .gap(px(14.))
                     .child(part_title(t("tools.rename.names"), cx))
-                    .child(div().text_size(px(13.)).text_color(colors.muted).child(status.to_owned()))
+                    .child(div().text_size(letters(13., cx)).text_color(colors.muted).child(status.to_owned()))
                     .children(next),
             )
             .child(
@@ -277,7 +277,7 @@ impl BatchRename {
                     .flex_none()
                     .items_center()
                     .gap(px(6.))
-                    .text_size(px(13.))
+                    .text_size(letters(13., cx))
                     .text_color(color)
                     .when(is_bad, |text| text.child(icon("alert", px(16.)).text_color(color)))
                     .child(note)

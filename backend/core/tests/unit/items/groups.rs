@@ -42,6 +42,17 @@ fn the_last_days_count_today_with_them() {
 fn a_newer_date_never_has_an_older_group() {
     let ranks: Vec<i64> = (0..2000).map(|days| today().age(ago(days)).rank()).collect();
     assert!(ranks.is_sorted());
+    let ranks: Vec<i64> = (0..20_000).map(|days| today().in_months().age(ago(days)).rank()).collect();
+    assert!(ranks.is_sorted() && ranks.iter().all(|rank| *rank < Age::Unknown.rank()));
+}
+
+#[test]
+fn photos_of_earlier_years_are_grouped_by_month() {
+    let age = |days| today().in_months().age(ago(days));
+    assert_eq!(
+        [age(1), age(30), age(357), age(388)],
+        [Age::Yesterday, Age::Month(11), Age::MonthOf(2025, 12), Age::MonthOf(2025, 11),]
+    );
 }
 
 #[test]

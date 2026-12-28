@@ -18,8 +18,9 @@ use crate::{
     home::words::when,
     ui::{
         controls::pressable,
+        keys,
         motion::waiting,
-        text::{number, shortcut, t, t_with},
+        text::{number, t, t_with},
         theme::{colors, sizes},
     },
 };
@@ -94,7 +95,7 @@ impl Palette {
         let (about, end): (SharedString, SharedString) = match choice {
             Choice::Command(action, needs) => (
                 needs.map(|needs| t(reason_key(needs)).into()).unwrap_or_default(),
-                action.shortcut.map(|keys| shortcut(&keys).into()).unwrap_or_default(),
+                keys::text_of(action.id, cx).unwrap_or_default().into(),
             ),
             Choice::Own(_, needs) => {
                 (needs.map_or(choice.kind_name(), |needs| t(reason_key(needs))).into(), SharedString::default())

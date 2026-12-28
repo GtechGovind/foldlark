@@ -8,19 +8,19 @@ use gpui::{
 };
 use gpui_component::Disableable;
 
-use super::{
-    MainWindow,
-    head::{EDIT, Tool},
-};
+use super::MainWindow;
 use crate::{
     app::Command,
+    search::sign_of,
     ui::{controls::icon_button, text::t, theme::colors, touch},
 };
 
 pub(super) const HEIGHT: f32 = 60.;
+/// The toolbar above the files leaves these out while they are here.
+pub(super) const EDIT: [ActionId; 5] =
+    [ActionId::Cut, ActionId::Copy, ActionId::Paste, ActionId::Rename, ActionId::Delete];
 /// What the keyboard and the mouse do in other ways.
-const MORE: [Tool; 2] =
-    [("move", "action.move_to", ActionId::MoveTo), ("shelf", "action.put_on_shelf", ActionId::PutOnShelf)];
+const MORE: [ActionId; 2] = [ActionId::MoveTo, ActionId::PutOnShelf];
 
 impl MainWindow {
     /// `None` for the mouse, and where no files are.
@@ -36,8 +36,10 @@ impl MainWindow {
             .iter()
             .chain(&MORE)
             .filter(|_| !is_bin)
-            .map(|(icon, label, action)| {
-                self.action_button(icon, label, *action, cx).debug_selector(move || format!("touch-{icon}"))
+            .map(|action| {
+                let icon = sign_of(*action);
+                let button = self.action_button(icon, action.action().name, *action, cx);
+                button.debug_selector(move || format!("touch-{icon}"))
             })
             .collect();
         let is_several = touch::selects_several();

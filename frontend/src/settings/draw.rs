@@ -16,7 +16,8 @@ use crate::{
         controls::{pressable, quiet},
         icons::icon,
         text::t,
-        theme::colors,
+        theme::{colors, letters},
+        touch,
     },
 };
 
@@ -86,7 +87,9 @@ impl SettingsView {
                     .role(Role::Heading)
                     .aria_label(t("settings.title"))
                     .flex_1()
-                    .text_size(px(24.))
+                    .min_w_0()
+                    .truncate()
+                    .text_size(letters(24., cx))
                     .font_weight(FontWeight(680.))
                     .child(t("settings.title")),
             )
@@ -95,7 +98,7 @@ impl SettingsView {
                     .debug_selector(|| "settings-find".into())
                     .w(px(250.))
                     .min_w(px(120.))
-                    .h(px(38.))
+                    .h(px(touch::target(38.)))
                     .flex()
                     .items_center()
                     .px(px(12.))
@@ -174,7 +177,7 @@ impl SettingsView {
             .pl(side)
             .pr(px(if self.room == Room::Narrow { 16. } else { 30. }))
             .pb(px(26.))
-            .text_size(px(15.))
+            .text_size(letters(15., cx))
             .child(
                 div()
                     .id("settings-page-title")
@@ -182,7 +185,7 @@ impl SettingsView {
                     .aria_label(title)
                     .pt(px(8.))
                     .pb(px(18.))
-                    .text_size(px(20.))
+                    .text_size(letters(20., cx))
                     .font_weight(FontWeight(680.))
                     .child(title),
             )
@@ -266,12 +269,25 @@ impl SettingsView {
             Part::Never => Some(self.never_list(label, cx)),
             Part::Summon => Some(self.summon(label, cx)),
             Part::Shortcuts => Some(self.shortcut_list(label, cx)),
+            Part::Keys(area) => Some(self.action_keys(area, cx)),
+            Part::ResetKeys => self.reset_keys(label, cx),
+            Part::Toolbar => Some(self.toolbar(label, cx)),
+            Part::HomeParts => Some(self.home_list(cx)),
+            Part::FromExplorer => Some(self.explorer_import(label, cx)),
+            Part::OwnTheme => Some(self.own_theme(label, cx)),
+            Part::Carry => Some(self.carry(label, cx)),
+            Part::SharedFolder => Some(self.shared_folder(label, cx)),
+            Part::Editor => Some(self.editor(label, cx)),
             Part::Connections => Some(self.connection_list(label, cx)),
             Part::Takeover => Some(self.main_app(label, cx)),
+            Part::AutoPlay => Some(self.autoplay(label, cx)),
+            Part::PhotoFolders => Some(self.photo_folders(label, cx)),
+            Part::ImportFolder => Some(self.import_folder(label, cx)),
             Part::Quit => Some(self.quit(label, cx)),
             Part::Version => Some(self.version(label, cx)),
             Part::DailyLook => self.daily_look(label, cx),
             Part::SettingsFile => Some(self.settings_file(label, cx)),
+            Part::Diagnostics => Some(self.diagnostics(label, cx)),
             Part::Reset => Some(self.reset_all(label, cx)),
         }
     }
@@ -299,7 +315,12 @@ fn column(groups: Vec<AnyElement>) -> Div {
 
 fn titled(title: &'static str, rows: Vec<AnyElement>, cx: &App) -> AnyElement {
     let title = (!title.is_empty()).then(|| {
-        div().pb(px(4.)).text_size(px(13.)).font_weight(FontWeight(640.)).text_color(colors(cx).muted).child(title)
+        div()
+            .pb(px(4.))
+            .text_size(letters(13., cx))
+            .font_weight(FontWeight(640.))
+            .text_color(colors(cx).muted)
+            .child(title)
     });
     div().children(title).children(rows).into_any_element()
 }

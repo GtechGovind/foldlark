@@ -8,8 +8,8 @@ use backend_core::{
 use backend_engine::drives::Found;
 use gpui::{Context, Window};
 
-use super::MainWindow;
-use crate::app::Backend;
+use super::{MainWindow, opening};
+use crate::app::{Backend, taskbar};
 
 /// One step in the history of a pane.
 #[derive(Clone, Debug)]
@@ -57,13 +57,17 @@ impl MainWindow {
             Step::Up => _ = history.up(),
             Step::Jump { forward, steps } => _ = history.jump(forward, steps),
         }
+        // Home may have been switched off since then.
+        if history.current().place == Place::Home {
+            history.replace(opening::home(cx));
+        }
         let place = history.current().place.clone();
         if place == before {
             return;
         }
         let job = Job::start(events::NAV_GO);
         if let (Place::Folder(folder), false) = (&place, from_history) {
-            Backend::engine(cx).home.opened(folder, true);
+            taskbar::opened(folder, cx);
         }
         self.show_place(key, window, cx);
         self.going = Some(Going { key, job });
@@ -155,7 +159,7 @@ impl MainWindow {
         cx: &mut Context<Self>,
     ) {
         let (place, file, message) = match (found, missing) {
-            (Found::Folder, Missing::Home) => return Backend::engine(cx).home.opened(&folder, true),
+            (Found::Folder, Missing::Home) => return taskbar::opened(&folder, cx),
             (Found::Folder, _) => return,
             (Found::Gone { nearest: None }, Missing::Restored) => return,
             // The app was started with a file: show where it is.
@@ -163,10 +167,13 @@ impl MainWindow {
                 let name = folder.file_name().map(|name| name.to_string_lossy().into_owned());
                 (folder.parent().map(|parent| Place::Folder(parent.to_owned())), name, None)
             }
-            (Found::Gone { .. }, Missing::Home) => (Some(Place::Home), None, Some("window.start_folder_missing")),
+            (Found::Gone { .. }, Missing::Home) => match opening::home(cx) {
+                Place::Home => (None, None, Some("window.start_folder_missing")),
+                other => (Some(other), None, Some("window.start_folder_missing.no_home")),
+            },
             (Found::Gone { nearest }, _) => (nearest.map(Place::Folder), None, Some("window.folder_missing")),
         };
-        self.change_history(key, |history| history.replace(place.unwrap_or(Place::Home)));
+        self.change_history(key, |history| history.replace(place.unwrap_or_else(|| opening::home(cx))));
         self.show_place(key, window, cx);
         if let (Some(name), Some(view)) = (file, self.panes.get(&key).and_then(|pane| pane.folder.clone())) {
             view.update(cx, |view, cx| view.select_name(name, false, cx));

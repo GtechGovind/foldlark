@@ -5,7 +5,10 @@ use std::{
     sync::{Arc, Mutex, MutexGuard, PoisonError},
 };
 
-use super::{AdminTask, Operations, Task};
+use super::{
+    AdminTask, Operations, Task,
+    camera::{Import, Source},
+};
 
 /// Letters of drives, one for each task that uses them.
 #[derive(Clone, Default)]
@@ -56,6 +59,8 @@ fn paths(task: &Task) -> Vec<&PathBuf> {
         | Task::Move { items, to }
         | Task::Link { items, to, .. }
         | Task::Pack { items, to, .. } => items.iter().chain([to]).collect(),
+        Task::Import(Import { from: Source::Card(card), to, .. }) => vec![card, to],
+        Task::Import(Import { to, .. }) => vec![to],
         Task::Extract { archives, to, .. } => archives.iter().chain([to]).collect(),
         Task::Again { items, .. } | Task::Sort(items) | Task::Admin(AdminTask::Carry { items, .. }) => {
             items.iter().flat_map(|(from, to)| [from, to]).collect()

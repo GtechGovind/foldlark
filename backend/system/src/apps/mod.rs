@@ -1,11 +1,14 @@
 //! Installed apps and Settings pages.
 
 mod clock;
+mod editors;
 mod recent;
 mod settings_pages;
 mod windows_search;
 
 pub use clock::clock_offset_at;
+pub(crate) use editors::editor_for;
+pub use editors::{Editor, editors};
 pub use recent::{
     Look, MyFolder, RecentItem, downloads_folder, is_on_network, last_starts, look, my_folder, recent_items,
     start_of_today,

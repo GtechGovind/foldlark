@@ -20,6 +20,8 @@ pub enum Age {
     Month(usize),
     /// A year before this one.
     Year(i64),
+    /// A month of a year before this one. Only photos are divided so finely.
+    MonthOf(i64, usize),
     /// The date is not known.
     Unknown,
 }
@@ -74,11 +76,17 @@ impl Group {
 pub struct Today {
     day: i64,
     offset: i64,
+    in_months: bool,
 }
 
 impl Today {
     pub fn new(now: SystemTime, offset: i64) -> Self {
-        Self { day: day_of(now, offset), offset }
+        Self { day: day_of(now, offset), offset, in_months: false }
+    }
+
+    /// Divides the years before this one into their months.
+    pub fn in_months(self) -> Self {
+        Self { in_months: true, ..self }
     }
 
     /// Whether `date` is one of the last `days`, today with them. A date in the future is too.
@@ -105,6 +113,8 @@ impl Today {
             Age::ThisMonth
         } else if year == this_year {
             Age::Month(month)
+        } else if self.in_months {
+            Age::MonthOf(year, month)
         } else {
             Age::Year(year)
         }
@@ -122,6 +132,7 @@ impl Age {
             Self::ThisMonth => 4,
             Self::Month(month) => 20 - month as i64,
             Self::Year(year) => 1_000_000 - year,
+            Self::MonthOf(year, month) => 1_000_000 - 12 * year - month as i64,
             Self::Unknown => i64::MAX,
         }
     }

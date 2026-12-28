@@ -4,6 +4,7 @@
 //! every item its full target name and a `replace` flag. Danger checks, the queue and undo are in
 //! `backend/core/src/operations`.
 
+mod arrive;
 mod between;
 mod care;
 mod com;
@@ -33,6 +34,7 @@ mod tests;
 mod tests_safety;
 mod verify;
 
+pub use arrive::Arriving;
 pub use between::is_between_drives;
 pub use care::Care;
 pub use edits::{apply_edits, clean_up_edits, has_edits, read_field};

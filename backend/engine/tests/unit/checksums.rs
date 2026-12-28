@@ -1,18 +1,14 @@
-use std::sync::atomic::{AtomicU32, Ordering};
-
 use super::*;
 
 const ABC: &str = "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad";
 const ABC_BLAKE3: &str = "6437b3ac38465133ffb63b75273a8db548c558465d79db03fd359c6cd5bd9d85";
 const ABC_MD5: &str = "900150983cd24fb0d6963f7d28e17f72";
 
-struct TestFolder(PathBuf);
+struct TestFolder(crate::free_folder::FreeFolder);
 
 impl TestFolder {
     fn new() -> Self {
-        static NEXT: AtomicU32 = AtomicU32::new(0);
-        let name = format!("engine-sums-{}-{}", std::process::id(), NEXT.fetch_add(1, Ordering::Relaxed));
-        let path = std::env::temp_dir().join(name);
+        let path = crate::free_folder::free_folder("engine-sums");
         fs::create_dir_all(path.join("sub")).unwrap();
         Self(path)
     }
@@ -23,14 +19,8 @@ impl TestFolder {
     }
 }
 
-impl Drop for TestFolder {
-    fn drop(&mut self) {
-        let _ = fs::remove_dir_all(&self.0);
-    }
-}
-
 fn files_door() -> Files {
-    crate::Engine::new(&std::env::temp_dir().join("engine-sums-no-data")).files
+    crate::Engine::new(Path::new("")).files
 }
 
 /// The names with what came out, and the lines nobody knows.

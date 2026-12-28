@@ -25,13 +25,13 @@ fn bitmap(bits: u16) -> Vec<u8> {
 
 #[test]
 fn a_copied_picture_becomes_a_png_with_the_same_colours() {
+    let folder = crate::free_folder::free_folder("bitmap");
     for bits in [8, 24, 32] {
         let png = png_of_bitmap(&bitmap(bits)).unwrap();
         assert!(png.starts_with(b"\x89PNG"));
-        let file = std::env::temp_dir().join(format!("convert-{}-{bits}.png", std::process::id()));
+        let file = folder.join(format!("{bits}.png"));
         std::fs::write(&file, &png).unwrap();
         let pixels = load_picture(&file, 10, &|| false).unwrap();
-        std::fs::remove_file(&file).unwrap();
         assert_eq!((pixels.width, pixels.height), (2, 1));
         assert_eq!(pixels.rgba, [255, 0, 0, 255, 0, 0, 255, 255], "{bits} bits");
     }

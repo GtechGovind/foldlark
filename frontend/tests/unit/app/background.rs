@@ -1,28 +1,25 @@
 //! Life without a window: when the app stays, rests, gives memory back and wakes.
 
-use std::path::PathBuf;
-
 use backend_engine::Engine;
 use gpui::TestAppContext;
 
 use super::*;
 
 /// An app without a window. Its data is in a folder of its own.
-fn app(name: &str, cx: &mut TestAppContext) -> PathBuf {
-    let folder = std::env::temp_dir().join(format!("background-{name}-{}", std::process::id()));
-    std::fs::create_dir_all(&folder).unwrap();
+fn app(name: &str, cx: &mut TestAppContext) -> crate::free_folder::FreeFolder {
+    let folder = crate::free_folder::free_folder(&format!("background-{name}"));
     cx.executor().allow_parking();
     cx.update(|cx| Backend::install(Engine::new(&folder), cx));
     folder
 }
 
-fn end(folder: PathBuf, cx: &mut TestAppContext) {
+fn end(folder: crate::free_folder::FreeFolder, cx: &mut TestAppContext) {
     cx.update(|cx| {
         *cx.default_global::<Background>() = Background::default();
         drop(cx.remove_global::<Backend>());
     });
     cx.run_until_parked();
-    let _ = std::fs::remove_dir_all(folder);
+    drop(folder);
 }
 
 fn rests(cx: &mut TestAppContext) -> bool {

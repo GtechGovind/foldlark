@@ -3,6 +3,7 @@
 //! Private data cannot be logged by mistake: a line holds only numbers and text
 //! that is written in our source code (`&'static str`).
 
+pub mod crash;
 pub mod events;
 mod file;
 pub mod ledger;

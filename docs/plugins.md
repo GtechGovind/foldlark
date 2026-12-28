@@ -8,7 +8,7 @@ needed, asks it questions, and ends it when it misbehaves. This page shows how t
 ## State of this version
 
 `plugins/api` (package `plugin-api`) is complete and has tests with real processes. Each folder under `plugins` has a
-`README.md` with its job. A folder without a `Cargo.toml` is not built yet. `plugins/git` is a small complete example.
+`README.md` with its job. A folder without a `Cargo.toml` holds no program. `plugins/git` is a small complete example.
 This page describes the interface as it is in the code.
 
 Plugins are part of this repository and are built with the app. Programs of other people are add-ons. They run shut in,
@@ -124,6 +124,8 @@ Rules for the plugin's side:
   many threads. Keep shared state behind a lock, or keep none.
 - **Send parts for long work.** `reply.part(&value)` sends some of the answer before the end. Each part also tells
   the app that the plugin is alive. It returns `false` when the app has cancelled the question.
+- **Long work can be paused.** Ask `reply.wish()` between small steps, or call `reply.may_go_on()`, which waits
+  while the app wants the work to stand still and returns `false` when nobody wants the rest.
 - **Check for a cancel between small steps** with `reply.is_cancelled()`, also when you send no parts. After a
   cancel the app waits two seconds for the question to end and then ends the plugin.
 - **Never print to the standard output.** It carries the messages. One stray line makes the app end the plugin as
@@ -154,7 +156,8 @@ without logs.
 
 Whoever uses the app can see every connection in Settings, page "Network". Call `backend_core::logs::ledger::connect` with
 the name of the other computer right before connecting, keep what it gives as long as the connection, and tell it how
-many bytes went each way. `tests/structure.rs` fails for code that connects without it.
+many bytes went each way. `tests/structure.rs` knows the usual calls that connect or listen, and fails for a file
+that has more of them than calls to `ledger::connect`.
 
 ## The app's side
 
@@ -189,6 +192,8 @@ let answer: Answer = plugin.call(&question, Duration::from_secs(10), &|| cancel.
 - **`is_stopped`** is asked about every 50 ms. When it says yes, the plugin gets a cancel and `call` returns
   `Stopped`.
 - **Many threads may call at once.** They share one running program.
+- `call_resting` is `call` for long work that the user can pause. `call_with` also hands over open files: the
+  question gets their numbers in the plugin, which must take and close each of them.
 - The question type must be the same on both sides. Put it where both can use it. A plugin cannot use
   `backend-engine`, so shared types belong in `backend-core`.
 
@@ -219,8 +224,13 @@ One good answer sets the count of failures back to zero. Every error has a `code
    plugin.
 
 A plugin runs as the signed-in user, like the app. One that handles risky files must restrict itself, or is started with
-`Plugin::locked`: then it is in a Windows app container without rights and gets only files that are open already. With
-`draws: false` Windows also refuses it all calls for windows and drawing.
+`Plugin::locked(Lock { name, memory, draws })`: then it is in a Windows app container without rights, with a limit for
+its memory, and gets only files that are open already (`call_with`). With `draws: false` Windows also refuses it all
+calls for windows and drawing. A locked plugin writes no log, and the app ends it a minute after its last answer.
+
+Not every program under `plugins` lives this way. `dialog-helper` runs as long as the app. `sharing` can start with
+the first window. `command-line` is started by the user and asks the app, not the other way round. `admin-helper`
+is started by Windows with administrator rights and talks through a named pipe. Their READMEs say why.
 
 ## The messages
 
@@ -231,20 +241,22 @@ From the app to the plugin:
 
 ```json
 {"Ask":{"id":0,"body":{"CountLines":{"file":"C:\\notes.txt"}}}}
+{"Rest":{"id":0,"rests":true}}
 {"Cancel":{"id":0}}
 ```
 
 From the plugin to the app:
 
 ```json
-{"Hello":{"version":1}}
+{"Hello":{"version":2}}
 {"Part":{"id":0,"body":120}}
 {"Done":{"id":0,"body":{"lines":318}}}
 {"Failed":{"id":0,"code":"not_found"}}
 "Bye"
 ```
 
-`body` is the JSON of your own types. The version is `VERSION` in `plugins/api/src/lib.rs`. It changes when an older
+`body` is the JSON of your own types. `Rest` asks a question to stand still, or to go on. The version is `VERSION`
+in `plugins/api/src/lib.rs`. Add-ons keep their own version, 1, through `serve_as` and `Plugin::speaks`. `VERSION` changes when an older
 plugin would no longer understand the app, or the other way round. The app and its plugins are installed together,
 so a different version means a broken installation.
 

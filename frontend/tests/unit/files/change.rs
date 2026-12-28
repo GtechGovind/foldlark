@@ -32,6 +32,20 @@ fn a_folder_that_vanishes_under_held_files_is_no_target(cx: &mut TestAppContext)
 }
 
 #[gpui::test]
+fn the_name_of_a_new_folder_is_not_lost_with_an_old_one(cx: &mut TestAppContext) {
+    // The list still shows a folder of that name which was moved away a moment ago.
+    let mut test = Test::with(named(&["New folder", "z.txt"]), cx);
+    test.view.update(test.cx, |view, cx| view.select_name("New folder".into(), true, cx));
+    test.cx.run_until_parked();
+    test.cx.simulate_input("mine");
+    test.send(FolderEvent::Rows(Rows { places: Some(vec![None, Some(0)]), ..named(&["z.txt", "New folder"]) }));
+    let facts = |test: &mut Test| test.view.read_with(test.cx, |view, cx| view.rename_facts(cx));
+    assert_eq!(facts(&mut test).unwrap().0, "mine");
+    test.send(instead(2, &["z.txt"]));
+    assert!(facts(&mut test).is_none());
+}
+
+#[gpui::test]
 fn letting_go_after_a_change_never_selects_another_file(cx: &mut TestAppContext) {
     let mut test = Test::with(named(&["b.txt", "c.txt"]), cx);
     test.act(ActionId::SelectAll);

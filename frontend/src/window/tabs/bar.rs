@@ -16,8 +16,9 @@ use gpui_component::{Disableable, Sizable};
 use crate::ui::{
     controls::{icon_button, pressable, quiet, with_shortcut},
     icons::{folder, icon},
-    text::{shortcut, t, t_with},
-    theme::{colors, shadow, sizes},
+    keys,
+    text::{t, t_with},
+    theme::{colors, letters, shadow, sizes},
     touch,
 };
 use crate::window::{
@@ -66,7 +67,7 @@ impl MainWindow {
         // Grey when there is nothing to go to.
         let button = |name, label, action: ActionId, cx: &mut Context<Self>| {
             let is_off = action.action().blocked_by(&self.situation(false, cx)).is_some();
-            icon_button(name, name, with_shortcut(t(label), action))
+            icon_button(name, name, with_shortcut(t(label), action, cx))
                 .disabled(is_off)
                 .on_click(cx.listener(move |this, _, window, cx| this.run_action(action, window, cx)))
         };
@@ -222,7 +223,7 @@ impl MainWindow {
 
     fn close_button(&self, tab: &Tab, at: usize, cx: &mut Context<Self>) -> impl IntoElement {
         let id = tab.id();
-        icon_button(("close-tab", at), "close", with_shortcut(t("window.close_tab"), ActionId::CloseTab))
+        icon_button(("close-tab", at), "close", with_shortcut(t("window.close_tab"), ActionId::CloseTab, cx))
             .with_size(px(20.))
             .size(px(22.))
             .mr(px(-4.))
@@ -243,7 +244,7 @@ fn drag_area() -> Div {
 /// Looks like a box to type in, and opens the search.
 fn search_box(cx: &mut Context<MainWindow>) -> impl IntoElement + use<> {
     let muted = colors(cx).muted;
-    pressable("search", with_shortcut(t("window.find"), ActionId::ShowCommands), cx)
+    pressable("search", with_shortcut(t("window.find"), ActionId::ShowCommands, cx), cx)
         .w(px(300.))
         .flex_shrink(1.)
         .min_w(px(140.))
@@ -256,13 +257,7 @@ fn search_box(cx: &mut Context<MainWindow>) -> impl IntoElement + use<> {
         .cursor_text()
         .child(icon("search", px(18.)).text_color(muted))
         .child(div().flex_1().child(t("window.find")))
-        .children(
-            ActionId::ShowCommands
-                .action()
-                .shortcut
-                .as_ref()
-                .map(|keys| div().text_size(px(12.)).child(shortcut(keys))),
-        )
+        .children(keys::text_of(ActionId::ShowCommands, cx).map(|keys| div().text_size(letters(12., cx)).child(keys)))
         .on_click(cx.listener(|this, _, window, cx| this.run_action(ActionId::ShowCommands, window, cx)))
 }
 

@@ -7,13 +7,12 @@ fn text(path: &Path, style: PathStyle, from: Option<&Path>) -> Result<String, &'
 
 #[test]
 fn a_relative_path_starts_in_the_project_or_where_the_caller_says() {
-    let root = std::env::temp_dir().join(format!("explorer-path-text-{}", std::process::id()));
+    let root = crate::free_folder::free_folder("path-text");
     std::fs::create_dir_all(root.join("project/.git")).unwrap();
     std::fs::create_dir_all(root.join("project/src/deep")).unwrap();
     let file = root.join(r"project\src\deep\a.rs");
     let found = text(&file, PathStyle::Relative, None);
     let given = text(&file, PathStyle::Relative, Some(&root.join("other")));
-    std::fs::remove_dir_all(&root).unwrap();
     assert_eq!(found.as_deref(), Ok(r"src\deep\a.rs"));
     assert_eq!(given.as_deref(), Ok(r"..\project\src\deep\a.rs"));
 }

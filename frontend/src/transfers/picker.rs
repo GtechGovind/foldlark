@@ -26,7 +26,7 @@ use crate::{
         controls::pressable,
         icons::folder,
         text::{t, t_with},
-        theme::{colors, sizes},
+        theme::{colors, letters, sizes},
     },
 };
 
@@ -236,7 +236,7 @@ impl Render for Picker {
                     .px(px(26.))
                     .pt(px(22.))
                     .pb(px(12.))
-                    .text_size(px(18.))
+                    .text_size(letters(18., cx))
                     .font_weight(FontWeight(680.))
                     .child(self.title.clone()),
             )

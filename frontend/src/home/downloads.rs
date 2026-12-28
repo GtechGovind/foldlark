@@ -14,6 +14,7 @@ use crate::{
         controls::text_button,
         text::{size, t, t_with},
         theme::colors,
+        touch,
     },
 };
 
@@ -53,7 +54,7 @@ impl HomeView {
         let opened = download.clone();
         let line = press(("home-download", place), label, Target::Download(download.clone()), cx, |line| {
             line.flex_1()
-                .h(px(48.))
+                .h(px(touch::target(48.)))
                 .gap(px(14.))
                 .rounded(px(10.))
                 .hover(move |line| line.bg(colors.raised))

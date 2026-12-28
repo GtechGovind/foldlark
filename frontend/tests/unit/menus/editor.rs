@@ -157,7 +157,11 @@ fn an_entry_goes_to_the_first_level_and_back(cx: &mut TestAppContext) {
 fn entries_say_where_they_can_go() {
     let row = |label| Row::new("copy", label, crate::menus::Choice::Nothing);
     let other = |id: &str| Row { id: Some(id.to_owned().into()), ..row("menus.other") };
-    let first = Menu { tiles: vec![row("menus.cut")], groups: vec![vec![row("menus.open"), other("x/Pack")]] };
+    let first = Menu {
+        tiles: vec![row("menus.cut")],
+        groups: vec![vec![row("menus.open"), other("x/Pack")]],
+        ..Menu::default()
+    };
     let shown = Levels { first, more: vec![vec![row("menus.checksums")]], others: Some(vec![other("x/Scan")]) };
     let editing = Editing { corner: Point::default(), run: std::rc::Rc::new(|_, _, _| {}) };
     let mut edit = MenuEdit::default();

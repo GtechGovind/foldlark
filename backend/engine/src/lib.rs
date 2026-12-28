@@ -7,16 +7,20 @@ mod answers;
 pub mod archives;
 pub mod bitlocker;
 pub mod burning;
+pub mod cameras;
 pub mod checksums;
 pub mod cloud;
 pub mod compare;
 pub mod connections;
+pub mod diagnostics;
 pub mod dialogs;
 pub mod drive_tools;
 pub mod drives;
 pub mod duplicates;
+pub mod ease;
 pub mod eject;
 pub mod explorer;
+pub mod explorer_import;
 pub mod extensions;
 mod far;
 pub mod files;
@@ -38,6 +42,7 @@ pub mod operations;
 pub mod organise;
 mod own;
 mod path_text;
+pub mod photos;
 pub mod places;
 pub mod portable;
 pub mod private;
@@ -57,10 +62,13 @@ pub mod shelf;
 pub mod shell;
 pub mod sizes;
 pub mod space;
+pub mod sums;
 pub mod sync;
+pub mod taskbar;
 pub mod terminal;
 mod text_index;
 mod text_session;
+pub mod themes;
 pub mod touch;
 mod trees;
 mod unignored;
@@ -73,18 +81,20 @@ pub mod workspaces;
 use std::{io, path::Path};
 
 use backend_core::navigation::Place;
-use files::OpenFolder;
 
 pub use backend_system::shell::instance;
+use files::OpenFolder;
 pub use running::{Cancel, Events, Running};
 pub(crate) use shared::Shared;
 
 /// Everything the window may ask for. Cheap to clone.
 #[derive(Clone)]
 pub struct Engine {
+    pub cameras: cameras::Cameras,
     pub cloud: cloud::Cloud,
     pub compare: compare::Compare,
     pub connections: connections::Connections,
+    pub diagnostics: diagnostics::Diagnostics,
     pub dialogs: dialogs::Dialogs,
     pub drives: drives::Drives,
     pub duplicates: duplicates::Duplicates,
@@ -93,28 +103,30 @@ pub struct Engine {
     pub git: git::Git,
     pub home: home::Home,
     pub inspect: inspect::Inspect,
+    /// This copy of the app remembers nothing after it ends.
+    pub is_private: bool,
     pub last_session: last_session::LastSession,
     pub media: media::Media,
     pub network: network::Network,
     pub menus: menus::Menus,
     pub operations: operations::Operations,
     pub organise: organise::Organise,
-    pub rules: rules::Rules,
+    pub photos: photos::Photos,
     pub places: places::Places,
     pub properties: properties::Properties,
     pub remote: remote::Remote,
+    pub rules: rules::Rules,
     pub scripts: scripts::Scripts,
     pub search: search::Search,
     pub security: security::Security,
     pub settings: settings::SettingsStore,
+    shared: Shared,
     pub sharing: sharing::Sharing,
     pub shell: shell::Shell,
     pub sync: sync::Sync,
-    shared: Shared,
+    pub themes: themes::Themes,
     pub updates: updates::Updates,
     pub versions: versions::Versions,
-    /// This copy of the app remembers nothing after it ends.
-    pub is_private: bool,
     pub views: views::Views,
     pub workspaces: workspaces::Workspaces,
 }
@@ -132,8 +144,11 @@ impl Engine {
         let extensions = extensions::Extensions::new(shared, &archives, &settings);
         let search = search::Search::new(shared, git.clone());
         let home = home::Home::new(shared);
+        let files = files::Files::new(&search, &archives);
         let operations = operations::Operations::new(shared, &archives);
         Self {
+            cameras: cameras::Cameras,
+            diagnostics: diagnostics::Diagnostics::new(shared),
             cloud: cloud::Cloud,
             compare: compare::Compare,
             connections: connections::Connections::new(shared),
@@ -141,7 +156,8 @@ impl Engine {
             drives: drives::Drives::new(&archives),
             duplicates: duplicates::Duplicates,
             extensions: extensions.clone(),
-            files: files::Files::new(&search, &archives),
+            photos: photos::Photos::new(shared, &files),
+            files,
             git,
             home,
             inspect: inspect::Inspect,
@@ -161,6 +177,7 @@ impl Engine {
             sharing: sharing::Sharing::new(shared),
             sync: sync::Sync::new(shared),
             shell: shell::Shell,
+            themes: themes::Themes::new(shared),
             shared: shared.clone(),
             updates: updates::Updates::new(shared),
             versions: versions::Versions,
@@ -171,12 +188,13 @@ impl Engine {
         }
     }
 
-    /// Opens a folder, the Recycle Bin or a list, and keeps sending rows until one of the two is dropped.
+    /// Opens a folder, the Recycle Bin, a list or the photos, and keeps sending rows until one of the two is dropped.
     /// Each opens with the view it was left with, and `look` only says which items are shown.
     pub fn open(&self, place: &Place, look: files::Look) -> io::Result<(Running<files::FolderEvent>, OpenFolder)> {
         let views = Some(self.views.clone());
         match place {
             Place::List(list) => self.organise.open(list.clone(), look, views, &self.files, &self.search),
+            Place::Photos => self.photos.open(self.photos.folders(&self.settings), look),
             _ => self.files.open(place, look, views),
         }
     }
@@ -186,3 +204,7 @@ impl Engine {
         self.shared.close();
     }
 }
+
+#[cfg(test)]
+#[path = "../../../tests/shared/free_folder.rs"]
+mod free_folder;

@@ -146,7 +146,7 @@ pub fn look(ask: Ask) -> Result<Ask, Trouble> {
     let (path, select) = match &ask {
         Ask::Folder(path) | Ask::OpenIn { path, select: false, .. } => (path, false),
         Ask::Select(path) | Ask::OpenIn { path, select: true, .. } => (path, true),
-        Ask::Window | Ask::Ready | Ask::Run { .. } => return Ok(ask),
+        Ask::Window | Ask::Import | Ask::Ready | Ask::Run { .. } => return Ok(ask),
     };
     let found = if select { path.symlink_metadata() } else { path.metadata() };
     let is_file = match found {

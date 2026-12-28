@@ -1,6 +1,6 @@
 use std::{
     ffi::OsString,
-    fs, process,
+    fs,
     sync::atomic::{AtomicBool, Ordering},
     thread,
 };
@@ -38,8 +38,7 @@ fn select(folder: &Path, names: &[&str]) -> Result<()> {
 
 #[test]
 fn files_that_another_program_selects_arrive() {
-    let folder = std::env::temp_dir().join(format!("foldlark selection {}", process::id()));
-    fs::create_dir_all(&folder).unwrap();
+    let folder = crate::free_folder::free_folder("a selection");
     let names = ["a b.txt", "\u{e9}t\u{e9}.txt"];
     names.iter().for_each(|name| fs::write(folder.join(name), "").unwrap());
     let is_done = AtomicBool::new(false);
@@ -71,7 +70,6 @@ fn files_that_another_program_selects_arrive() {
     assert_eq!(found, names);
     // Off the list again.
     assert!(on_com_thread(|| select(&folder, &names)).unwrap().is_err());
-    fs::remove_dir_all(&folder).unwrap();
 }
 
 #[test]

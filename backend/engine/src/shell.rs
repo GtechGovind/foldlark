@@ -10,13 +10,14 @@ use backend_core::{
     settings::Terminal,
 };
 use backend_system::{
-    apps::downloads_folder,
+    apps::{self, downloads_folder},
     folders::link_target,
     input,
     shell::{self, ShellError},
 };
 
 pub use backend_system::{
+    apps::Editor,
     input::{Content, Dragged, is_pen},
     shell::{App, Template, TemplateContent, Verb},
 };
@@ -77,6 +78,16 @@ impl Shell {
     /// Opens `file` with an app from [`Self::offers`]. Sends an error code when it failed.
     pub fn open_with(&self, file: PathBuf, app: App) -> io::Result<Running<&'static str>> {
         once("open-with", move || shell::open_with(&file, &app.id))
+    }
+
+    /// The code editors on this PC, best first. Sends one list.
+    pub fn editors(&self) -> io::Result<Running<Vec<Editor>>> {
+        Running::start("editors", |events, _| _ = events.send(apps::editors()))
+    }
+
+    /// Opens files or folders in the editor with the short name `chosen`, or in the first one found.
+    pub fn open_in_editor(&self, items: Vec<PathBuf>, chosen: String) -> io::Result<Running<&'static str>> {
+        once("editor", move || shell::open_in_editor(&items, &chosen))
     }
 
     /// Shows Windows' own app chooser, where the user can also set the default app.

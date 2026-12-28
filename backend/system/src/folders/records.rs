@@ -2,7 +2,18 @@
 //!
 //! Every read is checked against the buffer's end, because a network drive may answer anything.
 
-use std::{ffi::OsString, os::windows::ffi::OsStringExt};
+use std::{
+    ffi::OsString,
+    fs::File,
+    os::windows::{ffi::OsStringExt, io::AsRawHandle},
+};
+
+use windows::Win32::{
+    Foundation::{ERROR_FILE_NOT_FOUND, ERROR_NO_MORE_FILES, HANDLE},
+    Storage::FileSystem::{FileFullDirectoryInfo, GetFileInformationByHandleEx},
+};
+
+use super::FolderError;
 
 /// Memory for Windows to fill, at an address it accepts.
 pub struct Buffer(Vec<u64>);
@@ -24,6 +35,26 @@ impl Buffer {
     pub fn units(&self) -> &[u16] {
         // SAFETY: the whole vector is initialised, and every u64 is four valid u16.
         unsafe { std::slice::from_raw_parts(self.0.as_ptr().cast(), self.0.len() * 4) }
+    }
+}
+
+/// Reads the next items of an open folder. False when there are no more.
+pub fn fill(folder: &File, buffer: &mut Buffer, is_first: bool) -> Result<bool, FolderError> {
+    // SAFETY: the handle is open, and the pointer and size describe one buffer we own.
+    let filled = unsafe {
+        GetFileInformationByHandleEx(
+            HANDLE(folder.as_raw_handle()),
+            FileFullDirectoryInfo,
+            buffer.pointer(),
+            buffer.size(),
+        )
+    };
+    match filled {
+        Ok(()) => Ok(true),
+        Err(error) if error.code() == ERROR_NO_MORE_FILES.to_hresult() => Ok(false),
+        // An empty drive has no `.` entry, so its very first read finds nothing.
+        Err(error) if is_first && error.code() == ERROR_FILE_NOT_FOUND.to_hresult() => Ok(false),
+        Err(error) => Err(error.into()),
     }
 }
 

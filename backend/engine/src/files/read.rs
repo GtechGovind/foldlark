@@ -45,7 +45,7 @@ pub(super) fn read(
         return gather(cancel, on_batch).map(|()| None);
     }
     match place {
-        Place::Home | Place::Settings | Place::List(_) | Place::Tool(_) => Ok(None),
+        Place::Home | Place::Settings | Place::Photos | Place::List(_) | Place::Tool(_) => Ok(None),
         Place::Folder(folder) if archives.split(folder).is_some() => {
             let job = Job::start(events::FOLDER_OPEN);
             match archives.list(folder, &stopped) {

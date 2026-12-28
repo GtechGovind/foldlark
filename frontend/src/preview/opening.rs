@@ -114,6 +114,7 @@ impl Preview {
                     cx.notify();
                 }
             }
+            media::Preview::Folder => self.folder_look(window, cx),
             media::Preview::Problem(code) => self.fail(code, cx),
             media::Preview::Password { is_wrong } => self.ask_password(is_wrong, window, cx),
             file => {

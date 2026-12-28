@@ -20,7 +20,7 @@ use crate::{
     ui::{
         controls::{component_icon, icon_button, text_button},
         text::{t, t_with},
-        theme::colors,
+        theme::{colors, letters},
     },
 };
 
@@ -190,7 +190,7 @@ impl OwnCommands {
             .when_some(problem, |card, problem| {
                 let text = t(problem_key(problem));
                 let note = div().id("own-problem").role(Role::Alert).aria_label(text);
-                card.child(note.text_size(px(12.5)).text_color(colors(cx).danger).child(text))
+                card.child(note.text_size(letters(12.5, cx)).text_color(colors(cx).danger).child(text))
             })
             .into_any_element()
     }

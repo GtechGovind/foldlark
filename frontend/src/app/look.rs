@@ -4,19 +4,31 @@ use backend_core::{
     logs::{Job, events},
     settings::{Motion, Settings, Touch},
 };
-use backend_engine::instance;
 use gpui::App;
 
-use super::{Backend, dialogs, rules::follow_rules, summon};
+use super::{Backend, dialogs, own_theme, rules::follow_rules, summon, taskbar};
 use crate::{
-    ui::{motion, theme, touch},
+    ui::{
+        keys, language, motion,
+        theme::{self, WindowsEase},
+        touch,
+    },
     window,
 };
 
 /// Call it at the start and after each change of the settings or of Windows' own theme.
 pub fn apply_look(cx: &mut App) {
+    let file = Backend::engine(cx).settings.read(|settings| settings.theme_file.clone());
+    own_theme::follow(&file, cx);
+    show_look(cx);
+}
+
+pub(super) fn show_look(cx: &mut App) {
     let settings = Backend::engine(cx).settings.read(Settings::clone);
-    cx.set_reduce_motion(settings.motion == Motion::Off || !instance::has_animations());
+    language::set(settings.language, cx);
+    let has_animations = cx.try_global::<WindowsEase>().is_none_or(|ease| ease.0.has_animations);
+    cx.set_reduce_motion(settings.motion == Motion::Off || !has_animations);
+    keys::set(&settings, cx);
     motion::set(&settings, cx);
     match settings.touch {
         Touch::Automatic => {}
@@ -40,10 +52,11 @@ pub fn set_touch_mode(is_on: bool, cx: &mut App) {
     });
 }
 
-/// Shows everywhere what someone else changed in the settings.
+/// Shows changed settings everywhere, whoever changed them. All that depends on a setting is here.
 pub fn follow_changes(cx: &mut App) {
     apply_look(cx);
     window::settings_changed(cx);
+    taskbar::settings_changed(cx);
     follow_rules(cx);
     summon::follow(cx);
     dialogs::follow(cx);

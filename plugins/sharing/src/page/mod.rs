@@ -44,7 +44,14 @@ const MOST: usize = 64;
 const PAGE: &str = include_str!("page.html");
 const STYLE: &str = include_str!("page.css");
 const SCRIPT: &str = include_str!("page.js");
-const TEXTS: &str = include_str!("../../../../assets/languages/en-phone.json");
+/// The phone takes its own language.
+const TEXTS: &str = concat!(
+    "{\"en\":",
+    include_str!("../../../../assets/languages/en-phone.json"),
+    ",\"de\":",
+    include_str!("../../../../assets/languages/de-phone.json"),
+    "}"
+);
 
 /// What one page is for.
 pub struct Order<'a> {

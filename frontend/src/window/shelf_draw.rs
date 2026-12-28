@@ -26,7 +26,7 @@ use crate::{
         controls::{icon_button, pressable, text_button},
         icons::icon,
         text::{number, t, t_with},
-        theme::{colors, shadow},
+        theme::{colors, letters, shadow},
         touch,
     },
 };
@@ -222,7 +222,7 @@ impl MainWindow {
                 div().flex_1().min_w_0().child(div().truncate().child(name.clone())).child(
                     div()
                         .truncate()
-                        .text_size(px(12.))
+                        .text_size(letters(12., cx))
                         .text_color(if is_gone { colors.danger } else { colors.muted })
                         .child(place),
                 ),

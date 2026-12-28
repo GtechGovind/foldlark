@@ -2,14 +2,14 @@
 
 use std::ops::Range;
 
-use backend_core::actions::{ActionId, Focus, Shortcut, action_for};
+use backend_core::actions::{ActionId, Focus, Found, KeyMap, Press};
 use gpui::{
     Bounds, Context, EntityInputHandler, InputPreference, Keystroke, KeystrokeEvent, Pixels, Point, UTF16Selection,
     Window, point,
 };
 
 use super::TerminalView;
-use crate::app::Command;
+use crate::{app::Command, ui::keys::keys};
 
 /// What a key means here.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -27,13 +27,17 @@ pub(super) enum Key {
 }
 
 /// `None` for keys that type a letter, which comes as text, and for those of the window.
-pub(super) fn meaning(pressed: &Keystroke, wants_app_keys: bool) -> Option<Key> {
+pub(super) fn meaning(pressed: &Keystroke, wants_app_keys: bool, keys: &KeyMap) -> Option<Key> {
     let held = pressed.modifiers;
     let key = pressed.key.as_str();
     if held.platform || held.function {
         return None;
     }
-    let shortcut = Shortcut { ctrl: held.control, alt: held.alt, shift: held.shift, key };
+    let press = Press { ctrl: held.control, alt: held.alt, shift: held.shift, key: key.to_lowercase() };
+    let action = match keys.find(None, &press, Focus::TextBox) {
+        Found::Action(action) => Some(action),
+        Found::Waits | Found::Nothing => None,
+    };
     match (held.control, held.shift, held.alt, key) {
         (true, _, false, "v") | (false, true, false, "insert") => return Some(Key::Paste),
         (true, false, false, "c") => return Some(Key::CopyOrStop),
@@ -42,11 +46,11 @@ pub(super) fn meaning(pressed: &Keystroke, wants_app_keys: bool) -> Option<Key> 
         (false, true, false, "pagedown") => return Some(Key::Page(-1)),
         // A terminal has no codes for these, so the window keeps them.
         (true, _, _, "tab" | "f4") | (true, true, ..) | (_, _, true, "f4") => {
-            return action_for(shortcut, Focus::TextBox).map(|action| Key::Run(action.id));
+            return action.map(Key::Run);
         }
         _ => {}
     }
-    if action_for(shortcut, Focus::TextBox).is_some_and(|action| action.id == ActionId::ShowTerminal) {
+    if action == Some(ActionId::ShowTerminal) {
         return Some(Key::Run(ActionId::ShowTerminal));
     }
     codes(pressed, wants_app_keys).map(Key::Send)
@@ -114,7 +118,7 @@ impl TerminalView {
             return;
         }
         let wants_app_keys = self.terminal.look(|screen| screen.wants_app_keys());
-        let Some(key) = meaning(&event.keystroke, wants_app_keys) else { return };
+        let Some(key) = meaning(&event.keystroke, wants_app_keys, &keys(cx)) else { return };
         cx.stop_propagation();
         match key {
             Key::Send(codes) => self.type_text(&codes, cx),

@@ -16,7 +16,7 @@ use super::{
 use crate::ui::{
     controls::{choice, icon_button, switch},
     text::t,
-    theme::colors,
+    theme::{colors, letters},
 };
 
 impl BatchRename {
@@ -62,7 +62,7 @@ impl BatchRename {
             .when(is_bad, |card| {
                 let text = t("tools.rename.bad_regex");
                 let note = div().id("bad-regex").role(Role::Alert).aria_label(text);
-                card.child(note.text_size(px(12.5)).text_color(colors(cx).danger).child(text))
+                card.child(note.text_size(letters(12.5, cx)).text_color(colors(cx).danger).child(text))
             })
             .into_any_element()
     }

@@ -29,9 +29,11 @@ const fn ctrl_shift(key: &'static str) -> Option<Shortcut<'static>> {
     Some(Shortcut { ctrl: true, alt: false, shift: true, key })
 }
 
-/// Second shortcuts, for people who come from other programs. Off while typing text.
+/// Goes back or up, as the user set.
+pub(super) const BACKSPACE: Shortcut<'static> = Shortcut { ctrl: false, alt: false, shift: false, key: "backspace" };
+
+/// Second shortcuts, for people who come from other programs.
 pub(super) const ALSO: &[(Option<Shortcut<'static>>, ActionId)] = &[
-    (key("backspace"), ActionId::GoBack),
     (ctrl("l"), ActionId::EditAddress),
     (key("f4"), ActionId::EditAddress),
     (ctrl("e"), ActionId::ShowCommands),
@@ -96,6 +98,8 @@ actions! {
     OpenStack         "action.open_stack"          Window alt("down"), [Folder];
     GoHome            "action.go_home"             Window alt("home"), [];
     OpenRecycleBin    "action.open_recycle_bin"    Window None, [];
+    OpenPhotos        "action.open_photos"         Window None, [];
+    ImportPhotos      "action.import_photos"       Window None, [];
     ShowThisPc        "action.show_this_pc"        Window None, [];
     ShowNetwork       "action.show_network"        Window None, [];
     MapDrive          "action.map_drive"           Window None, [];
@@ -152,12 +156,17 @@ actions! {
     SelectAll         "action.select_all"          Files ctrl("a"), [];
     InvertSelection   "action.invert_selection"    Files ctrl_shift("a"), [];
     SelectMatching    "action.select_matching"     Files ctrl_shift("l"), [];
+    SelectNext        "action.select_next"         Files None, [];
+    SelectPrevious    "action.select_previous"     Files None, [];
+    SelectFirst       "action.select_first"        Files None, [];
+    SelectLast        "action.select_last"         Files None, [];
     ClearSelection    "action.clear_selection"     Files key("escape"), [];
 
     // The selected items.
     Open              "action.open"                Files key("enter"), [Selection];
     OpenInNewTab      "action.open_in_new_tab"     Files ctrl("enter"), [Selection];
     OpenWith          "action.open_with"           Files None, [Selection, FilesHere, OnDisk, OnThisPc];
+    OpenInEditor      "action.open_in_editor"      Files ctrl_shift("o"), [Folder, OnDisk, OnThisPc];
     OpenTerminal      "action.open_terminal"       Files shift("f4"), [Folder, OnDisk, OnThisPc];
     OpenTerminalAsAdmin "action.open_terminal_as_admin" Files None, [Folder, OnDisk, OnThisPc];
     ShowInExplorer    "action.show_in_explorer"    Files None, [FilesHere, OnDisk, OnThisPc];

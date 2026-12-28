@@ -76,14 +76,15 @@ impl MainWindow {
             self.take_off_shelf(items, window, cx);
         }
         self.check_shelf(cx);
-        // Nobody tells when something changes in the Recycle Bin, on a server or on some network drives.
+        // Nobody tells when something changes in the Recycle Bin, on a server or on some network drives, and
+        // photos follow their folders slowly.
         let silent: Vec<_> = self
             .panes
             .iter()
             .filter_map(|(key, pane)| {
                 let folder = pane.shown_folder()?;
-                let is_bin = *self.place_of(*key)? == Place::RecycleBin;
-                (is_bin || folder.read(cx).is_not_watched()).then(|| folder.clone())
+                let is_silent = matches!(self.place_of(*key)?, Place::RecycleBin | Place::Photos);
+                (is_silent || folder.read(cx).is_not_watched()).then(|| folder.clone())
             })
             .collect();
         for folder in silent {

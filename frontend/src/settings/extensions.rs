@@ -28,7 +28,7 @@ use crate::{
         controls::text_button,
         icons::icon,
         text::{t, t_with},
-        theme::colors,
+        theme::{colors, letters},
     },
 };
 
@@ -175,7 +175,11 @@ fn may(want: Want) -> &'static str {
 }
 
 fn muted(id: impl Into<gpui::ElementId>, words: String, cx: &App) -> Stateful<Div> {
-    text(id, words).pt(px(2.)).text_size(px(13.)).font_weight(gpui::FontWeight(450.)).text_color(colors(cx).muted)
+    text(id, words)
+        .pt(px(2.))
+        .text_size(letters(13., cx))
+        .font_weight(gpui::FontWeight(450.))
+        .text_color(colors(cx).muted)
 }
 
 /// Says what an add-on wants, and installs it only after a yes. The safe button has the focus.

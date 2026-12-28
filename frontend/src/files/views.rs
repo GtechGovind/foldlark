@@ -72,7 +72,11 @@ impl FolderView {
     }
 
     /// The user changed the view. It is remembered for this folder, or `change` makes it the view of all folders.
+    /// Photos forget it.
     pub(super) fn view_changed(&mut self, change: impl FnOnce(&mut Settings), cx: &mut Context<Self>) {
+        if self.is_gallery() {
+            return;
+        }
         if self.seen.remember_views {
             self.origin.source = Some(ViewSource::Own);
             self.saver = None;
@@ -85,6 +89,9 @@ impl FolderView {
 
     /// The same for what changes many times in a row.
     pub(super) fn view_changes(&mut self, cx: &mut Context<Self>) {
+        if self.is_gallery() {
+            return cx.notify();
+        }
         if self.seen.remember_views {
             self.origin.source = Some(ViewSource::Own);
         }

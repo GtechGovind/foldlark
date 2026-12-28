@@ -15,6 +15,14 @@ call :give "Drive\shell\explore"
 call :give "CLSID\{52205fd8-5dfb-447d-801a-d0b52f2e83e1}\shell\opennewwindow"
 reg delete "%BEFORE%" /f >nul 2>&1
 
+rem The choice of AutoPlay that starts the app when a camera is plugged in.
+set "AUTOPLAY=%ROOT%\Software\Microsoft\Windows\CurrentVersion\Explorer\AutoplayHandlers"
+reg delete "%AUTOPLAY%\Handlers\FoldlarkImport" /f >nul 2>&1
+for %%E in (ShowPicturesOnArrival CameraMemoryOnArrival) do (
+    reg delete "%AUTOPLAY%\EventHandlers\%%E" /v FoldlarkImport /f >nul 2>&1
+)
+reg delete "%AUTOPLAY%\EventHandlers\WPD\Source\{EF2107D5-A52A-4243-A26B-62D4176D7603}" /v FoldlarkImport /f >nul 2>&1
+
 if "%~1"=="" (
     echo Folders open again as before. If one does not, sign out of Windows and in again.
     pause

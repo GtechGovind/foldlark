@@ -64,6 +64,8 @@ impl Engine {
             Err(error) if error.kind() != io::ErrorKind::NotFound => return Err(error),
             _ => {}
         }
+        // Copies, so that the look is the same and a change to one stays here.
+        copy_files(&data.join("themes"), &folder.path.join("themes"))?;
         let shared = Shared::in_memory(&folder.path, data).map_err(|error| io::Error::other(error.code()))?;
         let engine = Self { is_private: true, last_session: LastSession::none(&shared), ..Self::with(&shared) };
         // Its own lists of files and their text would take long to make. Searching reads the folders instead.
@@ -71,6 +73,8 @@ impl Engine {
         engine.settings.try_out(|settings| {
             (settings.index, settings.text_index, settings.keep_running) = (false, false, false);
             settings.receive_nearby = false;
+            // What is changed here must not reach the user's other PCs.
+            settings.shared_folder.clear();
             // They are in the folder of the usual copy, and could keep something about what is opened here.
             settings.extensions.clear();
         });
@@ -84,6 +88,16 @@ impl Engine {
             events.send(started.is_ok());
         })
     }
+}
+
+/// Copies the files right inside `from`. A folder that is not there has none.
+fn copy_files(from: &Path, to: &Path) -> io::Result<()> {
+    let Ok(entries) = fs::read_dir(from) else { return Ok(()) };
+    fs::create_dir_all(to)?;
+    for entry in entries.flatten().filter(|entry| entry.file_type().is_ok_and(|kind| kind.is_file())) {
+        fs::copy(entry.path(), to.join(entry.file_name()))?;
+    }
+    Ok(())
 }
 
 /// Deletes what private copies left behind when the PC or they themselves ended suddenly.

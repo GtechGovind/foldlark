@@ -28,7 +28,7 @@ use backend_core::{
     items::{Common, Filter, Group, Item, ItemPath, Show, SortBy, SortOrder},
     navigation::{Place, is_remote, server_name},
 };
-use backend_system::{apps::start_of_today, folders::Update, network::is_far};
+use backend_system::{apps::start_of_today, folders::Update, network::is_far, signal::Signal};
 
 pub use backend_system::dates::full_date;
 use below::Reading;
@@ -48,6 +48,8 @@ use crate::{
 
 /// While a slow folder loads, its rows are sent again this often.
 const SHOW_EVERY: Duration = Duration::from_millis(200);
+/// And this many times as rarely as showing takes.
+const SHOW_SHARE: u32 = 10;
 
 /// Showing changes may take one part in this many of the time. With 100,000 items it is slow work.
 const SHARE: u32 = 20;
@@ -140,7 +142,7 @@ pub enum FolderEvent {
 }
 
 /// Talks to the thread of one open folder. Dropping it ends that thread.
-pub struct OpenFolder(Sender<Message>);
+pub struct OpenFolder(Sender<Message>, Option<Arc<Signal>>);
 
 enum Message {
     Look(Look),
@@ -243,7 +245,7 @@ impl Files {
                 events.send(FolderEvent::Failed { code, above: above(&place, code, &archives) });
             }
         })?;
-        Ok((running, OpenFolder(ask)))
+        Ok((running, OpenFolder(ask, None)))
     }
 
     /// Seconds to add to world time for the user's clock.
@@ -282,6 +284,11 @@ impl OpenFolder {
         Refresher(self.0.clone())
     }
 
+    /// Is set when the folder closes, for someone who watches more than the folder itself.
+    pub(crate) fn on_close(&mut self, closed: Arc<Signal>) {
+        self.1 = Some(closed);
+    }
+
     /// Orders and filters the rows in another way.
     pub fn look(&self, look: Look) {
         self.send(Message::Look(look));
@@ -311,6 +318,9 @@ impl OpenFolder {
 impl Drop for OpenFolder {
     fn drop(&mut self) {
         self.send(Message::Stop);
+        if let Some(closed) = &self.1 {
+            closed.set();
+        }
     }
 }
 

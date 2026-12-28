@@ -17,7 +17,7 @@ use crate::{
     app::change_settings,
     ui::{
         text::t,
-        theme::{colors, shadow, sizes},
+        theme::{colors, letters, shadow, sizes},
     },
 };
 
@@ -93,7 +93,7 @@ impl MenuLayer {
     pub(super) fn naming_box(&self, cx: &Context<Self>) -> Option<AnyElement> {
         let naming = self.naming.as_ref()?;
         let colors = colors(cx);
-        let hint = div().text_size(px(12.5)).text_color(colors.muted).child(t("menus.edit.rename.hint"));
+        let hint = div().text_size(letters(12.5, cx)).text_color(colors.muted).child(t("menus.edit.rename.hint"));
         let sheet = div()
             .id("menu-naming")
             .role(Role::Dialog)

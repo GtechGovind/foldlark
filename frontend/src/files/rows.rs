@@ -26,7 +26,7 @@ impl FolderView {
         self.replace_rows(Rows::default(), cx);
         self.folder = None;
         self.selection = Selection::default();
-        self.selected_size = 0;
+        (self.selected_size, self.selected_sign) = (0, 0);
         self.jump = Jump::default();
         self.not_watched = false;
         self.look_changed = false;
@@ -45,7 +45,7 @@ impl FolderView {
         self.origin = Origin::default();
         self.parents_follow(cx);
         cx.notify();
-        if matches!(self.place, Place::Home | Place::Settings | Place::Tool(_)) {
+        if !self.place.has_files() {
             self.reader = Task::ready(());
             return;
         }

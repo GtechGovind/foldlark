@@ -5,6 +5,7 @@
 mod error;
 mod home;
 mod organise;
+mod photos;
 pub mod sync;
 #[cfg(test)]
 #[path = "../../tests/unit/store.rs"]
@@ -23,6 +24,7 @@ pub use error::StoreError;
 pub use home::{SavedHome, SavedPin};
 pub use organise::ToMark;
 pub(crate) use organise::{follow, has_marks};
+pub use photos::{PhotoDate, PhotoDates};
 
 /// The open database. Keep one per app and use it from one thread at a time.
 #[derive(Debug)]

@@ -17,7 +17,7 @@ fn key(place: &Place) -> Option<String> {
         // The id of a list that was removed never comes again.
         Place::List(Listed::Saved(list)) => Some(format!("list {}", list.0)),
         // Nobody asked to keep these words.
-        Place::List(Listed::Found(_)) | Place::Home | Place::Settings | Place::Tool(_) => None,
+        Place::List(Listed::Found(_)) | Place::Home | Place::Settings | Place::Photos | Place::Tool(_) => None,
     }
 }
 

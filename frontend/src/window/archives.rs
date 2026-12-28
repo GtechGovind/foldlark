@@ -24,6 +24,13 @@ impl MainWindow {
         self.active_pane().and_then(Pane::shown_folder).and_then(|folder| folder.read(cx).archive().cloned())
     }
 
+    /// Whether these are in the archive on screen. The preview offers more than a menu does there.
+    pub(super) fn are_packed(&self, items: &[ItemPath], cx: &Context<Self>) -> bool {
+        let place = self.active_panes().map(|panes| &panes.active().current().place);
+        let Some(Place::Folder(folder)) = place else { return false };
+        self.open_archive(cx).is_some() && items.iter().any(|item| item.starts_with(folder))
+    }
+
     /// False when `id` has nothing to do with archives.
     pub(super) fn archive_action(
         &mut self,

@@ -61,7 +61,7 @@ fn small_parts_go_together() {
 type Asked = Rc<RefCell<Vec<Command>>>;
 
 fn open<'a>(name: &str, cx: &'a mut TestAppContext) -> (Entity<SpaceView>, Asked, &'a mut VisualTestContext) {
-    let data = std::env::temp_dir().join(format!("frontend-space-{name}-{}", std::process::id()));
+    let data = crate::free_folder::free_folder(name);
     cx.executor().allow_parking();
     cx.update(|cx| {
         gpui_component::init(cx);

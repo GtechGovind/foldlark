@@ -29,7 +29,7 @@ impl Render for TerminalView {
         let hide = icon_button(
             "hide-terminal",
             "chevron-down",
-            with_shortcut(t("window.terminal.hide"), ActionId::ShowTerminal),
+            with_shortcut(t("window.terminal.hide"), ActionId::ShowTerminal, cx),
         )
         .on_click(cx.listener(|_, _, _, cx| cx.emit(Wants::Hide)));
         let end = icon_button("end-terminal", "close", t("window.terminal.end"))

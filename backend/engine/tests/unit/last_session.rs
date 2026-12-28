@@ -1,29 +1,21 @@
-use std::{path::PathBuf, time::Instant};
+use std::time::Instant;
 
 use backend_core::navigation::{Place, SavedWindow, Tabs};
 
 use super::*;
 
 /// A folder of its own under the system temp folder, removed at the end.
-struct Folder(PathBuf);
+struct Folder(crate::free_folder::FreeFolder);
 
 impl Folder {
     fn new(name: &str) -> Self {
-        let path = std::env::temp_dir().join(format!("last-session-{}-{name}", std::process::id()));
-        let _ = fs::remove_dir_all(&path);
-        fs::create_dir(&path).unwrap();
+        let path = crate::free_folder::free_folder(&format!("last-session-{name}"));
         Self(path)
     }
 
     /// Like a new start of the app.
     fn start(&self) -> LastSession {
         LastSession::new(&Shared::new(&self.0))
-    }
-}
-
-impl Drop for Folder {
-    fn drop(&mut self) {
-        let _ = fs::remove_dir_all(&self.0);
     }
 }
 

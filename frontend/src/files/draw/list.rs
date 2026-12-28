@@ -31,6 +31,7 @@ impl FolderView {
         let lines = if self.is_sideways() { self.name_columns(window, cx) } else { self.lines_below(cx) };
         let place = match &self.place {
             Place::Folder(_) => self.place_name(),
+            Place::Photos => t("window.photos").to_owned(),
             Place::List(list) => tools::name_of(list, cx),
             _ => t("files.bin").to_owned(),
         };

@@ -2,8 +2,15 @@
 
 use super::*;
 use crate::folders::test_folder::TestFolder;
-use std::{cell::Cell, collections::HashSet, fs, os::windows::fs::OpenOptionsExt, path::PathBuf, time::Instant};
-use windows::Win32::System::IO::DeviceIoControl;
+use std::{
+    cell::Cell,
+    collections::HashSet,
+    fs,
+    os::windows::{fs::OpenOptionsExt, io::AsRawHandle},
+    path::PathBuf,
+    time::Instant,
+};
+use windows::Win32::{Foundation::HANDLE, System::IO::DeviceIoControl};
 
 fn list(folder: &Path) -> Result<Vec<Item>, FolderError> {
     let mut all = Vec::new();

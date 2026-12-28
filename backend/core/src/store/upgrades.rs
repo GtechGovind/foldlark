@@ -83,6 +83,13 @@ pub const ALL: &[&str] = &[
         right_modified INTEGER,
         PRIMARY KEY (pair, path)
     ) STRICT, WITHOUT ROWID;",
+    // 7: when photos were taken, in seconds on the camera's clock. Size and date of change tell whether it still holds.
+    "CREATE TABLE photo_dates (
+        path BLOB PRIMARY KEY,
+        size INTEGER NOT NULL,
+        modified INTEGER,
+        taken INTEGER
+    ) STRICT, WITHOUT ROWID;",
 ];
 
 /// Brings the database to the newest version. All missing upgrades are saved together, or none.

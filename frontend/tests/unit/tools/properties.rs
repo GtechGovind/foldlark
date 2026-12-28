@@ -6,7 +6,6 @@ use std::{
     os::windows::fs::MetadataExt,
     path::{Path, PathBuf},
     rc::Rc,
-    sync::atomic::{AtomicU32, Ordering},
     time::{Duration, Instant},
 };
 
@@ -18,14 +17,11 @@ use gpui_component::Root;
 use super::*;
 use crate::ui;
 
-struct Folder(PathBuf);
+struct Folder(crate::free_folder::FreeFolder);
 
 impl Folder {
     fn new() -> Self {
-        static NEXT: AtomicU32 = AtomicU32::new(0);
-        let name = format!("properties-view-{}-{}", std::process::id(), NEXT.fetch_add(1, Ordering::Relaxed));
-        let path = std::env::temp_dir().join(name);
-        fs::create_dir(&path).unwrap();
+        let path = crate::free_folder::free_folder("properties-view");
         Self(path)
     }
 
@@ -40,12 +36,6 @@ impl Folder {
     fn song(&self, name: &str) -> PathBuf {
         let frame: Vec<u8> = [0xFF, 0xFB, 0x90, 0x64].into_iter().chain([0; 413]).collect();
         self.file(name, frame.repeat(200))
-    }
-}
-
-impl Drop for Folder {
-    fn drop(&mut self) {
-        let _ = fs::remove_dir_all(&self.0);
     }
 }
 
@@ -82,7 +72,8 @@ impl<'a> Test<'a> {
             let empty = cx.new(|_| Empty);
             Root::new(empty, window, cx)
         });
-        cx.simulate_resize(size(px(1200.), px(800.)));
+        // High enough for a long path, so that nothing has to be scrolled to.
+        cx.simulate_resize(size(px(1200.), px(1100.)));
         cx.simulate_accessibility_activation();
         let asked = Rc::new(RefCell::new(Vec::new()));
         let heard = asked.clone();

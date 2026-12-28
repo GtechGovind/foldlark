@@ -3,7 +3,7 @@
 use std::io;
 
 use backend_core::settings::{Settings, Theme};
-use backend_engine::{Running, explorer};
+use backend_engine::{Running, explorer, explorer_import::import};
 use gpui::{
     App, AppContext, Context, Entity, FocusHandle, FontWeight, InteractiveElement, IntoElement, ParentElement, Render,
     Role, StatefulInteractiveElement, Styled, Window, div, px,
@@ -17,7 +17,7 @@ use super::{
 use crate::{
     app::{self, Backend},
     transfers::sheet,
-    ui::{controls::text_button, text::t},
+    ui::{controls::text_button, text::t, theme::letters},
     window,
 };
 
@@ -29,6 +29,8 @@ const THEMES: [(Theme, &str); 3] =
 struct FirstRun {
     theme: Theme,
     main_app: bool,
+    /// Pins and options of File Explorer.
+    from_explorer: bool,
     start_with_windows: bool,
     look_for_updates: bool,
     /// Of the main button, so that Enter goes on at once.
@@ -54,6 +56,7 @@ fn open(window: &mut Window, cx: &mut App) {
     let page = cx.new(|cx| FirstRun {
         theme: Backend::engine(cx).settings.read(|settings| settings.theme),
         main_app: false,
+        from_explorer: false,
         start_with_windows: false,
         look_for_updates: false,
         focus: cx.focus_handle(),
@@ -104,11 +107,15 @@ impl Render for FirstRun {
                     .role(Role::Heading)
                     .aria_label(t("first_run.title"))
                     .pb(px(14.))
-                    .text_size(px(24.))
+                    .text_size(letters(24., cx))
                     .font_weight(FontWeight(680.))
                     .child(t("first_run.title")),
             )
             .child(row(t("settings.theme"), segments("settings.theme", Some(self.theme), THEMES, choose, cx)))
+            .child(row(
+                t("settings.import"),
+                switch(t("settings.import"), self.from_explorer, set(|page, is_on| page.from_explorer = is_on), cx),
+            ))
             .children(of_windows)
             .children(updates)
             .child(
@@ -147,6 +154,9 @@ impl FirstRun {
             cx,
         );
         app::updates::window_opened(cx);
+        if self.from_explorer {
+            bring_over(cx);
+        }
         // One after the other: both put a copy of the program into its place.
         let (main_app, starts) = (self.main_app, self.start_with_windows);
         cx.spawn(async move |cx| {
@@ -163,6 +173,25 @@ impl FirstRun {
         })
         .detach();
     }
+}
+
+/// The same as the button on the page "Windows".
+fn bring_over(cx: &mut App) {
+    let engine = Backend::engine(cx);
+    let work = import(&engine.home, &engine.settings);
+    cx.spawn(async move |cx| {
+        let done = match work {
+            Ok(work) => matches!(work.next().await, Some(Ok(_))),
+            Err(_) => false,
+        };
+        cx.update(|cx| {
+            app::follow_changes(cx);
+            if !done {
+                window::tell("settings.import.failed", cx);
+            }
+        });
+    })
+    .detach();
 }
 
 async fn is_done(work: io::Result<Running<Result<(), &'static str>>>) -> bool {

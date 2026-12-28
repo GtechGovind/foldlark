@@ -68,7 +68,7 @@ fn each_kind_of_item_has_its_own_rows() {
     let now = folder_with(1);
     let more = words(
         "copy_to move_to folder_from_selection make_link put_on_shelf checksums older_versions check_for_viruses
-        open_terminal_as_admin show_in_explorer copy_path_as",
+        open_in_editor open_terminal_as_admin show_in_explorer copy_path_as",
     );
     let mut of_folder = more.clone();
     of_folder.insert(8, "share_folder");
@@ -101,7 +101,7 @@ fn each_kind_of_item_has_its_own_rows() {
             words("cut copy rename delete open preview make_archive share send_to copy_path open_terminal properties"),
             words(
                 "copy_to move_to folder_from_selection make_link put_on_shelf checksums compare check_for_viruses
-                open_terminal_as_admin copy_path_as"
+                open_in_editor open_terminal_as_admin copy_path_as"
             )
         ]
     );
@@ -110,8 +110,8 @@ fn each_kind_of_item_has_its_own_rows() {
         [
             words("new_folder new_file paste undo sort view show_hidden refresh open_terminal properties"),
             words(
-                "paste_special select_matching find_duplicates folder_rules copy_path open_terminal_as_admin
-                show_in_explorer copy_path_as"
+                "paste_special select_matching find_duplicates open_in_editor folder_rules copy_path
+                open_terminal_as_admin show_in_explorer copy_path_as"
             )
         ]
     );
@@ -300,7 +300,8 @@ fn blocked_rows_say_why() {
 
 #[test]
 fn shortcuts_come_from_the_action_table() {
-    let text = |id: ActionId| crate::ui::text::shortcut(&id.action().shortcut.unwrap());
+    let map = backend_core::actions::KeyMap::default();
+    let text = |id: ActionId| crate::ui::text::shortcut(map.of(id).next().unwrap());
     assert_eq!(text(ActionId::Cut), "Ctrl X");
     assert_eq!(text(ActionId::NewFolder), "Ctrl Shift N");
     assert_eq!(text(ActionId::Delete), "Del");
@@ -383,6 +384,17 @@ fn the_view_menu_says_where_the_view_comes_from() {
     assert_eq!((title(&path).as_str(), title(&last(&path)).as_str()), (r"View from D:\Photos", "Remove this rule"));
     assert!(last(&path).blocked.is_none());
     assert_eq!(title(&row(ViewSource::Rule(Applies::Content(FileKind::Video)), None)), "View for Videos");
+}
+
+#[test]
+fn photos_offer_nothing_that_belongs_to_one_folder() {
+    let shown = Shown { in_photos: true, ..Shown::default() };
+    let labels = |menu: Menu| menu.groups.into_iter().flatten().map(|row| row.label).collect::<Vec<_>>();
+    let view = labels(view_menu(&shown));
+    assert!(view.contains(&"menus.view.icons") && view.contains(&"menus.view.larger"));
+    assert!(!view.contains(&"menus.view.flat") && !view.contains(&"menus.rule.usual"));
+    let sort = labels(arrange_menu(&shown));
+    assert!(sort.contains(&"menus.sort.date") && sort.contains(&"menus.group"));
 }
 
 #[test]

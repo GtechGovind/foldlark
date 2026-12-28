@@ -54,6 +54,23 @@ pub fn open_from_outside(folder: ItemPath, item: Option<ItemPath>, place: Option
     open_with(Tabs::new(place), Some(start), None, item, cx).detach();
 }
 
+/// Shows a place that is no folder in the window used last, or in a new one when there is none.
+pub fn go_from_outside(place: Place, start: Job, cx: &mut App) {
+    for (handle, view) in windows(cx) {
+        let opened = handle.update(cx, |_, window, cx| {
+            view.update(cx, |this, cx| {
+                this.tabs.open(place.clone(), true);
+                this.show_tab(window, cx);
+                window.activate_window();
+            })
+        });
+        if opened.is_ok_and(|opened| opened.is_ok()) {
+            return start.done(None);
+        }
+    }
+    open_with(Tabs::new(place), Some(start), None, None, cx).detach();
+}
+
 /// Selects this item of the folder that was just opened. Its name came later than the folder.
 pub fn select_from_outside(item: &ItemPath, cx: &mut App) {
     if let Some((handle, view)) = windows(cx).first().cloned() {

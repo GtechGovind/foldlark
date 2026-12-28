@@ -14,7 +14,7 @@ use super::{
     count,
     duplicates::{DuplicatesView, Line, State},
     page::{self, foot, head, message, progress},
-    rows::LINE,
+    rows::line_height,
 };
 use crate::{
     app::Backend,
@@ -43,7 +43,7 @@ impl DuplicatesView {
         let says =
             t_with("tools.duplicates.group", number(copies.files().count())).replacen("{}", &size(copies.size), 1);
         div()
-            .h(LINE)
+            .h(line_height(cx))
             .flex()
             .items_end()
             .px(px(14.))

@@ -5,11 +5,17 @@ use std::time::SystemTime;
 use backend_core::{
     items::{Filter, Filtered, Today, fold, group_items, groups, sort_items},
     logs::{Job, events},
+    navigation::Place,
 };
 
 use super::{FolderEvent, Look, Message, Rows, clock_offset, folder::Folder};
 
 impl Folder<'_> {
+    fn today(&self) -> Today {
+        let today = Today::new(SystemTime::now(), clock_offset());
+        if self.place == Place::Photos { today.in_months() } else { today }
+    }
+
     /// Takes the newest look and keeps everything else for later. True when there was one.
     pub(super) fn take_looks(&mut self) -> bool {
         let mut is_new = false;
@@ -43,11 +49,11 @@ impl Folder<'_> {
     }
 
     pub(super) fn sort(&mut self) {
-        let cancel = self.cancel;
+        let (cancel, today) = (self.cancel, self.today());
         if let Some(sorted) = sort_items(&self.rows.items, self.look.order, &|| cancel.is_stopped()) {
             self.sorted = sorted;
             self.ranks = match self.look.group {
-                Some(by) => group_items(&self.rows.items, &mut self.sorted, by, self.look.order, today()),
+                Some(by) => group_items(&self.rows.items, &mut self.sorted, by, self.look.order, today),
                 None => Vec::new(),
             };
             self.put_below();
@@ -66,15 +72,11 @@ impl Folder<'_> {
         self.hide_below_hidden(&mut visible);
         let places = places.or_else(|| self.moved.take());
         let mut groups = match self.look.group {
-            Some(by) => groups(&self.rows.items, &visible, by, &self.ranks, today()),
+            Some(by) => groups(&self.rows.items, &visible, by, &self.ranks, self.today()),
             None => Vec::new(),
         };
         fold(&mut groups, &mut visible, &self.look.folded);
         let rows = Rows { visible, groups, filtered_out, places, ..self.rows.clone() };
         self.events.send(FolderEvent::Rows(rows));
     }
-}
-
-pub(super) fn today() -> Today {
-    Today::new(SystemTime::now(), clock_offset())
 }

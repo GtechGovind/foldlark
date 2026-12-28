@@ -3,12 +3,12 @@ use std::time::Duration;
 use super::*;
 use crate::{Engine, session::find_drives};
 
-struct TestFolder(PathBuf);
+struct TestFolder(crate::free_folder::FreeFolder);
 
 impl TestFolder {
     /// Holds "disk" with three files, one of them in a folder, and "data" for the engine.
     fn new(name: &str) -> (Self, Engine) {
-        let folder = std::env::temp_dir().join(format!("engine-search-{name}-{}", std::process::id()));
+        let folder = crate::free_folder::free_folder(&format!("engine-search-{name}"));
         fs::create_dir_all(folder.join("disk/inner")).unwrap();
         fs::create_dir_all(folder.join("data")).unwrap();
         for file in ["report.txt", "old report.txt", "inner/report 2.txt"] {
@@ -20,12 +20,6 @@ impl TestFolder {
 
     fn disk(&self) -> PathBuf {
         self.0.join("disk")
-    }
-}
-
-impl Drop for TestFolder {
-    fn drop(&mut self) {
-        let _ = fs::remove_dir_all(&self.0);
     }
 }
 

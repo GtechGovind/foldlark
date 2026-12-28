@@ -1,12 +1,12 @@
-use std::{env, process, thread, time::Instant};
+use std::{thread, time::Instant};
 
 use super::*;
 
-struct Data(PathBuf);
+struct Data(crate::free_folder::FreeFolder);
 
 impl Data {
     fn new(name: &str) -> (Self, Scripts) {
-        let folder = env::temp_dir().join(format!("scripts-{}-{name}", process::id()));
+        let folder = crate::free_folder::free_folder(&format!("scripts-{name}"));
         fs::create_dir_all(folder.join("scripts")).unwrap();
         let shared = Shared::new(&folder);
         let scripts = Scripts::new(&shared, &Archives::new(&shared.data));
@@ -17,12 +17,6 @@ impl Data {
         let path = self.0.join("scripts").join(name);
         fs::write(&path, text).unwrap();
         path
-    }
-}
-
-impl Drop for Data {
-    fn drop(&mut self) {
-        let _ = fs::remove_dir_all(&self.0);
     }
 }
 

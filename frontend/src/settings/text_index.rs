@@ -11,7 +11,7 @@ use crate::{
     app::Backend,
     ui::{
         text::{number, size, t, t_with},
-        theme::colors,
+        theme::{colors, letters},
     },
 };
 
@@ -91,7 +91,7 @@ impl SettingsView {
             let control = div().flex().items_center().gap(px(16.)).child(size(disk)).child(delete);
             row(t("settings.text_index.disk"), control)
         });
-        let stored = div().py(px(8.)).text_size(px(13.)).text_color(colors(cx).muted).child(t(stored));
+        let stored = div().py(px(8.)).text_size(letters(13., cx)).text_color(colors(cx).muted).child(t(stored));
         div().children(state.map(|state| row(state, div()))).children(disk).child(stored).into_any_element()
     }
 }

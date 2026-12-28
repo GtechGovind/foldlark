@@ -22,11 +22,11 @@ use crate::{
 };
 
 /// A folder of our own with a few files, and one more for the engine's data.
-struct TestFolder(PathBuf);
+struct TestFolder(crate::free_folder::FreeFolder);
 
 impl TestFolder {
     fn new(name: &str) -> Self {
-        let folder = std::env::temp_dir().join(format!("palette-{name}-{}", std::process::id()));
+        let folder = crate::free_folder::free_folder(&format!("palette-{name}"));
         fs::create_dir_all(folder.join("disk/inner")).unwrap();
         fs::create_dir_all(folder.join("data")).unwrap();
         for file in ["zqreport.txt", "old zqreport.txt", "zqzebra.png", "inner/zqreport 2.txt"] {
@@ -37,12 +37,6 @@ impl TestFolder {
 
     fn disk(&self) -> PathBuf {
         self.0.join("disk")
-    }
-}
-
-impl Drop for TestFolder {
-    fn drop(&mut self) {
-        let _ = fs::remove_dir_all(&self.0);
     }
 }
 

@@ -3,15 +3,16 @@
 use std::{path::PathBuf, rc::Rc, sync::Arc};
 
 use backend_core::{
-    actions::{ActionId, Needs, Shortcut, Situation},
+    actions::{ActionId, Needs, Situation},
     items::ItemPath,
 };
 use backend_engine::{
     menus::{Choice as OtherChoice, Target},
     shell::{App as OtherApp, Verb},
 };
-use gpui::{App, RenderImage, Rgba, SharedString, Window};
+use gpui::{App, Pixels, RenderImage, Rgba, SharedString, Window};
 
+use super::place::WIDTH;
 use crate::app::Command;
 
 /// Buttons side by side at the top, and below them the rows, in groups with a line between them.
@@ -19,6 +20,8 @@ use crate::app::Command;
 pub struct Menu {
     pub tiles: Vec<Row>,
     pub groups: Vec<Vec<Row>>,
+    /// Set when it opens, once the words are known.
+    pub width: Pixels,
 }
 
 /// One row. Texts are keys from the language file.
@@ -32,7 +35,8 @@ pub struct Row {
     pub id: Option<SharedString>,
     /// Shown instead of the label, for what has a name of its own, such as an app.
     pub name: Option<SharedString>,
-    pub shortcut: Option<Shortcut<'static>>,
+    /// The action whose keys are shown at the right.
+    pub shortcut: Option<ActionId>,
     /// Why it cannot be chosen now.
     pub blocked: Option<&'static str>,
     pub danger: bool,
@@ -69,7 +73,8 @@ pub enum Choice {
 impl Menu {
     /// Leaves out empty groups.
     pub fn new(groups: Vec<Vec<Row>>) -> Self {
-        Self { tiles: Vec::new(), groups: groups.into_iter().filter(|group| !group.is_empty()).collect() }
+        let groups = groups.into_iter().filter(|group| !group.is_empty()).collect();
+        Self { tiles: Vec::new(), groups, width: WIDTH }
     }
 
     pub fn all_mut(&mut self) -> impl Iterator<Item = &mut Row> {
@@ -175,7 +180,7 @@ impl Row {
     pub fn action(id: ActionId, icon: &'static str, label: &'static str, now: &Situation) -> Self {
         let action = id.action();
         Self {
-            shortcut: action.shortcut,
+            shortcut: Some(id),
             blocked: action.blocked_by(now).map(reason),
             ..Self::ask(icon, label, Command::Action(id))
         }

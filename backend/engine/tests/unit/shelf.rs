@@ -1,19 +1,12 @@
 use super::*;
 use std::{fs::File, io::Write};
 
-struct TestFolder(PathBuf);
+struct TestFolder(crate::free_folder::FreeFolder);
 
 impl TestFolder {
     fn new(name: &str) -> Self {
-        let folder = std::env::temp_dir().join(format!("engine-shelf-{name}-{}", std::process::id()));
-        fs::create_dir_all(&folder).unwrap();
+        let folder = crate::free_folder::free_folder(name);
         Self(folder)
-    }
-}
-
-impl Drop for TestFolder {
-    fn drop(&mut self) {
-        let _ = fs::remove_dir_all(&self.0);
     }
 }
 

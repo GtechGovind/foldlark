@@ -11,12 +11,12 @@ use backend_core::{
     navigation::Place,
 };
 
-struct TestFolder(PathBuf);
+struct TestFolder(crate::free_folder::FreeFolder);
 
 impl TestFolder {
     /// "disk" has the folders "large" and "small" and the file "file.txt".
     fn new(name: &str) -> (Self, Engine) {
-        let folder = Self(std::env::temp_dir().join(format!("engine-sizes-{name}-{}", std::process::id())));
+        let folder = Self(crate::free_folder::free_folder(name));
         for (name, size) in [("large/deep/a", 3000), ("small/b", 10), ("file.txt", 100)] {
             let path = folder.0.join("disk").join(name);
             fs::create_dir_all(path.parent().unwrap()).unwrap();
@@ -33,12 +33,6 @@ impl TestFolder {
         let session = Session::new(&self.0.join("index"), Vec::new(), nothing, news).unwrap();
         session.index.add_drive(&self.0.join("disk")).unwrap();
         engine.search.index().use_for_test(session)
-    }
-}
-
-impl Drop for TestFolder {
-    fn drop(&mut self) {
-        let _ = fs::remove_dir_all(&self.0);
     }
 }
 

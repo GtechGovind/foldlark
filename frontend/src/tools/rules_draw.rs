@@ -27,7 +27,7 @@ use crate::{
         controls::{component_icon, icon_button, switch, text_button},
         icons::icon,
         text::{number, t, t_with},
-        theme::{colors, sizes},
+        theme::{colors, letters, sizes},
     },
 };
 
@@ -167,7 +167,7 @@ impl RulesPage {
             .when_some(problem, |card, problem| {
                 let text = t(problem_key(problem));
                 let note = div().id("rule-problem").role(Role::Alert).aria_label(text);
-                card.child(note.text_size(px(12.5)).text_color(colors(cx).danger).child(text))
+                card.child(note.text_size(letters(12.5, cx)).text_color(colors(cx).danger).child(text))
             })
             .into_any_element()
     }
@@ -188,13 +188,13 @@ impl RulesPage {
             .gap(px(10.))
             .child(
                 div()
-                    .h(px(20.))
+                    .min_h(px(20.))
                     .flex_none()
                     .flex()
                     .items_center()
                     .gap(px(14.))
                     .child(part_title(t("tools.rules.files"), cx))
-                    .child(div().text_size(px(13.)).text_color(color).child(status.to_owned())),
+                    .child(div().text_size(letters(13., cx)).text_color(color).child(status.to_owned())),
             )
             .child(
                 list_box("rules-files", t("tools.rules.files"), count, window, cx)

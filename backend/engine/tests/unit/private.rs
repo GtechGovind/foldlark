@@ -2,7 +2,7 @@ use std::collections::BTreeMap;
 
 use backend_core::{
     navigation::{SavedSession, SavedWindow},
-    settings::Settings,
+    settings::{Settings, ThemeFile},
 };
 
 use super::*;
@@ -44,6 +44,9 @@ fn a_private_copy_leaves_no_trace() {
         usual.settings.change(|settings| settings.show_hidden = true).unwrap();
         assert_eq!(run(&usual, Task::Rename { item: other.clone(), name: "usual 2.txt".into() }), 1);
         while usual.home.pin(&place.path("files")).unwrap().next_blocking().is_some() {}
+        let shared = place.folder("cloud").to_string_lossy().into_owned();
+        usual.settings.change(|settings| settings.shared_folder = shared).unwrap();
+        usual.themes.save_new(ThemeFile::default()).unwrap().next_blocking().unwrap().unwrap();
     }
     let before = all_files(&data);
     assert!(before.len() >= 2, "settings and database");
@@ -52,6 +55,8 @@ fn a_private_copy_leaves_no_trace() {
     let engine = Engine::private(&data, &folder).unwrap();
     assert!(engine.is_private && engine.settings.read(|settings| settings.show_hidden && !settings.index));
     assert!(engine.home.pins().is_empty());
+    assert_eq!(fs::read_dir(folder.path.join("themes")).unwrap().count(), 1);
+    assert!(engine.settings.read(|settings| settings.shared_folder.is_empty()));
     assert_eq!(run(&engine, Task::Rename { item: secret.clone(), name: "renamed.txt".into() }), 1);
     engine.home.opened(&place.path("files/renamed.txt"), false);
     while engine.home.pin(&place.path("files")).unwrap().next_blocking().is_some() {}

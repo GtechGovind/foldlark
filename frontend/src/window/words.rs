@@ -36,6 +36,7 @@ pub fn place_name(place: &Place, drives: &[Drive]) -> String {
         Place::Home => t("window.home").into(),
         Place::Settings => t("settings.title").into(),
         Place::RecycleBin => t("window.recycle_bin").into(),
+        Place::Photos => t("window.photos").into(),
         Place::Folder(folder) => folder_name(folder, drives),
         // `MainWindow::place_name` knows the names of lists.
         Place::List(_) => t("tools.list").into(),
@@ -75,6 +76,7 @@ pub fn place_icon(place: &Place) -> Option<&'static str> {
         Place::Home => Some("home"),
         Place::Settings => Some("gear"),
         Place::RecycleBin => Some("trash"),
+        Place::Photos => Some("image"),
         Place::List(list) => Some(tools::icon_of_listed(list)),
         Place::Tool(tool) => Some(pages::icon(tool)),
         Place::Folder(folder) if folder.parent().is_none() => Some(root_icon(folder)),
@@ -172,9 +174,18 @@ pub fn not_listed(code: &str) -> &'static str {
 pub fn settings_problem(code: &str) -> &'static str {
     match code {
         "broken" => "window.settings.broken",
+        "partly_broken" => "window.settings.partly_broken",
         "read_only" => "window.settings.read_only",
         "disk_full" => "window.settings.disk_full",
         _ => "window.settings.failed",
+    }
+}
+
+/// Why no editor opened.
+pub fn no_editor(code: &str) -> &'static str {
+    match code {
+        "no_app" => "window.no_editor",
+        code => not_opened(code),
     }
 }
 

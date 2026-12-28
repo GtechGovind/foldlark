@@ -296,6 +296,25 @@ impl Home {
         })
     }
 
+    /// Adds pins at the end and returns how many are new. Waits for the disk.
+    pub(crate) fn add_pins(&self, paths: &[PathBuf]) -> Result<usize, StoreError> {
+        let mut added = 0;
+        self.save_now(|memory| {
+            for path in paths {
+                if !memory.pins.iter().any(|pin| is_same(&pin.path, path)) {
+                    memory.pins.push(Pin {
+                        path: path.clone(),
+                        kind: ItemKind::Folder,
+                        state: PinState::Ready,
+                        group: None,
+                    });
+                    added += 1;
+                }
+            }
+        })?;
+        Ok(added)
+    }
+
     pub fn unpin(&self, path: &Path) -> io::Result<Running<&'static str>> {
         let path = path.to_owned();
         self.change(move |memory| memory.pins.retain(|pin| !is_same(&pin.path, &path)))
@@ -380,6 +399,12 @@ impl Home {
 
     /// Saves what the memory holds after `change`. The last save always has the newest choices.
     fn save(&self, events: &Events<&'static str>, change: impl FnOnce(&mut Memory)) {
+        if let Err(error) = self.save_now(change) {
+            events.send(error.code());
+        }
+    }
+
+    fn save_now(&self, change: impl FnOnce(&mut Memory)) -> Result<(), StoreError> {
         let job = Job::start(events::HOME_SAVE);
         let saved = self.load().and_then(|()| {
             self.memory().apply(change);
@@ -395,13 +420,11 @@ impl Home {
                 store.save_home_choices(&pins, &never)
             })?
         });
-        match saved {
+        match &saved {
             Ok(()) => job.done(None),
-            Err(error) => {
-                job.failed(error.code());
-                events.send(error.code());
-            }
+            Err(error) => job.failed(error.code()),
         }
+        saved
     }
 
     /// Reads pins and rules the first time.
@@ -680,7 +703,7 @@ pub fn hides(rule: &Never, path: &Path, kind: ItemKind) -> bool {
     }
 }
 
-fn is_same(one: &Path, other: &Path) -> bool {
+pub(crate) fn is_same(one: &Path, other: &Path) -> bool {
     one == other || Path::new(&plain(one)) == Path::new(&plain(other))
 }
 

@@ -14,7 +14,7 @@ use super::links::folder_behind;
 use super::{
     MainWindow,
     going::Step,
-    words::{no_terminal, not_opened, settings_problem},
+    words::{no_editor, no_terminal, not_opened, settings_problem},
 };
 use crate::{
     app::{Backend, Command, FileWork},
@@ -103,6 +103,13 @@ impl MainWindow {
     pub(super) fn choose_app(&mut self, item: ItemPath, window: &mut Window, cx: &mut Context<Self>) {
         let chosen = Backend::engine(cx).shell.choose_app(item);
         self.tell_failures(chosen, not_opened, window, cx);
+    }
+
+    /// In the editor the user chose, or the first one on this PC.
+    pub(super) fn open_in_editor(&mut self, items: Vec<ItemPath>, window: &mut Window, cx: &mut Context<Self>) {
+        let engine = Backend::engine(cx);
+        let opened = engine.shell.open_in_editor(items, engine.settings.read(|settings| settings.editor.clone()));
+        self.tell_failures(opened, no_editor, window, cx);
     }
 
     /// A message at the bottom that stays, with a button that runs `command`.

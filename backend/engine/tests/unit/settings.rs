@@ -2,23 +2,16 @@ use super::*;
 use backend_core::{items::SortBy, settings::Theme};
 
 /// A store in a folder of its own under the system temp folder, removed at the end.
-struct Data(PathBuf);
+struct Data(crate::free_folder::FreeFolder);
 
 impl Data {
     fn new(test: &str) -> Self {
-        let path = std::env::temp_dir().join(format!("settings-test-{test}-{}", std::process::id()));
-        fs::create_dir(&path).unwrap();
+        let path = crate::free_folder::free_folder(&format!("settings-test-{test}"));
         Self(path)
     }
 
     fn store(&self) -> SettingsStore {
         SettingsStore::new(&Shared::new(&self.0))
-    }
-}
-
-impl Drop for Data {
-    fn drop(&mut self) {
-        let _ = fs::remove_dir_all(&self.0);
     }
 }
 

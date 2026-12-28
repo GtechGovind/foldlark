@@ -134,3 +134,27 @@ fn a_song_gets_artists_a_year_and_stars() {
     assert!(write_details(&song, &[("System.Title", Some("No")), ("System.Media.Year", Some("soon"))]).is_err());
     assert_eq!(fs::read(&song).unwrap(), after);
 }
+
+/// One second of silence, as WAV.
+fn sound() -> Vec<u8> {
+    let data = vec![128; 8000];
+    let mut file = b"RIFF".to_vec();
+    file.extend((4 + 24 + 8 + data.len() as u32).to_le_bytes());
+    file.extend(b"WAVEfmt \x10\0\0\0\x01\0\x01\0");
+    file.extend(8000_u32.to_le_bytes());
+    file.extend(8000_u32.to_le_bytes());
+    file.extend(b"\x01\0\x08\0data");
+    file.extend((data.len() as u32).to_le_bytes());
+    file.extend(data);
+    file
+}
+
+#[test]
+fn a_sound_says_its_length() {
+    let folder = TestFolder::new();
+    let path = folder.path("silence.wav");
+    fs::write(&path, sound()).unwrap();
+    let found = read_details(&path, &["System.Title", "System.Media.Duration", "System.No.Such"]).unwrap();
+    let shown: Vec<_> = found.iter().map(|detail| (&*detail.name, &*detail.shown)).collect();
+    assert_eq!(shown, [("System.Title", ""), ("System.Media.Duration", "00:00:01")]);
+}

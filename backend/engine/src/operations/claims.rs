@@ -8,7 +8,11 @@ use std::{
 use backend_core::{items::ItemPath, navigation::split_remote, operations::queue::Claims};
 use backend_system::drives::{Speed, work_drive};
 
-use super::{AdminTask, Layout, Task, look};
+use super::{
+    AdminTask, Layout, Task,
+    camera::{Import, Source},
+    look,
+};
 use crate::archives::{Archives, stem};
 
 /// Asks the drives, so only from a worker thread.
@@ -71,6 +75,11 @@ pub fn claims(task: &Task, archives: &Archives) -> Claims {
         }
         Task::Pack { items, to, .. } => known.bring(items, std::slice::from_ref(to), false),
         Task::Test(items) | Task::Fetch { items, .. } => known.bring(items, &[], false),
+        // Which folders inside get photos is known only once the camera is read.
+        Task::Import(Import { from: Source::Card(card), to, .. }) => {
+            known.bring(std::slice::from_ref(card), std::slice::from_ref(to), false)
+        }
+        Task::Import(Import { from: Source::Phone(_), to, .. }) => known.bring(&[], std::slice::from_ref(to), false),
         // One after another, because all collect in the same folder.
         Task::Burn(items) => {
             known.bring(items, &backend_system::drives::burn_folder().into_iter().collect::<Vec<_>>(), false)

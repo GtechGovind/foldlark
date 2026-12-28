@@ -1,5 +1,8 @@
 "use strict";
-const texts = JSON.parse(document.getElementById("texts").textContent);
+const languages = JSON.parse(document.getElementById("texts").textContent);
+const language = (navigator.languages || []).map((name) => name.split("-")[0]).find((name) => name in languages) || "en";
+const texts = languages[language];
+document.documentElement.lang = language;
 const at = (id) => document.getElementById(id);
 const t = (key, values = {}) => texts[key].replace(/\{(\w+)\}/g, (_, name) => values[name]);
 let base = "/" + location.pathname.split("/")[1];
@@ -9,7 +12,8 @@ function size(bytes) {
   const units = ["bytes", "KB", "MB", "GB", "TB"];
   let unit = 0;
   while (bytes >= 1024 && unit < units.length - 1) { bytes /= 1024; unit += 1; }
-  return `${unit && bytes < 10 ? bytes.toFixed(1) : Math.round(bytes)} ${units[unit]}`;
+  const digits = unit && bytes < 10 ? 1 : 0;
+  return `${bytes.toLocaleString(language, { minimumFractionDigits: digits, maximumFractionDigits: digits })} ${units[unit]}`;
 }
 
 // Shows one moment. Everything that is not named is hidden.

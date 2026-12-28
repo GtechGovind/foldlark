@@ -1,9 +1,6 @@
 //! Every action with a shortcut, on one page. The ones that matter most come first.
 
-use backend_core::{
-    actions::{ACTIONS, ActionId, Area, Shortcut, shortcuts},
-    settings::Backspace,
-};
+use backend_core::actions::{ACTIONS, ActionId, Area, Keys};
 use gpui::{
     AnyElement, App, Context, Div, FontWeight, InteractiveElement, IntoElement, ParentElement, Role,
     StatefulInteractiveElement, Styled, Window, div, px,
@@ -18,7 +15,12 @@ use super::{
 use crate::{
     app::Backend,
     transfers::sheet,
-    ui::{controls::icon_button, text::t, theme::colors},
+    ui::{
+        controls::icon_button,
+        keys::keys,
+        text::t,
+        theme::{colors, letters},
+    },
 };
 
 const WIDTH: f32 = 820.;
@@ -76,13 +78,13 @@ pub fn show_help(window: &mut Window, cx: &mut App) {
             .pb(px(26.))
             .child(column("settings.help.files", file_lines(cx), cx))
             .child(column("settings.help.window", window_lines(cx), cx));
-        let inside = div().child(head()).child(div().max_h(tallest).child(columns).overflow_y_scrollbar());
+        let inside = div().child(head(cx)).child(div().max_h(tallest).child(columns).overflow_y_scrollbar());
         sheet(dialog, WIDTH, 0., t("settings.help.title"), inside, cx)
             .margin_top(if whole.height > px(TOP * 2. + 640.) { px(TOP) } else { top })
     });
 }
 
-fn head() -> Div {
+fn head(cx: &App) -> Div {
     div()
         .h(px(HEAD))
         .flex()
@@ -95,7 +97,7 @@ fn head() -> Div {
                 .role(Role::Heading)
                 .aria_label(t("settings.help.title"))
                 .flex_1()
-                .text_size(px(22.))
+                .text_size(letters(22., cx))
                 .font_weight(FontWeight(680.))
                 .child(t("settings.help.title")),
         )
@@ -106,26 +108,30 @@ fn head() -> Div {
 }
 
 fn column(title: &'static str, lines: Vec<AnyElement>, cx: &App) -> Div {
-    let title =
-        div().pb(px(6.)).text_size(px(13.)).font_weight(FontWeight(640.)).text_color(colors(cx).muted).child(t(title));
+    let title = div()
+        .pb(px(6.))
+        .text_size(letters(13., cx))
+        .font_weight(FontWeight(640.))
+        .text_color(colors(cx).muted)
+        .child(t(title));
     div().flex_1().min_w_0().child(title).children(lines)
 }
 
 fn file_lines(cx: &App) -> Vec<AnyElement> {
-    FILES.into_iter().chain(others(Area::Files)).map(|(name, id)| line(name, id, cx)).collect()
+    FILES.into_iter().chain(others(Area::Files, cx)).map(|(name, id)| line(name, id, cx)).collect()
 }
 
 /// Every line that stands for an action.
 #[cfg(test)]
-pub(super) fn all() -> Vec<(&'static str, ActionId)> {
+pub(super) fn all(cx: &App) -> Vec<(&'static str, ActionId)> {
     let named = FILES.into_iter().chain(PLACES).chain(REST);
-    named.chain(others(Area::Files)).chain(others(Area::Window)).collect()
+    named.chain(others(Area::Files, cx)).chain(others(Area::Window, cx)).collect()
 }
 
 /// The actions with a shortcut that have no short name above, in the order of the one list.
-fn others(area: Area) -> impl Iterator<Item = (&'static str, ActionId)> {
+fn others(area: Area, cx: &App) -> impl Iterator<Item = (&'static str, ActionId)> {
     let is_named = |id| FILES.iter().chain(&PLACES).chain(&REST).any(|(_, named)| *named == id);
-    let has_shortcut = |id| shortcuts(id).next().is_some();
+    let has_shortcut = |id| keys(cx).of(id).next().is_some();
     let others = ACTIONS.iter().filter(move |it| it.area == area && has_shortcut(it.id) && !is_named(it.id));
     others.map(|action| (action.name, action.id))
 }
@@ -136,40 +142,38 @@ fn window_lines(cx: &App) -> Vec<AnyElement> {
     // Only what is switched on.
     if scroll {
         let keys = ["window.key.alt", "settings.help.key.scroll"].map(|key| t(key).to_string());
-        lines.push(with_caps("settings.help.stack", key_caps(keys, cx)));
+        lines.push(with_caps("settings.help.stack", key_caps(keys, cx), cx));
     }
     if swipe {
-        lines.push(with_caps("settings.help.swipe", key_caps([t("settings.help.key.swipe").to_string()], cx)));
+        lines.push(with_caps("settings.help.swipe", key_caps([t("settings.help.key.swipe").to_string()], cx), cx));
     }
-    lines.extend(REST.into_iter().chain(others(Area::Window)).map(|(name, id)| line(name, id, cx)));
+    lines.extend(REST.into_iter().chain(others(Area::Window, cx)).map(|(name, id)| line(name, id, cx)));
     lines
 }
 
 fn line(name: &'static str, id: ActionId, cx: &App) -> AnyElement {
-    with_caps(name, div().children(keys_of(id, cx).map(|keys| caps(&keys, cx))))
+    with_caps(name, div().children(keys_of(id, cx).map(|keys| caps(&keys, cx))), cx)
 }
 
 /// The shortcut people know best. Backspace does what the user chose.
-fn keys_of(id: ActionId, cx: &App) -> Option<Shortcut<'static>> {
-    let mut all = shortcuts(id);
-    let backspace = Shortcut { ctrl: false, alt: false, shift: false, key: "backspace" };
-    let goes_up = Backend::engine(cx).settings.read(|settings| settings.backspace) == Backspace::Up;
-    match id {
-        ActionId::GoBack if !goes_up => Some(backspace),
-        ActionId::GoUp if goes_up => Some(backspace),
-        ActionId::EditAddress => all.find(|keys| keys.ctrl),
-        _ => all.next(),
-    }
+fn keys_of(id: ActionId, cx: &App) -> Option<Keys> {
+    let map = keys(cx);
+    let known = match id {
+        ActionId::GoBack | ActionId::GoUp => map.of(id).find(|keys| keys.first.key == "backspace"),
+        ActionId::EditAddress => map.of(id).find(|keys| keys.first.ctrl),
+        _ => None,
+    };
+    known.or_else(|| map.of(id).next()).cloned()
 }
 
-fn with_caps(name: &'static str, caps: Div) -> AnyElement {
+fn with_caps(name: &'static str, caps: Div, cx: &App) -> AnyElement {
     div()
         .debug_selector(|| name.into())
         .h(px(36.))
         .flex()
         .items_center()
         .gap(px(10.))
-        .text_size(px(14.))
+        .text_size(letters(14., cx))
         .font_weight(FontWeight(500.))
         .child(div().flex_1().min_w_0().truncate().child(t(name)))
         .child(caps)

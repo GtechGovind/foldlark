@@ -15,6 +15,7 @@ mod burn;
 #[cfg(test)]
 #[path = "../../tests/unit/operations/burn.rs"]
 mod burn_tests;
+pub(crate) mod camera;
 mod check;
 mod claims;
 mod copies;
@@ -24,6 +25,10 @@ mod edit;
 #[path = "../../tests/unit/operations/edit.rs"]
 mod edit_tests;
 mod holders;
+pub(crate) mod import;
+#[cfg(test)]
+#[path = "../../tests/unit/operations/import.rs"]
+mod import_tests;
 mod journal;
 #[cfg(test)]
 #[path = "../../tests/unit/operations/kill.rs"]
@@ -114,9 +119,10 @@ use crate::{
 };
 pub use admin::{AdminQuestion, AdminTask, TakenRights, as_admin};
 pub use again::{delete_for_good, leave, retry};
+pub use camera::{Import, Phone, PhoneItem, Source, What};
 pub use check::Trouble;
 pub use holders::{Holder, LetGo};
-pub(crate) use look::{drive_is_there, is_cloud_only, is_gone, is_identical, protected_places, real};
+pub(crate) use look::{drive_is_there, is_cloud_only, is_gone, is_identical, protected_places, real, without_nested};
 pub use new_names::{NewLine, NewNames, NewNamesEvent, RenameList, ToRename};
 pub use rename_many::NAMES_CLASH;
 use settle::Settled;
@@ -246,6 +252,8 @@ pub enum Task {
     },
     /// Items of the Recycle Bin, by their file inside the bin.
     Restore(Vec<ItemPath>),
+    /// Copies from a camera or a phone.
+    Import(Import),
     /// Of one drive, such as `C:\`, or of all.
     EmptyRecycleBin(Option<ItemPath>),
     /// Files on servers. Programs on this PC get a copy that can only be read.

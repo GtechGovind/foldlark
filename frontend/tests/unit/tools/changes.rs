@@ -34,7 +34,7 @@ fn a_time_starts_at_midnight_on_the_users_clock() {
 
 #[gpui::test]
 fn a_click_shows_what_is_there_and_nothing_for_what_is_gone(cx: &mut TestAppContext) {
-    let data = std::env::temp_dir().join(format!("frontend-changes-{}", std::process::id()));
+    let data = crate::free_folder::free_folder("frontend-changes");
     cx.executor().allow_parking();
     cx.update(|cx| {
         gpui_component::init(cx);

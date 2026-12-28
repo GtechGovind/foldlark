@@ -3,7 +3,12 @@
 use gpui::{Context, Entity, EventEmitter, Focusable, FontWeight, Role, Subscription, Window, div, prelude::*, px};
 use gpui_component::input::{Input, InputEvent, InputState};
 
-use crate::ui::{controls::text_button, icons::icon, text::t, theme::colors};
+use crate::ui::{
+    controls::text_button,
+    icons::icon,
+    text::t,
+    theme::{colors, letters},
+};
 
 pub struct PasswordView {
     input: Entity<InputState>,
@@ -84,7 +89,7 @@ impl Render for PasswordView {
                     .role(Role::Status)
                     .aria_label(words)
                     .text_center()
-                    .text_size(px(16.))
+                    .text_size(letters(16., cx))
                     .font_weight(FontWeight(640.))
                     .child(words),
             )

@@ -68,7 +68,8 @@ fn a_far_picture_tells_how_much_is_here_and_can_be_stopped() {
 fn what_cannot_be_shown_has_a_reason() {
     let folder = TestFolder::new();
     assert_eq!(problem(&folder, &folder.path("gone.txt")), "not_found");
-    assert_eq!(problem(&folder, &folder.path("")), "folder");
+    let job = folder.engine().media.preview(folder.path(""), 1000, 80).unwrap();
+    assert!(matches!(job.next_blocking(), Some(Preview::Folder)), "it is looked through in another way");
     assert_eq!(problem(&folder, &folder.file("a.bin", &[0, 1, 2, 3, 0, 0, 7])), "no_preview");
     assert_eq!(problem(&folder, &folder.file("a.jpg", b"no picture")), "damaged");
     assert_eq!(problem(&folder, &folder.file("a.svg", &[0x1F, 0x8B, 8, 0xFF])), "no_codec");

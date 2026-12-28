@@ -22,6 +22,8 @@ There are two kinds of pages. Both ask the window for the work with a `Command`.
 - `drives.rs`, `places.rs`: This PC, and what Windows lists as Network, Libraries and Control Panel.
 - `changes.rs`: files that came, went or got a new name.
 - `space.rs`: where the space of a drive went. `space_map.rs` and `space_lists.rs` draw it.
+- `import`: brings photos from a camera, a phone or a memory card. `mod.rs` follows what is plugged in and starts the
+  import, `draw.rs` draws the page, `browse.rs` shows the files of a phone.
 - `archive.rs`: the dialog that makes an archive.
 - `versions.rs`: older copies that Windows kept, to look at and to restore.
 - `scan.rs`: lets the antivirus look at files, and shows what it says.

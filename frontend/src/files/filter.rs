@@ -20,6 +20,13 @@ pub struct FilterBar {
 }
 
 impl FolderView {
+    /// In the language of now.
+    pub fn name_filter(&self, window: &mut Window, cx: &mut Context<Self>) {
+        if let Some(bar) = &self.filter {
+            bar.input.update(cx, |input, cx| input.set_placeholder(t("files.filter.placeholder"), window, cx));
+        }
+    }
+
     /// Opens the bar, or puts the keyboard back in it.
     pub(super) fn open_filter(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         if self.filter.is_none() {

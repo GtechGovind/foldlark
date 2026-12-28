@@ -2,8 +2,7 @@ use super::*;
 
 #[test]
 fn files_from_earlier_are_named_before_anything_is_written() {
-    let folder = std::env::temp_dir().join(format!("engine-burning-{}", std::process::id()));
-    fs::create_dir(&folder).unwrap();
+    let folder = crate::free_folder::free_folder("burning");
     for name in ["Photo.jpg", "old secret.txt", "photo (2).jpg", "Desktop.ini"] {
         fs::write(folder.join(name), "text").unwrap();
     }
@@ -11,9 +10,9 @@ fn files_from_earlier_are_named_before_anything_is_written() {
     found.sort();
     let all = ["photo.jpg", "photo (2).jpg", "old secret.txt"].map(|name| folder.join(name));
     let none = others(&folder, &all).unwrap();
-    fs::remove_dir_all(&folder).unwrap();
     assert_eq!(found, ["old secret.txt", "photo (2).jpg"]);
     assert!(none.is_empty(), "{none:?}");
+    fs::remove_dir_all(&folder).unwrap();
     assert_eq!(others(&folder, &all), Err(ShellError::NotFound));
 }
 

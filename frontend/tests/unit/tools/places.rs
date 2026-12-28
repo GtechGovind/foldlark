@@ -10,7 +10,7 @@ use crate::ui::theme;
 
 #[gpui::test]
 fn folders_open_here_and_the_rest_in_file_explorer(cx: &mut TestAppContext) {
-    let data = std::env::temp_dir().join(format!("frontend-places-{}", std::process::id()));
+    let data = crate::free_folder::free_folder("frontend-places");
     cx.executor().allow_parking();
     cx.update(|cx| {
         gpui_component::init(cx);
@@ -56,5 +56,4 @@ fn folders_open_here_and_the_rest_in_file_explorer(cx: &mut TestAppContext) {
     // A place Windows cannot list still leads somewhere.
     view.update(cx, |view, cx| view.take(PlaceEvent::Failed("other"), cx));
     assert!(view.read_with(cx, |view, _| matches!(view.state, State::Failed("tools.places.failed"))));
-    let _ = std::fs::remove_dir_all(&data);
 }

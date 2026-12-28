@@ -84,6 +84,9 @@ pub trait Zoom: Render {
 
 /// The size of a picture, a page or a model, in the lower right corner of it.
 pub fn zoom(shown: &Shown, frame: Bounds<Pixels>, window: &Window, cx: &App) -> Option<AnyElement> {
+    if shown.closer.other.is_some() {
+        return None;
+    }
     let kind = shown.kind();
     match &shown.content {
         Content::Picture(view) => Some(zoom_buttons(view, kind, "preview.fit", frame, window, cx)),

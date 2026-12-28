@@ -18,6 +18,8 @@ pub enum Place {
     RecycleBin,
     #[serde(with = "saved::path")]
     Folder(ItemPath),
+    /// All photos and videos of the user's photo folders, by date.
+    Photos,
     /// Files and folders from many places.
     List(Listed),
     /// A page of its own.
@@ -33,6 +35,8 @@ pub enum Tool {
     Network,
     Libraries,
     ControlPanel,
+    /// Brings photos from a camera, a phone or a memory card.
+    Import,
     /// Files and folders that came, went or got a new name.
     Changes,
     /// What fills a drive, by its letter. Without one, the drive Windows runs from.
@@ -53,9 +57,13 @@ impl Tool {
         match self {
             Self::Duplicates(folder) | Self::Compare(folder, _) | Self::Sync(folder, _) => Some(folder),
             Self::Files(file, _) => Some(file.parent().unwrap_or(file)),
-            Self::ThisPc | Self::Network | Self::Libraries | Self::ControlPanel | Self::Changes | Self::Space(_) => {
-                None
-            }
+            Self::ThisPc
+            | Self::Network
+            | Self::Libraries
+            | Self::ControlPanel
+            | Self::Import
+            | Self::Changes
+            | Self::Space(_) => None,
         }
     }
 }
@@ -63,7 +71,12 @@ impl Tool {
 impl Place {
     /// Whether each row has a path of its own, because its items come from many folders.
     pub fn is_gathered(&self) -> bool {
-        matches!(self, Self::RecycleBin | Self::List(_))
+        matches!(self, Self::RecycleBin | Self::Photos | Self::List(_))
+    }
+
+    /// Whether it shows files, not a page of its own.
+    pub fn has_files(&self) -> bool {
+        !matches!(self, Self::Home | Self::Settings | Self::Tool(_))
     }
 }
 
@@ -205,6 +218,11 @@ impl History {
         self.current + 1 < self.visits.len()
     }
 
+    /// Where Up would lead.
+    pub fn above(&self) -> Option<Place> {
+        above(&self.current().place)
+    }
+
     /// Whether Up does something.
     pub fn can_go_up(&self) -> bool {
         self.current().place != Place::Home
@@ -221,7 +239,8 @@ fn above_root(root: Prefix) -> Place {
 fn above(place: &Place) -> Option<Place> {
     match place {
         Place::Home => None,
-        Place::RecycleBin | Place::Settings | Place::List(_) => Some(Place::Home),
+        Place::Tool(Tool::Import) => Some(Place::Photos),
+        Place::RecycleBin | Place::Settings | Place::Photos | Place::List(_) => Some(Place::Home),
         Place::Tool(tool) => Some(tool.folder().map_or(Place::Home, |folder| Place::Folder(folder.to_owned()))),
         // A share is on a PC, and that is in the network. Above a drive there is Home.
         Place::Folder(folder) if server_name(folder).is_some() => Some(Place::Tool(Tool::Network)),

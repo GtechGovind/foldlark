@@ -22,6 +22,7 @@ use super::{
     open::{Beside, Open},
     others, own, place,
     rows::Menu,
+    width,
     work::carry_out,
 };
 use crate::{
@@ -90,7 +91,7 @@ impl MenuLayer {
     pub fn show(&mut self, request: Request, window: &mut Window, cx: &mut Context<Self>) {
         let job = Job::start(events::MENU_OPEN);
         let one = match (&request.items[..], &request.place) {
-            ([item], Place::Folder(_) | Place::Home | Place::List(_)) => Some(item.clone()),
+            ([item], Place::Folder(_) | Place::Home | Place::Photos | Place::List(_)) => Some(item.clone()),
             _ => None,
         };
         if one.as_ref().is_some_and(|item| is_remote(item)) {
@@ -192,7 +193,7 @@ impl MenuLayer {
     /// Like [`Self::open`], when no menu is open.
     pub(super) fn place(
         &mut self,
-        menu: Menu,
+        mut menu: Menu,
         position: Point<Pixels>,
         run: Run,
         window: &mut Window,
@@ -201,6 +202,7 @@ impl MenuLayer {
         if menu.is_empty() {
             return;
         }
+        width::fit(&mut menu, window, cx);
         let before = window.focused(cx);
         let focus = cx.focus_handle();
         focus.focus(window, cx);

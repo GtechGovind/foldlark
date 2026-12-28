@@ -24,7 +24,8 @@ fn a_message_that_makes_no_sense_is_refused() {
         with(5, &[0, 0]),
         with(5, &units("delete")),
         with(5, &long),
-        with(6, &[]),
+        with(6, &[65, 0]),
+        with(7, &[]),
     ];
     for message in wrong {
         assert_eq!(from_message(&message), None, "{message:?}");
@@ -34,7 +35,7 @@ fn a_message_that_makes_no_sense_is_refused() {
 #[test]
 fn every_question_arrives_as_it_was_asked() {
     let odd = PathBuf::from(OsString::from_wide(&[0x43, 0x3A, 0x5C, 0xD800, 0x31]));
-    let mut asks = vec![Ask::Window, Ask::Ready, Ask::Folder(r"C:\a".into()), Ask::Select(odd.clone())];
+    let mut asks = vec![Ask::Window, Ask::Ready, Ask::Import, Ask::Folder(r"C:\a".into()), Ask::Select(odd.clone())];
     for place in PLACES {
         asks.push(Ask::OpenIn { path: odd.clone(), select: place == Where::Tab, place });
     }

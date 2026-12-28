@@ -40,6 +40,8 @@ pub enum OperationKind {
     /// Chosen items went into a new folder.
     Gather,
     Link,
+    /// Photos and files from a camera or a phone.
+    Import,
     /// Take something out of an archive.
     Extract,
     /// Make an archive.
@@ -49,7 +51,7 @@ pub enum OperationKind {
     Edit,
 }
 
-const KINDS: [(OperationKind, &str); 13] = [
+const KINDS: [(OperationKind, &str); 14] = [
     (OperationKind::Copy, "copy"),
     (OperationKind::Move, "move"),
     (OperationKind::Rename, "rename"),
@@ -59,6 +61,7 @@ const KINDS: [(OperationKind, &str); 13] = [
     (OperationKind::Sync, "sync"),
     (OperationKind::Gather, "gather"),
     (OperationKind::Link, "link"),
+    (OperationKind::Import, "import"),
     (OperationKind::Extract, "extract"),
     (OperationKind::Pack, "pack"),
     (OperationKind::ChangeArchive, "change_archive"),

@@ -3,13 +3,8 @@
 use std::{
     cell::RefCell,
     fs,
-    io::ErrorKind,
-    path::PathBuf,
     rc::Rc,
-    sync::{
-        Arc,
-        atomic::{AtomicU32, Ordering},
-    },
+    sync::Arc,
     time::{Duration, Instant},
 };
 
@@ -22,29 +17,13 @@ use crate::ui;
 use backend_core::actions::ActionId;
 
 /// A folder of its own for each test, removed afterwards.
-pub struct TestFolder(pub PathBuf);
+pub struct TestFolder(pub crate::free_folder::FreeFolder);
 
 impl TestFolder {
     pub fn new(files: &[&str]) -> Self {
-        static NEXT: AtomicU32 = AtomicU32::new(0);
-        // Windows gives process ids again, so a test program that was killed can have left one with this name.
-        let folder = loop {
-            let name = format!("files-view-{}-{}", std::process::id(), NEXT.fetch_add(1, Ordering::Relaxed));
-            let folder = std::env::temp_dir().join(name);
-            match fs::create_dir(&folder) {
-                Err(error) if error.kind() == ErrorKind::AlreadyExists => {}
-                made => break made.map(|()| Self(folder)).unwrap(),
-            }
-        };
+        let folder = Self(crate::free_folder::free_folder("files-view"));
         files.iter().for_each(|name| fs::write(folder.0.join(name), "test").unwrap());
         folder
-    }
-}
-
-impl Drop for TestFolder {
-    fn drop(&mut self) {
-        // One test removes the folder itself.
-        let _ = fs::remove_dir_all(&self.0);
     }
 }
 

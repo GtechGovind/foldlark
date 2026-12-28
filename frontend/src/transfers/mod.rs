@@ -15,6 +15,7 @@ mod password;
 mod picker;
 mod queue;
 mod stopped;
+mod taskbar;
 #[cfg(test)]
 #[path = "../../tests/unit/transfers/test_place.rs"]
 mod test_place;
@@ -66,6 +67,7 @@ pub use errors::{error, is_about_archives};
 use history::HistoryList;
 pub use keep::{history_changed, is_working, stop, window_closed};
 pub use parts::{question, sheet};
+pub use taskbar::progress;
 pub use words::name;
 use work::Work;
 
@@ -135,6 +137,7 @@ impl Transfers {
     /// Asks what must be asked, then does the work and shows its progress.
     pub fn start(&mut self, work: FileWork, _: &mut Window, cx: &mut Context<Self>) {
         let task = match work {
+            FileWork::Import(import) => Task::Import(import),
             FileWork::Open(items) => Task::Open(items),
             FileWork::Copy { items, to } => Task::Copy { items, to },
             FileWork::Move { items, to } => Task::Move { items, to },

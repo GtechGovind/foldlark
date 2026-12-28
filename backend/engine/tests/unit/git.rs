@@ -2,11 +2,11 @@ use super::*;
 use crate::Shared;
 
 /// "project" is a repository without any commit, and "data" is for the engine.
-struct TestFolder(PathBuf);
+struct TestFolder(crate::free_folder::FreeFolder);
 
 impl TestFolder {
     fn new(name: &str) -> Self {
-        let folder = std::env::temp_dir().join(format!("engine-git-{name}-{}", std::process::id()));
+        let folder = crate::free_folder::free_folder(&format!("engine-git-{name}"));
         for inside in ["data", "project/.git/objects", "project/.git/refs/heads", "project/src"] {
             fs::create_dir_all(folder.join(inside)).unwrap();
         }
@@ -29,12 +29,6 @@ impl TestFolder {
         let program = own.ancestors().map(|above| above.join("foldlark-git.exe")).find(|program| program.exists());
         let program = program.expect("build it first: cargo build -p plugin-git");
         Git::with_plugin(Plugin::at(program, vec![self.0.join("data").into()]))
-    }
-}
-
-impl Drop for TestFolder {
-    fn drop(&mut self) {
-        let _ = fs::remove_dir_all(&self.0);
     }
 }
 

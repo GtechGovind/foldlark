@@ -17,7 +17,7 @@ use crate::{
         icons::icon,
         motion,
         text::{t, t_with},
-        theme::colors,
+        theme::{colors, letters},
     },
 };
 
@@ -50,7 +50,7 @@ impl Sharing {
             .child(div().font_weight(FontWeight(600.)).child(title.clone()))
             .when(is_moving, |words| words.child(div().pt(px(8.)).pb(px(6.)).child(bar(work.part(), 6., cx))))
             .when(!detail.is_empty(), |words| {
-                words.child(div().text_size(px(13.)).text_color(colors.muted).child(detail.clone()))
+                words.child(div().text_size(letters(13., cx)).text_color(colors.muted).child(detail.clone()))
             });
         let line = row(sign, asks.then_some(Rgba { a: 0.12, ..colors.accent })).flex_wrap();
         line.id(("sharing-work", id))
@@ -164,7 +164,7 @@ impl Sharing {
                     .min_w_0()
                     .child(div().truncate().font_weight(FontWeight(600.)).child(name))
                     .when(!detail.is_empty(), |words| {
-                        words.child(div().text_size(px(13.)).text_color(colors.muted).child(detail))
+                        words.child(div().text_size(letters(13., cx)).text_color(colors.muted).child(detail))
                     }),
             )
     }

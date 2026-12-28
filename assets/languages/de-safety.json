@@ -1,0 +1,19 @@
+{
+  "scan.checking": "Wird geprüft…",
+  "scan.clean": "Es wurde nichts Gefährliches gefunden.",
+  "scan.close": "Schließen",
+  "scan.dangerous": "Diese sind gefährlich. Bitte nicht öffnen.",
+  "scan.failed": "Das Virenschutzprogramm wurde nicht fertig.",
+  "scan.no_antivirus": "Microsoft Defender ist aus oder nicht da. Bitte das eigene Virenschutzprogramm benutzen.",
+  "scan.not_all": "Einige ließen sich nicht prüfen.",
+  "scan.remove": "In Windows-Sicherheit entfernen",
+  "scan.stop": "Abbrechen",
+  "scan.title": "Auf Viren prüfen",
+  "versions.close": "Schließen",
+  "versions.look": "Ansehen",
+  "versions.none": "Windows hat davon keine älteren Versionen behalten.",
+  "versions.of": "{} {}",
+  "versions.restore": "Wiederherstellen",
+  "versions.searching": "Wird gesucht…",
+  "versions.title": "Ältere Versionen"
+}

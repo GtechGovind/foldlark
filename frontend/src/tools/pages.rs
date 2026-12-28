@@ -5,8 +5,8 @@ use backend_engine::operations::Task;
 use gpui::{AnyView, App, AppContext, Entity, Focusable, Window};
 
 use super::{
-    changes::ChangesView, compare::CompareView, drives::DrivesView, duplicates::DuplicatesView, places::PlacesView,
-    side::SideView, space::SpaceView, sync::SyncView,
+    changes::ChangesView, compare::CompareView, drives::DrivesView, duplicates::DuplicatesView, import::ImportView,
+    places::PlacesView, side::SideView, space::SpaceView, sync::SyncView,
 };
 use crate::app::Run;
 
@@ -22,6 +22,7 @@ pub struct PanePage {
 enum Page {
     Drives(Entity<DrivesView>),
     Places(Entity<PlacesView>),
+    Import(Entity<ImportView>),
     Changes(Entity<ChangesView>),
     Space(Entity<SpaceView>),
     Duplicates(Entity<DuplicatesView>),
@@ -37,6 +38,7 @@ impl PanePage {
             Tool::Network | Tool::Libraries | Tool::ControlPanel => {
                 Page::Places(cx.new(|cx| PlacesView::new(tool.clone(), run, cx)))
             }
+            Tool::Import => Page::Import(cx.new(|cx| ImportView::new(run, cx))),
             Tool::Changes => Page::Changes(cx.new(|cx| ChangesView::new(run, cx))),
             Tool::Space(letter) => Page::Space(cx.new(|cx| SpaceView::new(*letter, run, cx))),
             Tool::Duplicates(folder) => Page::Duplicates(cx.new(|cx| DuplicatesView::new(folder.clone(), run, cx))),
@@ -62,6 +64,7 @@ impl PanePage {
         match &self.page {
             Page::Drives(page) => page.clone().into(),
             Page::Places(page) => page.clone().into(),
+            Page::Import(page) => page.clone().into(),
             Page::Changes(page) => page.clone().into(),
             Page::Space(page) => page.clone().into(),
             Page::Duplicates(page) => page.clone().into(),
@@ -73,6 +76,7 @@ impl PanePage {
 
     pub fn focus(&self, window: &mut Window, cx: &mut App) {
         let focus = match &self.page {
+            Page::Import(page) => page.focus_handle(cx),
             Page::Duplicates(page) => page.focus_handle(cx),
             Page::Compare(page) => page.focus_handle(cx),
             Page::Side(page) => page.focus_handle(cx),
@@ -86,6 +90,7 @@ impl PanePage {
     /// F5.
     pub fn refresh(&self, cx: &mut App) {
         match &self.page {
+            Page::Import(page) => page.update(cx, ImportView::look_again),
             Page::Duplicates(page) => page.update(cx, DuplicatesView::look),
             Page::Compare(page) => page.update(cx, CompareView::look),
             Page::Side(page) => page.update(cx, SideView::look),
@@ -98,6 +103,11 @@ impl PanePage {
     /// Files were changed in the app, so the page may show some that are gone.
     pub fn work_ended(&self, task: &Task, cx: &mut App) {
         match &self.page {
+            Page::Import(page) => {
+                if matches!(task, Task::Import(_)) {
+                    page.update(cx, ImportView::look_again);
+                }
+            }
             Page::Duplicates(page) => page.update(cx, |page, cx| page.work_ended(task, cx)),
             Page::Compare(page) => page.update(cx, |page, cx| page.work_ended(task, cx)),
             Page::Sync(page) => page.update(cx, |page, cx| page.work_ended(task, cx)),
@@ -115,6 +125,7 @@ pub fn title(tool: &Tool) -> &'static str {
         Tool::Network => "tools.network.title",
         Tool::Libraries => "tools.libraries.title",
         Tool::ControlPanel => "tools.control_panel.title",
+        Tool::Import => "tools.import.title",
         Tool::Changes => "tools.changes.title",
         Tool::Space(_) => "tools.space.title",
         Tool::Duplicates(_) => "tools.duplicates",
@@ -130,6 +141,7 @@ pub fn icon(tool: &Tool) -> &'static str {
         Tool::Network => "network",
         Tool::Libraries => "folder",
         Tool::ControlPanel => "gear",
+        Tool::Import => "download",
         Tool::Changes => "history",
         Tool::Space(_) => "storage",
         Tool::Duplicates(_) => "copy",

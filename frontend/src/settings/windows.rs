@@ -18,7 +18,11 @@ pub const PAGE: Page = Page {
         &[
             Group {
                 title: "settings.main_app",
-                rows: &[Setting { label: "settings.takeover", control: Part(Part::Takeover) }],
+                rows: &[
+                    Setting { label: "settings.takeover", control: Part(Part::Takeover) },
+                    Setting { label: "settings.autoplay", control: Part(Part::AutoPlay) },
+                    Setting { label: "settings.import", control: Part(Part::FromExplorer) },
+                ],
             },
             Group {
                 title: "settings.sharing",
@@ -50,7 +54,19 @@ pub const PAGE: Page = Page {
                     Setting { label: "settings.version", control: Part(Part::Version) },
                     Setting { label: "settings.look_for_updates", control: Part(Part::DailyLook) },
                     Setting { label: "settings.file", control: Part(Part::SettingsFile) },
+                    Setting { label: "settings.carry", control: Part(Part::Carry) },
+                    Setting { label: "settings.share", control: Part(Part::SharedFolder) },
                     Setting { label: "settings.all", control: Part(Part::Reset) },
+                ],
+            },
+            Group {
+                title: "settings.wrong",
+                rows: &[
+                    Setting { label: "settings.diagnostics", control: Part(Part::Diagnostics) },
+                    Setting {
+                        label: "settings.show_frame_times",
+                        control: Switch(|now| now.show_frame_times, |new, is_on| new.show_frame_times = is_on),
+                    },
                 ],
             },
         ],

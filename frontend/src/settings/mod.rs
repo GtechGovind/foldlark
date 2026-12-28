@@ -1,24 +1,32 @@
 //! The Settings page and the list of shortcuts. A change shows at once and is saved behind it.
 
 mod add_ons;
+mod arrange;
+mod carry;
 mod controls;
+mod diagnostics;
 mod draw;
+mod editor;
 mod explore;
 mod extensions;
 mod files;
 mod first_run;
 mod help;
 mod home;
+mod import;
 mod index;
 mod keys;
 mod look;
 mod network;
 mod never;
 mod options;
+mod own_theme;
+mod photos;
 mod preview;
 mod repair;
 mod sample;
 mod search;
+mod shortcuts;
 mod summon;
 mod takeover;
 mod text_index;
@@ -29,6 +37,7 @@ mod work;
 use std::collections::HashMap;
 
 use backend_core::settings::Settings;
+use backend_engine::themes::Listed;
 use gpui::{AppContext, Context, Entity, Subscription, Task, Window};
 use gpui_component::{
     input::{InputEvent, InputState},
@@ -36,10 +45,15 @@ use gpui_component::{
 };
 
 use self::{
+    diagnostics::Diagnosis,
+    editor::Editors,
+    import::FromExplorer,
     index::IndexPage,
     network::ConnectionList,
     never::NeverList,
     options::{Control, Page, Range},
+    photos::AutoPlay,
+    shortcuts::NewKeys,
     takeover::MainApp,
 };
 use crate::{
@@ -52,13 +66,14 @@ pub use help::show_help;
 pub use repair::check_takeover;
 
 /// In the order of the list at the left.
-static PAGES: [&Page; 10] = [
+static PAGES: [&Page; 11] = [
     &look::PAGE,
     &files::PAGE,
     &home::PAGE,
     &search::PAGE,
     &work::PAGE,
     &keys::PAGE,
+    &shortcuts::PAGE,
     &preview::PAGE,
     &network::PAGE,
     &extensions::PAGE,
@@ -81,6 +96,14 @@ pub struct SettingsView {
     index: IndexPage,
     never: NeverList,
     main_app: MainApp,
+    autoplay: AutoPlay,
+    from_explorer: FromExplorer,
+    diagnosis: Diagnosis,
+    editors: Editors,
+    /// The user's own themes.
+    themes: Vec<Listed>,
+    /// The keys of an action are being changed.
+    new_keys: Option<NewKeys>,
     connections: ConnectionList,
     /// Checks, installs or removes an add-on.
     extension_work: Option<Task<()>>,
@@ -111,7 +134,7 @@ impl SettingsView {
             subscriptions.push(cx.subscribe(&slider, |view, _, event: &SliderEvent, cx| view.slide(range, event, cx)));
             sliders.insert(setting.label, (slider, range));
         }
-        Self {
+        let mut view = Self {
             run,
             page: 0,
             wanted: String::new(),
@@ -122,18 +145,27 @@ impl SettingsView {
             index: IndexPage::default(),
             never: NeverList::default(),
             main_app: MainApp::default(),
+            autoplay: AutoPlay::default(),
+            from_explorer: FromExplorer::default(),
+            diagnosis: Diagnosis::default(),
+            editors: Editors::default(),
+            themes: Vec::new(),
+            new_keys: None,
             connections: ConnectionList::default(),
             extension_work: None,
             asks_reset: false,
             room: draw::Room::of(window.viewport_size().width),
             _subscriptions: subscriptions,
-        }
+        };
+        view.load_parts(cx);
+        view
     }
 
     /// Opens a page and asks for what only this page shows.
     fn go(&mut self, page: usize, window: &mut Window, cx: &mut Context<Self>) {
         self.page = page;
         self.asks_reset = false;
+        self.new_keys = None;
         if !self.wanted.is_empty() {
             self.wanted.clear();
             self.find.update(cx, |find, cx| find.set_value("", window, cx));
@@ -144,11 +176,18 @@ impl SettingsView {
 
     fn load_parts(&mut self, cx: &mut Context<Self>) {
         match PAGES[self.page].title {
-            "settings.files" => self.read_add_ons(cx),
+            "settings.look" => self.read_themes(cx),
+            "settings.files" => {
+                self.find_editors(cx);
+                self.read_add_ons(cx);
+            }
             "settings.home" => self.read_never(cx),
             "settings.search" => self.open_index(cx),
             "settings.network" => self.read_connections(cx),
-            "settings.windows" => self.read_main_app(cx),
+            "settings.windows" => {
+                self.read_main_app(cx);
+                self.read_autoplay(cx);
+            }
             _ => {}
         }
     }
@@ -199,6 +238,7 @@ impl SettingsView {
         if indexes(&new) != indexes(&self.saved) {
             self.read_index(cx);
         }
+        self.find.update(cx, |find, cx| find.set_placeholder(t("settings.find"), window, cx));
         self.saved = new.clone();
         self.now = new;
         for (slider, range) in self.sliders.values() {

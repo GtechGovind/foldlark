@@ -1,7 +1,5 @@
 //! Never with the switches on that change Windows: this PC belongs to somebody.
 
-use std::path::PathBuf;
-
 use backend_engine::Engine;
 use gpui::{KeyDownEvent, KeyUpEvent, Keystroke, Modifiers, TestAppContext, VisualTestContext, size};
 use gpui_component::Root;
@@ -17,9 +15,8 @@ impl Render for Empty {
     }
 }
 
-fn start<'a>(name: &str, cx: &'a mut TestAppContext) -> (PathBuf, &'a mut VisualTestContext) {
-    let data = std::env::temp_dir().join(format!("first-run-{name}-{}", std::process::id()));
-    let _ = std::fs::remove_dir_all(&data);
+fn start<'a>(name: &str, cx: &'a mut TestAppContext) -> (crate::free_folder::FreeFolder, &'a mut VisualTestContext) {
+    let data = crate::free_folder::free_folder(&format!("first-run-{name}"));
     cx.executor().allow_parking();
     cx.update(|cx| {
         gpui_component::init(cx);

@@ -14,7 +14,10 @@ use super::{
     rows::{Choice, Row, reason},
     work::copy_paths,
 };
-use crate::app::Command;
+use crate::{app::Command, files::words::Kind};
+
+/// Nobody reads more files at once in an editor, and to look at the names of very many would hold up the menu.
+const MOST_IN_EDITOR: usize = 100;
 
 /// For what is selected in a folder, or for the folder itself. Without a `folder`, the items are of a list.
 pub fn in_folder(folder: Option<&ItemPath>, items: &[ItemPath], now: &Situation, is_folder: bool) -> Vec<Vec<Row>> {
@@ -50,7 +53,7 @@ fn empty_space(folder: &ItemPath, now: &Situation) -> Vec<Vec<Row>> {
     }
     let as_admin = terminal_as_admin(folder);
     let copy_as = these_as(std::slice::from_ref(folder));
-    vec![rows, looks, vec![rules], vec![copy_path, as_admin, show_in_explorer(folder)], vec![copy_as]]
+    vec![rows, looks, vec![editor(now), rules], vec![copy_path, as_admin, show_in_explorer(folder)], vec![copy_as]]
 }
 
 fn selected(folder: Option<&ItemPath>, items: &[ItemPath], now: &Situation, is_folder: bool) -> Vec<Vec<Row>> {
@@ -87,6 +90,9 @@ fn selected(folder: Option<&ItemPath>, items: &[ItemPath], now: &Situation, is_f
     }
     checks.push(Row::action(ActionId::CheckForViruses, "shield", "menus.check_for_viruses", now));
     let mut places = drive_rows(items, is_folder);
+    if is_folder || (items.len() <= MOST_IN_EDITOR && items.iter().all(is_text)) {
+        places.push(editor(now));
+    }
     if now.in_cloud {
         places.push(Row::action(ActionId::FreeUpSpace, "cloud", "menus.free_space", now));
     }
@@ -118,6 +124,16 @@ pub fn on_home(items: &[ItemPath], is_folder: bool) -> Vec<Vec<Row>> {
     }
     checks.push(Row::ask("shield", "menus.check_for_viruses", Command::CheckForViruses(items.to_vec())));
     vec![checks, places, vec![these_as(items)]]
+}
+
+fn editor(now: &Situation) -> Row {
+    Row::action(ActionId::OpenInEditor, "code", "menus.open_in_editor", now)
+}
+
+/// An editor shows only signs for a picture or a program.
+fn is_text(item: &ItemPath) -> bool {
+    let ending = item.extension().unwrap_or_default().to_string_lossy();
+    matches!(Kind::of_ending(&ending), Kind::Text | Kind::Code | Kind::Other)
 }
 
 /// An image can be shown as a drive, a folder on another PC can get a letter, and one on this PC can be shared.

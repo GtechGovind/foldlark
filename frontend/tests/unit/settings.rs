@@ -14,17 +14,17 @@ use std::{
     fs,
     path::PathBuf,
     rc::Rc,
-    sync::atomic::{AtomicU32, Ordering},
     time::{Duration, Instant},
 };
 
 use backend_core::{
-    actions::{ACTIONS, shortcuts},
+    actions::{ACTIONS, KeyMap},
     items::{Item, ItemKind},
-    settings::{Accent, NewTab, Theme},
+    settings::{Accent, Language, NewTab, Theme},
 };
 use backend_engine::{
     Engine,
+    ease::Ease,
     search::{Explored, IndexDrive, IndexInfo, IndexState, KindShare, TextIndexInfo, TextIndexState},
 };
 use gpui::{
@@ -39,21 +39,11 @@ use crate::{app::Command, menus};
 /// The sheet in a window of 1280 by 800, and in the smallest window.
 const SHEETS: [(f32, f32); 2] = [(1020., 730.), (372., 330.)];
 
-struct Folder(PathBuf);
+struct Folder(crate::free_folder::FreeFolder);
 
 impl Folder {
     fn new() -> Self {
-        static NEXT: AtomicU32 = AtomicU32::new(0);
-        let name = format!("explorer-settings-{}-{}", std::process::id(), NEXT.fetch_add(1, Ordering::Relaxed));
-        let folder = std::env::temp_dir().join(name);
-        fs::create_dir(&folder).unwrap();
-        Self(folder)
-    }
-}
-
-impl Drop for Folder {
-    fn drop(&mut self) {
-        let _ = fs::remove_dir_all(&self.0);
+        Self(crate::free_folder::free_folder("settings-page"))
     }
 }
 
@@ -193,6 +183,79 @@ fn the_keyboard_reaches_and_changes_controls(cx: &mut TestAppContext) {
     test.cx.simulate_keystrokes("tab");
     test.press("enter");
     test.until("endings", |saved| saved.show_endings != Settings::default().show_endings);
+}
+
+fn own_keys(saved: &Settings, action: &str) -> Vec<String> {
+    saved.keys.get(action).cloned().unwrap_or_default()
+}
+
+#[gpui::test]
+fn new_keys_are_pressed_and_taken_from_another_action_after_a_warning(cx: &mut TestAppContext) {
+    let mut test = Test::new(cx);
+    // High enough to click everything without scrolling.
+    test.resize((1020., 4000.));
+    test.open("settings.shortcuts");
+    test.click("keys-rename");
+    test.press("ctrl-m");
+    assert!(test.sees("keys-taken").is_none());
+    test.press("enter");
+    test.until("free keys are saved", |saved| own_keys(saved, "rename") == ["ctrl+m"]);
+
+    // Two presses. The first one belongs to the search.
+    test.click("keys-new_file");
+    test.press("ctrl-k");
+    assert!(test.sees("keys-taken").is_some());
+    test.press("tab");
+    assert!(test.sees("settings.keys.take").is_some());
+    test.click("settings.keys.take");
+    test.until("both changed", |saved| {
+        own_keys(saved, "new_file") == ["ctrl+k tab"] && own_keys(saved, "show_commands") == ["ctrl+e", "f3"]
+    });
+    // Every text says so at once.
+    let shown = test.cx.update(|_, cx| crate::ui::keys::text_of(backend_core::actions::ActionId::ShowCommands, cx));
+    assert_eq!(shown.as_deref(), Some("Ctrl E"));
+
+    test.click("keys-rename");
+    test.press("ctrl-q");
+    test.press("escape");
+    assert!(test.sees("new-keys").is_none());
+    assert_eq!(own_keys(&test.saved(), "rename"), ["ctrl+m"], "Escape changes nothing");
+    test.click("keys-rename");
+    test.click("settings.keys.remove");
+    test.until("no keys", |saved| saved.keys.get("rename").is_some_and(Vec::is_empty));
+    test.click("keys-rename");
+    test.click("settings.keys.usual");
+    test.until("the usual ones", |saved| !saved.keys.contains_key("rename"));
+}
+
+#[gpui::test]
+fn the_toolbar_and_home_are_put_in_order(cx: &mut TestAppContext) {
+    let mut test = Test::new(cx);
+    test.resize((1020., 4000.));
+    test.open("settings.files");
+    let press = |test: &mut Test, name: &'static str| {
+        let button = test.cx.update(|window, _| window.debug_a11y_tree_json()).unwrap_or_default();
+        assert!(button.contains(name), "{name}");
+    };
+    test.cx.simulate_accessibility_activation();
+    test.draw();
+    press(&mut test, "Remove Cut");
+    press(&mut test, "Move Copy up");
+    test.cx.update(|_, cx| app::change_settings(|new| new.toolbar = vec!["copy".into(), "of_the_future".into()], cx));
+    test.until("two buttons", |saved| saved.toolbar.len() == 2);
+    assert!(test.sees("tool-copy").is_some() && test.sees("tool-cut").is_none());
+    test.click("settings.toolbar.usual");
+    test.until("the usual ones", |saved| saved.toolbar == Settings::default().toolbar);
+    test.click("settings.toolbar.add");
+    // The long menu may open with a row under the pointer.
+    test.cx.simulate_keystrokes("home enter");
+    test.until("one more gap", |saved| saved.toolbar.last().is_some_and(|name| name == "gap"));
+
+    test.open("settings.home");
+    test.click("switch-Recent files");
+    test.until("off", |saved| !saved.home_recent);
+    test.click("switch-Show Home");
+    test.until("no Home", |saved| !saved.show_home);
 }
 
 #[gpui::test]
@@ -353,6 +416,34 @@ fn nothing_is_read_again_for_a_page_that_is_not_on_the_screen(cx: &mut TestAppCo
 #[gpui::test]
 fn every_page_fits_in_a_large_and_in_the_smallest_window(cx: &mut TestAppContext) {
     let mut test = Test::new(cx);
+    all_pages_fit(&mut test);
+}
+
+#[gpui::test]
+fn long_german_words_and_larger_text_fit_too(cx: &mut TestAppContext) {
+    let mut test = Test::new(cx);
+    test.cx.update(|_, cx| {
+        let ease = Ease { contrast: None, text: 150, has_animations: true };
+        cx.set_global(theme::WindowsEase(ease));
+        app::change_settings(|new| new.language = Language::German, cx);
+    });
+    test.until("the language", |saved| saved.language == Language::German);
+    assert_eq!(t("settings.title"), "Einstellungen");
+    all_pages_fit(&mut test);
+}
+
+#[gpui::test]
+fn letters_of_every_writing_can_be_typed(cx: &mut TestAppContext) {
+    let mut test = Test::new(cx);
+    test.click("settings-find");
+    for word in ["写真", "しゃしん", "तस्वीरें", "صور"] {
+        test.cx.simulate_keystrokes("ctrl-a");
+        test.cx.simulate_input(word);
+        assert_eq!(test.view.read_with(test.cx, |view, _| view.wanted.clone()), word);
+    }
+}
+
+fn all_pages_fit(test: &mut Test) {
     for sheet in SHEETS {
         test.resize(sheet);
         for page in PAGES {
@@ -404,10 +495,10 @@ fn every_action_with_a_shortcut_is_on_the_page(cx: &mut TestAppContext) {
     test.resize((1280., 2400.));
     test.cx.update(show_help);
     test.draw();
-    let lines = help::all();
+    let lines = test.cx.update(|_, cx| help::all(cx));
     for action in ACTIONS {
         let found = lines.iter().filter(|(_, id)| *id == action.id).count();
-        assert_eq!(found, usize::from(shortcuts(action.id).next().is_some()), "{}", action.name);
+        assert_eq!(found, usize::from(KeyMap::default().of(action.id).next().is_some()), "{}", action.name);
     }
     for (name, _) in lines {
         assert!(test.sees(name).is_some(), "{name}");
@@ -448,6 +539,67 @@ fn what_is_drawn_on_colours_can_be_seen(cx: &mut TestAppContext) {
             }
         }
     });
+}
+
+#[gpui::test]
+fn the_report_is_seen_before_it_can_be_saved(cx: &mut TestAppContext) {
+    let mut test = Test::new(cx);
+    let logs = test.folder.0.join("logs");
+    fs::create_dir_all(&logs).unwrap();
+    fs::write(logs.join("app.log"), "{\"event\":\"app.ready\"}\n".repeat(500)).unwrap();
+    test.resize((1020., 4000.));
+    test.open("settings.windows");
+    assert!(test.sees("settings.diagnostics.save").is_none());
+    test.click("settings.diagnostics.look");
+    let limit = Instant::now() + Duration::from_secs(20);
+    while test.sees("report").is_none() {
+        assert!(Instant::now() < limit);
+        std::thread::sleep(Duration::from_millis(5));
+        test.draw();
+    }
+    let (report, content) = (test.sees("report").unwrap(), test.sees("settings-content").unwrap());
+    assert!(report.left() >= content.left() && report.right() <= content.right(), "{report:?}");
+    assert!(test.sees("settings.diagnostics.save").is_some());
+    test.click("report");
+    test.press("end");
+    test.press("pageup");
+    let top = test.view.read_with(test.cx, |view, _| match &view.diagnosis {
+        Diagnosis::Shown { top, report, .. } => Some((*top, report.lines.len())),
+        _ => None,
+    });
+    assert_eq!(top, Some((489, 502)));
+    test.click("settings.diagnostics.close");
+    assert!(test.sees("report").is_none());
+}
+
+#[gpui::test]
+fn folders_with_photos_are_added_beside_the_usual_one_and_removed(cx: &mut TestAppContext) {
+    let mut test = Test::new(cx);
+    // High enough to click everything without scrolling.
+    test.resize((1020., 4000.));
+    test.open("settings.files");
+    let chosen = |test: &mut Test| {
+        test.cx.update(|_, cx| Backend::engine(cx).settings.read(|settings| settings.photo_folders.clone()))
+    };
+    let (usual, new) = (PathBuf::from(r"C:\Pictures"), PathBuf::from(r"D:\Photos"));
+    test.view.update(test.cx, |view, cx| {
+        let new = new.clone();
+        view.change(
+            move |settings| settings.add_photo_folders(std::slice::from_ref(&usual), &[new.clone(), new.clone()]),
+            cx,
+        );
+    });
+    test.draw();
+    assert_eq!(chosen(&mut test), [r"C:\Pictures", r"D:\Photos"]);
+    // Adding one more does not bring back the usual one.
+    test.click("settings.photo_folders.remove");
+    test.draw();
+    let left = chosen(&mut test);
+    assert_eq!(left.len(), 1);
+    test.view.update(test.cx, |view, cx| {
+        view.change(|settings| settings.add_photo_folders(&[r"C:\Pictures".into()], &[r"E:\More".into()]), cx);
+    });
+    assert_eq!(chosen(&mut test), [left[0].as_str(), r"E:\More"]);
 }
 
 #[gpui::test]
