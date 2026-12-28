@@ -73,7 +73,8 @@ fn each_kind_of_item_has_its_own_rows() {
         labels(&rows(&[], &folder, &folder_with(0), None)),
         words(
             "new_folder new_file paste undo sort view show_hidden refresh open_terminal
-            open_terminal_as_admin copy_path show_in_explorer properties"
+            open_terminal_as_admin copy_path show_in_explorer older_versions
+            check_for_viruses properties"
         )
     );
     let split = Situation { is_split: true, ..now };
