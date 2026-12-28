@@ -173,6 +173,7 @@ pub struct MainWindow {
     touch: touch::Touching,
     _touch: gpui::Task<()>,
     pasted: Option<pasted::Pasted>,
+    began: Vec<pasted::Began>,
     /// Opens what files are held over.
     spring: spring::Spring,
     cover: Option<cover::OpenCover>,
@@ -259,6 +260,7 @@ impl MainWindow {
             touch: touch::Touching::default(),
             _touch: touch::follow(window, cx),
             pasted: None,
+            began: Vec::new(),
             spring: spring::Spring::default(),
             cover: None,
             shelf: shelf::Shelf::new(cx),

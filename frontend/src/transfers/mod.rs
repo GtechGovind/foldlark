@@ -100,6 +100,8 @@ pub struct Transfers {
 
 /// Work has ended, and the window may have to follow it.
 pub struct Ended {
+    /// What [`Transfers::start`] gave for this work.
+    pub id: usize,
     /// Parts were joined, and nothing was there to compare them with.
     pub unchecked: bool,
     pub task: Task,
@@ -134,8 +136,8 @@ impl Transfers {
         this
     }
 
-    /// Asks what must be asked, then does the work and shows its progress.
-    pub fn start(&mut self, work: FileWork, _: &mut Window, cx: &mut Context<Self>) {
+    /// Asks what must be asked, then does the work and shows its progress. Gives the number of this work.
+    pub fn start(&mut self, work: FileWork, _: &mut Window, cx: &mut Context<Self>) -> usize {
         let task = match work {
             FileWork::Import(import) => Task::Import(import),
             FileWork::Open(items) => Task::Open(items),
@@ -192,10 +194,10 @@ impl Transfers {
             FileWork::Undo => Task::Undo(None),
             FileWork::Redo => Task::Redo(None),
         };
-        self.begin(task, cx);
+        self.begin(task, cx)
     }
 
-    fn begin(&mut self, task: Task, cx: &mut Context<Self>) {
+    fn begin(&mut self, task: Task, cx: &mut Context<Self>) -> usize {
         let id = self.next_id;
         self.next_id += 1;
         let engine = Backend::engine(cx);
@@ -227,6 +229,7 @@ impl Transfers {
         }
         self.works.push(work);
         cx.notify();
+        id
     }
 
     fn work(&mut self, id: usize) -> Option<&mut Work> {
@@ -292,6 +295,7 @@ impl Transfers {
             && summary.problem.is_none()
             && !summary.cancelled;
         let ended = Ended {
+            id,
             task: work.task.clone(),
             made: summary.made.clone(),
             placed: summary.placed.clone(),

@@ -42,8 +42,12 @@ impl MainWindow {
         }
         if focus == Focus::Files && !self.press(event, None, Focus::Other, window, cx) {
             let held = event.keystroke.modifiers;
-            // Only what types. Enter and the like may be for something inside the list, such as a column name.
-            if !held.control && !held.alt && event.keystroke.key.chars().count() == 1 {
+            let is_letter = !held.control && !held.alt && event.keystroke.key.chars().count() == 1;
+            // The list would move its mark with these.
+            let is_move =
+                matches!(event.keystroke.key.as_str(), "up" | "down" | "home" | "end" | "pageup" | "pagedown");
+            // Enter and the like may be for something inside the list, such as a column name.
+            if is_letter || is_move && (held.control || held.shift) {
                 self.press(event, None, focus, window, cx);
             }
         }

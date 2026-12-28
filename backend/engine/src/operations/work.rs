@@ -114,7 +114,11 @@ impl<'a> Worker<'a> {
             Task::Copy { items, to } => self.bring_into(Mode::Copy, items, &to),
             Task::Move { items, to } => self.bring_into(Mode::Move, items, &to),
             Task::Again { items, moving } => self.bring_again(if moving { Mode::Move } else { Mode::Copy }, items),
-            Task::Rename { item, name } => self.rename(&item, &name),
+            Task::Rename { item, name } => {
+                self.note_new_in(item.parent().unwrap_or(&item), |this| this.rename(&item, &name));
+                // Not always the name that was typed, when that one was taken.
+                self.summary.made = self.summary.placed.first().cloned();
+            }
             Task::RenameMany(items) => self.rename_many(&items),
             Task::New { inside, name, kind } => self.make_new(&inside, &name, kind),
             Task::NewFrom { inside, name, template } => self.make_from(&inside, &name, template),

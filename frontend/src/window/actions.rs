@@ -395,7 +395,8 @@ impl MainWindow {
 
     pub(super) fn work(&mut self, work: FileWork, window: &mut Window, cx: &mut Context<Self>) {
         self.remember_paste(&work, cx);
-        self.transfers.update(cx, |transfers, cx| transfers.start(work, window, cx));
+        let id = self.transfers.update(cx, |transfers, cx| transfers.start(work, window, cx));
+        self.remember_work(id, cx);
     }
 
     /// Settings has a tab of its own, and never more than one in a window.

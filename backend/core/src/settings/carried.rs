@@ -8,7 +8,7 @@ use serde_json::{Map, Value};
 use super::{Settings, SettingsError, file::is_usable};
 
 /// What belongs to one PC only: its drives, its windows and what runs there.
-const STAYS: [&str; 16] = [
+const STAYS: [&str; 17] = [
     "window",
     "index",
     "index_skips",
@@ -21,6 +21,7 @@ const STAYS: [&str; 16] = [
     "photo_folders",
     "import_folder",
     "add_ons",
+    "extensions",
     "text_index",
     "text_index_folders",
     "welcomed",

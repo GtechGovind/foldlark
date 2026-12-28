@@ -206,7 +206,7 @@ fn rename_explains_bad_names_and_asks_when_the_name_is_taken() {
     assert_eq!(place.read("taken.txt"), "taken");
     assert_eq!(place.run(rename("PHOTO.txt")).summary.done, 1);
     let ran = place.run_with(rename("taken.txt"), all(Answer::KeepBoth));
-    assert_eq!(ran.summary.done, 1);
+    assert_eq!((ran.summary.done, ran.summary.made), (1, Some(place.path("taken (2).txt"))));
     assert_eq!((place.read("taken.txt"), place.read("taken (2).txt")), ("taken".into(), "photo".into()));
 
     // Two folders are never joined by a rename.

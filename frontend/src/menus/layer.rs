@@ -73,6 +73,12 @@ pub fn layer(window: &mut Window, cx: &mut App) -> Entity<MenuLayer> {
     })
 }
 
+/// Whether a menu is open in this window.
+pub fn is_open(window: &Window, cx: &App) -> bool {
+    let layers = cx.try_global::<Layers>().and_then(|layers| layers.0.get(&window.window_handle().window_id()));
+    layers.and_then(WeakEntity::upgrade).is_some_and(|layer| layer.read(cx).open.is_some())
+}
+
 /// Runs `work` with the layer of this window, if the window has drawn one.
 pub fn with(
     window: &mut Window,

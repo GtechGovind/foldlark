@@ -287,7 +287,7 @@ impl Transfers {
         let undo = text_button("transfers-done-undo", t("transfers.undo"), false, cx)
             .icon(component_icon("undo"))
             .accessibility_label(format!("{}: {title}", t("transfers.undo")))
-            .on_click(cx.listener(move |this, _, _, cx| this.begin(Task::Undo(Some(id)), cx)));
+            .on_click(cx.listener(move |this, _, _, cx| _ = this.begin(Task::Undo(Some(id)), cx)));
         row(icon("check-circle", px(22.)).text_color(colors.success), None)
             .id(("transfers-done", at))
             .role(Role::Group)
