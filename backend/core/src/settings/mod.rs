@@ -1,5 +1,6 @@
 //! The settings: one readable file that may be edited by hand.
 
+mod extensions;
 mod file;
 mod menus;
 mod servers;
@@ -10,6 +11,9 @@ mod tests;
 use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value};
 
+pub use extensions::{
+    AddedAction, AddedColumn, AddedViewer, Extension, INTERFACE, MANIFEST, MOST_ITEMS, Manifest, Want,
+};
 pub use file::{SettingsError, SettingsFile};
 pub use menus::{MenuEdit, can_shift};
 pub use servers::{Server, ServerKind};
@@ -120,6 +124,9 @@ pub struct Settings {
     pub other_menus: bool,
     /// Add-ons of other programs that had trouble, or that the user turned off.
     pub add_ons: Vec<AddOn>,
+    /// Add-ons that the user installed. [`Self::add_ons`] are parts of other programs.
+    #[serde(deserialize_with = "extensions::readable")]
+    pub extensions: Vec<Extension>,
     /// What the user changed in right-click menus, for each kind of file.
     pub menus: Vec<MenuEdit>,
 
@@ -208,6 +215,7 @@ impl Default for Settings {
             search_pages: true,
             other_menus: true,
             add_ons: Vec::new(),
+            extensions: Vec::new(),
             menus: Vec::new(),
             search_ignored: true,
             index: true,

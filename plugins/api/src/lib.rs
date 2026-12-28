@@ -3,6 +3,7 @@
 mod admin;
 pub mod archives;
 pub mod dialogs;
+pub mod extensions;
 pub mod git;
 mod host;
 mod locked;
@@ -20,9 +21,12 @@ use serde_json::Value;
 
 pub use admin::{AdminHelper, AdminProgress, App, do_one_job};
 pub use host::{Plugin, PluginError};
+pub use locked::Lock;
 pub use serve::{Reply, serve};
 
 /// Changes when an older plugin would not understand the app any more, or the other way round.
+///
+/// Add-ons of other people send it too, so the app must go on taking 1 from them.
 const VERSION: u32 = 1;
 const MAX_MESSAGE: u32 = 16 * 1024 * 1024;
 

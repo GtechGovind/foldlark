@@ -28,6 +28,8 @@ pub const DRIVES_LIST: &str = "drives.list";
 pub const DEFAULT_SWITCH: &str = "default.switch";
 pub const EXPLORER_REFRESH: &str = "explorer.refresh";
 pub const EXPLORER_START: &str = "explorer.start_with_windows";
+/// An add-on of somebody else was asked something.
+pub const EXTENSION_RUN: &str = "extension.run";
 pub const FILE_OPEN: &str = "file.open";
 pub const FILTER_APPLY: &str = "filter.apply";
 pub const FOLDER_OPEN: &str = "folder.open";

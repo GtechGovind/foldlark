@@ -13,7 +13,9 @@ Messages, the pipe they travel through, starting and stopping plugins.
 - `Plugin::locked` is for plugins that open risky files. Such a program runs in a Windows app container without any
   rights: it cannot open the user's files, the network or another program, and Windows ends it when it wants more
   memory than it may have. It gets open files and shared memory through `Plugin::call_with`, and nothing by name.
-  A crash is expected there, so only failed starts count.
+  A crash is expected there, so only failed starts count. Each `Lock` has a name, and programs with different names
+  cannot meet. With `draws: false` Windows refuses all calls for windows and drawing.
+- `src/extensions.rs` holds the interface for add-ons of other people. It only grows. See [add-ons.md](../../docs/add-ons.md).
 - `src/viewer.rs` holds the messages of `plugins/viewer-host`, because the app must not depend on a plugin.
 
 `AdminHelper` and `do_one_job` are the same for the one plugin with admin rights. It cannot inherit our input and output,

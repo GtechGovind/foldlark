@@ -6,7 +6,7 @@ use std::{fs, os::windows::io::AsHandle, sync::LazyLock, time::Duration};
 
 use backend_system::media::SharedMemory;
 use plugin_api::{
-    Plugin, PluginError,
+    Lock, Plugin, PluginError,
     viewer::{Answer, Canvas, File, Found, Kind, Played, Question, SOUND_FRAME, SOUND_RATE, View, What},
 };
 
@@ -22,7 +22,7 @@ static VIEWER: LazyLock<Plugin> = LazyLock::new(|| viewer(MEMORY));
 fn viewer(memory: usize) -> Plugin {
     // The first argument is the folder for logs. This one is a file, so there are none.
     let program = env!("CARGO_BIN_EXE_foldlark-viewer-host");
-    Plugin::at(program.into(), vec![program.into()]).locked(memory)
+    Plugin::at(program.into(), vec![program.into()]).locked(Lock { name: "Foldlark.Test".into(), memory, draws: true })
 }
 
 struct Shown {
