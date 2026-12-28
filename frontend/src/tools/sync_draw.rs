@@ -6,7 +6,7 @@ use backend_core::{
     items::ItemKind,
     operations::{
         compare::Side,
-        sync::{Action, Asks, Change, Way, sum},
+        sync::{Action, Asks, Change, Way},
     },
 };
 use backend_engine::sync::Plan;
@@ -41,22 +41,28 @@ impl SyncView {
         let sides = [change.left, change.right];
         let [left, right] = sides.map(|stamp| about(stamp, cx).join(", "));
         let follows = change.follows();
+        let deletes = matches!(change.action, Action::Delete(_));
         let button = |id: &'static str,
                       sign: &'static str,
                       label: &'static str,
                       side: Option<Side>,
                       is_on: bool,
                       cx: &mut Context<Self>| {
-            icon_button((id, at), sign, t(label))
-                .debug_selector(move || format!("{id}-{at}"))
-                .size(px(32.))
-                .when(is_on, |button| button.bg(colors.selected))
-                // The keys do the same, so Tab goes past them.
-                .tab_stop(false)
-                .on_click(cx.listener(move |this, _, window, cx| {
-                    this.rows.focus.focus(window, cx);
-                    this.choose(at, side, cx);
-                }))
+            icon_button(
+                (id, at),
+                if is_on && deletes { "trash" } else { sign },
+                t(if is_on { action(change.action) } else { label }),
+            )
+            .debug_selector(move || format!("{id}-{at}"))
+            .size(px(32.))
+            .when(is_on, |button| button.bg(colors.selected))
+            .when(is_on && deletes, |button| button.text_color(colors.danger))
+            // The keys do the same, so Tab goes past them.
+            .tab_stop(false)
+            .on_click(cx.listener(move |this, _, window, cx| {
+                this.rows.focus.focus(window, cx);
+                this.choose(at, side, cx);
+            }))
         };
         let buttons = [
             button("tool-left", "back", "tools.sync.to_left", Some(Side::Right), follows == Some(Side::Right), cx),
@@ -68,7 +74,9 @@ impl SyncView {
         let says = div().child(
             div()
                 .truncate()
-                .when(is_strong, |text| text.font_weight(FontWeight(640.)).text_color(colors.accent_text))
+                .when(is_strong || deletes, |text| text.font_weight(FontWeight(640.)))
+                .when(is_strong, |text| text.text_color(colors.accent_text))
+                .when(deletes, |text| text.text_color(colors.danger))
                 .child(what),
         );
         self.rows
@@ -126,8 +134,8 @@ impl SyncView {
     }
 
     /// What would happen, in words.
-    fn sum(&self, plan: &Plan, cx: &mut Context<Self>) -> AnyElement {
-        let sum = sum(&plan.changes);
+    fn foot(&self, plan: &Plan, cx: &mut Context<Self>) -> AnyElement {
+        let sum = self.sum;
         let parts = [
             (sum.copied, "tools.sync.copied"),
             (sum.replaced, "tools.sync.replaced"),
@@ -195,7 +203,7 @@ impl Render for SyncView {
         ];
         let plan = self.plan.as_ref().filter(|plan| matches!(self.state, State::Ready) && !plan.changes.is_empty());
         let has_list = plan.is_some();
-        let sum = plan.map(|plan| self.sum(plan, cx));
+        let foot = plan.map(|plan| self.foot(plan, cx));
         div()
             .size_full()
             .flex()
@@ -206,6 +214,6 @@ impl Render for SyncView {
             .when(!has_list, |page| page.track_focus(&self.rows.focus))
             .child(head(t("tools.sync"), Some(page::both(&self.folders).into()), buttons, cx))
             .child(self.body(cx))
-            .children(sum)
+            .children(foot)
     }
 }

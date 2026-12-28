@@ -120,6 +120,7 @@
   "window.filtered": "{} hidden by the filter",
   "window.number.thousands": ",",
   "window.number.decimal": ".",
+  "window.size.byte": "1 byte",
   "window.size.bytes": "{} bytes",
   "window.size.kb": "{} KB",
   "window.size.mb": "{} MB",

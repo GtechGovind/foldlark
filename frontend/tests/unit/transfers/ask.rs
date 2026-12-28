@@ -177,6 +177,15 @@ fn a_dangerous_delete_asks_twice(cx: &mut TestAppContext) {
     }
 }
 
+#[test]
+fn a_sync_says_where_deleted_files_go() {
+    let step = |count, kept| confirm::sync_step("C:\\b.txt".into(), count, kept);
+    let (one, many, kept) = (step(1, None), step(2, None), step(2, Some("Kept")));
+    assert_eq!((&*one.title, &*one.meaning), ("Delete b.txt?", "It goes to the Recycle Bin."));
+    assert_eq!((&*many.title, &*many.meaning), ("Delete 2 items?", "They go to the Recycle Bin."));
+    assert_eq!(kept.meaning, "Where there is no Recycle Bin, deleted files go to the folder \"Kept\".");
+}
+
 #[gpui::test]
 fn undo_asks_before_it_makes_a_folder_again(cx: &mut TestAppContext) {
     let place = Folder::new();

@@ -7,6 +7,7 @@
   "transfers.ask.delete.count": "Mit allem darin: {} Elemente, {}.",
   "transfers.ask.delete.count_more": "Mit allem darin: mehr als {} Elemente und {}.",
   "transfers.ask.delete.for_good": "{} endgültig löschen?",
+  "transfers.ask.delete.kept": "Wo es keinen Papierkorb gibt, kommen gelöschte Dateien in den Ordner \"{}\".",
   "transfers.ask.delete.no_bin": "An diesem Ort gibt es keinen Papierkorb.",
   "transfers.ask.delete.size": "Die Größe ist {}.",
   "transfers.ask.delete.to_bin": "Es kommt in den Papierkorb.",

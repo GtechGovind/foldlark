@@ -7,6 +7,7 @@
   "transfers.ask.delete.count": "With everything inside: {} items, {}.",
   "transfers.ask.delete.count_more": "With everything inside: more than {} items and {}.",
   "transfers.ask.delete.for_good": "Delete {} for good?",
+  "transfers.ask.delete.kept": "Where there is no Recycle Bin, deleted files go to the folder \"{}\".",
   "transfers.ask.delete.no_bin": "This place has no Recycle Bin.",
   "transfers.ask.delete.size": "It has {}.",
   "transfers.ask.delete.to_bin": "It goes to the Recycle Bin.",

@@ -111,20 +111,18 @@ impl CompareView {
     }
 
     fn sum(&self, left_out: u64, cx: &mut Context<Self>) -> AnyElement {
-        let differs = self.pairs.iter().filter(|pair| pair.difference != Difference::Same).count();
         let mut says = match self.chosen.len() {
-            0 => t_with("tools.compare.differences", number(differs)),
+            0 => t_with("tools.compare.differences", number(self.differs)),
             chosen => t_with("tools.compare.chosen", number(chosen)),
         };
         if left_out > 0 {
             says = format!("{says} {}", t_with("tools.compare.left_out", number(left_out as usize)));
         }
         let button = |to: Side, id: &'static str, label: &'static str, sign: &'static str, cx: &mut Context<Self>| {
-            let is_empty = self.to_copy(to).is_empty();
             text_button(id, t(label), false, cx)
                 .icon(component_icon(sign))
                 .debug_selector(move || id.into())
-                .disabled(is_empty)
+                .disabled(!self.can_copy(to))
                 .on_click(cx.listener(move |this, _, window, cx| {
                     (this.run)(Command::Work(FileWork::CopyPairs(this.to_copy(to))), window, cx);
                 }))

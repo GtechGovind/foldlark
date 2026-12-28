@@ -2,7 +2,7 @@
 
 use std::{ops::Range, time::SystemTime};
 
-use backend_core::operations::duplicates::{Copies, Keep};
+use backend_core::operations::duplicates::Keep;
 use backend_engine::duplicates::{Finding, LeftOut};
 use gpui::{
     AnyElement, Context, FocusHandle, Focusable, FontWeight, IntoElement, Render, SharedString, Task, Window, div,
@@ -12,7 +12,7 @@ use gpui_component::Disableable;
 
 use super::{
     count,
-    duplicates::{DuplicatesView, Line, State},
+    duplicates::{DuplicatesView, Line, State, Sum},
     page::{self, foot, head, message, progress},
     rows::line_height,
 };
@@ -143,11 +143,10 @@ impl DuplicatesView {
         }
     }
 
-    fn sum(&self, left_out: &LeftOut, cx: &mut Context<Self>) -> AnyElement {
-        let going: usize = self.copies.iter().map(|copies| copies.files().filter(|(_, goes)| *goes).count()).sum();
-        let freed: u64 = self.copies.iter().map(Copies::freed).sum();
+    fn foot(&self, left_out: &LeftOut, cx: &mut Context<Self>) -> AnyElement {
+        let Sum { going, freed, wasted } = self.sum;
         let mut says = if going == 0 {
-            t_with("tools.duplicates.wasted", size(self.copies.iter().map(Copies::wasted).sum()))
+            t_with("tools.duplicates.wasted", size(wasted))
         } else {
             t_with("tools.duplicates.sum", count(going)).replacen("{}", &size(freed), 1)
         };
@@ -199,8 +198,8 @@ impl Render for DuplicatesView {
         );
         let has_list = matches!(self.state, State::Ready(_)) && !self.copies.is_empty();
         let about: SharedString = page::file_name(&self.folder).into();
-        let sum = match self.state {
-            State::Ready(left_out) if !self.copies.is_empty() => Some(self.sum(&left_out, cx)),
+        let foot = match self.state {
+            State::Ready(left_out) if !self.copies.is_empty() => Some(self.foot(&left_out, cx)),
             _ => None,
         };
         div()
@@ -213,6 +212,6 @@ impl Render for DuplicatesView {
             .when(!has_list, |page| page.track_focus(&self.rows.focus))
             .child(head(t("tools.duplicates"), Some(about), buttons, cx))
             .child(self.body(cx))
-            .children(sum)
+            .children(foot)
     }
 }

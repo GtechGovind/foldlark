@@ -61,7 +61,7 @@ use crate::{
     app::{Backend, FileWork, Run},
     ui::text::{t, t_with},
 };
-pub use confirm::{WIDTH, body};
+pub use confirm::{WIDTH, ask_sync_delete, body};
 use conflict::Asked;
 pub use errors::{error, is_about_archives};
 use history::HistoryList;

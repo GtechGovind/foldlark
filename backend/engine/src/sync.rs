@@ -11,7 +11,7 @@ use backend_core::{
     },
     store::sync::Folders,
 };
-use backend_system::folders::identify;
+use backend_system::{folders::identify, operations::has_recycle_bin};
 
 use crate::{Cancel, Running, Shared, operations::real, trees};
 
@@ -49,6 +49,8 @@ pub struct Plan {
     pub left_out: u64,
     /// These folders were never synced, so nothing is known about deleted files.
     pub is_first: bool,
+    /// Whether deleted files go to the Recycle Bin, left and right. Else they go to [`KEPT`].
+    pub has_bin: [bool; 2],
 }
 
 impl Sync {
@@ -102,7 +104,8 @@ impl Sync {
             return Ok(Some(Planning::Stopped(side)));
         }
         let changes = plan(way, pairs, &known);
-        Ok(Some(Planning::Ready(Plan { folders, changes, left_out, is_first: known.is_empty() })))
+        let has_bin = [left, right].map(has_recycle_bin);
+        Ok(Some(Planning::Ready(Plan { folders, changes, left_out, is_first: known.is_empty(), has_bin })))
     }
 
     fn known(&self, folders: &Folders) -> Result<Vec<Known>, &'static str> {

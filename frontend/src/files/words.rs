@@ -8,7 +8,7 @@ use backend_engine::sizes::Total;
 use gpui::{Rgba, SharedString};
 
 use crate::ui::{
-    text::{decimal, t, t_with},
+    text::{self, decimal, t, t_with},
     theme::Colors,
 };
 
@@ -95,7 +95,7 @@ pub fn size_of(item: &Item, total: Option<&Total>) -> String {
 fn size(bytes: u64) -> String {
     const UNITS: [&str; 5] = ["files.size.kb", "files.size.mb", "files.size.gb", "files.size.tb", "files.size.pb"];
     if bytes < 1024 {
-        return t_with("files.size.bytes", bytes);
+        return text::size(bytes);
     }
     let mut value = bytes as f64 / 1024.;
     let mut unit = 0;

@@ -22,7 +22,7 @@ fn every_change_is_shown_and_nothing_happens_before_the_button(cx: &mut TestAppC
     run(&view, Command::Go(page.clone()), cx);
     // One way: what only the right side has would go.
     until(cx, |cx| hears("b.txt, Delete right", cx) && hears("a.txt, Copy to right", cx));
-    assert!(hears("Copy: 1. To copy: 1 bytes. Delete: 1.", cx));
+    assert!(hears("Copy: 1. To copy: 1 byte. Delete: 1.", cx));
     click("tools.sync.way-tools.sync.both_ways", cx);
     until(cx, |cx| hears("b.txt, Copy to left", cx));
     assert!(!left.join("b.txt").exists() && !right.join("a.txt").exists());
@@ -46,6 +46,18 @@ fn every_change_is_shown_and_nothing_happens_before_the_button(cx: &mut TestAppC
     click("tool-run", cx);
     until_done(cx, |cx| hears("Both folders are the same", cx));
     assert!(left.join("b.txt").exists() && right.join("a.txt").exists());
+
+    // What would be deleted is asked about first, and "no" leaves everything.
+    std::fs::write(right.join("c.txt"), "c").unwrap();
+    click("tools.sync.way-tools.sync.one_way", cx);
+    until(cx, |cx| hears("c.txt, Delete right", cx));
+    click("tool-run", cx);
+    assert!(hears("Delete c.txt?", cx) && hears("It goes to the Recycle Bin.", cx));
+    click("transfers-no", cx);
+    assert!(hears("c.txt, Delete right", cx) && right.join("c.txt").exists());
+    std::fs::remove_file(right.join("c.txt")).unwrap();
+    click("tools.sync.way-tools.sync.both_ways", cx);
+    until(cx, |cx| hears("Both folders are the same", cx));
 
     // An empty side is not taken for deleted files.
     std::fs::remove_file(right.join("a.txt")).unwrap();
