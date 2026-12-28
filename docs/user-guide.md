@@ -519,7 +519,7 @@ Ways back:
 4. Removing the app. The uninstaller gives folders back first.
 
 If the page says "Needs a repair", only a part of the change is in place. **Repair** completes it, and **Back to File
-Explorer** takes it back.
+Explorer** takes it back. The app looks for this when it starts, and asks you then.
 
 ## Settings
 

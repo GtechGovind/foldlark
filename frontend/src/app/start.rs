@@ -35,6 +35,8 @@ impl Global for LaterStarts {}
 struct Working {
     /// Why the settings could not be read, until a window can say it.
     problem: Option<&'static str>,
+    /// Until a window can ask about a takeover that is not whole.
+    checks_takeover: bool,
 }
 
 impl Global for Working {}
@@ -91,16 +93,20 @@ pub fn after_first_frame(cx: &mut App) {
     summon::say_if_taken(cx);
     updates::window_opened(cx);
     settings::show_first_run(cx);
+    if std::mem::take(&mut cx.global_mut::<Working>().checks_takeover) {
+        settings::check_takeover(cx);
+    }
 }
 
 /// What the app does besides drawing: the index, and listening for later starts. Done once.
 pub fn start_work(cx: &mut App) {
     let listener = cx.remove_global::<LaterStarts>().0;
     let engine = Backend::engine(cx);
-    cx.set_global(Working { problem: engine.settings.problem() });
+    // A copy for a test, a private one and one with its data elsewhere leave what Windows starts alone.
+    let is_the_users = std::env::var_os(instance::DATA).is_none() && !engine.is_private;
+    cx.set_global(Working { problem: engine.settings.problem(), checks_takeover: is_the_users });
     engine.search.start(&engine.settings);
-    // A copy for a test or a private one must not replace the program of the user.
-    if std::env::var_os(instance::DATA).is_none() && !engine.is_private {
+    if is_the_users {
         explorer::refresh_program();
     }
     // Another thread deletes, and without one the next start does.

@@ -294,5 +294,7 @@
   "settings.help.help": "Help",
   "settings.help.two_sides": "Two sides",
   "settings.help.key.scroll": "Scroll",
-  "settings.help.key.swipe": "Swipe"
+  "settings.help.key.swipe": "Swipe",
+  "settings.takeover.changed": "Something changed how folders open",
+  "settings.takeover.changed.why": "You chose this app for folders. Another program, an update or a sudden stop changed a part of that."
 }

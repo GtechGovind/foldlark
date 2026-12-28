@@ -19,7 +19,8 @@ use crate::{
     window,
 };
 
-type Work = io::Result<Running<Result<(), &'static str>>>;
+/// A change of what Windows starts.
+pub(super) type Work = io::Result<Running<Result<(), &'static str>>>;
 
 /// Whether folders open here. `None` while we ask Windows.
 #[derive(Default)]
