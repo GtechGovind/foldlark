@@ -92,7 +92,7 @@ impl Rows {
             .track_focus(&self.focus)
             .tab_index(0)
             .flex_1()
-            .min_h_0()
+            .min_h(line_height(cx) * 2.)
             .relative()
             .child(uniform_list("tool-lines", count, cx.processor(draw)).track_scroll(&self.scroll).size_full())
             .child(Scrollbar::vertical(&self.scroll))

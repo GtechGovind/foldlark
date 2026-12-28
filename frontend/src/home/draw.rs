@@ -19,6 +19,7 @@ use crate::{
     ui::{
         controls::text_button,
         icons::icon,
+        language,
         motion::waiting,
         text::t,
         theme::{colors, letters, sizes},
@@ -154,6 +155,9 @@ impl Render for HomeView {
         if self.parts != Parts::wanted(cx) {
             self.follow_parts(cx);
             self.arrange(cx);
+        }
+        if self.language != language::now() {
+            self.follow_language(cx);
         }
         let is_empty = self.files.is_empty() && self.folders.is_empty();
         let apps = self.parts.apps && !self.apps.is_empty();

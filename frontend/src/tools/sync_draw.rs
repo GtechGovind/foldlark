@@ -11,14 +11,14 @@ use backend_core::{
 };
 use backend_engine::sync::Plan;
 use gpui::{
-    AnyElement, App, Context, FocusHandle, Focusable, FontWeight, IntoElement, Render, Task, Window, div, prelude::*,
-    px,
+    AnyElement, App, Context, FocusHandle, Focusable, FontWeight, IntoElement, Render, SharedString, Task, Window, div,
+    prelude::*, px,
 };
 use gpui_component::Disableable;
 
 use super::{
     compare_draw::{about, cells},
-    page::{self, foot, message, pane_head, pick, progress, reason},
+    page::{self, file_name, foot, message, pane_head, pick, progress, reason},
     sync::{State, SyncView},
 };
 use crate::ui::{
@@ -27,9 +27,32 @@ use crate::ui::{
     theme::colors,
 };
 
-const WAYS: [(Way, &str); 2] = [(Way::ToRight, "tools.sync.one_way"), (Way::Both, "tools.sync.both_ways")];
+/// A longer name of a folder is cut short on the button for the way.
+const LONGEST: usize = 24;
 
 impl SyncView {
+    /// The ways, such as "Design to Archive".
+    fn ways(&self) -> Vec<(Way, &'static str, SharedString)> {
+        let short = |path| {
+            let name = file_name(path);
+            match name.char_indices().nth(LONGEST) {
+                Some((end, _)) => format!("{}…", name[..end].trim_end()),
+                None => name,
+            }
+        };
+        let [left, right] = self.folders.each_ref().map(short);
+        // Two equal names would not say which one changes.
+        let to_right = if left == right {
+            t("tools.sync.by_side").to_owned()
+        } else {
+            t_with("tools.sync.one_way", left).replacen("{}", &right, 1)
+        };
+        vec![
+            (Way::ToRight, "tools.sync.one_way", to_right.into()),
+            (Way::Both, "tools.sync.both_ways", t("tools.sync.both_ways").into()),
+        ]
+    }
+
     fn draw_lines(&mut self, lines: Range<usize>, window: &mut Window, cx: &mut Context<Self>) -> Vec<AnyElement> {
         let Some(plan) = &self.plan else { return Vec::new() };
         lines.filter_map(|at| Some(self.line(at, plan.changes.get(at)?, window, cx))).collect()
@@ -197,7 +220,7 @@ impl Render for SyncView {
             });
         };
         let buttons = vec![
-            pick(self.is_alone, "tools.sync.way", self.way, &WAYS, change, &self.run, cx),
+            pick(self.is_alone, "tools.sync.way", self.way, self.ways(), change, &self.run, cx),
             icon_button("tool-refresh", "refresh", t("tools.look_again"))
                 .on_click(cx.listener(|this, _, _, cx| this.refresh(cx)))
                 .into_any_element(),
@@ -205,16 +228,10 @@ impl Render for SyncView {
         let plan = self.plan.as_ref().filter(|plan| matches!(self.state, State::Ready) && !plan.changes.is_empty());
         let has_list = plan.is_some();
         let foot = plan.map(|plan| self.foot(plan, cx));
-        div()
-            .size_full()
-            .flex()
-            .flex_col()
-            .text_color(colors(cx).text)
+        let head = pane_head(self.is_alone, t("tools.sync"), Some(page::both(&self.folders).into()), buttons, cx);
+        page::sheet(head, self.body(cx), foot, cx)
             .on_key_down(cx.listener(Self::key))
             // Without the list the page itself has the keyboard, so that every shortcut still works.
             .when(!has_list, |page| page.track_focus(&self.rows.focus))
-            .child(pane_head(self.is_alone, t("tools.sync"), Some(page::both(&self.folders).into()), buttons, cx))
-            .child(self.body(cx))
-            .children(foot)
     }
 }

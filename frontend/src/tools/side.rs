@@ -266,16 +266,10 @@ impl Render for SideView {
             .on_click(cx.listener(|this, _, _, cx| this.look(cx)))
             .into_any_element();
         let has_list = matches!(&self.state, State::Texts(texts) if !texts.rows.is_empty());
-        div()
-            .size_full()
-            .flex()
-            .flex_col()
-            .text_color(colors(cx).text)
+        let head = pane_head(self.is_alone, t("tools.side"), Some(page::both(&self.files).into()), vec![refresh], cx);
+        page::sheet(head, self.body(cx), self.sum(cx), cx)
             .on_key_down(cx.listener(Self::key))
             // Without the list the page itself has the keyboard, so that every shortcut still works.
             .when(!has_list, |page| page.track_focus(&self.rows.focus))
-            .child(pane_head(self.is_alone, t("tools.side"), Some(page::both(&self.files).into()), vec![refresh], cx))
-            .child(self.body(cx))
-            .children(self.sum(cx))
     }
 }

@@ -2,23 +2,23 @@
 
 use std::rc::Rc;
 
-use backend_core::{items::ItemPath, navigation::Tool};
+use backend_core::{actions::ActionId, items::ItemPath, navigation::Tool};
 use gpui::{
     AnyElement, App, Div, FontWeight, KeyDownEvent, Pixels, Role, SharedString, Stateful, Window, div, prelude::*, px,
 };
-use gpui_component::{button::Button, input::Input, tooltip::Tooltip};
+use gpui_component::{button::Button, tooltip::Tooltip};
 
+use super::rows::line_height;
 use crate::{
-    app::Run,
+    app::{Command, Run},
     menus::{self, Choice, Menu, Row},
     transfers::parts::{bar, text},
     ui::{
-        controls::{choice, drop_button, quiet},
+        controls::{choice_of, component_icon, drop_button, quiet, text_button},
         icons::icon,
         motion,
         text::{t, t_with},
         theme::{colors, letters, sizes},
-        touch,
     },
 };
 
@@ -101,41 +101,59 @@ pub fn page(tool: &Tool, is_alone: bool, buttons: Vec<AnyElement>, cx: &App) -> 
         .size_full()
         .flex()
         .flex_col()
+        // A low pane has no room for all of it.
+        .overflow_y_scroll()
         .px(beside_lines(is_alone))
         .text_color(colors(cx).text)
         .text_size(px(sizes(cx).text))
         .when(has_head, |page| page.child(pane_head(is_alone, title, None, buttons, cx).px(px(INSIDE))))
 }
 
+/// A page in a pane with a long list. In a low pane the list keeps a few lines and the head scrolls away, while the
+/// buttons at the foot stay.
+pub fn sheet(head: impl IntoElement, body: impl IntoElement, foot: Option<AnyElement>, cx: &App) -> Stateful<Div> {
+    let least = line_height(cx) * 2.;
+    let upper = div().id("tool-sheet-upper").flex_1().min_h(least).flex().flex_col().overflow_y_scroll();
+    let all = div().id("tool-sheet").size_full().flex().flex_col().overflow_y_scroll().text_color(colors(cx).text);
+    all.child(upper.child(head).child(body)).children(foot)
+}
+
 /// One of a few values for a page in a pane. In a split view, where there is little room, a button shows the chosen one
-/// and opens the others.
+/// and opens the others. Each value has a key and a text.
 pub fn pick<T: Copy + PartialEq + 'static>(
     is_alone: bool,
     name: &'static str,
     now: T,
-    values: &'static [(T, &'static str)],
+    values: Vec<(T, &'static str, SharedString)>,
     change: impl Fn(T, &mut Window, &mut App) + Clone + 'static,
     run: &Run,
     cx: &App,
 ) -> AnyElement {
     if is_alone {
-        return choice(name, now, values.iter().copied(), change, cx).into_any_element();
+        return choice_of(name, now, values, change, cx).into_any_element();
     }
-    let chosen = values.iter().find(|(value, _)| *value == now).map_or("", |(_, label)| t(label));
+    let chosen =
+        values.iter().find(|(value, ..)| *value == now).map_or(SharedString::default(), |(.., text)| text.clone());
     let (button, below) = drop_button(name, chosen, cx);
     let run = run.clone();
     button
         .tooltip(move |window, cx| Tooltip::new(t(name)).build(window, cx))
         .on_click(move |_, window, cx| {
-            let row = |(value, label): &(T, &'static str)| {
+            let row = |(value, label, text): &(T, &'static str, SharedString)| {
                 let (value, change) = (*value, change.clone());
                 let work = move |window: &mut Window, cx: &mut App| change(value, window, cx);
-                Row { icon: None, ..Row::new("", label, Choice::Do(Rc::new(work))) }.checked(value == now)
+                Row { icon: None, name: Some(text.clone()), ..Row::new("", label, Choice::Do(Rc::new(work))) }
+                    .checked(value == now)
             };
             let menu = Menu::new(vec![values.iter().map(row).collect()]);
             menus::open(menu, below.get(), run.clone(), window, cx);
         })
         .into_any_element()
+}
+
+/// The values of [`pick`] with the words of the language.
+pub fn worded<T: Copy>(values: &[(T, &'static str)]) -> Vec<(T, &'static str, SharedString)> {
+    values.iter().map(|(value, label)| (*value, *label, t(label).into())).collect()
 }
 
 /// Lets the arrow keys walk from row to row, like Tab.
@@ -155,12 +173,12 @@ pub fn note(says: impl Into<SharedString>, cx: &App) -> Stateful<Div> {
     text("tool-note", says).role(Role::Status).flex_none().px(px(INSIDE)).py(px(10.)).text_color(colors(cx).muted)
 }
 
-/// Grey bars where rows will be.
-pub fn waiting(cx: &App) -> AnyElement {
+/// What is being looked for, and grey bars where it will be.
+pub fn waiting(says: &'static str, cx: &App) -> AnyElement {
     let bar = |at: usize| {
         motion::waiting(div().mx(px(INSIDE)).my(px(10.)).h(px(24.)).rounded(px(7.)).bg(quiet(cx)), ("tool-waiting", at))
     };
-    div().id("tool-waiting").children((0..6).map(bar)).into_any_element()
+    div().id("tool-waiting").child(note(t(says), cx)).children((0..6).map(bar)).into_any_element()
 }
 
 /// The names of the two things a page compares. The same name twice says nothing, so then it is where they are.
@@ -215,6 +233,15 @@ pub fn message(sign: &'static str, says: impl Into<SharedString>, buttons: Vec<B
         .when(!buttons.is_empty(), |message| {
             message.child(div().flex().flex_wrap().justify_center().gap(px(10.)).mt(px(8.)).children(buttons))
         })
+}
+
+/// What a page needs is switched off, and this leads to the switch.
+pub fn to_settings(run: &Run, cx: &App) -> Button {
+    let run = run.clone();
+    text_button("tool-settings", t("tools.open_settings"), false, cx)
+        .debug_selector(|| "tool-settings".into())
+        .icon(component_icon("gear"))
+        .on_click(move |_, window, cx| run(Command::Action(ActionId::OpenSettings), window, cx))
 }
 
 /// Work that runs. `part` is from 0 to 1, or `None` while nobody knows how much there is.
@@ -290,19 +317,6 @@ pub fn row_for(event: &KeyDownEvent, row: usize) -> Option<usize> {
         "end" => Some(usize::MAX),
         _ => None,
     }
-}
-
-/// The frame around a box to type in.
-pub fn text_box(input: Input, cx: &App) -> Div {
-    div()
-        .flex_1()
-        .h(px(touch::target(36.)))
-        .flex()
-        .items_center()
-        .px(px(12.))
-        .rounded(px(11.))
-        .bg(quiet(cx))
-        .child(input.appearance(false).px_0())
 }
 
 /// Something with its name at the left.

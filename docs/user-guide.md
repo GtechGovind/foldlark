@@ -833,7 +833,7 @@ compared.
 
 Select two folders, or open them on two sides, and choose "Sync folders".
 
-- **Left to right** makes the right folder like the left one. **Both ways** brings what is new or changed on one side to the other.
+- **Design to Archive**, with the names of your two folders, makes the right folder like the left one. **Both ways** brings what is new or changed on one side to the other.
 - The page first shows the plan: what will be copied, replaced and deleted. Every row can be changed. Nothing
   happens until you press **Sync now**, and nothing ever runs by itself.
 - Files are compared by size and date. After a sync the app remembers how both sides were. That is how it tells a

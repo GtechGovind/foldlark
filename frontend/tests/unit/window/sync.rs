@@ -23,6 +23,7 @@ fn every_change_is_shown_and_nothing_happens_before_the_button(cx: &mut TestAppC
     // One way: what only the right side has would go.
     until(cx, |cx| hears("b.txt, Delete right", cx) && hears("a.txt, Copy to right", cx));
     assert!(hears("Copy: 1. To copy: 1 byte. Delete: 1.", cx));
+    assert!(hears("Direction, l to r", cx));
     click("tools.sync.way-tools.sync.both_ways", cx);
     until(cx, |cx| hears("b.txt, Copy to left", cx));
     assert!(!left.join("b.txt").exists() && !right.join("a.txt").exists());

@@ -18,7 +18,7 @@ use gpui_component::Disableable;
 
 use super::{
     compare::{CompareView, State},
-    page::{self, foot, message, pane_head, pick, progress, reason},
+    page::{self, foot, message, pane_head, pick, progress, reason, worded},
 };
 use crate::{
     app::{Backend, Command, FileWork},
@@ -127,8 +127,16 @@ impl CompareView {
         if left_out > 0 {
             says = format!("{says} {}", t_with("tools.compare.left_out", number(left_out as usize)));
         }
-        let button = |to: Side, id: &'static str, label: &'static str, sign: &'static str, cx: &mut Context<Self>| {
-            text_button(id, t(label), false, cx)
+        // In a split view both have to fit into one line.
+        let labels = if self.is_alone {
+            ["tools.compare.to_left", "tools.compare.to_right"]
+        } else {
+            ["tools.compare.left", "tools.compare.right"]
+        };
+        let button = |to: Side, id: &'static str, full: &'static str, sign: &'static str, cx: &mut Context<Self>| {
+            text_button(id, t(labels[to as usize]), false, cx)
+                .accessibility_label(t(full))
+                .tooltip(t(full))
                 .icon(component_icon(sign))
                 .debug_selector(move || id.into())
                 .disabled(!self.can_copy(to))
@@ -162,7 +170,7 @@ pub fn cells(
         .child(says.truncate().text_size(letters(12.5, cx)).text_color(colors(cx).muted));
     let side = |stamp| {
         div()
-            .w(px(84.))
+            .w(letters(84., cx))
             .flex_none()
             .line_height(relative(1.35))
             .text_size(letters(12.5, cx))
@@ -233,8 +241,8 @@ impl Render for CompareView {
             });
         };
         let buttons = vec![
-            pick(self.is_alone, "tools.by", self.by, &BY, change, &self.run, cx),
-            pick(self.is_alone, "tools.show", self.shows_same, &SHOW, show, &self.run, cx),
+            pick(self.is_alone, "tools.by", self.by, worded(&BY), change, &self.run, cx),
+            pick(self.is_alone, "tools.show", self.shows_same, worded(&SHOW), show, &self.run, cx),
             icon_button("tool-refresh", "refresh", t("tools.look_again"))
                 .on_click(cx.listener(|this, _, _, cx| this.look(cx)))
                 .into_any_element(),
@@ -244,16 +252,10 @@ impl Render for CompareView {
             State::Ready { left_out } if !self.shown.is_empty() => Some(self.sum(left_out, cx)),
             _ => None,
         };
-        div()
-            .size_full()
-            .flex()
-            .flex_col()
-            .text_color(colors(cx).text)
+        let head = pane_head(self.is_alone, t("tools.compare"), Some(page::both(&self.folders).into()), buttons, cx);
+        page::sheet(head, self.body(cx), sum, cx)
             .on_key_down(cx.listener(Self::key))
             // Without the list the page itself has the keyboard, so that every shortcut still works.
             .when(!has_list, |page| page.track_focus(&self.rows.focus))
-            .child(pane_head(self.is_alone, t("tools.compare"), Some(page::both(&self.folders).into()), buttons, cx))
-            .child(self.body(cx))
-            .children(sum)
     }
 }

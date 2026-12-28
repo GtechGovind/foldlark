@@ -12,11 +12,11 @@ use gpui::{
     StatefulInteractiveElement, Styled, Task, Window, div, prelude::FluentBuilder, px, uniform_list,
 };
 
-use super::page::{INSIDE, arrows, message, note, page, waiting};
+use super::page::{INSIDE, arrows, message, page, waiting};
 use crate::{
     app::{Backend, Command, Run},
     ui::{
-        controls::{icon_button, pressable, text_button},
+        controls::{component_icon, icon_button, pressable, text_button},
         icons::{self, icon},
         text::t,
         theme::colors,
@@ -155,15 +155,18 @@ impl Render for PlacesView {
         let is_empty = self.items.is_empty();
         let sign = super::pages::icon(&self.tool);
         let note = match self.state {
-            State::Reading if self.tool == Tool::Network => Some(note(t("tools.network.looking"), cx)),
             State::Reading => None,
             State::Failed(key) => Some(message(sign, t(key), Vec::new(), cx)),
             State::Ready if is_empty && self.tool == Tool::Network => {
-                Some(message(sign, t("tools.network.none"), Vec::new(), cx))
+                let again = text_button("network-again", t("tools.look_again"), false, cx)
+                    .icon(component_icon("refresh"))
+                    .on_click(cx.listener(|view, _, _, cx| view.read(cx)));
+                Some(message(sign, t("tools.network.none"), vec![again], cx))
             }
             State::Ready if is_empty => Some(message(sign, t("tools.places.none"), Vec::new(), cx)),
             State::Ready => None,
         };
+        let looking = if self.tool == Tool::Network { "tools.network.looking" } else { "tools.places.looking" };
         let is_waiting = is_empty && matches!(self.state, State::Reading);
         let rows = cx.processor(|view, rows: std::ops::Range<usize>, _: &mut Window, cx| {
             let items = view.items.clone();
@@ -171,8 +174,8 @@ impl Render for PlacesView {
             rows.filter_map(|at| Some(view.row(at, items.get(at)?, cx))).collect::<Vec<_>>()
         });
         page.children(note)
-            .when(is_waiting, |page| page.child(waiting(cx)))
-            .when(!is_empty, |page| page.child(uniform_list("places", self.items.len(), rows).flex_1().min_h_0()))
+            .when(is_waiting, |page| page.child(waiting(looking, cx)))
+            .when(!is_empty, |page| page.child(uniform_list("places", self.items.len(), rows).flex_1().min_h(px(96.))))
     }
 }
 

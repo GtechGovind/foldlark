@@ -134,9 +134,9 @@ pub fn open(view: WeakEntity<Transfers>, id: usize, window: &mut Window, cx: &mu
 
 impl Transfers {
     fn draw_conflict(&self, id: usize, asked: &Asked, cx: &Context<Self>) -> AnyElement {
-        let button = |answer: Answer, name: &'static str, label: &'static str, icon: Option<&str>| {
+        let button = |answer: Answer, name: &'static str, label: &'static str, icon: &str| {
             text_button(name, t(label), answer == Answer::KeepBoth, cx)
-                .when_some(icon, |button, icon| button.icon(component_icon(icon)))
+                .icon(component_icon(icon))
                 .flex_1()
                 .min_w(px(110.))
                 .debug_selector(move || name.into())
@@ -152,10 +152,10 @@ impl Transfers {
         };
         let replace = if asked.for_good { "transfers.conflict.replace_for_good" } else { "transfers.conflict.replace" };
         let answers = [
-            button(Answer::KeepBoth, "transfers-keep-both", "transfers.conflict.keep_both", Some("copy")),
-            button(Answer::Replace, "transfers-replace", replace, Some("replace")),
-            button(Answer::Skip, "transfers-skip", "transfers.conflict.skip", Some("skip")),
-            button(Answer::NewerOnly, "transfers-newer", "transfers.conflict.newer", None),
+            button(Answer::KeepBoth, "transfers-keep-both", "transfers.conflict.keep_both", "copy"),
+            button(Answer::Replace, "transfers-replace", replace, "replace"),
+            button(Answer::Skip, "transfers-skip", "transfers.conflict.skip", "skip"),
+            button(Answer::NewerOnly, "transfers-newer", "transfers.conflict.newer", "history"),
         ];
         let (incoming, existing) = (&asked.conflict.incoming, &asked.conflict.existing);
         let title = t_with("transfers.conflict.title", words::name(&asked.conflict.to));

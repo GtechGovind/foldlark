@@ -13,7 +13,7 @@ use gpui_component::Disableable;
 use super::{
     count,
     duplicates::{DuplicatesView, Line, State, Sum},
-    page::{self, foot, message, pane_head, pick, progress},
+    page::{self, foot, message, pane_head, pick, progress, worded},
     rows::line_height,
 };
 use crate::{
@@ -73,12 +73,12 @@ impl DuplicatesView {
         let (file, goes) = self.copies.get(group)?.files().nth(file)?;
         let colors = colors(cx);
         let fate = t(if goes { "tools.duplicates.goes" } else { "tools.duplicates.stays" });
-        // From the folder on that the page is about.
+        // From the folder on that the page is about. Its end tells equal names apart.
         let folder = place(&file.path.strip_prefix(&self.folder).unwrap_or(&file.path).to_path_buf());
         let title = name(&file.path);
         let changed = when(file.modified, now, Backend::engine(cx).files.clock_offset());
         let is_wide = self.rows.are_wide();
-        let folder_text = div().truncate().text_color(colors.muted).child(folder.clone());
+        let folder_text = div().truncate().text_ellipsis_start().text_color(colors.muted).child(folder.clone());
         let names = div().flex_1().min_w_0();
         let names = if is_wide {
             let title = div().flex_none().max_w(relative(0.6)).truncate().child(title.clone());
@@ -200,7 +200,7 @@ impl Render for DuplicatesView {
         if !self.copies.is_empty() {
             let change =
                 move |keep, _: &mut Window, cx: &mut gpui::App| view.update(cx, |this, cx| this.choose(keep, cx));
-            buttons.push(pick(self.is_alone, "tools.keep", self.keep, &KEEP, change, &self.run, cx));
+            buttons.push(pick(self.is_alone, "tools.keep", self.keep, worded(&KEEP), change, &self.run, cx));
         }
         buttons.push(
             icon_button("tool-refresh", "refresh", t("tools.look_again"))
@@ -213,16 +213,10 @@ impl Render for DuplicatesView {
             State::Ready(left_out) if !self.copies.is_empty() => Some(self.foot(&left_out, cx)),
             _ => None,
         };
-        div()
-            .size_full()
-            .flex()
-            .flex_col()
-            .text_color(colors(cx).text)
+        let head = pane_head(self.is_alone, t("tools.duplicates"), Some(about), buttons, cx);
+        page::sheet(head, self.body(cx), foot, cx)
             .on_key_down(cx.listener(Self::key))
             // Without the list the page itself has the keyboard, so that every shortcut still works.
             .when(!has_list, |page| page.track_focus(&self.rows.focus))
-            .child(pane_head(self.is_alone, t("tools.duplicates"), Some(about), buttons, cx))
-            .child(self.body(cx))
-            .children(foot)
     }
 }

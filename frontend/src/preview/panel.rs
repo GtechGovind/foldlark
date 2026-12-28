@@ -1,8 +1,8 @@
 //! The frame around the preview, and what to say when there is nothing to show.
 
 use gpui::{
-    AnyElement, App, Bounds, Context, FontWeight, IntoElement, MouseButton, Pixels, Render, Role, Window, div, point,
-    prelude::*, px, size,
+    AnyElement, App, Bounds, Context, Div, FontWeight, IntoElement, MouseButton, Pixels, Render, Role, Window, div,
+    point, prelude::*, px, size,
 };
 use gpui_component::{ActiveTheme, FocusTrapElement};
 
@@ -16,6 +16,7 @@ use crate::ui::{
     text::{t, t_with},
     theme::{colors, letters, shadow, sizes},
 };
+use crate::window::TOP;
 
 pub const HEADER: f32 = 70.;
 /// Around the file, inside the panel.
@@ -48,8 +49,10 @@ pub fn frame(kind: Kind, window: &Window) -> Bounds<Pixels> {
         Kind::Text => ((900., 610.), (540., 290.), 110. / 290.),
     };
     let fit = |room: f32, usual: f32, free: f32| (room - free).max(usual.min(room - 2. * EDGE)).max(1.);
-    let (width, height) = (fit(room_x, usual.0, free.0), fit(room_y, usual.1, free.1));
-    let top = ((room_y - height) * above).max(EDGE);
+    let (width, height) =
+        (fit(room_x, usual.0, free.0), fit(room_y, usual.1, free.1).min((room_y - TOP - EDGE).max(1.)));
+    // The buttons of the window stay in sight.
+    let top = ((room_y - height) * above).max(TOP);
     Bounds::new(point(px((room_x - width) / 2.), px(top)), size(px(width), px(height)))
 }
 
@@ -168,10 +171,15 @@ fn problem(code: &'static str, cx: &App) -> AnyElement {
         "no_preview" | "no_codec" | "no_media_codec" | "model_not_supported" => "file",
         _ => "alert",
     };
+    let words = problem_text(code);
+    sign_and_words(sign, words, cx).id("preview-problem").role(Role::Alert).aria_label(words).into_any_element()
+}
+
+/// In place of a file that has nothing to show.
+pub(super) fn sign_and_words(sign: &'static str, words: &'static str, cx: &App) -> Div {
     div()
-        .id("preview-problem")
-        .role(Role::Alert)
-        .aria_label(problem_text(code))
+        .size_full()
+        .justify_center()
         .flex()
         .flex_col()
         .items_center()
@@ -182,8 +190,7 @@ fn problem(code: &'static str, cx: &App) -> AnyElement {
         .text_size(letters(16., cx))
         .font_weight(FontWeight(640.))
         .child(icon(sign, px(40.)).text_color(colors(cx).muted))
-        .child(problem_text(code))
-        .into_any_element()
+        .child(words)
 }
 
 pub(super) fn problem_text(code: &str) -> &'static str {

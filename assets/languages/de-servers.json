@@ -1,5 +1,5 @@
 {
-  "servers.connect_to": "Mit einem Server verbinden",
+  "servers.connect_to": "Server verbinden",
   "servers.not_private": "Nicht privat",
   "servers.not_private.why": "Jeder auf dem Weg kann die Dateien und das Passwort lesen.",
   "servers.connecting": "Verbindet mit {}…",

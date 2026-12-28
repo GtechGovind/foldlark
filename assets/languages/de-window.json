@@ -35,7 +35,7 @@
   "window.tool_failed": "Windows konnte dieses Werkzeug nicht öffnen.",
   "window.unlock_failed": "Windows konnte das Laufwerk nicht entsperren.",
   "window.split_down": "Darunter teilen",
-  "window.open_settings": "Einstellungen",
+  "window.open_settings": "Optionen",
   "window.address": "Adresse",
   "window.address.type": "Pfad eingeben",
   "window.address.example": "Pfad eingeben, z. B. D:\\Fotos",

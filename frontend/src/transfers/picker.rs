@@ -32,7 +32,7 @@ use super::{
 use crate::{
     app::{Backend, FileWork},
     ui::{
-        controls::pressable,
+        controls::{field, pressable},
         icons::folder,
         text::{t, t_with},
         theme::{colors, letters, sizes},
@@ -312,7 +312,7 @@ impl Render for Picker {
                     .font_weight(FontWeight(680.))
                     .child(self.title.clone()),
             )
-            .child(div().px(px(20.)).pb(px(10.)).child(Input::new(&self.input).cleanable(true)))
+            .child(div().px(px(20.)).pb(px(10.)).child(field(&self.input, Input::new(&self.input).cleanable(true), cx)))
             .child(
                 div().px(px(12.)).pb(px(12.)).child(
                     div()

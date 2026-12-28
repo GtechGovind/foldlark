@@ -10,10 +10,7 @@ use gpui::{
 };
 use gpui_component::WindowExt;
 
-use super::{
-    controls::switch,
-    draw::{row, wide_row},
-};
+use super::{controls::switch, draw::row};
 use crate::{
     app::{self, Backend},
     transfers::sheet,
@@ -115,10 +112,15 @@ impl Render for FirstRun {
                     .font_weight(FontWeight(680.))
                     .child(t("first_run.title")),
             )
-            .child(wide_row(t("settings.theme"), choice("settings.theme", self.theme, THEMES, choose, cx)))
+            .child(row(t("settings.theme"), choice("settings.theme", self.theme, THEMES, choose, cx)))
             .child(row(
-                t("settings.import"),
-                switch(t("settings.import"), self.from_explorer, set(|page, is_on| page.from_explorer = is_on), cx),
+                t("settings.import.at_start"),
+                switch(
+                    t("settings.import.at_start"),
+                    self.from_explorer,
+                    set(|page, is_on| page.from_explorer = is_on),
+                    cx,
+                ),
             ))
             .children(of_windows)
             .children(updates)

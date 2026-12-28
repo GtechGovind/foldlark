@@ -194,6 +194,18 @@ fn a_larger_window_shows_a_larger_picture(cx: &mut TestAppContext) {
 }
 
 #[gpui::test]
+fn the_buttons_of_the_window_stay_in_sight(cx: &mut TestAppContext) {
+    let (_, _, cx) = open_window(&TestFolder::new(), cx);
+    for (width, height) in [(1440., 900.), (1200., 760.), (900., 600.), (640., 480.), (480., 360.)] {
+        cx.simulate_resize(size(px(width), px(height)));
+        for kind in [Kind::Picture, Kind::Wide, Kind::Text] {
+            let frame = cx.update(|window, _| panel::frame(kind, window));
+            assert!(frame.top() >= px(crate::window::TOP) && frame.bottom() < px(height), "{height}: {frame:?}");
+        }
+    }
+}
+
+#[gpui::test]
 fn all_buttons_fit_in_a_small_window(cx: &mut TestAppContext) {
     let folder = TestFolder::new();
     let path = folder.file(&format!("{}.bmp", "long name ".repeat(15)), bmp(300, 200, [9, 20, 200]));

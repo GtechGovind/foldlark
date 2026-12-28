@@ -177,10 +177,10 @@ fn the_items_of_a_tag_can_be_renamed_together_and_get_checksums(cx: &mut TestApp
     files.iter().for_each(|file| std::fs::write(file, "a").unwrap());
     let tag = make(&view, ListKind::Tag, "Urgent", &[&files[0], &files[1]], cx);
     go_to_list(&view, tag, cx);
-    // A page needs both, and Escape leads back to the list.
+    // A page needs both, and a second Escape leads back to the list.
     cx.simulate_keystrokes("ctrl-a f2");
     assert!(view.read_with(cx, |view, _| view.batch_rename().is_some()));
-    cx.simulate_keystrokes("escape");
+    cx.simulate_keystrokes("escape escape");
     run(&view, Command::Action(ActionId::Checksums), cx);
     assert!(view.read_with(cx, |view, _| view.checksums().is_some()));
     until(cx, |cx| hears(r"one\\a.txt", cx) && hears(r"two\\a.txt", cx));

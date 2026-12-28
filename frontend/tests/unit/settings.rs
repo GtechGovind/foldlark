@@ -191,6 +191,9 @@ fn a_list_opens_a_menu_with_the_values(cx: &mut TestAppContext) {
     let mut test = Test::new(cx);
     test.open("settings.home");
     test.click("settings.new_tab");
+    // The menu ends where the button ends, so it does not hang over the edge of the page.
+    let (button, row) = (test.sees("settings.new_tab").unwrap(), test.sees("settings.same_folder").unwrap());
+    assert!(row.right() <= button.right(), "{row:?} {button:?}");
     assert!(test.sees("settings.same_folder").is_some());
     test.cx.simulate_keystrokes("down down enter");
     test.until("the choice is saved", |saved| saved.new_tab == NewTab::SameFolder);
@@ -469,6 +472,11 @@ fn long_german_words_and_larger_text_fit_too(cx: &mut TestAppContext) {
     });
     test.until("the language", |saved| saved.language == Language::German);
     assert_eq!(t("settings.title"), "Einstellungen");
+    let hint = |test: &mut Test| {
+        test.cx.run_until_parked();
+        test.view.read_with(test.cx, |view, cx| view.find.read(cx).presentation().placeholder().clone())
+    };
+    assert_eq!(hint(&mut test), t("settings.find"));
     all_pages_fit(&mut test);
 }
 

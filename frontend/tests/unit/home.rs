@@ -385,6 +385,26 @@ fn a_drive_that_answers_later_does_not_move_the_page(cx: &mut TestAppContext) {
 }
 
 #[gpui::test]
+fn another_language_reaches_every_line(cx: &mut TestAppContext) {
+    let folder = TestFolder::new();
+    let (view, _, cx) = home(&folder, cx);
+    show(&view, page(), cx);
+    view.update(cx, |view, cx| {
+        view.drives.clear();
+        let state = DriveState::NotAnswering;
+        view.show_drive(Drive { root: r"Y:\".into(), kind: DriveKind::Network, state }, cx);
+    });
+    cx.update(|_, cx| language::set(Language::German, cx));
+    view.update(cx, |_, cx| cx.notify());
+    cx.run_until_parked();
+    let space = view.read_with(cx, |view, _| view.drives[0].space.clone());
+    assert!(space == t("home.drive.silent") && space != "Not answering");
+    // The other lines are asked for again, and here nothing was used yet.
+    wait(cx, |cx| view.read_with(cx, |view, _| view.files.is_empty()));
+    close(&view, &folder, cx);
+}
+
+#[gpui::test]
 fn a_drive_shows_what_is_wrong_and_can_be_ejected(cx: &mut TestAppContext) {
     use backend_engine::{
         drives::{Space, Volume},

@@ -186,7 +186,7 @@ impl DrivesView {
                         .flex_1()
                         .min_w_0()
                         .child(div().truncate().font_weight(FontWeight(600.)).child(name.clone()))
-                        .child(div().truncate().text_size(px(small)).text_color(colors.muted).child(facts))
+                        .child(div().text_size(px(small)).text_color(colors.muted).child(facts))
                         .children(hint.map(|hint| div().text_size(px(small)).text_color(colors.danger).child(hint)))
                         // The empty bar keeps its place, so the page does not move when the drive answers.
                         .child(div().mt(px(8.)).h(px(5.)).rounded(px(3.)).bg(quiet(cx)).overflow_hidden().children(
@@ -278,7 +278,7 @@ impl Render for DrivesView {
             .child(div().flex().flex_wrap().gap(px(4.)).children(folders))
             .child(heading("tools.drives.drives", cx))
             .children(drives)
-            .when(self.drives.is_none(), |list| list.child(waiting(cx)))
+            .when(self.drives.is_none(), |list| list.child(waiting("tools.drives.looking", cx)))
             .when(!mounted.is_empty(), |list| list.child(heading("tools.drives.mounted", cx)).children(mounted))
             .when(is_empty, |list| list.child(note(t("tools.drives.none"), cx)));
         arrows(page(&Tool::ThisPc, self.is_alone, Vec::new(), cx))

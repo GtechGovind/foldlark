@@ -58,6 +58,7 @@ pub use parts::{
     server_menu, sort_menu, tab_menu, view_menu, workspace_menu,
 };
 pub use paths::{copy_paths_as, path_style};
+pub use place::WIDTH;
 pub use rows::{Choice, Menu, Row};
 pub use scripts::open_folder as open_scripts_folder;
 pub use work::{choose_app, copy_paths, give, problem, show_windows_properties};

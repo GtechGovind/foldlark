@@ -11,7 +11,7 @@ use gpui_component::{Disableable, input::Input, live_region::LiveRegion, scroll:
 
 use super::{
     BatchRename,
-    page::{head, labelled, list_box, part_title, row_for, text_box},
+    page::{head, labelled, list_box, part_title, row_for},
     rename::State,
     rename_step::KINDS,
 };
@@ -20,7 +20,7 @@ use crate::{
     menus::{self, Menu, Row},
     transfers,
     ui::{
-        controls::{component_icon, icon_button, pressable, switch, text_button},
+        controls::{component_icon, field, icon_button, pressable, switch, text_button},
         icons::icon,
         text::{number, t, t_with},
         theme::{colors, letters, sizes},
@@ -169,7 +169,7 @@ impl BatchRename {
         let save = text_button("rename-save", t("tools.rename.presets.keep"), true, cx)
             .disabled(!self.has_name(cx))
             .on_click(cx.listener(|page, _, window, cx| page.save(window, cx)));
-        let input = text_box(Input::new(input).aria_label(t("tools.rename.presets.name")), cx);
+        let input = field(input, Input::new(input).aria_label(t("tools.rename.presets.name")), cx);
         Some(div().flex().flex_none().items_center().gap(px(8.)).child(input).child(save))
     }
 
@@ -250,18 +250,15 @@ impl BatchRename {
             spoken = format!("{spoken}. {note}");
         }
         let half = || div().flex_1().min_w_0().truncate();
-        div()
-            .id(("rename-row", at))
-            .role(Role::ListItem)
-            .aria_label(spoken)
-            .w_full()
-            .h(px(sizes(cx).row))
+        // All rows are equally high, so a clash makes room below every name.
+        let is_high = self.names.problems > 0;
+        let names = div()
+            .debug_selector(|| format!("rename-names-{at}"))
+            .min_w_0()
+            .when(!is_high, |names| names.flex_1())
             .flex()
             .items_center()
             .gap(px(12.))
-            .px(px(14.))
-            .rounded(px(11.))
-            .when(at == self.row, |row| row.bg(colors.raised))
             .child(half().text_color(colors.muted).child(old.clone()))
             .child(icon("forward", px(16.)).text_color(colors.muted))
             .child(
@@ -269,7 +266,19 @@ impl BatchRename {
                     .when(new.is_some(), |name| name.font_weight(FontWeight(600.)))
                     .when(new.is_none(), |name| name.text_color(colors.muted))
                     .child(new.unwrap_or(old)),
-            )
+            );
+        div()
+            .id(("rename-row", at))
+            .role(Role::ListItem)
+            .aria_label(spoken)
+            .w_full()
+            .h(px(sizes(cx).row + if is_high { 20. } else { 0. }))
+            .flex()
+            .map(|row| if is_high { row.flex_col().justify_center() } else { row.items_center().gap(px(12.)) })
+            .px(px(14.))
+            .rounded(px(11.))
+            .when(at == self.row, |row| row.bg(colors.raised))
+            .child(names)
             .children(note.map(|note| {
                 let color = if is_bad { colors.danger } else { colors.muted };
                 div()

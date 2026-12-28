@@ -12,12 +12,12 @@ use gpui::{
     StatefulInteractiveElement, Styled, Task, Window, div, prelude::FluentBuilder, px, relative, uniform_list,
 };
 
-use super::page::{INSIDE, arrows, message, note, page, waiting};
+use super::page::{INSIDE, arrows, message, note, page, pick, to_settings, waiting, worded};
 use crate::{
     app::{Backend, Command, Run},
     files::words::deleted as when,
     ui::{
-        controls::{choice, pressable},
+        controls::pressable,
         icons::icon,
         text::{number, t, t_with},
         theme::{colors, letters},
@@ -147,7 +147,14 @@ impl ChangesView {
                             .when(is_gone, |name| name.text_color(colors.muted))
                             .child(name),
                     )
-                    .child(div().truncate().text_size(letters(12.5, cx)).text_color(colors.muted).child(folder)),
+                    .child(
+                        div()
+                            .truncate()
+                            .text_ellipsis_start()
+                            .text_size(letters(12.5, cx))
+                            .text_color(colors.muted)
+                            .child(folder),
+                    ),
             )
             .child(
                 div()
@@ -194,21 +201,24 @@ impl Render for ChangesView {
             // The page may be closed by now.
             let _ = view.update(cx, |view, cx| view.choose(back, cx));
         };
-        let back = choice("tools.changes.since", self.back, BACK, choose, cx).into_any_element();
+        let back = pick(self.is_alone, "tools.changes.since", self.back, worded(&BACK), choose, &self.run, cx);
         let page = arrows(page(&Tool::Changes, self.is_alone, vec![back], cx));
         if matches!(self.list, List::Waiting) {
-            return page.child(waiting(cx));
+            return page.child(waiting("tools.changes.looking", cx));
         }
         let (says, known) = self.state();
         match &self.list {
             List::Ready(changes) if !changes.list.is_empty() => {
                 let rows = cx.processor(|view, rows: Range<usize>, _: &mut Window, cx| view.rows(rows, cx));
                 let line = known.into_iter().chain(says).collect::<Vec<_>>().join(". ");
-                page.child(note(line, cx)).child(uniform_list("changes", changes.list.len(), rows).flex_1().min_h_0())
+                page.child(note(line, cx))
+                    .child(uniform_list("changes", changes.list.len(), rows).flex_1().min_h(letters(ROW * 2., cx)))
             }
             _ => {
                 let known = known.map(|known| div().text_color(colors(cx).muted).child(known));
-                page.child(message("history", says.unwrap_or_default(), Vec::new(), cx).children(known))
+                let is_off = matches!(self.list, List::Failed("tools.changes.off"));
+                let help = is_off.then(|| to_settings(&self.run, cx)).into_iter().collect();
+                page.child(message("history", says.unwrap_or_default(), help, cx).children(known))
             }
         }
     }
