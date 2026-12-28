@@ -48,6 +48,8 @@ fn exact_names_come_first_then_names_that_start_so() {
     assert_eq!(list("sound", &apps, &[]), ["-", "Sound", "-", "Sound recorder", "A sound app"]);
     // A file with exactly this name comes before a page that only starts with it.
     assert_eq!(list("mouse", &[], &[file("mouse.txt")]), ["-", "mouse.txt", "-", "Mouse and touchpad"]);
+    // The whole name of a command comes before a file that has these words only without its ending.
+    assert_eq!(list("undo", &[], &[file("undo.rs")])[..2], ["-", "Undo"]);
 }
 
 #[test]

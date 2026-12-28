@@ -272,7 +272,9 @@ pub fn rows(from: &From) -> Vec<Row> {
         add(Kind::Pages, found.collect(), &|at| Choice::Page(&SETTINGS_PAGES[at]), few(FEW));
     }
     // The group with the best match comes first, so an exact file name is above a half matching command.
-    groups.sort_by_key(|(best, _)| Reverse(*best));
+    // "undo" is all of the command's name, but for "undo.rs" the ending is missing.
+    let lacks_ending = |rows: &[Row]| matches!(rows.first(), Some(Row::Title(Kind::Files, _)));
+    groups.sort_by_key(|(best, rows)| (Reverse(*best), *best == Some(Place::Exact) && lacks_ending(rows)));
     let mut rows = Vec::new();
     if !is_asked {
         rows = group(Kind::Recent, 0, from.recent.iter().take(AT_START).cloned().map(Choice::Words));
