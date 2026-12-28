@@ -62,6 +62,7 @@ pub fn reason(code: &str) -> &'static str {
         "too_large" => "tools.problem.too_large",
         "cloud_unavailable" | "cloud_only" => "tools.problem.cloud",
         "not_a_folder" => "tools.problem.not_a_folder",
+        "into_itself" => "tools.problem.inside",
         _ => "tools.problem.unreadable",
     }
 }

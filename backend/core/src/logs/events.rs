@@ -55,6 +55,8 @@ pub const TAB_OPEN: &str = "tab.open";
 pub const TAG_CHANGE: &str = "tag.change";
 pub const TERMINAL_OPEN: &str = "terminal.open";
 pub const THEME_CHANGE: &str = "theme.change";
+/// A folder was made the same as another one.
+pub const SYNC_RUN: &str = "sync.run";
 pub const THUMBS_LOAD: &str = "thumbs.load";
 pub const UNDO_RUN: &str = "undo.run";
 

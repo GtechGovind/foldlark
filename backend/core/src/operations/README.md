@@ -9,6 +9,7 @@ The rules for changing files. Nothing here touches a file: `backend/system/src/o
 | `conflicts.rs` | Questions and answers for the same name |
 | `duplicates.rs` | Which copies of a file go, and that one always stays |
 | `compare.rs` | What differs between two folders |
+| `sync.rs` | What a sync of two folders does, and what only the user can decide |
 | `danger.rs` | Which deletes need a question, or two |
 | `journal.rs`, `rows.rs` | The undo history in the database |
 | `undo.rs` | How to take a step back, and whether that is safe now |

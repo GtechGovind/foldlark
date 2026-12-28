@@ -64,5 +64,6 @@
   "action.open_terminal_as_admin": "Open terminal here as administrator",
   "action.show_help": "Keyboard shortcuts",
   "action.find_duplicates": "Find duplicates",
-  "action.compare": "Compare"
+  "action.compare": "Compare",
+  "action.sync_folders": "Sync folders"
 }

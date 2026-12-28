@@ -10,3 +10,4 @@ Pages and questions that work on many files at once.
 - `view.rs`: the page of a tool in a pane. `page.rs` and `rows.rs` are what all pages share.
 - `duplicates.rs`: finds files with the same content and deletes the copies.
 - `compare.rs`: two folders and what differs. `side.rs`: two texts or pictures beside each other.
+- `sync.rs`: keeps two folders the same, and shows every change before it happens.

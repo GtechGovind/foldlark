@@ -8,8 +8,9 @@ use gpui_component::dialog::DialogId;
 use super::conflict::Asked;
 
 /// Trying again would end the same way.
-const HOPELESS: [&str; 11] = [
+const HOPELESS: [&str; 12] = [
     "bad_name",
+    "changed",
     "deleted_for_good",
     "empty_name",
     "ends_with_dot_or_space",

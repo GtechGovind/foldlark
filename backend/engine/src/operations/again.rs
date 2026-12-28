@@ -31,6 +31,8 @@ pub fn retry(task: &Task, failures: &[Failure]) -> Option<Task> {
             Some(Task::DeleteCopies { copies, forever: *forever })
         }
         Task::Restore(_) => Some(Task::Restore(paths()?)),
+        // Only a new look tells what is right now.
+        Task::Sync { .. } => None,
         other => Some(other.clone()),
     }
 }

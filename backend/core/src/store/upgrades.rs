@@ -67,6 +67,18 @@ pub const ALL: &[&str] = &[
         item INTEGER NOT NULL REFERENCES marked (id),
         PRIMARY KEY (list, item)
     ) STRICT, WITHOUT ROWID;",
+    // 4: how two folders looked when they were the same. `numbers` tells one drive at a letter from another one.
+    "CREATE TABLE syncs (id INTEGER PRIMARY KEY, place TEXT NOT NULL UNIQUE, numbers BLOB NOT NULL) STRICT;
+    CREATE TABLE synced (
+        pair INTEGER NOT NULL REFERENCES syncs (id),
+        path BLOB NOT NULL,
+        folder INTEGER NOT NULL,
+        left_size INTEGER NOT NULL,
+        left_modified INTEGER,
+        right_size INTEGER NOT NULL,
+        right_modified INTEGER,
+        PRIMARY KEY (pair, path)
+    ) STRICT, WITHOUT ROWID;",
 ];
 
 /// Brings the database to the newest version. All missing upgrades are saved together, or none.

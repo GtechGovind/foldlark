@@ -8,7 +8,7 @@ use gpui::TestAppContext;
 
 use super::{
     tests::{go, messages, place, run, start, until},
-    tests_tags::{click, hears, until_done},
+    tests_tags::{click, hears, names, until_done},
 };
 use crate::app::Command;
 
@@ -22,7 +22,7 @@ fn differences_are_shown_and_copied_across(cx: &mut TestAppContext) {
     go(&view, left.parent().unwrap(), cx);
     // One selected item cannot be compared, and the app says so.
     let compare = || Command::Action(ActionId::Compare);
-    until(cx, |cx| hears("l", cx) && hears("r", cx));
+    until(cx, |cx| names(&view, cx) == 2);
     cx.simulate_keystrokes("home");
     run(&view, compare(), cx);
     assert_eq!(messages(cx), 1);

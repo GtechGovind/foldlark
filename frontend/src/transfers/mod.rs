@@ -120,6 +120,7 @@ impl Transfers {
                 let use_bin = Backend::engine(cx).settings.read(|settings| settings.use_recycle_bin);
                 Task::DeleteCopies { copies, forever: !use_bin }
             }
+            FileWork::Sync { folders, changes } => Task::Sync { folders, changes },
             FileWork::CopyPairs(items) => Task::Again { items, moving: false },
             FileWork::Restore(items) => Task::Restore(items),
             FileWork::EmptyRecycleBin => Task::EmptyRecycleBin(None),

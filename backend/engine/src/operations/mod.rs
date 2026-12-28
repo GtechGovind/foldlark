@@ -20,6 +20,7 @@ mod settle;
 #[cfg(test)]
 #[path = "../../tests/unit/operations/settle.rs"]
 mod settle_tests;
+mod sync;
 mod talk;
 #[cfg(test)]
 #[path = "../../tests/unit/operations/test_place.rs"]
@@ -56,8 +57,10 @@ use backend_core::{
         conflicts::{Answer, Conflict},
         danger::Danger,
         journal::{HistoryEntry, OperationId},
+        sync::Change,
         undo::UndoProblem,
     },
+    store::sync::Folders,
 };
 use backend_system::operations::has_recycle_bin;
 
@@ -73,7 +76,7 @@ use work::Worker;
 /// Everything that changes files. Nothing else in the app may.
 #[derive(Clone)]
 pub struct Operations {
-    shared: Shared,
+    pub(crate) shared: Shared,
     turns: Turns,
     settled: Arc<Mutex<Settled>>,
     /// Tests turn this off to work as on a USB drive.
@@ -111,6 +114,11 @@ pub enum Task {
         forever: bool,
         /// Ask also when it only goes to the Recycle Bin.
         ask: bool,
+    },
+    /// Makes two folders the same, just as the user has seen it in the plan.
+    Sync {
+        folders: Folders,
+        changes: Vec<Change>,
     },
     /// Of files with the same content, one that stays and those that go. Each is compared again before.
     DeleteCopies {

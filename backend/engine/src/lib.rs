@@ -21,6 +21,7 @@ mod session;
 pub mod settings;
 mod shared;
 pub mod shell;
+pub mod sync;
 mod trees;
 
 use std::{io, path::Path};
@@ -43,6 +44,7 @@ pub struct Engine {
     pub compare: compare::Compare,
     pub duplicates: duplicates::Duplicates,
     pub organise: organise::Organise,
+    pub sync: sync::Sync,
     pub search: search::Search,
     pub settings: settings::SettingsStore,
     pub shell: shell::Shell,
@@ -61,6 +63,7 @@ impl Engine {
             compare: compare::Compare,
             duplicates: duplicates::Duplicates,
             organise: organise::Organise::new(&shared),
+            sync: sync::Sync::new(&shared),
             search: search::Search::new(&shared),
             settings: settings::SettingsStore::new(&shared),
             shell: shell::Shell,

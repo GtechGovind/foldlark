@@ -122,6 +122,7 @@ impl MainWindow {
             OpenRecycleBin => self.go_to(Step::To(Place::RecycleBin), window, cx),
             EditAddress => self.edit_address(window, cx),
             Compare => self.compare(window, cx),
+            SyncFolders => self.sync_folders(window, cx),
             FindDuplicates => {
                 if let Some((_, Place::Folder(folder))) = self.current() {
                     self.go_to(Step::To(Place::Tool(Tool::Duplicates(folder))), window, cx);
@@ -201,6 +202,19 @@ impl MainWindow {
             },
         };
         self.go_to(Step::To(Place::Tool(tool)), window, cx);
+    }
+
+    fn sync_folders(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        let selected = self.active_pane().and_then(Pane::shown_folder).and_then(|view| view.read(cx).two_selected());
+        let folders = match selected {
+            Some([(left, ItemKind::Folder), (right, ItemKind::Folder)]) => Some([left, right]),
+            Some(_) => return self.tell("window.not_folders", window, cx),
+            None => self.both_folders(),
+        };
+        match folders {
+            Some([left, right]) => self.go_to(Step::To(Place::Tool(Tool::Sync(left, right))), window, cx),
+            None => self.tell(blocked(Needs::Two), window, cx),
+        }
     }
 
     /// The folders of both sides, the left one first.

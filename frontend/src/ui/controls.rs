@@ -115,6 +115,7 @@ where
         |(value, label)| {
             let change = change.clone();
             pressable(SharedString::from(format!("{name}-{label}")), format!("{}, {}", t(name), t(label)), cx)
+                .debug_selector(move || label.into())
                 .aria_selected(value == now)
                 .h(px(30.))
                 .px(px(13.))

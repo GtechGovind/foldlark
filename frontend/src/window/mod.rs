@@ -35,6 +35,9 @@ mod tests_places;
 #[path = "../../tests/unit/window/start.rs"]
 mod tests_start;
 #[cfg(test)]
+#[path = "../../tests/unit/window/sync.rs"]
+mod tests_sync;
+#[cfg(test)]
 #[path = "../../tests/unit/window/tags.rs"]
 mod tests_tags;
 mod words;

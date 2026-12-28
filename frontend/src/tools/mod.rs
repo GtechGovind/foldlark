@@ -8,6 +8,7 @@ mod note_dialog;
 mod page;
 mod rows;
 mod side;
+mod sync;
 mod tags;
 #[cfg(test)]
 #[path = "../../tests/unit/tools/tags.rs"]

@@ -5,6 +5,7 @@
 mod error;
 mod home;
 mod organise;
+pub mod sync;
 #[cfg(test)]
 #[path = "../../tests/unit/store.rs"]
 pub(crate) mod tests;

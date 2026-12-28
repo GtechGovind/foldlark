@@ -35,15 +35,18 @@ pub enum OperationKind {
     New,
     Delete,
     Restore,
+    /// Two folders were made the same.
+    Sync,
 }
 
-const KINDS: [(OperationKind, &str); 6] = [
+const KINDS: [(OperationKind, &str); 7] = [
     (OperationKind::Copy, "copy"),
     (OperationKind::Move, "move"),
     (OperationKind::Rename, "rename"),
     (OperationKind::New, "new"),
     (OperationKind::Delete, "delete"),
     (OperationKind::Restore, "restore"),
+    (OperationKind::Sync, "sync"),
 ];
 
 /// Whether steps take an operation back or do it again.
@@ -185,6 +188,16 @@ pub fn history(store: &Store, limit: usize) -> Result<Vec<HistoryEntry>, Operati
         })
     });
     Ok(rows.and_then(Iterator::collect).map_err(StoreError::from)?)
+}
+
+/// What the user did in this entry. `None` when it is not in the history any more.
+pub fn kind(store: &Store, operation: OperationId) -> Result<Option<OperationKind>, OperationError> {
+    let name: Option<String> = store
+        .connection()
+        .query_row("SELECT kind FROM operations WHERE id = ?1", [operation.0], |row| row.get(0))
+        .optional()
+        .map_err(StoreError::from)?;
+    Ok(name.and_then(|name| KINDS.iter().find(|(_, known)| *known == name)).map(|(kind, _)| *kind))
 }
 
 /// What undoing an operation would do, last step first.

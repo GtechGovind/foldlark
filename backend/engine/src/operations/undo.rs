@@ -7,7 +7,7 @@ use backend_core::{
     logs::{Job, events},
     operations::{
         Step,
-        journal::{self, Direction, HistoryEntry, OperationId},
+        journal::{self, Direction, HistoryEntry, OperationId, OperationKind},
         undo::{ReverseStep, UndoProblem, check},
     },
     store::Store,
@@ -73,6 +73,10 @@ impl Worker<'_> {
             Direction::Undo => journal::undo_plan(store, operation),
             Direction::Redo => journal::redo_plan(store, operation),
         })?;
+        if self.store(|store| journal::kind(store, operation))? == Some(OperationKind::Sync) {
+            // Otherwise a file that Undo took away would look deleted by the user, and go on the other side too.
+            self.store(|store| Ok(store.forget_synced()?))?;
+        }
         self.summary.cannot_undo = plan.cannot;
         self.summary.reversed = Some(operation);
         let mut transfers = Transfers::new(Mode::Move);

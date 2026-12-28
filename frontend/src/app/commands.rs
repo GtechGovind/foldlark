@@ -6,7 +6,9 @@ use backend_core::{
     actions::ActionId,
     items::ItemPath,
     navigation::Place,
+    operations::sync::Change,
     organise::{ListId, ListKind, LookFor},
+    store::sync::Folders,
 };
 use gpui::{App, Pixels, Point, Window};
 
@@ -110,6 +112,11 @@ pub enum FileWork {
     },
     /// Of files with the same content, one that stays and those that go.
     DeleteCopies(Vec<(ItemPath, Vec<ItemPath>)>),
+    /// Makes two folders the same, as the user has seen it.
+    Sync {
+        folders: Folders,
+        changes: Vec<Change>,
+    },
     /// Copies each first path to its second one, and asks before it replaces.
     CopyPairs(Vec<(ItemPath, ItemPath)>),
     /// Items of the Recycle Bin, by their file inside the bin.

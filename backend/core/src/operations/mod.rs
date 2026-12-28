@@ -13,6 +13,7 @@ mod journal_tests;
 pub mod names;
 mod paths;
 pub(crate) mod rows;
+pub mod sync;
 #[cfg(test)]
 #[path = "../../tests/unit/operations.rs"]
 mod tests;

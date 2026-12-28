@@ -27,6 +27,8 @@ pub enum Tool {
     Duplicates(ItemPath),
     /// Two folders beside each other.
     Compare(ItemPath, ItemPath),
+    /// Two folders that should hold the same.
+    Sync(ItemPath, ItemPath),
     /// Two files side by side.
     Files(ItemPath, ItemPath),
 }
@@ -35,7 +37,7 @@ impl Tool {
     /// The folder it was opened from.
     pub fn folder(&self) -> &Path {
         match self {
-            Self::Duplicates(folder) | Self::Compare(folder, _) => folder,
+            Self::Duplicates(folder) | Self::Compare(folder, _) | Self::Sync(folder, _) => folder,
             Self::Files(file, _) => file.parent().unwrap_or(file),
         }
     }

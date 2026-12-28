@@ -4,7 +4,7 @@ use backend_core::navigation::Tool;
 use backend_engine::operations::Task;
 use gpui::{AnyView, App, AppContext, Entity, Focusable, Window};
 
-use super::{compare::CompareView, duplicates::DuplicatesView, side::SideView};
+use super::{compare::CompareView, duplicates::DuplicatesView, side::SideView, sync::SyncView};
 use crate::{app::Run, ui::text::t};
 
 /// A page with the tool it was made for.
@@ -19,6 +19,7 @@ enum Page {
     Duplicates(Entity<DuplicatesView>),
     Compare(Entity<CompareView>),
     Side(Entity<SideView>),
+    Sync(Entity<SyncView>),
 }
 
 impl ToolView {
@@ -28,6 +29,7 @@ impl ToolView {
             Tool::Compare(left, right) => {
                 Page::Compare(cx.new(|cx| CompareView::new([left.clone(), right.clone()], run, cx)))
             }
+            Tool::Sync(left, right) => Page::Sync(cx.new(|cx| SyncView::new([left.clone(), right.clone()], run, cx))),
             Tool::Files(left, right) => Page::Side(cx.new(|cx| SideView::new([left.clone(), right.clone()], cx))),
         };
         Self { tool, page }
@@ -42,6 +44,7 @@ impl ToolView {
             Page::Duplicates(page) => page.clone().into(),
             Page::Compare(page) => page.clone().into(),
             Page::Side(page) => page.clone().into(),
+            Page::Sync(page) => page.clone().into(),
         }
     }
 
@@ -50,6 +53,7 @@ impl ToolView {
             Page::Duplicates(page) => page.focus_handle(cx),
             Page::Compare(page) => page.focus_handle(cx),
             Page::Side(page) => page.focus_handle(cx),
+            Page::Sync(page) => page.focus_handle(cx),
         };
         focus.focus(window, cx);
     }
@@ -60,6 +64,7 @@ impl ToolView {
             Page::Duplicates(page) => page.update(cx, DuplicatesView::look),
             Page::Compare(page) => page.update(cx, CompareView::look),
             Page::Side(page) => page.update(cx, SideView::look),
+            Page::Sync(page) => page.update(cx, SyncView::refresh),
         }
     }
 
@@ -68,6 +73,7 @@ impl ToolView {
         match &self.page {
             Page::Duplicates(page) => page.update(cx, |page, cx| page.work_ended(task, cx)),
             Page::Compare(page) => page.update(cx, |page, cx| page.work_ended(task, cx)),
+            Page::Sync(page) => page.update(cx, |page, cx| page.work_ended(task, cx)),
             // F5 reads the files again.
             Page::Side(_) => {}
         }
@@ -79,6 +85,7 @@ pub fn title(tool: &Tool) -> &'static str {
         Tool::Duplicates(_) => t("tools.duplicates"),
         Tool::Compare(..) => t("tools.compare"),
         Tool::Files(..) => t("tools.side"),
+        Tool::Sync(..) => t("tools.sync"),
     }
 }
 
@@ -86,5 +93,6 @@ pub fn tool_icon(tool: &Tool) -> &'static str {
     match tool {
         Tool::Duplicates(_) => "copy",
         Tool::Compare(..) | Tool::Files(..) => "split",
+        Tool::Sync(..) => "refresh",
     }
 }

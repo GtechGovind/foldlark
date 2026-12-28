@@ -209,6 +209,7 @@ fn sign_of(action: ActionId) -> &'static str {
         ActionId::ShowUndoHistory => "history",
         ActionId::FindDuplicates => "copy",
         ActionId::Compare => "split",
+        ActionId::SyncFolders => "refresh",
         _ => "terminal",
     }
 }

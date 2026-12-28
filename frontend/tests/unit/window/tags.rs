@@ -57,7 +57,7 @@ fn make(view: &Entity<MainWindow>, kind: ListKind, name: &str, items: &[&Path], 
     cx.read(list).unwrap()
 }
 
-fn names(view: &Entity<MainWindow>, cx: &mut VisualTestContext) -> usize {
+pub fn names(view: &Entity<MainWindow>, cx: &mut VisualTestContext) -> usize {
     view.read_with(cx, |view, cx| view.active_pane().unwrap().facts(cx).shown)
 }
 
