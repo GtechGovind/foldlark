@@ -1,7 +1,8 @@
 # Privacy
 
-Foldlark has no account, no telemetry and no crash reports. It sends nothing to the project or to anybody else, and
-looks for a new version only when you ask for that. Everything it remembers is in files on your PC, in your own Windows account, and this page lists all of
+Foldlark has no account and no telemetry, and it sends no crash reports. It sends nothing to the project or to
+anybody else, and looks for a new version only when you ask for that. Everything it remembers is in files on your PC,
+in your own Windows account, and this page lists all of
 them and how to remove them.
 
 The statements here name the code they come from, so that they can be checked.
@@ -70,10 +71,15 @@ crash the copy stays until the next start from a read-only folder.
 | `index\*.names` | One file per drive with the name, size, date and folder of every file on it, and the last 10,000 changes: what was added, renamed or deleted, and when. No file contents. | Grows with the number of files |
 | `folder-icons\*.ico` | Icons for folders that you gave a colour. No names. | One small file per colour |
 | `thumbnails\*.thumb` | Small copies of your pictures, about 256 pixels on the longest side. The file names are numbers, not the names of your pictures. | 256 MB, oldest removed first |
+| `logs\crash-*.txt` | One for each time the app crashed: the version, the place in our source code and a message without any names. See [Logs](#logs). | The newest 5 |
 | `addons\*` | The add-ons that you installed. Files that one made wait in `addons\work` until you decide, for a day at most after that. | 64 MB for each add-on |
 | `scripts\*` | The scripts that you put there. | Yours |
 | `opened\*` | Copies of files that you opened or previewed on a server. | Emptied with the first file after the next start |
 | `logs\app.log` | What the app did and how long it took, without names. See [Logs](#logs). | 5 files of 10 MB |
+
+When you share the settings of several PCs through a folder of yours, that folder has `foldlark-settings.json`, and
+sometimes copies such as `foldlark-settings-copy-1.json`. `settings-shared.json` in the app's folder remembers what this
+PC saw last. The PCs have made-up names in these files. `themes` in the app's folder holds your own theme files.
 
 Beside these there can be short-lived or rescue files: `settings.json.new` and `session.json.new` while saving,
 `session.opening` while tabs are brought back, `workspaces.json.new` while saving, `workspaces.damaged.json` when
@@ -107,6 +113,10 @@ may list a file that you opened with it.
   Windows keeps, and when apps were last started, and stores a copy so that the page appears at once. The copy is
   replaced each time Home asks Windows again. The app only reads these lists of Windows. It never changes them. When
   you turned them off in Windows, they are empty for Foldlark too.
+- **The taskbar.** Windows keeps the list of the app's taskbar icon in its own file: your pinned folders and the last
+  ten folders you opened. Turning off "Recent files" on Home leaves the recent folders out.
+- **Dates of photos** (`photo_dates`). The path, size and date of the photos in the folders that Photos shows, so that
+  each one is read only once. Photos that are gone are removed from it.
 - **Pins** (`home_pins`) and **"never suggest" rules** (`home_never`): the paths, file types and apps you chose.
 
 ### Passwords of servers
@@ -148,7 +158,11 @@ A log line can hold only numbers and words that are fixed in the source code. Th
 file name, a path, a search word, file contents or a device name (`backend/core/src/logs/mod.rs`). Failures are
 written as short fixed codes, such as `access_denied`.
 
-The logs are for you, to attach to a bug report if you choose to. Nothing reads or sends them.
+A crash report names a place in the source code. A message that was put together while the app ran could hold a file
+name, so it is left out before the report is written (`backend/core/src/logs/crash.rs`).
+
+Logs and reports are for you, to attach to a bug report if you choose to. Settings, page "Windows", shows them and
+saves exactly what it showed. Nothing sends them.
 
 ## What is changed in Windows
 
@@ -163,7 +177,8 @@ writes to the system-wide registry.
 | The values that were there before | The same | `Software\Foldlark\Before` |
 | The command `lark` | Choosing it in the setup, or typing `lark --add-to-path` | The program folder at the end of `Path` under `Environment`. The uninstaller or `lark --remove-from-path` takes it out. |
 | Start with Windows | Turning it on | One value, `Foldlark`, under `Software\Microsoft\Windows\CurrentVersion\Run` |
-| The name of the app for Windows | The first message of Windows from the app | `Software\Classes\AppUserModelId\Foldlark`. The uninstaller removes it. |
+| The choice in AutoPlay | Turning on "Offer import when a camera is plugged in" | `FoldlarkImport` under `Software\Microsoft\Windows\CurrentVersion\Explorer\AutoplayHandlers` |
+| The name of the app for Windows | Running the app | `Software\Classes\AppUserModelId\Foldlark`. The uninstaller removes it. |
 
 A copy that runs from a folder writes none of this.
 

@@ -83,6 +83,16 @@ The first version.
 - **Keyboard and screen readers.** Actions have shortcuts or are in the Ctrl+K box, and controls have names for
   screen readers. F1 shows the most important keys.
 - **Light and dark,** six accent colours, and settings for size, movement and see-through.
+- **Themes of your own,** made in the app or from a file, and shared as a file. Contrast themes and the text size of
+  Windows are followed.
+- **German,** beside English.
+- **Photos** of all your picture folders by day, and an import from cameras, memory cards and phones that skips what is
+  here already.
+- **More looks at a file:** its bytes, its details, all that a folder holds, and the text in a picture to copy.
+- **Shortcuts, toolbar and Home** as you like them. The shortcuts of other file managers can be taken over.
+- **Settings that move with you,** in a file or in a folder that your PCs share. What you had set in File Explorer can
+  be brought over.
+- **Diagnostics.** What went wrong is kept on your PC, and you see the report before you save it.
 - **Updates that are signed.** The app looks for them only if you want, and installs one only after you press the
   button, never while files are being copied.
 - **Recent folders in Open and Save windows** of other apps, if you turn that on.
@@ -96,7 +106,7 @@ The first version.
   [docs/privacy.md](docs/privacy.md) lists what it stores.
 - The files are not signed yet, so Windows may warn before the first start. Compare the checksum first, as
   [SECURITY.md](SECURITY.md) shows.
-- Only for PCs with an Intel or AMD processor, and only in English.
+- Only for PCs with an Intel or AMD processor.
 - The desktop, the taskbar, phones and the Control Panel stay with File Explorer.
 - Shortcuts to files cannot be made yet.
 - The preview shows pictures, text, archives, and what your other programs can preview.

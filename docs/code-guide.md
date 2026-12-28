@@ -37,7 +37,9 @@ times a day. Small, plain code is the cheapest way to keep both under control.
   menu of files are our own, because they have to stay fast with very many items.
 - Colours, sizes and spacing come from `frontend/src/ui/theme.rs`. Never write a colour in a view.
 - Every control has a name for screen readers, a visible focus and a way to reach it with the keyboard.
-- Text the user reads comes from `assets/languages`, through `t("key")`. A missing key fails a test.
+- Text the user reads comes from `assets/languages`, through `t("key")`. A missing key fails a test, and so
+  does a text that is missing in one of the languages. Fixed text sizes go through `letters(size, cx)`, so that they
+  follow the text size of Windows.
 - Nothing draws and no timer runs while nothing happens. An animation asks for frames only while it moves.
 
 ```rust
