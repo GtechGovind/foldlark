@@ -67,3 +67,13 @@ fn damaged_files_never_stop_the_app() {
         }
     }
 }
+
+#[test]
+fn only_pictures_and_videos_are_worth_a_closer_look() {
+    let mut stream = vec![0; 400];
+    (stream[4], stream[196]) = (0x47, 0x47);
+    let known: [&[u8]; 6] = [&[0xff, 0xd8], b"II*\0", b"\x89PNG\r\n", b"\0\0\0\x20ftypheic", b"RIFF", &stream];
+    assert!(known.into_iter().all(is_media));
+    let unknown: [&[u8]; 6] = [b"", b"G", b"GIF89a", b"a text in a file", &[0; 400], b"ftyp"];
+    assert!(!unknown.into_iter().any(is_media));
+}

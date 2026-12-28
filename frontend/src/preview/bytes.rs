@@ -44,7 +44,7 @@ pub struct BytesView {
 
 impl BytesView {
     pub fn new(path: std::path::PathBuf, cx: &mut Context<Self>) -> Self {
-        let (bar, held) = (Bar::default(), None);
+        let (bar, held) = (Bar::new(gpui::Axis::Vertical), None);
         let mut view = Self { path, held, wide: 16, top: 0., fit: 1., bar, reading: None, problem: None };
         view.read(cx);
         view

@@ -16,7 +16,7 @@ fn theirs() -> ExplorerChoices {
 fn choices_come_over_where_the_user_made_none() {
     let mut settings = Settings { show_endings: true, icon_size: 128, ..Settings::default() };
     assert_eq!(settings.take_from_explorer(&theirs()), 6);
-    assert!(settings.show_hidden && !settings.show_endings && settings.open_as_icons);
+    assert!(settings.show_hidden && !settings.show_endings && settings.open_as == ViewAs::Icons);
     assert_eq!((settings.icon_size, settings.row_height), (128, COMPACT_ROW), "the own size stays");
     assert_eq!((settings.sort_by, settings.sort_descending), (SortBy::Date, true));
 }

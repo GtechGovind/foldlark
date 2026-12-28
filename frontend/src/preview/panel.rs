@@ -1,28 +1,29 @@
-//! The frame around the preview: name, buttons and what to say when there is nothing to show.
+//! The frame around the preview, and what to say when there is nothing to show.
 
-use std::path::Path;
-
-use backend_core::preview::Encoding;
 use gpui::{
     AnyElement, App, Bounds, Context, FontWeight, IntoElement, MouseButton, Pixels, Render, Role, Window, div, point,
     prelude::*, px, size,
 };
-use gpui_component::{ActiveTheme, FocusTrapElement, button::Button};
+use gpui_component::{ActiveTheme, FocusTrapElement};
 
-use super::{Content, Preview, Shown, strip, tools};
+use super::{Content, Preview, header, strip, tools};
+use crate::transfers::{error, is_about_archives};
 use crate::ui::{
-    controls::{icon_button, quiet, text_button},
+    controls::quiet,
     icons::icon,
     motion,
-    text::{number, size as bytes, t, t_with},
+    servers::server_problem,
+    text::{t, t_with},
     theme::{colors, letters, shadow, sizes},
 };
 
-const HEADER: f32 = 70.;
+pub const HEADER: f32 = 70.;
 /// Around the file, inside the panel.
 pub const PAD: f32 = 20.;
 /// Above and below text.
 const TEXT_PAD: f32 = 18.;
+/// Free space on both sides of a written page, a table and JSON.
+pub const SIDE: f32 = 20.;
 /// The panel is never closer than this to the edge of the window.
 const EDGE: f32 = 12.;
 pub const CORNERS: f32 = 12.;
@@ -30,7 +31,10 @@ pub const CORNERS: f32 = 12.;
 /// A picture gets more room than text.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Kind {
+    /// With small pictures of the files around below it.
     Picture,
+    /// As large as a picture, without the ones below: pages, models and videos.
+    Wide,
     Text,
 }
 
@@ -40,7 +44,7 @@ pub fn frame(kind: Kind, window: &Window) -> Bounds<Pixels> {
     let (room_x, room_y) = (f32::from(room.width), f32::from(room.height));
     // The usual size, and how much a large window keeps free around it.
     let (usual, free, above) = match kind {
-        Kind::Picture => ((1040., 726.), (400., 174.), 78. / 174.),
+        Kind::Picture | Kind::Wide => ((1040., 726.), (400., 174.), 78. / 174.),
         Kind::Text => ((900., 610.), (540., 290.), 110. / 290.),
     };
     let fit = |room: f32, usual: f32, free: f32| (room - free).max(usual.min(room - 2. * EDGE)).max(1.);
@@ -59,7 +63,7 @@ pub fn body(kind: Kind, window: &Window) -> Bounds<Pixels> {
     let frame = frame(kind, window);
     let (below, pad) = match kind {
         Kind::Picture if has_strip(window) => (strip::HEIGHT, 0.),
-        Kind::Picture => (PAD, 0.),
+        Kind::Picture | Kind::Wide => (PAD, 0.),
         Kind::Text => (PAD, TEXT_PAD),
     };
     let width = (f32::from(frame.size.width) - 2. * PAD).max(1.);
@@ -76,12 +80,9 @@ impl Render for Preview {
         let pad = if kind == Kind::Text { TEXT_PAD } else { 0. };
         let inside = match &shown.content {
             _ if shown.closer.other.is_some() => shown.closer.draw().unwrap_or_else(|| div().into_any_element()),
-            Content::Folder(view) => view.clone().into_any_element(),
             Content::Opening if shown.is_slow => tools::placeholder(kind, body, cx),
-            Content::Opening => div().into_any_element(),
-            Content::Picture(view) => view.clone().into_any_element(),
-            Content::Text(view) => view.clone().into_any_element(),
             Content::Problem(code) => problem(code, cx),
+            content => content.draw().unwrap_or_else(|| div().into_any_element()),
         };
         let paper = match (kind, colors.dark) {
             (Kind::Text, true) => colors.background,
@@ -122,7 +123,7 @@ impl Render for Preview {
             .shadow(shadow(true, cx))
             // A click in the panel does not close it.
             .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
-            .child(header(shown, self.closer_buttons(cx), cx))
+            .child(header::header(shown, self.closer_buttons(cx), cx))
             .child(content)
             .when(has_strip && !self.strip.is_empty(), |sheet| sheet.child(self.strip.draw(&shown.path, cx)));
         let place = div().absolute().inset_0().child(
@@ -156,133 +157,13 @@ impl Render for Preview {
     }
 }
 
-fn header(shown: &Shown, closer: Vec<Button>, cx: &mut Context<Preview>) -> impl IntoElement + use<> {
-    let muted = colors(cx).muted;
-    // Only what works on a file that is here. Quick files never get here, so their buttons do not flash.
-    let waits = shown.is_loading && shown.is_slow;
-    // Opening an online file would download it, and a file that is gone cannot be opened.
-    let can_open = !waits && !matches!(shown.content, Content::Problem("cloud_only" | "not_found"));
-    let mut buttons = Vec::new();
-    match &shown.content {
-        _ if shown.closer.other.is_some() => {}
-        Content::Picture(view) if !waits => {
-            let view = view.clone();
-            let turn = icon_button("preview-rotate", "rotate", t("preview.rotate"))
-                .on_click(move |_, window, cx| view.update(cx, |view, cx| view.rotate(window, cx)));
-            buttons.push(turn);
-            if !is_in_bin(&shown.path) {
-                let delete = icon_button("preview-delete", "trash", t("preview.delete"));
-                buttons.push(delete.on_click(cx.listener(|this, _, window, cx| this.delete(window, cx))));
-            }
-        }
-        Content::Text(view) if view.read(cx).is_whole() => {
-            let view = view.clone();
-            let copy = icon_button("preview-copy", "copy", t("preview.copy_all"));
-            buttons.push(copy.on_click(move |_, _, cx| {
-                let text = view.read(cx).all();
-                cx.write_to_clipboard(gpui::ClipboardItem::new_string(text));
-            }));
-        }
-        _ => {}
-    }
-    div()
-        .h(px(HEADER))
-        .flex_none()
-        .flex()
-        .items_center()
-        .gap(px(10.))
-        .pl(px(24.))
-        .pr(px(16.))
-        .child(
-            div()
-                .flex_1()
-                .min_w_0()
-                .child(
-                    div()
-                        .id("preview-name")
-                        .role(Role::Label)
-                        .aria_label(shown.name.clone())
-                        .truncate()
-                        .text_size(letters(17., cx))
-                        .line_height(px(23.))
-                        .font_weight(FontWeight(660.))
-                        .child(shown.name.clone()),
-                )
-                // Its place is kept, so that the name does not move when it is known.
-                .child(
-                    div()
-                        .id("preview-facts")
-                        .role(Role::Label)
-                        .aria_label(facts(shown, cx))
-                        .h(px(18.))
-                        .line_height(px(18.))
-                        .truncate()
-                        .text_size(letters(13., cx))
-                        .text_color(muted)
-                        .child(facts(shown, cx)),
-                ),
-        )
-        .child(div().flex().children(buttons).children(closer))
-        .when(can_open, |header| {
-            let open =
-                text_button("preview-open", t("preview.open"), true, cx).debug_selector(|| "preview-open".into());
-            header.child(open.on_click(cx.listener(|this, _, window, cx| this.open_file(window, cx))))
-        })
-        .child(
-            icon_button("preview-close", "close", t("preview.close"))
-                .debug_selector(|| "preview-close".into())
-                .on_click(cx.listener(|this, _, _, cx| this.hide(cx))),
-        )
-}
-
-/// Files in there are deleted from the list, which knows where they came from.
-fn is_in_bin(path: &Path) -> bool {
-    path.components().any(|part| part.as_os_str().eq_ignore_ascii_case("$Recycle.Bin"))
-}
-
-/// Such as "8.4 MB, 4032 x 2688" or "4 KB, 11 lines".
-fn facts(shown: &Shown, cx: &App) -> String {
-    if let Some(facts) = shown.closer.facts(cx) {
-        return facts;
-    }
-    if let Content::Folder(view) = &shown.content {
-        return view.read(cx).words();
-    }
-    let mut parts = Vec::new();
-    if let Content::Text(view) = &shown.content {
-        let view = view.read(cx);
-        parts.push(bytes(view.bytes()));
-        parts.extend(view.lines().map(|lines| match lines {
-            1 => t("preview.one_line").into(),
-            lines => t_with("preview.lines", number(lines as usize)),
-        }));
-        // Nearly every file is UTF-8, so only the others say it.
-        match view.encoding() {
-            Encoding::Utf8 => {}
-            Encoding::Utf16Le | Encoding::Utf16Be => parts.push(t("preview.utf16").into()),
-            Encoding::Windows1252 => parts.push(t("preview.windows_1252").into()),
-        }
-    } else if let Some(facts) = shown.facts {
-        parts = vec![bytes(facts.size), format!("{} x {}", facts.width, facts.height)];
-    }
-    if let (true, Some((_, total)), Some(server)) = (shown.is_loading, shown.progress, server(&shown.path)) {
-        return t_with("preview.on", bytes(total)).replacen("{}", &server, 1);
-    }
-    parts.join(", ")
-}
-
-/// The computer that has the file, such as "nas.local" of `\\\\nas.local\\photos`.
-fn server(path: &Path) -> Option<String> {
-    let path = path.to_str()?.strip_prefix(r"\\")?;
-    path.split('\\').next().map(str::to_owned).filter(|name| !name.is_empty())
-}
-
 fn problem(code: &'static str, cx: &App) -> AnyElement {
     let sign = match code {
         "cloud_only" => "cloud",
-        "access_denied" | "in_use" => "lock",
+        "access_denied" | "in_use" | "unknown_protection" => "lock",
         "folder" => "folder",
-        "no_preview" | "no_codec" => "file",
+        "archive_password" | "archive_wrong_password" | "archive_other_lock" => "lock",
+        "no_preview" | "no_codec" | "no_media_codec" | "model_not_supported" => "file",
         _ => "alert",
     };
     div()
@@ -304,6 +185,9 @@ fn problem(code: &'static str, cx: &App) -> AnyElement {
 }
 
 pub(super) fn problem_text(code: &str) -> &'static str {
+    if is_about_archives(code) {
+        return error(code);
+    }
     t(match code {
         "not_found" => "preview.not_found",
         "access_denied" => "preview.access_denied",
@@ -311,9 +195,18 @@ pub(super) fn problem_text(code: &str) -> &'static str {
         "cloud_only" => "preview.cloud_only",
         "no_codec" => "preview.no_codec",
         "no_preview" => "preview.no_preview",
-        "damaged" => "preview.damaged",
+        "no_media_codec" => "preview.no_media_codec",
+        "damaged" | "not_open" => "preview.damaged",
         "too_large" => "preview.too_large",
+        "packed_too_large" => "preview.packed_too_large",
+        "too_many_triangles" => "preview.too_many_triangles",
+        "too_much_memory" => "preview.too_much_memory",
+        "too_slow" => "preview.too_slow",
+        "unknown_protection" => "preview.unknown_protection",
+        "model_not_supported" => "preview.model_not_supported",
+        "needs_other_files" => "preview.needs_other_files",
+        "viewer_missing" => "preview.viewer_missing",
         "folder" => "preview.folder",
-        _ => "preview.failed",
+        _ => return server_problem(code).unwrap_or_else(|| t("preview.failed")),
     })
 }

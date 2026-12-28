@@ -46,8 +46,7 @@ fn source_files_lose_the_folders_of_the_building_pc() {
 
 #[test]
 fn a_new_report_gets_its_date_and_only_the_newest_stay() {
-    let folder = std::env::temp_dir().join(format!("crash-{}", std::process::id()));
-    fs::create_dir_all(&folder).unwrap();
+    let folder = crate::free_folder::free_folder("crash");
     assert!(!found(&folder).unwrap());
     for old in 1..=6 {
         fs::write(folder.join(format!("crash-2020-01-0{old}T00-00-00.000Z.txt")), "old").unwrap();

@@ -3,6 +3,7 @@
 use backend_core::{
     items::{SortBy, SortOrder},
     navigation::Place,
+    settings::ViewAs,
 };
 use gpui::{Context, PathPromptOptions, Window};
 
@@ -21,11 +22,11 @@ impl FolderView {
             return;
         }
         self.look = look_of(&self.seen);
-        self.icons = self.seen.open_as_icons.then_some(self.last_icons);
+        self.view_as = self.seen.open_as;
         if is_gallery {
             self.look.order = SortOrder { by: SortBy::Date, descending: true, ..self.look.order };
-            self.look.is_grouped = true;
-            self.icons = Some(self.last_icons);
+            self.look.group = Some(SortBy::Date);
+            self.view_as = ViewAs::Icons;
         }
     }
 

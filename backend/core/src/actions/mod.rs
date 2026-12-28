@@ -72,10 +72,21 @@ impl ActionId {
 }
 
 impl Action {
+    /// Its name in a terminal, such as "copy_path".
+    pub fn short_name(&self) -> &'static str {
+        self.name.trim_start_matches("action.")
+    }
+
     /// The first thing that is missing before it can run. `None` means it can run now.
     pub fn blocked_by(&self, now: &Situation) -> Option<Needs> {
         self.needs.iter().copied().find(|need| !need.is_met(now))
     }
+}
+
+/// The action that people and scripts call `name`, such as "copy_path" or "copy-path".
+pub fn action_named(name: &str) -> Option<&'static Action> {
+    let name = name.replace('-', "_").to_ascii_lowercase();
+    ACTIONS.iter().find(|action| action.short_name() == name)
 }
 
 #[cfg(test)]

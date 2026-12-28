@@ -1,0 +1,45 @@
+[package]
+name = "plugin-dialog-helper"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+# The app looks for foldlark-<name>.exe beside its own program file.
+[[bin]]
+name = "foldlark-dialog-helper"
+path = "src/main.rs"
+
+# It starts itself again on a desktop that nobody sees, so it has a main of its own.
+[[test]]
+name = "windows"
+harness = false
+
+[dependencies]
+backend-core.workspace = true
+plugin-api.workspace = true
+windows = { workspace = true, features = [
+    "Win32_Graphics_Dwm",
+    "Win32_Graphics_Gdi",
+    "Win32_Security",
+    "Win32_System_LibraryLoader",
+    "Win32_System_Threading",
+    "Win32_UI_Accessibility",
+    "Win32_UI_Controls",
+    "Win32_UI_HiDpi",
+    "Win32_UI_Input_KeyboardAndMouse",
+    "Win32_UI_WindowsAndMessaging",
+] }
+
+[dev-dependencies]
+windows = { workspace = true, features = [
+    "Win32_System_Com",
+    "Win32_System_Ole",
+    "Win32_System_Registry",
+    "Win32_System_StationsAndDesktops",
+    "Win32_UI_Shell",
+    "Win32_UI_Shell_Common",
+] }
+
+[lints]
+workspace = true

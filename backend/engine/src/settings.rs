@@ -251,7 +251,7 @@ fn with_changes(base: &Settings, old: &Settings, new: &Settings) -> Settings {
             merged.insert(name, value);
         }
     }
-    serde_json::from_value(Value::Object(merged)).unwrap_or_else(|_| new.clone())
+    Settings::from_fields(merged).unwrap_or_else(|| new.clone())
 }
 
 /// Changes whenever the file does. `None` when there is no file.

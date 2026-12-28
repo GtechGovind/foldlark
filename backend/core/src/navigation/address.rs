@@ -27,6 +27,12 @@ fn part_name(folder: &Path) -> String {
     };
     match prefix.kind() {
         Prefix::Disk(letter) | Prefix::VerbatimDisk(letter) => format!("{}:", letter as char),
+        // The folders of a Linux system on this PC.
+        Prefix::UNC(server, system) if ["wsl.localhost", "wsl$"].iter().any(|own| server.eq_ignore_ascii_case(own)) => {
+            system.to_string_lossy().into_owned()
+        }
+        // What the user calls the server.
+        Prefix::DeviceNS(name) => name.to_string_lossy().trim_start_matches('@').to_owned(),
         Prefix::UNC(server, share) | Prefix::VerbatimUNC(server, share) => {
             format!(r"\\{}\{}", server.to_string_lossy(), share.to_string_lossy())
         }

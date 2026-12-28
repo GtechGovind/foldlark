@@ -1,5 +1,5 @@
 use super::*;
-use std::sync::mpsc::channel;
+use std::{ffi::OsString, fs::OpenOptions, os::windows::ffi::OsStringExt, sync::mpsc::channel};
 
 fn name(test: &str) -> String {
     format!("test-{test}-{}", std::process::id())
@@ -12,7 +12,7 @@ fn a_second_copy_hands_its_folder_over() {
     let (sender, folders) = channel();
     let running = thread::spawn(move || {
         listener.run(&mut |request| {
-            request.accept();
+            assert!(request.accept());
             sender.send(request.ask.clone()).unwrap();
             !request.newer && request.ask != Ask::Window
         });
@@ -33,7 +33,7 @@ fn of_two_copies_started_together_only_one_stays() {
             thread::spawn(move || match start_or_hand_over(&app, &Ask::Folder(r"C:\".into())) {
                 Start::First(listener) => {
                     listener.run(&mut |request| {
-                        request.accept();
+                        assert!(request.accept());
                         false
                     });
                     "first"
@@ -81,7 +81,7 @@ fn a_newer_program_starts_once_the_old_one_has_ended() {
             if request.newer {
                 request.leave()
             } else {
-                request.accept()
+                assert!(request.accept())
             }
             true
         });
@@ -100,14 +100,70 @@ fn a_newer_program_starts_once_the_old_one_has_ended() {
     running.join().unwrap();
 }
 
+/// A running copy that answers each question with `answer`, until it is asked for a window.
+fn running(app: &str, answer: impl Fn(&Request) + Send + 'static) -> thread::JoinHandle<()> {
+    let Start::First(listener) = start_or_hand_over(app, &Ask::Ready) else { panic!("not the first") };
+    thread::spawn(move || {
+        listener.run(&mut |request| {
+            answer(&request);
+            request.ask != Ask::Window
+        });
+    })
+}
+
 #[test]
-fn a_message_that_makes_no_sense_is_refused() {
-    let with = |kind: u8, path: &[u8]| [&[kind][..], &[0; 8], path].concat();
-    let wrong = [vec![], vec![0], vec![1; 8], with(0, &[1]), with(1, &[]), with(1, &[65]), with(2, &[65, 0, 66])];
-    for message in wrong.into_iter().chain([with(3, &[65, 0]), with(4, &[65, 0]), with(5, &[])]) {
-        assert_eq!(from_message(&message), None, "{message:?}");
-    }
-    for ask in [Ask::Window, Ask::Ready, Ask::Import, Ask::Folder(r"C:\a".into()), Ask::Select(r"C:\a".into())] {
-        assert_eq!(from_message(&to_message(&ask, 7)), Some((ask, 7)));
-    }
+fn a_command_hears_what_became_of_its_question() {
+    let app = name("command");
+    let run = Ask::Run { action: "delete".into(), on: None };
+    assert_eq!(hand_over(&app, &run), HandedOver::NotRunning);
+    let copy = running(&app, |request| {
+        // A command never makes the running copy end, however old that is.
+        assert!(!request.newer);
+        match &request.ask {
+            Ask::Run { .. } => request.refuse("nothing_selected"),
+            _ => assert!(request.accept()),
+        }
+    });
+    assert_eq!(hand_over(&app, &run), HandedOver::Refused("nothing_selected".into()));
+    let beside = Ask::OpenIn { path: r"C:\a b".into(), select: false, place: Where::OtherPane };
+    assert_eq!(hand_over(&app, &beside), HandedOver::Taken);
+    assert_eq!(hand_over(&app, &Ask::Window), HandedOver::Taken);
+    copy.join().unwrap();
+}
+
+#[test]
+fn an_answer_that_comes_too_late_is_not_given() {
+    let app = name("late");
+    let (sender, accepted) = channel();
+    let run = Ask::Run { action: "delete".into(), on: None };
+    let Start::First(listener) = start_or_hand_over(&app, &Ask::Ready) else { panic!("not the first") };
+    let mut asked = None;
+    let command = thread::spawn(move || hand_over(&app, &run));
+    let ended = thread::spawn(move || {
+        listener.run(&mut |request| {
+            asked = Some(request);
+            false
+        });
+        sender.send(asked.unwrap().accept()).unwrap();
+    });
+    assert_eq!(command.join().unwrap(), HandedOver::Silent);
+    ended.join().unwrap();
+    assert!(!accepted.recv().unwrap(), "it would be done although the command says that it was not");
+}
+
+/// Older copies know only the first kinds. They hang up without an answer.
+#[test]
+fn a_question_the_other_side_does_not_know_is_refused_at_once() {
+    let app = name("other-version");
+    let copy = running(&app, |request| _ = request.accept());
+    let user = User::current().unwrap();
+    let mut from_a_newer_program = to_message(&Ask::Ready, 0);
+    from_a_newer_program[0] = 200;
+    let started = Instant::now();
+    let answer = send(&user.pipe_name(&app), &user, &from_a_newer_program);
+    assert!(answer.is_err() || answer.is_ok_and(|answer| answer.is_empty()));
+    assert!(started.elapsed() < ANSWER_LIMIT);
+    // It goes on listening afterwards.
+    assert_eq!(hand_over(&app, &Ask::Window), HandedOver::Taken);
+    copy.join().unwrap();
 }

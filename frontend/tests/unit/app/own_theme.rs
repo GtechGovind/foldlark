@@ -29,7 +29,7 @@ fn wait(cx: &mut TestAppContext, is_done: impl Fn(&App) -> bool) {
 #[gpui::test]
 fn a_saved_edit_is_on_the_screen_and_a_mistake_keeps_the_colours(cx: &mut TestAppContext) {
     cx.executor().allow_parking();
-    let folder = Folder(std::env::temp_dir().join(format!("own-theme-{}", std::process::id())));
+    let folder = Folder(crate::free_folder::free_folder("own-theme"));
     let themes = folder.0.join("themes");
     fs::create_dir_all(&themes).unwrap();
     let save = |text: &str| fs::write(themes.join("mine.json"), text).unwrap();

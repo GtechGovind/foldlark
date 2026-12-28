@@ -285,7 +285,7 @@ fn a_folder_that_takes_long_to_show_again_gets_fewer_updates() {
     let (stop, started, mut updates) = (stop_after(LIMIT), Instant::now(), 0);
     let is_last = |update: &Update| match update {
         Update::Changes(changes) => matches!(&changes[..], [Change::Changed(item)] if item.size == 40),
-        Update::ListAgain => false,
+        Update::Below(_) | Update::ListAgain => false,
     };
     let mut on_update = |update| {
         updates += 1;
@@ -297,4 +297,37 @@ fn a_folder_that_takes_long_to_show_again_gets_fewer_updates() {
     writer.join().unwrap();
     let most = 2 + started.elapsed().as_millis() / 700;
     assert!(started.elapsed() < LIMIT && updates <= most, "{updates} updates in {:?}", started.elapsed());
+}
+
+#[test]
+fn changes_in_folders_below_come_with_their_folder() {
+    let test = TestFolder::new();
+    fs::create_dir_all(test.0.join("one/two")).unwrap();
+    let old = test.0.join("one/two/old.txt");
+    fs::write(&old, "").unwrap();
+    let watch = FolderWatch::open_below(&test.0).unwrap();
+    fs::rename(&old, test.0.join("one/two/NEW.txt")).unwrap();
+    fs::write(test.0.join("one/made.txt"), "").unwrap();
+    // Another watch tells about this one.
+    fs::write(test.0.join("top.txt"), "").unwrap();
+    let stop = stop_after(LIMIT);
+    let mut found = Vec::new();
+    watch
+        .run(&stop, &|| Duration::ZERO, &mut |update| {
+            let Update::Below(changes) = update else { panic!("{update:?}") };
+            found.extend(changes);
+            if found.iter().any(|(_, change)| matches!(change, Change::Added(_))) {
+                stop.set();
+            }
+        })
+        .unwrap();
+    assert!(found.iter().all(|(folder, _)| folder.starts_with("one")), "{found:?}");
+    let has = |folder: &str, fits: &dyn Fn(&Change) -> bool| {
+        found.iter().any(|(other, change)| other == Path::new(folder) && fits(change))
+    };
+    assert!(has(
+        "one/two",
+        &|change| matches!(change, Change::Renamed { from, to } if from == "old.txt" && to.name == "NEW.txt")
+    ));
+    assert!(has("one", &|change| matches!(change, Change::Added(item) if item.name == "made.txt")));
 }

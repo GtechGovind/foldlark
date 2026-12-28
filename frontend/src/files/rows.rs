@@ -9,7 +9,7 @@ use backend_core::{
 use backend_engine::files::{FolderEvent, Rows};
 use gpui::{AppContext, Context, Task, Window};
 
-use super::{FolderView, draw::states::State};
+use super::{FolderView, draw::states::State, views::Origin};
 use crate::app::Backend;
 
 /// A folder that answers sooner than this never shows placeholders.
@@ -26,12 +26,16 @@ impl FolderView {
         self.not_watched = false;
         self.look_changed = false;
         self.pictures.clear(Some(window), cx);
+        self.sums.clear();
         self.scroll_to(0.);
         self.state = State::Loading { waited: None };
         self.waiter = Task::ready(());
         (self.is_patient, self.rises) = (false, false);
         (self.bin_size, self.has_focused_row) = (0, false);
         self.loads += 1;
+        self.follow_git(cx);
+        self.origin = Origin::default();
+        self.parents_follow(cx);
         cx.notify();
         if !self.place.has_files() {
             self.reader = Task::ready(());
@@ -75,6 +79,13 @@ impl FolderView {
 
     /// Gives up on a slow place. What is here already stays.
     pub(super) fn stop(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        // Only the folders below are left to read. The engine goes on watching what is here.
+        if self.rows.below.is_flat
+            && let Some(folder) = &self.folder
+        {
+            folder.stop_reading();
+            return self.focus(window, cx);
+        }
         self.folder = None;
         (self.reader, self.waiter) = (Task::ready(()), Task::ready(()));
         if self.rows.items.is_empty() {
@@ -89,6 +100,7 @@ impl FolderView {
 
     pub(super) fn folder_event(&mut self, event: FolderEvent, window: &mut Window, cx: &mut Context<Self>) {
         match event {
+            FolderEvent::View(found) => self.take_view(found, cx),
             FolderEvent::Rows(rows) => self.show(rows, window, cx),
             FolderEvent::NotWatched => self.not_watched = true,
             FolderEvent::Failed { code, above } => {
@@ -107,7 +119,7 @@ impl FolderView {
 
     /// Takes new rows and keeps the selection, the scroll and a rename on the same items.
     pub(super) fn show(&mut self, rows: Rows, window: &mut Window, cx: &mut Context<Self>) {
-        let top_row = self.rows_from((self.scrolled() / self.line_height()) as usize).start;
+        let top_row = self.rows_from(self.first_line(self.scrolled())).start;
         let top_line = self.line_of(top_row);
         let top = self.rows.visible.get(top_row).copied();
         let keyboard = self.selection.focused_row(&self.rows.visible);
@@ -120,7 +132,9 @@ impl FolderView {
             self.state = State::Loading { waited: None };
             self.wait(cx);
         }
+        let top_start = self.start_of(top_line);
         self.replace_rows(rows, cx);
+        self.measure_names(cx);
         if self.place == Place::RecycleBin {
             self.bin_size = self.rows.items.iter().map(|item| item.size).sum();
         }
@@ -134,8 +148,8 @@ impl FolderView {
             let new_row = top.and_then(place).and_then(|item| self.row_of(item));
             // At the very top, new items should come into view instead of pushing the list down.
             if let Some(new_row) = new_row.filter(|_| self.scrolled() > 0.) {
-                let moved = self.line_of(new_row) as f32 - top_line as f32;
-                self.scroll_to(self.scrolled() + moved * self.line_height());
+                let moved = self.start_of(self.line_of(new_row)) - top_start;
+                self.scroll_to(self.scrolled() + moved);
             }
         }
         self.selection.keep_visible(&self.rows.visible);
@@ -168,6 +182,7 @@ impl FolderView {
     pub(super) fn replace_rows(&mut self, rows: Rows, cx: &mut Context<Self>) {
         let old = mem::replace(&mut self.rows, rows);
         self.pictures.rows_changed();
+        self.sums.rows_changed();
         // Rows under the pointer are other items now. The next move of the mouse looks again.
         self.pointer.over = None;
         if let Some(press) = &mut self.pointer.press {
@@ -179,7 +194,12 @@ impl FolderView {
 
     pub(super) fn find_awaited(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         let Some((name, _)) = &self.awaited else { return };
-        let Some(row) = self.rows.visible.iter().position(|&item| self.rows.items[item].name == *name) else { return };
+        let find = |fits: &dyn Fn(&str) -> bool| {
+            self.rows.visible.iter().position(|&item| self.is_at_top(item) && fits(&self.rows.items[item].name))
+        };
+        // A typed name may differ in capital letters, but one that fits exactly comes first.
+        let same_letters = |other: &str| other.len() == name.len() && other.to_lowercase() == name.to_lowercase();
+        let Some(row) = find(&|other| other == name).or_else(|| find(&same_letters)) else { return };
         let rename = self.awaited.take().is_some_and(|(_, rename)| rename);
         self.selection.click(&self.rows.visible, row);
         self.reveal(row);

@@ -45,15 +45,24 @@ Not a security problem, but welcome as a normal issue:
 
 These are the properties we defend. A way around one of them is a vulnerability.
 
-- **No administrator rights.** The app never runs as administrator and never asks for it. Only "Terminal as
-  administrator" asks Windows, and only for the terminal.
+- **No administrator rights.** The app never runs as administrator. When Windows refuses a job, the user can let a
+  small program do this one job as administrator, after our question and the one of Windows. It does only jobs from a
+  fixed list, and it ends with the job. [Its README](plugins/admin-helper/README.md) says who could attack it.
 - **Only your own account.** Changes to the registry are under `HKEY_CURRENT_USER`. The program and its data are in
   your profile.
-- **Nothing is sent.** No account, no telemetry, no update check. See [docs/privacy.md](docs/privacy.md).
+- **Nothing is sent.** No account and no telemetry. The app looks for updates only when the user wants it. See
+  [docs/privacy.md](docs/privacy.md).
+- **Updates are signed.** The app starts the setup of an update only when the owner of the project signed exactly
+  this file. The key for that is not on GitHub. See [installer/README.md](installer/README.md).
 - **One user.** A second start of the app talks to the running copy through a named pipe that only the same user
   can open.
 - **Plugins are separate programs.** A plugin is asked through its own standard input and output, which no other
   program can open. A plugin that crashes or hangs is ended, and Windows ends all plugins with the app.
+- **Servers must prove who they are.** Certificates are always checked. A server with a new SSH key gets nothing until
+  you have said yes, and one whose key has changed stops with a warning. Plain FTP says that it is not private.
+- **Passwords stay with Windows.** They are only in its Credential Manager, never in a file, a log or a command line.
+- **A repository starts nothing.** The Git marks are read from Git's files. No program, hook or filter that a
+  repository names is ever run.
 - **Untrusted input.** File names, file contents, answers of network drives and plugin replies are checked before
   they are used. Sizes are checked before memory is reserved.
 - **Names cannot become commands.** A terminal starts in a folder as its working folder. Where the folder name must

@@ -200,6 +200,33 @@ fn the_preview_starts_again_only_for_another_file(cx: &mut TestAppContext) {
 }
 
 #[gpui::test]
+fn the_selection_and_the_preview_can_be_shared(cx: &mut TestAppContext) {
+    let (_folder, view, cx) = start(cx, |folder| Place::Folder(with_files(folder.make("one"))));
+    select_b(&view, cx);
+    let heard = |cx: &mut VisualTestContext| {
+        cx.run_until_parked();
+        cx.update(|window, cx| window.draw(cx).clear(cx));
+        cx.update(|window, _| window.debug_a11y_tree_json()).unwrap()
+    };
+    cx.simulate_accessibility_activation();
+    cx.simulate_keystrokes("ctrl-shift-s");
+    assert!(heard(cx).contains("Share b.txt"));
+    // Escape gives the keyboard back to the files.
+    cx.simulate_keystrokes("escape");
+    assert!(!heard(cx).contains("Share b.txt"));
+    cx.simulate_keystrokes("space");
+    let preview = view.read_with(cx, |view, _| view.preview.clone());
+    until(cx, |cx| {
+        cx.update(|window, cx| window.draw(cx).clear(cx));
+        cx.debug_bounds("preview-share").is_some()
+    });
+    let at = cx.debug_bounds("preview-share").unwrap().center();
+    cx.simulate_click(at, gpui::Modifiers::default());
+    assert!(heard(cx).contains("Share b.txt"));
+    assert!(!preview.read_with(cx, |preview, _| preview.is_open()));
+}
+
+#[gpui::test]
 fn closing_the_last_tab_closes_only_its_window(cx: &mut TestAppContext) {
     let (_folder, view, cx) = start(cx, |_| Place::Home);
     run(&view, Command::Action(ActionId::NewWindow), cx);

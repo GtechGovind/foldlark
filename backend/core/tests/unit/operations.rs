@@ -1,7 +1,7 @@
 use super::{
     conflicts::{Answer, Conflict, Conflicts, Decision},
     danger::{Danger, DeleteRequest, ProtectedPlaces, check_delete},
-    names::{check_name, clean_name, keep_both_name, rename_step, split_ending, without_number},
+    names::{check_name, clean_name, keep_both_name, rename_step, split_ending, version_name, without_number},
     *,
 };
 use std::time::{Duration, UNIX_EPOCH};
@@ -309,4 +309,13 @@ fn a_number_comes_off_again() {
     for name in ["a.jpg", "a (b).jpg", "a ().jpg", "a(2).jpg", "(2).jpg"] {
         assert_eq!(without_number(name), name);
     }
+}
+
+#[test]
+fn an_older_version_has_its_date_in_the_name() {
+    let name = |name: &str, kind| version_name(name, kind, "2026-12-01 10.05");
+    assert_eq!(name("letter.txt", ItemKind::File), "letter (2026-12-01 10.05).txt");
+    assert_eq!(name("a.b", ItemKind::Folder), "a.b (2026-12-01 10.05)");
+    let long = name(&format!("{}.txt", "a".repeat(251)), ItemKind::File);
+    assert!(long.len() == 255 && check_name(&long).is_ok());
 }

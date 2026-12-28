@@ -22,11 +22,15 @@ macro_rules! files {
             include_str!(concat!("../../../assets/languages/", $language, "-menus.json")),
             include_str!(concat!("../../../assets/languages/", $language, "-settings.json")),
             include_str!(concat!("../../../assets/languages/", $language, "-tools.json")),
+            include_str!(concat!("../../../assets/languages/", $language, "-properties.json")),
+            include_str!(concat!("../../../assets/languages/", $language, "-safety.json")),
+            include_str!(concat!("../../../assets/languages/", $language, "-sharing.json")),
+            include_str!(concat!("../../../assets/languages/", $language, "-servers.json")),
         ]
     };
 }
 
-type Files = [&'static str; 10];
+type Files = [&'static str; 14];
 type Texts = HashMap<String, String>;
 
 const ENGLISH: Files = files!("en");
@@ -45,7 +49,9 @@ impl Global for WindowsLanguages {}
 /// Uses the language of the settings from now on. Everything drawn after this is in it.
 pub fn set(wanted: Language, cx: &App) {
     let new = match wanted {
-        Language::Automatic => cx.try_global::<WindowsLanguages>().map_or(Language::English, |all| best_of(&all.0)),
+        Language::Automatic => {
+            cx.try_global::<WindowsLanguages>().map_or(Language::English, |all| Language::best_of(&all.0))
+        }
         chosen => chosen,
     };
     if new == NOW.get() {
@@ -56,16 +62,6 @@ pub fn set(wanted: Language, cx: &App) {
     // The first text of a language takes the longest, so it counts here.
     texts(new);
     job.done(None);
-}
-
-/// The first language that we have too. Names are such as "de-AT".
-fn best_of(names: &[String]) -> Language {
-    let known = |name: &String| match name.split('-').next()?.to_ascii_lowercase().as_str() {
-        "en" => Some(Language::English),
-        "de" => Some(Language::German),
-        _ => None,
-    };
-    names.iter().find_map(known).unwrap_or(Language::English)
 }
 
 /// The text for a key in the language in use. English helps out, and a test fails when it has to.

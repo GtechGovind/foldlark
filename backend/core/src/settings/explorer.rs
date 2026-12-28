@@ -1,6 +1,6 @@
 //! Taking over how File Explorer was set up, without touching what the user chose here.
 
-use super::{Settings, StartIn};
+use super::{Settings, StartIn, ViewAs};
 use crate::items::SortBy;
 
 /// What File Explorer is set to. `None` for what it does not say.
@@ -52,7 +52,7 @@ impl Settings {
         take!(one_click, theirs.one_click);
         take!(row_height, theirs.compact.filter(|is_compact| *is_compact).map(|_| COMPACT_ROW));
         take!(start_in, theirs.starts_in_downloads.filter(|downloads| *downloads).map(|_| StartIn::Downloads));
-        take!(open_as_icons, theirs.as_icons);
+        take!(open_as, theirs.as_icons.map(|icons| if icons { ViewAs::Icons } else { ViewAs::Rows }));
         take!(icon_size, theirs.icon_size.map(|size| size.clamp(64, 192) / 8 * 8));
         // The two belong together: a new column with the old direction would be neither choice.
         if self.sort_descending == usual.sort_descending {

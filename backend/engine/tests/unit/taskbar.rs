@@ -8,7 +8,7 @@ use crate::Engine;
 
 #[test]
 fn pins_and_recent_folders_are_there_once() {
-    let folder = std::env::temp_dir().join(format!("taskbar-test-{}", std::process::id()));
+    let folder = crate::free_folder::free_folder("taskbar");
     let place = |name: &str| folder.join(name);
     for name in ["pinned", "a", "b", "off"] {
         fs::create_dir_all(place(name)).unwrap();

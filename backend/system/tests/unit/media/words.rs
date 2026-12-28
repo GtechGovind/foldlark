@@ -42,11 +42,12 @@ fn picture_of(word: &str) -> Vec<u8> {
 
 #[test]
 fn windows_reads_a_word_or_says_which_language_is_missing() {
-    let path = std::env::temp_dir().join(format!("words-{}.bmp", std::process::id()));
+    let folder = crate::free_folder::free_folder("words");
+    let path = folder.join("words.bmp");
     fs::write(&path, picture_of("THE HILL FILE TITLE".replace(' ', "").as_str())).unwrap();
     let found = picture_text(&path, &|| false);
     let stopped = picture_text(&path, &|| true);
-    fs::remove_file(&path).unwrap();
+    fs::remove_dir_all(&folder).unwrap();
     let found = found.unwrap();
     // A PC without any reader names the languages.
     if OcrEngine::TryCreateFromUserProfileLanguages().is_ok() {

@@ -8,7 +8,7 @@ use std::{
 
 use backend_system::{
     folders::{Found, sum_up_and_see},
-    media::{MediaError, PreviewFile, picture_text, read_sheet},
+    media::{MediaError, PreviewFile, picture_text, read_details},
 };
 
 pub use backend_system::media::PictureText;
@@ -59,22 +59,33 @@ pub struct NewFile {
 impl Media {
     /// Up to `count` bytes from `at`. An error is a short fixed reason.
     pub fn bytes(&self, path: PathBuf, at: u64, count: usize) -> io::Result<Running<Result<Bytes, &'static str>>> {
-        Running::start("preview bytes", move |events, _| {
-            events.send(bytes(&path, at, count).map_err(|error| error.code()));
+        let parts = self.0.clone();
+        Running::start("preview bytes", move |events, cancel| {
+            let file = parts.on_disk(path, &|| cancel.is_stopped());
+            events.send(file.and_then(|file| bytes(&file, at, count).map_err(|error| error.code())));
         })
     }
 
     /// Dates, size and the details called `names`, such as "System.Title".
     pub fn sheet(&self, path: PathBuf, names: Vec<&'static str>) -> io::Result<Running<Result<Sheet, &'static str>>> {
-        Running::start("preview sheet", move |events, _| {
-            events.send(sheet(&path, &names).map_err(|error| error.code()));
+        let parts = self.0.clone();
+        Running::start("preview sheet", move |events, cancel| {
+            let sheet = parts.on_disk(path.clone(), &|| cancel.is_stopped()).and_then(|file| {
+                let sheet = sheet(&file, &names).map_err(|error| error.code())?;
+                // The dates of a copy say nothing about the file.
+                Ok(if file == path { sheet } else { Sheet { created: None, modified: None, ..sheet } })
+            });
+            events.send(sheet);
         })
     }
 
     /// Reads the text in a picture. Drop the job to stop it.
     pub fn picture_text(&self, path: PathBuf) -> io::Result<Running<Result<PictureText, &'static str>>> {
+        let parts = self.0.clone();
         Running::start("preview words", move |events, cancel| {
-            events.send(picture_text(&path, &|| cancel.is_stopped()).map_err(|error| error.code()));
+            let stopped = || cancel.is_stopped();
+            let file = parts.on_disk(path, &stopped);
+            events.send(file.and_then(|file| picture_text(&file, &stopped).map_err(|error| error.code())));
         })
     }
 
@@ -110,11 +121,13 @@ fn bytes(path: &Path, at: u64, count: usize) -> Result<Bytes, MediaError> {
 
 fn sheet(path: &Path, names: &[&str]) -> Result<Sheet, MediaError> {
     let file = fs::metadata(path)?;
-    let details = match read_sheet(path, names) {
+    let known = match read_details(path, names) {
         // The file is there, only the part of Windows for this kind of file could not read it.
-        Err(MediaError::Windows) => vec![String::new(); names.len()],
+        Err(MediaError::Windows) => Vec::new(),
         read => read?,
     };
+    let shown = |name: &&str| known.iter().find(|one| one.name == **name).map(|one| one.shown.clone());
+    let details = names.iter().map(|name| shown(name).unwrap_or_default()).collect();
     Ok(Sheet { size: file.len(), created: file.created().ok(), modified: file.modified().ok(), details })
 }
 

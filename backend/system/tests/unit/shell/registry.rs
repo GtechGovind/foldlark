@@ -66,6 +66,7 @@ fn values_keep_their_type_and_only_empty_keys_go() {
     assert_eq!(key.0.read(r"a\b", "n").unwrap(), None);
     key.0.write(r"a\b", "n", Some(&number)).unwrap();
     key.0.write(r"a\b", "", Some(&Value::text("ü"))).unwrap();
+    assert_eq!((number.number(), Value::text("1").number()), (Some(1), None));
     assert_eq!(key.0.read(r"a\b", "n").unwrap(), Some(number));
     assert_eq!(key.0.read(r"a\b", "").unwrap(), Some(Value::text("ü")));
     key.0.remove_empty("a").unwrap();

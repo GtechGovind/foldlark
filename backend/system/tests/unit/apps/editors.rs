@@ -13,7 +13,7 @@ fn every_editor_has_its_own_name_and_a_program_below_a_folder_of_windows() {
 
 #[test]
 fn an_editor_is_found_where_it_is_installed() {
-    let folder = std::env::temp_dir().join(format!("editors-{}", std::process::id()));
+    let folder = crate::free_folder::free_folder("editors");
     let program = folder.join(KNOWN[0].places[1].1);
     std::fs::create_dir_all(program.parent().unwrap()).unwrap();
     let find = || program_in(&KNOWN[0], &|_| Some(folder.clone()));

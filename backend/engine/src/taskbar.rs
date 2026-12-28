@@ -12,7 +12,10 @@ use backend_system::shell::{JumpGroup, set_jump_list, show_progress};
 
 pub use backend_system::shell::TaskbarProgress;
 
-use crate::{Running, home::Home};
+use crate::{
+    Running,
+    home::{Home, is_same},
+};
 
 /// Going through folders asks for a new list each time. One is made when it gets quiet.
 const REST: Duration = Duration::from_secs(2);
@@ -86,8 +89,10 @@ fn groups(home: &Home, list: &JumpList) -> [JumpGroup; 2] {
     let is_wanted = |folder: &PathBuf| !list.without.contains(folder);
     let pins = home.pins().into_iter().filter(|pin| pin.kind == ItemKind::Folder).map(|pin| pin.path);
     let pins: Vec<PathBuf> = pins.filter(is_wanted).collect();
-    let recent = if list.has_recent { home.recent_folders(MOST_RECENT) } else { Vec::new() };
-    let recent = recent.into_iter().filter(is_wanted).collect();
+    // Home gives the pins too, which are there already.
+    let recent = if list.has_recent { home.recent_folders(MOST_RECENT + pins.len()) } else { Vec::new() };
+    let is_new = |folder: &PathBuf| is_wanted(folder) && !pins.iter().any(|pin| is_same(pin, folder));
+    let recent = recent.into_iter().filter(is_new).take(MOST_RECENT).collect();
     [JumpGroup { title: list.pinned.clone(), folders: pins }, JumpGroup { title: list.recent.clone(), folders: recent }]
 }
 

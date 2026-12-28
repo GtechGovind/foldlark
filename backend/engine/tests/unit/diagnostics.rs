@@ -7,7 +7,7 @@ struct Folder(PathBuf);
 
 impl Folder {
     fn new(name: &str) -> Self {
-        let folder = std::env::temp_dir().join(format!("diagnostics-{name}-{}", std::process::id()));
+        let folder = crate::free_folder::free_folder(&format!("diagnostics-{name}"));
         fs::create_dir_all(folder.join("logs")).unwrap();
         Self(folder)
     }

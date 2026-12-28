@@ -1,9 +1,9 @@
 //! Draws the open menu and the one beside it.
 
 use gpui::{
-    AnyElement, App, Bounds, Context, Div, FontWeight, InteractiveElement, IntoElement, MouseDownEvent, ParentElement,
-    Pixels, Render, Rgba, Role, ScrollHandle, SharedString, Stateful, StatefulInteractiveElement, Styled, Window,
-    anchored, deferred, div, prelude::FluentBuilder, px, relative,
+    AnyElement, App, Bounds, Context, Div, FontWeight, InteractiveElement, IntoElement, MouseDownEvent, ObjectFit,
+    ParentElement, Pixels, Render, Rgba, Role, ScrollHandle, SharedString, Stateful, StatefulInteractiveElement,
+    Styled, StyledImage, Window, anchored, deferred, div, img, prelude::FluentBuilder, px, relative,
 };
 
 use super::{
@@ -31,7 +31,7 @@ struct Part<'a> {
 
 impl Render for MenuLayer {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
-        let Some(open) = &self.open else { return div() };
+        let Some(open) = &self.open else { return div().children(self.naming_box(cx)) };
         let (area, area_beside) = open.areas(window);
         let in_first = open.beside.as_ref().is_none_or(|beside| !beside.has_keyboard);
         let first = Part {
@@ -161,19 +161,19 @@ fn tile(row: &Row, at: usize, part: Part, cx: &mut Context<MenuLayer>) -> impl I
         .rounded(px(11.))
         .when(part.lit != Some(at), |tile| tile.bg(quiet))
         .children(row.icon.map(|name| icon(name, px(20.)).text_color(text_color(row, &colors(cx)))))
-        .child(div().text_size(letters(12., cx)).line_height(relative(1.2)).child(t(row.label)))
+        .child(div().text_size(letters(12., cx)).line_height(relative(1.2)).truncate().child(name(row)))
 }
 
 fn line_of(row: &Row, at: usize, part: Part, cx: &mut Context<MenuLayer>) -> impl IntoElement + use<> {
     let colors = colors(cx);
-    let has_icons = part.menu.all().any(|row| row.icon.is_some());
-    let hint = hint(row, cx).filter(|_| row.name.is_none());
+    let has_icons = part.menu.all().any(|row| row.icon.is_some() || row.picture.is_some());
+    let hint = hint(row, cx);
     part_of(row, at, part, cx)
         .h(ROW)
         .gap(px(13.))
         .px(px(12.))
         .rounded(px(10.))
-        .child(mark(row, has_icons, &colors))
+        .child(mark(row, has_icons, &colors, cx))
         // A long app name is cut short instead of making the menu wider.
         .child(div().flex_1().min_w_0().truncate().child(name(row)))
         .children(hint.map(|hint| div().flex_none().text_size(letters(12.5, cx)).text_color(colors.muted).child(hint)))
@@ -182,7 +182,7 @@ fn line_of(row: &Row, at: usize, part: Part, cx: &mut Context<MenuLayer>) -> imp
 }
 
 /// The icon before the text, or the first letter of an app.
-fn mark(row: &Row, has_icons: bool, colors: &Colors) -> AnyElement {
+fn mark(row: &Row, has_icons: bool, colors: &Colors, cx: &App) -> AnyElement {
     if matches!(row.choice, Choice::OpenWith(..)) {
         let letter = name(row).chars().next().map(|letter| letter.to_uppercase().to_string());
         return div()
@@ -194,10 +194,13 @@ fn mark(row: &Row, has_icons: bool, colors: &Colors) -> AnyElement {
             .rounded(px(5.))
             .bg(colors.accent)
             .text_color(colors.on_accent)
-            .text_size(px(11.))
+            .text_size(letters(11., cx))
             .font_weight(FontWeight(650.))
             .children(letter)
             .into_any_element();
+    }
+    if let Some(picture) = &row.picture {
+        return img(picture.clone()).size(px(19.)).flex_none().object_fit(ObjectFit::ScaleDown).into_any_element();
     }
     match row.icon {
         Some(name) => icon(name, px(19.)).text_color(text_color(row, colors)).into_any_element(),

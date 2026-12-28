@@ -5,7 +5,7 @@ use crate::operations::What;
 
 #[test]
 fn a_look_counts_what_is_new_and_what_is_here() {
-    let root = std::env::temp_dir().join(format!("engine-cameras-{}", std::process::id()));
+    let root = crate::free_folder::free_folder("cameras");
     let (card, to) = (root.join("card"), root.join("photos"));
     fs::create_dir_all(card.join("DCIM")).unwrap();
     fs::create_dir_all(&to).unwrap();

@@ -131,7 +131,7 @@ impl MainWindow {
             (Found::Folder, Missing::Home) => return taskbar::opened(&folder, cx),
             (Found::Folder, Missing::Nearest) => return,
             // The app was started with a file: show where it is.
-            (Found::File, _) => {
+            (Found::File | Found::Packed, _) => {
                 let name = folder.file_name().map(|name| name.to_string_lossy().into_owned());
                 (folder.parent().map(|parent| Place::Folder(parent.to_owned())), name, None)
             }

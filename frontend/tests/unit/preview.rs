@@ -3,25 +3,28 @@ use std::{
     fs,
     path::{Path, PathBuf},
     rc::Rc,
-    sync::atomic::{AtomicU32, Ordering},
+    sync::{
+        Arc, Once,
+        atomic::{AtomicU32, Ordering},
+    },
     time::{Duration, Instant},
 };
 
-use backend_engine::Engine;
+use backend_engine::{Engine, media};
 use gpui::{
-    Entity, Focusable, Modifiers, MouseButton, ScrollDelta, ScrollEvent, TestAppContext, VisualTestContext, point, px,
-    size,
+    Entity, Focusable, Modifiers, MouseButton, ScrollDelta, ScrollEvent, TestAppContext, VisualTestContext, point,
+    prelude::*, px, size,
 };
-use gpui_component::scroll::ScrollbarHandle;
+use gpui_component::{Root, scroll::ScrollbarHandle};
 
-use super::*;
+use super::{picture::PictureView, text::TextView, *};
 use crate::ui::theme;
 
 /// A new folder under the system's temp folder, removed at the end of the test.
-struct TestFolder(PathBuf);
+pub struct TestFolder(PathBuf);
 
 impl TestFolder {
-    fn new() -> Self {
+    pub fn new() -> Self {
         static NEXT: AtomicU32 = AtomicU32::new(0);
         let name = format!("preview-test-{}-{}", std::process::id(), NEXT.fetch_add(1, Ordering::Relaxed));
         let folder = std::env::temp_dir().join(name);
@@ -29,7 +32,7 @@ impl TestFolder {
         Self(folder)
     }
 
-    fn file(&self, name: &str, bytes: impl AsRef<[u8]>) -> PathBuf {
+    pub fn file(&self, name: &str, bytes: impl AsRef<[u8]>) -> PathBuf {
         let path = self.0.join(name);
         fs::write(&path, bytes).unwrap();
         path
@@ -62,9 +65,9 @@ fn bmp(width: u32, height: u32, color: [u8; 3]) -> Vec<u8> {
     file
 }
 
-type Commands = Rc<RefCell<Vec<Command>>>;
+pub type Commands = Rc<RefCell<Vec<Command>>>;
 
-fn open_window<'a>(
+pub fn open_window<'a>(
     folder: &TestFolder,
     cx: &'a mut TestAppContext,
 ) -> (Entity<Preview>, Commands, &'a mut VisualTestContext) {
@@ -81,13 +84,19 @@ fn open_window<'a>(
     let commands = Commands::default();
     let kept = commands.clone();
     let run: Run = Rc::new(move |command, _, _| kept.borrow_mut().push(command));
-    let (preview, cx) = cx.add_window_view(|window, cx| Preview::new(run, window, cx));
+    let mut preview = None;
+    let (_, cx) = cx.add_window_view(|window, cx| {
+        let view = preview.insert(cx.new(|cx| Preview::new(run, window, cx))).clone();
+        Root::new(view, window, cx)
+    });
+    let preview = preview.unwrap();
     cx.simulate_resize(size(px(1000.), px(800.)));
     (preview, commands, cx)
 }
 
 /// Waits for the engine until `ready`.
-fn wait(preview: &Entity<Preview>, cx: &mut VisualTestContext, ready: impl Fn(&Preview, &gpui::App) -> bool) {
+#[track_caller]
+pub fn wait(preview: &Entity<Preview>, cx: &mut VisualTestContext, ready: impl Fn(&Preview, &gpui::App) -> bool) {
     let started = Instant::now();
     loop {
         cx.run_until_parked();
@@ -99,8 +108,21 @@ fn wait(preview: &Entity<Preview>, cx: &mut VisualTestContext, ready: impl Fn(&P
     }
 }
 
-fn show(preview: &Entity<Preview>, path: &Path, cx: &mut VisualTestContext) {
+pub fn show(preview: &Entity<Preview>, path: &Path, cx: &mut VisualTestContext) {
     preview.update_in(cx, |preview, window, cx| preview.show(path.into(), window, cx));
+}
+
+/// Puts the program that opens risky files beside the test, where the app looks for it. Everything is silent.
+pub fn use_viewer(preview: &Entity<Preview>, cx: &mut VisualTestContext) {
+    static COPIED: Once = Once::new();
+    const NAME: &str = "foldlark-viewer-host.exe";
+    COPIED.call_once(|| {
+        let test = std::env::current_exe().unwrap();
+        let program = test.ancestors().skip(2).map(|folder| folder.join(NAME)).find(|path| path.exists());
+        let program = program.expect("build it first: cargo build -p plugin-viewer-host");
+        fs::copy(program, test.with_file_name(NAME)).unwrap();
+    });
+    preview.update(cx, |preview, _| preview.volume.set(0.));
 }
 
 fn picture(preview: &Preview) -> Option<Entity<PictureView>> {
@@ -111,7 +133,7 @@ fn text(preview: &Preview) -> Option<Entity<TextView>> {
     if let Content::Text(view) = &preview.shown.as_ref()?.content { Some(view.clone()) } else { None }
 }
 
-fn problem(preview: &Preview) -> Option<&'static str> {
+pub fn problem(preview: &Preview) -> Option<&'static str> {
     if let Content::Problem(code) = preview.shown.as_ref()?.content { Some(code) } else { None }
 }
 
@@ -377,12 +399,15 @@ fn the_keyboard_goes_back_to_where_it_was(cx: &mut TestAppContext) {
         );
         Backend::install(Engine::new(&folder.0.join("data")), cx);
     });
-    let (host, cx) = cx.add_window_view(|window, cx| {
+    let mut host = None;
+    let (_, cx) = cx.add_window_view(|window, cx| {
         let list = cx.focus_handle();
         window.focus(&list, cx);
         let run: Run = Rc::new(|_, _, _| {});
-        Host { list, preview: cx.new(|cx| Preview::new(run, window, cx)) }
+        let made = cx.new(|cx| Host { list, preview: cx.new(|cx| Preview::new(run, window, cx)) });
+        Root::new(host.insert(made).clone(), window, cx)
     });
+    let host = host.unwrap();
     let preview = host.read_with(cx, |host, _| host.preview.clone());
     // Twice, as when walking through a folder.
     show(&preview, &path, cx);
@@ -425,11 +450,25 @@ fn every_problem_and_name_has_a_text() {
         include_str!("../../src/preview/closer.rs"),
         include_str!("../../src/preview/folder.rs"),
         include_str!("../../src/preview/mod.rs"),
+        include_str!("../../src/preview/content.rs"),
+        include_str!("../../src/preview/find.rs"),
+        include_str!("../../src/preview/header.rs"),
+        include_str!("../../src/preview/model.rs"),
+        include_str!("../../src/preview/opening.rs"),
+        include_str!("../../src/preview/pages.rs"),
         include_str!("../../src/preview/panel.rs"),
+        include_str!("../../src/preview/password.rs"),
         include_str!("../../src/preview/picture.rs"),
         include_str!("../../src/preview/sheet.rs"),
+        include_str!("../../src/preview/player.rs"),
+        include_str!("../../src/preview/selecting.rs"),
+        include_str!("../../src/preview/sizes.rs"),
+        include_str!("../../src/preview/table.rs"),
         include_str!("../../src/preview/text.rs"),
         include_str!("../../src/preview/tools.rs"),
+        include_str!("../../src/preview/archive.rs"),
+        include_str!("../../src/preview/tree.rs"),
+        include_str!("../../src/preview/written.rs"),
     ];
     let code = code.concat();
     let used: std::collections::HashSet<_> =

@@ -1,22 +1,34 @@
 # Privacy
 
-Foldlark has no account, no telemetry and no update check, and it sends no crash reports. It sends nothing to the project or to
-anybody else. Everything it remembers is in files on your PC, in your own Windows account, and this page lists all of
+Foldlark has no account and no telemetry, and it sends no crash reports. It sends nothing to the project or to
+anybody else, and looks for a new version only when you ask for that. Everything it remembers is in files on your PC,
+in your own Windows account, and this page lists all of
 them and how to remove them.
 
 The statements here name the code they come from, so that they can be checked.
 
 ## Nothing is sent
 
-- The app's own code opens no network connection. It contains no HTTP client and no socket. The window library
-  (GPUI) defines an interface for an HTTP client, and the app does not supply one.
-- The app does not look for new versions. You get a new version from the releases page.
+- The app connects to nothing by itself. Three programs of ours can open a connection, each only for what you ask:
+  `foldlark-remote.exe` to a server that you added and opened, `foldlark-sharing.exe` to devices near you while you
+  share, and `foldlark-updater.exe` to look for a new version. The window library (GPUI) defines an interface for an
+  HTTP client, and the app does not supply one.
+- With "Recent folders in Open and Save windows" on, a small program of ours hears from Windows which window is in
+  front. It looks only at Open and Save windows, and it reads no keys and no files. It is off at first.
+- The app looks for a new version only when you press the button in Settings, page "Windows", or turn on "Look once
+  a day" there. It is off at first. A separate program (`plugins/updater`) then reads a small file from the releases
+  page on GitHub. It does not say which version you have and sends no cookie. GitHub sees your IP address, as for
+  every page you open. Nothing is downloaded or installed until you press the button for it.
 - Logs stay on the PC and cannot hold file names. See [Logs](#logs).
 
 What does use the network, through Windows file sharing and only for places you use:
 
 - **Network folders and drives.** Opening one, copying to one, or typing a path such as `\\server\share` makes
   Windows talk to that server.
+- **Servers you added** (SFTP, FTP, WebDAV and S3). The server gets your user name, the password or a signature made
+  with your key, and what you do there. FTP, and "Without encryption", let everybody on the way read this, and the
+  app says so. Every other connection is encrypted, and the server has to prove who it is first
+  (`plugins/remote`).
 - **Pins and Home.** To show whether a pinned or recently used item on a network place still exists, the app asks
   that place. It waits at most a third of a second for the answer (`backend/system/src/apps/recent.rs`).
 - **Other programs.** A file opened with its app, a terminal, or a page of Windows Settings is run by that program,
@@ -25,6 +37,9 @@ What does use the network, through Windows file sharing and only for places you 
 Files that are only online, such as OneDrive files that are not on the PC, are not read for previews, thumbnails or
 comparisons, because reading would download them (`backend/system/src/media/file.rs`,
 `backend/engine/src/operations/look.rs`). Opening or copying such a file downloads it, as in File Explorer.
+
+In a Git repository, `foldlark-git.exe` reads Git's own files and compares your files with the last commit. It runs no
+other program, uses no network and stores nothing (`plugins/git`).
 
 An SVG drawing is shown without loading anything it links to. Links to other files or computers are removed before
 it is drawn (`backend/engine/src/media/preview.rs`).
@@ -36,11 +51,13 @@ cannot read it unless they are administrators. Nothing in it is encrypted by the
 
 | File or folder | What it holds | Limit |
 |---|---|---|
-| `settings.json` | Your settings, the size and place of the last window, and the order of the sidebar sections. Readable text. | One small file |
-| `app.db` | The undo history, what Home remembers, your pins and your "never suggest" rules. See below. | Grows with the undo history |
+| `settings.json` | Your settings, the folders that have a rule for their view, the size and place of the last window, the order of the sidebar sections, and your servers: name, address, port, user name, first folder, place of the key file, and the key that proves who the server is. Never a password. Readable text. | One small file |
+| `app.db` | The undo history, what Home remembers, how you left each folder, your pins and your "never suggest" rules. See below. | Grows with the undo history |
 | `index\*.names` | One file per drive with the name, size, date and folder of every file on it. No file contents. | Grows with the number of files |
+| `folder-icons\*.ico` | Icons for folders that you gave a colour. No names. | One small file per colour |
 | `thumbnails\*.thumb` | Small copies of your pictures, about 256 pixels on the longest side. The file names are numbers, not the names of your pictures. | 256 MB, oldest removed first |
 | `logs\crash-*.txt` | One for each time the app crashed: the version, the place in our source code and a message without any names. See [Logs](#logs). | The newest 5 |
+| `opened\*` | Copies of files that you opened or previewed on a server. | Emptied with the first file after the next start |
 | `logs\app.log` | What the app did and how long it took, without names. See [Logs](#logs). | 5 files of 10 MB |
 
 When you share the settings of several PCs through a folder of yours, that folder has `foldlark-settings.json`, and
@@ -51,6 +68,12 @@ Beside these there can be short-lived or rescue files: `settings.json.new` while
 when a hand-edited file could not be read, `app.db-wal` and `app.db-shm` from the database, and `app.db.damaged-1`
 when the database was damaged and replaced.
 
+**A private window** uses none of these. It reads your settings, keeps its database only in memory, and keeps
+everything else in a folder in your temporary folder, which is deleted when it closes, or after a crash at the next
+start of the app (`backend/engine/src/private.rs`). Only icons for folders that you give a colour go to
+`folder-icons`, because the folder needs them later. Windows and other programs still remember what they did: an app
+may list a file that you opened with it.
+
 ### The database
 
 `app.db` is an SQLite file. Its tables are defined in `backend/core/src/store/upgrades.rs`.
@@ -60,6 +83,9 @@ when the database was damaged and replaced.
   paths. This version never trims the history.
 - **What you opened** (`home_uses`). The path of each file and folder you opened in Foldlark, when, and whether it
   was edited afterwards. Entries older than 90 days are removed.
+- **How you left each folder** (`folder_views`). The path of each folder whose view you changed, with its order,
+  groups, view and column widths. The newest 5,000 are kept. **Forget this view** removes one, and with the setting
+  "Remember the view of each folder" off nothing is added.
 - **A copy of Windows' recent items** (`home_uses`, `home_apps`). Home reads the list of recently used files that
   Windows keeps, and when apps were last started, and stores a copy so that the page appears at once. The copy is
   replaced each time Home asks Windows again. The app only reads these lists of Windows. It never changes them. When
@@ -69,6 +95,12 @@ when the database was damaged and replaced.
 - **Dates of photos** (`photo_dates`). The path, size and date of the photos in the folders that Photos shows, so that
   each one is read only once. Photos that are gone are removed from it.
 - **Pins** (`home_pins`) and **"never suggest" rules** (`home_never`): the paths, file types and apps you chose.
+
+### Passwords of servers
+
+Windows keeps them in its Credential Manager, under names that start with `Foldlark:`. Only your Windows account can
+read them. Removing a server removes its password. Without "Remember the password", Windows forgets it when you sign
+out. The app never writes a password into a file, a log or a command line.
 
 ### The list of file names
 
@@ -85,6 +117,8 @@ from memory, and **Delete** on the same page removes the saved files.
   the log.
 - The clipboard holds what you copy: files, or a path as text. Other programs can read the clipboard, as always in
   Windows.
+- When you open the box for typing a path, the app looks once whether the text on the clipboard is a path on this PC,
+  to offer it. Any other text is not looked at further. Nothing of it is kept, logged or sent.
 
 ## Logs
 
@@ -112,9 +146,10 @@ writes to the system-wide registry.
 | What | When | Where |
 |---|---|---|
 | The program | Installing with the setup file | `%LOCALAPPDATA%\Programs\Foldlark`, an entry in "Installed apps", and a Start menu shortcut |
-| A copy of the program | Turning on "Open folders with this app" or "Start with Windows" from the zip version | `%LOCALAPPDATA%\Programs\Foldlark` |
+| A copy of the programs | Turning on "Open folders with this app" or "Start with Windows" from the zip version | `%LOCALAPPDATA%\Programs\Foldlark` |
 | Opening folders | Turning on "Open folders with this app" | `Software\Classes\Directory\shell`, `Software\Classes\Drive\shell`, and the Win+E entry under `Software\Classes\CLSID` |
 | The values that were there before | The same | `Software\Foldlark\Before` |
+| The command `lark` | Choosing it in the setup, or typing `lark --add-to-path` | The program folder at the end of `Path` under `Environment`. The uninstaller or `lark --remove-from-path` takes it out. |
 | Start with Windows | Turning it on | One value, `Foldlark`, under `Software\Microsoft\Windows\CurrentVersion\Run` |
 | The choice in AutoPlay | Turning on "Offer import when a camera is plugged in" | `FoldlarkImport` under `Software\Microsoft\Windows\CurrentVersion\Explorer\AutoplayHandlers` |
 | The name of the app for Windows | Running the app | `Software\Classes\AppUserModelId\Foldlark`. The uninstaller removes it. |
@@ -139,7 +174,7 @@ settings, the undo history and the list of file names. Answer **Yes** to delete 
 
 1. In Settings, page "Windows", turn off "Open folders with this app" and "Start with Windows". Or run
    `Foldlark.exe --give-back`.
-2. Choose "Quit completely".
+2. Choose "Quit completely". If you typed `lark --add-to-path`, type `lark --remove-from-path`.
 3. Delete the folder `%LOCALAPPDATA%\Foldlark`.
 4. Delete the folder `%LOCALAPPDATA%\Programs\Foldlark`, if it exists, and the folder you unpacked.
 
@@ -150,6 +185,8 @@ settings, the undo history and the list of file names. Answer **Yes** to delete 
 | The list of file names | Settings, page "Search": turn off "Find files by name at once", then **Delete** |
 | Thumbnails | Close the app and delete `%LOCALAPPDATA%\Foldlark\thumbnails` |
 | The undo history, Home's memory, pins and rules | Close the app and delete `app.db`, `app.db-wal` and `app.db-shm` |
+| Servers and their passwords | Right-click the server in the sidebar and choose "Remove from the list". Do this before you remove the app, or remove the entries `Foldlark:...` in the Credential Manager of Windows |
+| Copies of files from servers | Close the app and delete `%LOCALAPPDATA%\Foldlark\opened` |
 | Logs | Close the app and delete `%LOCALAPPDATA%\Foldlark\logs` |
 | One thing from Home | Right-click it on Home and choose a "Never suggest" rule |
 

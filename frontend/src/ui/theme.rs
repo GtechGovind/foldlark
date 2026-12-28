@@ -7,7 +7,7 @@ use backend_core::{
     settings::{self, Accent, Blur, Settings},
 };
 use backend_engine::ease::Ease;
-use gpui::{App, BoxShadow, Global, Hsla, Pixels, Rgba, WindowAppearance, point, px, rgb};
+use gpui::{App, BoxShadow, Global, Hsla, Pixels, Rgba, WindowAppearance, point, px, rgb, rgba};
 use gpui_component::theme::{Theme, ThemeMode};
 
 use super::{contrast, theme_file};
@@ -18,6 +18,8 @@ const MOST_LARGER: f32 = 1.5;
 /// The height of a row beside its text.
 const ROW: f32 = 1.9;
 
+/// Dark and light of a QR code. Cameras need them like this, also in the dark theme.
+pub const QR: [u32; 2] = [0x000000, 0xffffff];
 pub const FONT: &str = "Segoe UI Variable Text";
 pub const MONO: &str = "Cascadia Mono";
 
@@ -48,6 +50,10 @@ pub struct Colors {
     pub folder_front: Rgba,
     pub page: Rgba,
     pub page_edge: Rgba,
+    /// Over what is selected, found, and found and looked at, on a page. They let the letters through.
+    pub marked: Rgba,
+    pub found: Rgba,
+    pub found_now: Rgba,
     pub document: Rgba,
     pub image: Rgba,
     pub video: Rgba,
@@ -211,14 +217,23 @@ pub fn accent_color(accent: Accent, dark: bool) -> Rgba {
 
 fn colors_of(dark: bool, accent: Accent, accent_folders: bool) -> Colors {
     let mut colors = ours(dark);
-    colors.accent = accent_color(accent, dark);
-    colors.accent_text = colors.accent;
-    colors.selected = mix(colors.accent, colors.panel, if dark { 0.16 } else { 0.12 });
+    // The drawn colours already have the blue one.
+    if accent != Accent::Blue {
+        colors.accent = accent_color(accent, dark);
+        colors.accent_text = colors.accent;
+        colors.selected = mix(colors.accent, colors.panel, if dark { 0.16 } else { 0.12 });
+    }
     if accent_folders {
         colors.folder_back = mix(colors.accent, rgb(0x00_0000), 0.85);
         colors.folder_front = mix(colors.accent, rgb(0xFF_FFFF), 0.75);
     }
     colors
+}
+
+/// Back and front of a folder in this colour. The same in both themes, because other programs show it too.
+pub fn folder_colors(accent: Accent) -> (Rgba, Rgba) {
+    let color = accent_color(accent, false);
+    (mix(color, rgb(0x00_0000), 0.85), mix(color, rgb(0xFF_FFFF), 0.75))
 }
 
 /// `part` of one colour with the rest of the other.
@@ -253,6 +268,9 @@ fn dark_colors() -> Colors {
         folder_front: rgb(0xFF_D466),
         page: rgb(0xFF_FFFF),
         page_edge: rgb(0x7F_8EA3),
+        marked: rgba(0x2B_63_C6_55),
+        found: rgba(0xFF_D4_66_88),
+        found_now: rgba(0xFF_7A_1A_88),
         document: rgb(0x2B_63C6),
         image: rgb(0x0B_7A68),
         video: rgb(0x6B_4FC0),
@@ -321,6 +339,18 @@ fn give_to_components(theme: &mut Theme, ours: &Colors) {
     to.title_bar = color(ours.frame);
     to.title_bar_border = color(ours.frame);
     to.danger = color(ours.danger);
+    to.slider_bar = color(ours.accent);
+    to.slider_thumb = color(ours.accent);
+    // The rows are like the paper of a preview, and the names above them stand out.
+    let (paper, head) = if ours.dark { (ours.background, ours.raised) } else { (ours.raised, ours.background) };
+    to.table = color(paper);
+    to.table_even = color(paper);
+    to.table_head = color(head);
+    to.table_head_foreground = color(ours.muted);
+    to.table_hover = color(ours.panel);
+    to.table_active = color(ours.selected);
+    to.table_active_border = color(ours.accent);
+    to.table_row_border = color(ours.line);
 }
 
 #[cfg(test)]

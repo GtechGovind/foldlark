@@ -1,12 +1,14 @@
-//! Divides a folder's items by when they were last changed, the newest first.
+//! Divides a folder's items by what they have in common: when they changed, their type, size or first letter.
 
-use super::{Item, SortBy, SortOrder};
+use super::{Item, ItemKind, Kind, SortBy, SortOrder, sort::type_ranks};
+use serde::{Deserialize, Serialize};
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
 const DAY: i64 = 24 * 60 * 60;
 
 /// When something was changed, as people say it. Each part leaves out the ones before it.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
 pub enum Age {
     Today,
     Yesterday,
@@ -24,11 +26,49 @@ pub enum Age {
     Unknown,
 }
 
-/// Items of the same age that follow each other.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+/// About how large a file is. Each step leaves out the ones before it.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum SizeStep {
+    Empty,
+    /// Under 16 KB.
+    Tiny,
+    /// Under 1 MB.
+    Small,
+    /// Under 128 MB.
+    Medium,
+    /// Under 1 GB.
+    Large,
+    Huge,
+}
+
+/// What the items of a group have in common.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum Common {
+    Age(Age),
+    Kind(Kind),
+    /// Files of a kind that has no name of its own. In capital letters, and empty without an ending.
+    Ending(String),
+    Size(SizeStep),
+    /// The first letter as a capital, `0` for all digits and `#` for all signs.
+    Letter(char),
+}
+
+/// Items of the same group that follow each other.
+#[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Group {
-    pub age: Age,
+    pub common: Common,
     pub items: usize,
+    /// Only its title is shown.
+    pub is_folded: bool,
+}
+
+impl Group {
+    /// The rows it has on screen.
+    pub fn rows(&self) -> usize {
+        if self.is_folded { 0 } else { self.items }
+    }
 }
 
 /// The user's day. `offset` is what their clock adds to world time, in seconds.
@@ -93,29 +133,116 @@ impl Age {
     }
 }
 
-/// Brings items of the same age together and keeps the order inside each group.
-///
-/// The newest group comes first, unless the user sorts by date with the oldest first.
-pub fn group_items(items: &[Item], sorted: &mut [usize], order: SortOrder, today: Today) {
-    let ranks: Vec<i64> = items.iter().map(|item| today.age(item.modified).rank()).collect();
-    if order.by == SortBy::Date && !order.descending {
-        sorted.sort_by_key(|&item| std::cmp::Reverse(ranks[item]));
-    } else {
-        sorted.sort_by_key(|&item| ranks[item]);
+impl SizeStep {
+    fn of(size: u64) -> Self {
+        const KB: u64 = 1024;
+        match size {
+            0 => Self::Empty,
+            _ if size < 16 * KB => Self::Tiny,
+            _ if size < KB * KB => Self::Small,
+            _ if size < 128 * KB * KB => Self::Medium,
+            _ if size < KB * KB * KB => Self::Large,
+            _ => Self::Huge,
+        }
     }
 }
 
-/// The groups of rows that [`group_items`] has ordered. Filtered rows are fine too.
-pub fn groups(items: &[Item], visible: &[usize], today: Today) -> Vec<Group> {
-    let mut groups: Vec<Group> = Vec::new();
-    for &item in visible {
-        let age = today.age(items[item].modified);
-        match groups.last_mut() {
-            Some(last) if last.age == age => last.items += 1,
-            _ => groups.push(Group { age, items: 1 }),
+/// The group of names that start like this one.
+fn letter(name: &str) -> char {
+    match name.chars().next() {
+        Some(first) if first.is_numeric() => '0',
+        Some(first) if first.is_alphabetic() => first.to_uppercase().next().unwrap_or(first),
+        _ => '#',
+    }
+}
+
+/// Of a folder among sizes and types.
+const FOLDERS: i64 = i64::MIN;
+/// Endings without a name of their own come after the kinds that have one.
+const ENDINGS: i64 = 1_000;
+
+/// One number for each item: the same in one group, and smaller in one that comes earlier.
+fn group_ranks(items: &[Item], by: SortBy, today: Today) -> Vec<i64> {
+    match by {
+        SortBy::Date => items.iter().map(|item| today.age(item.modified).rank()).collect(),
+        SortBy::Name => items
+            .iter()
+            .map(|item| match letter(&item.name) {
+                '#' => 0,
+                '0' => 1,
+                // Small letters give the order of the names too.
+                letter => letter.to_lowercase().next().unwrap_or(letter) as i64 + 2,
+            })
+            .collect(),
+        SortBy::Size => {
+            let rank = |item: &Item| match item.kind {
+                ItemKind::Folder => FOLDERS,
+                // The largest come first.
+                ItemKind::File => -(SizeStep::of(item.size) as i64),
+            };
+            items.iter().map(rank).collect()
+        }
+        SortBy::Type => {
+            let rank = |(item, ending): (&Item, i64)| match Kind::of(item) {
+                Kind::Folder => FOLDERS,
+                Kind::Other => ENDINGS + ending,
+                kind => kind as i64,
+            };
+            items.iter().zip(type_ranks(items)).map(rank).collect()
         }
     }
-    groups
+}
+
+fn common(item: &Item, by: SortBy, today: Today) -> Common {
+    match (by, Kind::of(item)) {
+        (SortBy::Date, _) => Common::Age(today.age(item.modified)),
+        (SortBy::Name, _) => Common::Letter(letter(&item.name)),
+        (_, Kind::Folder) => Common::Kind(Kind::Folder),
+        (SortBy::Size, _) => Common::Size(SizeStep::of(item.size)),
+        (SortBy::Type, Kind::Other) => Common::Ending(item.ending().to_uppercase()),
+        (SortBy::Type, kind) => Common::Kind(kind),
+    }
+}
+
+/// Brings items of the same group together and keeps the order inside each one. Gives the group of each item as
+/// a number, for [`groups`].
+///
+/// The groups follow the order of the folder when it is sorted by the same column.
+pub fn group_items(items: &[Item], sorted: &mut [usize], by: SortBy, order: SortOrder, today: Today) -> Vec<i64> {
+    let ranks = group_ranks(items, by, today);
+    // The newest and the largest come first, and types and letters from A to Z.
+    let is_turned = order.by == by && order.descending != matches!(by, SortBy::Date | SortBy::Size);
+    let keep_folders = order.folders_first;
+    sorted.sort_by_key(|&item| match ranks[item] {
+        FOLDERS if keep_folders => FOLDERS,
+        rank if is_turned => !rank,
+        rank => rank,
+    });
+    ranks
+}
+
+/// The groups of rows that [`group_items`] has ordered. Filtered rows are fine too.
+pub fn groups(items: &[Item], visible: &[usize], by: SortBy, ranks: &[i64], today: Today) -> Vec<Group> {
+    let same = visible.chunk_by(|&a, &b| ranks[a] == ranks[b]);
+    same.map(|rows| Group { common: common(&items[rows[0]], by, today), items: rows.len(), is_folded: false }).collect()
+}
+
+/// Takes the rows of folded groups away. Their titles stay.
+pub fn fold(groups: &mut [Group], visible: &mut Vec<usize>, folded: &[Common]) {
+    if folded.is_empty() {
+        return;
+    }
+    let (mut from, mut kept) = (0, 0);
+    for group in groups {
+        group.is_folded = folded.contains(&group.common);
+        let rows = from..from + group.items;
+        from = rows.end;
+        if !group.is_folded {
+            visible.copy_within(rows, kept);
+            kept += group.items;
+        }
+    }
+    visible.truncate(kept);
 }
 
 /// Days since 1970 on the user's clock.

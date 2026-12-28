@@ -3,7 +3,7 @@
 use backend_core::settings::{Motion, Settings};
 use gpui::App;
 
-use super::{Backend, own_theme, taskbar};
+use super::{Backend, dialogs, own_theme, summon, taskbar};
 use crate::{
     ui::{
         keys, language, motion,
@@ -34,6 +34,8 @@ pub fn settings_changed(cx: &mut App) {
     apply_look(cx);
     window::settings_changed(cx);
     taskbar::settings_changed(cx);
+    summon::follow(cx);
+    dialogs::follow(cx);
 }
 
 /// Changes a setting, shows it in every window and saves it. The window does not wait for the disk.

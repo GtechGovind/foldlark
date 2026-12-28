@@ -2,7 +2,7 @@ use std::{path::Path, sync::Arc};
 
 use backend_core::{
     actions::ActionId,
-    items::{Age, Item, SortBy},
+    items::{Age, Common, Item, SortBy},
 };
 use backend_engine::files::{FolderEvent, InBin};
 use gpui::TestAppContext;
@@ -34,11 +34,11 @@ fn photos_are_icons_by_month_and_folders_keep_their_own_look(cx: &mut TestAppCon
     let mut test = gallery(&folder, cx);
     test.view.read_with(test.cx, |view, _| {
         assert_eq!(names(view), ["IMG_20190320_101112.jpg", "IMG_20190305_101112.jpg", "old.jpg"]);
-        let ages: Vec<_> = view.rows.groups.iter().map(|group| group.age).collect();
-        assert_eq!(ages, [Age::MonthOf(2019, 3), Age::Unknown]);
-        assert!(view.icons.is_some());
+        let ages: Vec<_> = view.rows.groups.iter().map(|group| group.common.clone()).collect();
+        assert_eq!(ages, [Common::Age(Age::MonthOf(2019, 3)), Common::Age(Age::Unknown)]);
+        assert!(view.view_as == ViewAs::Icons);
         assert_eq!(view.path(view.rows.visible[2]), Some(folder.0.join("old.jpg")));
-        assert_eq!(words::age(ages[0]), "March 2019");
+        assert_eq!(words::group_name(&ages[0]), "March 2019");
     });
     // What is changed here stays here.
     test.act(ActionId::SortByName);
@@ -46,15 +46,15 @@ fn photos_are_icons_by_month_and_folders_keep_their_own_look(cx: &mut TestAppCon
     let place = Place::Folder(folder.0.clone());
     test.view.update_in(test.cx, |view, window, cx| {
         let saved = Backend::engine(cx).settings.read(Settings::clone);
-        assert_eq!((saved.sort_by, saved.group_by_date, saved.open_as_icons), (SortBy::Name, false, false));
+        assert_eq!((saved.sort_by, saved.group_by, saved.open_as), (SortBy::Name, None, ViewAs::Rows));
         view.open(&visit(place), window, cx);
-        assert!(!view.look.is_grouped && view.icons.is_none());
+        assert!(view.look.group.is_none() && view.view_as == ViewAs::Rows);
         view.open(&visit(Place::Photos), window, cx);
-        assert!(view.look.is_grouped && view.icons.is_some());
+        assert!(view.look.group.is_some() && view.view_as == ViewAs::Icons);
         // Another setting does not turn the photos into a list.
         Backend::engine(cx).settings.change(|settings| settings.show_hidden = true).unwrap();
         view.settings_changed(cx);
-        assert!(view.look.is_grouped && view.look.show.hidden && view.icons.is_some());
+        assert!(view.look.group.is_some() && view.look.show.hidden && view.view_as == ViewAs::Icons);
         assert_eq!(view.look.order.by, SortBy::Date);
     });
 }

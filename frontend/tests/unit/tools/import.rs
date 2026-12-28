@@ -5,7 +5,6 @@ use std::{
     fs,
     path::Path,
     rc::Rc,
-    sync::atomic::{AtomicU32, Ordering},
     time::{Duration, Instant},
 };
 
@@ -23,9 +22,7 @@ struct Folder(PathBuf);
 
 impl Folder {
     fn new() -> Self {
-        static NEXT: AtomicU32 = AtomicU32::new(0);
-        let name = format!("import-page-{}-{}", std::process::id(), NEXT.fetch_add(1, Ordering::Relaxed));
-        let folder = std::env::temp_dir().join(name);
+        let folder = crate::free_folder::free_folder("import-page");
         fs::create_dir_all(folder.join(r"card\DCIM")).unwrap();
         Self(folder)
     }

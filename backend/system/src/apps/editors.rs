@@ -9,7 +9,7 @@ use windows::Win32::UI::Shell::{
     FOLDERID_LocalAppData, FOLDERID_ProgramFiles, FOLDERID_ProgramFilesX86, FOLDERID_Windows,
 };
 
-use super::recent::known_folder;
+use crate::folders::known_folder;
 
 /// An editor that is installed.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]

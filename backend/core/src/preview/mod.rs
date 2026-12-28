@@ -4,12 +4,16 @@
 
 mod encoding;
 mod hex;
+mod json;
 mod lines;
+mod table;
 mod taken;
 mod written;
 
-pub use encoding::{Encoding, detect};
+pub use encoding::{Encoding, detect, read_text};
 pub use hex::{hex_letters, hex_place, hex_row};
+pub use json::{JsonLine, JsonValue, read_json, write_json};
 pub use lines::{Line, Page, TextFile};
-pub use taken::taken_in_photo;
+pub use table::Table;
+pub use taken::{is_media, taken_in_photo};
 pub use written::line_of;

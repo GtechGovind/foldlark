@@ -60,17 +60,75 @@ fn groups_keep_folders_first_and_the_chosen_order_inside() {
     ];
     let show = |order: SortOrder| {
         let mut sorted = sort_items(&items, order, &|| false).unwrap();
-        group_items(&items, &mut sorted, order, today());
+        let ranks = group_items(&items, &mut sorted, SortBy::Date, order, today());
         let names: Vec<_> = sorted.iter().map(|&item| items[item].name.clone()).collect();
-        (names, groups(&items, &sorted, today()))
+        (names, groups(&items, &sorted, SortBy::Date, &ranks, today()))
     };
     let (names, found) = show(SortOrder::default());
     assert_eq!(names, ["new folder", "a", "b", "c", "old folder", "no date"]);
-    let found: Vec<_> = found.iter().map(|group| (group.age, group.items)).collect();
-    assert_eq!(found, [(Age::Today, 3), (Age::Yesterday, 1), (Age::Year(2025), 1), (Age::Unknown, 1)]);
+    let found: Vec<_> = found.iter().map(|group| (group.common.clone(), group.items)).collect();
+    let expected = [(Age::Today, 3), (Age::Yesterday, 1), (Age::Year(2025), 1), (Age::Unknown, 1)];
+    assert_eq!(found, expected.map(|(age, items)| (Common::Age(age), items)));
     let (names, _) = show(SortOrder { by: SortBy::Date, ..SortOrder::default() });
     assert_eq!(names[0], "no date");
     assert_eq!(names[5], "b");
+}
+
+/// The titles, and the names below them.
+fn divided(items: &[Item], by: SortBy, order: SortOrder) -> Vec<(Common, Vec<String>)> {
+    let mut sorted = sort_items(items, order, &|| false).unwrap();
+    let ranks = group_items(items, &mut sorted, by, order, today());
+    let mut rows = sorted.iter().map(|&item| items[item].name.clone());
+    let groups = groups(items, &sorted, by, &ranks, today());
+    groups.into_iter().map(|group| (group.common, rows.by_ref().take(group.items).collect())).collect()
+}
+
+#[test]
+fn types_sizes_and_letters_make_groups_too() {
+    use ItemKind::{File, Folder};
+    let sized = |name, size| Item { size, ..item(name, File, None) };
+    let items = [
+        sized("b.PNG", 20 * 1024),
+        sized("été.jpg", 0),
+        sized("9 lives.xyz", 5 << 30),
+        item("Archive", Folder, None),
+        sized("_x.XYZ", 1),
+        sized("Bean", 2),
+    ];
+    let by_type = divided(&items, SortBy::Type, SortOrder::default());
+    let kinds: Vec<_> = by_type.iter().map(|(common, names)| (common.clone(), names.len())).collect();
+    let ending = |text: &str| Common::Ending(text.into());
+    assert_eq!(
+        kinds,
+        [(Common::Kind(Kind::Folder), 1), (Common::Kind(Kind::Image), 2), (ending(""), 1), (ending("XYZ"), 2)]
+    );
+
+    let titles = |by, order| divided(&items, by, order).into_iter().map(|(common, _)| common).collect::<Vec<_>>();
+    let sizes = [SizeStep::Huge, SizeStep::Small, SizeStep::Tiny, SizeStep::Empty].map(Common::Size);
+    let folders = [Common::Kind(Kind::Folder)];
+    assert_eq!(titles(SortBy::Size, SortOrder::default()), [&folders[..], &sizes[..]].concat());
+    // The smallest first, and the folders stay on top.
+    let turned: Vec<_> = sizes.iter().rev().cloned().collect();
+    let order = SortOrder { by: SortBy::Size, ..SortOrder::default() };
+    assert_eq!(titles(SortBy::Size, order), [&folders[..], &turned[..]].concat());
+
+    let letters = ['#', '0', 'A', 'B', 'É'].map(Common::Letter);
+    assert_eq!(titles(SortBy::Name, SortOrder::default()), letters);
+    let order = SortOrder { descending: true, ..SortOrder::default() };
+    assert_eq!(titles(SortBy::Name, order), letters.iter().rev().cloned().collect::<Vec<_>>());
+}
+
+#[test]
+fn a_folded_group_keeps_only_its_title() {
+    let group = |letter, items| Group { common: Common::Letter(letter), items, is_folded: false };
+    let mut groups = [group('A', 2), group('B', 1), group('C', 3)];
+    let mut visible = vec![5, 4, 3, 2, 1, 0];
+    fold(&mut groups, &mut visible, &[Common::Letter('A'), Common::Letter('Z')]);
+    assert_eq!(visible, [3, 2, 1, 0]);
+    assert_eq!(groups.each_ref().map(|group| (group.items, group.rows())), [(2, 0), (1, 1), (3, 3)]);
+    let mut visible = vec![5, 4, 3, 2, 1, 0];
+    fold(&mut groups, &mut visible, &[Common::Letter('B')]);
+    assert_eq!(visible, [5, 4, 2, 1, 0]);
 }
 
 #[test]

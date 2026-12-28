@@ -8,7 +8,7 @@ use gpui::{App, Context, FontWeight, IntoElement, Role, Window, div, prelude::*,
 use gpui_component::{WindowExt, dialog::DialogId};
 
 use super::{
-    Transfers,
+    Transfers, error,
     parts::{sheet, word},
     words,
 };
@@ -132,7 +132,7 @@ impl Transfers {
                     Err(code) => {
                         // Said once, not after every job.
                         if this.history.problem.replace(code).is_none() {
-                            this.tell(t_with("transfers.history.problem", words::error(code)), cx);
+                            this.tell(t_with("transfers.history.problem", error(code)), cx);
                         }
                     }
                 }

@@ -6,7 +6,10 @@ use std::{
     time::{Duration, SystemTime, UNIX_EPOCH},
 };
 
-use backend_core::{items::Taken, preview::taken_in_photo};
+use backend_core::{
+    items::Taken,
+    preview::{is_media, taken_in_photo},
+};
 use windows::{
     Win32::{
         Foundation::{FILETIME, SYSTEMTIME},
@@ -24,7 +27,7 @@ use windows::{
     core::HSTRING,
 };
 
-use super::{MediaError, file::open_shared, sheet::has_safe_handler, use_com};
+use super::{MediaError, details::has_safe_handler, file::open_shared, use_com};
 use crate::operations::shell_path;
 
 /// Cameras write the date at the very start. More would make the first look at many photos slow.
@@ -33,36 +36,53 @@ const START: u64 = 8 * 1024;
 const BEFORE_1970: u64 = 11_644_473_600;
 const TICKS: u64 = 10_000_000;
 
+/// Who knows when a photo was taken.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum TakenBy {
+    /// The first bytes tell it, or nobody does.
+    Start(Option<Taken>),
+    /// Only [`taken_by_windows`] can tell. It takes much longer.
+    Windows,
+}
+
 /// `None` when the file does not say. A file that is only in the cloud is not read.
 ///
 /// `start` is where the bytes go, so that a caller with many photos needs only one.
 pub fn photo_taken(path: &Path, start: &mut Vec<u8>) -> Result<Option<Taken>, MediaError> {
+    Ok(match taken_by_start(path, start)? {
+        TakenBy::Start(taken) => taken,
+        TakenBy::Windows => taken_by_windows(path),
+    })
+}
+
+/// The quick part of [`photo_taken`].
+pub fn taken_by_start(path: &Path, start: &mut Vec<u8>) -> Result<TakenBy, MediaError> {
     let file = open_shared(path)?;
     start.clear();
     file.take(START).read_to_end(start)?;
-    if let Some(taken) = taken_in_photo(start) {
-        return Ok(Some(taken));
-    }
-    // Windows would find nothing more in a JPEG, and asking it takes longer than all of the above.
-    if start.starts_with(&[0xff, 0xd8]) || !has_safe_handler(path) {
-        return Ok(None);
+    let taken = taken_in_photo(start);
+    // Windows would find nothing more in a JPEG, and nothing at all in what is no picture and no video.
+    let is_known = taken.is_some() || start.starts_with(&[0xff, 0xd8]) || !is_media(start);
+    Ok(if is_known { TakenBy::Start(taken) } else { TakenBy::Windows })
+}
+
+/// Asks the part of Windows for this kind of file. A damaged file, or one that Windows cannot read here, has no date.
+pub fn taken_by_windows(path: &Path) -> Option<Taken> {
+    if !has_safe_handler(path) {
+        return None;
     }
     use_com();
-    let path = HSTRING::from(shell_path(path)?.as_path());
+    let path = HSTRING::from(shell_path(path).ok()?.as_path());
     // SAFETY: the text lives through the call, and COM is ready on every thread.
-    let store: IPropertyStore = match unsafe { SHGetPropertyStoreFromParsingName(&path, None, GPS_DEFAULT) } {
-        Ok(store) => store,
-        // Damaged, or of a kind that Windows cannot read here. It has no date then.
-        Err(_) => return Ok(None),
-    };
-    Ok([PKEY_Photo_DateTaken, PKEY_Media_DateEncoded].iter().find_map(|key| {
+    let store: IPropertyStore = unsafe { SHGetPropertyStoreFromParsingName(&path, None, GPS_DEFAULT) }.ok()?;
+    [PKEY_Photo_DateTaken, PKEY_Media_DateEncoded].iter().find_map(|key| {
         // SAFETY: the key and the value live through the calls.
         let time = unsafe {
             let value = store.GetValue(key).ok().filter(|value| !value.is_empty())?;
             PropVariantToFileTime(&value, PSTF_UTC).ok()?
         };
         on_clock(time)
-    }))
+    })
 }
 
 /// What this PC's clock showed at `time`. `None` for times before there were such photos.

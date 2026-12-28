@@ -1,6 +1,11 @@
 //! What is shown instead of rows: an empty folder and errors. And short notes below the rows.
 
-use backend_core::{actions::ActionId, items::ItemPath, navigation::Place};
+use backend_core::{
+    actions::ActionId,
+    items::ItemPath,
+    navigation::{Place, split_remote},
+};
+use backend_engine::archives::{is_archive, may_be_inside};
 use gpui::{
     AnyElement, App, Context, Div, FontWeight, InteractiveElement, IntoElement, ParentElement, Role, SharedString,
     Stateful, StatefulInteractiveElement, Styled, Window, div, px,
@@ -9,10 +14,12 @@ use gpui_component::button::Button;
 
 use crate::files::{FolderView, sizes::SIDE};
 use crate::{
-    app::Command,
+    app::{Arrive, Command},
+    transfers::{error, is_about_archives},
     ui::{
         controls::{component_icon, text_button},
         icons::icon,
+        servers::server_problem,
         text::{t, t_with},
         theme::{colors, letters},
     },
@@ -50,7 +57,7 @@ impl FolderView {
     pub(in crate::files) fn has_message(&self) -> bool {
         match self.state {
             State::Loading { .. } => self.is_slow() && self.rows.items.is_empty(),
-            State::Ready => self.rows.visible.is_empty(),
+            State::Ready => self.rows.visible.is_empty() && self.rows.groups.is_empty(),
             State::Failed { .. } => true,
         }
     }
@@ -75,6 +82,9 @@ impl FolderView {
         }
         if !self.rows.items.is_empty() {
             return card("folder", t("files.empty.hidden"), cx).into_any_element();
+        }
+        if self.is_read_only() {
+            return card("zip", t("files.empty.archive"), cx).into_any_element();
         }
         let ask = |action| {
             cx.listener(move |this: &mut Self, _: &gpui::ClickEvent, window: &mut Window, cx| {
@@ -111,10 +121,26 @@ impl FolderView {
             "stopped" => ("folder", "files.error.stopped"),
             _ => ("link-off", "files.error.other"),
         };
+        let is_archive = is_about_archives(code);
+        let (sign, text) = if is_archive { ("zip", error(code)) } else { (sign, t(text)) };
+        let text = server_problem(code).unwrap_or(text);
         let place = match &self.place {
             Place::Folder(folder) => Some(folder.display().to_string()),
             _ => None,
         };
+        let server = match &self.place {
+            Place::Folder(folder) => split_remote(folder).map(|(name, _)| (name, folder.clone())),
+            _ => None,
+        };
+        // Signing in may need an answer of the user, and then this folder is tried again.
+        let sign_in = server.filter(|_| server_problem(code).is_some()).map(|(name, folder)| {
+            let label = if code == "unknown_server" { "servers.add_again" } else { "servers.sign_in" };
+            let button = text_button("sign-in", t(label), true, cx).debug_selector(|| "sign-in".into());
+            button.icon(component_icon("network")).on_click(cx.listener(move |this, _, window, cx| {
+                let then = Arrive::At(folder.clone());
+                this.ask(Command::OpenServer { name: name.clone(), then }, window, cx);
+            }))
+        });
         let retry = text_button("retry", t("files.retry"), false, cx).icon(component_icon("refresh"));
         let retry = retry.on_click(cx.listener(|this, _, window, cx| {
             this.load(window, cx);
@@ -129,7 +155,28 @@ impl FolderView {
         let path = place.map(|place| {
             div().max_w(px(420.)).text_center().text_size(px(self.text)).text_color(colors(cx).muted).child(place)
         });
-        card(sign, t(text), cx).children(path).child(buttons([retry].into_iter().chain(up))).into_any_element()
+        // Another app may know more about it.
+        let other = self.failed_archive().filter(|_| is_archive).map(|archive| {
+            let other = text_button("other-app", t("files.open_with"), false, cx).icon(component_icon("window"));
+            other.on_click(cx.listener(move |this, _, window, cx| {
+                this.ask(Command::OpenWith(archive.clone()), window, cx);
+            }))
+        });
+        let all = sign_in.into_iter().chain([retry]).chain(other).chain(up);
+        card(sign, text, cx).children(path).child(buttons(all)).into_any_element()
+    }
+
+    /// The archive that could not be opened, when it is a file on the disk.
+    pub(in crate::files) fn failed_archive(&self) -> Option<ItemPath> {
+        let Place::Folder(folder) = &self.place else { return None };
+        (is_archive(folder) && !folder.parent().is_some_and(may_be_inside)).then(|| folder.clone())
+    }
+
+    /// Reads a folder anew that could not be shown, now that something has changed about it.
+    pub fn try_again(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        if matches!(self.state, State::Failed { .. }) {
+            self.load(window, cx);
+        }
     }
 
     /// F5: a folder on screen is read again in place, and one that failed is tried anew.

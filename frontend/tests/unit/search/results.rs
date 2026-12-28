@@ -22,7 +22,6 @@ fn from<'a>() -> From<'a> {
     static NOW: std::sync::LazyLock<Situation> = std::sync::LazyLock::new(Situation::default);
     From {
         words: None,
-        only: None,
         now: &NOW,
         has_apps: true,
         has_pages: true,
@@ -34,26 +33,38 @@ fn from<'a>() -> From<'a> {
     }
 }
 
-fn list(typed: &str, only: Option<Kind>, apps: &[App], files: &[Found]) -> Vec<String> {
+fn list(typed: &str, apps: &[App], files: &[Found]) -> Vec<String> {
     let words = Words::parse(typed);
-    let rows = rows(&From { words: words.as_ref(), only, apps, files, ..from() });
+    let rows = rows(&From { words: words.as_ref(), apps, files, ..from() });
     rows.iter().map(|row| row.choice().map_or("-", Choice::name).to_owned()).collect()
 }
 
 #[test]
 fn exact_names_come_first_then_names_that_start_so() {
     let apps = ["A sound app", "Sound recorder"].map(app);
-    assert_eq!(list("sound", None, &apps, &[]), ["-", "Sound", "-", "Sound recorder", "A sound app"]);
+    assert_eq!(list("sound", &apps, &[]), ["-", "Sound", "-", "Sound recorder", "A sound app"]);
     // A file with exactly this name comes before a page that only starts with it.
-    assert_eq!(list("mouse", None, &[], &[file("mouse.txt")]), ["-", "mouse.txt", "-", "Mouse and touchpad"]);
+    assert_eq!(list("mouse", &[], &[file("mouse.txt")]), ["-", "mouse.txt", "-", "Mouse and touchpad"]);
 }
 
 #[test]
 fn a_group_alone_shows_everything_in_it() {
     let apps: Vec<App> = (0..9).map(|number| app(&format!("zq{number}"))).collect();
-    assert_eq!(list("zq", None, &apps, &[file("zq")]).len(), 2 + FEW + 1);
-    assert_eq!(list("zq", Some(Kind::Apps), &apps, &[file("zq")]).len(), 1 + 9);
-    assert_eq!(list("", Some(Kind::Pages), &apps, &[]).len(), 1 + SETTINGS_PAGES.len());
+    assert_eq!(list("zq", &apps, &[file("zq")]).len(), 2 + FEW + 1);
+    assert_eq!(list("type:app zq", &apps, &[file("zq")]).len(), 1 + 9);
+    assert_eq!(list("type:setting", &apps, &[]).len(), 1 + SETTINGS_PAGES.len());
+}
+
+#[test]
+fn a_filter_leaves_only_what_can_fit_it() {
+    let (apps, files) = ([app("zq")], [file("zq.png")]);
+    assert_eq!(list("zq changed:week", &apps, &files), ["-", "zq.png"]);
+    assert_eq!(list("text:zq", &apps, &files), ["-", "zq.png"]);
+    assert_eq!(list("type:photo", &apps, &files), ["-", "zq.png"]);
+    for kind in Kind::CHIPS {
+        let words = Words::parse(&format!("type:{}", kind.typed().unwrap())).unwrap();
+        assert_eq!((Kind::of(words.wanted().unwrap()), Kind::only(&words)), (Some(kind), Some(kind)));
+    }
 }
 
 #[test]
@@ -78,7 +89,8 @@ fn files_and_folders_are_groups_and_a_long_one_tells_how_many_there_are() {
     let all = rows(&from);
     assert_eq!(all.len(), 1 + FEW_FILES + 1 + 1);
     assert_eq!(titles(all), [(Kind::Files, Some(19)), (Kind::Folders, None)]);
-    let alone = rows(&From { only: Some(Kind::Files), ..from });
+    let only_files = Words::parse("type:file zq");
+    let alone = rows(&From { words: only_files.as_ref(), ..from });
     assert_eq!((alone.len(), titles(alone)), (20, vec![(Kind::Files, None)]));
 }
 

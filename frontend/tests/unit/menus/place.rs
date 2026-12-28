@@ -32,3 +32,20 @@ fn a_menu_stays_in_the_window_and_the_one_beside_goes_where_there_is_room() {
     assert_eq!(beside(&menu, left, px(100.), whole).origin, point(px(344.), px(92.)));
     assert_eq!(beside(&menu, low, px(500.), whole).right(), low.left() - px(4.));
 }
+
+#[test]
+fn a_menu_that_grows_keeps_its_corner() {
+    let whole = size(px(900.), px(600.));
+    let (short, long) = (menu(0, &[4]), menu(0, &[4, 3]));
+    let at = corner(&short, 3, point(px(899.), px(599.)), whole);
+    assert_eq!(fixed(&short, at, whole).origin, fixed(&long, at, whole).origin);
+    assert_eq!(fixed(&long, at, whole).bottom(), px(592.));
+    // More than expected is scrolled to.
+    let longer = fixed(&menu(0, &[4, 9]), at, whole);
+    assert_eq!((longer.origin, longer.bottom()), (at, px(592.)));
+    // Where there is room, the corner is at the pointer.
+    assert_eq!(corner(&short, 3, point(px(40.), px(40.)), whole), point(px(40.), px(40.)));
+    // A window that got smaller.
+    let small = size(px(200.), px(100.));
+    assert_eq!(fixed(&long, at, small), main(&long, at, small));
+}

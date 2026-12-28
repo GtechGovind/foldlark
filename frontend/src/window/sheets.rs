@@ -155,7 +155,7 @@ impl MainWindow {
     fn line(&self, sheet: usize, line: &[ItemPath], room: f32, cx: &mut Context<Self>) -> impl IntoElement + use<> {
         let names: Vec<String> = line.iter().map(|folder| words::folder_name(folder, &self.sidebar.drives)).collect();
         let hidden = left_out(&names, room);
-        let starts_with_drive = line.first().is_some_and(|folder| folder.parent().is_none());
+        let root = line.first().filter(|folder| folder.parent().is_none()).map(|root| words::root_icon(root));
         let inside = line.last().and_then(|folder| self.fan.lists.get(folder));
         let count = inside.map(|inside| match inside.folders.len() {
             1 => t("window.stack.count.one").to_string(),
@@ -202,7 +202,7 @@ impl MainWindow {
             .items_center()
             .gap(px(4.))
             .font_weight(gpui::FontWeight(560.))
-            .when(starts_with_drive, |row| row.child(icon("drive", px(17.)).text_color(colors.muted)))
+            .children(root.map(|name| icon(name, px(17.)).text_color(colors.muted)))
             .children(parts)
             .children(count.filter(|_| is_open).map(|count| {
                 div().pl(px(4.)).text_size(letters(13., cx)).font_weight(gpui::FontWeight(400.)).child(count)

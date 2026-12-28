@@ -2,7 +2,7 @@
 
 use std::{
     fs::{self, File},
-    os::windows::fs::FileExt,
+    os::windows::fs::{FileExt, OpenOptionsExt},
     path::{Path, PathBuf},
     sync::{RwLock, atomic::AtomicUsize},
     time::{Duration, Instant},
@@ -13,12 +13,13 @@ use backend_core::search::Words;
 use crate::{
     Index,
     drive::Message,
-    drive::list::{CLOSED, FOLDER, ListError, list_folder},
+    drive::journal::Position,
+    drive::list::{CLOSED, FOLDER, HIDDEN, ListError, list_folder},
     drive::refresh::Refresh,
     drive::watch::Heard,
     forget,
     live::search_folder,
-    names::snapshot::{self, SnapshotError},
+    names::snapshot::{self, Known, SnapshotError},
     names::{Names, ROOT},
     saved_size,
 };
@@ -248,8 +249,12 @@ fn a_saved_copy_comes_back_and_damage_is_noticed() {
     scan(&folder.0, &names);
     let names = names.into_inner().unwrap();
     let saved = folder.0.join("saved.names");
-    snapshot::save(&names, &saved).unwrap();
-    let loaded = snapshot::load(&saved).unwrap_or_else(|error| panic!("{error:?}"));
+    let known = Known { until: Position { list: 7, next: 1 << 40 }, scanned: 5 };
+    snapshot::save(&names, None, &saved).unwrap();
+    assert_eq!(snapshot::load(&saved).unwrap_or_else(|error| panic!("{error:?}")).1, None);
+    snapshot::save(&names, Some(known), &saved).unwrap();
+    let (loaded, loaded_known) = snapshot::load(&saved).unwrap_or_else(|error| panic!("{error:?}"));
+    assert_eq!(loaded_known, Some(known));
     assert_eq!(paths(&loaded), paths(&names));
 
     let good = fs::read(&saved).unwrap();
@@ -287,6 +292,24 @@ fn a_live_search_finds_the_same_and_can_be_stopped() {
     assert_eq!(total, Some(2));
     assert_eq!(found[0].path, folder.0.join("deep\\er\\REPORT.txt"));
     assert_eq!(found[1].item.name, "Annual Report.txt");
+
+    let only = |typed| {
+        let mut names = Vec::new();
+        let mut add = |batch: Vec<crate::Found>| names.extend(batch.into_iter().map(|found| found.item.name));
+        search_folder(&folder.0, &Words::parse(typed).unwrap(), &|| false, &mut add).unwrap();
+        names.sort();
+        names
+    };
+    assert_eq!(only("report type:folder"), [""; 0]);
+    assert_eq!(only("type:folder"), ["deep", "er"]);
+    assert_eq!(only("type:txt size:<1kb o"), ["Annual Report.txt", "REPORT.txt", "other.txt"]);
+
+    let hidden = folder.0.join("Report of today.txt");
+    File::options().create_new(true).write(true).attributes(u32::from(HIDDEN)).open(&hidden).unwrap();
+    let mut found = Vec::new();
+    search_folder(&folder.0, &Words::parse("repo").unwrap(), &|| false, &mut |batch| found.extend(batch)).unwrap();
+    let last = found.iter().min_by_key(|result| result.rank).unwrap();
+    assert_eq!(last.path, hidden, "what is hidden comes last");
 
     let stopped = search_folder(&folder.0, &words, &|| true, &mut |_| panic!("no results after a stop"));
     assert_eq!(stopped, Ok(None));

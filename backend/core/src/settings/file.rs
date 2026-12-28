@@ -94,7 +94,8 @@ impl SettingsFile {
         if self.known.as_ref() == Some(&text) {
             return Ok(false);
         }
-        let settings: Settings = serde_json::from_slice(json(&text)).map_err(|_| SettingsError::Broken)?;
+        let fields = serde_json::from_slice(json(&text)).map_err(|_| SettingsError::Broken)?;
+        let settings = Settings::from_fields(fields).ok_or(SettingsError::Broken)?;
         let changed = settings != self.settings;
         self.settings = settings;
         self.known = Some(text);
@@ -165,10 +166,17 @@ fn json(text: &[u8]) -> &[u8] {
     text.strip_prefix(b"\xEF\xBB\xBF").unwrap_or(text)
 }
 
+impl Settings {
+    /// `None` when a value cannot be read. The only reader: each further one adds 80 KB to the app.
+    pub fn from_fields(fields: Map<String, Value>) -> Option<Self> {
+        Self::deserialize(Value::Object(fields)).ok()
+    }
+}
+
 /// Whether a setting can have this value. Names of other versions can have any.
 pub(super) fn is_usable(name: &str, value: &Value) -> bool {
     let alone = Map::from_iter([(name.to_owned(), value.clone())]);
-    Settings::deserialize(Value::Object(alone)).is_ok()
+    Settings::from_fields(alone).is_some()
 }
 
 /// The settings with every value that can be read. `None` when it is no list of settings at all.
@@ -176,5 +184,5 @@ fn usable_fields(text: &[u8]) -> Option<Settings> {
     let fields: Map<String, Value> = serde_json::from_slice(json(text)).ok()?;
     let mut usable = fields;
     usable.retain(|name, value| is_usable(name, value));
-    Settings::deserialize(Value::Object(usable)).ok()
+    Settings::from_fields(usable)
 }

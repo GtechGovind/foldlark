@@ -3,27 +3,45 @@
 //! Each area is one field of [`Engine`] and one file or folder here. Methods return at once,
 //! and results arrive through the events of a [`Running`] job.
 
+pub mod archives;
 pub mod cameras;
 pub mod diagnostics;
+pub mod dialogs;
 pub mod drives;
 pub mod ease;
 pub mod explorer;
 pub mod explorer_import;
 pub mod files;
+pub mod git;
 pub mod home;
+pub mod hotkey;
 mod index;
+mod inside;
+pub mod inspect;
 pub mod media;
+pub mod menus;
 pub mod operations;
 pub mod photos;
+pub mod private;
+pub mod properties;
+pub mod remote;
 mod running;
 pub mod search;
+pub mod security;
 mod session;
 pub mod settings;
 mod shared;
+pub mod sharing;
 pub mod shell;
 pub mod sums;
 pub mod taskbar;
+mod text_index;
+mod text_session;
 pub mod themes;
+mod unignored;
+pub mod updates;
+pub mod versions;
+pub mod views;
 
 use std::{io, path::Path};
 
@@ -37,44 +55,82 @@ pub(crate) use shared::Shared;
 /// Everything the window may ask for. Cheap to clone.
 #[derive(Clone)]
 pub struct Engine {
-    pub diagnostics: diagnostics::Diagnostics,
     pub cameras: cameras::Cameras,
+    pub diagnostics: diagnostics::Diagnostics,
+    pub dialogs: dialogs::Dialogs,
     pub drives: drives::Drives,
     pub files: files::Files,
+    pub git: git::Git,
     pub home: home::Home,
+    pub inspect: inspect::Inspect,
     pub media: media::Media,
+    pub menus: menus::Menus,
     pub operations: operations::Operations,
     pub photos: photos::Photos,
+    pub properties: properties::Properties,
+    pub remote: remote::Remote,
     pub search: search::Search,
+    pub security: security::Security,
     pub settings: settings::SettingsStore,
+    pub sharing: sharing::Sharing,
     pub shell: shell::Shell,
     pub themes: themes::Themes,
+    pub updates: updates::Updates,
+    pub versions: versions::Versions,
+    /// This copy of the app remembers nothing after it ends.
+    pub is_private: bool,
+    pub views: views::Views,
 }
 
 impl Engine {
     /// `data` is the app's own folder. Nothing slow happens here: files open when first needed.
     pub fn new(data: &Path) -> Self {
-        let shared = Shared::new(data);
+        Self::with(&Shared::new(data))
+    }
+
+    fn with(shared: &Shared) -> Self {
+        let archives = archives::Archives::new(&shared.data);
+        let git = git::Git::new(&shared.data);
+        let settings = settings::SettingsStore::new(shared);
+        let home = home::Home::new(shared);
+        let files = files::Files::new(&archives);
         Self {
-            diagnostics: diagnostics::Diagnostics::new(&shared),
             cameras: cameras::Cameras,
-            drives: drives::Drives,
-            files: files::Files,
-            home: home::Home::new(&shared),
-            media: media::Media::new(&shared),
-            operations: operations::Operations::new(&shared),
-            photos: photos::Photos::new(&shared),
-            search: search::Search::new(&shared),
-            settings: settings::SettingsStore::new(&shared),
+            diagnostics: diagnostics::Diagnostics::new(shared),
+            dialogs: dialogs::Dialogs::new(shared, &home),
+            drives: drives::Drives::new(&archives),
+            photos: photos::Photos::new(shared, &files),
+            files,
+            git: git.clone(),
+            home,
+            inspect: inspect::Inspect,
+            media: media::Media::new(shared, &archives),
+            menus: menus::Menus::new(shared, &settings),
+            operations: operations::Operations::new(shared, &archives),
+            properties: properties::Properties,
+            remote: remote::Remote::new(shared, &settings),
+            search: search::Search::new(shared, git),
+            security: security::Security,
+            sharing: sharing::Sharing::new(shared),
             shell: shell::Shell,
-            themes: themes::Themes::new(&shared),
+            themes: themes::Themes::new(shared),
+            updates: updates::Updates::new(shared),
+            versions: versions::Versions,
+            is_private: false,
+            views: views::Views::new(shared, &settings),
+            settings,
         }
     }
+
     /// Opens a folder, the Recycle Bin or the photos, and keeps sending rows until one of the two is dropped.
     pub fn open(&self, place: &Place, look: files::Look) -> io::Result<(Running<files::FolderEvent>, OpenFolder)> {
         match place {
             Place::Photos => self.photos.open(self.photos.folders(&self.settings), look),
-            _ => self.files.open(place, look),
+            _ => self.files.open(place, look, Some(self.views.clone())),
         }
     }
 }
+
+#[cfg(test)]
+#[path = "../../../tests/shared/free_folder.rs"]
+mod free_folder;

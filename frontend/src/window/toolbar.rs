@@ -3,7 +3,7 @@
 
 use backend_core::{
     actions::{ActionId, Situation},
-    settings::{Tool, tools},
+    settings::{Tool, ViewAs, tools},
 };
 use gpui::{AnyElement, Context, IntoElement, Styled, div, prelude::FluentBuilder, px};
 use gpui_component::button::Button;
@@ -29,32 +29,32 @@ const GAP: f32 = 10.;
 const NEW: f32 = 96.;
 
 impl MainWindow {
-    pub(super) fn tools(&self, width: f32, is_icons: bool, cx: &mut Context<Self>) -> Vec<AnyElement> {
+    pub(super) fn tools(&self, width: f32, view_as: ViewAs, cx: &mut Context<Self>) -> Vec<AnyElement> {
         let all = tools(&Backend::engine(cx).settings.read(|settings| settings.toolbar.clone()));
         let (shown, rest) = divide(all, width);
         let more = (!rest.is_empty()).then(|| self.more_button(rest, cx).into_any_element());
         // In front of New, or at the end when there is no New.
         let at = shown.iter().position(|tool| *tool == Tool::New).unwrap_or(shown.len());
-        let mut buttons: Vec<_> = shown.into_iter().map(|tool| self.tool(tool, is_icons, cx)).collect();
+        let mut buttons: Vec<_> = shown.into_iter().map(|tool| self.tool(tool, view_as, cx)).collect();
         if let Some(more) = more {
             buttons.insert(at, more);
         }
         buttons
     }
 
-    pub(super) fn tool(&self, tool: Tool, is_icons: bool, cx: &mut Context<Self>) -> AnyElement {
+    pub(super) fn tool(&self, tool: Tool, view_as: ViewAs, cx: &mut Context<Self>) -> AnyElement {
         match tool {
             Tool::Gap => div().w(px(GAP)).flex_none().into_any_element(),
             Tool::Arrange => {
                 let button = icon_button("arrange", "sort", t("window.tool.arrange"));
-                opens(button, cx, |this, cx| menus::arrange_menu(this.shown(cx))).into_any_element()
+                opens(button, cx, |this, cx| menus::arrange_menu(&this.shown(cx))).into_any_element()
             }
             Tool::New => {
                 let button = text_button("new", t("window.tool.new"), true, cx).icon(component_icon("plus"));
                 opens(button, cx, |_, _| menus::new_menu()).into_any_element()
             }
             Tool::Action(id) => {
-                let is_on = self.is_on(id, is_icons, cx);
+                let is_on = self.is_on(id, view_as, cx);
                 let selected = colors(cx).selected;
                 self.action_button(sign_of(id), id.action().name, id, cx)
                     .when_some(is_on, |button, is_on| button.toggled(is_on))
@@ -65,11 +65,11 @@ impl MainWindow {
     }
 
     /// `None` when it is not something that is on or off.
-    fn is_on(&self, id: ActionId, is_icons: bool, cx: &Context<Self>) -> Option<bool> {
+    fn is_on(&self, id: ActionId, view_as: ViewAs, cx: &Context<Self>) -> Option<bool> {
         let settings = &Backend::engine(cx).settings;
         match id {
-            ActionId::ViewDetails => Some(!is_icons),
-            ActionId::ViewIcons => Some(is_icons),
+            ActionId::ViewDetails => Some(view_as == ViewAs::Rows),
+            ActionId::ViewIcons => Some(view_as == ViewAs::Icons),
             ActionId::SplitPanes => Some(self.active_panes()?.is_split()),
             ActionId::ShowDetails => Some(settings.read(|settings| settings.show_details)),
             ActionId::ShowHidden => Some(settings.read(|settings| settings.show_hidden)),
@@ -93,7 +93,7 @@ impl MainWindow {
     fn row_of(&self, tool: Tool, now: &Situation, cx: &Context<Self>) -> Option<Row> {
         match tool {
             Tool::Action(id) => Some(Row::action(id, sign_of(id), id.action().name, now)),
-            Tool::Arrange => Some(Row::sub("sort", "window.tool.arrange", menus::arrange_menu(self.shown(cx)))),
+            Tool::Arrange => Some(Row::sub("sort", "window.tool.arrange", menus::arrange_menu(&self.shown(cx)))),
             Tool::New => Some(Row::sub("plus", "window.tool.new", menus::new_menu())),
             Tool::Gap => None,
         }

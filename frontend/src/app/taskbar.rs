@@ -3,10 +3,13 @@
 use std::path::{Path, PathBuf};
 
 use backend_core::settings::Settings;
-use backend_engine::taskbar::{JumpList, Taskbar, TaskbarProgress};
+use backend_engine::{
+    instance::DATA,
+    taskbar::{JumpList, Taskbar, TaskbarProgress},
+};
 use gpui::{App, Global, Task};
 
-use super::{Backend, DATA, NAME, change_settings};
+use super::{Backend, NAME, change_settings};
 use crate::{transfers, ui::text::t};
 
 struct Icon {

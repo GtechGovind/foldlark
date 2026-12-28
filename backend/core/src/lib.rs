@@ -10,3 +10,7 @@ pub mod preview;
 pub mod search;
 pub mod settings;
 pub mod store;
+
+#[cfg(test)]
+#[path = "../../../tests/shared/free_folder.rs"]
+mod free_folder;

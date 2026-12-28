@@ -61,7 +61,7 @@ fn choices_are_plain_words_in_the_file() {
     let folder = TempFolder::new();
     let path = folder.0.join("settings.json");
     let words = r#"{ "new_tab": "same_folder", "from_outside": "window", "same_name": "keep_both",
-        "typing": "filter", "start_in": "downloads", "search_in": "folder" }"#;
+        "typing": "filter", "start_in": "downloads", "terminal": "command_prompt", "search_in": "folder" }"#;
     fs::write(&path, words).unwrap();
     let (file, problem) = SettingsFile::open(&path);
     let expected = Settings {
@@ -70,6 +70,7 @@ fn choices_are_plain_words_in_the_file() {
         same_name: SameName::KeepBoth,
         typing: Typing::Filter,
         start_in: StartIn::Downloads,
+        terminal: Terminal::CommandPrompt,
         search_in: SearchIn::Folder,
         ..Settings::default()
     };
@@ -160,4 +161,36 @@ fn helper_saves_all_the_time() {
         // The parent only waits for this file to exist.
         fs::write(folder.join("ready"), "").unwrap();
     }
+}
+
+#[test]
+fn trouble_with_an_add_on_is_kept_until_the_user_turns_it_on_again() {
+    let mut settings = Settings::default();
+    settings.note_trouble("a", "One", Trouble::Slow);
+    settings.note_trouble("b", "Two", Trouble::Crashed);
+    let states = |settings: &Settings| -> Vec<_> {
+        settings.add_ons.iter().map(|add_on| (add_on.name.clone(), add_on.trouble, add_on.is_off)).collect()
+    };
+    let (slow, crashed) = (Some(Trouble::Slow), Some(Trouble::Crashed));
+    assert_eq!(states(&settings), [("One".into(), slow, false), ("Two".into(), crashed, true)]);
+    settings.note_trouble("a", "One", Trouble::Crashed);
+    settings.use_add_on("b", true);
+    assert_eq!(states(&settings), [("One".into(), crashed, true)]);
+    settings.note_trouble("a", "One", Trouble::Slow);
+    assert_eq!(states(&settings), [("One".into(), slow, true)], "slow must not turn it on");
+    settings.use_add_on("a", true);
+    settings.note_trouble("a", "One", Trouble::Slow);
+    settings.use_add_on("a", false);
+    assert_eq!(states(&settings), [("One".into(), slow, true)]);
+    let text = serde_json::to_string(&settings).unwrap();
+    assert_eq!(serde_json::from_str::<Settings>(&text).unwrap(), settings);
+}
+
+#[test]
+fn windows_languages_choose_ours() {
+    let best = |names: &[&str]| Language::best_of(&names.iter().map(ToString::to_string).collect::<Vec<_>>());
+    assert_eq!(best(&["de-AT", "en-US"]), Language::German);
+    assert_eq!(best(&["fr-FR", "en-GB", "de-DE"]), Language::English);
+    assert_eq!(best(&["hi-IN"]), Language::English);
+    assert_eq!(best(&[]), Language::English);
 }

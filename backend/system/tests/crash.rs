@@ -1,9 +1,13 @@
 //! A crash leaves a report without file names. The crashing program is this test itself, started once more.
 #![allow(clippy::unwrap_used)]
 
-use std::{env, fs, path::PathBuf, process::Command};
+use std::{env, fs, process::Command};
 
 use backend_system::shell::watch_crashes;
+use free_folder::free_folder;
+
+#[path = "../../../tests/shared/free_folder.rs"]
+mod free_folder;
 
 const HOW: &str = "CRASH_HOW";
 const WHERE: &str = "CRASH_WHERE";
@@ -23,8 +27,7 @@ fn child() {
 }
 
 fn crash(how: &str) -> String {
-    let folder: PathBuf = env::temp_dir().join(format!("foldlark-crash-{how}-{}", std::process::id()));
-    fs::create_dir_all(&folder).unwrap();
+    let folder = free_folder(&format!("crash-{how}"));
     let mut child = Command::new(env::current_exe().unwrap());
     child.args(["--exact", "child", "--test-threads=1"]).env(HOW, how).env(WHERE, &folder).output().unwrap();
     let report = fs::read_to_string(folder.join("crash.new")).unwrap();

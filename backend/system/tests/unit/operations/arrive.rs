@@ -3,9 +3,7 @@ use std::time::{Duration, UNIX_EPOCH};
 use super::*;
 
 fn folder(name: &str) -> PathBuf {
-    let folder = std::env::temp_dir().join(format!("foldlark-arrive-{}-{name}", std::process::id()));
-    fs::create_dir_all(&folder).unwrap();
-    folder
+    crate::free_folder::free_folder(&format!("arrive-{name}"))
 }
 
 fn names(folder: &Path) -> Vec<String> {

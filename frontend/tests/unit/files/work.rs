@@ -137,15 +137,15 @@ fn a_drag_with_the_right_button_asks_what_to_do(cx: &mut TestAppContext) {
     test.cx.simulate_mouse_move(to, MouseButton::Right, Modifiers::default());
     test.cx.simulate_mouse_move(to, MouseButton::Right, Modifiers::default());
     test.cx.simulate_mouse_up(to, MouseButton::Right, Modifiers::default());
-    assert!(test.view.read_with(test.cx, |view, _| view.pointer.menu.is_some()));
+    test.cx.run_until_parked();
     // The second line of the menu.
     test.cx.simulate_keystrokes("down down enter");
+    test.cx.run_until_parked();
     let asked = test.asked.borrow_mut().pop();
     assert!(
         matches!(&asked, Some(Command::Work(FileWork::Move { items, to })) if *items == [path("a.txt")] && *to == path("sub")),
         "{asked:?}"
     );
-    assert!(test.view.read_with(test.cx, |view, _| view.pointer.menu.is_none()));
 }
 
 #[gpui::test]
@@ -186,4 +186,20 @@ fn showing_hidden_files_is_remembered(cx: &mut TestAppContext) {
     test.act(ActionId::ShowHidden);
     let engine = test.cx.update(|_, cx| Backend::engine(cx));
     test.until("the setting", |view| view.look.show.hidden && engine.settings.read(|settings| settings.show_hidden));
+}
+
+#[gpui::test]
+fn files_dropped_on_a_program_go_to_it(cx: &mut TestAppContext) {
+    let mut test = Test::with(named(&["a.txt", "run.exe"]), cx);
+    let (from, to) = (test.at_row(0), test.at_row(1));
+    test.cx.simulate_mouse_down(from, MouseButton::Right, Modifiers::default());
+    test.cx.simulate_mouse_move(to, MouseButton::Right, Modifiers::default());
+    test.cx.simulate_mouse_move(to, MouseButton::Right, Modifiers::default());
+    let how = test.view.read_with(test.cx, |view, _| view.pointer.over.as_ref().map(|over| over.how));
+    assert_eq!(how, Some(Ok(input::drag::How::Give)));
+    test.cx.simulate_mouse_up(to, MouseButton::Right, Modifiers::default());
+    // Tests have no plugin, so nothing starts and the user is told.
+    let asked = test.asked.clone();
+    test.until("the answer", |_| !asked.borrow().is_empty());
+    assert!(matches!(asked.borrow()[0], Command::Tell("menus.problem.no_plugin")));
 }

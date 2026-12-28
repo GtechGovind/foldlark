@@ -1,6 +1,6 @@
 <#
 .SYNOPSIS
-Writes the licences of everything that is inside the program into one text file.
+Writes the licences of everything that is inside the app and its plugins into one text file.
 
 .DESCRIPTION
 Reads the libraries from Cargo.lock through "cargo metadata", and their licence files from cargo's own
@@ -63,8 +63,8 @@ $metadata = "$json" | ConvertFrom-Json
 $packages = @{}; foreach ($package in $metadata.packages) { $packages[$package.id] = $package }
 $nodes = @{}; foreach ($node in $metadata.resolve.nodes) { $nodes[$node.id] = $node }
 
-# Everything the program needs. Helpers for tests and for building are not inside it.
-$start = ($metadata.packages | Where-Object name -eq 'frontend').id
+# Everything the programs need. Helpers for tests and for building are not inside them.
+$start = & "$PSScriptRoot\programs.ps1" | ForEach-Object Id
 $found = [Collections.Generic.HashSet[string]]::new([string[]]$start)
 $open = [Collections.Generic.Queue[string]]::new([string[]]$start)
 while ($open.Count) {

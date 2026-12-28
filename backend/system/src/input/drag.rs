@@ -5,16 +5,19 @@ use std::{path::PathBuf, sync::mpsc, thread, time::Duration};
 use backend_core::logs::{Job, events};
 use windows::{
     Win32::{
+        Foundation::POINT,
         System::{
             Com::{DVASPECT_CONTENT, FORMATETC, IDataObject, STGMEDIUM, STGMEDIUM_0, TYMED_HGLOBAL},
             Ole::{
                 CF_HDROP, DROPEFFECT, DROPEFFECT_COPY, DROPEFFECT_LINK, DROPEFFECT_MOVE, IDropSource, ReleaseStgMedium,
             },
         },
+        UI::Input::KeyboardAndMouse::GetCapture,
         UI::Shell::{
             BHID_DataObject, CFSTR_LOGICALPERFORMEDDROPEFFECT, CFSTR_PERFORMEDDROPEFFECT, Common::ITEMIDLIST, ILFree,
             SHCreateDataObject, SHCreateShellItemArrayFromIDLists, SHDoDragDrop, SHGetIDListFromObject,
         },
+        UI::WindowsAndMessaging::{GA_ROOT, GetAncestor, GetCursorPos, WindowFromPoint},
     },
     core::{PCWSTR, Result},
 };
@@ -67,6 +70,19 @@ pub fn drag_out(files: &[PathBuf]) -> Dragged {
             job.failed("failed");
             Dragged::Nothing
         }
+    }
+}
+
+/// Whether the pointer is over the window that the mouse button was pressed in, and not over another one in
+/// front of it. Call it on the window's thread while the button is down.
+pub fn is_over_own_window() -> bool {
+    let mut at = POINT::default();
+    // SAFETY: plain questions to Windows, and `at` lives through the call.
+    unsafe {
+        let own = GetCapture();
+        GetCursorPos(&mut at).is_ok()
+            && !own.is_invalid()
+            && GetAncestor(WindowFromPoint(at), GA_ROOT) == GetAncestor(own, GA_ROOT)
     }
 }
 

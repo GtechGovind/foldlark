@@ -4,10 +4,10 @@ mod carried;
 mod explorer;
 mod file;
 mod layout;
-#[cfg(test)]
-#[path = "../../tests/unit/settings.rs"]
-mod tests;
+mod menus;
+mod servers;
 mod themes;
+mod views;
 
 use std::path::PathBuf;
 
@@ -18,7 +18,10 @@ pub use carried::{Carried, Meeting, Seen};
 pub use explorer::ExplorerChoices;
 pub use file::{SettingsError, SettingsFile};
 pub use layout::{HomePart, Tool, home_parts, tools};
+pub use menus::{MenuEdit, can_shift};
+pub use servers::{Server, ServerKind};
 pub use themes::{ThemeError, ThemeFile};
+pub use views::{Applies, View, ViewAs, ViewRule, ViewSource, main_kind, rule_for};
 
 use crate::{
     actions::{KeySet, UserKeys},
@@ -34,17 +37,33 @@ pub struct Settings {
     /// Files that Windows itself needs.
     pub show_protected: bool,
     pub show_endings: bool,
+    /// A column with the SHA-256 checksum of each file.
+    pub show_checksums: bool,
+    /// The branch of a Git repository, and marks on what differs from its last commit.
+    pub show_git: bool,
     pub sort_by: SortBy,
     pub sort_descending: bool,
     /// Folders come before files, in both directions.
     pub folders_first: bool,
-    /// Folders are divided into Today, Yesterday and so on.
-    pub group_by_date: bool,
-    /// Folders open as icons instead of rows.
-    pub open_as_icons: bool,
+    /// Folders are divided by this column, such as into Today, Yesterday and so on.
+    pub group_by: Option<SortBy>,
+    /// How folders open.
+    pub open_as: ViewAs,
     /// How large those icons are, in pixels.
     pub icon_size: u16,
+    /// A folder opens as it was left. Off means that a change in one folder is for all of them.
+    pub remember_views: bool,
+    /// Views for many folders at once.
+    pub view_rules: Vec<ViewRule>,
     pub thumbnails: bool,
+    /// Dates and times in full, as Windows writes them, and no words such as "Yesterday".
+    pub full_dates: bool,
+    /// What was changed today stands out.
+    pub mark_new: bool,
+    /// Large files stand out.
+    pub mark_large: bool,
+    /// Each kind of file has its sign and colour beside its type.
+    pub mark_types: bool,
     /// The panel beside the files with what is selected.
     pub show_details: bool,
     /// Free space beside each drive.
@@ -73,6 +92,8 @@ pub struct Settings {
     /// How wide the sidebar is, in pixels.
     pub sidebar_width: u16,
 
+    /// What "Terminal here" opens.
+    pub terminal: Terminal,
     /// What a new window without a folder shows.
     pub start_in: StartIn,
     /// Off means no Home page at all.
@@ -106,14 +127,16 @@ pub struct Settings {
     pub swipe_distance: u16,
     pub backspace: Backspace,
     pub typing: Typing,
-    /// Keys the user chose, by the name of their action.
     /// Which ready keys the app starts from.
     pub key_set: KeySet,
+    /// Keys the user chose, by the name of their action.
     pub keys: UserKeys,
     /// The buttons above the files. Read it with [`tools`].
     pub toolbar: Vec<String>,
     /// The program for "Open in editor", by its short name. Empty means the first one found.
     pub editor: String,
+    /// Keys that show or hide the app from everywhere.
+    pub summon: SummonKeys,
 
     pub ask_before_delete: bool,
     /// Off means that Delete removes for good. The app still asks first then.
@@ -129,11 +152,26 @@ pub struct Settings {
     pub search_apps: bool,
     /// Pages of Windows' own settings among the results of Ctrl K.
     pub search_pages: bool,
+    /// Files that Git ignores among the results of Ctrl K.
+    pub search_ignored: bool,
+
+    /// What other programs add to right-click menus.
+    pub other_menus: bool,
+    /// Add-ons of other programs that had trouble, or that the user turned off.
+    pub add_ons: Vec<AddOn>,
+    /// What the user changed in right-click menus, for each kind of file.
+    pub menus: Vec<MenuEdit>,
 
     /// Search by our own list of names. Off means no list in memory and no work for it.
     pub index: bool,
     /// Drives the list leaves out, such as "E:".
     pub index_skips: Vec<String>,
+    /// Keep the words of files in an index of our own, so text inside them is found at once.
+    pub text_index: bool,
+    /// The folders whose files that index reads. No others.
+    pub text_index_folders: Vec<String>,
+    /// Places on other computers, in the order of the sidebar.
+    pub servers: Vec<Server>,
     /// Stay ready without a window after the last one closes.
     pub keep_running: bool,
     pub start_with_windows: bool,
@@ -149,6 +187,14 @@ pub struct Settings {
     pub show_frame_times: bool,
     /// Folders the user has taken off the list of the taskbar icon.
     pub not_on_taskbar: Vec<String>,
+    /// A button with recent folders beside the Open and Save windows of other programs, while the app runs.
+    pub dialog_folders: bool,
+    /// Ask GitHub once a day for a newer version. The app sends nothing before the user turns this on.
+    pub look_for_updates: bool,
+    /// The screen of the first start was shown.
+    pub welcomed: bool,
+    /// Phones and PCs near by see this PC while a window is open, and can ask to send files.
+    pub receive_nearby: bool,
     /// Where the last window was, for the next one.
     pub window: Option<WindowPlace>,
     /// Fields we do not know, such as those of a newer version. Kept as they are.
@@ -176,13 +222,21 @@ impl Default for Settings {
             show_hidden: false,
             show_protected: false,
             show_endings: true,
+            show_checksums: false,
+            show_git: true,
             sort_by: SortBy::default(),
             sort_descending: false,
             folders_first: true,
-            group_by_date: false,
-            open_as_icons: false,
+            group_by: None,
+            open_as: ViewAs::default(),
             icon_size: 96,
+            remember_views: true,
+            view_rules: Vec::new(),
             thumbnails: true,
+            full_dates: false,
+            mark_new: false,
+            mark_large: false,
+            mark_types: false,
             show_details: true,
             show_free_space: true,
             language: Language::default(),
@@ -199,6 +253,7 @@ impl Default for Settings {
             row_height: 40,
             corners: 20,
             sidebar_width: 220,
+            terminal: Terminal::default(),
             start_in: StartIn::default(),
             show_home: true,
             home_order: layout::home_order(),
@@ -221,6 +276,7 @@ impl Default for Settings {
             keys: UserKeys::new(),
             toolbar: layout::toolbar(),
             editor: String::new(),
+            summon: SummonKeys::default(),
             ask_before_delete: false,
             use_recycle_bin: true,
             same_name: SameName::default(),
@@ -228,8 +284,15 @@ impl Default for Settings {
             search_in: SearchIn::default(),
             search_apps: true,
             search_pages: true,
+            other_menus: true,
+            add_ons: Vec::new(),
+            menus: Vec::new(),
+            search_ignored: true,
             index: true,
             index_skips: Vec::new(),
+            text_index: false,
+            text_index_folders: Vec::new(),
+            servers: Vec::new(),
             keep_running: true,
             start_with_windows: false,
             from_explorer: Vec::new(),
@@ -238,8 +301,32 @@ impl Default for Settings {
             import_folder: String::new(),
             show_frame_times: false,
             not_on_taskbar: Vec::new(),
+            dialog_folders: false,
+            look_for_updates: false,
+            welcomed: false,
+            receive_nearby: false,
             window: None,
             other: Map::new(),
+        }
+    }
+}
+
+impl Settings {
+    /// Remembers what an add-on did wrong. One that crashed is not used any more.
+    pub fn note_trouble(&mut self, id: &str, name: &str, trouble: Trouble) {
+        let is_off = trouble == Trouble::Crashed;
+        match self.add_ons.iter_mut().find(|add_on| add_on.id == id) {
+            Some(known) => (known.trouble, known.is_off) = (Some(trouble), known.is_off || is_off),
+            None => self.add_ons.push(AddOn { id: id.into(), name: name.into(), trouble: Some(trouble), is_off }),
+        }
+    }
+
+    /// Turns an add-on off, or on again. Then its trouble is forgotten too.
+    pub fn use_add_on(&mut self, id: &str, is_on: bool) {
+        if is_on {
+            self.add_ons.retain(|add_on| add_on.id != id);
+        } else if let Some(known) = self.add_ons.iter_mut().find(|add_on| add_on.id == id) {
+            known.is_off = true;
         }
     }
 }
@@ -263,6 +350,37 @@ pub enum Language {
     Automatic,
     English,
     German,
+}
+
+impl Language {
+    /// The first of the user's languages that we have too, or English. Names are such as "de-AT".
+    pub fn best_of(names: &[String]) -> Self {
+        let known = |name: &String| match name.split('-').next()?.to_ascii_lowercase().as_str() {
+            "en" => Some(Self::English),
+            "de" => Some(Self::German),
+            _ => None,
+        };
+        names.iter().find_map(known).unwrap_or(Self::English)
+    }
+}
+
+/// A part of another program that adds something to the app.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct AddOn {
+    pub id: String,
+    pub name: String,
+    pub trouble: Option<Trouble>,
+    pub is_off: bool,
+}
+
+/// Why an add-on was left out.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum Trouble {
+    /// It took too long. It is asked again the next time.
+    Slow,
+    /// It crashed. It stays off until the user turns it on.
+    Crashed,
 }
 
 /// Light, dark, or whatever Windows uses.
@@ -321,6 +439,20 @@ pub enum Backspace {
     Up,
 }
 
+/// The program that opens for "Terminal here".
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum Terminal {
+    /// Windows Terminal, or Windows PowerShell when it is not installed.
+    #[default]
+    Automatic,
+    #[serde(rename = "powershell")]
+    PowerShell,
+    CommandPrompt,
+    /// The usual Linux system of the user, from the Windows Subsystem for Linux.
+    Linux,
+}
+
 /// The place of a new window.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
@@ -360,6 +492,18 @@ pub enum Typing {
     Filter,
 }
 
+/// The keys to choose from. None of them has Ctrl and Alt together, which is AltGr and types signs.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum SummonKeys {
+    #[default]
+    Off,
+    CtrlShiftSpace,
+    AltShiftSpace,
+    WindowsShiftE,
+    CtrlShiftF12,
+}
+
 /// What happens when a copied or moved file finds its name taken.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
@@ -382,3 +526,7 @@ pub enum SearchIn {
     /// The open folder and everything below it.
     Folder,
 }
+
+#[cfg(test)]
+#[path = "../../tests/unit/settings.rs"]
+mod tests;

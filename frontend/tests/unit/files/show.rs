@@ -128,12 +128,12 @@ fn icons_zoom_smoothly_and_keep_the_first_item_in_view(cx: &mut TestAppContext) 
         ..ScrollEvent::default()
     };
     test.cx.simulate_event(wheel(3.));
-    let (after, size) = test.view.read_with(test.cx, |view, _| (first(view), view.icons.unwrap()));
+    let (after, size) = test.view.read_with(test.cx, |view, _| (first(view), view.icons().unwrap()));
     assert!(before.abs_diff(after) < across && size > 96. && size < 120., "{before} {after} {size}");
     test.cx.simulate_event(wheel(300.));
-    assert_eq!(test.view.read_with(test.cx, |view, _| view.icons), Some(256.));
+    assert_eq!(test.view.read_with(test.cx, |view, _| view.icons()), Some(256.));
     test.cx.simulate_event(wheel(-300.));
-    assert_eq!(test.view.read_with(test.cx, |view, _| view.icons), Some(48.));
+    assert_eq!(test.view.read_with(test.cx, |view, _| view.icons()), Some(48.));
 }
 
 #[gpui::test]
@@ -178,4 +178,17 @@ fn a_frame_of_100_000_items_is_quick(cx: &mut TestAppContext) {
         println!("slowest frame: {slowest:?}");
         assert!(cfg!(debug_assertions) || slowest < Duration::from_millis(16));
     }
+}
+
+#[gpui::test]
+fn a_name_that_pretends_is_shown_as_it_is(cx: &mut TestAppContext) {
+    let test = Test::with(named(&["photo.jpg.exe", "photo_\u{202e}gpj.exe", "photo.jpg"]), cx);
+    test.view.update(test.cx, |view, _| {
+        view.chosen.endings = false;
+        let shown: Vec<_> = (0..3).map(|at| view.name_and_warning(at)).collect();
+        assert_eq!(shown[0].0, "photo.jpg.exe");
+        assert_eq!(shown[1].0, "photo_gpj.exe");
+        assert_eq!(shown[2].0, "photo");
+        assert!(shown[0].1 && shown[1].1 && !shown[2].1);
+    });
 }

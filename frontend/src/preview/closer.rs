@@ -1,6 +1,9 @@
 //! The other ways to look at the shown file: as bytes, as a sheet with its details, and the text in a picture.
 
-use backend_core::logs::{Job, events::PREVIEW_OPEN};
+use backend_core::{
+    logs::{Job, events::PREVIEW_OPEN},
+    navigation::is_remote,
+};
 use gpui::{AnyElement, App, Context, Entity, IntoElement, SharedString, Task, Window, prelude::*};
 use gpui_component::button::Button;
 
@@ -12,7 +15,7 @@ use super::{
     sheet::SheetView,
 };
 use crate::{
-    app::Backend,
+    app::{Backend, Command},
     ui::{
         controls::icon_button,
         text::{size, t, t_with},
@@ -170,6 +173,14 @@ impl Preview {
         true
     }
 
+    /// Details are changed in one place, the properties.
+    fn properties(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        let Some(path) = self.shown.as_ref().map(|shown| shown.path.clone()) else { return };
+        self.hide(cx);
+        let run = self.run.clone();
+        window.defer(cx, move |window, cx| run(Command::ShowProperties(vec![path]), window, cx));
+    }
+
     /// The buttons at the top for the shown file.
     pub(super) fn closer_buttons(&self, cx: &mut Context<Self>) -> Vec<Button> {
         let Some(shown) = self.shown.as_ref().filter(|shown| can_look_closer(&shown.content)) else {
@@ -179,8 +190,12 @@ impl Preview {
         let turned = |button: Button, is_on: bool| button.toggled(is_on).when(is_on, |button| button.bg(selected));
         let other = shown.closer.other.as_ref();
         let mut buttons = Vec::new();
+        if matches!(other, Some(Other::Sheet(_))) && !is_remote(&shown.path) {
+            let change = icon_button("preview-change", "edit", t("action.show_properties"));
+            buttons.push(change.on_click(cx.listener(|this, _, window, cx| this.properties(window, cx))));
+        }
         if matches!(shown.content, Content::Picture(_)) && is_picture(&shown.path) && other.is_none() {
-            let words = icon_button("preview-words", "text-search", t("preview.words"));
+            let words = icon_button("preview-words", "text-search", t("preview.copy_words"));
             buttons.push(words.on_click(cx.listener(|this, _, _, cx| this.copy_words(cx))));
         }
         let sheet = icon_button("preview-details", "info", t("preview.sheet"))
@@ -198,7 +213,7 @@ fn can_look_closer(content: &Content) -> bool {
     let is_out_of_reach =
         |code: &str| matches!(code, "cloud_only" | "not_found" | "access_denied" | "in_use" | "folder");
     match content {
-        Content::Opening | Content::Folder(_) => false,
+        Content::Opening | Content::Folder(_) | Content::Password(_) => false,
         Content::Problem(code) => !is_out_of_reach(code),
         _ => true,
     }

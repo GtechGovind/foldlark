@@ -1,13 +1,24 @@
 //! How the app and its plugins talk. The app's side is [`Plugin`], the plugin's side is [`serve`].
 
+mod admin;
+pub mod archives;
+pub mod dialogs;
+pub mod git;
 mod host;
+mod locked;
+pub mod remote;
 mod serve;
+pub mod sharing;
+pub mod shell;
+pub mod updates;
+pub mod viewer;
 
 use std::io::{self, Read, Write};
 
 use serde::{Deserialize, Serialize, de::DeserializeOwned};
 use serde_json::Value;
 
+pub use admin::{AdminHelper, AdminProgress, App, do_one_job};
 pub use host::{Plugin, PluginError};
 pub use serve::{Reply, serve};
 

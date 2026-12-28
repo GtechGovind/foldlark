@@ -13,7 +13,7 @@ use super::{
     stopped,
 };
 use crate::{
-    app,
+    app, sharing,
     ui::{controls::text_button, text::t, theme::colors},
 };
 
@@ -67,7 +67,7 @@ pub fn window_closed(is_reachable: bool, cx: &mut App) -> bool {
 
 /// Ends the app. Running work is stopped only after a clear yes.
 pub fn quit(window: &mut Window, cx: &mut App) {
-    if !is_working(cx) {
+    if !is_working(cx) && !sharing::is_working(cx) {
         return cx.quit();
     }
     let safe = cx.focus_handle();
@@ -93,6 +93,7 @@ pub fn quit(window: &mut Window, cx: &mut App) {
 }
 
 fn stop_and_quit(cx: &mut App) {
+    sharing::stop(cx);
     for one in &cx.default_global::<Everywhere>().0.clone() {
         one.read(cx).works.iter().filter_map(|work| work.job.as_ref()).for_each(|job| job.stop());
     }

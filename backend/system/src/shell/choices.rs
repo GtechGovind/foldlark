@@ -93,10 +93,10 @@ pub fn explorer_pins() -> Result<Vec<PathBuf>, ShellError> {
 fn views(root: &Key) -> Result<Vec<View>, ShellError> {
     let Some(folders) = root.open(VIEWS)? else { return Ok(Vec::new()) };
     let mut views = Vec::new();
-    for folder in folders.names()? {
+    for folder in folders.names() {
         let shell = format!(r"{folder}\Shell");
         let Some(kinds) = folders.open(&shell)? else { continue };
-        for kind in kinds.names()? {
+        for kind in kinds.names() {
             let number = |name| kinds.read(&kind, name).ok().flatten().and_then(|value| value.number());
             if let (Some(mode), Some(icon_size)) = (number("LogicalViewMode"), number("IconSize")) {
                 let sort = kinds.read(&kind, "Sort")?.and_then(|value| sort_of(value.bytes()));

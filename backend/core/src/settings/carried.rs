@@ -8,7 +8,7 @@ use serde_json::{Map, Value};
 use super::{Settings, SettingsError, file::is_usable};
 
 /// What belongs to one PC only: its drives, its windows and what runs there.
-const STAYS: [&str; 11] = [
+const STAYS: [&str; 16] = [
     "window",
     "index",
     "index_skips",
@@ -20,6 +20,11 @@ const STAYS: [&str; 11] = [
     "show_frame_times",
     "photo_folders",
     "import_folder",
+    "add_ons",
+    "text_index",
+    "text_index_folders",
+    "welcomed",
+    "receive_nearby",
 ];
 
 /// The settings as they are in a shared folder.
@@ -120,7 +125,7 @@ impl Settings {
             }
         }
         // Every field was looked at alone, so this works. If not, nothing changes.
-        if let Ok(new) = Self::deserialize(Value::Object(fields)) {
+        if let Some(new) = Self::from_fields(fields) {
             *self = new;
         }
     }

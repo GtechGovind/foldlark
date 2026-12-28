@@ -5,8 +5,7 @@ struct Test(PathBuf, Themes);
 
 impl Test {
     fn new(name: &str) -> Self {
-        let folder = std::env::temp_dir().join(format!("themes-{name}-{}", std::process::id()));
-        fs::create_dir_all(&folder).unwrap();
+        let folder = crate::free_folder::free_folder(&format!("themes-{name}"));
         let themes = Engine::new(&folder).themes;
         Self(folder, themes)
     }

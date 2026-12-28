@@ -6,4 +6,5 @@ Chooses the files, folders and apps to show on Home, with one true reason for ea
 - `score.rs`: the points, and the days they are counted in
 - `never.rs`: the "never suggest" rules
 
-It reads nothing itself: history, pins, apps and the time are passed in. Pins keep their own order in `navigation`. The words the user reads are in `assets/languages`.
+It reads nothing itself: history, pins, apps and the time are passed in. Pins keep their own order in `navigation`.
+The words the user reads are in `assets/languages`.

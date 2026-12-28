@@ -5,7 +5,7 @@ use std::collections::BTreeMap;
 use super::{
     super::{
         controls::ACCENTS,
-        options::{Pick, Words},
+        options::{Part, Pick, Words},
     },
     *,
 };
@@ -59,6 +59,10 @@ fn every_control_changes_the_field_it_names_and_no_other() {
                     of.entry(setting.label.into()).or_default().extend(changed(&start, &new));
                 }
             }
+            Control::Part(Part::Summon) => check_picks(setting.label, summon::KEYS, &mut of),
+            Control::Part(Part::DailyLook) => {
+                of.entry(setting.label.into()).or_default().push("look_for_updates".into())
+            }
             Control::Accent => of.entry(setting.label.into()).or_default().push("accent".into()),
             Control::Part(_) => {}
         }
@@ -67,12 +71,13 @@ fn every_control_changes_the_field_it_names_and_no_other() {
     let other_names = [
         ("settings.folders", "accent_folders"),
         ("settings.sort", "sort_by sort_descending"),
-        ("settings.group", "group_by_date"),
-        ("settings.open_as", "open_as_icons"),
+        ("settings.group", "group_by"),
+        ("settings.open_as", "open_as"),
         ("settings.details", "show_details"),
         ("settings.free_space", "show_free_space"),
         ("settings.double_click_tab", "double_click_closes_tab"),
         ("settings.index.on", "index"),
+        ("settings.text_index.on", "text_index"),
         ("settings.open_with", "one_click"),
     ];
     let mut fields = Vec::new();
@@ -84,8 +89,11 @@ fn every_control_changes_the_field_it_names_and_no_other() {
         assert_eq!(names.join(" "), expected, "{label}");
         fields.extend(names);
     }
-    // No other field is without a control. The drives have switches made from what is there, and the window is moved.
-    // The keys, the buttons, the editor and the parts of Home are lists that their page draws itself.
+    // No other field is without a control. Drives, folders of text and add-ons come from what is there, rules for views
+    // are made in the menu of a folder, servers have a window of their own, the window is moved, and the first screen is
+    // shown once. The keys, the buttons, the editor and the parts of Home are lists that their page draws itself.
+    let others =
+        ["add_ons", "index_skips", "menus", "servers", "text_index_folders", "view_rules", "welcomed", "window"];
     let drawn = [
         "keys",
         "toolbar",
@@ -101,7 +109,7 @@ fn every_control_changes_the_field_it_names_and_no_other() {
         "photo_folders",
         "import_folder",
     ];
-    fields.extend(["index_skips", "window"].into_iter().chain(drawn).map(String::from));
+    fields.extend(others.into_iter().chain(drawn).map(String::from));
     let mut every: Vec<_> = serde_json::to_value(&start).unwrap().as_object().unwrap().keys().cloned().collect();
     every.sort();
     fields.sort();
@@ -110,7 +118,9 @@ fn every_control_changes_the_field_it_names_and_no_other() {
 
 #[test]
 fn every_text_is_in_the_language_file() {
-    let mut keys = vec!["settings.found_none", "settings.index.drive", "settings.problem.save"];
+    let mut keys =
+        vec!["settings.found_none", "settings.index.drive", "settings.problem.save", "settings.summon.taken"];
+    keys.extend(["settings.add_on.slow", "settings.add_on.crashed", "settings.add_on.off", "settings.add_on.use"]);
     for page in PAGES {
         keys.push(page.title);
         keys.extend(page.columns.into_iter().flatten().map(|group| group.title));
@@ -119,6 +129,7 @@ fn every_text_is_in_the_language_file() {
         keys.push(setting.label);
         match &setting.control {
             Control::Choice(picks) | Control::List(picks) => keys.extend(picks.iter().map(|pick| pick.label)),
+            Control::Part(Part::Summon) => keys.extend(summon::KEYS.iter().map(|pick| pick.label)),
             Control::Slider(Range { words: Words::Names(names), .. }) => keys.extend(*names),
             _ => {}
         }

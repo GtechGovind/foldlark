@@ -36,7 +36,8 @@ impl Drop for Place {
 fn wait_until(what: &str, right: impl Fn() -> bool) {
     let started = Instant::now();
     while !right() {
-        assert!(started.elapsed() < Duration::from_secs(20), "{what}");
+        // Catching up reads the list of changes of the whole real drive, which takes long while others write a lot.
+        assert!(started.elapsed() < Duration::from_secs(60), "{what}");
         thread::sleep(Duration::from_millis(10));
     }
 }

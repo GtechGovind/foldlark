@@ -98,8 +98,8 @@ A maintainer reviews and merges. Commit messages say in one plain line what chan
 ## Texts and translations
 
 All text the user reads is in `assets/languages`, one file for each part of the screen, such as
-`en-settings.json`. Write short, plain sentences without technical words, and say what the user can do next. Only
-English is in the app today. A test fails when the code uses a key that has no text.
+`en-settings.json`, and the same in German, such as `de-settings.json`. Write short, plain sentences without technical
+words, and say what the user can do next. A test lists every text that one of the two languages is missing.
 
 ## Good first tasks
 

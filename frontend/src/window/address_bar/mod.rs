@@ -6,10 +6,13 @@ use backend_core::{
     items::ItemPath,
     navigation::{Place, typed_path},
 };
-use backend_engine::drives::{Found, Inside};
+use backend_engine::{
+    Running,
+    drives::{Found, Inside},
+};
 use gpui::{
     AnyElement, AppContext, Context, Entity, InteractiveElement, IntoElement, KeyDownEvent, ParentElement, Role,
-    StatefulInteractiveElement, Styled, Subscription, Task, Window, div, prelude::FluentBuilder, px,
+    SharedString, StatefulInteractiveElement, Styled, Subscription, Task, Window, div, prelude::FluentBuilder, px,
 };
 use gpui_component::input::{Input, InputEvent, InputState};
 
@@ -32,6 +35,10 @@ pub struct AddressBar {
     /// Looks whether the typed path exists. Dropping it cancels the look.
     looking: Option<Task<()>>,
     suggestions: Suggestions,
+    /// A path that was copied elsewhere. Gone with the first typed letter.
+    copied: Option<ItemPath>,
+    /// Looks at the clipboard once each time the box opens.
+    copying: Option<Task<()>>,
     /// The folders beside a part, or those that a long line leaves out.
     pub places: Option<PlaceMenu>,
     _typed: Subscription,
@@ -66,6 +73,8 @@ impl AddressBar {
             is_typing: false,
             looking: None,
             suggestions: Suggestions::default(),
+            copied: None,
+            copying: None,
             places: None,
             _typed: typed,
         }
@@ -84,7 +93,13 @@ impl AddressBar {
     pub fn stop(&mut self) {
         (self.is_typing, self.looking, self.places) = (false, None, None);
         self.suggestions = Suggestions::default();
+        (self.copied, self.copying) = (None, None);
     }
+}
+
+/// Looks at the clipboard. Tests never use the real one.
+fn copied_path(cx: &Context<MainWindow>) -> Option<Running<ItemPath>> {
+    if cfg!(test) { None } else { Backend::engine(cx).shell.copied_path().ok() }
 }
 
 /// The folder that is typed so far, and the beginning of the name after it.
@@ -109,7 +124,27 @@ impl MainWindow {
             input.focus(window, cx);
             input.select_all(window, cx);
         });
+        self.look_for_copied(cx);
         cx.notify();
+    }
+
+    /// Offers the path that was copied last, so that Enter goes there.
+    fn look_for_copied(&mut self, cx: &mut Context<Self>) {
+        let Some(look) = copied_path(cx) else { return };
+        self.address.copying = Some(cx.spawn(async move |this, cx| {
+            let Some(path) = look.next().await else { return };
+            // The window may be closed by now.
+            let _ = this.update(cx, |this, cx| this.offer(path, cx));
+        }));
+    }
+
+    fn offer(&mut self, path: ItemPath, cx: &mut Context<Self>) {
+        let is_here = matches!(self.current(), Some((_, Place::Folder(here))) if here == path);
+        if self.address.is_typing && !is_here {
+            self.address.copied = Some(path);
+            self.address.suggestions.chosen = Some(0);
+            cx.notify();
+        }
     }
 
     fn go_to_typed(&mut self, text: &str, window: &mut Window, cx: &mut Context<Self>) {
@@ -123,7 +158,7 @@ impl MainWindow {
             let _ = this.update_in(cx, |this, window, cx| {
                 match found {
                     Found::Folder => this.go_to(Step::To(Place::Folder(path)), window, cx),
-                    Found::File => this.reveal(&path, window, cx),
+                    Found::File | Found::Packed => this.reveal(&path, window, cx),
                     // The text stays, so a small mistake can be corrected.
                     Found::Gone { .. } => return this.tell("window.address.missing", window, cx),
                 }
@@ -141,6 +176,7 @@ impl MainWindow {
     /// Reads the folder that is typed, unless it is the one that was read last.
     fn suggest(&mut self, cx: &mut Context<Self>) {
         cx.notify();
+        (self.address.copied, self.address.copying) = (None, None);
         self.address.suggestions.chosen = None;
         let folder = typed_parts(&self.address.input.read(cx).value()).map(|(folder, _)| folder);
         if self.address.suggestions.of == folder {
@@ -162,6 +198,9 @@ impl MainWindow {
     }
 
     fn suggested(&self, cx: &Context<Self>) -> Vec<ItemPath> {
+        if let Some(copied) = &self.address.copied {
+            return vec![copied.clone()];
+        }
         let Some((_, start)) = typed_parts(&self.address.input.read(cx).value()) else { return Vec::new() };
         let fits = |folder: &&ItemPath| {
             folder.file_name().is_some_and(|name| {
@@ -237,7 +276,11 @@ impl MainWindow {
         let colors = colors(cx);
         let rows = shown.into_iter().enumerate().map(|(at, own)| {
             let is_chosen = self.address.suggestions.chosen == Some(at);
-            let name = words::folder_name(&own, &self.sidebar.drives);
+            let is_copied = self.address.copied.is_some();
+            let name = match is_copied {
+                true => SharedString::from(own.display().to_string()),
+                false => words::folder_name(&own, &self.sidebar.drives).into(),
+            };
             div()
                 .id(("suggestion", at))
                 .debug_selector(move || format!("suggestion-{at}"))
@@ -252,8 +295,15 @@ impl MainWindow {
                 .rounded(px(10.))
                 .font_weight(gpui::FontWeight(500.))
                 .map(|row| if is_chosen { row.bg(colors.selected) } else { row.hover(|row| row.bg(colors.raised)) })
-                .child(folder(px(20.), cx))
-                .child(div().min_w_0().truncate().child(name))
+                .child(if is_copied {
+                    icon("paste", px(20.)).text_color(colors.muted).into_any_element()
+                } else {
+                    folder(px(20.), cx).into_any_element()
+                })
+                .child(div().flex_1().min_w_0().truncate().text_ellipsis_middle().child(name))
+                .when(is_copied, |row| {
+                    row.child(div().flex_none().text_color(colors.muted).child(t("window.address.copied")))
+                })
                 // Before the click outside the box ends the typing.
                 .on_mouse_down(
                     gpui::MouseButton::Left,

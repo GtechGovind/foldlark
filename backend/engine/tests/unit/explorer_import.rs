@@ -8,7 +8,7 @@ struct Test(PathBuf, Engine);
 
 impl Test {
     fn new(name: &str) -> Self {
-        let folder = std::env::temp_dir().join(format!("explorer-import-{name}-{}", std::process::id()));
+        let folder = crate::free_folder::free_folder(&format!("explorer-import-{name}"));
         fs::create_dir_all(folder.join("one")).unwrap();
         fs::create_dir_all(folder.join("two")).unwrap();
         let engine = Engine::new(&folder.join("data"));

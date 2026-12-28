@@ -7,8 +7,7 @@ struct Folder(PathBuf, Media);
 
 impl Folder {
     fn new(name: &str) -> Self {
-        let folder = std::env::temp_dir().join(format!("closer-{name}-{}", std::process::id()));
-        fs::create_dir_all(&folder).unwrap();
+        let folder = crate::free_folder::free_folder(&format!("closer-{name}"));
         let media = Engine::new(&folder.join("data")).media;
         Self(folder, media)
     }

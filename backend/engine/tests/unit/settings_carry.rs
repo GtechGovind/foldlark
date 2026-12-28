@@ -10,7 +10,7 @@ struct Test(PathBuf);
 
 impl Test {
     fn new(name: &str) -> Self {
-        let folder = std::env::temp_dir().join(format!("carry-{name}-{}", std::process::id()));
+        let folder = crate::free_folder::free_folder(&format!("carry-{name}"));
         fs::create_dir_all(folder.join("cloud")).unwrap();
         Self(folder)
     }

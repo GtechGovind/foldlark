@@ -22,8 +22,7 @@ fn the_list_of_phones_has_no_drives_and_a_wrong_id_is_an_error() {
 
 #[test]
 fn a_memory_card_of_a_camera_is_known_by_its_folder() {
-    let root = std::env::temp_dir().join(format!("foldlark-card-{}", std::process::id()));
-    std::fs::create_dir_all(&root).unwrap();
+    let root = crate::free_folder::free_folder("card");
     assert!(!has_camera_folder(&root));
     std::fs::create_dir_all(root.join("DCIM")).unwrap();
     assert!(has_camera_folder(&root));
