@@ -2,15 +2,9 @@
 //!
 //! `core::operations::queue` says which jobs disturb each other. All others run side by side.
 
-use std::{
-    sync::{Arc, Condvar, Mutex, MutexGuard, PoisonError},
-    time::Duration,
-};
+use std::sync::{Arc, Condvar, Mutex, MutexGuard, PoisonError};
 
 use backend_core::operations::queue::Claims;
-
-/// How often a waiting job checks whether it was cancelled.
-const CHECK: Duration = Duration::from_millis(50);
 
 #[derive(Clone, Default)]
 pub struct Turns(Arc<Line>);
@@ -81,6 +75,12 @@ impl Turn {
         self.line.change(self.id, |ticket| ticket.claims = Some(claims));
     }
 
+    /// Whoever stops the job calls this afterwards, to wake it from [`Self::wait`] and [`Self::rest`].
+    pub fn waker(&self) -> impl Fn() + Send + use<> {
+        let line = self.line.clone();
+        move || line.wake()
+    }
+
     /// Waits for the turn, and calls `waits` once when it does not come at once. False when `stopped` came first.
     pub fn wait(&self, stopped: &dyn Fn() -> bool, waits: &dyn Fn()) -> bool {
         let mut told = false;
@@ -94,9 +94,13 @@ impl Turn {
                 return true;
             }
             if !std::mem::replace(&mut told, true) {
+                // Without the lock: whoever is told may be stopping this very job.
+                drop(tickets);
                 waits();
+                tickets = self.line.lock();
+                continue;
             }
-            tickets = self.line.moved.wait_timeout(tickets, CHECK).unwrap_or_else(PoisonError::into_inner).0;
+            tickets = self.line.sleep(tickets);
         }
     }
 
@@ -117,7 +121,18 @@ impl Turn {
 
     /// Whether a running job must stand still now: the user paused it, or its drive was given away meanwhile.
     pub fn must_rest(&self) -> bool {
+        self.rests(&mut self.line.lock())
+    }
+
+    /// Sleeps as long as a running job must stand still, or until `stopped`.
+    pub fn rest(&self, stopped: &dyn Fn() -> bool) {
         let mut tickets = self.line.lock();
+        while !stopped() && self.rests(&mut tickets) {
+            tickets = self.line.sleep(tickets);
+        }
+    }
+
+    fn rests(&self, tickets: &mut Tickets) -> bool {
         let Some(at) = tickets.place(self.id) else { return false };
         if tickets.list[at].state == State::Away {
             // It is not in the way of anybody, and nobody of it.
@@ -202,6 +217,16 @@ impl Tickets {
 impl Line {
     fn lock(&self) -> MutexGuard<'_, Tickets> {
         self.tickets.lock().unwrap_or_else(PoisonError::into_inner)
+    }
+
+    fn sleep<'a>(&self, tickets: MutexGuard<'a, Tickets>) -> MutexGuard<'a, Tickets> {
+        self.moved.wait(tickets).unwrap_or_else(PoisonError::into_inner)
+    }
+
+    fn wake(&self) {
+        // Under the lock, or one that has just looked and is about to sleep would miss it.
+        let _tickets = self.lock();
+        self.moved.notify_all();
     }
 
     fn change(&self, id: u64, change: impl FnOnce(&mut Ticket)) {

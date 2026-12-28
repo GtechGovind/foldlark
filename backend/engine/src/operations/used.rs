@@ -2,17 +2,18 @@
 
 use std::{
     path::{Component, Path, PathBuf, Prefix},
-    sync::{Arc, Mutex, MutexGuard, PoisonError},
+    sync::{Arc, Condvar, Mutex, MutexGuard, PoisonError},
 };
 
 use super::{
     AdminTask, Operations, Task,
     camera::{Import, Source},
 };
+use crate::Cancel;
 
 /// Letters of drives, one for each task that uses them.
 #[derive(Clone, Default)]
-pub struct Used(Arc<Mutex<Vec<u8>>>);
+pub struct Used(Arc<(Mutex<Vec<u8>>, Condvar)>);
 
 /// Drives in use until this is dropped.
 pub struct Using {
@@ -22,7 +23,13 @@ pub struct Using {
 
 impl Used {
     fn lock(&self) -> MutexGuard<'_, Vec<u8>> {
-        self.0.lock().unwrap_or_else(PoisonError::into_inner)
+        self.0.0.lock().unwrap_or_else(PoisonError::into_inner)
+    }
+
+    fn wake(&self) {
+        // Under the lock, or one that has just looked and is about to sleep would miss it.
+        let _letters = self.lock();
+        self.0.1.notify_all();
     }
 }
 
@@ -30,6 +37,20 @@ impl Operations {
     /// Whether a task that was started reads or writes on the drive at `root`.
     pub fn uses(&self, root: &Path) -> bool {
         letter(root).is_some_and(|letter| self.used.lock().contains(&letter))
+    }
+
+    /// Sleeps until no task uses the drive at `root`, and calls `waits` before when one does. False when the job was
+    /// stopped first. Call it once in a job.
+    pub(crate) fn wait_until_free(&self, root: &Path, cancel: &Cancel, waits: impl FnOnce()) -> bool {
+        let Some(letter) = letter(root).filter(|_| self.uses(root)) else { return true };
+        waits();
+        let used = self.used.clone();
+        cancel.on_stop(move || used.wake());
+        let mut letters = self.used.lock();
+        while !cancel.is_stopped() && letters.contains(&letter) {
+            letters = self.used.0.1.wait(letters).unwrap_or_else(PoisonError::into_inner);
+        }
+        !cancel.is_stopped()
     }
 
     pub(crate) fn use_drives(&self, task: &Task) -> Using {
@@ -49,6 +70,7 @@ impl Drop for Using {
                 used.swap_remove(at);
             }
         }
+        self.used.0.1.notify_all();
     }
 }
 

@@ -52,13 +52,13 @@ fn a_recycled_file_is_listed_and_comes_back_without_replacing() {
 
     let back = [Restore { in_bin: in_bin.clone(), to: file.clone() }];
     fs::write(&file, "newer").unwrap();
-    let refused = restore(&back, Signals { stopped: &|| false, paused: &|| false }, &mut |_| {}).unwrap();
+    let refused = restore(&back, Signals::NONE, &mut |_| {}).unwrap();
     assert_eq!(reasons(&refused), [Some(OperationError::AlreadyExists)]);
     assert_eq!(fs::read_to_string(&file).unwrap(), "newer");
 
     // Also when its folder is gone.
     fs::remove_dir_all(file.parent().unwrap()).unwrap();
-    assert_eq!(restore(&back, Signals { stopped: &|| false, paused: &|| false }, &mut |_| {}).unwrap(), [done(&file)]);
+    assert_eq!(restore(&back, Signals::NONE, &mut |_| {}).unwrap(), [done(&file)]);
     assert_eq!(fs::read_to_string(&file).unwrap(), "precious");
     assert!(!in_bin.exists());
     assert!(!recycled.note().exists());

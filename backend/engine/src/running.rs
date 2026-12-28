@@ -3,7 +3,7 @@
 use std::{
     io,
     sync::{
-        Arc, Mutex, PoisonError,
+        Arc, Mutex, MutexGuard, PoisonError,
         atomic::{AtomicBool, Ordering},
     },
     thread,
@@ -23,7 +23,10 @@ struct Stop {
     stopped: AtomicBool,
     /// Made only for a worker that sleeps.
     signal: Mutex<Option<Arc<Signal>>>,
+    wakes: Mutex<Vec<Wake>>,
 }
+
+type Wake = Box<dyn Fn() + Send>;
 
 impl Cancel {
     pub fn stop(&self) {
@@ -32,6 +35,7 @@ impl Cancel {
         if let Some(signal) = &*self.0.signal.lock().unwrap_or_else(PoisonError::into_inner) {
             signal.set();
         }
+        self.wakes().iter().for_each(|wake| wake());
     }
 
     pub fn is_stopped(&self) -> bool {
@@ -49,6 +53,20 @@ impl Cancel {
             signal.set();
         }
         Ok(signal)
+    }
+
+    /// Calls `wake` on [`Self::stop`], from any thread. For a job that sleeps until one of several things happens.
+    /// Say it once, because it is kept as long as the job.
+    pub fn on_stop(&self, wake: impl Fn() + Send + 'static) {
+        let mut wakes = self.wakes();
+        if self.is_stopped() {
+            wake();
+        }
+        wakes.push(Box::new(wake));
+    }
+
+    fn wakes(&self) -> MutexGuard<'_, Vec<Wake>> {
+        self.0.wakes.lock().unwrap_or_else(PoisonError::into_inner)
     }
 }
 

@@ -61,7 +61,7 @@ fn a_folder_with_a_file_the_index_missed_is_not_called_empty() {
     fs::create_dir_all(folder.disk().join("filled")).unwrap();
     let session = folder.index(&engine);
     while session.index.space(&folder.disk(), 1, &|| false).unwrap().is_err() {
-        std::thread::sleep(Duration::from_millis(20));
+        std::thread::sleep(std::time::Duration::from_millis(20));
     }
     // From here on the index hears nothing any more.
     session.index.close();

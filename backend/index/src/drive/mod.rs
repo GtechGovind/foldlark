@@ -96,9 +96,12 @@ impl Drive {
         let is_too_much = count > 0 && self.waiting.load(Ordering::Relaxed) > MOST_WAITING;
         if is_too_much || matches!(heard, Heard::Overflow) {
             self.lost.store(true, Ordering::Release);
+            self.news.fell_behind();
             return self.send(Message::Heard(Heard::Overflow));
         }
-        self.waiting.fetch_add(count, Ordering::Relaxed);
+        if count > 0 && self.waiting.fetch_add(count, Ordering::Relaxed) == 0 {
+            self.news.fell_behind();
+        }
         self.send(Message::Heard(heard))
     }
 

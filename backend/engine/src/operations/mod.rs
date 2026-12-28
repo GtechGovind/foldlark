@@ -521,8 +521,10 @@ impl Operations {
         let (this, worker_stop, turn) = (self.clone(), stop.clone(), self.turns.join());
         let using = self.use_drives(&task);
         let place = turn.place();
+        stop.on_stop(turn.waker());
         let running = Running::start("operation", move |events, cancel| {
             let _using = using;
+            cancel.on_stop(turn.waker());
             let talk = Talk::new(events, cancel, worker_stop, inbox);
             Worker::new(&this, &talk, turn, care).run(task);
         })

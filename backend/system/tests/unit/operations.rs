@@ -39,7 +39,7 @@ pub(super) fn run_all(work: Work<'_>) -> Vec<Outcome> {
 
 /// A copy by Windows' own engine, which takes over what ours does not know.
 pub(super) fn copy_by_windows(list: &[Transfer], stopped: &dyn Fn() -> bool) -> Vec<Outcome> {
-    super::run_all(list, Step::Copy, Care::default(), Signals { stopped, paused: &|| false }, &mut |_| {}).unwrap()
+    super::run_all(list, Step::Copy, Care::default(), Signals { stopped, ..Signals::NONE }, &mut |_| {}).unwrap()
 }
 
 pub(super) fn done(path: &Path) -> Outcome {

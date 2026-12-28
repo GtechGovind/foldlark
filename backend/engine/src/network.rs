@@ -1,6 +1,6 @@
 //! Signing in to other PCs, and network folders with a drive letter.
 
-use std::{io, path::PathBuf, time::Duration};
+use std::{io, path::PathBuf};
 
 use backend_system::{
     network::{ConnectError, disconnect, map_drive, share_folder, sign_in},
@@ -8,9 +8,6 @@ use backend_system::{
 };
 
 use crate::{Engine, Running};
-
-/// How often we look whether the copy that uses the drive has ended.
-const CHECK: Duration = Duration::from_millis(200);
 
 /// Places on other PCs.
 #[derive(Clone, Copy)]
@@ -75,14 +72,8 @@ impl Engine {
     pub fn disconnect(&self, root: PathBuf, force: bool) -> io::Result<Running<Disconnecting>> {
         let (operations, far) = (self.operations.clone(), self.files.far.clone());
         Running::start("disconnect", move |events, cancel| {
-            let Ok(stop) = cancel.signal() else { return };
-            if operations.uses(&root) {
-                events.send(Disconnecting::WaitsForWork);
-                while operations.uses(&root) {
-                    if stop.wait(CHECK) {
-                        return;
-                    }
-                }
+            if !operations.wait_until_free(&root, cancel, || _ = events.send(Disconnecting::WaitsForWork)) {
+                return;
             }
             let _let_go = far.let_go(&root);
             events.send(match disconnect(&root, force) {

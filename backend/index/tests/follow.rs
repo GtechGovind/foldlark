@@ -585,7 +585,10 @@ fn news_wakes_those_who_wait() {
     let next = news.next().unwrap();
     assert!(!next.wait(Duration::from_millis(300)));
     index.search(&Words::parse(MARK).unwrap(), &Scope::Everywhere, 1, &|| false);
+    let early = news.next_early().unwrap();
     fs::write(folder.disk().join("zq two"), "1").unwrap();
+    // First that there is something, and then what it is.
+    assert!(early.wait(LIMIT));
     assert!(next.wait(LIMIT));
 }
 

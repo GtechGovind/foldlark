@@ -155,6 +155,7 @@ impl Updates {
     pub fn install(&self, operations: &Operations) -> io::Result<Running<UpdateNews>> {
         let (inner, turn) = (self.0.clone(), operations.join_line());
         Running::start("install update", move |events, cancel| {
+            cancel.on_stop(turn.waker());
             if !turn.wait(&|| cancel.is_stopped(), &|| _ = events.send(UpdateNews::WaitsForFiles)) {
                 return;
             }

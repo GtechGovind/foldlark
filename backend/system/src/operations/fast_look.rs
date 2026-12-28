@@ -62,7 +62,7 @@ impl Found<'_> {
         let mut at = 0;
         while at < self.folders.len() {
             if Instant::now() >= next_report {
-                gate.follow(signals);
+                gate.follow_here(signals);
                 report(Progress { failures: std::mem::take(&mut progress.failures), ..*progress });
                 next_report = Instant::now() + TICK;
             }
@@ -108,7 +108,7 @@ impl Found<'_> {
         let mut missing: HashSet<(usize, Box<Path>)> = HashSet::new();
         for at_folder in 0..self.folders.len() {
             if at_folder % 256 == 0 {
-                gate.follow(signals);
+                gate.follow_here(signals);
             }
             if !gate.pass() {
                 for folder in &self.folders {
