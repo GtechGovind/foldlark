@@ -67,13 +67,13 @@ fn servers_are_added_changed_and_removed() {
 
     // Another address is another server, whatever it is called.
     let moved = Server { host: "localhost".into(), ..named("Changed") };
-    let change = NewServer { before: Some("Changed".into()), password: "new".into(), ..new(moved.clone()) };
+    let change = NewServer { before: Some("Changed".into()), password: "another secret".into(), ..new(moved.clone()) };
     assert_eq!(all(remote.save(change).unwrap()), Vec::<&str>::new());
     assert_eq!(remote.server("Changed").unwrap().identity, None);
     assert_eq!(secrets::read(&server.secret()).unwrap(), None);
-    assert_eq!(secrets::read(&moved.secret()).unwrap().as_deref(), Some("new"));
+    assert_eq!(secrets::read(&moved.secret()).unwrap().as_deref(), Some("another secret"));
     let saved = std::fs::read_to_string(small.here.0.join("data/settings.json")).unwrap();
-    assert!(saved.contains("localhost") && !saved.contains("new\""), "{saved}");
+    assert!(saved.contains("localhost") && !saved.contains("another secret"), "{saved}");
     assert_eq!(all(remote.remove("Changed").unwrap()), Vec::<&str>::new());
     assert!(remote.servers().is_empty());
     assert_eq!(secrets::read(&moved.secret()).unwrap(), None);
