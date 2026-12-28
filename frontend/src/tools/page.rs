@@ -105,9 +105,12 @@ pub fn waiting(cx: &App) -> AnyElement {
     div().id("tool-waiting").children((0..6).map(bar)).into_any_element()
 }
 
-/// The names of the two things a page compares.
+/// The names of the two things a page compares. The same name twice says nothing, so then it is where they are.
 pub fn both(two: &[ItemPath; 2]) -> String {
-    let [left, right] = two.each_ref().map(|path| path.to_string_lossy());
+    let [mut left, mut right] = two.each_ref().map(file_name);
+    if left == right {
+        [left, right] = two.each_ref().map(|path| path.to_string_lossy().into_owned());
+    }
     t_with("tools.compare.between", left).replacen("{}", &right, 1)
 }
 

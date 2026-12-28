@@ -13,7 +13,7 @@ use super::{
 use crate::{
     app::is_portable,
     ui::{
-        controls::{pressable, quiet},
+        controls::{choice, pressable, quiet},
         icons::icon,
         text::t,
         theme::{colors, letters},
@@ -154,7 +154,7 @@ impl SettingsView {
         let page = PAGES[self.page];
         let (title, columns) = if self.wanted.is_empty() {
             let columns = page.columns.map(|groups| {
-                let groups: Vec<_> = groups.iter().map(|group| self.group(group, cx)).collect();
+                let groups: Vec<_> = groups.iter().filter_map(|group| self.group(group, cx)).collect();
                 column(groups)
             });
             let two = if self.room == Room::Wide {
@@ -213,7 +213,8 @@ impl SettingsView {
         found
     }
 
-    fn group(&self, group: &'static Group, cx: &mut Context<Self>) -> AnyElement {
+    /// `None` when nothing of it is offered here.
+    fn group(&self, group: &'static Group, cx: &mut Context<Self>) -> Option<AnyElement> {
         let is_portable = is_portable(cx);
         let rows: Vec<_> = group
             .rows
@@ -221,10 +222,7 @@ impl SettingsView {
             .filter(|row| row.is_offered(is_portable))
             .filter_map(|row| self.setting(row, cx))
             .collect();
-        if rows.is_empty() {
-            return div().into_any_element();
-        }
-        titled(t(group.title), rows, cx)
+        (!rows.is_empty()).then(|| titled(t(group.title), rows, cx))
     }
 
     fn setting(&self, setting: &'static Setting, cx: &mut Context<Self>) -> Option<AnyElement> {
@@ -245,14 +243,16 @@ impl SettingsView {
                 let choose = move |number: usize, _: &mut Window, cx: &mut App| {
                     let _ = view.update(cx, |view, cx| view.change(picks[number].choose, cx));
                 };
-                controls::segments(label, now, values, choose, cx).into_any_element()
+                choice(label, now, values, choose, cx).into_any_element()
             }
             Control::List(picks) => controls::list(label, picks, &self.now, cx).into_any_element(),
             Control::Slider(range) => controls::slider(self, label, range, cx).into_any_element(),
             Control::Accent => controls::dots(self.now.accent, cx).into_any_element(),
             Control::Part(part) => return self.part(*part, label, cx),
         };
-        Some(row(t(label), control).into_any_element())
+        let name = div().debug_selector(|| format!("name-{}", t(label))).child(t(label));
+        let is_wide = matches!(&setting.control, Control::Choice(_) | Control::Slider(_) | Control::Accent);
+        Some(if is_wide { wide_row(name, control) } else { row(name, control) }.into_any_element())
     }
 
     fn part(&self, part: Part, label: &'static str, cx: &mut Context<Self>) -> Option<AnyElement> {
@@ -261,7 +261,7 @@ impl SettingsView {
             Part::Drives => self.index_drives(cx),
             Part::IndexState => Some(self.index_state(cx)),
             Part::TextFolders => Some(self.text_folders(label, cx)),
-            Part::TextIndex => Some(self.text_index_state(label, cx)),
+            Part::TextIndex => Some(self.text_index_state(cx)),
             Part::Explore => self.explore(cx),
             Part::Extensions => Some(self.extensions(label, cx)),
             Part::Scripts => Some(self.scripts(label, cx)),
@@ -293,8 +293,20 @@ impl SettingsView {
     }
 }
 
-/// A name with its control at the right, or below it when there is no room.
+/// The least room for a name beside a switch or a button.
+const NAME: f32 = 110.;
+
+/// A name with its switch or button at the right. A long name goes to a second line beside it.
 pub fn row(name: impl IntoElement, control: impl IntoElement) -> Div {
+    line(div().flex_1().min_w(px(NAME)).child(name), control)
+}
+
+/// A name with a wide control at the right, or below it when there is no room for both.
+pub fn wide_row(name: impl IntoElement, control: impl IntoElement) -> Div {
+    line(div().min_w_0().child(name), control)
+}
+
+fn line(name: Div, control: impl IntoElement) -> Div {
     div()
         .min_h(px(46.))
         .py(px(2.))
@@ -305,7 +317,7 @@ pub fn row(name: impl IntoElement, control: impl IntoElement) -> Div {
         .gap_x(px(16.))
         .gap_y(px(4.))
         .font_weight(FontWeight(500.))
-        .child(div().min_w_0().child(name))
+        .child(name)
         .child(control)
 }
 

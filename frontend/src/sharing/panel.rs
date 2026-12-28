@@ -22,6 +22,8 @@ use crate::{
 
 const WIDTH: f32 = 460.;
 const EDGE: f32 = 26.;
+/// Below the tabs and the buttons of the window.
+const TOP: f32 = 60.;
 const WINDOWS_PAGE: &str = "ms-settings:crossdevice";
 
 impl Render for Sharing {
@@ -86,7 +88,7 @@ impl Render for Sharing {
             .occlude()
             .relative()
             .w_full()
-            .max_h((room.height - px(EDGE + 60.)).max(px(120.)))
+            .max_h((room.height - px(EDGE + TOP)).max(px(120.)))
             .flex()
             .flex_col()
             .p(px(8.))
@@ -98,7 +100,8 @@ impl Render for Sharing {
             .child(head)
             .child(div().flex_1().min_h_0().child(inside).overflow_y_scrollbar());
         let sheet = motion::appear(sheet, "sharing-panel-in", cx);
-        div().absolute().right(px(EDGE)).bottom(px(EDGE)).w(px(WIDTH).min(room.width - px(2. * EDGE))).child(sheet)
+        // It hangs from the top and grows downwards. So "Accept" stays below the mouse when a device or a line comes later.
+        div().absolute().right(px(EDGE)).top(px(TOP)).w(px(WIDTH).min(room.width - px(2. * EDGE))).child(sheet)
     }
 }
 
@@ -264,7 +267,6 @@ impl Sharing {
                     .child(switch("sharing.receive", is_on, |is_on, _, cx| receive_always(is_on, cx), cx)),
             )
             .child(text("sharing-receive-why", t("sharing.receive.why")))
-            // Its place is kept, so that nothing moves when it is known.
-            .child(div().min_h(px(38.)).children(own))
+            .children(own)
     }
 }

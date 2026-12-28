@@ -66,7 +66,9 @@ impl DuplicatesView {
         let (file, goes) = self.copies.get(group)?.files().nth(file)?;
         let colors = colors(cx);
         let fate = t(if goes { "tools.duplicates.goes" } else { "tools.duplicates.stays" });
-        let (title, folder) = (name(&file.path), place(&file.path));
+        // From the folder on that the page is about.
+        let folder = place(&file.path.strip_prefix(&self.folder).unwrap_or(&file.path).to_path_buf());
+        let title = name(&file.path);
         let changed = when(file.modified, now, Backend::engine(cx).files.clock_offset());
         let line = self
             .rows
@@ -90,7 +92,9 @@ impl DuplicatesView {
             .child(div().flex_none().max_w(gpui::relative(0.4)).truncate().child(title))
             .child(div().flex_1().min_w_0().truncate().text_color(colors.muted).child(folder))
             .child(div().flex_none().text_color(colors.muted).child(changed))
-            .child(div().w(px(56.)).flex_none().text_right().font_weight(FontWeight(600.)).child(fate))
+            .child(
+                div().w(px(56.)).flex_none().text_right().font_weight(FontWeight(600.)).children(goes.then_some(fate)),
+            )
             .on_click(cx.listener(move |this, _, window, cx| {
                 this.rows.focus.focus(window, cx);
                 this.toggle(at, window, cx);
@@ -194,7 +198,7 @@ impl Render for DuplicatesView {
                 .into_any_element(),
         );
         let has_list = matches!(self.state, State::Ready(_)) && !self.copies.is_empty();
-        let about: SharedString = self.folder.to_string_lossy().into_owned().into();
+        let about: SharedString = page::file_name(&self.folder).into();
         let sum = match self.state {
             State::Ready(left_out) if !self.copies.is_empty() => Some(self.sum(&left_out, cx)),
             _ => None,

@@ -220,11 +220,9 @@ impl SpaceView {
             Some(Ok(space)) => space,
         };
         let total = body.total;
-        let mut line = t("tools.space.total").replacen("{size}", &size(total.bytes), 1);
-        line = line.replacen("{files}", &number(total.files as usize), 1);
-        if total.is_partial {
-            line = [&line, t("tools.space.partial")].join(". ");
-        }
+        let line = t(if total.is_partial { "tools.space.partial" } else { "tools.space.total" });
+        let line = line.replacen("{size}", &size(total.bytes), 1);
+        let line = line.replacen("{files}", &number(total.files as usize), 1);
         div()
             .flex_1()
             .min_h_0()
@@ -232,7 +230,6 @@ impl SpaceView {
             .flex_col()
             .children(self.way(line, cx))
             .child(self.map(body, cx))
-            .child(note(t("tools.space.differs"), cx))
             .into_any_element()
     }
 }

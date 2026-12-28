@@ -103,11 +103,12 @@ impl Properties {
 
     fn size(&self) -> String {
         let all = &self.contents;
-        let exact = t_with("properties.size.exact", size(all.bytes)).replacen(
-            "{}",
-            &number(usize::try_from(all.bytes).unwrap_or(usize::MAX)),
-            1,
-        );
+        let bytes = number(usize::try_from(all.bytes).unwrap_or(usize::MAX));
+        let exact = match all.bytes {
+            // Such a size is in bytes already.
+            ..1024 => size(all.bytes),
+            _ => t_with("properties.size.exact", size(all.bytes)).replacen("{}", &bytes, 1),
+        };
         match (all.is_done, all.is_part) {
             (false, _) => t_with("properties.size.counting", size(all.bytes)),
             (true, true) => t_with("properties.size.at_least", exact),

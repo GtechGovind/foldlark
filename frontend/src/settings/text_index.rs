@@ -9,10 +9,7 @@ use gpui::{
 use super::{SettingsView, controls::button, draw::row};
 use crate::{
     app::Backend,
-    ui::{
-        text::{number, size, t, t_with},
-        theme::{colors, letters},
-    },
+    ui::text::{number, size, t, t_with},
 };
 
 impl SettingsView {
@@ -62,8 +59,7 @@ impl SettingsView {
         self.change(add, cx);
     }
 
-    /// `stored` says plainly what is kept.
-    pub(super) fn text_index_state(&self, stored: &'static str, cx: &mut Context<Self>) -> AnyElement {
+    pub(super) fn text_index_state(&self, cx: &mut Context<Self>) -> AnyElement {
         let info = self.index.text.as_ref();
         let files = number(info.map_or(0, |info| info.files) as usize);
         let state = match info.map(|info| info.state) {
@@ -91,7 +87,6 @@ impl SettingsView {
             let control = div().flex().items_center().gap(px(16.)).child(size(disk)).child(delete);
             row(t("settings.text_index.disk"), control)
         });
-        let stored = div().py(px(8.)).text_size(letters(13., cx)).text_color(colors(cx).muted).child(t(stored));
-        div().children(state.map(|state| row(state, div()))).children(disk).child(stored).into_any_element()
+        div().children(state.map(|state| row(state, div()))).children(disk).into_any_element()
     }
 }

@@ -24,6 +24,9 @@ fn thin_height(cx: &App) -> Pixels {
     letters(24., cx)
 }
 
+/// A line needs as much for more than its name.
+const WIDE: Pixels = px(480.);
+
 pub struct Rows {
     /// The line with the keyboard.
     pub at: usize,
@@ -53,6 +56,11 @@ impl Rows {
             self.scroll.scroll_to_item(to, ScrollStrategy::Nearest);
         }
         true
+    }
+
+    /// Whether a line has room for more than its name. Known while the lines are drawn.
+    pub fn are_wide(&self) -> bool {
+        self.scroll.0.borrow().base_handle.bounds().size.width >= WIDE
     }
 
     /// Goes to a line, with some lines around it in sight.

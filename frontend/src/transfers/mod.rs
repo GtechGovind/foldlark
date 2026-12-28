@@ -73,6 +73,8 @@ use work::Work;
 
 /// Work that ends sooner is not shown, because it would only flash.
 const SHOW_AFTER: Duration = Duration::from_millis(400);
+/// How long a line stays that asks for nothing.
+const MINOR: Duration = Duration::from_secs(6);
 
 /// Whether the panel is in sight.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -316,6 +318,17 @@ impl Transfers {
                 stopped::open(cx.weak_entity(), work, window, cx);
             }
         }
+        if let Some(work) = self.work(id).filter(|work| work.is_minor()) {
+            let timer = cx.background_executor().timer(MINOR);
+            work._readers = [
+                gpui::Task::ready(()),
+                cx.spawn(async move |this, cx| {
+                    timer.await;
+                    // The window may be closed by now.
+                    let _ = this.update(cx, |this, cx| this.forget(id, cx));
+                }),
+            ];
+        }
         if has_news {
             self.panel = self.panel.told();
             self.find_holders(id, cx);
@@ -359,9 +372,14 @@ impl Transfers {
             self.close_question(id, window, cx);
         } else {
             work.give_up();
-            self.works.retain(|work| work.id != id);
-            self.close_empty_panel();
+            self.forget(id, cx);
         }
+        cx.notify();
+    }
+
+    fn forget(&mut self, id: usize, cx: &mut Context<Self>) {
+        self.works.retain(|work| work.id != id);
+        self.close_empty_panel();
         cx.notify();
     }
 

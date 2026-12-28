@@ -1,6 +1,6 @@
 //! How the comparison of two folders looks.
 
-use std::{ops::Range, time::SystemTime};
+use std::{ops::Range, path::Path, time::SystemTime};
 
 use backend_core::{
     items::ItemKind,
@@ -10,7 +10,10 @@ use backend_core::{
     },
 };
 use backend_engine::compare::Comparing;
-use gpui::{AnyElement, App, Context, FocusHandle, Focusable, IntoElement, Render, Task, Window, div, prelude::*, px};
+use gpui::{
+    AnyElement, App, Context, Div, FocusHandle, Focusable, IntoElement, Render, Task, Window, div, prelude::*, px,
+    relative,
+};
 use gpui_component::Disableable;
 
 use super::{
@@ -39,31 +42,21 @@ impl CompareView {
         let is_chosen = self.chosen.contains(&number);
         let says = t(difference(pair.difference));
         let name = pair.path.to_string_lossy().into_owned();
-        let picture = if pair.has_folder() {
-            icons::folder(px(24.), cx).into_any_element()
-        } else {
-            file_icon(&pair.path, 24., cx)
-        };
-        let [left, right] = [pair.left, pair.right].map(|stamp| about(stamp, cx));
+        let sign = icon(sign(pair.difference), px(18.)).text_color(colors.accent_text);
+        let sides = [pair.left, pair.right];
+        let [left, right] = sides.map(|stamp| about(stamp, cx).join(", "));
         self.rows
             .line(at, format!("{name}, {says}, {left}, {right}"), is_chosen, window, cx)
             .cursor_pointer()
             .when(is_chosen, |line| line.bg(colors.selected))
-            .child(picture)
-            .child(div().flex_1().min_w_0().truncate().child(name))
-            .child(div().w(px(150.)).flex_none().truncate().text_right().text_color(colors.muted).child(left))
-            .child(
-                div()
-                    .w(px(110.))
-                    .flex_none()
-                    .flex()
-                    .flex_col()
-                    .items_center()
-                    .text_size(letters(12., cx))
-                    .child(icon(sign(pair.difference), px(18.)).text_color(colors.accent_text))
-                    .child(says),
-            )
-            .child(div().w(px(150.)).flex_none().truncate().text_color(colors.muted).child(right))
+            .children(cells(
+                &pair.path,
+                pair.has_folder(),
+                div().child(says),
+                sign,
+                self.rows.are_wide().then_some(sides),
+                cx,
+            ))
             .on_click(cx.listener(move |this, event: &gpui::ClickEvent, window, cx| {
                 this.rows.focus.focus(window, cx);
                 if event.click_count() == 2 {
@@ -142,14 +135,47 @@ impl CompareView {
     }
 }
 
-/// How a file looks on one side, in a few words.
-pub fn about(stamp: Option<Stamp>, cx: &App) -> String {
+/// What a line about the same place in two folders shows: its name with what it `says` below, and `middle` between
+/// the sizes and dates of both `sides`, when there is room for them.
+pub fn cells(
+    path: &Path,
+    is_folder: bool,
+    says: Div,
+    middle: impl IntoElement,
+    sides: Option<[Option<Stamp>; 2]>,
+    cx: &App,
+) -> Vec<AnyElement> {
+    let picture = if is_folder { icons::folder(px(24.), cx).into_any_element() } else { file_icon(path, 24., cx) };
+    let name = div()
+        .debug_selector(|| "tool-name".into())
+        .flex_1()
+        .min_w_0()
+        .line_height(relative(1.3))
+        .child(div().truncate().child(path.to_string_lossy().into_owned()))
+        .child(says.truncate().text_size(letters(12.5, cx)).text_color(colors(cx).muted));
+    let side = |stamp| {
+        div()
+            .w(px(84.))
+            .flex_none()
+            .line_height(relative(1.35))
+            .text_size(letters(12.5, cx))
+            .text_color(colors(cx).muted)
+            .children(about(stamp, cx).into_iter().map(|word| div().truncate().child(word)))
+    };
+    let left = sides.map(|[left, _]| side(left).text_right().into_any_element());
+    let right = sides.map(|[_, right]| side(right).into_any_element());
+    let middle = div().flex_none().child(middle).into_any_element();
+    [Some(picture), Some(name.into_any_element()), left, Some(middle), right].into_iter().flatten().collect()
+}
+
+/// How a file looks on one side, in a few words: its size and its date.
+pub fn about(stamp: Option<Stamp>, cx: &App) -> Vec<String> {
     match stamp {
-        None => t("tools.compare.nothing").into(),
-        Some(stamp) if stamp.kind == ItemKind::Folder => t("tools.compare.folder").into(),
+        None => vec![t("tools.compare.nothing").into()],
+        Some(stamp) if stamp.kind == ItemKind::Folder => vec![t("tools.compare.folder").into()],
         Some(stamp) => {
             let changed = when(stamp.modified, SystemTime::now(), Backend::engine(cx).files.clock_offset());
-            format!("{}, {changed}", size(stamp.size))
+            vec![size(stamp.size), changed.into()]
         }
     }
 }

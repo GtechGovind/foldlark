@@ -13,7 +13,7 @@ use gpui::{
 };
 
 use super::{
-    panel::{self, CORNERS, Kind},
+    panel::{self, Kind},
     pixels::{draw, to_image, turned},
     tools::Zoom,
 };
@@ -29,6 +29,7 @@ use crate::{
 const MOST: u32 = 8192;
 const MOST_OF_DRAWING: u32 = 4096;
 const MAX_ZOOM: f32 = 32.;
+const CORNERS: f32 = 14.;
 const ZOOM_STEP: f32 = 1.25;
 /// How far a key moves the picture.
 const MOVE_STEP: Pixels = px(60.);

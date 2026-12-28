@@ -2,9 +2,12 @@
 
 use std::ops::Range;
 
-use backend_core::operations::{
-    compare::Side,
-    sync::{Action, Asks, Change, Way, sum},
+use backend_core::{
+    items::ItemKind,
+    operations::{
+        compare::Side,
+        sync::{Action, Asks, Change, Way, sum},
+    },
 };
 use backend_engine::sync::Plan;
 use gpui::{
@@ -14,18 +17,14 @@ use gpui::{
 use gpui_component::Disableable;
 
 use super::{
-    compare_draw::about,
+    compare_draw::{about, cells},
     page::{self, foot, head, message, progress, reason},
     sync::{State, SyncView},
 };
-use crate::{
-    files::file_icon,
-    ui::{
-        controls::{choice, component_icon, icon_button, text_button},
-        icons,
-        text::{number, size, t, t_with},
-        theme::colors,
-    },
+use crate::ui::{
+    controls::{choice, component_icon, icon_button, text_button},
+    text::{number, size, t, t_with},
+    theme::colors,
 };
 
 impl SyncView {
@@ -38,11 +37,9 @@ impl SyncView {
         let colors = colors(cx);
         let name = change.path.to_string_lossy().into_owned();
         let what = t(action(change.action));
-        let is_folder =
-            change.left.or(change.right).is_some_and(|stamp| stamp.kind == backend_core::items::ItemKind::Folder);
-        let picture =
-            if is_folder { icons::folder(px(24.), cx).into_any_element() } else { file_icon(&change.path, 24., cx) };
-        let [left, right] = [change.left, change.right].map(|stamp| about(stamp, cx));
+        let is_folder = change.left.or(change.right).is_some_and(|stamp| stamp.kind == ItemKind::Folder);
+        let sides = [change.left, change.right];
+        let [left, right] = sides.map(|stamp| about(stamp, cx).join(", "));
         let follows = change.follows();
         let button = |id: &'static str,
                       sign: &'static str,
@@ -67,22 +64,23 @@ impl SyncView {
             button("tool-right", "forward", "tools.sync.to_right", Some(Side::Left), follows == Some(Side::Left), cx),
         ];
         let is_strong = matches!(change.action, Action::Ask(_));
+        // The cells give it their own colour, so it has one inside.
+        let says = div().child(
+            div()
+                .truncate()
+                .when(is_strong, |text| text.font_weight(FontWeight(640.)).text_color(colors.accent_text))
+                .child(what),
+        );
         self.rows
             .line(at, format!("{name}, {what}, {left}, {right}"), false, window, cx)
-            .child(picture)
-            .child(div().flex_1().min_w_0().truncate().child(name))
-            .child(div().w(px(140.)).flex_none().truncate().text_right().text_color(colors.muted).child(left))
-            .child(div().flex_none().flex().children(buttons))
-            .child(div().w(px(140.)).flex_none().truncate().text_color(colors.muted).child(right))
-            .child(
-                div()
-                    .w(px(170.))
-                    .flex_none()
-                    .truncate()
-                    .font_weight(FontWeight(if is_strong { 640. } else { 500. }))
-                    .when(is_strong, |text| text.text_color(colors.accent_text))
-                    .child(what),
-            )
+            .children(cells(
+                &change.path,
+                is_folder,
+                says,
+                div().flex().children(buttons),
+                self.rows.are_wide().then_some(sides),
+                cx,
+            ))
             .into_any_element()
     }
 

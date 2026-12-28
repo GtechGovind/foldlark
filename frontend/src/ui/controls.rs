@@ -12,7 +12,12 @@ use gpui_component::{
     button::{Button, ButtonVariants},
 };
 
-use super::{keys, text::t, theme::colors, touch};
+use super::{
+    keys,
+    text::t,
+    theme::{colors, shadow},
+    touch,
+};
 
 /// A square button with one of our icons. The label is read aloud and shown at the pointer.
 pub fn icon_button(id: impl Into<ElementId>, icon: &str, label: impl Into<SharedString>) -> Button {
@@ -113,33 +118,32 @@ pub fn switch<F: Fn(bool, &mut Window, &mut App) + 'static>(
     touch::roomy(format!("{name}-room").into(), switch, move |window, cx| near(!is_on, window, cx))
 }
 
-/// One of a few values, all in sight.
-pub fn choice<T, F, const N: usize>(
+/// One of a few values, all in sight. Long words of a language go to a second line.
+pub fn choice<T: Copy + PartialEq + 'static>(
     name: &'static str,
-    now: T,
-    values: [(T, &'static str); N],
-    change: F,
+    now: impl Into<Option<T>>,
+    values: impl IntoIterator<Item = (T, &'static str)>,
+    change: impl Fn(T, &mut Window, &mut App) + Clone + 'static,
     cx: &App,
-) -> impl IntoElement + use<T, F, N>
-where
-    T: Copy + PartialEq + 'static,
-    F: Fn(T, &mut Window, &mut App) + Clone + 'static,
-{
-    let colors = colors(cx);
-    div().flex().flex_none().gap(px(2.)).p(px(3.)).rounded(px(11.)).bg(colors.line).children(values.map(
-        |(value, label)| {
-            let change = change.clone();
-            pressable(SharedString::from(format!("{name}-{label}")), format!("{}, {}", t(name), t(label)), cx)
-                .debug_selector(move || label.into())
-                .aria_selected(value == now)
-                .h(px(30.))
-                .px(px(13.))
-                .rounded(px(8.))
-                .cursor_pointer()
-                .font_weight(FontWeight(if value == now { 600. } else { 450. }))
-                .when(value == now, |button| button.bg(colors.panel))
-                .child(t(label))
-                .on_click(move |_, window, cx| change(value, window, cx))
-        },
-    ))
+) -> Div {
+    let (colors, now) = (colors(cx), now.into());
+    let one = |(value, label): (T, &'static str)| {
+        let (is_chosen, change) = (now == Some(value), change.clone());
+        pressable(SharedString::from(format!("{name}-{label}")), format!("{}, {}", t(name), t(label)), cx)
+            .debug_selector(|| format!("{name}-{label}"))
+            .role(Role::RadioButton)
+            .aria_toggled(is_chosen.into())
+            .min_h(px(touch::target(32.)))
+            .max_w_full()
+            .px(px(16.))
+            .rounded(px(9.))
+            .cursor_pointer()
+            .font_weight(FontWeight(if is_chosen { 640. } else { 480. }))
+            .when(is_chosen, |one| one.bg(colors.panel).shadow(shadow(false, cx)))
+            .child(t(label))
+            .on_click(move |_, window, cx| change(value, window, cx))
+    };
+    let track = Rgba { a: 1., ..colors.frame };
+    let all = div().flex().flex_wrap().min_w_0().max_w_full().p(px(3.)).rounded(px(12.)).bg(track);
+    all.children(values.into_iter().map(one))
 }

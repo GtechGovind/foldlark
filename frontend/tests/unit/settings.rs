@@ -162,6 +162,31 @@ fn a_click_shows_at_once_and_is_saved(cx: &mut TestAppContext) {
 }
 
 #[gpui::test]
+fn a_switch_stays_beside_its_name_at_every_width(cx: &mut TestAppContext) {
+    let mut test = Test::new(cx);
+    for page in ["settings.home", "settings.windows"] {
+        test.open(page);
+        for width in (372..1500).step_by(60) {
+            test.resize((width as f32, 730.));
+            let page = test.sees("settings-content").unwrap();
+            let rows: Vec<_> = PAGES[test.view.read_with(test.cx, |view, _| view.page)]
+                .columns
+                .iter()
+                .flat_map(|groups| groups.iter().flat_map(|group| group.rows))
+                .filter(|row| matches!(row.control, options::Control::Switch(..)))
+                .collect();
+            assert!(!rows.is_empty());
+            for row in rows {
+                let switch = test.sees(&format!("switch-{}", t(row.label))).unwrap();
+                let name = test.sees(&format!("name-{}", t(row.label))).unwrap();
+                assert!(name.right() <= switch.left() && switch.right() <= page.right(), "{} at {width}", row.label);
+                assert!(name.top() < switch.bottom() && switch.top() < name.bottom(), "{} at {width}", row.label);
+            }
+        }
+    }
+}
+
+#[gpui::test]
 fn a_list_opens_a_menu_with_the_values(cx: &mut TestAppContext) {
     let mut test = Test::new(cx);
     test.open("settings.home");
@@ -607,10 +632,10 @@ fn an_app_that_runs_from_a_folder_offers_nothing_that_changes_windows(cx: &mut T
     let mut test = Test::new(cx);
     let ready = format!("switch-{}", t("settings.keep_running"));
     let start = format!("switch-{}", t("settings.start_with_windows"));
-    test.open("settings.windows");
+    test.open("settings.home");
     assert!(test.sees(&ready).is_some() && test.sees(&start).is_some());
     test.cx.cx.update(|cx| app::portable::install(false, cx));
-    test.open("settings.windows");
+    test.open("settings.home");
     assert!(test.sees(&ready).is_none() && test.sees(&start).is_none());
     assert!(test.sees("settings-content").is_some());
 }

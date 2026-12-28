@@ -1,15 +1,6 @@
-//! The page "Windows": in place of File Explorer, in the background, and the settings themselves.
+//! The page "Windows": in place of File Explorer, what comes from outside, and the app itself.
 
 use super::options::{Control::*, Group, Page, Part, Setting};
-
-pub const KEEP_RUNNING: Setting = Setting {
-    label: "settings.keep_running",
-    control: Switch(|now| now.keep_running, |new, is_on| new.keep_running = is_on),
-};
-pub const START_WITH_WINDOWS: Setting = Setting {
-    label: "settings.start_with_windows",
-    control: Switch(|now| now.start_with_windows, |new, is_on| new.start_with_windows = is_on),
-};
 
 pub const PAGE: Page = Page {
     title: "settings.windows",
@@ -31,14 +22,6 @@ pub const PAGE: Page = Page {
                     control: Switch(|now| now.receive_nearby, |new, is_on| new.receive_nearby = is_on),
                 }],
             },
-            Group {
-                title: "settings.background",
-                rows: &[
-                    KEEP_RUNNING,
-                    START_WITH_WINDOWS,
-                    Setting { label: "settings.quit", control: Part(Part::Quit) },
-                ],
-            },
         ],
         &[
             Group {
@@ -57,6 +40,7 @@ pub const PAGE: Page = Page {
                     Setting { label: "settings.carry", control: Part(Part::Carry) },
                     Setting { label: "settings.share", control: Part(Part::SharedFolder) },
                     Setting { label: "settings.all", control: Part(Part::Reset) },
+                    Setting { label: "settings.quit", control: Part(Part::Quit) },
                 ],
             },
             Group {

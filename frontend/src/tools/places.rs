@@ -105,7 +105,7 @@ impl PlacesView {
         };
         let sign = match (&self.tool, &item.path) {
             (Tool::Network, _) => icon("monitor", px(22.)).text_color(colors.muted).into_any_element(),
-            (_, Some(_)) => icons::folder(px(26.), cx).into_any_element(),
+            (Tool::Libraries, _) | (_, Some(_)) => icons::folder(px(26.), cx).into_any_element(),
             (_, None) => icon("gear", px(20.)).text_color(colors.muted).into_any_element(),
         };
         pressable(("place", at), label, cx)
@@ -119,7 +119,6 @@ impl PlacesView {
             .hover(move |row| row.bg(colors.raised))
             .child(div().w(px(28.)).flex_none().flex().justify_center().child(sign))
             .child(div().flex_1().min_w_0().truncate().font_weight(FontWeight(540.)).child(name))
-            .children(elsewhere.map(|text| div().flex_none().text_color(colors.muted).child(text)))
             .on_click(cx.listener(move |view, event: &ClickEvent, window, cx| {
                 view.open(&opened, event.modifiers().secondary(cx), window, cx);
             }))

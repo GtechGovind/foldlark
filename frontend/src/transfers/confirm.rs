@@ -202,6 +202,7 @@ fn trouble_step(trouble: &Trouble) -> Step {
 fn delete_steps(delete: &DeleteQuestion) -> Vec<Step> {
     let what = if delete.chosen == 1 { name(&delete.example) } else { t_with("transfers.items", delete.chosen) };
     let count = number(delete.count as usize);
+    let form = |one: &'static str, many: &'static str| if delete.chosen == 1 { one } else { many };
     let mut lines = Vec::new();
     if delete.permanent {
         let key = if delete.counted_all { "transfers.ask.delete.count" } else { "transfers.ask.delete.count_more" };
@@ -213,11 +214,12 @@ fn delete_steps(delete: &DeleteQuestion) -> Vec<Step> {
         if delete.no_bin {
             lines.push(t("transfers.ask.delete.no_bin").into());
         }
-        lines.push(t("transfers.ask.no_way_back").into());
+        lines.push(t(form("transfers.ask.no_way_back", "transfers.ask.no_way_back_many")).into());
     } else if delete.counted_all && delete.count > delete.chosen as u64 {
-        lines.push(t_with("transfers.ask.delete.to_bin_with", number(delete.count as usize - delete.chosen)));
+        let key = form("transfers.ask.delete.to_bin_with", "transfers.ask.delete.to_bin_with_many");
+        lines.push(t_with(key, number(delete.count as usize - delete.chosen)));
     } else {
-        lines.push(t("transfers.ask.delete.to_bin").into());
+        lines.push(t(form("transfers.ask.delete.to_bin", "transfers.ask.delete.to_bin_many")).into());
     }
     let (title, yes, icon, weight) = if delete.permanent {
         ("transfers.ask.delete.for_good", "transfers.delete_for_good", "shredder", Weight::ForGood)

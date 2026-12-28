@@ -12,7 +12,7 @@ use backend_core::{
 use backend_engine::{
     Running,
     media::{Picture, Wanted},
-    operations::Reply,
+    operations::{Reply, Task},
 };
 use gpui::{
     AnyElement, App, ClickEvent, Context, FontWeight, IntoElement, ObjectFit, RenderImage, Role, WeakEntity, Window,
@@ -183,10 +183,14 @@ impl Transfers {
             .into_any_element()
     }
 
-    /// Whether the answer counts for the others too, and the way out of all of them.
+    /// Whether the answer counts for the others too, when there can be others, and the way out of all of them.
     fn draw_rest(&self, id: usize, asked: &Asked, cx: &Context<Self>) -> impl IntoElement + use<> {
         let colors = colors(cx);
         let is_on = asked.same_for_the_rest;
+        let is_only = self.works.iter().find(|work| work.id == id).is_some_and(|work| match &work.task {
+            Task::Copy { items, .. } | Task::Move { items, .. } => *items == [asked.conflict.from.clone()],
+            _ => false,
+        });
         // More of them may still be found.
         let label = match asked.waiting {
             0 | 1 => t("transfers.conflict.same").to_string(),
@@ -223,10 +227,11 @@ impl Transfers {
                     cx.notify();
                 }
             }));
-        let stop = word("transfers-stop", t("transfers.cancel_all"), t("transfers.cancel_all"), cx)
+        let stop = t(if is_only { "transfers.cancel" } else { "transfers.cancel_all" });
+        let stop = word("transfers-stop", stop, stop, cx)
             .debug_selector(|| "transfers-stop".into())
             .on_click(cx.listener(move |this, _, window, cx| this.close(id, window, cx)));
-        div().flex().items_center().gap(px(11.)).child(same).child(stop)
+        div().flex().items_center().justify_end().gap(px(11.)).children((!is_only).then_some(same)).child(stop)
     }
 }
 

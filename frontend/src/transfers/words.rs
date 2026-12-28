@@ -53,6 +53,7 @@ pub fn folder(path: &Path) -> String {
 const MINUTE: u64 = 60;
 const HOUR: u64 = 60 * MINUTE;
 const DAY: u64 = 24 * HOUR;
+const TWO_DAYS: u64 = 2 * DAY;
 
 /// Such as "6 min ago".
 pub fn ago(date: SystemTime, now: SystemTime) -> String {
@@ -61,19 +62,19 @@ pub fn ago(date: SystemTime, now: SystemTime) -> String {
         0..MINUTE => t("transfers.date.now").into(),
         MINUTE..HOUR => t_with("transfers.date.minutes", seconds / MINUTE),
         HOUR..DAY => t_with("transfers.date.hours", seconds / HOUR),
+        DAY..TWO_DAYS => t("transfers.date.day").into(),
         _ => t_with("transfers.date.days", seconds / DAY),
     }
 }
 
-/// When a file was changed, exact enough to compare two of them.
+/// When a file was changed. Exact on the same day, where two versions are often close to each other.
 pub fn changed(date: Option<SystemTime>, now: SystemTime) -> String {
     let Some(date) = date else { return t("transfers.date.unknown").into() };
     let seconds = now.duration_since(date).unwrap_or_default().as_secs();
     match seconds {
         0..MINUTE => t("transfers.changed.now").into(),
-        MINUTE..HOUR => t_with("transfers.changed", ago(date, now)),
         HOUR..DAY => fill("transfers.changed.hours", &[&(seconds / HOUR), &(seconds % HOUR / MINUTE)]),
-        _ => fill("transfers.changed.days", &[&(seconds / DAY), &(seconds % DAY / HOUR)]),
+        _ => t_with("transfers.changed", ago(date, now)),
     }
 }
 
@@ -261,7 +262,7 @@ pub(super) fn detail(work: &Work) -> String {
     lines.extend(end.problem.map(|code| error(code).to_string()));
     let counts = [
         (work.failures.len(), "transfers.end.failed"),
-        (end.identical, "transfers.end.identical"),
+        (end.identical, if end.identical == 1 { "transfers.end.identical_one" } else { "transfers.end.identical" }),
         (end.cannot_undo, "transfers.end.cannot_undo"),
     ];
     lines.extend(counts.into_iter().filter(|(count, _)| *count > 0).map(|(count, key)| t_with(key, count)));

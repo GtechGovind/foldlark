@@ -72,37 +72,6 @@ pub fn switch(
     touch::roomy(room, switch, move |window, cx| near(!is_on, window, cx))
 }
 
-/// Something from a short list that is all in sight.
-pub fn segments<T: Copy + PartialEq + 'static>(
-    label: &'static str,
-    now: Option<T>,
-    values: impl IntoIterator<Item = (T, &'static str)>,
-    choose: impl Fn(T, &mut Window, &mut App) + Clone + 'static,
-    cx: &App,
-) -> Div {
-    let colors = colors(cx);
-    let segment = |(value, name): (T, &'static str)| {
-        let (is_chosen, choose) = (now == Some(value), choose.clone());
-        pressable(SharedString::from(format!("{label}-{name}")), format!("{}, {}", t(label), t(name)), cx)
-            .debug_selector(|| format!("{label}-{name}"))
-            .role(Role::RadioButton)
-            .aria_toggled(is_chosen.into())
-            .min_h(px(32.))
-            .max_w_full()
-            .px(px(16.))
-            .rounded(px(9.))
-            .cursor_pointer()
-            .font_weight(FontWeight(if is_chosen { 640. } else { 480. }))
-            .when(is_chosen, |segment| segment.bg(colors.panel))
-            .child(t(name))
-            .on_click(move |_, window, cx| choose(value, window, cx))
-    };
-    let frame = gpui::Rgba { a: 1., ..colors.frame };
-    // Long words of a language go to a second line.
-    let segments = div().flex().flex_wrap().min_w_0().max_w_full().p(px(3.)).rounded(px(12.)).bg(frame);
-    segments.children(values.into_iter().map(segment))
-}
-
 /// The chosen value, which opens a menu with the others.
 pub fn list(
     label: &'static str,
@@ -234,14 +203,14 @@ pub fn caps(keys: &Keys, cx: &App) -> Div {
 pub fn key_caps(names: impl IntoIterator<Item = String>, cx: &App) -> Div {
     let cap = |name: String| {
         div()
-            .min_w(px(26.))
-            .px(px(8.))
-            .py(px(2.))
+            .min_w(px(28.))
+            .px(px(9.))
+            .py(px(3.))
             .flex()
             .justify_center()
-            .rounded(px(7.))
+            .rounded(px(8.))
             .bg(quiet(cx))
-            .text_size(letters(12.5, cx))
+            .text_size(letters(13., cx))
             .font_weight(FontWeight(560.))
             .child(name)
     };
