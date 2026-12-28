@@ -17,6 +17,7 @@ use backend_core::{
     home::{AppUse, Fits, Known, Never, NeverSuggest, Reason, Suggestion, Together, Use, UseAction, rank},
     items::{ItemKind, ItemPath},
     logs::{Job, events},
+    navigation::is_remote,
     store::{Store, StoreError},
 };
 pub use backend_system::drives::{Drive, DriveKind, DriveState, Volume};
@@ -25,7 +26,12 @@ use backend_system::{
     drives::list_drives,
 };
 
-use crate::{Cancel, Events, Running, Shared, newest::newest, operations::protected_places};
+use crate::{
+    Cancel, Events, Running, Shared,
+    newest::newest,
+    operations::protected_places,
+    remote::places::{self, is_known},
+};
 
 /// Installed apps change rarely, and listing them takes Windows a moment.
 const APPS_STAY_KNOWN: Duration = Duration::from_secs(10 * 60);
@@ -202,6 +208,39 @@ impl Home {
         })
     }
 
+    /// The folders used last, newest first, then pinned ones. Only what Home may show. Not for the window's thread.
+    pub(crate) fn recent_folders(&self, most: usize) -> Vec<ItemPath> {
+        // Without the rules it could be something the user hid.
+        if self.load().is_err() {
+            return Vec::new();
+        }
+        let Ok(Ok(saved)) = self.shared.with_store(|store| store.home()) else { return Vec::new() };
+        let mut uses: Vec<Use> = saved.history.into_iter().chain(saved.windows_recent).collect();
+        uses.sort_by_key(|one| std::cmp::Reverse(one.time));
+        let (pins, never) = (self.pins(), self.never_rules());
+        let is_hidden = |path: &Path, kind| never.iter().any(|rule| hides(rule, path, kind));
+        let used = uses.into_iter().filter(|one| !is_hidden(&one.path, one.kind));
+        let used = used.filter_map(|one| match one.kind {
+            ItemKind::Folder => Some(one.path),
+            ItemKind::File => one.path.parent().map(Path::to_owned),
+        });
+        let pinned = pins.into_iter().filter(|pin| pin.kind == ItemKind::Folder).map(|pin| pin.path);
+        let mut folders: Vec<ItemPath> = Vec::new();
+        for folder in used.chain(pinned) {
+            if folders.len() == most {
+                break;
+            }
+            let is_known = folders.iter().any(|known| is_same(known, &folder));
+            // One on the network could make everybody wait. Whoever opens it finds out.
+            let is_there =
+                || is_on_network(&folder) || matches!(look(&folder), Look::There { kind: ItemKind::Folder, .. });
+            if !is_known && !is_hidden(&folder, ItemKind::Folder) && is_there() {
+                folders.push(folder);
+            }
+        }
+        folders
+    }
+
     /// The drives of this PC: each at once, and again when it answers.
     pub fn drives(&self) -> io::Result<Running<Drive>> {
         Running::start("home-drives", |events, cancel| {
@@ -240,7 +279,9 @@ impl Home {
     pub fn pin(&self, path: &Path) -> io::Result<Running<&'static str>> {
         let (home, path) = (self.clone(), path.to_owned());
         Running::start("home-pin", move |events, _| {
+            let there = |folder| (if folder { ItemKind::Folder } else { ItemKind::File }, PinState::Ready);
             let (kind, state) = match look(&path) {
+                _ if is_remote(&path) => there(places::is_folder(&path)),
                 Look::There { kind, .. } => (kind, PinState::Ready),
                 Look::Gone => (ItemKind::Folder, PinState::Gone),
                 Look::Unreachable => (ItemKind::Folder, PinState::Offline),
@@ -400,6 +441,9 @@ impl Home {
             folders
         });
         let exists = |path: &Path| {
+            if let Some(is_there) = is_known(path) {
+                return is_there;
+            }
             if !is_on_network(path) {
                 return matches!(look(path), Look::There { .. });
             }
@@ -516,7 +560,7 @@ impl Home {
             *first = one.time.min(*first);
         }
         let edited = first_opened.into_iter().filter_map(|(path, opened)| {
-            if cancel.is_stopped() || is_on_network(path) {
+            if cancel.is_stopped() || is_known(path).is_some() || is_on_network(path) {
                 return None;
             }
             let Look::There { kind: ItemKind::File, modified: Some(time) } = look(path) else { return None };
@@ -534,7 +578,12 @@ impl Home {
 
     /// Finds out which pins can be opened now, and tells when that changed.
     fn check_pins(&self) {
-        let looks: Vec<_> = self.pins().into_iter().map(|pin| (look(&pin.path), pin.path)).collect();
+        let look = |pin: &Pin| match is_known(&pin.path) {
+            Some(true) => Look::There { kind: pin.kind, modified: None },
+            Some(false) => Look::Gone,
+            None => look(&pin.path),
+        };
+        let looks: Vec<_> = self.pins().into_iter().map(|pin| (look(&pin), pin.path)).collect();
         let mut memory = self.memory();
         let before = memory.pins.clone();
         for (look, path) in looks {

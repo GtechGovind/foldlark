@@ -40,7 +40,9 @@ pub const ALL: &[&str] = &[
     CREATE TABLE home_apps (id TEXT PRIMARY KEY, name TEXT NOT NULL, used INTEGER) STRICT;
     CREATE TABLE home_pins (path BLOB NOT NULL, folder INTEGER NOT NULL) STRICT;
     CREATE TABLE home_never (kind TEXT NOT NULL, what BLOB NOT NULL) STRICT;",
-    // 3: tags, collections and notes. `place` is the path in the form we compare, `volume` and `number` find the
+    // 3: how each folder was left, as JSON. The folder is written in one form, so it is found again.
+    "CREATE TABLE folder_views (id INTEGER PRIMARY KEY, folder TEXT NOT NULL UNIQUE, view TEXT NOT NULL) STRICT;",
+    // 4: tags, collections and notes. `place` is the path in the form we compare, `volume` and `number` find the
     // item again under another name, and `gone` marks one that waits to come back.
     "CREATE TABLE lists (
         id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -67,7 +69,7 @@ pub const ALL: &[&str] = &[
         item INTEGER NOT NULL REFERENCES marked (id),
         PRIMARY KEY (list, item)
     ) STRICT, WITHOUT ROWID;",
-    // 4: how two folders looked when they were the same. `numbers` tells one drive at a letter from another one.
+    // 5: how two folders looked when they were the same. `numbers` tells one drive at a letter from another one.
     "CREATE TABLE syncs (id INTEGER PRIMARY KEY, place TEXT NOT NULL UNIQUE, numbers BLOB NOT NULL) STRICT;
     CREATE TABLE synced (
         pair INTEGER NOT NULL REFERENCES syncs (id),

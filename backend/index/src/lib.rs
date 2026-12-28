@@ -30,6 +30,7 @@ use backend_system::signal::Signal;
 use crate::{background::Workers, drive::Drive, names::Names, names::snapshot};
 
 pub use drive::list::ListError;
+pub use drive::watch::{Change, Heard, watch};
 pub use live::search_folder;
 pub use names::explore::{Explore, Explored, KindShare};
 pub use names::search::{Found, Results, Scope};

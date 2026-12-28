@@ -43,7 +43,7 @@ pub struct Marks {
 }
 
 /// Everything the user added, ready to ask.
-#[derive(Clone, Debug, Default)]
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct Organised {
     /// By name, tags and collections and searches together.
     pub lists: Vec<List>,

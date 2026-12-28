@@ -14,7 +14,7 @@ use backend_core::{
 };
 use backend_system::operations::{self as system, OperationError};
 
-use super::{History, Operations, look};
+use super::{History, Operations, look, remote::is_on_server, seen::Seen};
 use crate::Cancel;
 
 #[derive(Default)]
@@ -56,17 +56,30 @@ impl Operations {
         let renamed: HashSet<&Path> = renames.flat_map(|cut| paths(&cut.step)).collect();
         let (mut unfinished, mut never_made) = (0, HashSet::new());
         for cut in &cut_off {
+            // Looking would sign in to a server only because the app was started. A copy that is not complete never
+            // has the real name there, so nothing broken stays behind.
+            if is_on_server(&cut.step) {
+                self.store(|store| journal::mark_not_done(store, &[cut.id]))?;
+                unfinished += 1;
+                continue;
+            }
             // A drive that is not there now is asked again at the next start.
             if !paths(&cut.step).all(look::drive_is_there) {
                 continue;
             }
-            let Ok(facts) = look::facts(&cut.step) else {
+            let edited = if let Step::Edit { path, edits } = &cut.step {
+                system::clean_up_edits(path);
+                system::has_edits(path, edits)
+            } else {
+                false
+            };
+            let Ok(facts) = look::facts(&cut.step, &mut Seen::default()) else {
                 unfinished += 1;
                 continue;
             };
             // Without this, a file with the old name would look as if this step had made it.
             let had_nothing = cut.step.source().is_some_and(|source| never_made.contains(source));
-            if !had_nothing && was_done(&cut.step, &facts) {
+            if edited || !had_nothing && was_done(&cut.step, &facts) {
                 self.settle_done(cut)?;
             } else {
                 self.store(|store| journal::mark_not_done(store, &[cut.id]))?;
@@ -75,6 +88,8 @@ impl Operations {
                 unfinished += usize::from(is_last || !paths(&cut.step).any(|path| renamed.contains(path)));
             }
         }
+        // Not before: whether a step was done also shows in what is left in these folders.
+        self.archives.remove_unfinished();
         *self.settled() = Settled { done: true, unfinished };
         self.marks_moved();
         Ok(())

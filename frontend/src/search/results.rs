@@ -6,7 +6,7 @@ use backend_core::{
     actions::{ACTIONS, Action, ActionId, Needs, Situation},
     items::ItemKind,
     organise::List,
-    search::{Place, Words, small_letter},
+    search::{Place, Wanted, Words, small_letter},
 };
 use backend_engine::search::{App, Found, SETTINGS_PAGES, SettingsPage};
 
@@ -52,9 +52,41 @@ impl Kind {
         })
     }
 
-    /// Whether the engine must look through names for it.
-    pub fn is_on_disk(only: Option<Self>) -> bool {
-        matches!(only, None | Some(Self::Files | Self::Folders))
+    /// The group that holds everything of this kind.
+    pub fn of(wanted: &Wanted) -> Option<Self> {
+        match wanted {
+            Wanted::Files => Some(Self::Files),
+            Wanted::Folders => Some(Self::Folders),
+            Wanted::Apps => Some(Self::Apps),
+            Wanted::Pages => Some(Self::Pages),
+            // Other chips are not on then, but the filter is.
+            Wanted::Media(_) | Wanted::Ending(_) => None,
+        }
+    }
+
+    /// The only group that can have results.
+    pub fn only(words: &Words) -> Option<Self> {
+        match words.wanted() {
+            Some(Wanted::Media(_) | Wanted::Ending(_)) => Some(Self::Files),
+            Some(wanted) => Self::of(wanted),
+            None => words.needs_files().then_some(Self::Files),
+        }
+    }
+
+    /// What is typed for a chip.
+    pub fn typed(self) -> Option<&'static str> {
+        match self {
+            Self::Files => Some("file"),
+            Self::Folders => Some("folder"),
+            Self::Apps => Some("app"),
+            Self::Pages => Some("setting"),
+            Self::Commands | Self::Lists | Self::Recent | Self::Often => None,
+        }
+    }
+
+    /// Whether the engine must look for files.
+    pub fn is_on_disk(words: Option<&Words>) -> bool {
+        !matches!(words.and_then(Words::wanted), Some(Wanted::Apps | Wanted::Pages))
     }
 }
 
@@ -135,7 +167,6 @@ impl Row {
 /// What the rows are made from.
 pub struct From<'a> {
     pub words: Option<&'a Words>,
-    pub only: Option<Kind>,
     pub now: &'a Situation,
     /// What the user wants to find.
     pub has_apps: bool,
@@ -155,10 +186,16 @@ pub struct From<'a> {
 pub fn rows(from: &From) -> Vec<Row> {
     let words = from.words;
     let place = |name: &str| words.map_or(Some(Place::Inside), |words| place(words, name));
-    let wanted = |kind| from.only.is_none_or(|only| only == kind);
-    // Before anything is typed, only a group of its own is there to look through, and all commands.
-    let is_asked = words.is_some() || from.only.is_some();
-    let few = |few| if from.only.is_some() || words.is_none() { usize::MAX } else { few };
+    let only = words.and_then(Kind::only);
+    // Only files and folders have a size and a date.
+    let is_filtered = only.is_none() && words.is_some_and(|words| words.filter().is_some());
+    let wanted = |kind| match only {
+        Some(only) => only == kind,
+        None => !is_filtered || matches!(kind, Kind::Files | Kind::Folders),
+    };
+    // Before anything is typed, only the commands are there to look through.
+    let is_asked = words.is_some();
+    let few = |few| if only.is_some() || words.is_none() { usize::MAX } else { few };
     let mut groups: Vec<(Option<Place>, Vec<Row>)> = Vec::new();
 
     for (kind, item) in [(Kind::Files, ItemKind::File), (Kind::Folders, ItemKind::Folder)] {
@@ -168,7 +205,7 @@ pub fn rows(from: &From) -> Vec<Row> {
         let found = || from.files.iter().filter(move |found| found.item.kind == item);
         let best = found().next().and_then(|found| place(&found.item.name));
         let limit = few(if kind == Kind::Files { FEW_FILES } else { FEW });
-        let is_waiting = from.is_waiting && from.files.is_empty() && (kind == Kind::Files || from.only.is_some());
+        let is_waiting = from.is_waiting && from.files.is_empty() && (kind == Kind::Files || only.is_some());
         let mut rows = group(kind, found().count(), found().take(limit).cloned().map(Choice::File));
         if is_waiting {
             rows.push(Row::Title(kind, None));
@@ -187,7 +224,7 @@ pub fn rows(from: &From) -> Vec<Row> {
         let found = from.apps.iter().enumerate().filter_map(|(at, app)| Some((place(&app.name)?, false, at)));
         add(Kind::Apps, found.collect(), &|at| Choice::App(from.apps[at].clone()), few(FEW));
     }
-    if words.is_some() && wanted(Kind::Lists) {
+    if is_asked && wanted(Kind::Lists) {
         let found = from.lists.iter().enumerate().filter_map(|(at, list)| Some((place(&list.name)?, false, at)));
         add(Kind::Lists, found.collect(), &|at| Choice::List(from.lists[at].clone()), few(FEW));
     }

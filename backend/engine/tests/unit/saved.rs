@@ -62,7 +62,11 @@ fn wait_for(running: &Running<FolderEvent>, names: &[&str]) {
     let started = Instant::now();
     while let Some(event) = running.next_blocking() {
         assert!(started.elapsed() < Duration::from_secs(30));
-        let FolderEvent::Rows(rows) = event else { panic!("the list failed") };
+        let rows = match event {
+            FolderEvent::Rows(rows) => rows,
+            FolderEvent::Failed { code, .. } => panic!("{code}"),
+            _ => continue,
+        };
         let mut found: Vec<&str> = rows.items.iter().map(|item| item.name.as_str()).collect();
         found.sort_unstable();
         if !rows.is_loading && found == names {

@@ -13,6 +13,20 @@ pub fn draw(svg: Arc<[u8]>, edge: u32, cx: &App) -> Task<Option<Arc<RenderImage>
     cx.background_spawn(async move { renderer.render_parsed(&renderer.parse_svg(&svg).ok()?, width).ok() })
 }
 
+/// Draws an SVG picture in the size that it names itself, but never wider than `most`.
+pub fn draw_usual(svg: Arc<[u8]>, most: u32, cx: &App) -> Task<Option<Arc<RenderImage>>> {
+    let renderer = cx.svg_renderer();
+    cx.background_spawn(async move {
+        let svg = renderer.parse_svg(&svg).ok()?;
+        let usual = renderer.render_parsed(&svg, SvgSize::ScaleFactor(1.)).ok()?;
+        if i32::from(usual.size(0).width) <= most as i32 {
+            return Some(usual);
+        }
+        let most = DevicePixels(most as i32);
+        renderer.render_parsed(&svg, SvgSize::Size(size(most, most))).ok()
+    })
+}
+
 pub fn to_image(picture: Picture) -> Option<Arc<RenderImage>> {
     // `None` only when there are fewer pixels than the size says, which the engine never sends.
     let pixels = RgbaImage::from_raw(picture.width, picture.height, picture.pixels)?;

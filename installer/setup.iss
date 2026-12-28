@@ -4,6 +4,7 @@
 #define Name "Foldlark"
 #define Folder "Foldlark"
 #define Program "Foldlark.exe"
+#define Command "lark.exe"
 
 [Setup]
 ; Never change the id: Windows and Setup know the installed app by it.
@@ -42,25 +43,51 @@ OutputBaseFilename={#Folder}-{#Version}-{#Architecture}-setup
 [Messages]
 ConfirmUninstall=This closes %1, stops copies that still run, and lets folders open in File Explorer again.%n%nRemove %1 from this PC?
 
+[Tasks]
+Name: terminal; Description: "Open folders from a terminal with the command ""lark"""
+
+[InstallDelete]
+; Plugins of an earlier version that this one does not have any more.
+Type: files; Name: "{app}\foldlark-*.exe"
+
 [Files]
-Source: "{#Files}\*"; DestDir: "{app}"; Flags: ignoreversion
+; The app itself is the last one. When something stops this halfway, the old one still runs and finds the update again.
+Source: "{#Files}\*"; DestDir: "{app}"; Excludes: "\{#Program}"; Flags: ignoreversion
+Source: "{#Files}\{#Program}"; DestDir: "{app}"; Flags: ignoreversion
 
 [Icons]
 ; The id is the one the app gives itself, so that its windows and a pinned icon belong together.
 Name: "{userprograms}\{#Name}"; Filename: "{app}\{#Program}"; AppUserModelID: "{#Folder}"
 
 [Run]
+; The command itself knows how to be found, so the zip can do the same. A second time changes nothing.
+Filename: "{app}\{#Command}"; Parameters: "--add-to-path"; Flags: runhidden; Tasks: terminal
+Filename: "{app}\{#Command}"; Parameters: "--remove-from-path"; Flags: runhidden; Tasks: not terminal
 Filename: "{app}\{#Program}"; Description: "{cm:LaunchProgram,{#Name}}"; Flags: nowait postinstall skipifsilent
+; The app started this setup for an update and has ended meanwhile.
+Filename: "{app}\{#Program}"; Flags: nowait; Check: IsUpdate
 
 [UninstallDelete]
 ; Left by the app when it replaced itself while it ran.
 Type: files; Name: "{app}\old-*"
 Type: files; Name: "{app}\new"
+; A newer zip version may have added plugins of its own.
+Type: files; Name: "{app}\foldlark-*.exe"
 
 [Code]
 const
   Run = 'Software\Microsoft\Windows\CurrentVersion\Run';
   RunSwitch = 'Software\Microsoft\Windows\CurrentVersion\Explorer\StartupApproved\Run';
+
+{ See start_setup in backend/system/src/shell/program.rs. }
+function IsUpdate: Boolean;
+var
+  I: Integer;
+begin
+  Result := False;
+  for I := 1 to ParamCount do
+    Result := Result or (CompareText(ParamStr(I), '/UPDATE') = 0);
+end;
 
 { HKCU64, because Windows shows a 32-bit program such as this one another place for CLSID. }
 function Runs(Key: String): Boolean;
@@ -109,7 +136,15 @@ begin
   end;
 end;
 
-{ Ends the copies that run from our folder, also the one without a window. A copy from elsewhere goes on. }
+{ A folder that is gone must not stay in the list where terminals look for commands. }
+procedure RemoveFromTerminals;
+var
+  Code: Integer;
+begin
+  Exec(ExpandConstant('{app}\{#Command}'), '--remove-from-path', '', SW_HIDE, ewWaitUntilTerminated, Code);
+end;
+
+{ Ends the copies that run from our folder, also the one without a window, and plugins. A copy from elsewhere goes on. }
 function EndCopies: Boolean;
 var
   Processes: Variant;
@@ -119,7 +154,7 @@ begin
   Result := True;
   try
     Processes := CreateOleObject('WbemScripting.SWbemLocator').ConnectServer('.', 'root\cimv2')
-      .ExecQuery('SELECT * FROM Win32_Process WHERE Name = "{#Program}"');
+      .ExecQuery('SELECT * FROM Win32_Process WHERE Name LIKE "foldlark%" OR Name = "{#Command}"');
     for I := 0 to Processes.Count - 1 do
       { Windows does not say where the programs of other users are. }
       if not VarIsNull(Processes.ItemIndex(I).ExecutablePath) then
@@ -145,6 +180,7 @@ begin
   begin
     GiveFoldersBack;
     RemoveStartWithWindows;
+    RemoveFromTerminals;
     Tries := 0;
     while not EndCopies and (Tries < 20) do
     begin

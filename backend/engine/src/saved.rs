@@ -1,7 +1,7 @@
 //! A saved search that is open: it lists what its words find now, and follows what the index hears.
 
 use std::{
-    collections::HashMap,
+    collections::{HashMap, HashSet},
     path::PathBuf,
     sync::{
         Arc, Mutex, OnceLock, Weak,
@@ -17,7 +17,7 @@ use backend_core::{
     organise::LookFor,
     search::Words,
 };
-use backend_index::{Found, Scope};
+use backend_index::{Found, Results, Scope};
 
 use crate::{
     Cancel,
@@ -84,11 +84,16 @@ impl Saved {
     ) -> Result<(), &'static str> {
         let words = Words::parse(&what.words).ok_or("no_words")?;
         let scope = what.folder.clone().map_or(Scope::Everywhere, Scope::Below);
+        if words.needs_files() {
+            return self.read_files(&words, &scope, cancel, give);
+        }
         self.follow(&words, &scope);
         let Some(session) = self.search.index_for(&scope) else {
             lock(&self.shown).clear();
             let mut room = MOST;
-            return self.search.live(&words, &scope, &|| cancel.is_stopped(), &mut |mut found| {
+            let mut unignored = self.search.unignored(cancel);
+            return self.search.live(&words, &scope, &|| cancel.is_stopped(), &mut |found| {
+                let mut found = unignored.only(found);
                 found.truncate(room);
                 room -= found.len();
                 lock(&self.shown).extend(as_map(&found));
@@ -107,14 +112,33 @@ impl Saved {
                     }
                     waited += step;
                 }
-                let found = session.index.search(&words, &scope, MOST, &|| cancel.is_stopped());
-                let Some(found) = found else { return Ok(()) };
+                let Some(found) = self.look(&session, &words, &scope, cancel) else { return Ok(()) };
                 found.found
             }
         };
         *lock(&self.shown) = as_map(&found);
         give(found);
         Ok(())
+    }
+
+    fn look(&self, session: &Session, words: &Words, scope: &Scope, cancel: &Cancel) -> Option<Results> {
+        let search = |limit| session.index.search(words, scope, limit, &|| cancel.is_stopped());
+        self.search.unignored(cancel).best(MOST, search)
+    }
+
+    /// Nobody hears when the text in a file changes, so this list is as it was until it is read again.
+    fn read_files(
+        &self,
+        words: &Words,
+        scope: &Scope,
+        cancel: &Cancel,
+        give: &mut dyn FnMut(Vec<Found>),
+    ) -> Result<(), &'static str> {
+        let mut given = HashSet::new();
+        self.search.inside(words, scope, MOST, cancel, &mut |answer| {
+            let new = answer.found.iter().filter(|found| given.insert(found.path.clone())).cloned();
+            give(new.collect());
+        })
     }
 
     /// Asks the list to read again whenever the words find something else.
@@ -149,7 +173,7 @@ fn look_again(this: &Weak<Saved>, words: &Words, scope: &Scope, seen: &mut Optio
         return true;
     }
     *seen = now;
-    let Some(results) = session.index.search(words, scope, MOST, &|| false) else { return true };
+    let Some(results) = this.look(&session, words, scope, &Cancel::default()) else { return true };
     if *lock(&this.shown) == as_map(&results.found) {
         return true;
     }

@@ -19,6 +19,9 @@ use super::{
 impl Worker<'_> {
     pub fn delete(&mut self, items: Vec<ItemPath>, forever: bool, ask: bool) {
         let items = look::without_nested(items);
+        if items.first().is_some_and(|first| self.operations.archives.is_inside(first)) {
+            return self.delete_packed(&items, ask || forever);
+        }
         if let Some(to_bin) = self.may_delete(&items, forever, ask)
             && self.begin(OperationKind::Delete)
         {

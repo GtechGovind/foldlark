@@ -8,7 +8,7 @@
 
 use super::{
     OperationError, Stamp, Step,
-    rows::{from_nanos, read_path, read_stamp, read_step, step_name, to_bytes, to_nanos},
+    rows::{from_nanos, read_path, read_stamp, read_step, step_name, target_bytes, to_bytes, to_nanos},
     undo::{Plan, ReverseStep, reverse},
 };
 use crate::{
@@ -37,9 +37,16 @@ pub enum OperationKind {
     Restore,
     /// Two folders were made the same.
     Sync,
+    /// Take something out of an archive.
+    Extract,
+    /// Make an archive.
+    Pack,
+    /// Change what is in an archive.
+    ChangeArchive,
+    Edit,
 }
 
-const KINDS: [(OperationKind, &str); 7] = [
+const KINDS: [(OperationKind, &str); 11] = [
     (OperationKind::Copy, "copy"),
     (OperationKind::Move, "move"),
     (OperationKind::Rename, "rename"),
@@ -47,6 +54,10 @@ const KINDS: [(OperationKind, &str); 7] = [
     (OperationKind::Delete, "delete"),
     (OperationKind::Restore, "restore"),
     (OperationKind::Sync, "sync"),
+    (OperationKind::Extract, "extract"),
+    (OperationKind::Pack, "pack"),
+    (OperationKind::ChangeArchive, "change_archive"),
+    (OperationKind::Edit, "edit"),
 ];
 
 /// Whether steps take an operation back or do it again.
@@ -170,8 +181,11 @@ pub fn history(store: &Store, limit: usize) -> Result<Vec<HistoryEntry>, Operati
          )
          SELECT newest.id, newest.kind, started, sum(looked.id = origin AND state <> 0),
              min(state) > 0 AND max(can AND NOT backward), min(state) > 0 AND max(can AND backward),
-             (SELECT iif(kind = 'restore', target, coalesce(source, target)) FROM steps
-              WHERE operation = newest.id AND state <> 0 ORDER BY origin, id LIMIT 1)
+             (SELECT iif(kind IN ('restore', 'unpack') OR (newest.kind = 'change_archive' AND kind = 'move_over'),
+                 target, coalesce(source, target)) FROM steps
+              WHERE operation = newest.id AND state <> 0
+              -- The new archive first has another name. The old one, which goes to the bin, has the right one.
+              ORDER BY newest.kind = 'change_archive' AND kind <> 'recycle', origin, id LIMIT 1)
          FROM newest JOIN looked ON looked.operation = newest.id GROUP BY newest.id ORDER BY newest.id DESC",
     )?;
     let rows = read.query_map([i64::try_from(limit).unwrap_or(i64::MAX)], |row| {
@@ -270,7 +284,7 @@ impl NextStep<'_> {
         backward: bool,
     ) -> rusqlite::Result<StepId> {
         let id = StepId(self.id);
-        let (source, target) = (step.source().map(to_bytes), step.target().map(to_bytes));
+        let (source, target) = (step.source().map(to_bytes), target_bytes(step)?);
         let origin = origin.unwrap_or(id);
         self.insert.execute(params![id.0, operation.0, origin.0, backward, step_name(step), source, target])?;
         self.id += 1;

@@ -135,7 +135,7 @@ pub(crate) fn follow(change: &Transaction, step: &Step) -> rusqlite::Result<()> 
         }
         Step::Recycle { path } | Step::Delete { path } => set_gone(change, path, true),
         Step::Restore { to, .. } => set_gone(change, to, false),
-        Step::Copy { .. } | Step::New { .. } => Ok(()),
+        Step::Copy { .. } | Step::New { .. } | Step::Unpack { .. } | Step::Edit { .. } => Ok(()),
     }
 }
 

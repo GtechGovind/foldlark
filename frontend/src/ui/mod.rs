@@ -3,5 +3,6 @@
 pub mod controls;
 pub mod icons;
 pub mod motion;
+pub mod servers;
 pub mod text;
 pub mod theme;

@@ -21,6 +21,8 @@ use crate::{
 
 /// More shapes would push the name away.
 const MOST_SIGNS: usize = 4;
+const SIGN: f32 = 13.;
+const SIGN_GAP: f32 = 4.;
 
 const SHAPE_ICONS: [&str; SHAPES as usize] = ["tag-circle", "tag-square", "tag-triangle", "tag-diamond", "tag-star"];
 pub const SHAPE_NAMES: [&str; SHAPES as usize] =
@@ -55,12 +57,14 @@ pub fn sign(list: &List, size: f32, cx: &App) -> Svg {
     icon(icon_of(list), px(size)).text_color(if is_tag { color_of(list.look, cx) } else { colors(cx).text })
 }
 
-/// The shapes beside the name of an item, and a sign for a note. Collections say nothing about the item itself.
-pub fn signs(now: &Organised, marks: &Marks, cx: &App) -> Option<Div> {
-    let tags = tags_of(now, marks).take(MOST_SIGNS).map(|tag| sign(tag, 13., cx));
+/// The shapes beside the name of an item, a sign for a note, and how wide all of it is.
+/// Collections say nothing about the item itself.
+pub fn signs(now: &Organised, marks: &Marks, cx: &App) -> Option<(Div, f32)> {
+    let tags = tags_of(now, marks).take(MOST_SIGNS).map(|tag| sign(tag, SIGN, cx));
     let tags: Vec<Svg> =
-        tags.chain(has_note(marks).then(|| icon("note", px(14.)).text_color(colors(cx).muted))).collect();
-    (!tags.is_empty()).then(|| div().flex_none().flex().items_center().gap(px(4.)).children(tags))
+        tags.chain(has_note(marks).then(|| icon("note", px(SIGN)).text_color(colors(cx).muted))).collect();
+    let width = tags.len() as f32 * (SIGN + SIGN_GAP) - SIGN_GAP;
+    (!tags.is_empty()).then(|| (div().flex_none().flex().items_center().gap(px(SIGN_GAP)).children(tags), width))
 }
 
 /// Such as "plan.pdf, Work, Urgent, has a note".

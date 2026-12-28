@@ -41,3 +41,13 @@ fn cut_and_copy_are_told_apart() {
     assert!(!is_cut(None));
     assert_eq!(read_effect(*shared_memory(&[2, 0]).unwrap()).filter(|effect| effect.0 > 3), None);
 }
+
+#[test]
+fn a_text_is_read_up_to_its_end_and_never_past_its_memory() {
+    let bytes = |text: &str| text.encode_utf16().flat_map(u16::to_le_bytes).collect::<Vec<_>>();
+    let read = |text: &str, most| read_text(*shared_memory(&bytes(text)).unwrap(), most);
+    assert_eq!(read("C:\\a\0rest", 100).as_deref(), Some("C:\\a"));
+    assert_eq!(read("a long secret text without an end\0", 5), None);
+    // Windows may round the size up, but there is always an end.
+    assert!(read("abcd", 100).is_some_and(|text| text.starts_with("abcd") && text.len() < 40));
+}

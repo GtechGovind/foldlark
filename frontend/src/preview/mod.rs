@@ -1,48 +1,67 @@
 //! The large preview over the window, opened with Space.
 
+mod archive;
+mod content;
 mod cover;
+mod fetching;
+mod find;
+mod header;
+mod letters;
+mod model;
+mod opening;
+mod pages;
 mod panel;
+mod paper;
+mod password;
 mod picture;
 mod pixels;
+mod player;
 mod scroll_bar;
+mod selecting;
+mod sizes;
 mod strip;
+mod table;
 #[cfg(test)]
 #[path = "../../tests/unit/preview.rs"]
 mod tests;
 mod text;
 mod tools;
+mod tree;
+mod written;
 
 pub use cover::Cover;
 pub use pixels::{draw, to_image};
 
-use std::{
-    sync::Arc,
-    time::{Duration, Instant},
-};
+use std::time::{Duration, Instant};
 
 use backend_core::{
     items::ItemPath,
     logs::{Job, events::PREVIEW_OPEN},
 };
-use backend_engine::media::{self, PictureFacts, Wanted, is_picture};
+use backend_engine::media::{PictureFacts, Wanted, is_picture};
 use gpui::{
-    AnyWindowHandle, Context, Entity, EventEmitter, FocusHandle, KeyDownEvent, SharedString, Subscription, Task,
-    Window, prelude::*,
+    AnyWindowHandle, Context, EventEmitter, FocusHandle, KeyDownEvent, SharedString, Subscription, Task, Window,
 };
+use gpui_component::WindowExt;
 
 use crate::app::{Backend, Command, FileWork, Run};
+use content::Content;
 use panel::Kind;
-use picture::PictureView;
+use player::Volume;
 use strip::Strip;
-use text::TextView;
 
 /// How many small pictures the strip can show.
 pub const AROUND: usize = strip::COUNT;
+
+/// Files that other programs draw as pages. Others may too, but then the panel changes its size.
+const PAGES: [&str; 12] = ["doc", "docm", "docx", "odp", "ods", "odt", "ppt", "pptm", "pptx", "xls", "xlsm", "xlsx"];
 
 /// Files that open sooner than this show no placeholder.
 const SLOW: Duration = Duration::from_millis(100);
 /// Numbers and the way to stop come after this.
 const VERY_SLOW: Duration = Duration::from_secs(1);
+/// A sound that starts by itself should not frighten anybody.
+const USUAL_VOLUME: f32 = 0.7;
 
 /// What the window must do for the preview.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -61,6 +80,7 @@ pub struct Preview {
     focus: FocusHandle,
     shown: Option<Shown>,
     strip: Strip,
+    volume: Volume,
     _resized: Subscription,
 }
 
@@ -86,28 +106,15 @@ struct Shown {
     _facts: Task<()>,
 }
 
-enum Content {
-    Opening,
-    Picture(Entity<PictureView>),
-    Text(Entity<TextView>),
-    Problem(&'static str),
-}
-
-impl Shown {
-    /// By its name until it is open, so that the panel does not change its size later.
-    fn kind(&self) -> Kind {
-        match self.content {
-            Content::Picture(_) => Kind::Picture,
-            Content::Text(_) => Kind::Text,
-            Content::Opening | Content::Problem(_) if is_shown_as_picture(&self.path) => Kind::Picture,
-            Content::Opening | Content::Problem(_) => Kind::Text,
-        }
-    }
-}
-
 /// Whether files with this ending show as a picture, and so belong in the strip.
 pub fn is_shown_as_picture(path: &std::path::Path) -> bool {
     is_picture(path) || path.extension().is_some_and(|ending| ending.eq_ignore_ascii_case("svg"))
+}
+
+/// Whether a program such as Office may draw it.
+fn is_page(path: &std::path::Path) -> bool {
+    let ending = path.extension().unwrap_or_default();
+    PAGES.iter().any(|page| ending.eq_ignore_ascii_case(page))
 }
 
 impl EventEmitter<PreviewEvent> for Preview {}
@@ -115,12 +122,13 @@ impl EventEmitter<PreviewEvent> for Preview {}
 impl Preview {
     pub fn new(run: Run, window: &mut Window, cx: &mut Context<Self>) -> Self {
         let resized = cx.observe_window_bounds(window, |this, window, cx| {
-            if let Some(Shown { content: Content::Text(text), .. }) = &this.shown {
-                text.update(cx, |text, cx| text.resize(window, cx));
+            if let Some(shown) = &this.shown {
+                shown.content.resize(window, cx);
             }
             cx.notify();
         });
-        Self { run, focus: cx.focus_handle(), shown: None, strip: Strip::default(), _resized: resized }
+        let volume = Volume::new(USUAL_VOLUME.into());
+        Self { run, focus: cx.focus_handle(), shown: None, strip: Strip::default(), volume, _resized: resized }
     }
 
     /// Shows `path`, or replaces what is shown.
@@ -149,35 +157,7 @@ impl Preview {
                 }
             });
         });
-        let opening = cx.spawn_in(window, async move |this, cx| {
-            // Windows had no thread to spare.
-            let Ok(opening) = opening else {
-                let _ = this.update(cx, |this, cx| this.fail("no_thread", cx));
-                return;
-            };
-            while let Some(preview) = opening.next().await {
-                let drawing = match preview {
-                    media::Preview::Drawing(bytes) => Arc::<[u8]>::from(bytes),
-                    preview => {
-                        // An error means that the preview has closed.
-                        let _ = this.update_in(cx, |this, window, cx| this.fill(preview, edge, window, cx));
-                        continue;
-                    }
-                };
-                let Ok(drawn) = this.update(cx, |_, cx| pixels::draw(drawing.clone(), edge, cx)) else {
-                    return;
-                };
-                let drawn = drawn.await;
-                let _ = this.update_in(cx, |this, window, cx| match drawn {
-                    Some(image) => {
-                        let view = this.picture(edge, window, cx);
-                        view.update(cx, |view, cx| view.set_drawing(drawing, image, cx));
-                        this.arrived();
-                    }
-                    None => this.fail("damaged", cx),
-                });
-            }
-        });
+        let opening = Self::fill_from(opening, path.clone(), edge, window, cx);
         let slow = cx.spawn(async move |this, cx| {
             cx.background_executor().timer(SLOW).await;
             let _ = this.update(cx, |this, cx| {
@@ -245,61 +225,15 @@ impl Preview {
         });
     }
 
+    /// The panel for sharing takes its place.
+    fn share(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        let Some(path) = self.shown.as_ref().map(|shown| shown.path.clone()) else { return };
+        self.hide(cx);
+        (self.run)(Command::Share(vec![path]), window, cx);
+    }
+
     pub fn is_open(&self) -> bool {
         self.shown.is_some()
-    }
-
-    fn fill(&mut self, preview: media::Preview, edge: u32, window: &mut Window, cx: &mut Context<Self>) {
-        match preview {
-            media::Preview::Small(picture) => {
-                self.picture(edge, window, cx).update(cx, |view, cx| view.set_small(picture, cx));
-            }
-            media::Preview::Sharp(picture) => {
-                self.picture(edge, window, cx).update(cx, |view, cx| view.set_sharp(picture, cx));
-                self.arrived();
-            }
-            media::Preview::Progress { done, total } => {
-                if let Some(shown) = self.shown.as_mut().filter(|shown| shown.started.elapsed() >= VERY_SLOW) {
-                    shown.progress = Some((done, total));
-                    cx.notify();
-                }
-            }
-            media::Preview::Text(text, rows) => {
-                let view = cx.new(|cx| TextView::new(text, rows, window, cx));
-                cx.observe(&view, |this, view, cx| {
-                    // The file can become unreadable while it is shown.
-                    if let Some(code) = view.read(cx).problem() {
-                        this.fail(code, cx);
-                    }
-                    cx.notify();
-                })
-                .detach();
-                self.set(Content::Text(view), cx);
-                self.arrived();
-            }
-            media::Preview::Problem(code) => self.fail(code, cx),
-            // Drawn before it comes here.
-            media::Preview::Drawing(_) => {}
-        }
-    }
-
-    /// The picture on screen, or a new one.
-    fn picture(&mut self, edge: u32, window: &mut Window, cx: &mut Context<Self>) -> Entity<PictureView> {
-        if let Some(Shown { content: Content::Picture(view), .. }) = &self.shown {
-            return view.clone();
-        }
-        let path = self.shown.as_ref().map(|shown| shown.path.clone()).unwrap_or_default();
-        let view = cx.new(|cx| PictureView::new(path, edge, self.run.clone(), window, cx));
-        cx.observe(&view, |_, _, cx| cx.notify()).detach();
-        self.set(Content::Picture(view.clone()), cx);
-        view
-    }
-
-    /// Nothing more is loading, so nothing may draw again by itself.
-    fn arrived(&mut self) {
-        if let Some(shown) = &mut self.shown {
-            (shown.is_loading, shown.progress) = (false, None);
-        }
     }
 
     fn set(&mut self, content: Content, cx: &mut Context<Self>) {
@@ -322,7 +256,14 @@ impl Preview {
 
     fn key(&mut self, event: &KeyDownEvent, window: &mut Window, cx: &mut Context<Self>) {
         let key = &event.keystroke;
-        if key.modifiers.control || key.modifiers.alt || key.modifiers.platform {
+        // The letters are for the box, which also takes Escape.
+        if key.modifiers.alt || key.modifiers.platform || window.has_focused_input(cx) {
+            return;
+        }
+        if key.modifiers.control {
+            if self.shown.as_ref().is_some_and(|shown| shown.content.control(&key.key, window, cx)) {
+                cx.stop_propagation();
+            }
             return;
         }
         let used = match key.key.as_str() {
@@ -346,11 +287,7 @@ impl Preview {
                 cx.emit(PreviewEvent::Next);
                 true
             }
-            name => match self.shown.as_ref().map(|shown| &shown.content) {
-                Some(Content::Picture(view)) => view.update(cx, |view, cx| view.key(name, window, cx)),
-                Some(Content::Text(view)) => view.update(cx, |view, cx| view.key(name, cx)),
-                _ => false,
-            },
+            name => self.shown.as_ref().is_some_and(|shown| shown.content.key(name, window, cx)),
         };
         if used {
             cx.stop_propagation();

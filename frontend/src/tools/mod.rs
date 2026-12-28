@@ -1,18 +1,22 @@
 //! Tags, notes and collections on screen, and the pages that work on many files at once.
 
+mod archive;
 mod compare;
 mod duplicates;
 mod list_dialog;
 mod menu;
 mod note_dialog;
 mod page;
+pub mod properties;
 mod rows;
+pub mod scan;
 mod side;
 mod sync;
 mod tags;
 #[cfg(test)]
 #[path = "../../tests/unit/tools/tags.rs"]
 mod tests;
+pub mod versions;
 mod view;
 
 use std::{io, sync::Arc};
@@ -22,6 +26,7 @@ use backend_engine::Running;
 use gpui::{App, Global, Task, Window, div, prelude::*};
 use gpui_component::WindowExt;
 
+pub use archive::make_archive;
 pub use menu::{add_to_menu, list_menu};
 pub use tags::{about, sign, signs, spoken};
 pub use view::{ToolView, title, tool_icon};
@@ -74,11 +79,11 @@ pub fn organise(what: Organising, run: Run, window: &mut Window, cx: &mut App) {
     let engine = Backend::engine(cx).organise;
     let now = now(cx);
     match what {
-        Organising::Mark { items, list, on } => finish(engine.mark(items, list, on), run, window, cx),
+        Organising::Mark { items, list, on } => finish(engine.mark(items.to_vec(), list, on), run, window, cx),
         Organising::New { kind, items } => {
             let look = next_look(&now.lists);
             let list = List { id: ListId::NEW, kind, name: String::new(), look, search: None };
-            list_dialog::open(list, items, window, cx);
+            list_dialog::open(list, items.to_vec(), window, cx);
         }
         Organising::SaveSearch(search) => {
             let name = search.words.chars().take(LONGEST_NAME).collect();
@@ -153,6 +158,8 @@ fn problem(code: &str) -> &'static str {
         "empty_name" => "tools.problem.empty_name",
         "name_too_long" => "tools.problem.name_too_long",
         "name_taken" => "tools.problem.name_taken",
+        "on_a_server" => "menus.why.on_a_server",
+        "in_archive" => "menus.why.in_archive",
         "note_too_long" => "tools.problem.note_too_long",
         "not_found" => "tools.problem.not_found",
         "disk_full" => "tools.problem.disk_full",

@@ -12,11 +12,20 @@ pub const APP_STOP: &str = "app.stop";
 // Jobs.
 pub const APP: &str = "app";
 pub const A11Y_CHECK: &str = "a11y.check";
+/// One job with admin rights.
+pub const ADMIN_RUN: &str = "admin.run";
 pub const ACTION_RUN: &str = "action.run";
 /// Two folders or two files were compared.
 pub const COMPARE_RUN: &str = "compare.run";
 /// Files with the same content were looked for.
 pub const DUPLICATES_FIND: &str = "duplicates.find";
+pub const ARCHIVE_CHANGE: &str = "archive.change";
+pub const ARCHIVE_CREATE: &str = "archive.create";
+pub const ARCHIVE_EXTRACT: &str = "archive.extract";
+pub const ARCHIVE_LIST: &str = "archive.list";
+pub const ARCHIVE_TEST: &str = "archive.test";
+pub const AUTOMATION_RUN: &str = "automation.run";
+pub const CLI_OPEN: &str = "cli.open";
 pub const DRAG_DROP: &str = "drag.drop";
 pub const DRIVES_LIST: &str = "drives.list";
 /// Opening folders was switched to our app or back.
@@ -29,13 +38,20 @@ pub const FOLDER_OPEN: &str = "folder.open";
 pub const FOLDER_WATCH: &str = "folder.watch";
 /// The newest files on a drive that was plugged in.
 pub const HOME_DEVICE: &str = "home.device";
+/// The states of a folder's files are known. Those of its folders may follow.
+pub const GIT_STATUS: &str = "git.status";
 pub const HOME_OPEN: &str = "home.open";
 pub const HOME_RANK: &str = "home.rank";
 pub const HOME_SAVE: &str = "home.save";
 pub const HOME_WINDOWS: &str = "home.windows";
+pub const INSPECT_OPEN: &str = "inspect.open";
+/// What changed while the app was closed was looked up, without reading the whole drive.
+pub const INDEX_CATCH_UP: &str = "index.catch_up";
 pub const INDEX_LOAD: &str = "index.load";
 pub const INDEX_RESCAN: &str = "index.rescan";
 pub const INDEX_SCAN: &str = "index.scan";
+pub const SHELL_ICONS: &str = "shell.icons";
+pub const MENU_OPEN: &str = "menu.open";
 pub const NAV_GO: &str = "nav.go";
 pub const OPERATION_RENAME: &str = "operation.rename";
 pub const OPERATION_RUN: &str = "operation.run";
@@ -43,22 +59,48 @@ pub const PALETTE_OPEN: &str = "palette.open";
 pub const PANE_SPLIT: &str = "pane.split";
 pub const PLUGIN_CALL: &str = "plugin.call";
 pub const PREVIEW_OPEN: &str = "preview.open";
+pub const PROPERTIES_OPEN: &str = "properties.open";
+pub const PROPERTIES_SAVE: &str = "properties.save";
 pub const RECYCLE_RESTORE: &str = "recycle.restore";
+pub const SEARCH_CONTENT: &str = "search.content";
+/// A folder on a server was opened, or the app signed in there.
+pub const REMOTE_OPEN: &str = "remote.open";
 pub const SEARCH_RUN: &str = "search.run";
 /// Lists what a saved search finds.
 pub const SEARCH_SAVED: &str = "search.saved";
+pub const SECURITY_READ: &str = "security.read";
+pub const SECURITY_SCAN: &str = "security.scan";
 pub const SELECTION_CHANGE: &str = "selection.change";
+pub const SHARE_PAGE: &str = "share.page";
+pub const SHARE_RECEIVE: &str = "share.receive";
+pub const SHARE_SEND: &str = "share.send";
 pub const STORE_OPEN: &str = "store.open";
 pub const STORE_UPGRADE: &str = "store.upgrade";
 pub const TAB_OPEN: &str = "tab.open";
 /// A tag, a note or a collection was changed.
 pub const TAG_CHANGE: &str = "tag.change";
 pub const TERMINAL_OPEN: &str = "terminal.open";
+pub const TEXT_INDEX_BUILD: &str = "text_index.build";
 pub const THEME_CHANGE: &str = "theme.change";
 /// A folder was made the same as another one.
 pub const SYNC_RUN: &str = "sync.run";
 pub const THUMBS_LOAD: &str = "thumbs.load";
 pub const UNDO_RUN: &str = "undo.run";
+pub const UPDATE_CHECK: &str = "update.check";
+pub const UPDATE_FETCH: &str = "update.fetch";
+/// Done when the setup has started. It ends the app.
+pub const UPDATE_INSTALL: &str = "update.install";
+pub const VERSIONS_LIST: &str = "versions.list";
+/// A file went to a program of its own to be shown: ours without any rights, or one of another app.
+pub const VIEWER_OPEN: &str = "viewer.open";
+/// Another order or other groups.
+pub const VIEW_ARRANGE: &str = "view.arrange";
+/// Finding the view that a folder opens with.
+pub const VIEW_RULE: &str = "view.rule";
+/// The columns of the folders above the open one.
+pub const VIEW_COLUMNS: &str = "view.columns";
+/// One walk through everything below a folder.
+pub const VIEW_FLAT: &str = "view.flat";
 
 // Single moments.
 pub const OPERATION_CONFLICT_ANSWERED: &str = "operation.conflict.answered";

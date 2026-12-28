@@ -1,0 +1,158 @@
+//! Copies, moves, renames and deletes with a server, as the window starts them.
+
+use std::sync::atomic::Ordering::SeqCst;
+
+use backend_core::operations::{
+    Step,
+    conflicts::Answer,
+    journal::{self, OperationKind},
+};
+
+use super::{
+    test_place::{Place, all},
+    *,
+};
+use crate::remote::small_server::SmallServer;
+
+fn setup(name: &str) -> (SmallServer, Place) {
+    (SmallServer::new(name), Place::new())
+}
+
+#[test]
+fn files_go_both_ways_and_back() {
+    let (small, place) = setup("Both ways");
+    place.file("up/a.txt", "a");
+    place.file("up/deep/b.txt", "b");
+    let ran = place.run(Task::Copy { items: vec![place.path("up"), place.file("c.txt", "c")], to: small.path("") });
+    assert_eq!((ran.summary.done, ran.failures), (2, vec![]));
+    let there = || small.ftp.state.root.all();
+    assert_eq!(there(), ["c.txt", "up/", "up/a.txt", "up/deep/", "up/deep/b.txt"]);
+
+    let to = place.folder("down");
+    let ran = place.run(Task::Move { items: vec![small.path("up"), small.path("c.txt")], to });
+    assert_eq!((ran.summary.done, ran.failures), (2, vec![]));
+    assert!(there().is_empty());
+    assert_eq!(place.tree("down"), ["c.txt=c", "up/", "up/a.txt=a", "up/deep/", "up/deep/b.txt=b"]);
+
+    // A move goes back, and once more.
+    let ran = place.run(Task::Undo(None));
+    assert_eq!((ran.summary.done, ran.failures), (2, vec![]));
+    assert_eq!((there().len(), place.tree("down").len()), (5, 0));
+    let ran = place.run(Task::Redo(None));
+    assert_eq!((ran.summary.done, there().len(), place.tree("down").len()), (2, 0, 5));
+}
+
+#[test]
+fn new_rename_and_delete() {
+    let (small, place) = setup("New");
+    let new = |kind| Task::New { inside: small.path(""), name: "New".into(), kind };
+    let made = |ran: test_place::Ran| ran.summary.made.unwrap();
+    assert_eq!(made(place.run(new(ItemKind::Folder))), small.path("New"));
+    assert_eq!(made(place.run(new(ItemKind::Folder))), small.path("New (2)"));
+    assert_eq!(made(place.run(new(ItemKind::File))), small.path("New (3)"));
+    let rename = |item: &str, name: &str| place.run(Task::Rename { item: small.path(item), name: name.into() });
+    assert_eq!(rename("New", "Old").summary.done, 1);
+    assert_eq!(small.ftp.state.root.all(), ["New (2)/", "New (3)", "Old/"]);
+    assert_eq!(place.run(Task::Undo(None)).summary.done, 1);
+    assert_eq!(small.ftp.state.root.all(), ["New (2)/", "New (3)", "New/"]);
+
+    // There is no Recycle Bin, so it asks and says how much.
+    small.ftp.state.root.write("New/inside.txt", b"12345");
+    let delete = |forever| Task::Delete { items: vec![small.path("New"), small.path("New (3)")], forever, ask: false };
+    let ran = place.run_with(delete(false), |_| Reply::No);
+    let [Question::Delete(question)] = ran.questions.as_slice() else { panic!("{:?}", ran.questions) };
+    assert!(question.permanent && question.no_bin && question.counted_all);
+    assert_eq!((question.count, question.bytes), (3, 5));
+    assert_eq!(small.ftp.state.root.all().len(), 4);
+    let ran = place.run_with(delete(true), |_| Reply::Yes);
+    assert_eq!((ran.summary.done, small.ftp.state.root.all()), (2, vec!["New (2)/".to_owned()]));
+}
+
+#[test]
+fn a_taken_name_is_asked_about() {
+    let (small, place) = setup("Taken");
+    let there = &small.ftp.state.root;
+    there.write("folder/same.txt", b"there");
+    there.write("folder/other.txt", b"other");
+    // More than a few, so that the folder is listed once for all of them.
+    for name in ["same.txt", "1.txt", "2.txt", "3.txt", "4.txt"] {
+        place.file(&format!("folder/{name}"), "here!");
+    }
+    let copy = || Task::Copy { items: vec![place.path("folder")], to: small.path("") };
+    let ran = place.run_with(copy(), all(Answer::KeepBoth));
+    assert!(matches!(&ran.questions[..], [Question::Conflict { for_good: true, .. }]), "{:?}", ran.questions);
+    assert_eq!((ran.summary.done, ran.failures), (5, vec![]));
+    let names = ["1.txt", "2.txt", "3.txt", "4.txt", "other.txt", "same (2).txt", "same.txt"];
+    assert_eq!(there.all()[1..], names.map(|name| format!("folder/{name}")));
+    assert_eq!(there.read("folder/same.txt"), b"there");
+
+    let ran = place.run_with(copy(), all(Answer::Replace));
+    assert_eq!((ran.summary.done, ran.failures), (5, vec![]));
+    assert_eq!(there.read("folder/same.txt"), b"here!");
+    assert_eq!(there.all().len(), 8);
+
+    // Two folders become one, and the empty shell goes.
+    place.folder("folder/empty");
+    let task = Task::Move { items: vec![small.path("folder")], to: place.path("") };
+    let ran = place.run_with(task, all(Answer::Replace));
+    assert_eq!((ran.failures, there.all()), (vec![], Vec::<String>::new()));
+    assert_eq!(place.read("folder/other.txt"), "other");
+}
+
+#[test]
+fn a_copy_to_a_server_is_taken_back_only_for_good() {
+    let (small, place) = setup("Take back");
+    let file = place.file("a.txt", "a");
+    place.run(Task::Copy { items: vec![file], to: small.path("") });
+    let ran = place.run(Task::Undo(None));
+    assert_eq!(ran.failures[0].code, "no_recycle_bin");
+    let ran = place.run_with(delete_for_good(&ran.failures).unwrap(), |_| Reply::Yes);
+    assert_eq!((ran.summary.done, small.ftp.state.root.all().len()), (1, 0));
+}
+
+#[test]
+fn a_server_that_says_no_ends_the_job_with_its_reason() {
+    let (mut small, place) = setup("Says no");
+    small.forget_password();
+    small.settings.try_out(|settings| settings.servers[0].user = "somebody".into());
+    let items: Vec<_> = (0..20).map(|at| place.file(&format!("{at}.txt"), "x")).collect();
+    let copy = |to| Task::Copy { items: items.clone(), to };
+    assert_eq!(place.run(copy(small.path(""))).summary.problem, Some("needs_password"));
+    assert_eq!(small.logins(), 0);
+    assert_eq!(place.run(copy(r"\\.\@Nobody\".into())).summary.problem, Some("unknown_server"));
+    let open = place.run(Task::Open(vec![small.path("x")]));
+    assert_eq!(open.failures[0].code, "needs_password");
+}
+
+#[test]
+fn a_cut_off_step_is_only_told_at_the_next_start() {
+    let (small, mut place) = setup("Cut off");
+    let file = place.file("large.bin", "x");
+    // What is planned but never marked looks like a cut.
+    let step = Step::Copy { from: file, to: small.path("large.bin"), replace: false };
+    let planned = place.operations.store(|store| {
+        let operation = journal::begin(store, OperationKind::Copy)?;
+        journal::plan(store, operation, &[step])
+    });
+    planned.unwrap();
+    place.restart();
+    let history = place.history();
+    assert_eq!((history.unfinished, small.logins()), (1, 0));
+    assert_eq!(place.history().unfinished, 0);
+}
+
+#[test]
+fn stopping_leaves_nothing_behind() {
+    let (small, place) = setup("Stop");
+    let file = place.file("large.bin", &"x".repeat(16 << 20));
+    small.ftp.state.is_slow.store(true, SeqCst);
+    let job = place.operations.start(Task::Copy { items: vec![file], to: small.path("") }).unwrap();
+    while let Some(event) = job.next_blocking() {
+        match event {
+            Event::Progress(progress) if progress.bytes_done > 0 => job.stop(),
+            Event::Finished(summary) => assert!(summary.cancelled && summary.done == 0, "{summary:?}"),
+            _ => {}
+        }
+    }
+    assert!(small.ftp.state.root.all().is_empty());
+}

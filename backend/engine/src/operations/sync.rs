@@ -45,7 +45,7 @@ impl Worker<'_> {
             return;
         }
         if changes.iter().any(|change| change.follows().is_some()) && self.begin(OperationKind::Sync) {
-            self.make_folders(places, changes);
+            self.make_synced_folders(places, changes);
             self.bring_files(places, changes);
             self.retire(places, changes);
         }
@@ -61,7 +61,7 @@ impl Worker<'_> {
         }
     }
 
-    fn make_folders(&mut self, places: &Folders, changes: &[Change]) {
+    fn make_synced_folders(&mut self, places: &Folders, changes: &[Change]) {
         let new = changes.iter().filter_map(|change| match change.action {
             Action::Copy(to) if is(change.on(to.other()), ItemKind::Folder) => Some(top(places, to).join(&change.path)),
             _ => None,

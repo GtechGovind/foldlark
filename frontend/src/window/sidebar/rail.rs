@@ -25,6 +25,7 @@ pub enum List {
     Pinned,
     Drives,
     Organised,
+    Elsewhere,
 }
 
 /// The open list and its keyboard focus.
@@ -42,6 +43,7 @@ pub enum Spot {
     Pinned,
     Drives,
     Organised,
+    Elsewhere,
     Settings,
 }
 
@@ -70,7 +72,18 @@ impl MainWindow {
             .children((!tools::now(cx).lists.is_empty()).then(|| {
                 self.list_button(List::Organised, "tag", "window.section.organised", here == Some(Spot::Organised), cx)
             }))
+            .child(self.list_button(
+                List::Elsewhere,
+                "network",
+                "window.section.elsewhere",
+                here == Some(Spot::Elsewhere),
+                cx,
+            ))
             .child(div().flex_1())
+            .child(
+                self.rail_button("share", with_shortcut(t("action.share"), ActionId::Share), false, cx)
+                    .on_click(cx.listener(|this, _, window, cx| this.run_action(ActionId::Share, window, cx))),
+            )
             .child(
                 self.rail_button(
                     "gear",
@@ -92,6 +105,7 @@ impl MainWindow {
             Place::Tool(_) => return None,
             Place::Folder(folder) if self.sidebar.downloads.as_ref() == Some(folder) => Spot::Downloads,
             Place::Folder(folder) if self.sidebar.pins.iter().any(|pin| pin.path == *folder) => Spot::Pinned,
+            Place::Folder(folder) if self.is_elsewhere(folder) => Spot::Elsewhere,
             Place::Folder(_) => Spot::Drives,
         })
     }
@@ -164,7 +178,8 @@ impl MainWindow {
                 .filter_map(|at| self.pin_link(at, cx).map(IntoElement::into_any_element))
                 .collect(),
             List::Organised => tools::now(cx).lists.iter().map(|list| self.list_row(list, cx)).collect(),
-            List::Drives => self.sidebar.drives.iter().map(|drive| self.drive_row(drive, cx)).collect(),
+            List::Drives => self.drive_rows(cx),
+            List::Elsewhere => self.elsewhere_rows(cx),
         };
         let nothing = rows.is_empty().then(|| {
             let text = t("window.section.empty");

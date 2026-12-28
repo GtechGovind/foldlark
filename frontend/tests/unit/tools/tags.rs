@@ -39,8 +39,9 @@ fn items_are_counted_in_words() {
 fn every_text_of_the_tools_is_in_the_language_file() {
     let folder = Path::new(env!("CARGO_MANIFEST_DIR")).join("src").join("tools");
     let mut found = 0;
-    for entry in std::fs::read_dir(folder).unwrap() {
-        let text = std::fs::read_to_string(entry.unwrap().path()).unwrap();
+    let files = std::fs::read_dir(&folder).unwrap().chain(std::fs::read_dir(folder.join("properties")).unwrap());
+    for file in files.map(|entry| entry.unwrap().path()).filter(|path| path.is_file()) {
+        let text = std::fs::read_to_string(file).unwrap();
         for key in text.split('"').filter(|part| part.starts_with("tools.") && !part.contains(char::is_whitespace)) {
             let key: &'static str = key.to_string().leak();
             assert_ne!(t(key), key, "{key} has no text");

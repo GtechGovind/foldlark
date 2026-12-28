@@ -32,6 +32,16 @@ pub enum OperationError {
     DeletedForGood,
     /// The cloud service could not deliver the file.
     CloudUnavailable,
+    /// The file is marked as read-only.
+    ReadOnly,
+    /// It is a link, or one file with several names. The others would keep the old content.
+    SeveralNames,
+    /// This kind of file cannot hold what it was given.
+    NotKept,
+    /// This drive or this edition of Windows cannot do it.
+    NotSupported,
+    /// A server said no, or could not be asked. The code says why.
+    Remote(&'static str),
     /// The job stopped before this item was finished.
     Cancelled,
     /// Windows gave a reason that has no code of ours.
@@ -56,6 +66,11 @@ impl OperationError {
             Self::NoRecycleBin => "no_recycle_bin",
             Self::DeletedForGood => "deleted_for_good",
             Self::CloudUnavailable => "cloud_unavailable",
+            Self::ReadOnly => "read_only",
+            Self::SeveralNames => "several_names",
+            Self::NotKept => "not_kept",
+            Self::NotSupported => "not_supported",
+            Self::Remote(code) => code,
             Self::Cancelled => "cancelled",
             Self::Failed => "failed",
         }

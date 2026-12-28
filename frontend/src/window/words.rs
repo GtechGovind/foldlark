@@ -4,14 +4,17 @@ use std::path::Path;
 
 use backend_core::{
     actions::Needs,
-    navigation::{Place, address_parts},
+    navigation::{Place, address_parts, is_remote},
 };
-use backend_engine::drives::{Drive, DriveKind, DriveState};
+use backend_engine::drives::{Drive, DriveKind, DriveState, linux_path};
 
 use gpui::App;
 
 use super::MainWindow;
-use crate::{tools, ui::text::t};
+use crate::{
+    tools,
+    ui::{servers::server_problem, text::t},
+};
 
 impl MainWindow {
     /// The name of a place for tabs, titles and the address bar.
@@ -69,8 +72,19 @@ pub fn place_icon(place: &Place) -> Option<&'static str> {
         Place::RecycleBin => Some("trash"),
         Place::List(_) => Some("tag"),
         Place::Tool(tool) => Some(tools::tool_icon(tool)),
-        Place::Folder(folder) if folder.parent().is_none() => Some("drive"),
+        Place::Folder(folder) if folder.parent().is_none() => Some(root_icon(folder)),
         Place::Folder(_) => None,
+    }
+}
+
+/// The icon of a whole drive, server or Linux system.
+pub fn root_icon(root: &Path) -> &'static str {
+    if is_remote(root) {
+        "network"
+    } else if linux_path(root).is_some() {
+        "terminal"
+    } else {
+        "drive"
     }
 }
 
@@ -80,6 +94,7 @@ pub fn blocked(needs: Needs) -> &'static str {
         Needs::Selection => "window.blocked.nothing_selected",
         Needs::OneItem => "window.blocked.not_one_selected",
         Needs::Folder | Needs::FilesHere => "window.blocked.not_in_folder",
+        Needs::OnThisPc => "window.blocked.on_a_server",
         Needs::RecycleBin => "window.blocked.not_in_recycle_bin",
         Needs::Clipboard => "window.blocked.nothing_to_paste",
         Needs::Back => "window.blocked.nothing_behind",
@@ -90,6 +105,9 @@ pub fn blocked(needs: Needs) -> &'static str {
         Needs::Two => "window.blocked.not_two",
         Needs::Undo => "window.blocked.nothing_to_undo",
         Needs::Redo => "window.blocked.nothing_to_redo",
+        Needs::OnDisk => "window.blocked.in_archive",
+        Needs::CanChange => "window.blocked.read_only_archive",
+        Needs::Archives | Needs::Packed => "window.blocked.no_archive",
     }
 }
 
@@ -106,6 +124,7 @@ pub fn not_opened(code: &str) -> &'static str {
 /// Why a folder's menu in the address bar is empty.
 pub fn not_listed(code: &str) -> &'static str {
     match code {
+        _ if server_problem(code).is_some() => "window.not_listed.unreachable",
         "access_denied" => "window.not_listed.denied",
         "drive_gone" | "network" => "window.not_listed.unreachable",
         _ => "window.not_listed.failed",
@@ -122,10 +141,19 @@ pub fn settings_problem(code: &str) -> &'static str {
     }
 }
 
+/// Why the view of a folder was not saved.
+pub fn view_problem(code: &str) -> &'static str {
+    match code {
+        "disk_full" => "window.view.disk_full",
+        _ => "window.view.failed",
+    }
+}
+
 /// Why no terminal opened.
 pub fn no_terminal(code: &str) -> &'static str {
     match code {
         "not_found" => "window.not_opened.missing",
+        "no_app" => "window.no_linux",
         _ => "window.no_terminal",
     }
 }

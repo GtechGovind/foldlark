@@ -6,18 +6,71 @@ Setup and clean uninstall.
 |---|---|
 | `setup.iss` | The installer, for [Inno Setup 6](https://jrsoftware.org/isinfo.php): for the signed-in user, without admin rights |
 | `package.ps1` | Makes the files of a release: the installer and a zip, both with all licences |
+| `sign.ps1` | Makes the key for updates and signs a setup program with it. Only for the owner |
+| `update-key.txt` | The public half of that key. It is built into the app |
 | `test.ps1` | Installs, replaces and removes the app. Only on GitHub, because it changes the registry |
 | `give-back.cmd` | Gives folders back to File Explorer without the app |
 
 A tag such as `v0.1.0` starts `.github/workflows/release.yml`, which does all of this and makes a draft release. Its
 "Run workflow" button makes and tries the same files without a release.
 
+## Updates and their key
+
+The app installs an update only when it was signed with the private key of the owner. Whoever has that key can give
+programs to everybody who uses the app. So it stays with the owner, and never on GitHub, also not as a secret there:
+then somebody who gets into the GitHub account still cannot reach a single installed copy.
+
+**Once, before the first release that can update itself:**
+
+1. Plug in a USB stick. Close programs that share or record the screen.
+2. `installer\sign.ps1 -NewKey -Backup E:\foldlark-key.txt`
+3. Copy the backup to a second place that is not this PC, such as a password manager. Keep both offline.
+4. Commit `installer/update-key.txt`. Before that, the app shows nothing about updates.
+
+A copy for daily use is in `%APPDATA%\Foldlark signing key.txt`. Windows locks it, so only this user on this PC can
+read it. On a new PC: `installer\sign.ps1 -Restore E:\foldlark-key.txt`.
+
+**For every release,** between the draft and its publication:
+
+```text
+gh release download v0.2.0 --pattern "*-setup.exe" --pattern SHA256SUMS.txt
+Get-FileHash Foldlark-0.2.0-x64-setup.exe          # the same as in SHA256SUMS.txt
+installer\sign.ps1 -Setup Foldlark-0.2.0-x64-setup.exe
+gh release upload v0.2.0 update-x64.txt
+```
+
+Try that setup before you sign it. Without `update-x64.txt` the release works, but no app finds it.
+
+**If the key is lost,** nobody can sign for the installed copies any more. Put a new key into `update-key.txt`, and
+ask people to install the next version by hand. **If somebody else has it,** do the same at once, and say so in
+[SECURITY.md](../SECURITY.md): the old copies still trust the old key.
+
+An update runs the normal setup without questions, and only after the user pressed the button. The app itself is
+replaced last. When the setup stops halfway, the old one still runs, says so and offers the update again.
+
+## Which programs are in it
+
+The app and every plugin with a program. `tools/programs.ps1` reads them from the workspace, so a new plugin is
+built, packed, installed and removed without a change here. The app finds a plugin because it lies beside it. An
+update removes plugins that the new version does not have any more.
+
+## The command in a terminal
+
+The installer asks whether to open folders from a terminal with `lark`. Yes is chosen at first, and an update keeps
+the answer. It then runs `lark --add-to-path`, which adds the program folder at the end of the user's own list of
+folders (`Path` in `HKCU\Environment`). Nothing else in the list changes, and no admin rights are needed.
+Terminals that are already open must be opened again. The uninstaller takes the folder out with
+`lark --remove-from-path`. For a silent installation without it, use `/TASKS=""`.
+
+With the zip, type the first command once in the unpacked folder, and the second before deleting that folder.
+
 ## What the uninstaller does, in this order
 
 1. It gives folders back to File Explorer, with the app and, if that fails, with the script. When both fail it stops
    and removes nothing, because folders would not open any more.
-2. It removes the start with Windows and ends the copies that run from the program folder, also one without a window.
-3. It removes the program.
+2. It removes the start with Windows and the command in terminals, and ends the copies that run from the program
+   folder, also one without a window, and plugins.
+3. It removes the programs.
 4. It asks whether settings, undo history and the list of names go too. Without an answer, as in a silent uninstall,
    they stay.
 
@@ -26,8 +79,8 @@ program. When it opens folders or starts with Windows, it uses its copy describe
 
 ## Opening folders instead of File Explorer
 
-The switch in Settings copies the program to `%LOCALAPPDATA%\Programs\Foldlark` and registers that copy for
-the signed-in user, without admin rights. What was registered before is kept in
+The switch in Settings copies the program and its plugins to `%LOCALAPPDATA%\Programs\Foldlark` and registers
+that copy for the signed-in user, without admin rights. What was registered before is kept in
 `HKCU\Software\Foldlark\Before`.
 
 Ways back:

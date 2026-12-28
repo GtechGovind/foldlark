@@ -8,7 +8,11 @@ use std::{
 use backend_core::organise::{ListKind, TagLook};
 
 use super::*;
-use crate::operations::{Event, Operations, Task};
+use crate::{
+    archives::Archives,
+    git::Git,
+    operations::{Event, Operations, Task},
+};
 
 /// A folder of its own with the app's data beside the files. It is removed at the end.
 struct Test {
@@ -25,7 +29,11 @@ impl Test {
         fs::create_dir(&root).unwrap();
         let root = PathBuf::from(fs::canonicalize(&root).unwrap().to_str().unwrap().trim_start_matches(r"\\?\"));
         let shared = Shared::new(&root.join("data"));
-        Self { root, organise: Organise::new(&shared), operations: Operations::new(&shared) }
+        Self {
+            root,
+            organise: Organise::new(&shared),
+            operations: Operations::new(&shared, &Archives::new(&shared.data)),
+        }
     }
 
     fn file(&self, name: &str) -> PathBuf {
@@ -57,7 +65,8 @@ impl Test {
 impl Drop for Test {
     fn drop(&mut self) {
         let shared = Shared::new(Path::new(""));
-        (self.organise, self.operations) = (Organise::new(&shared), Operations::new(&shared));
+        (self.organise, self.operations) =
+            (Organise::new(&shared), Operations::new(&shared, &Archives::new(&shared.data)));
         for _ in 0..100 {
             if fs::remove_dir_all(&self.root).is_ok() {
                 return;
@@ -193,8 +202,10 @@ fn a_list_opens_like_a_folder_and_stays_current() {
     fs::create_dir(test.root.join("in")).unwrap();
     let (a, b) = (test.file("a.txt"), test.file(r"in\a.txt"));
     let red = test.tag("red", &[&a]);
+    let shared = Shared::new(&test.root.join("data"));
+    let files = Files::new(&Archives::new(&shared.data));
     let (rows, _folder) =
-        test.organise.open(red, Look::default(), &Search::new(&Shared::new(&test.root.join("data")))).unwrap();
+        test.organise.open(red, Look::default(), None, &files, &Search::new(&shared, Git::new(&shared.data))).unwrap();
     let next = |wanted: usize| loop {
         match rows.next_blocking().unwrap() {
             FolderEvent::Rows(rows) if !rows.is_loading && rows.items.len() == wanted => return rows,

@@ -1,29 +1,48 @@
 //! Opens windows and finds the one that should answer.
 
 use backend_core::{
-    logs::Job,
+    items::ItemPath,
+    logs::{Job, events},
     navigation::{Place, Tabs},
-    settings::{Blur, OpensIn, Settings, StartIn},
+    settings::{Blur, Settings, StartIn},
 };
+use backend_engine::hotkey::Screen;
 use gpui::{
     AnyWindowHandle, App, AppContext, Context, Global, Pixels, Point, Styled, WeakEntity, Window,
     WindowBackgroundAppearance, WindowOptions, px, size,
 };
 use gpui_component::{Root, TitleBar};
 
-use super::{MainWindow, going::Missing, remember, sidebar::sections::Sections};
-use crate::{app::Backend, files::FolderView, transfers};
-use backend_core::items::ItemPath;
+use super::{MainWindow, remember, sidebar::sections::Sections};
+use crate::{app::Backend, files::FolderView, sharing, transfers};
 
 /// All windows, the one used last at the end.
 #[derive(Default)]
-struct OpenWindows(Vec<(AnyWindowHandle, WeakEntity<MainWindow>)>);
+struct OpenWindows {
+    open: Vec<(AnyWindowHandle, WeakEntity<MainWindow>)>,
+    /// Asked for, but not there yet.
+    coming: usize,
+}
 
 impl Global for OpenWindows {}
 
 /// Opens a window at `place`. `start` is the start-up job, ended by the first frame.
 pub fn open(place: Place, start: Job, cx: &mut App) {
     open_tabs(Tabs::new(place), Some(start), None, cx);
+}
+
+/// Whether a window was asked for that is not there yet.
+pub(super) fn is_coming(cx: &App) -> bool {
+    cx.try_global::<OpenWindows>().is_some_and(|windows| windows.coming > 0)
+}
+
+/// Opens a window without a folder on this screen, unless one came meanwhile.
+pub fn open_on(screen: Screen, cx: &mut App) {
+    if is_coming(cx) || !cx.windows().is_empty() {
+        return;
+    }
+    let at = remember::corner_on(screen, cx);
+    open_tabs(Tabs::new(start_place(cx)), Some(Job::start(events::APP)), at, cx);
 }
 
 /// What a new window without a folder shows.
@@ -36,6 +55,17 @@ pub fn start_place(cx: &App) -> Place {
 
 /// Opens a window around `tabs`, with its corner at `at` on the screen.
 pub(super) fn open_tabs(tabs: Tabs, start: Option<Job>, at: Option<Point<Pixels>>, cx: &mut App) {
+    open_with(tabs, start, at, None, cx);
+}
+
+/// Like [`open_tabs`], and selects `item`. The window comes later, so nobody else could do that yet.
+pub(super) fn open_with(
+    tabs: Tabs,
+    start: Option<Job>,
+    at: Option<Point<Pixels>>,
+    item: Option<ItemPath>,
+    cx: &mut App,
+) {
     let place = remember::place(at, cx);
     let options = WindowOptions {
         window_background: Backend::engine(cx).settings.read(material),
@@ -47,21 +77,25 @@ pub(super) fn open_tabs(tabs: Tabs, start: Option<Job>, at: Option<Point<Pixels>
     let opened = cx.open_window(options, |window, cx| {
         let view = cx.new(|cx| MainWindow::new(tabs, start, window, cx));
         let handle = window.window_handle();
-        let windows = &mut cx.default_global::<OpenWindows>().0;
+        if let Some(item) = item {
+            view.update(cx, |this, cx| this.reveal(&item, window, cx));
+        }
+        let windows = &mut cx.default_global::<OpenWindows>().open;
         windows.retain(|(_, view)| view.upgrade().is_some());
         windows.push((handle, view.downgrade()));
         // Clear, so that Mica shows where the title bar lets it through.
         cx.new(|cx| Root::new(view, window, cx).bg(gpui::transparent_black()))
     });
+    cx.default_global::<OpenWindows>().coming += 1;
     cx.spawn(async move |cx| {
         // The start-up job was dropped, which logs it. Without a window there is nothing to tell the user in.
-        if opened.await.is_err() {
-            cx.update(|cx| {
-                if cx.windows().is_empty() && !transfers::is_working(cx) {
-                    cx.quit();
-                }
-            });
-        }
+        let failed = opened.await.is_err();
+        cx.update(|cx| {
+            cx.default_global::<OpenWindows>().coming -= 1;
+            if failed && cx.windows().is_empty() && !transfers::is_working(cx) && !sharing::is_working(cx) {
+                cx.quit();
+            }
+        });
     })
     .detach();
 }
@@ -69,7 +103,7 @@ pub(super) fn open_tabs(tabs: Tabs, start: Option<Job>, at: Option<Point<Pixels>
 /// Remembers which window was used last.
 pub(super) fn came_to_front(window: &Window, cx: &mut Context<MainWindow>) {
     let handle = window.window_handle();
-    let windows = &mut cx.default_global::<OpenWindows>().0;
+    let windows = &mut cx.default_global::<OpenWindows>().open;
     if let Some(at) = windows.iter().position(|(other, _)| *other == handle) {
         let window = windows.remove(at);
         windows.push(window);
@@ -78,36 +112,8 @@ pub(super) fn came_to_front(window: &Window, cx: &mut Context<MainWindow>) {
 
 /// Open windows, the one used last first.
 pub(super) fn windows(cx: &App) -> Vec<(AnyWindowHandle, WeakEntity<MainWindow>)> {
-    let all = cx.try_global::<OpenWindows>().map(|windows| windows.0.as_slice()).unwrap_or_default();
+    let all = cx.try_global::<OpenWindows>().map(|windows| windows.open.as_slice()).unwrap_or_default();
     all.iter().rev().filter(|(_, view)| view.upgrade().is_some()).cloned().collect()
-}
-
-/// Opens the folder of a later start in a new tab of the window used last, or in a window of its own.
-pub fn open_from_outside(folder: ItemPath, cx: &mut App) {
-    let place = Place::Folder(folder);
-    let in_tab = Backend::engine(cx).settings.read(|settings| settings.from_outside == OpensIn::Tab);
-    for (handle, view) in windows(cx).into_iter().filter(|_| in_tab) {
-        let opened = handle.update(cx, |_, window, cx| {
-            view.update(cx, |this, cx| {
-                this.tabs.open(place.clone(), true);
-                this.show_tab(window, cx);
-                this.check_place(Missing::Home, window, cx);
-                window.activate_window();
-            })
-        });
-        if opened.is_ok_and(|opened| opened.is_ok()) {
-            return;
-        }
-    }
-    open(place, Job::start(backend_core::logs::events::APP), cx);
-}
-
-/// Selects this item of the folder that was just opened.
-pub fn select_from_outside(item: &ItemPath, cx: &mut App) {
-    if let Some((handle, view)) = windows(cx).first().cloned() {
-        // A window that is closing has nothing to select.
-        let _ = handle.update(cx, |_, window, cx| view.update(cx, |this, cx| this.reveal(item, window, cx)));
-    }
 }
 
 /// Shows a short message in the window used last. `key` is from `assets/languages`.
@@ -118,10 +124,19 @@ pub fn tell(key: &'static str, cx: &mut App) {
     }
 }
 
+/// Does something in the window used last, if there is one.
+pub fn in_front(work: impl FnOnce(&mut Window, &mut App), cx: &mut App) {
+    if let Some((handle, _)) = windows(cx).first().cloned() {
+        // A window that is closing shows nothing more.
+        let _ = handle.update(cx, |_, window, cx| work(window, cx));
+    }
+}
+
 /// Someone changed a setting, here or in the file.
 pub fn settings_changed(cx: &mut App) {
     let engine = Backend::engine(cx);
     engine.search.follow(&engine.settings);
+    sharing::follow(cx);
     let (sections, material) =
         Backend::engine(cx).settings.read(|settings| (Sections::read(settings), material(settings)));
     show_sections(&sections, cx);

@@ -7,10 +7,11 @@ use gpui::{
 
 use crate::app::Command;
 use crate::files::{
-    FolderView, draw::header::Resize, input::drag::Over, input::right_drag::DropMenu, input::select_box::SelectionBox,
-    lines::Line, sizes::SIDE,
+    FolderView, draw::header::Resize, input::drag::Over, input::pen::Pen, input::select_box::SelectionBox, lines::Line,
+    sizes::SIDE,
 };
 use backend_core::{actions::ActionId, navigation::Place};
+use backend_engine::shell::is_pen;
 
 /// A press that moves less than this is still a click.
 const DRAG_FROM: f32 = 5.;
@@ -25,7 +26,7 @@ pub struct Pointer {
     pub resize: Option<Resize>,
     /// Files held over this pane.
     pub over: Option<Over>,
-    pub menu: Option<DropMenu>,
+    pub pen: Pen,
 }
 
 pub struct Press {
@@ -45,9 +46,15 @@ impl FolderView {
         self.scroll.0.borrow().base_handle.bounds()
     }
 
+    /// How far the content has gone to the left and up.
+    pub(in crate::files) fn offset(&self) -> Point<Pixels> {
+        let scrolled = px(self.scrolled());
+        if self.is_sideways() { point(scrolled, px(0.)) } else { point(px(0.), scrolled) }
+    }
+
     /// From a point in the window to a point in the whole content.
     pub(in crate::files) fn in_content(&self, at: Point<Pixels>) -> Point<Pixels> {
-        at - self.list_bounds().origin - point(px(self.left()), px(self.top())) + point(px(0.), px(self.scrolled()))
+        at - self.list_bounds().origin - point(px(self.left()), px(self.top())) + self.offset()
     }
 
     /// The row at a point in the window, and whether it is on its name or icon.
@@ -56,28 +63,28 @@ impl FolderView {
         if !bounds.contains(&at) || self.rows.visible.is_empty() {
             return None;
         }
-        let at = self.in_content(at);
-        let (x, y) = (f32::from(at.x), f32::from(at.y));
+        let place = self.in_content(at);
+        let (x, y) = (f32::from(place.x), f32::from(place.y));
         if x < 0. || y < 0. {
             return None;
         }
         let height = self.line_height();
-        let Some(Line::Items { rows, above }) = self.line((y / height) as usize) else { return None };
-        let column = if self.icons.is_some() { (x / self.tile_step()) as usize } else { 0 };
+        let Some(Line::Items { rows, above }) = self.line(self.line_at(place)?) else { return None };
+        let column = if self.is_grid() { (x / self.tile_step()) as usize } else { 0 };
         let row = rows.start + column;
         if row >= rows.end {
             return None;
         }
-        if let Some(icons) = self.icons {
+        if let Some(tile) = self.grid() {
             // Between the tiles is empty space.
-            let tile = self.tile(icons);
             let is_on_it = x % self.tile_step() < tile.width && y % height + above as f32 * height < tile.height;
             return is_on_it.then_some((row, true));
         }
-        Some((row, x < SIDE + self.name_width()))
+        Some((row, self.is_sideways() || x < SIDE + self.name_width()))
     }
 
     pub(in crate::files) fn mouse_down(&mut self, event: &MouseDownEvent, window: &mut Window, cx: &mut Context<Self>) {
+        self.pen_left(cx);
         match event.button {
             MouseButton::Left | MouseButton::Right => {}
             MouseButton::Middle => return self.open_aside(event.position, window, cx),
@@ -134,7 +141,7 @@ impl FolderView {
     /// A folder under the wheel opens in a tab or window of its own.
     fn open_aside(&self, at: Point<Pixels>, window: &Window, cx: &mut Context<Self>) {
         let item = self.row_at(at).map(|(row, _)| self.rows.visible[row]);
-        if let Some(item) = item.filter(|&item| self.is_folder(item))
+        if let Some(item) = item.filter(|&item| self.is_folder(item) || self.is_archive(item))
             && matches!(self.place, Place::Folder(_) | Place::List(_))
             && let Some(folder) = self.path(item)
         {
@@ -170,7 +177,7 @@ impl FolderView {
             if !phase.capture() || !this.is_over_list(event.position) {
                 return;
             }
-            let is_zoom = event.modifiers.control && this.icons.is_some();
+            let is_zoom = event.modifiers.control && this.icons().is_some();
             if this.restore.is_some() {
                 // The user has moved on from the old place.
                 zoomed.update(cx, |this, _| this.restore = None);
@@ -184,13 +191,14 @@ impl FolderView {
     }
 
     fn mouse_moved(&mut self, event: &MouseMoveEvent, window: &mut Window, cx: &mut Context<Self>) {
+        self.pen_moved(event.position, event.pressed_button.is_none() && is_pen(), cx);
         if self.pointer.resize.is_some() {
             return match event.pressed_button {
                 Some(_) => self.resize_column(event.position.x, cx),
                 None => self.pointer.resize = None,
             };
         }
-        self.right_drag_moved(event, window, cx);
+        self.inner_drag_moved(event, window, cx);
         if self.pointer.boxed.is_some() {
             // The button was let go where we could not see it.
             if event.pressed_button.is_none() {
@@ -209,8 +217,8 @@ impl FolderView {
         }
         let Some(press) = self.pointer.press.take() else { return };
         match (press.on_item, press.button) {
-            (true, MouseButton::Left) => self.drag_out(window, cx),
-            (true, _) => self.start_right_drag(cx),
+            (true, MouseButton::Left) if self.rows.archive.is_none() => self.drag_out(window, cx),
+            (true, button) => self.start_inner_drag(button, cx),
             (false, MouseButton::Left) => self.start_box(&press, event.position, window, cx),
             (false, _) => {}
         }
@@ -221,7 +229,7 @@ impl FolderView {
         if self.pointer.boxed.is_some() {
             return self.end_box(cx);
         }
-        if event.button == MouseButton::Right && self.right_dropped(event, window, cx) {
+        if self.inner_dropped(event, window, cx) {
             return;
         }
         let Some(press) = self.pointer.press.take().filter(|press| press.button == event.button) else { return };

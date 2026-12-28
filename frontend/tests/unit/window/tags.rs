@@ -1,6 +1,9 @@
 //! Tags, collections and notes, from the dialog to the rows.
 
-use std::path::{Path, PathBuf};
+use std::{
+    path::{Path, PathBuf},
+    sync::Arc,
+};
 
 use backend_core::{
     navigation::Place,
@@ -84,7 +87,7 @@ fn a_tag_shows_beside_the_name_in_the_sidebar_and_in_search_and_follows_a_rename
     until(cx, |cx| place(&view, cx) == Place::List(urgent));
     until(cx, |cx| names(&view, cx) == 2);
     assert_eq!(view.read_with(cx, |view, cx| view.place_name(&Place::List(urgent), cx)), "Urgent");
-    let out = Organising::Mark { items: vec![b], list: urgent, on: false };
+    let out = Organising::Mark { items: [b].into(), list: urgent, on: false };
     ask(&view, out, cx);
     until(cx, |cx| names(&view, cx) == 1);
 
@@ -103,7 +106,7 @@ fn a_tag_shows_beside_the_name_in_the_sidebar_and_in_search_and_follows_a_rename
 fn a_used_name_is_said_at_once_and_escape_leaves_everything(cx: &mut TestAppContext) {
     let (_folder, view, cx) = start(cx, |_| Place::Home);
     make(&view, ListKind::Collection, "Trip", &[], cx);
-    ask(&view, Organising::New { kind: ListKind::Collection, items: Vec::new() }, cx);
+    ask(&view, Organising::New { kind: ListKind::Collection, items: Arc::default() }, cx);
     cx.simulate_input("trip");
     assert!(hears("This name is already used.", cx));
     cx.simulate_keystrokes("enter");
@@ -111,7 +114,7 @@ fn a_used_name_is_said_at_once_and_escape_leaves_everything(cx: &mut TestAppCont
     cx.simulate_keystrokes("escape");
     assert!(!has_dialog(cx));
     // Another look for a tag.
-    ask(&view, Organising::New { kind: ListKind::Tag, items: Vec::new() }, cx);
+    ask(&view, Organising::New { kind: ListKind::Tag, items: Arc::default() }, cx);
     click("tools.color-2", cx);
     click("tools.shape-4", cx);
     click("tools-save", cx);

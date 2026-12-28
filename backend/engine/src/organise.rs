@@ -5,7 +5,7 @@
 use std::{
     collections::HashMap,
     io,
-    path::PathBuf,
+    path::{Path, PathBuf},
     sync::{Arc, MutexGuard, PoisonError},
     thread,
 };
@@ -13,7 +13,7 @@ use std::{
 use async_channel::{Receiver, Sender};
 use backend_core::{
     logs::{Job, events},
-    navigation::Place,
+    navigation::{Place, is_remote},
     organise::{Identity, List, ListId, MarkId, Marked, Organised, check_name, check_note},
     store::{Store, StoreError, ToMark},
 };
@@ -25,6 +25,7 @@ use crate::{
     operations::drive_is_there,
     saved::Saved,
     search::Search,
+    views::Views,
 };
 
 /// Items of a list that are shown together.
@@ -81,7 +82,8 @@ impl Organise {
         let this = self.clone();
         let started = thread::Builder::new().name("marks".into()).spawn(move || {
             // A failure is logged by the store. The marks stay as they were, and the next look tries again.
-            let _ = this.load().and_then(|()| this.find_moved());
+            // Another window may be a program of its own, so the database is read again.
+            let _ = this.reload().and_then(|()| this.find_moved());
             this.memory().is_checking = false;
         });
         if started.is_err() {
@@ -91,7 +93,7 @@ impl Organise {
 
     /// Puts items in a tag or a collection, or takes them out.
     pub fn mark(&self, items: Vec<PathBuf>, list: ListId, on: bool) -> io::Result<Running<Answer<()>>> {
-        self.change(move |store, _| Ok(store.mark(&to_mark(items), list, on)?))
+        self.change(move |store, _| Ok(store.mark(&to_mark(items)?, list, on)?))
     }
 
     /// Adds a list when its id is [`ListId::NEW`], or changes it, and puts `items` in it.
@@ -99,7 +101,7 @@ impl Organise {
         self.change(move |store, now| {
             let name = check_name(&list.name, list.kind, Some(list.id), &now.lists).map_err(|error| error.code())?;
             let id = store.save_list(&List { name, ..list })?;
-            store.mark(&to_mark(items), id, true)?;
+            store.mark(&to_mark(items)?, id, true)?;
             Ok(id)
         })
     }
@@ -113,7 +115,7 @@ impl Organise {
     pub fn save_note(&self, item: PathBuf, note: String) -> io::Result<Running<Answer<()>>> {
         self.change(move |store, _| {
             let note = check_note(&note).map_err(|_| "note_too_long")?;
-            let Some(item) = to_mark(vec![item]).pop() else { return Err("not_found".into()) };
+            let Some(item) = to_mark(vec![item])?.pop() else { return Err("not_found".into()) };
             Ok(store.save_note(&item, note)?)
         })
     }
@@ -123,6 +125,8 @@ impl Organise {
         &self,
         list: ListId,
         look: Look,
+        views: Option<Views>,
+        files: &Files,
         search: &Search,
     ) -> io::Result<(Running<FolderEvent>, OpenFolder)> {
         let this = self.clone();
@@ -153,7 +157,7 @@ impl Organise {
             on_batch(items, places);
             Ok(())
         });
-        let (running, folder) = Files.open_with(&Place::List(list), look, Some(gather))?;
+        let (running, folder) = files.open_with(&Place::List(list), look, views, Some(gather))?;
         // It was made just now, so nothing is in it yet.
         let _ = saved.refresher.set(folder.refresher());
         self.memory().open.push(folder.refresher());
@@ -166,7 +170,7 @@ impl Organise {
         if memory.is_loaded && !memory.now.marked.is_empty() {
             drop(memory);
             // It is logged by the store, and the next change reads it again.
-            let _ = self.reload();
+            let _ = if self.shared.follows_marks() { self.reload() } else { self.find_moved() };
         }
     }
 
@@ -180,7 +184,7 @@ impl Organise {
             let job = Job::start(events::TAG_CHANGE);
             let changed = this.load().map_err(Problem::from).and_then(|()| {
                 let now = this.now();
-                let done = this.shared.with_store(|store| work(store, &now))??;
+                let done = this.shared.with_marks(|store| work(store, &now))??;
                 this.reload()?;
                 Ok(done)
             });
@@ -197,10 +201,13 @@ impl Organise {
     }
 
     fn reload(&self) -> Result<(), StoreError> {
-        self.shared.with_store(|store| {
+        self.shared.with_marks(|store| {
             let now = Arc::new(store.organised()?);
             // Still holding the database, so that an older answer can never replace a newer one.
-            self.memory().tell(now);
+            let mut memory = self.memory();
+            if !memory.is_loaded || memory.now != now {
+                memory.tell(now);
+            }
             Ok(())
         })?
     }
@@ -221,7 +228,7 @@ impl Organise {
         if changed.is_empty() {
             return Ok(());
         }
-        self.shared.with_store(|store| store.found_marked(&changed))??;
+        self.shared.with_marks(|store| store.found_marked(&changed))??;
         self.reload()
     }
 
@@ -254,10 +261,21 @@ impl From<&'static str> for Problem {
     }
 }
 
-/// Items that are gone meanwhile are left out.
-fn to_mark(items: Vec<PathBuf>) -> Vec<ToMark> {
-    let known = |path: PathBuf| identify(&path).ok().map(|known| (path, known.kind, known.identity));
-    items.into_iter().filter_map(known).collect()
+/// Items that are gone meanwhile are left out. Nobody could find those of a server or an archive again, so they
+/// cannot be marked.
+fn to_mark(items: Vec<PathBuf>) -> Result<Vec<ToMark>, &'static str> {
+    let mut known = Vec::with_capacity(items.len());
+    for path in items {
+        if is_remote(&path) {
+            return Err("on_a_server");
+        }
+        match identify(&path) {
+            Ok(found) => known.push((path, found.kind, found.identity)),
+            Err(_) if path.ancestors().skip(1).any(Path::is_file) => return Err("in_archive"),
+            Err(_) => {}
+        }
+    }
+    Ok(known)
 }
 
 /// Where a marked item is now. `owners` are the numbers of all marked items.

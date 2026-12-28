@@ -1,14 +1,18 @@
 //! What a screen can ask the window to do. Screens never call each other.
 
-use std::rc::Rc;
+use std::{rc::Rc, sync::Arc};
 
 use backend_core::{
     actions::ActionId,
     items::ItemPath,
     navigation::Place,
-    operations::sync::Change,
+    operations::{edits::Field, sync::Change},
     organise::{ListId, ListKind, LookFor},
     store::sync::Folders,
+};
+use backend_engine::{
+    archives::How,
+    operations::{Fetched, Layout},
 };
 use gpui::{App, Pixels, Point, Window};
 
@@ -31,6 +35,14 @@ pub enum Command {
     OpenWith(ItemPath),
     /// The large preview of this item, which need not be in the open folder.
     Preview(ItemPath),
+    /// Everything about these items, with what can be changed.
+    ShowProperties(Vec<ItemPath>),
+    /// Let the antivirus look at these items.
+    CheckForViruses(Vec<ItemPath>),
+    /// Older copies of this item that Windows kept.
+    ShowVersions(ItemPath),
+    /// Send these to a phone or PC near by. The user chooses which.
+    Share(Vec<ItemPath>),
     /// Its path as text on the clipboard.
     CopyPath(ItemPath),
     /// A terminal in this folder.
@@ -38,6 +50,15 @@ pub enum Command {
         folder: ItemPath,
         as_admin: bool,
     },
+    /// Sign in at a server, asking what must be asked, and then show it.
+    OpenServer {
+        name: String,
+        then: Arrive,
+    },
+    /// The form to add a server, or to change the one with this name.
+    EditServer(Option<String>),
+    /// Take a server off the list, after a question.
+    RemoveServer(String),
     /// Start an installed app by its id.
     StartApp(String),
     /// Open a Windows Settings page by its `ms-settings:` address.
@@ -63,14 +84,14 @@ pub enum Command {
 pub enum Organising {
     /// Puts items in a tag or a collection, or takes them out.
     Mark {
-        items: Vec<ItemPath>,
+        items: Arc<[ItemPath]>,
         list: ListId,
         on: bool,
     },
     /// Asks for a name, and puts the items in the new list.
     New {
         kind: ListKind,
-        items: Vec<ItemPath>,
+        items: Arc<[ItemPath]>,
     },
     /// Asks for a name, and keeps these words as a list that finds them again.
     SaveSearch(LookFor),
@@ -81,8 +102,20 @@ pub enum Organising {
     Note(ItemPath),
 }
 
+/// What happens once a server has let us in.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum Arrive {
+    /// Its first folder is shown here.
+    Here,
+    InNewTab,
+    /// This folder could not be shown before. It is tried again.
+    At(ItemPath),
+}
+
 #[derive(Clone, Debug)]
 pub enum FileWork {
+    /// Files on a server, as copies that can only be read.
+    Open(Vec<ItemPath>),
     Copy {
         items: Vec<ItemPath>,
         to: ItemPath,
@@ -119,9 +152,39 @@ pub enum FileWork {
     },
     /// Copies each first path to its second one, and asks before it replaces.
     CopyPairs(Vec<(ItemPath, ItemPath)>),
+    /// Gives all items the same new values, on everything in folders too when `inside`.
+    Edit {
+        items: Vec<ItemPath>,
+        changes: Vec<(Field, Option<String>)>,
+        inside: bool,
+    },
+    /// Copies an older version to a new full path.
+    RestoreVersion {
+        version: ItemPath,
+        to: ItemPath,
+    },
     /// Items of the Recycle Bin, by their file inside the bin.
     Restore(Vec<ItemPath>),
     EmptyRecycleBin,
+    /// Unpacks each archive into the folder `to`.
+    Extract {
+        archives: Vec<ItemPath>,
+        to: ItemPath,
+        layout: Layout,
+    },
+    /// Makes the archive `to`.
+    Pack {
+        items: Vec<ItemPath>,
+        to: ItemPath,
+        how: How,
+    },
+    /// Looks whether archives are complete.
+    Test(Vec<ItemPath>),
+    /// Takes items out of an open archive for a while. The window goes on once they are there.
+    Fetch {
+        items: Vec<ItemPath>,
+        reason: Fetched,
+    },
     Undo,
     Redo,
 }

@@ -318,3 +318,20 @@ fn the_real_windows_lists_make_a_page_and_stopping_works() {
     assert_eq!(count, 2);
     drop(folder.home().page().unwrap());
 }
+
+#[test]
+fn recent_folders_are_the_newest_ones_that_may_be_shown() {
+    let place = TestFolder::new();
+    let home = place.home();
+    let (old, new, hidden) = (place.file("old/a.txt"), place.file("new/b.txt"), place.file("hidden/c.txt"));
+    let folder = |file: &Path| file.parent().unwrap().to_owned();
+    let gone = place.0.join("gone").join("d.txt");
+    remember(&home, &[opened(&old, 9), opened(&new, 5), opened(&old, 7), opened(&hidden, 1), opened(&gone, 2)]);
+    finish(home.never_suggest(Never::Folder(folder(&hidden))));
+    let pinned = place.0.join("pinned");
+    fs::create_dir(&pinned).unwrap();
+    finish(home.pin(&pinned));
+    finish(home.pin(&folder(&new)));
+    assert_eq!(home.recent_folders(9), [folder(&new), folder(&old), pinned]);
+    assert_eq!(home.recent_folders(1), [folder(&new)]);
+}

@@ -12,6 +12,7 @@ if (-not $env:GITHUB_ACTIONS) { throw 'This changes the registry of the user. It
 
 $app = "$env:LOCALAPPDATA\Programs\Foldlark"
 $program = "$app\Foldlark.exe"
+$programs = & "$PSScriptRoot\..\tools\programs.ps1" | ForEach-Object File
 $data = "$env:LOCALAPPDATA\Foldlark"
 $classes = 'HKCU:\Software\Classes'
 $before = 'HKCU:\Software\Foldlark\Before'
@@ -29,11 +30,20 @@ function Set-Default([string] $key, [string] $value) {
     Set-Item $key $value
 }
 
-function Install-App {
-    $done = Start-Process $Setup '/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART', '/LOG=setup.log' -Wait -PassThru
+function Install-App([string[]] $more) {
+    $words = @('/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART', '/LOG=setup.log') + $more | Where-Object { $_ }
+    $done = Start-Process $Setup $words -Wait -PassThru
     if ($done.ExitCode) { Get-Content setup.log | Write-Host }
     Assert ($done.ExitCode -eq 0) 'Setup ends without an error'
-    Assert (Test-Path $program) 'the program is in its place'
+    foreach ($name in $programs) { Assert (Test-Path "$app\$name") "$name is in its place" }
+}
+
+# The list of folders as it is written, and what a new terminal makes of it.
+function Get-Folders { (Get-Item HKCU:\Environment).GetValue('Path', $null, 'DoNotExpandEnvironmentNames') }
+
+function Assert-Command([bool] $found) {
+    $folders = [Environment]::GetEnvironmentVariable('Path', 'User') -split ';'
+    Assert (($folders -contains $app) -eq $found) "a terminal finds the command: $found"
 }
 
 # The uninstaller goes on in a copy of itself, so its own end says nothing.
@@ -76,17 +86,35 @@ function Start-Hidden {
     $copy
 }
 
+$foldersBefore = Get-Folders
 Install-App
+Assert-Command $true
+Assert ((& "$app\lark.exe" --version) -match '^lark \d') 'the command works'
 Assert (Test-Path "$env:APPDATA\Microsoft\Windows\Start Menu\Programs\Foldlark.lnk") 'it is in the Start menu'
 $copy = Start-Hidden
-Install-App
+# A plugin that a later version does not have any more.
+Copy-Item "$app\lark.exe" "$app\foldlark-gone.exe"
+Install-App '/TASKS='
 Assert $copy.HasExited 'Setup ended the old copy'
+Assert (-not (Test-Path "$app\foldlark-gone.exe")) 'an old plugin is gone'
+Assert-Command $false
+Install-App '/TASKS=terminal'
+Assert-Command $true
+
+# As the app starts it for an update.
+Install-App '/UPDATE'
+Start-Sleep 5
+$opened = Get-Process Foldlark -ErrorAction SilentlyContinue | Where-Object Path -eq $program
+Assert ([bool] $opened) 'the app opens again after an update'
+$opened | Stop-Process -Force
+Start-Sleep 1
 
 Set-TakenOver
 $copy = Start-Hidden
 Uninstall-App
 Assert $copy.HasExited 'the uninstaller ended the copy'
 Assert-GivenBack
+Assert ((Get-Folders) -ceq $foldersBefore) 'the folders of terminals are as before'
 Assert (Test-Path $data) 'settings stay when nobody was asked'
 
 Install-App

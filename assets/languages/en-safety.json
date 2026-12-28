@@ -1,0 +1,19 @@
+{
+    "scan.checking": "Checking\u2026",
+    "scan.clean": "Nothing dangerous was found.",
+    "scan.close": "Close",
+    "scan.dangerous": "These are dangerous. Do not open them.",
+    "scan.failed": "The antivirus could not finish.",
+    "scan.no_antivirus": "Microsoft Defender is off or not there. Use your own antivirus.",
+    "scan.not_all": "Some could not be checked.",
+    "scan.remove": "Remove in Windows Security",
+    "scan.stop": "Stop",
+    "scan.title": "Check for viruses",
+    "versions.close": "Close",
+    "versions.look": "Look",
+    "versions.none": "Windows kept no older versions of this.",
+    "versions.of": "{} {}",
+    "versions.restore": "Restore",
+    "versions.searching": "Searching\u2026",
+    "versions.title": "Older versions"
+}

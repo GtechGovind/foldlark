@@ -1,14 +1,12 @@
-//! The sidebar: Home, Recycle Bin, and sections with pins, drives and network places.
+//! The sidebar: Home, Recycle Bin, and sections with pins, drives, and places on other computers.
 
+mod elsewhere;
 pub(in crate::window) mod rail;
 pub(in crate::window) mod rows;
 pub(in crate::window) mod sections;
 
 use backend_core::{actions::ActionId, items::ItemPath, navigation::Place, organise::ListKind};
-use backend_engine::{
-    drives::{Drive, DriveKind},
-    home::Pin,
-};
+use backend_engine::{drives::Drive, home::Pin};
 use gpui::{
     AnyElement, App, AppContext, Context, InteractiveElement, IntoElement, ParentElement, Role,
     StatefulInteractiveElement, Styled, Task, WeakEntity, Window, div, px, relative,
@@ -37,10 +35,13 @@ pub struct Sidebar {
     pub pins: Vec<Pin>,
     /// Kept up to date by the engine, sorted by letter.
     pub drives: Vec<Drive>,
+    /// The Linux systems on this PC, by their names. Showing them does not start them.
+    pub linux: Vec<String>,
     downloads: Option<ItemPath>,
     /// The list beside the rail of a small window.
     pub popup: Option<rail::Popup>,
     _drives: Task<()>,
+    _linux: Task<()>,
     _pins: Task<()>,
 }
 
@@ -66,6 +67,21 @@ impl Sidebar {
             }),
             Err(_) => Task::ready(()),
         };
+        // Without a thread they are only missing, like the drives.
+        let linux = match engine.drives.watch_linux() {
+            Ok(systems) => cx.spawn(async move |this, cx| {
+                while let Some(systems) = systems.next().await {
+                    let update = this.update(cx, |this, cx| {
+                        this.sidebar.linux = systems;
+                        cx.notify();
+                    });
+                    if update.is_err() {
+                        return;
+                    }
+                }
+            }),
+            Err(_) => Task::ready(()),
+        };
         let news = engine.home.watch_pins();
         let pins = cx.spawn_in(window, async move |this, cx| {
             while let Ok(pins) = news.recv().await {
@@ -82,19 +98,21 @@ impl Sidebar {
             sections: engine.settings.read(Sections::read),
             pins: engine.home.pins(),
             drives: Vec::new(),
+            linux: Vec::new(),
             downloads: engine.shell.downloads(),
             popup: None,
             _drives: drives,
+            _linux: linux,
             _pins: pins,
         }
     }
 }
 
 impl MainWindow {
-    /// The wide sidebar. `card` lies above Settings, such as the progress of a copy.
+    /// The wide sidebar. `cards` lie above Settings, such as the progress of a copy.
     pub(in crate::window) fn sidebar(
         &self,
-        card: Option<AnyElement>,
+        cards: Vec<AnyElement>,
         cx: &mut Context<Self>,
     ) -> impl IntoElement + use<> {
         let sections: Vec<AnyElement> = self
@@ -141,14 +159,27 @@ impl MainWindow {
             .text_size(px(sizes(cx).text))
             .line_height(relative(1.35))
             .child(places)
-            .children(card.map(|card| div().flex_none().mb(px(6.)).child(card)))
+            .children(cards.into_iter().map(|card| div().flex_none().mb(px(6.)).child(card)))
             .child(
-                div().flex_none().flex().gap(px(4.)).child(self.settings_row(cx).flex_1().min_w_0()).child(
-                    icon_button("help", "help", t("action.show_help"))
-                        .size(px(36.))
-                        .tooltip(with_shortcut(t("action.show_help"), ActionId::ShowHelp))
-                        .on_click(cx.listener(|this, _, window, cx| this.run_action(ActionId::ShowHelp, window, cx))),
-                ),
+                div()
+                    .flex_none()
+                    .flex()
+                    .gap(px(4.))
+                    .child(self.settings_row(cx).flex_1().min_w_0())
+                    .child(
+                        icon_button("share", "share", t("action.share"))
+                            .size(px(36.))
+                            .tooltip(with_shortcut(t("action.share"), ActionId::Share))
+                            .on_click(cx.listener(|this, _, window, cx| this.run_action(ActionId::Share, window, cx))),
+                    )
+                    .child(
+                        icon_button("help", "help", t("action.show_help"))
+                            .size(px(36.))
+                            .tooltip(with_shortcut(t("action.show_help"), ActionId::ShowHelp))
+                            .on_click(
+                                cx.listener(|this, _, window, cx| this.run_action(ActionId::ShowHelp, window, cx)),
+                            ),
+                    ),
             )
     }
 
@@ -163,24 +194,15 @@ impl MainWindow {
             Section::Tags | Section::Collections => {
                 let kind = if shown.section == Section::Tags { ListKind::Tag } else { ListKind::Collection };
                 let all = tools::now(cx);
-                let own: Vec<_> = all.lists.iter().filter(|list| list.kind == kind).collect();
-                if own.is_empty() {
-                    return Vec::new();
-                }
-                own.into_iter().map(|list| self.list_row(list, cx)).collect()
+                all.lists.iter().filter(|list| list.kind == kind).map(|list| self.list_row(list, cx)).collect()
             }
-            Section::Drives | Section::Elsewhere => {
-                let is_elsewhere = shown.section == Section::Elsewhere;
-                let drives = self.sidebar.drives.iter();
-                let own: Vec<&Drive> =
-                    drives.filter(|drive| (drive.kind == DriveKind::Network) == is_elsewhere).collect();
-                // Most people have no network places, so an empty title would only be in the way.
-                if own.is_empty() {
-                    return Vec::new();
-                }
-                own.into_iter().map(|drive| self.drive_row(drive, cx)).collect()
-            }
+            Section::Drives => self.drive_rows(cx),
+            // Never empty, because its last row adds a server.
+            Section::Elsewhere => self.elsewhere_rows(cx),
         };
+        if rows.is_empty() && shown.section != Section::Pinned {
+            return Vec::new();
+        }
         let title = self.section_title(shown, cx).into_any_element();
         if shown.is_folded { vec![title] } else { [title].into_iter().chain(rows).collect() }
     }

@@ -1,8 +1,7 @@
 //! Tasks for the items that did not work.
 
+use super::{AdminTask, Failure, Task, work};
 use backend_core::items::ItemPath;
-
-use super::{Failure, Task, work};
 
 /// `task` once more, for the items that failed. `None` when trying again cannot help.
 pub fn retry(task: &Task, failures: &[Failure]) -> Option<Task> {
@@ -30,9 +29,29 @@ pub fn retry(task: &Task, failures: &[Failure]) -> Option<Task> {
             let copies = copies.iter().filter_map(failed).collect();
             Some(Task::DeleteCopies { copies, forever: *forever })
         }
+        Task::Extract { archives, to, layout } => {
+            // A whole archive that could not be read, or else single files out of one.
+            let whole = |failure: &Failure| archives.contains(&failure.path);
+            let again: Vec<_> =
+                failures.iter().filter(|failed| whole(failed)).map(|failed| failed.path.clone()).collect();
+            if again.is_empty() {
+                return pairs(false);
+            }
+            Some(Task::Extract { archives: again, to: to.clone(), layout: *layout })
+        }
+        Task::Edit { changes, inside, .. } => {
+            Some(Task::Edit { items: paths()?, changes: changes.clone(), inside: *inside })
+        }
         Task::Restore(_) => Some(Task::Restore(paths()?)),
         // Only a new look tells what is right now.
         Task::Sync { .. } => None,
+        Task::Admin(AdminTask::Carry { moving, .. }) => match pairs(*moving)? {
+            Task::Again { items, moving } => Some(Task::Admin(AdminTask::Carry { items, moving })),
+            _ => None,
+        },
+        Task::Admin(AdminTask::Delete(_)) => Some(Task::Admin(AdminTask::Delete(paths()?))),
+        // Half of it has other rights now, and the note says how to give them back.
+        Task::Admin(AdminTask::TakeOwnership(_)) if !failures.is_empty() => None,
         other => Some(other.clone()),
     }
 }
