@@ -10,6 +10,7 @@ members = [
     "plugins/archives",
     "plugins/command-line",
     "plugins/shell-host",
+    "plugins/text-index",
     "tests",
     "tools/logcheck",
 ]

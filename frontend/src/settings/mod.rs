@@ -17,6 +17,7 @@ mod sample;
 mod search;
 mod summon;
 mod takeover;
+mod text_index;
 mod windows;
 mod work;
 
@@ -169,7 +170,9 @@ impl SettingsView {
             return;
         }
         let new = settings.read(Settings::clone);
-        if (new.index, &new.index_skips) != (self.saved.index, &self.saved.index_skips) {
+        let indexes =
+            |now: &Settings| (now.index, now.index_skips.clone(), now.text_index, now.text_index_folders.clone());
+        if indexes(&new) != indexes(&self.saved) {
             self.read_index(cx);
         }
         self.saved = new.clone();

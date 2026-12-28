@@ -2,10 +2,19 @@
 //!
 //! Holds only the rules. `backend/index` keeps the names and finds candidates fast.
 
+mod filter;
+mod inside;
 mod letters;
 mod rank;
+mod typed;
 mod words;
 
+pub use filter::{Detail, Filter, Media, Wanted};
+pub use inside::{
+    Build, BuildDone, BuildPart, Find, Hit, Inside, Looked, MatchLine, TextAsk, TextDone, TextPart, Touched, WaitsFor,
+    is_within,
+};
 pub use letters::small_letter;
 pub use rank::rank;
+pub use typed::{filter_value, with_filter, with_inside};
 pub use words::{Place, Words};

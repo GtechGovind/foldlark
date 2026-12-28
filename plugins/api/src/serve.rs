@@ -64,7 +64,7 @@ where
     Q: DeserializeOwned,
     A: Serialize,
 {
-    if let Some(data) = std::env::args_os().nth(1) {
+    if let Some(data) = std::env::args_os().nth(1).filter(|data| !data.is_empty()) {
         // Without a place for logs it works all the same.
         let _ = logs::start_logging(&PathBuf::from(data).join("logs"), program);
     }

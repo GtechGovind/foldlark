@@ -6,5 +6,6 @@ pub mod folders;
 pub mod input;
 pub mod media;
 pub mod operations;
+pub mod power;
 pub mod shell;
 pub mod signal;

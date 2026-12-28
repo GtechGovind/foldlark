@@ -121,7 +121,7 @@ impl Encoding {
     }
 
     /// Turns bytes into text. Bytes that do not fit the encoding never stop it.
-    pub(super) fn decode(self, bytes: &[u8]) -> String {
+    pub fn decode(self, bytes: &[u8]) -> String {
         match self {
             // The first part of a big file may be plain letters and hide that it is Windows-1252,
             // so bytes that are not UTF-8 are read that way.

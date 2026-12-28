@@ -117,6 +117,10 @@ pub struct Settings {
     pub index: bool,
     /// Drives the list leaves out, such as "E:".
     pub index_skips: Vec<String>,
+    /// Keep the words of files in an index of our own, so text inside them is found at once.
+    pub text_index: bool,
+    /// The folders whose files that index reads. No others.
+    pub text_index_folders: Vec<String>,
     /// Stay ready without a window after the last one closes.
     pub keep_running: bool,
     pub start_with_windows: bool,
@@ -184,6 +188,8 @@ impl Default for Settings {
             menus: Vec::new(),
             index: true,
             index_skips: Vec::new(),
+            text_index: false,
+            text_index_folders: Vec::new(),
             keep_running: true,
             start_with_windows: false,
             window: None,
