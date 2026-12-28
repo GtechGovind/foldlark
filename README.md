@@ -1,6 +1,6 @@
 # Foldlark
 
-<!-- picture: the logo, light and dark -->
+<img src="assets/icons/app.svg" width="72" alt="">
 
 **A file manager for Windows that lets you take things back.** File work is written down before it is done,
 so undo still works after you close the app or restart the PC.
@@ -11,7 +11,10 @@ Free and open source. No account, no telemetry, nothing sent. Written in Rust, d
 [User guide](docs/user-guide.md) · [Privacy](docs/privacy.md) · [How it is built](docs/architecture.md) ·
 [Contributing](CONTRIBUTING.md) · [Changelog](CHANGELOG.md)
 
-<!-- picture: the main window with a folder open, light and dark -->
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/window-dark.png">
+  <img src="docs/window-light.png" alt="A folder open in Foldlark, with the folders above it behind and a picture shown beside the list">
+</picture>
 
 <!-- numbers: after tools/bench -->
 
@@ -21,14 +24,12 @@ Open a folder. It lies on top as a sheet, and the folders above it stay in sight
 click. Press **Space** to look into a file. Press **Ctrl+K** and type a few letters to find a file on any drive, an
 app, a setting of Windows or a command. Copy something to the wrong place, and **Ctrl+Z** takes it back, also after a restart.
 
-<!-- picture: a short film of ten seconds: search, preview, copy, undo -->
-
 ## What you can do
 
 **Keep your files safe**
 
 - Undo and redo for file work, with a history where each line can be taken back on its own.
-- Nothing is replaced without a question. A replaced file goes to the Recycle Bin.
+- Nothing is replaced without a question, unless you choose so in Settings. A replaced file goes to the Recycle Bin.
 - A copy that was cut off, by a crash or a pulled drive, can go on where it stopped.
 - A copy can be checked against its original.
 
@@ -44,7 +45,7 @@ app, a setting of Windows or a command. Copy something to the wrong place, and *
 - Preview pictures, text, Markdown, tables, PDF, fonts, 3D models, sound and video.
 - Archives open like folders: zip, 7z, tar, rar and more.
 
-<!-- picture: the preview of a PDF, and an archive open as a folder -->
+![The preview of a PDF, opened with the space bar](docs/preview.png)
 
 **Work with many files and folders**
 
@@ -52,6 +53,8 @@ app, a setting of Windows or a command. Copy something to the wrong place, and *
 - Rename many files with steps, and see the new names while you type.
 - Find duplicates, compare two folders, and sync them after you have seen the plan.
 - A shelf that collects files from many folders.
+
+![Two folders side by side, a list and pictures](docs/two-folders.png)
 
 **Reach other places**
 
@@ -65,8 +68,6 @@ app, a setting of Windows or a command. Copy something to the wrong place, and *
 - A terminal below the files, the command `lark`, your own commands and scripts.
 - Add-ons from other people, which run shut in, without the network and without your other files.
 - In place of File Explorer for folders and Win+E, if you want. One switch gives them back.
-
-<!-- picture: two folders side by side, and the settings in dark -->
 
 The [user guide](docs/user-guide.md) has every screen, shortcut and setting.
 
