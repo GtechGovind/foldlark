@@ -58,6 +58,7 @@ impl FolderView {
     }
 
     pub(in crate::files) fn key_down(&mut self, event: &KeyDownEvent, window: &mut Window, cx: &mut Context<Self>) {
+        self.pen_left(cx);
         // Text boxes and column names have their own keys.
         if !self.focus.is_focused(window) {
             return;

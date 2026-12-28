@@ -19,8 +19,8 @@ use backend_engine::{
 };
 use gpui::{App, Global, Task};
 
-use super::{Backend, background, summon};
-use crate::{transfers, window};
+use super::{Backend, background, dialogs, summon, updates};
+use crate::{settings, transfers, window};
 
 /// The window waits no longer than this for the log file. The app also works without logs.
 const LOG_LIMIT: Duration = Duration::from_millis(50);
@@ -69,6 +69,8 @@ pub fn after_first_frame(cx: &mut App) {
         window::tell(window::settings_problem(code), cx);
     }
     summon::say_if_taken(cx);
+    updates::window_opened(cx);
+    settings::show_first_run(cx);
 }
 
 /// What the app does besides drawing: the index, and listening for later starts. Done once.
@@ -98,6 +100,7 @@ pub fn follow_settings(cx: &mut App) -> Task<()> {
                     super::apply_look(cx);
                     window::settings_changed(cx);
                     summon::follow(cx);
+                    dialogs::follow(cx);
                 }
                 SettingsNews::NotUsed(_) => window::tell("window.settings.edit_not_used", cx),
                 SettingsNews::DatabaseReplaced => window::tell("window.database_replaced", cx),
@@ -115,6 +118,7 @@ fn follow_later_starts(listener: Listener, cx: &mut App) {
     let Ok(requests) = listen else { return };
     background::set_reachable(true, cx);
     summon::follow(cx);
+    dialogs::follow(cx);
     cx.spawn(async move |cx| {
         while let Some(request) = requests.next().await {
             cx.update(|cx| started_again(request, cx));
@@ -122,6 +126,7 @@ fn follow_later_starts(listener: Listener, cx: &mut App) {
         cx.update(|cx| {
             background::set_reachable(false, cx);
             summon::follow(cx);
+            dialogs::follow(cx);
         });
     })
     .detach();

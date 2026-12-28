@@ -5,6 +5,7 @@ mod controls;
 mod draw;
 mod explore;
 mod files;
+mod first_run;
 mod help;
 mod home;
 mod index;
@@ -18,6 +19,7 @@ mod search;
 mod summon;
 mod takeover;
 mod text_index;
+mod updates;
 mod windows;
 mod work;
 
@@ -41,6 +43,7 @@ use crate::{
     ui::{motion, text::t, theme},
 };
 
+pub use first_run::show_first_run;
 pub use help::show_help;
 
 /// In the order of the list at the left.
@@ -192,7 +195,7 @@ impl SettingsView {
             |settings| {
                 // Fields that this version does not know belong to another one.
                 let other = std::mem::take(&mut settings.other);
-                *settings = Settings { other, ..Settings::default() };
+                *settings = Settings { other, welcomed: settings.welcomed, ..Settings::default() };
             },
             cx,
         );

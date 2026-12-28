@@ -21,8 +21,8 @@ pub struct Key(HKEY);
 /// A value with its type, kept exactly as Windows stores it.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Value {
-    kind: REG_VALUE_TYPE,
-    data: Vec<u8>,
+    pub(super) kind: REG_VALUE_TYPE,
+    pub(super) data: Vec<u8>,
 }
 
 impl Value {
@@ -36,11 +36,23 @@ impl Value {
         (self.kind == REG_DWORD).then(|| u32::from_le_bytes(bytes))
     }
 
-    /// `None` when it is no text. Names such as `%SystemRoot%` stay as they are.
+    /// Text in which Windows fills in names such as `%USERPROFILE%`.
+    pub fn expandable(text: &str) -> Self {
+        Self { kind: REG_EXPAND_SZ, ..Self::text(text) }
+    }
+
+    /// The same kind of text with other words.
+    pub fn with_text(&self, text: &str) -> Self {
+        Self { kind: self.kind, ..Self::text(text) }
+    }
+
+    /// `None` when it is a number or damaged. Names such as `%USERPROFILE%` stay as they are.
     pub fn as_text(&self) -> Option<String> {
-        let units = self.data.as_chunks::<2>().0.iter().copied().map(u16::from_le_bytes);
-        let text: Vec<_> = units.take_while(|unit| *unit != 0).collect();
-        [REG_SZ, REG_EXPAND_SZ].contains(&self.kind).then(|| String::from_utf16_lossy(&text))
+        if ![REG_SZ, REG_EXPAND_SZ].contains(&self.kind) {
+            return None;
+        }
+        let units: Vec<u16> = self.data.as_chunks().0.iter().map(|unit| u16::from_le_bytes(*unit)).collect();
+        String::from_utf16(units.split(|unit| *unit == 0).next()?).ok()
     }
 }
 

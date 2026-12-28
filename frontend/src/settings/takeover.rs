@@ -15,10 +15,7 @@ use super::{
 };
 use crate::{
     app::Command,
-    ui::{
-        text::{t, t_with},
-        theme::colors,
-    },
+    ui::{text::t, theme::colors},
     window,
 };
 
@@ -131,10 +128,6 @@ impl SettingsView {
             (view.run.clone())(Command::QuitFully, window, cx);
         }));
         row(t(label), quit).into_any_element()
-    }
-
-    pub(super) fn version(&self, label: &'static str) -> AnyElement {
-        row(t_with(label, env!("CARGO_PKG_VERSION")), div()).into_any_element()
     }
 
     pub(super) fn settings_file(&self, label: &'static str, cx: &mut Context<Self>) -> AnyElement {

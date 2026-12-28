@@ -35,15 +35,21 @@ The first version.
   script, or removing the app gives them back exactly as they were.
 - **Ready in the background.** After the last window closes, the app stays in memory without drawing, so that the
   next window opens at once. This can be turned off.
+- **The command `lark`** opens and controls the app from a terminal. The installer asks whether to add it.
 - **Terminal in the open folder,** also as administrator.
 - **Keyboard and screen readers.** Actions have shortcuts or are in the Ctrl+K box, and controls have names for
   screen readers. F1 shows the most important keys.
 - **Light and dark,** six accent colours, and settings for size, movement and see-through.
+- **Updates that are signed.** The app looks for them only if you want, and installs one only after you press the
+  button, never while files are being copied.
+- **Recent folders in Open and Save windows** of other apps, if you turn that on.
+- **A pen** shows what is in a file when it rests above it, and its button opens the menu.
 - **An installer for one user** that needs no administrator rights, and a zip that needs no installation.
 
 ### Good to know
 
-- The app sends nothing and has no account. It does not look for new versions by itself.
+- The app sends nothing and has no account. It looks for a new version only when you ask, or once a day if you turn
+  that on.
   [docs/privacy.md](docs/privacy.md) lists what it stores.
 - The files are not signed yet, so Windows may warn before the first start. Compare the checksum first, as
   [SECURITY.md](SECURITY.md) shows.

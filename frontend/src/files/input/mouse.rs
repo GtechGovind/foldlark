@@ -7,9 +7,11 @@ use gpui::{
 
 use crate::app::Command;
 use crate::files::{
-    FolderView, draw::header::Resize, input::drag::Over, input::select_box::SelectionBox, lines::Line, sizes::SIDE,
+    FolderView, draw::header::Resize, input::drag::Over, input::pen::Pen, input::select_box::SelectionBox, lines::Line,
+    sizes::SIDE,
 };
 use backend_core::{actions::ActionId, navigation::Place};
+use backend_engine::shell::is_pen;
 
 /// A press that moves less than this is still a click.
 const DRAG_FROM: f32 = 5.;
@@ -24,6 +26,7 @@ pub struct Pointer {
     pub resize: Option<Resize>,
     /// Files held over this pane.
     pub over: Option<Over>,
+    pub pen: Pen,
 }
 
 pub struct Press {
@@ -76,6 +79,7 @@ impl FolderView {
     }
 
     pub(in crate::files) fn mouse_down(&mut self, event: &MouseDownEvent, window: &mut Window, cx: &mut Context<Self>) {
+        self.pen_left(cx);
         match event.button {
             MouseButton::Left | MouseButton::Right => {}
             MouseButton::Middle => return self.open_aside(event.position, window, cx),
@@ -182,6 +186,7 @@ impl FolderView {
     }
 
     fn mouse_moved(&mut self, event: &MouseMoveEvent, window: &mut Window, cx: &mut Context<Self>) {
+        self.pen_moved(event.position, event.pressed_button.is_none() && is_pen(), cx);
         if self.pointer.resize.is_some() {
             return match event.pressed_button {
                 Some(_) => self.resize_column(event.position.x, cx),

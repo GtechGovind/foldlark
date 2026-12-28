@@ -13,7 +13,7 @@ use backend_system::{
 };
 
 pub use backend_system::{
-    input::Dragged,
+    input::{Dragged, is_pen},
     shell::{App, Verb},
 };
 

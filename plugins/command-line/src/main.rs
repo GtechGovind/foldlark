@@ -15,7 +15,11 @@ use backend_core::{
     actions::ACTIONS,
     logs::{self, Job, events},
 };
-use backend_system::shell::instance::{self, Ask};
+use backend_system::shell::{
+    instance::{self, Ask},
+    registry::Key,
+    terminal_path,
+};
 
 use app::{App, Trouble};
 use texts::{t, t_with};
@@ -39,6 +43,7 @@ fn main() -> ExitCode {
         Wish::Help => say(t("command.help")),
         Wish::Version => say(&format!("lark {}", env!("CARGO_PKG_VERSION"))),
         Wish::Actions => say(&actions()),
+        Wish::Everywhere(on) => return be_found_everywhere(on),
         Wish::Special(place) => return show_special(&place),
         Wish::Do(task) => return carry_out(task),
     }
@@ -86,6 +91,22 @@ fn logged<T>(event: &'static str, work: impl FnOnce() -> Result<T, Trouble>) -> 
         Err(trouble) => job.failed(trouble.code()),
     }
     result
+}
+
+/// Lets terminals find this copy of the command from every folder, or no longer. The setup program asks for this too.
+fn be_found_everywhere(on: bool) -> ExitCode {
+    let changed = std::env::current_exe().map_err(windows::core::Error::from).and_then(|program| {
+        let folder = program.parent().unwrap_or(&program);
+        let root = Key::of_user();
+        if on { terminal_path::add(&root, folder) } else { terminal_path::remove(&root, folder) }
+    });
+    if changed.is_err() {
+        complain(t("command.path_failed"));
+        return FAILED.into();
+    }
+    terminal_path::tell_windows();
+    say(t(if on { "command.path_added" } else { "command.path_removed" }));
+    ExitCode::SUCCESS
 }
 
 /// Only File Explorer can show it, such as the Control Panel.

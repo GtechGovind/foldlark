@@ -4,6 +4,7 @@
 //! and results arrive through the events of a [`Running`] job.
 
 pub mod archives;
+pub mod dialogs;
 pub mod drives;
 pub mod explorer;
 pub mod files;
@@ -22,6 +23,7 @@ mod shared;
 pub mod shell;
 mod text_index;
 mod text_session;
+pub mod updates;
 
 use std::path::Path;
 
@@ -32,6 +34,7 @@ pub(crate) use shared::Shared;
 /// Everything the window may ask for. Cheap to clone.
 #[derive(Clone)]
 pub struct Engine {
+    pub dialogs: dialogs::Dialogs,
     pub drives: drives::Drives,
     pub files: files::Files,
     pub home: home::Home,
@@ -41,6 +44,7 @@ pub struct Engine {
     pub search: search::Search,
     pub settings: settings::SettingsStore,
     pub shell: shell::Shell,
+    pub updates: updates::Updates,
 }
 
 impl Engine {
@@ -49,16 +53,19 @@ impl Engine {
         let shared = Shared::new(data);
         let archives = archives::Archives::new(data);
         let settings = settings::SettingsStore::new(&shared);
+        let home = home::Home::new(&shared);
         Self {
+            dialogs: dialogs::Dialogs::new(&shared, &home),
             drives: drives::Drives::new(&archives),
             files: files::Files::new(&archives),
-            home: home::Home::new(&shared),
+            home,
             media: media::Media::new(&shared, &archives),
             menus: menus::Menus::new(&shared, &settings),
             operations: operations::Operations::new(&shared, &archives),
             search: search::Search::new(&shared),
             settings,
             shell: shell::Shell,
+            updates: updates::Updates::new(&shared),
         }
     }
 }

@@ -446,7 +446,9 @@ dependencies = [
  "backend-index",
  "backend-system",
  "plugin-api",
+ "plugin-updater",
  "serde_json",
+ "windows 0.62.2",
 ]
 
 [[package]]
@@ -4416,6 +4418,15 @@ dependencies = [
 ]
 
 [[package]]
+name = "plugin-dialog-helper"
+version = "0.1.0"
+dependencies = [
+ "backend-core",
+ "plugin-api",
+ "windows 0.62.2",
+]
+
+[[package]]
 name = "plugin-shell-host"
 version = "0.1.0"
 dependencies = [
@@ -4438,6 +4449,14 @@ dependencies = [
  "regex",
  "rusqlite",
  "serde",
+ "windows 0.62.2",
+]
+
+[[package]]
+name = "plugin-updater"
+version = "0.1.0"
+dependencies = [
+ "plugin-api",
  "windows 0.62.2",
 ]
 

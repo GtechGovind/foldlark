@@ -29,13 +29,23 @@ pub const PAGE: Page = Page {
                 ],
             },
         ],
-        &[Group {
-            title: "settings.app",
-            rows: &[
-                Setting { label: "settings.version", control: Part(Part::Version) },
-                Setting { label: "settings.file", control: Part(Part::SettingsFile) },
-                Setting { label: "settings.all", control: Part(Part::Reset) },
-            ],
-        }],
+        &[
+            Group {
+                title: "settings.other_apps",
+                rows: &[Setting {
+                    label: "settings.dialog_folders",
+                    control: Switch(|now| now.dialog_folders, |new, is_on| new.dialog_folders = is_on),
+                }],
+            },
+            Group {
+                title: "settings.app",
+                rows: &[
+                    Setting { label: "settings.version", control: Part(Part::Version) },
+                    Setting { label: "settings.look_for_updates", control: Part(Part::DailyLook) },
+                    Setting { label: "settings.file", control: Part(Part::SettingsFile) },
+                    Setting { label: "settings.all", control: Part(Part::Reset) },
+                ],
+            },
+        ],
     ],
 };

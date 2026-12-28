@@ -1,4 +1,5 @@
 use super::{super::registry::tests::TestKey, *};
+use std::os::windows::fs::OpenOptionsExt;
 use std::time::{Duration, SystemTime};
 
 /// A folder of its own for one test, removed afterwards.
@@ -45,6 +46,49 @@ fn a_newer_program_replaces_the_copy_and_an_older_one_does_not() {
     uninstall(&to);
     assert!(!folder.exists());
     uninstall(&to);
+}
+
+#[test]
+fn plugins_come_and_go_with_the_program() {
+    let temp = Temp::new("plugins");
+    let to = temp.0.join(r"Programs\Foldlark.exe");
+    let names = |folder: &Path| {
+        let mut names: Vec<_> =
+            fs::read_dir(folder).unwrap().map(|file| file.unwrap().file_name().into_string().unwrap()).collect();
+        names.sort();
+        names
+    };
+    for name in ["foldlark-a.exe", "Lark.exe", "foldlark.pdb", "foldlark-a.pdb", "other.exe", "larks.exe"] {
+        temp.file(name, "1", 100);
+    }
+    install(&temp.file("foldlark.exe", "1", 100), &to).unwrap();
+    let folder = to.parent().unwrap();
+    assert_eq!(names(folder), ["Foldlark.exe", WAY_BACK, "Lark.exe", "foldlark-a.exe"]);
+    // A newer version brings another one.
+    temp.file("foldlark-a.exe", "2", 0);
+    temp.file("foldlark-b.exe", "2", 0);
+    install(&temp.file("foldlark.exe", "2", 0), &to).unwrap();
+    assert_eq!(names(folder), ["Foldlark.exe", WAY_BACK, "Lark.exe", "foldlark-a.exe", "foldlark-b.exe"]);
+    assert_eq!(fs::read_to_string(folder.join("foldlark-a.exe")).unwrap(), "2");
+    uninstall(&to);
+    assert!(!folder.exists());
+}
+
+#[test]
+fn when_a_plugin_cannot_be_copied_the_next_time_tries_again() {
+    let temp = Temp::new("halfway");
+    let to = temp.0.join(r"Programs\Foldlark.exe");
+    install(&temp.file("foldlark.exe", "1", 100), &to).unwrap();
+    let new = temp.file("foldlark.exe", "2", 50);
+    // Nothing can be copied from a file that somebody holds alone.
+    let plugin = temp.file("foldlark-a.exe", "2", 50);
+    let held = fs::File::options().read(true).share_mode(0).open(&plugin).unwrap();
+    assert!(install(&new, &to).is_err());
+    assert_eq!(fs::read_to_string(&to).unwrap(), "1");
+    drop(held);
+    install(&new, &to).unwrap();
+    assert_eq!(fs::read_to_string(&to).unwrap(), "2");
+    assert!(to.with_file_name("foldlark-a.exe").exists());
 }
 
 #[test]

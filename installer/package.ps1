@@ -3,7 +3,10 @@
 Makes the files of a release: the installer and the zip.
 
 .DESCRIPTION
-Build the programs first: cargo build --release --locked --workspace --bins
+Build the programs first: the app and all plugins that tools\programs.ps1 lists.
+
+    $packages = tools\programs.ps1 | ForEach-Object { '-p', $_.Package }
+    cargo build --release --locked $packages
 
 The installer needs Inno Setup 6 (https://jrsoftware.org/isinfo.php). GitHub's Windows machines have it. With
 -ZipOnly it is not needed. Nothing is installed or changed on this PC.
@@ -13,7 +16,7 @@ powershell -ExecutionPolicy Bypass -File installer\package.ps1 -Out target\relea
 #>
 param(
     [Parameter(Mandatory)] [string] $Out,
-    [string] $Program = "$PSScriptRoot\..\target\release\foldlark.exe",
+    [string] $Programs = "$PSScriptRoot\..\target\release",
     [ValidateSet('x64', 'arm64')] [string] $Architecture = 'x64',
     [switch] $ZipOnly
 )
@@ -22,21 +25,20 @@ $root = Split-Path $PSScriptRoot
 $version = (Select-String -Path "$root\Cargo.toml" -Pattern '^version = "(.+)"').Matches[0].Groups[1].Value
 $target = @{ x64 = 'x86_64-pc-windows-msvc'; arm64 = 'aarch64-pc-windows-msvc' }[$Architecture]
 
-if ([Text.Encoding]::ASCII.GetString([IO.File]::ReadAllBytes($Program)).Contains('VCRUNTIME140')) {
-    throw 'This program needs a file that a new Windows does not have. See .cargo/config.toml.'
-}
-
 $Out = (New-Item -ItemType Directory -Force $Out).FullName
 $files = Join-Path $Out "files-$Architecture"
 if (Test-Path $files) { Remove-Item -Recurse $files }
 $null = New-Item -ItemType Directory $files
 
 # The same names as in backend/system/src/shell/program.rs.
-Copy-Item $Program "$files\Foldlark.exe"
-# The plugins. The app looks for them beside itself.
-$plugins = Get-ChildItem "$(Split-Path $Program)\foldlark-*.exe"
-if ('foldlark-archives.exe' -notin $plugins.Name) { throw 'The plugins are not built. Build the whole workspace.' }
-$plugins | Copy-Item -Destination $files
+foreach ($name in & "$root\tools\programs.ps1" | ForEach-Object File) {
+    $program = Join-Path $Programs $name
+    if (-not (Test-Path $program)) { throw "$name is not in $Programs. Build all programs first." }
+    if ([Text.Encoding]::ASCII.GetString([IO.File]::ReadAllBytes($program)).Contains('VCRUNTIME140')) {
+        throw "$name needs a file that a new Windows does not have. See .cargo/config.toml."
+    }
+    Copy-Item $program "$files\$($name -replace '^foldlark\.exe$', 'Foldlark.exe')"
+}
 Copy-Item "$PSScriptRoot\give-back.cmd" "$files\Give folders back to File Explorer.cmd"
 Copy-Item "$root\LICENSE" "$files\LICENSE.txt"
 & "$root\tools\licences.ps1" -Out "$files\LICENCES OF OTHERS.txt" -Target $target

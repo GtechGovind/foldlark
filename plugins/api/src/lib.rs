@@ -1,9 +1,11 @@
 //! How the app and its plugins talk. The app's side is [`Plugin`], the plugin's side is [`serve`].
 
 pub mod archives;
+pub mod dialogs;
 mod host;
 mod serve;
 pub mod shell;
+pub mod updates;
 
 use std::io::{self, Read, Write};
 

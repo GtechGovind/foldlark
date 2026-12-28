@@ -349,6 +349,11 @@ impl Operations {
         Ok(Job { running, replies, stop })
     }
 
+    /// A place behind all work that was started. Nothing that is started later begins before it is dropped.
+    pub(crate) fn join_line(&self) -> turns::Turn {
+        self.turns.join()
+    }
+
     /// The newest `limit` entries, or the reason they cannot be read. Sends one answer.
     pub fn history(&self, limit: usize) -> io::Result<Running<Result<History, &'static str>>> {
         let this = self.clone();

@@ -60,6 +60,9 @@ fn every_control_changes_the_field_it_names_and_no_other() {
                 }
             }
             Control::Part(Part::Summon) => check_picks(setting.label, summon::KEYS, &mut of),
+            Control::Part(Part::DailyLook) => {
+                of.entry(setting.label.into()).or_default().push("look_for_updates".into())
+            }
             Control::Accent => of.entry(setting.label.into()).or_default().push("accent".into()),
             Control::Part(_) => {}
         }
@@ -86,9 +89,9 @@ fn every_control_changes_the_field_it_names_and_no_other() {
         assert_eq!(names.join(" "), expected, "{label}");
         fields.extend(names);
     }
-    // No other field is without a control. Drives, folders of text and add-ons come from what is there, and the
-    // window is moved.
-    fields.extend(["add_ons", "index_skips", "menus", "text_index_folders", "window"].map(String::from));
+    // No other field is without a control. Drives, folders of text and add-ons come from what is there, the window is
+    // moved, and the first screen is shown once.
+    fields.extend(["add_ons", "index_skips", "menus", "text_index_folders", "welcomed", "window"].map(String::from));
     let mut every: Vec<_> = serde_json::to_value(&start).unwrap().as_object().unwrap().keys().cloned().collect();
     every.sort();
     fields.sort();

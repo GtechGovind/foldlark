@@ -72,6 +72,8 @@ fn options_say_where_and_what() {
     assert_eq!(wish(&["C:\\a", "-h"]), Ok(Wish::Help));
     assert_eq!(wish(&["-V"]), Ok(Wish::Version));
     assert_eq!(wish(&["--actions"]), Ok(Wish::Actions));
+    assert_eq!(wish(&["--add-to-path"]), Ok(Wish::Everywhere(true)));
+    assert_eq!(wish(&["--remove-from-path"]), Ok(Wish::Everywhere(false)));
 }
 
 #[test]

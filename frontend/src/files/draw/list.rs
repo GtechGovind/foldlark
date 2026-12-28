@@ -76,6 +76,7 @@ impl FolderView {
                     .border_color(colors.accent)
                     .bg(gpui::Rgba { a: 0.12, ..colors.accent })
             }))
+            .children(self.pen_card(cx))
             .child(Scrollbar::vertical(&self.scroll))
             .when(needs_frame, |list| {
                 let frame = div().absolute().size_full().rounded(px(11.)).border_2().border_color(colors.accent_text);

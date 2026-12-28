@@ -3,10 +3,12 @@
 mod background;
 mod command_line;
 mod commands;
+mod dialogs;
 mod keys;
 mod look;
 mod start;
 mod summon;
+pub mod updates;
 
 use std::time::Duration;
 
