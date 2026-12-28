@@ -52,7 +52,8 @@ impl PlacesView {
         view
     }
 
-    fn read(&mut self, cx: &mut Context<Self>) {
+    /// Also for F5.
+    pub(super) fn read(&mut self, cx: &mut Context<Self>) {
         (self.items, self.state) = (Vec::new(), State::Reading);
         match Backend::engine(cx).places.list(&self.tool) {
             Ok(events) => self.follow(events, cx),

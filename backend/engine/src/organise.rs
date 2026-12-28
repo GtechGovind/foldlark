@@ -114,8 +114,10 @@ impl Organise {
     pub fn save_list(&self, list: List, items: Vec<PathBuf>) -> io::Result<Running<Answer<ListId>>> {
         self.change(move |store, now| {
             let name = check_name(&list.name, list.kind, Some(list.id), &now.lists).map_err(|error| error.code())?;
+            // First, so that no empty list stays when the items cannot be in one.
+            let items = to_mark(items)?;
             let id = store.save_list(&List { name, ..list })?;
-            store.mark(&to_mark(items)?, id, true)?;
+            store.mark(&items, id, true)?;
             Ok(id)
         })
     }

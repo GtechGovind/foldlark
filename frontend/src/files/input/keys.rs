@@ -49,9 +49,16 @@ impl FolderView {
             ActionId::SelectPrevious => self.select_with("up"),
             ActionId::SelectFirst => self.select_with("home"),
             ActionId::SelectLast => self.select_with("end"),
-            ActionId::SelectAll => self.selection.all(&self.rows.visible),
+            ActionId::SelectAll => {
+                // What was selected on the last visit must not come back over it while the folder loads.
+                self.restore = None;
+                self.selection.all(&self.rows.visible);
+            }
             ActionId::SelectMatching => self.open_pick(window, cx),
-            ActionId::InvertSelection => self.selection.invert(&self.rows.visible),
+            ActionId::InvertSelection => {
+                self.restore = None;
+                self.selection.invert(&self.rows.visible);
+            }
             // The first Escape is for the selection, the next one for the filter.
             ActionId::ClearSelection if self.selection.count() == 0 && self.filter.is_some() => {
                 self.close_filter(window, cx);

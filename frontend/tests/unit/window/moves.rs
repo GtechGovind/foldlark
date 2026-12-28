@@ -9,7 +9,7 @@ use std::{
 use backend_core::{
     actions::ActionId,
     logs::{Job, events},
-    navigation::Place,
+    navigation::{Place, Tool},
     settings::{SameName, Settings},
 };
 use gpui::{Entity, Modifiers, TestAppContext, VisualTestContext, point, px, size};
@@ -368,4 +368,16 @@ fn after_a_click_on_the_search_the_keys_reach_the_files_again(cx: &mut TestAppCo
     cx.run_until_parked();
     cx.simulate_keystrokes("ctrl-a");
     assert_eq!(view.update(cx, |view, cx| view.selected(cx)).len(), 1);
+}
+
+#[gpui::test]
+fn f5_reads_every_page_of_the_pc_again(cx: &mut TestAppContext) {
+    let (_folder, view, cx) = start(cx, |_| Place::Home);
+    for tool in [Tool::ThisPc, Tool::Libraries, Tool::Changes] {
+        run(&view, Command::Go(Place::Tool(tool.clone())), cx);
+        cx.run_until_parked();
+        cx.simulate_keystrokes("f5");
+        cx.run_until_parked();
+        assert_eq!(place(&view, cx), Place::Tool(tool));
+    }
 }

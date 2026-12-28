@@ -164,6 +164,7 @@ impl FolderView {
     pub(super) fn pick(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         let Some(Ok(found)) = self.pick.as_ref().map(|bar| &bar.found) else { return };
         let Some(&first) = found.first() else { return };
+        self.restore = None;
         self.selection.add(found.iter().copied());
         if let Some(row) = self.row_of(first) {
             self.reveal(row);

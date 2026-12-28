@@ -136,7 +136,7 @@ impl SpaceView {
     }
 
     /// Asks for what is to be shown now, and drops what was asked before.
-    fn look(&mut self, cx: &mut Context<Self>) {
+    pub(super) fn look(&mut self, cx: &mut Context<Self>) {
         self.reading = Task::ready(());
         match self.show {
             Show::Map => self.read_map(cx),

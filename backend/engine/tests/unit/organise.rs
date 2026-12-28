@@ -85,6 +85,16 @@ fn a_name_that_cannot_be_used_changes_nothing() {
 }
 
 #[test]
+fn a_tag_for_items_that_cannot_have_one_is_not_made() {
+    let test = Test::new();
+    let inside = test.file("a.zip").join("b.txt");
+    let list =
+        List { id: ListId::NEW, kind: ListKind::Tag, name: "red".into(), look: TagLook::default(), search: None };
+    assert_eq!(done(test.organise.save_list(list, vec![inside])), Err("in_archive"));
+    assert!(test.organise.now().lists.is_empty());
+}
+
+#[test]
 fn tags_follow_our_own_moves_and_their_undo() {
     let test = Test::new();
     let file = test.file("a.txt");

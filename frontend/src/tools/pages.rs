@@ -96,8 +96,10 @@ impl PanePage {
             Page::Compare(page) => page.update(cx, CompareView::look),
             Page::Side(page) => page.update(cx, SideView::look),
             Page::Sync(page) => page.update(cx, SyncView::refresh),
-            // These follow what they show, or have a button to look again.
-            Page::Drives(_) | Page::Places(_) | Page::Changes(_) | Page::Space(_) => {}
+            Page::Drives(page) => page.update(cx, DrivesView::look),
+            Page::Places(page) => page.update(cx, PlacesView::read),
+            Page::Changes(page) => page.update(cx, ChangesView::read),
+            Page::Space(page) => page.update(cx, SpaceView::look),
         }
     }
 
