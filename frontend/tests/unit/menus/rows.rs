@@ -52,32 +52,28 @@ fn each_kind_of_item_has_its_own_rows() {
     assert_eq!(
         labels(&rows(&one, &folder, &now, Some(&file))),
         words(
-            "cut copy rename delete open open_with preview make_archive copy_to move_to folder_from_selection make_link
-            verb.edit verb.print share send_to copy_path open_terminal
+            "cut copy rename delete open open_with preview make_archive copy_to move_to folder_from_selection make_link verb.edit verb.print share send_to copy_path copy_path_as put_on_shelf checksums open_terminal
             open_terminal_as_admin show_in_explorer older_versions check_for_viruses properties"
         )
     );
     assert_eq!(
         labels(&rows(&one, &folder, &now, Some(&inner))),
         words(
-            "cut copy rename delete open open_in_new_tab preview pin make_archive copy_to move_to folder_from_selection
-            make_link share send_to copy_path open_terminal
+            "cut copy rename delete open open_in_new_tab preview pin make_archive copy_to move_to folder_from_selection make_link share send_to copy_path copy_path_as put_on_shelf checksums open_terminal
             open_terminal_as_admin show_in_explorer older_versions check_for_viruses properties"
         )
     );
     assert_eq!(
         labels(&rows(&two, &folder, &folder_with(2), None)),
         words(
-            "cut copy rename delete open preview make_archive copy_to move_to folder_from_selection make_link share
-            send_to copy_path open_terminal open_terminal_as_admin
+            "cut copy rename delete open preview make_archive copy_to move_to folder_from_selection make_link share send_to copy_path copy_path_as put_on_shelf checksums open_terminal open_terminal_as_admin
             check_for_viruses properties"
         )
     );
     assert_eq!(
         labels(&rows(&[], &folder, &folder_with(0), None)),
         words(
-            "new_folder new_file paste paste_special undo sort view show_hidden refresh open_terminal
-            open_terminal_as_admin copy_path show_in_explorer properties"
+            "new_folder new_file paste paste_special undo sort view select_matching show_hidden refresh open_terminal open_terminal_as_admin copy_path copy_path_as show_in_explorer properties"
         )
     );
     let split = Situation { is_split: true, ..now };
@@ -99,8 +95,7 @@ fn an_archive_can_be_extracted_and_an_open_one_has_only_rows_that_work() {
     assert_eq!(
         labels(&closed),
         words(
-            "cut copy rename delete open open_in_new_tab open_with preview extract make_archive test_archive copy_to
-            move_to folder_from_selection make_link share send_to copy_path open_terminal open_terminal_as_admin show_in_explorer older_versions check_for_viruses properties"
+            "cut copy rename delete open open_in_new_tab open_with preview extract make_archive test_archive copy_to move_to folder_from_selection make_link share send_to copy_path copy_path_as put_on_shelf checksums open_terminal open_terminal_as_admin show_in_explorer older_versions check_for_viruses properties"
         )
     );
     let ways = find(&closed, "menus.extract").sub.as_ref().unwrap();
@@ -119,7 +114,7 @@ fn an_archive_can_be_extracted_and_an_open_one_has_only_rows_that_work() {
     assert_eq!(
         labels(&empty),
         words(
-            "new_folder new_file paste paste_special undo sort view show_hidden refresh extract test_archive copy_path"
+            "new_folder new_file paste paste_special undo sort view select_matching show_hidden refresh extract test_archive copy_path"
         )
     );
     assert!(find(&empty, "menus.extract").sub.as_ref().unwrap().all().all(|row| row.blocked.is_none()));
@@ -143,7 +138,7 @@ fn what_is_on_a_server_has_no_rows_of_other_programs() {
     let empty = rows(&[], &place, &Situation { on_server: true, ..folder_with(0) }, None);
     assert_eq!(
         labels(&empty),
-        words("new_folder new_file paste paste_special undo sort view show_hidden refresh copy_path")
+        words("new_folder new_file paste paste_special undo sort view select_matching show_hidden refresh copy_path")
     );
     assert_eq!(labels(&server_menu("Office")), words("open open_in_new_tab server.change server.remove"));
 }
@@ -160,7 +155,7 @@ fn the_recycle_bin_and_home_have_no_rows_that_make_no_sense() {
     assert_eq!(
         labels(&on_home),
         words(
-            "open open_with show_in_folder share send_to copy_path show_in_explorer older_versions check_for_viruses properties"
+            "open open_with show_in_folder share send_to copy_path copy_path_as show_in_explorer older_versions check_for_viruses properties"
         )
     );
     assert!(on_home.all().all(|row| row.blocked.is_none()));
@@ -204,7 +199,7 @@ fn blocked_rows_say_why() {
     let can_paste = Situation { can_paste: true, ..folder_with(0) };
     assert_eq!(find(&rows(&[], &folder, &can_paste, None), "menus.paste").blocked, None);
     let two = rows(&[r"C:\a\b".into(), r"C:\a\c".into()], &folder, &folder_with(2), None);
-    assert_eq!(find(&two, "menus.rename").blocked, Some("menus.why.not_one_selected"));
+    assert_eq!(find(&two, "menus.rename").blocked, None);
 }
 
 #[test]

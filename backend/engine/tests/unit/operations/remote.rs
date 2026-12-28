@@ -69,6 +69,32 @@ fn new_rename_and_delete() {
 }
 
 #[test]
+fn many_names_change_and_come_back() {
+    let (small, place) = setup("Many names");
+    let there = &small.ftp.state.root;
+    for name in ["a.txt", "b.txt", "c.txt"] {
+        there.write(name, name.as_bytes());
+    }
+    let many = |pairs: &[(&str, &str)]| {
+        Task::RenameMany(pairs.iter().map(|(from, to)| (small.path(from), (*to).to_owned())).collect())
+    };
+    let ran = place.run(many(&[("a.txt", "c.txt")]));
+    assert_eq!((ran.summary.done, ran.summary.problem), (0, Some("names_clash")));
+    let ran = place.run(many(&[("a.txt", "b.txt"), ("b.txt", "a.txt"), ("c.txt", "d.txt")]));
+    assert_eq!((ran.summary.done, ran.failures), (3, vec![]));
+    assert_eq!(there.all(), ["a.txt", "b.txt", "d.txt"]);
+    let to = place.folder("down");
+    place.run(Task::Copy { items: vec![small.path("a.txt")], to });
+    assert_eq!(place.tree("down"), ["a.txt=b.txt"]);
+    place.run(Task::Undo(None));
+    assert_eq!(place.run(Task::Undo(None)).summary.done, 3);
+    assert_eq!(there.all(), ["a.txt", "b.txt", "c.txt"]);
+
+    let ran = place.run(Task::Split { item: small.path("a.txt"), size: 1 });
+    assert_eq!((ran.summary.done, ran.summary.problem), (0, Some("not_local")));
+}
+
+#[test]
 fn a_taken_name_is_asked_about() {
     let (small, place) = setup("Taken");
     let there = &small.ftp.state.root;

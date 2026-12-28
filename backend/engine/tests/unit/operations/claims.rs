@@ -99,5 +99,6 @@ fn archives_and_servers_are_shared_like_files_and_drives() {
 
     let (up, down) = (copy(&file, Path::new(r"\\.\@One\")), copy(Path::new(r"\\.\@One\b"), &place.path("to")));
     assert!(claims(&up).share_drive(&claims(&down)) && !claims(&up).share_files(&claims(&down)));
-    assert!(!claims(&up).share_drive(&claims(&copy(&file, Path::new(r"\\.\@Two\")))));
+    let on = |server: &str| copy(Path::new(&format!(r"\\.\@{server}\b")), Path::new(&format!(r"\\.\@{server}\to")));
+    assert!(!claims(&on("One")).share_drive(&claims(&on("Two"))));
 }

@@ -63,7 +63,7 @@ use crate::{
 use conflict::Asked;
 pub use errors::{error, is_about_archives};
 use history::HistoryList;
-pub use keep::{is_working, stop, window_closed};
+pub use keep::{history_changed, is_working, stop, window_closed};
 pub use parts::sheet;
 pub use words::name;
 use work::Work;
@@ -97,12 +97,16 @@ pub struct Transfers {
 
 /// Work has ended, and the window may have to follow it.
 pub struct Ended {
+    /// Parts were joined, and nothing was there to compare them with.
+    pub unchecked: bool,
     pub task: Task,
     /// The new file or folder.
     pub made: Option<ItemPath>,
     /// What came into the folder of a copy or move.
     pub placed: Vec<ItemPath>,
     pub all_done: bool,
+    /// Why the whole job ended early or never began.
+    pub problem: Option<&'static str>,
     /// Where the items of [`Task::Fetch`] are now.
     pub fetched: Vec<ItemPath>,
 }
@@ -135,13 +139,14 @@ impl Transfers {
             FileWork::Move { items, to } => Task::Move { items, to },
             FileWork::Link { items, to } => Task::Link { items, to, kind: LinkKind::Shortcut },
             FileWork::Rename { item, name } => Task::Rename { item, name },
+            FileWork::RenameMany(items) => Task::RenameMany(items),
             FileWork::NewFolder { inside } => {
                 Task::New { inside, name: t("transfers.new_folder").into(), kind: ItemKind::Folder }
             }
             FileWork::NewFile { inside } => {
                 Task::New { inside, name: t("transfers.new_file").into(), kind: ItemKind::File }
             }
-            FileWork::Save { inside, content } => {
+            FileWork::Paste { inside, content } => {
                 let (name, content) = match content {
                     Content::Picture(content) => ("transfers.new_picture", content),
                     Content::Text(content) => ("transfers.new_text", content),
@@ -149,6 +154,11 @@ impl Transfers {
                 Task::Save { inside, name: t(name).into(), content: content.into() }
             }
             FileWork::Gather(items) => Task::Gather { items, name: t("transfers.new_folder").into() },
+            FileWork::Save { inside, name, content } => Task::Save { inside, name, content: content.into() },
+            FileWork::Split { item, size } => Task::Split { item, size },
+            FileWork::Sort(files) => Task::Sort(files),
+            FileWork::Join(first) => Task::Join(first),
+            FileWork::Pictures { items, change, replace } => Task::Pictures { items, change, replace },
             FileWork::Delete { items, forever } => {
                 let (use_bin, ask) = Backend::engine(cx)
                     .settings
@@ -271,6 +281,8 @@ impl Transfers {
             made: summary.made.clone(),
             placed: summary.placed.clone(),
             all_done,
+            problem: summary.problem,
+            unchecked: summary.unchecked,
             fetched: summary.fetched.clone(),
         };
         work.job = None;

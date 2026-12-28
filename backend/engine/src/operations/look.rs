@@ -86,7 +86,7 @@ pub fn facts(step: &Step, seen: &mut Seen) -> Result<Facts, OperationError> {
     })
 }
 
-/// Reading it would download it.
+/// True when reading the file would download it.
 pub fn is_cloud_only(data: &Metadata) -> bool {
     data.file_attributes() & CLOUD_ONLY != 0
 }

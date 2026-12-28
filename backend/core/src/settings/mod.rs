@@ -8,7 +8,7 @@ mod servers;
 mod tests;
 mod views;
 
-use serde::{Deserialize, Serialize};
+use serde::{Deserialize, Deserializer, Serialize, de::IgnoredAny};
 use serde_json::{Map, Value};
 
 pub use file::{SettingsError, SettingsFile};
@@ -16,7 +16,26 @@ pub use menus::{MenuEdit, can_shift};
 pub use servers::{Server, ServerKind};
 pub use views::{Applies, View, ViewAs, ViewRule, ViewSource, main_kind, rule_for};
 
-use crate::items::SortBy;
+use crate::{
+    actions::own::OwnCommand, items::SortBy, operations::rename_rules::RenamePreset, organise::rules::FolderRules,
+};
+
+/// Reads a list without the entries that this version does not know, such as a step that a newer one saved. They must
+/// not cost the user all other settings.
+fn known<'de, D: Deserializer<'de>, T: Deserialize<'de>>(list: D) -> Result<Vec<T>, D::Error> {
+    #[derive(Deserialize)]
+    #[serde(untagged)]
+    enum Entry<T> {
+        Known(T),
+        Unknown(IgnoredAny),
+    }
+    let all = Vec::<Entry<T>>::deserialize(list)?;
+    let of = |entry| match entry {
+        Entry::Known(entry) => Some(entry),
+        Entry::Unknown(_) => None,
+    };
+    Ok(all.into_iter().filter_map(of).collect())
+}
 
 /// Everything the user can set. A missing field means its default.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
@@ -125,6 +144,15 @@ pub struct Settings {
     pub quiet_copies: bool,
     /// A message when long work ends while no window of ours is in front.
     pub tell_when_done: bool,
+    /// Steps of a batch rename to use again.
+    #[serde(deserialize_with = "known")]
+    pub rename_presets: Vec<RenamePreset>,
+    /// Commands the user added to the menu and Ctrl K.
+    #[serde(deserialize_with = "known")]
+    pub own_commands: Vec<OwnCommand>,
+    /// Where the files of some folders belong.
+    #[serde(deserialize_with = "known")]
+    pub folder_rules: Vec<FolderRules>,
 
     /// The text of files in the preview, in pixels.
     pub code_text_size: u16,
@@ -234,6 +262,9 @@ impl Default for Settings {
             exact_copies: false,
             quiet_copies: false,
             tell_when_done: true,
+            rename_presets: Vec::new(),
+            own_commands: Vec::new(),
+            folder_rules: Vec::new(),
             code_text_size: 14,
             search_in: SearchIn::default(),
             search_apps: true,

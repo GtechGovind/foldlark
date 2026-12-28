@@ -169,7 +169,7 @@ impl Row {
     }
 }
 
-fn reason(need: Needs) -> &'static str {
+pub fn reason(need: Needs) -> &'static str {
     match need {
         Needs::Selection => "menus.why.nothing_selected",
         Needs::OneItem => "menus.why.not_one_selected",

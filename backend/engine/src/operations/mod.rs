@@ -29,19 +29,26 @@ mod kill_tests;
 mod log_tests;
 mod look;
 mod make;
+mod new_names;
 mod packed;
+mod pictures;
 mod reading;
 mod remote;
 #[cfg(test)]
 #[path = "../../tests/unit/operations/remote.rs"]
 mod remote_tests;
+mod rename_many;
+mod rename_packed;
 mod repack;
 mod rest;
+mod save;
 mod seen;
 mod settle;
 #[cfg(test)]
 #[path = "../../tests/unit/operations/settle.rs"]
 mod settle_tests;
+mod sort;
+mod split;
 mod talk;
 #[cfg(test)]
 #[path = "../../tests/unit/operations/test_place.rs"]
@@ -81,7 +88,9 @@ use backend_core::{
         danger::Danger,
         edits::Field,
         journal::{HistoryEntry, OperationId},
+        pictures::PictureChange,
         queue::Claims,
+        rename_many::NewName,
         undo::UndoProblem,
     },
 };
@@ -97,6 +106,9 @@ pub use admin::{AdminQuestion, AdminTask, TakenRights, as_admin};
 pub use again::{delete_for_good, leave, retry};
 pub use check::Trouble;
 pub use holders::{Holder, LetGo};
+pub(crate) use look::is_cloud_only;
+pub use new_names::{NewLine, NewNames, NewNamesEvent, RenameList, ToRename};
+pub use rename_many::NAMES_CLASH;
 use settle::Settled;
 use talk::Talk;
 use turns::{InLine, Turns};
@@ -141,13 +153,15 @@ pub enum Task {
         item: ItemPath,
         name: String,
     },
+    /// All or none: a name that cannot be given stops the others before anything has changed.
+    RenameMany(Vec<NewName>),
     /// Makes an empty item called `name`, or with a number when that is taken.
     New {
         inside: ItemPath,
         name: String,
         kind: ItemKind,
     },
-    /// Makes a file with this content, such as a copied picture.
+    /// Makes a file with this content, such as a copied picture. When the name is taken, it gets a number.
     Save {
         inside: ItemPath,
         name: String,
@@ -164,6 +178,21 @@ pub enum Task {
         items: Vec<ItemPath>,
         name: String,
     },
+    /// New files beside the old ones, or in their place. The old ones go to the Recycle Bin then.
+    Pictures {
+        items: Vec<ItemPath>,
+        change: PictureChange,
+        replace: bool,
+    },
+    /// Writes parts of `size` bytes beside a file, with its checksum.
+    Split {
+        item: ItemPath,
+        size: u64,
+    },
+    /// Makes the whole file again, beside its first part.
+    Join(ItemPath),
+    /// Files with their full new paths, as rules want it. Missing folders are made.
+    Sort(Vec<(ItemPath, ItemPath)>),
     /// Makes a file from one of [`crate::Shell::templates`]. `name` is without the ending.
     NewFrom {
         inside: ItemPath,
@@ -349,6 +378,8 @@ pub struct Summary {
     pub problem: Option<&'static str>,
     /// The work is done, but undo may not know all of it.
     pub history_problem: Option<&'static str>,
+    /// The parts were joined, but no checksum was there to compare with.
+    pub unchecked: bool,
     /// The new file or folder, to select it.
     pub made: Option<ItemPath>,
     /// What came new into the folder of a copy, move or link, by where it is now.
@@ -457,6 +488,19 @@ impl Operations {
         let turn = self.turns.join();
         turn.claim(Claims::everything());
         turn
+    }
+
+    /// Items for a batch rename, on this PC, on a server or in an archive.
+    pub fn rename_list(&self, items: Vec<ToRename>) -> RenameList {
+        RenameList::new(&self.archives, items)
+    }
+
+    /// Why files in `folder` cannot be opened like others: it is on a server or in an archive.
+    pub(crate) fn why_not_on_disk(&self, folder: &Path) -> Option<&'static str> {
+        if is_remote(folder) {
+            return Some("not_local");
+        }
+        self.archives.split(folder).map(|_| "in_archive")
     }
 
     /// The newest `limit` entries, or the reason they cannot be read. Sends one answer.

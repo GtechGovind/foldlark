@@ -15,6 +15,7 @@ use super::{
     Shown,
     others::send_to,
     parts::{sort_menu, view_menu},
+    paths::{selected_as, these_as},
     rows::{Choice, Menu, Row},
     work::copy_paths,
 };
@@ -65,6 +66,7 @@ fn empty_space(folder: &ItemPath, now: &Situation, shown: &Shown) -> Menu {
         vec![
             Row::sub("sort", "menus.sort", sort_menu(shown)),
             Row::sub("grid", "menus.view", view_menu(shown)),
+            Row::action(ActionId::SelectMatching, "check", "menus.select_matching", now),
             Row::action(ActionId::ShowHidden, "eye", "menus.show_hidden", now).checked(shown.hidden),
             Row::action(ActionId::Refresh, "refresh", "menus.refresh", now),
         ],
@@ -77,7 +79,8 @@ fn empty_space(folder: &ItemPath, now: &Situation, shown: &Shown) -> Menu {
         if now.in_archive || now.on_server {
             vec![copy_folder_path(folder)]
         } else {
-            vec![copy_folder_path(folder), show_in_explorer(folder), properties(std::slice::from_ref(folder))]
+            let folder_only = std::slice::from_ref(folder);
+            vec![copy_folder_path(folder), these_as(folder_only), show_in_explorer(folder), properties(folder_only)]
         },
     ])
 }
@@ -148,11 +151,14 @@ fn in_folder(folder: &ItemPath, items: &[ItemPath], now: &Situation, kind: Optio
     let copy_path = Row::action(ActionId::CopyPath, "link", "menus.copy_path", now);
     let is_shortcut = matches!(items, [item] if item.extension().is_some_and(|it| it.eq_ignore_ascii_case("lnk")));
     let target = is_shortcut.then(|| Row::action(ActionId::GoToTarget, "forward", "menus.go_to_target", now));
+    let shelf = Row::action(ActionId::PutOnShelf, "shelf", "menus.put_on_shelf", now);
+    let checksums = Row::action(ActionId::Checksums, "shield", "menus.checksums", now);
     let share = Row::action(ActionId::Share, "share", "menus.share", now);
     let more = if now.on_server {
         vec![copy_path]
     } else {
-        [verbs(items, kind), target.into_iter().collect(), vec![share, send_to(), copy_path]].concat()
+        let ours = vec![share, send_to(), copy_path, selected_as(now), shelf, checksums];
+        [verbs(items, kind), target.into_iter().collect(), ours].concat()
     };
     // In a selected folder, otherwise in the open one like the shortcut.
     let terminal = match items {
@@ -189,7 +195,7 @@ fn on_home(first: &ItemPath, items: &[ItemPath], kind: Option<&Kind>) -> Menu {
     let more = if is_remote(first) {
         vec![copy_path]
     } else {
-        [verbs(items, kind), vec![share, send_to(), copy_path]].concat()
+        [verbs(items, kind), vec![share, send_to(), copy_path, these_as(items)]].concat()
     };
     let terminal = if is_folder(items, kind) { terminals(first, None) } else { Vec::new() };
     Menu::new(vec![open, more, terminal, about(items)])

@@ -3,6 +3,7 @@
 //! Files are opened so that others can still change, move or delete them. A file that is only in
 //! the cloud is never read, because that would download it.
 
+mod bitmap;
 mod cache;
 mod com;
 mod convert;
@@ -22,13 +23,14 @@ mod sound;
 mod tests;
 mod thumbnails;
 
+pub(crate) use bitmap::png_of_bitmap;
 pub use cache::ThumbnailCache;
 pub(crate) use com::use_com;
-pub(crate) use convert::png_of_bitmap;
+pub use convert::convert_picture;
 pub(crate) use details::write_details;
 pub use details::{Detail, read_details};
 pub use error::MediaError;
-pub use facts::{PictureFacts, picture_facts};
+pub use facts::{PictureFacts, photo_facts, picture_facts};
 pub(crate) use file::is_only_in_cloud;
 pub use file::{PreviewFile, open_shared};
 pub(crate) use icons::prepare_icons;

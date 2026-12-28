@@ -104,6 +104,9 @@ fn copied_content_becomes_a_file_that_can_be_undone() {
     place.run(UNDO);
     place.run(UNDO);
     assert!(place.tree("to").is_empty());
+    let lost = Task::Save { inside: place.path("gone"), name: "a".into(), content: b"a".as_slice().into() };
+    assert_eq!(place.run(lost).summary.done, 0);
+    assert!(!place.path("gone").exists());
 }
 
 #[test]

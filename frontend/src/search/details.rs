@@ -30,11 +30,11 @@ impl Palette {
     pub fn details(&self, cx: &Context<Self>) -> Option<impl IntoElement + use<>> {
         let (choice, colors) = (self.selected()?, colors(cx));
         let about = match choice {
-            Choice::Command(_, Some(needs)) => t(reason_key(*needs)).into(),
+            Choice::Command(_, Some(needs)) | Choice::Own(_, Some(needs)) => t(reason_key(*needs)).into(),
             Choice::File(found) => about_file(found),
             _ => choice.kind_name().into(),
         };
-        let is_command = matches!(choice, Choice::Command(..));
+        let is_command = matches!(choice, Choice::Command(..) | Choice::Own(..));
         let open = t(if is_command { "search.run" } else { "search.open" });
         let look = match (choice, &self.cover) {
             (Choice::File(_), Some(cover)) => cover.clone().into_any_element(),
@@ -129,6 +129,7 @@ impl Palette {
             Choice::Command(action, needs) => {
                 line(sign_of(action.id), if needs.is_some() { colors.muted } else { colors.text })
             }
+            Choice::Own(_, needs) => line("code", if needs.is_some() { colors.muted } else { colors.text }),
             Choice::Page(_) => line("gear", colors.text),
             Choice::Words(_) => line("history", colors.text),
             Choice::App(app) => match self.icons.get(&app.launch_id) {

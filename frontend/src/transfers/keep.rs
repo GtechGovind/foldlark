@@ -18,6 +18,12 @@ pub fn is_working(cx: &App) -> bool {
     all.is_some_and(|all| all.0.iter().any(|one| one.read(cx).running() > 0))
 }
 
+/// Something else than a window has moved files.
+pub fn history_changed(cx: &mut App) {
+    let all = cx.try_global::<Everywhere>().map(|all| all.0.clone()).unwrap_or_default();
+    all.iter().for_each(|one| one.update(cx, |one, cx| one.read_history(cx)));
+}
+
 /// Gives the work of closed windows to an open one, or lets it go on alone. Returns whether work still runs.
 ///
 /// With `is_reachable` a window can open later. If not, nobody could answer a question, so that work stops.

@@ -6,6 +6,7 @@ use backend_core::navigation::is_remote;
 use backend_system::operations::remove_partials;
 
 use super::{AdminTask, Failure, Task, work};
+use backend_core::items::ItemPath;
 
 /// `task` once more, for the items that failed. `None` when trying again cannot help.
 pub fn retry(task: &Task, failures: &[Failure]) -> Option<Task> {
@@ -22,9 +23,18 @@ pub fn retry(task: &Task, failures: &[Failure]) -> Option<Task> {
     match task {
         Task::Copy { .. } | Task::Burn(_) => pairs(false),
         // Its folder is there by now.
-        Task::Move { .. } | Task::Gather { .. } => pairs(true),
+        Task::Move { .. } | Task::Sort(_) | Task::Gather { .. } => pairs(true),
         Task::Link { to, kind, .. } => Some(Task::Link { items: paths()?, to: to.clone(), kind: *kind }),
         Task::Again { moving, .. } => pairs(*moving),
+        Task::RenameMany(_) => {
+            let new_name = |(path, to): (_, ItemPath)| Some((path, to.file_name()?.to_str()?.to_owned()));
+            let again = failures.iter().filter_map(|failure| Some((failure.path.clone(), failure.to.clone()?)));
+            let items: Vec<_> = again.filter_map(new_name).collect();
+            (!items.is_empty()).then_some(Task::RenameMany(items))
+        }
+        Task::Pictures { change, replace, .. } => {
+            Some(Task::Pictures { items: paths()?, change: *change, replace: *replace })
+        }
         Task::Delete { forever, .. } => Some(Task::Delete { items: paths()?, forever: *forever, ask: false }),
         Task::Extract { archives, to, layout } => {
             // A whole archive that could not be read, or else single files out of one.

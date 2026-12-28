@@ -5,7 +5,6 @@
 pub enum Needs {
     /// At least one selected item.
     Selection,
-    /// Exactly one selected item.
     OneItem,
     /// A real folder on screen, not Home or the Recycle Bin.
     Folder,

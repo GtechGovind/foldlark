@@ -139,7 +139,7 @@ impl MainWindow {
             let content = reading.next().await.unwrap_or(Err("failed"));
             // The window may be closed by now.
             let _ = this.update_in(cx, |this, window, cx| match content {
-                Ok(content) => this.work(FileWork::Save { inside: to, content }, window, cx),
+                Ok(content) => this.work(FileWork::Paste { inside: to, content }, window, cx),
                 Err(_) => this.tell("window.clipboard_failed", window, cx),
             });
         })

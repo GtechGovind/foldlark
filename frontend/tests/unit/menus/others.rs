@@ -100,12 +100,12 @@ fn others(test: &mut Test) -> Sender<Vec<Entry>> {
 #[gpui::test]
 fn nothing_moves_when_other_programs_answer(cx: &mut TestAppContext) {
     let mut test = Test::new(cx);
-    test.cx.simulate_resize(size(px(900.), px(800.)));
+    test.cx.simulate_resize(size(px(900.), px(920.)));
     // At the bottom of the window, where there is the least room.
-    test.show(Vec::new(), folder_with(0), point(px(40.), px(790.)));
+    test.show(Vec::new(), folder_with(0), point(px(40.), px(910.)));
     let answer = others(&mut test);
     let before = test.sees("menus.properties").unwrap();
-    assert!(before.bottom() + px(3. * 36.) < px(800.), "there is room for them: {before:?}");
+    assert!(before.bottom() + px(3. * 36.) < px(920.), "there is room for them: {before:?}");
 
     test.cx.executor().advance_clock(PATIENCE);
     test.cx.run_until_parked();

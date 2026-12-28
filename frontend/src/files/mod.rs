@@ -12,6 +12,7 @@ mod input;
 mod lines;
 mod nested;
 mod parents;
+mod pick;
 mod rows;
 mod scroll;
 mod settings;
@@ -64,7 +65,9 @@ pub mod words;
 pub use cut::set_cut;
 pub use draw::icons::{file_icon, kind_icon};
 pub use facts::{FolderFacts, ShownAs};
-pub use input::drag::packed_files_ready;
+pub use input::drag::drag_files;
+pub use input::drag::{dropped_on_disk, packed_files_ready};
+pub use input::inner_drag::InnerDrag;
 
 pub use git::Branch;
 use std::path::Path;
@@ -87,8 +90,8 @@ use crate::{
     app::{Backend, Command, Run},
     files::{
         draw::header::Columns, draw::pictures::Pictures, draw::states::State, draw::sums::Sums, filter::FilterBar,
-        git::Git, input::mouse::Pointer, input::rename::Renaming, parents::Parents, settings::Chosen, sizes::TEXT_LINE,
-        views::Origin,
+        git::Git, input::mouse::Pointer, input::rename::Renaming, parents::Parents, pick::PickBar, settings::Chosen,
+        sizes::TEXT_LINE, views::Origin,
     },
     ui::theme::sizes,
 };
@@ -161,6 +164,7 @@ pub struct FolderView {
     pictures: Pictures,
     sums: Sums,
     filter: Option<FilterBar>,
+    pick: Option<PickBar>,
     renaming: Option<Renaming>,
     pointer: Pointer,
     /// Where the view of the open folder comes from.
@@ -218,6 +222,7 @@ impl FolderView {
             git: Git::default(),
             pictures: Pictures::default(),
             filter: None,
+            pick: None,
             renaming: None,
             pointer: Pointer::default(),
             origin: Origin::default(),
@@ -242,6 +247,7 @@ impl FolderView {
         self.look.is_flat = false;
         self.parents.stays = self.view_as == ViewAs::Columns;
         self.filter = None;
+        self.pick = None;
         self.renaming = None;
         self.pointer = Pointer::default();
         self.load(window, cx);
@@ -379,6 +385,7 @@ impl Render for FolderView {
             .text_size(px(self.text))
             .line_height(relative(TEXT_LINE))
             .children(self.filter.as_ref().map(|bar| self.filter_bar(bar, cx)))
+            .children(self.pick.as_ref().map(|bar| self.pick_bar(bar, cx)))
             .children(self.has_header().then(|| self.header(cx)))
             .child(list)
             .children(self.slow_note(cx))

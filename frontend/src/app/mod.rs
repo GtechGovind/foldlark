@@ -7,6 +7,7 @@ mod dialogs;
 mod keys;
 mod look;
 mod quit;
+mod rules;
 mod start;
 mod summon;
 pub mod updates;

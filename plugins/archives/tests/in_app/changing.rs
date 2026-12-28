@@ -41,6 +41,49 @@ fn adds_renames_makes_and_deletes_like_in_a_folder() {
 }
 
 #[test]
+fn many_names_change_as_one_step_of_undo() {
+    let place = Place::new();
+    for name in ["a.txt", "b.txt", "c.txt", "sub/x.txt"] {
+        place.file(&format!("in/{name}"), name);
+    }
+    let archive = place.pack("in", "x.zip", Format::Zip);
+    let many = |pairs: &[(&str, &str)]| {
+        Task::RenameMany(pairs.iter().map(|(from, to)| (archive.join(from), (*to).to_owned())).collect())
+    };
+    let before = place.inside(&archive);
+
+    // A name that is taken stops all, before the archive is touched.
+    let clash = many(&[("a.txt", "new.txt"), ("b.txt", "C.txt"), ("gone.txt", "x")]);
+    assert_eq!(place.refused(clash), (Some("names_clash"), vec!["name_taken", "not_found"]));
+    assert_eq!(place.inside(&archive), before);
+
+    // Two swap their names, and a folder changes together with what is in it.
+    let swap = many(&[("a.txt", "b.txt"), ("b.txt", "a.txt"), ("sub", "folder"), (r"sub\x.txt", "y.txt")]);
+    place.done(swap.clone());
+    place.done(Task::Undo(None));
+    assert_eq!(place.inside(&archive), before);
+    place.done(swap);
+    assert_eq!(
+        place.inside(&archive),
+        ["a.txt=b.txt", "b.txt=a.txt", "c.txt=c.txt", "folder/", "folder/y.txt=sub/x.txt"]
+    );
+}
+
+#[test]
+fn work_that_needs_files_on_the_disk_says_so() {
+    let place = Place::new();
+    place.file("in/a.jpg", "a");
+    let archive = place.pack("in", "x.zip", Format::Zip);
+    let item = archive.join("a.jpg");
+    let tasks = [Task::Split { item: item.clone(), size: 1 }, Task::Join(item)];
+    for task in tasks {
+        assert_eq!(place.refused(task), (Some("in_archive"), vec![]));
+    }
+    // The archive itself is a file like any other.
+    place.done(Task::Split { item: archive.clone(), size: 100 });
+}
+
+#[test]
 fn asks_about_names_that_are_there() {
     let place = Place::new();
     place.file("in/a/one.txt", "one");

@@ -195,7 +195,8 @@ Everything here can also be reached from the right-click menu and from the searc
 |---|---|
 | Cut, copy, paste | Ctrl+X, Ctrl+C, Ctrl+V |
 | Copy the path as text | Ctrl+Shift+C |
-| Rename | F2 |
+| Copy only the name, or the path in quotation marks, as a relative, network or Linux path or as a web address | **Copy as** in the right-click menu |
+| Rename one item or many | F2 |
 | New folder | Ctrl+Shift+N |
 | New file | **New** in the head, or the right-click menu |
 | Delete to the Recycle Bin | Delete |
@@ -208,13 +209,57 @@ Everything here can also be reached from the right-click menu and from the searc
 saves and renames the next item, Shift+Tab the one before. A name that Windows does not allow is explained below the
 box.
 
+With several items selected, F2 opens a page that renames them all. Add steps at the left: replace text or a regular
+expression, add text, numbers, dates or details of a photo, and change capitals. The new names show at the right while
+you type. A name that is taken or not allowed is marked, and nothing starts until all names work. Files may also swap
+names. **Saved steps** keeps a set of steps for the next time. **Edit as text** shows the names as lines of text to edit
+freely. Nothing starts until there is one line for each item. One undo brings all old names back.
+
+**Select by name, type or date** with `Ctrl+Shift+L`: type a name, a pattern such as `*.jpg` or a regex such as
+`/^IMG_\d+/`, choose a type and a date, and press Enter. What was selected before stays selected.
+
+**The shelf** keeps files from many folders for a while. Put the selected files on it with `Ctrl+Shift+B`, or drop files
+on the button that appears at the lower right while you drag. `Ctrl+B` opens it. **Copy here** and **Move here** put
+everything into the open folder, and you can also drag files out of it. A file that was moved or deleted meanwhile is
+marked and skipped. The shelf is empty again after Foldlark has ended.
+
+**Checksums.** "Checksums" in the right-click menu shows the SHA-256, BLAKE3 or MD5 of the selected files. Paste a
+checksum from elsewhere to see at once whether a file matches. **Save the list** puts a file such as `photo.jpg.sha256`
+beside them, which other programs can read too. Choose "Checksums" on such a list to check its files. A file that
+changes while it is read gets no checksum, and the page says so.
+
+**Change pictures.** "Change pictures" in the right-click menu makes the selected pictures smaller, turns them, saves
+them as JPEG, PNG or TIFF, or removes the place, the camera and other details. The new pictures lie beside the old
+ones. With **Replace the originals** the old ones go to the Recycle Bin, and on a drive without one nothing is
+replaced. Another file type keeps only the date, camera, title, author, copyright and keywords. Animations and scans
+with several pages are left as they are.
+
+**Your commands.** "Your commands" in the right-click menu starts programs of your choice, and Ctrl K finds them too.
+"Edit commands" opens the page to add them: a name, a program and its arguments. `{items}` stands for all selected
+items, `{item}` starts the program once for each of them, and `{folder}` is the open folder. Put quotation marks around
+an argument with spaces. File names are always handed over whole. Programs such as `cmd`, which would read a name as a
+command, get none: write a script file and start that.
+
+**Split and join.** "Split into parts" in the right-click menu writes parts of a large file beside it, such as
+`film.mp4.001`, and a small file with its checksum. Choose "Join the parts" on the first part to get the whole file
+again. The checksum is compared, and a file that is not the same as before is not kept.
+
+**Rules for a folder.** "Rules for this folder" in the right-click menu of the empty space moves files to other folders.
+Say which files a rule is for, such as `*.pdf`, and where they go. The first rule that fits decides. The list shows what
+would happen before anything moves. "Sort new files as they arrive" works while Foldlark runs, waits until a file is
+complete, and leaves the files that are there already. Undo brings sorted files back.
+
+**List of files.** The right-click menu saves the names, sizes and dates of the selected files, or of all that are
+shown, as text, CSV or JSON in the open folder, or prints them.
+
 **Cut and copy** use the Windows clipboard, so files can be pasted into other programs and from them. Cut files look
 paler until they are pasted.
 
-**Drag and drop.** Drag files onto a folder in the list, into the other side, or into another program. Within one
-drive a drag moves, and to another drive it copies. Hold Ctrl to copy or Shift to move. A label at the pointer says
-what will happen. Files dragged in from another program are copied unless you hold Shift. Drag with the right button
-to get a menu when you let go.
+**Drag and drop.** Hold files still over a folder, a tab or a part of the path to open it. If they leave the window
+without being dropped, it goes back. Drag files onto a folder in the list, into the other side, or into another
+program. Within one drive a drag moves, and to another drive it copies. Hold Ctrl to copy or Shift to move. A label at
+the pointer says what will happen. Files dragged in from another program are copied unless you hold Shift. Drag with
+the right button to get a menu when you let go.
 
 **Open with.** The right-click menu of a file lists the apps that can open it, and **Another app** opens the chooser
 of Windows. The menu also has what Windows offers for the file type: Edit, Print, Play, Set as desktop background.

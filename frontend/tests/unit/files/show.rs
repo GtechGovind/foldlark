@@ -122,6 +122,26 @@ fn the_filter_narrows_and_escape_ends_it(cx: &mut TestAppContext) {
 }
 
 #[gpui::test]
+fn the_selection_survives_sorting_filtering_and_a_refresh(cx: &mut TestAppContext) {
+    let folder = TestFolder::new(&["cat.jpg", "cat.txt", "dog.jpg"]);
+    let mut test = Test::at(Place::Folder(folder.0.clone()), cx);
+    test.until("rows", |view| view.state == State::Ready);
+    test.act(ActionId::SelectAll);
+    test.act(ActionId::FilterFolder);
+    test.cx.simulate_input("dog");
+    test.until("one row", |view| names(view) == ["dog.jpg"]);
+    // What the filter hides is safe from every action.
+    assert_eq!(test.selected(), ["dog.jpg"]);
+    test.act(ActionId::Refresh);
+    test.cx.simulate_keystrokes("escape");
+    test.until("all rows", |view| view.rows.visible.len() == 3);
+    assert_eq!(test.selected().len(), 3);
+    test.act(ActionId::SortByType);
+    test.until("another order", |view| view.look.order.by == backend_core::items::SortBy::Type);
+    assert_eq!(test.selected().len(), 3);
+}
+
+#[gpui::test]
 fn icons_zoom_smoothly_and_keep_the_first_item_in_view(cx: &mut TestAppContext) {
     let mut test = Test::with(many(1000), cx);
     test.act(ActionId::ViewIcons);

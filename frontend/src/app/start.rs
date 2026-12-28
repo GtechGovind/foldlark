@@ -94,6 +94,7 @@ pub fn start_work(cx: &mut App) {
     if let Some(listener) = listener {
         follow_later_starts(listener, cx);
     }
+    super::rules::follow_rules(cx);
     logs::note(events::APP_READY);
 }
 
@@ -107,6 +108,7 @@ pub fn follow_settings(cx: &mut App) -> Task<()> {
                 SettingsNews::Changed => {
                     super::apply_look(cx);
                     window::settings_changed(cx);
+                    super::rules::follow_rules(cx);
                     summon::follow(cx);
                     dialogs::follow(cx);
                 }

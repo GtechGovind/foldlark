@@ -7,7 +7,7 @@ mod json;
 mod lines;
 mod table;
 
-pub use encoding::{Encoding, detect, read_text};
+pub use encoding::{Encoding, detect, read_text, to_text};
 pub use json::{JsonLine, JsonValue, read_json, write_json};
 pub use lines::{Line, Page, TextFile};
 pub use table::Table;

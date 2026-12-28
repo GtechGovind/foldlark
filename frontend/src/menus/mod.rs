@@ -12,7 +12,9 @@ mod keys;
 mod layer;
 mod open;
 mod others;
+mod own;
 mod parts;
+mod paths;
 mod place;
 mod rows;
 #[cfg(test)]
@@ -40,6 +42,7 @@ pub use parts::{
     Dropped, Heard, arrange_menu, drive_menu, drop_menu, new_menu, pin_menu, server_menu, sort_menu, tab_menu,
     view_menu,
 };
+pub use paths::{copy_paths_as, path_style};
 pub use rows::{Choice, Menu, Row};
 pub use work::{choose_app, copy_paths, give, problem, show_windows_properties};
 

@@ -3,22 +3,32 @@
 //! No file is touched here. Work is described as [`Step`]s, which `backend/system` carries out.
 
 pub mod admin;
+pub mod blake3;
+pub mod checksums;
 pub mod conflicts;
 pub mod danger;
 pub mod edits;
 pub mod journal;
+pub mod journal_many;
 #[cfg(test)]
 #[path = "../../tests/unit/operations/journal.rs"]
 mod journal_tests;
 pub mod names;
 pub(crate) mod paths;
+pub mod pictures;
 pub mod queue;
 pub mod received;
+pub mod rename_many;
+pub mod rename_rules;
 mod rows;
+pub mod split;
 #[cfg(test)]
 #[path = "../../tests/unit/operations.rs"]
 mod tests;
 pub mod undo;
+
+pub use paths::is_same;
+pub(crate) use paths::parts;
 
 use crate::{
     items::{ItemKind, ItemPath},

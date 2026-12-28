@@ -2,7 +2,12 @@
 
 use std::rc::Rc;
 
-use backend_core::{actions::ActionId, items::ItemPath, navigation::Place, operations::edits::Field};
+use backend_core::{
+    actions::{ActionId, own::OwnCommand},
+    items::{ItemPath, PathStyle},
+    navigation::Place,
+    operations::{edits::Field, pictures::PictureChange},
+};
 use backend_engine::{
     archives::How,
     operations::{Fetched, Layout},
@@ -39,6 +44,8 @@ pub enum Command {
     Share(Vec<ItemPath>),
     /// Its path as text on the clipboard.
     CopyPath(ItemPath),
+    /// The same, written in another way.
+    CopyPathsAs(Vec<ItemPath>, PathStyle),
     /// A terminal in this folder.
     OpenTerminal {
         folder: ItemPath,
@@ -59,10 +66,14 @@ pub enum Command {
     OpenSettingsPage(&'static str),
     /// Change files. The transfers screen asks what must be asked, then does it.
     Work(FileWork),
+    /// Runs a command that the user added, on what is selected.
+    RunOwn(OwnCommand),
     Pin(ItemPath),
     Unpin(ItemPath),
     /// The right-click menu for what is selected in the active pane.
     ShowMenu(Point<Pixels>),
+    /// Takes the page of `tools` away that lies over the open folder.
+    CloseTool,
     /// Opens the settings file in a text editor.
     EditSettingsFile,
     /// Ends the app, also the part that stays ready without a window.
@@ -102,6 +113,8 @@ pub enum FileWork {
         item: ItemPath,
         name: String,
     },
+    /// All or none, each item with its new name.
+    RenameMany(Vec<(ItemPath, String)>),
     NewFolder {
         inside: ItemPath,
     },
@@ -109,12 +122,33 @@ pub enum FileWork {
         inside: ItemPath,
     },
     /// A file with what another app put on the clipboard.
-    Save {
+    Paste {
         inside: ItemPath,
         content: Content,
     },
     /// Puts items of one folder into a new folder there.
     Gather(Vec<ItemPath>),
+    /// A new file with this content.
+    Save {
+        inside: ItemPath,
+        name: String,
+        content: Vec<u8>,
+    },
+    /// New pictures beside the old ones, or in their place.
+    Pictures {
+        items: Vec<ItemPath>,
+        change: PictureChange,
+        replace: bool,
+    },
+    /// Parts of `size` bytes beside a large file.
+    Split {
+        item: ItemPath,
+        size: u64,
+    },
+    /// Files with their full new paths, as the rules of a folder want it.
+    Sort(Vec<(ItemPath, ItemPath)>),
+    /// The whole file again, from its first part.
+    Join(ItemPath),
     /// To the Recycle Bin, or for good when `forever`.
     Delete {
         items: Vec<ItemPath>,

@@ -165,5 +165,22 @@
   "window.blocked.read_only_archive": "This archive can be read, but not changed.",
   "window.drag_again": "The files are ready now. Drag them again.",
   "window.extract_to": "Extract here",
-  "window.no_chooser": "Windows could not show the folders. Try again."
+  "window.no_chooser": "Windows could not show the folders. Try again.",
+  "window.shelf": "Shelf",
+  "window.shelf.count": "Shelf, {} items",
+  "window.shelf.one": "Shelf, 1 item",
+  "window.shelf.empty": "The shelf is empty.",
+  "window.shelf.drop": "Keep for later",
+  "window.shelf.copy": "Copy here",
+  "window.shelf.move": "Move here",
+  "window.shelf.more": "More",
+  "window.shelf.close": "Close the shelf",
+  "window.shelf.clear": "Clear the shelf",
+  "window.shelf.clipboard": "Copy",
+  "window.shelf.paths": "Copy paths",
+  "window.shelf.delete": "Delete",
+  "window.shelf.remove": "Take {} off the shelf",
+  "window.shelf.gone": "No longer there",
+  "window.shelf.none_left": "None of these items are there any more.",
+  "window.shelf.skipped": "Items that are no longer there were skipped."
 }

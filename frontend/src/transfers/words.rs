@@ -105,9 +105,17 @@ pub fn task_title(task: &Task) -> String {
             fill(key, &[&what, &items.first().map(|(_, to)| folder(to)).unwrap_or_default()])
         }
         Task::Rename { item, .. } => t_with("transfers.task.rename", name(item)),
+        Task::RenameMany(items) => match items.as_slice() {
+            [(item, _)] => t_with("transfers.task.rename", name(item)),
+            many => t_with("transfers.task.rename", t_with("transfers.items", many.len())),
+        },
         Task::New { name, .. } | Task::NewFrom { name, .. } | Task::Save { name, .. } => {
             t_with("transfers.task.new", name)
         }
+        Task::Pictures { items, .. } => t_with("transfers.task.pictures", some(items)),
+        Task::Split { item, .. } => t_with("transfers.task.split", name(item)),
+        Task::Sort(files) => t_with("transfers.task.sort", number(files.len())),
+        Task::Join(first) => t_with("transfers.task.join", name(first)),
         Task::Link { items, .. } => t_with("transfers.task.link", some(items)),
         Task::Gather { items, .. } => t_with("transfers.task.gather", some(items)),
         Task::Delete { items, forever: true, .. } => t_with("transfers.task.delete", some(items)),
@@ -140,8 +148,12 @@ pub fn task_icon(task: &Task) -> &'static str {
     match task {
         Task::Copy { .. } | Task::Again { moving: false, .. } => "copy",
         Task::Move { .. } | Task::Again { moving: true, .. } => "move",
-        Task::Rename { .. } | Task::Edit { .. } => "edit",
+        Task::Rename { .. } | Task::RenameMany(_) | Task::Edit { .. } => "edit",
         Task::New { .. } | Task::NewFrom { .. } | Task::Save { .. } => "plus",
+        Task::Pictures { .. } => "image",
+        Task::Split { .. } => "split",
+        Task::Join(_) => "file",
+        Task::Sort(_) => "filter",
         Task::Link { .. } => "link",
         Task::Gather { .. } => "folder-plus",
         Task::ForgetHistory => "clock",

@@ -9,6 +9,7 @@ use gpui::{
 use super::{
     MainWindow,
     going::Step,
+    spring::{Spot, covers, springs},
     stack::{INSET, Layout, STRIP, TOP, left_out},
     words,
 };
@@ -22,6 +23,9 @@ use crate::ui::{
 impl MainWindow {
     /// What lies on the front sheet: the head, the panes and the details beside them.
     pub(super) fn front(&self, width: f32, window: &mut Window, cx: &mut Context<Self>) -> AnyElement {
+        if let Some(tool) = self.tool() {
+            return tool.draw();
+        }
         div()
             .relative()
             .size_full()
@@ -102,6 +106,7 @@ impl MainWindow {
                     .when(open > 0., |front| {
                         front.capture_any_mouse_down(cx.listener(|this, _, _, cx| this.close_fan(cx)))
                     })
+                    .map(|front| covers(front, cx))
                     .child(front),
             )
             .into_any_element()
@@ -176,6 +181,7 @@ impl MainWindow {
                 parts.push(self.beside_button(at, &name, folder.clone(), cx).into_any_element());
             }
             let place = Place::Folder(folder.clone());
+            let held = place.clone();
             parts.push(
                 pressable(("part", sheet * 100 + at), t_with("window.stack.go", &name), cx)
                     .debug_selector(move || format!("part-{sheet}-{at}"))
@@ -192,6 +198,7 @@ impl MainWindow {
                         this.go_to(Step::To(place.clone()), window, cx);
                         this.focus_pane(window, cx);
                     }))
+                    .map(|part| springs(part, Spot::Place(held), cx))
                     .into_any_element(),
             );
         }

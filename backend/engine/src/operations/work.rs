@@ -105,16 +105,24 @@ impl<'a> Worker<'a> {
     }
 
     fn work(&mut self, task: Task) {
+        if let Some(code) = self.off_disk(&task) {
+            return self.refuse(code);
+        }
         match task {
             Task::Copy { items, to } => self.bring_into(Mode::Copy, items, &to),
             Task::Move { items, to } => self.bring_into(Mode::Move, items, &to),
             Task::Again { items, moving } => self.bring_again(if moving { Mode::Move } else { Mode::Copy }, items),
             Task::Rename { item, name } => self.rename(&item, &name),
+            Task::RenameMany(items) => self.rename_many(&items),
             Task::New { inside, name, kind } => self.make_new(&inside, &name, kind),
             Task::NewFrom { inside, name, template } => self.make_from(&inside, &name, template),
-            Task::Save { inside, name, content } => self.save(&inside, &name, &content),
             Task::Link { items, to, kind } => self.link(items, &to, kind),
             Task::Gather { items, name } => self.gather(items, &name),
+            Task::Save { inside, name, content } => self.save(&inside, &name, &content),
+            Task::Pictures { items, change, replace } => self.change_pictures(&items, &change, replace),
+            Task::Sort(files) => self.sort(files),
+            Task::Split { item, size } => self.split(&item, size),
+            Task::Join(first) => self.join(&first),
             Task::Delete { items, forever, ask } => self.delete(items, forever, ask),
             Task::Edit { items, changes, inside } => self.edit(items, &changes, inside),
             Task::Restore(items) => self.restore(&items),
@@ -133,6 +141,16 @@ impl<'a> Worker<'a> {
             Task::Test(archives) => self.test_archives(&archives),
             Task::Fetch { items, reason } => self.fetch(&items, reason == Fetched::Open),
             Task::Admin(task) => self.admin(task),
+        }
+    }
+
+    /// Why a task that opens files itself cannot work where they are.
+    fn off_disk(&self, task: &Task) -> Option<&'static str> {
+        let beside = |item: &ItemPath| self.operations.why_not_on_disk(item.parent()?);
+        match task {
+            Task::Pictures { items, .. } => items.iter().find_map(beside),
+            Task::Split { item, .. } | Task::Join(item) => beside(item),
+            _ => None,
         }
     }
 

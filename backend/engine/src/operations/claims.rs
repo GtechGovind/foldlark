@@ -18,10 +18,13 @@ pub fn claims(task: &Task, archives: &Archives) -> Claims {
         Task::Copy { items, to } => known.bring(items, &new_paths(items, to), false),
         Task::Move { items, to } => known.bring(items, &new_paths(items, to), true),
         Task::Again { items, moving } | Task::Admin(AdminTask::Carry { items, moving }) => {
-            let (from, to): (Vec<_>, Vec<_>) = items.iter().cloned().unzip();
-            known.bring(&from, &to, *moving)
+            known.bring_each(items, *moving)
         }
+        Task::Sort(items) => known.bring_each(items, true),
         Task::Rename { item, name } => known.change(&[item.clone(), item.with_file_name(name)]),
+        Task::RenameMany(items) => known.change(
+            &items.iter().flat_map(|(item, name)| [item.clone(), item.with_file_name(name)]).collect::<Vec<_>>(),
+        ),
         Task::New { inside, name, .. }
         | Task::Save { inside, name, .. }
         | Task::Admin(AdminTask::New { inside, name, .. }) => known.change(&[inside.join(name)]),
@@ -34,8 +37,14 @@ pub fn claims(task: &Task, archives: &Archives) -> Claims {
             let folder = items.first().and_then(|item| item.parent()).map(|folder| folder.join(name));
             known.change(&items.iter().cloned().chain(folder).collect::<Vec<_>>())
         }
-        Task::Delete { items, .. } | Task::Edit { items, .. } | Task::Admin(AdminTask::Delete(items)) => {
-            known.change(items).with_drives(slow_drives(items.first()))
+        Task::Delete { items, .. }
+        | Task::Edit { items, .. }
+        | Task::Pictures { items, .. }
+        | Task::Admin(AdminTask::Delete(items)) => known.change(items).with_drives(slow_drives(items.first())),
+        // The names of the new files beside it are not known yet.
+        Task::Split { item, .. } | Task::Join(item) => {
+            let folder: Vec<_> = item.parent().map(Path::to_owned).into_iter().collect();
+            known.bring(std::slice::from_ref(item), &folder, false)
         }
         Task::Admin(AdminTask::TakeOwnership(path)) => known.change(std::slice::from_ref(path)),
         Task::Admin(AdminTask::GiveBack(taken)) => known.change(std::slice::from_ref(&taken.path)),
@@ -73,6 +82,11 @@ impl Known<'_> {
         } else {
             Claims::new(paths(&from), paths(&to), drives)
         }
+    }
+
+    fn bring_each(&self, items: &[(ItemPath, ItemPath)], moving: bool) -> Claims {
+        let (from, to): (Vec<_>, Vec<_>) = items.iter().cloned().unzip();
+        self.bring(&from, &to, moving)
     }
 
     /// Only names change, so no drive is kept busy. But an archive is written anew for that.

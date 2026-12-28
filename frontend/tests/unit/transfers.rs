@@ -208,7 +208,7 @@ fn a_drop_with_alt_makes_a_shortcut(cx: &mut TestAppContext) {
 fn copied_content_becomes_a_file_with_a_name_in_the_language(cx: &mut TestAppContext) {
     let place = Folder::new();
     let mut test = Test::new(&place, cx);
-    test.start(FileWork::Save { inside: place.0.clone(), content: Content::Text(b"words".into()) });
+    test.start(FileWork::Paste { inside: place.0.clone(), content: Content::Text(b"words".into()) });
     test.ended();
     assert_eq!(place.read("New text.txt"), "words");
 }
