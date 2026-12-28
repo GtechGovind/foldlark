@@ -117,8 +117,13 @@ impl Render for FirstRun {
             )
             .child(wide_row(t("settings.theme"), choice("settings.theme", self.theme, THEMES, choose, cx)))
             .child(row(
-                t("settings.import"),
-                switch(t("settings.import"), self.from_explorer, set(|page, is_on| page.from_explorer = is_on), cx),
+                t("settings.import.at_start"),
+                switch(
+                    t("settings.import.at_start"),
+                    self.from_explorer,
+                    set(|page, is_on| page.from_explorer = is_on),
+                    cx,
+                ),
             ))
             .children(of_windows)
             .children(updates)

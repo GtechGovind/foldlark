@@ -19,6 +19,7 @@ use super::{
     theme::{colors, low_shadow},
     touch,
 };
+use crate::menus;
 
 /// A square button with one of our icons. The label is read aloud and shown at the pointer.
 pub fn icon_button(id: impl Into<ElementId>, icon: &str, label: impl Into<SharedString>) -> Button {
@@ -127,10 +128,21 @@ pub fn choice<T: Copy + PartialEq + 'static>(
     change: impl Fn(T, &mut Window, &mut App) + Clone + 'static,
     cx: &App,
 ) -> Div {
+    choice_of(name, now, values.into_iter().map(|(value, label)| (value, label, t(label).into())), change, cx)
+}
+
+/// Like [`choice`], with a text of its own for each value.
+pub fn choice_of<T: Copy + PartialEq + 'static>(
+    name: &'static str,
+    now: impl Into<Option<T>>,
+    values: impl IntoIterator<Item = (T, &'static str, SharedString)>,
+    change: impl Fn(T, &mut Window, &mut App) + Clone + 'static,
+    cx: &App,
+) -> Div {
     let (colors, now) = (colors(cx), now.into());
-    let one = |(value, label): (T, &'static str)| {
+    let one = |(value, label, text): (T, &'static str, SharedString)| {
         let (is_chosen, change) = (now == Some(value), change.clone());
-        pressable(SharedString::from(format!("{name}-{label}")), format!("{}, {}", t(name), t(label)), cx)
+        pressable(SharedString::from(format!("{name}-{label}")), format!("{}, {text}", t(name)), cx)
             .debug_selector(|| format!("{name}-{label}"))
             .role(Role::RadioButton)
             .aria_toggled(is_chosen.into())
@@ -144,7 +156,7 @@ pub fn choice<T: Copy + PartialEq + 'static>(
             .cursor_pointer()
             .font_weight(FontWeight(if is_chosen { 640. } else { 480. }))
             .when(is_chosen, |one| one.bg(colors.panel).shadow(low_shadow(cx)))
-            .child(t(label))
+            .child(text)
             .on_click(move |_, window, cx| change(value, window, cx))
     };
     let track = Rgba { a: 1., ..colors.frame };
@@ -152,7 +164,8 @@ pub fn choice<T: Copy + PartialEq + 'static>(
     all.children(values.into_iter().map(one))
 }
 
-/// A button that shows the chosen value, and where the menu of the others opens, known once it is drawn.
+/// A button that shows the chosen value, and where the menu of the others opens, known once it is drawn. The menu ends
+/// where the button ends, so that it stays on its page.
 pub fn drop_button(
     label: &'static str,
     chosen: impl Into<SharedString>,
@@ -169,7 +182,10 @@ pub fn drop_button(
         .font_weight(FontWeight(560.))
         .child(div().max_w(px(240.)).truncate().child(chosen))
         .child(icon("chevron-down", px(16.)).text_color(colors(cx).text))
-        .on_prepaint(move |bounds, _, _| drawn.set(bounds.bottom_left() + gpui::point(px(0.), px(4.))));
+        .on_prepaint(move |bounds, _, _| {
+            let left = bounds.left().min(bounds.right() - menus::WIDTH);
+            drawn.set(gpui::point(left, bounds.bottom() + px(4.)));
+        });
     (button, below)
 }
 

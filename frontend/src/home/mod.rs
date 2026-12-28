@@ -27,7 +27,7 @@ use backend_core::{
     home::{Never, Reason},
     items::{ItemKind, ItemPath},
     logs::{Job, events},
-    settings::{HomePart, home_parts},
+    settings::{HomePart, Language, home_parts},
 };
 use backend_engine::{
     eject::Care,
@@ -41,7 +41,7 @@ use moment::{Device, Group};
 use crate::{
     app::{Backend, Run},
     preview::Cover,
-    ui::icons,
+    ui::{icons, language},
 };
 
 /// The first files and the first folder are large, on top of the page.
@@ -70,6 +70,8 @@ pub struct HomeView {
     recent: Vec<Rc<Item>>,
     /// What the cards and the list were made for.
     parts: Parts,
+    /// The language of all these texts.
+    language: Language,
     /// What one click opens together again.
     groups: Vec<Rc<Group>>,
     /// Connected drives with their newest files.
@@ -181,6 +183,7 @@ impl HomeView {
         let mut this = Self {
             run,
             parts: Parts::wanted(cx),
+            language: language::now(),
             engine,
             files: Vec::new(),
             folders: Vec::new(),
@@ -342,6 +345,15 @@ impl HomeView {
         self.parts = Parts::wanted(cx);
         self.follow_drives(cx);
         self.follow_downloads(cx);
+    }
+
+    /// Says everything again after a change of the language.
+    fn follow_language(&mut self, cx: &mut Context<Self>) {
+        self.language = language::now();
+        for row in &mut self.drives {
+            (row.name, row.space) = words::drive(&row.drive);
+        }
+        self.refresh(cx);
     }
 
     fn end_opening(&mut self, result: Result<usize, &'static str>) {

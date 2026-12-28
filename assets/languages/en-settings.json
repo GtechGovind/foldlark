@@ -199,6 +199,7 @@
   "settings.filters": "Filters",
   "settings.shortcuts": "Shortcuts",
   "settings.import": "Pins and options of File Explorer",
+  "settings.import.at_start": "Bring over pins and options from File Explorer",
   "settings.import.do": "Bring over",
   "settings.import.reading": "Reading",
   "settings.import.failed": "File Explorer could not be read",

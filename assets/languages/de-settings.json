@@ -199,6 +199,7 @@
   "settings.filters": "Filtert",
   "settings.shortcuts": "Tastenkürzel",
   "settings.import": "Angeheftetes und Optionen des Datei-Explorers",
+  "settings.import.at_start": "Angeheftetes und Optionen aus dem Datei-Explorer übernehmen",
   "settings.import.do": "Übernehmen",
   "settings.import.reading": "Wird gelesen",
   "settings.import.failed": "Der Datei-Explorer ließ sich nicht auslesen",

@@ -13,7 +13,7 @@ use crate::{
     menus::{self, Choice, Menu, Row},
     transfers::parts::{bar, text},
     ui::{
-        controls::{choice, drop_button, quiet},
+        controls::{choice_of, drop_button, quiet},
         icons::icon,
         motion,
         text::{t, t_with},
@@ -108,34 +108,41 @@ pub fn page(tool: &Tool, is_alone: bool, buttons: Vec<AnyElement>, cx: &App) -> 
 }
 
 /// One of a few values for a page in a pane. In a split view, where there is little room, a button shows the chosen one
-/// and opens the others.
+/// and opens the others. Each value has a key and a text.
 pub fn pick<T: Copy + PartialEq + 'static>(
     is_alone: bool,
     name: &'static str,
     now: T,
-    values: &'static [(T, &'static str)],
+    values: Vec<(T, &'static str, SharedString)>,
     change: impl Fn(T, &mut Window, &mut App) + Clone + 'static,
     run: &Run,
     cx: &App,
 ) -> AnyElement {
     if is_alone {
-        return choice(name, now, values.iter().copied(), change, cx).into_any_element();
+        return choice_of(name, now, values, change, cx).into_any_element();
     }
-    let chosen = values.iter().find(|(value, _)| *value == now).map_or("", |(_, label)| t(label));
+    let chosen =
+        values.iter().find(|(value, ..)| *value == now).map_or(SharedString::default(), |(.., text)| text.clone());
     let (button, below) = drop_button(name, chosen, cx);
     let run = run.clone();
     button
         .tooltip(move |window, cx| Tooltip::new(t(name)).build(window, cx))
         .on_click(move |_, window, cx| {
-            let row = |(value, label): &(T, &'static str)| {
+            let row = |(value, label, text): &(T, &'static str, SharedString)| {
                 let (value, change) = (*value, change.clone());
                 let work = move |window: &mut Window, cx: &mut App| change(value, window, cx);
-                Row { icon: None, ..Row::new("", label, Choice::Do(Rc::new(work))) }.checked(value == now)
+                Row { icon: None, name: Some(text.clone()), ..Row::new("", label, Choice::Do(Rc::new(work))) }
+                    .checked(value == now)
             };
             let menu = Menu::new(vec![values.iter().map(row).collect()]);
             menus::open(menu, below.get(), run.clone(), window, cx);
         })
         .into_any_element()
+}
+
+/// The values of [`pick`] with the words of the language.
+pub fn worded<T: Copy>(values: &[(T, &'static str)]) -> Vec<(T, &'static str, SharedString)> {
+    values.iter().map(|(value, label)| (*value, *label, t(label).into())).collect()
 }
 
 /// Lets the arrow keys walk from row to row, like Tab.

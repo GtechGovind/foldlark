@@ -13,7 +13,7 @@ use gpui_component::Disableable;
 use super::{
     count,
     duplicates::{DuplicatesView, Line, State, Sum},
-    page::{self, foot, message, pane_head, pick, progress},
+    page::{self, foot, message, pane_head, pick, progress, worded},
     rows::line_height,
 };
 use crate::{
@@ -200,7 +200,7 @@ impl Render for DuplicatesView {
         if !self.copies.is_empty() {
             let change =
                 move |keep, _: &mut Window, cx: &mut gpui::App| view.update(cx, |this, cx| this.choose(keep, cx));
-            buttons.push(pick(self.is_alone, "tools.keep", self.keep, &KEEP, change, &self.run, cx));
+            buttons.push(pick(self.is_alone, "tools.keep", self.keep, worded(&KEEP), change, &self.run, cx));
         }
         buttons.push(
             icon_button("tool-refresh", "refresh", t("tools.look_again"))

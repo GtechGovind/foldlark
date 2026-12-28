@@ -18,7 +18,7 @@ use gpui_component::Disableable;
 
 use super::{
     compare::{CompareView, State},
-    page::{self, foot, message, pane_head, pick, progress, reason},
+    page::{self, foot, message, pane_head, pick, progress, reason, worded},
 };
 use crate::{
     app::{Backend, Command, FileWork},
@@ -233,8 +233,8 @@ impl Render for CompareView {
             });
         };
         let buttons = vec![
-            pick(self.is_alone, "tools.by", self.by, &BY, change, &self.run, cx),
-            pick(self.is_alone, "tools.show", self.shows_same, &SHOW, show, &self.run, cx),
+            pick(self.is_alone, "tools.by", self.by, worded(&BY), change, &self.run, cx),
+            pick(self.is_alone, "tools.show", self.shows_same, worded(&SHOW), show, &self.run, cx),
             icon_button("tool-refresh", "refresh", t("tools.look_again"))
                 .on_click(cx.listener(|this, _, _, cx| this.look(cx)))
                 .into_any_element(),
