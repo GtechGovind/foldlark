@@ -8,7 +8,8 @@ use backend_core::{
 };
 use backend_system::operations::{self as system, OperationError, Outcome, Restore, Transfer, Work};
 
-use super::{look, work::Worker};
+use super::{look, remote::is_on_server, seen::Seen, work::Worker};
+use crate::remote::places::is_about_server;
 
 impl Worker<'_> {
     /// Lets Windows do `steps`, in order. Returns how each one ended.
@@ -16,8 +17,13 @@ impl Worker<'_> {
     /// With `finish`, stopping the job does not count: these quick steps complete something that is half done.
     pub fn perform(&self, steps: &[Step], finish: bool, heard: &mut dyn FnMut()) -> Vec<Outcome> {
         let mut outcomes = Vec::with_capacity(steps.len());
-        for group in steps.chunk_by(|one, next| std::mem::discriminant(one) == std::mem::discriminant(next)) {
-            outcomes.extend(self.perform_group(group, finish, heard));
+        let kind = |step: &Step| (std::mem::discriminant(step), is_on_server(step));
+        for group in steps.chunk_by(|one, next| kind(one) == kind(next)) {
+            outcomes.extend(if is_on_server(&group[0]) {
+                self.perform_remote(group, finish, heard)
+            } else {
+                self.perform_group(group, finish, heard)
+            });
         }
         outcomes
     }
@@ -86,8 +92,8 @@ pub fn happened_anyway(step: &Step, outcome: &Outcome, reason: OperationError) -
     if outcome.now_at.is_some() {
         return true;
     }
-    // Whatever has the name now is not ours.
-    if reason == OperationError::AlreadyExists {
+    // Whatever has the name now is not ours. A server that is lost cannot be asked.
+    if reason == OperationError::AlreadyExists || is_about_server(reason) {
         return false;
     }
     let there = |path: Option<&Path>| path.and_then(|path| look::look(path).ok()?);
@@ -97,7 +103,9 @@ pub fn happened_anyway(step: &Step, outcome: &Outcome, reason: OperationError) -
     }
     let half_moved = matches!(step, Step::Move { replace: false, .. })
         && there(step.target()).is_some_and(|now| now.kind == ItemKind::Folder);
-    half_moved || step.source().is_some_and(look::is_gone) && look::facts(step).is_ok_and(|now| was_done(step, &now))
+    half_moved
+        || step.source().is_some_and(look::is_gone)
+            && look::facts(step, &mut Seen::default()).is_ok_and(|now| was_done(step, &now))
 }
 
 /// `step` with the name the item really got, when that is not the planned one.

@@ -8,19 +8,25 @@ use std::{
     time::{Duration, Instant},
 };
 
+use backend_core::navigation::is_remote;
 use backend_system::{
     apps::is_on_network,
     media::{MediaError, PreviewFile, Wanted, load_far_picture, load_picture, load_thumbnails, saved_thumbnail},
+    operations::OperationError,
 };
+use plugin_api::remote::Progress;
 
 use super::{OpenText, Parts, Picture, Rows, THUMBNAIL_EDGE, is_picture};
-use crate::{Cancel, Events};
+use crate::{Cancel, Events, remote::copies::copy_of};
 
 /// A smaller picture file opens so fast that a small copy first would only flicker.
 const SMALL_COPY_FROM: u64 = 256 << 10;
 /// From this size on, a picture on the network is read with progress.
 const FAR_FROM: u64 = 1 << 20;
 const PROGRESS_EVERY: Duration = Duration::from_millis(100);
+/// Files on servers are copied here first, so a large one is only copied when the user opens it.
+const MAX_FAR_PICTURE: u64 = 200 << 20;
+const MAX_FAR_FILE: u64 = 20 << 20;
 /// Drawings are read whole.
 const MAX_SVG: u64 = 16 << 20;
 
@@ -42,6 +48,21 @@ pub enum Preview {
 }
 
 pub fn open(parts: &Parts, path: &Path, edge: u32, columns: usize, events: &Events<Preview>, cancel: &Cancel) {
+    if !is_remote(path) {
+        return open_here(parts, path, edge, columns, events, cancel);
+    }
+    let most = if is_picture(path) { MAX_FAR_PICTURE } else { MAX_FAR_FILE };
+    let mut progress = |now: Progress| {
+        _ = events.send(Preview::Progress { done: now.bytes_done, total: now.bytes_total });
+    };
+    match copy_of(path, most, &|| cancel.is_stopped(), &mut progress) {
+        Ok(copy) => open_here(parts, &copy, edge, columns, events, cancel),
+        Err(OperationError::Cancelled) => {}
+        Err(error) => _ = events.send(Preview::Problem(error.code())),
+    }
+}
+
+fn open_here(parts: &Parts, path: &Path, edge: u32, columns: usize, events: &Events<Preview>, cancel: &Cancel) {
     let result = match fs::metadata(path) {
         Err(error) => Err(MediaError::from(error).code()),
         Ok(details) if details.is_dir() => Err("folder"),

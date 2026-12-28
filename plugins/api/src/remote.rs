@@ -131,7 +131,7 @@ pub mod codes {
     pub const NO_SSH: &str = "no_ssh";
 
     /// Every code that the plugin has beside those of files on this PC.
-    const ALL: [&str; 37] = [
+    pub const ALL: [&str; 37] = [
         NEEDS_PASSWORD,
         WRONG_PASSWORD,
         NOT_TRUSTED,

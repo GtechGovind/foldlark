@@ -9,7 +9,10 @@ use std::{
     time::Duration,
 };
 
-use backend_core::logs::{Job, events::THUMBS_LOAD};
+use backend_core::{
+    logs::{Job, events::THUMBS_LOAD},
+    navigation::is_remote,
+};
 use backend_system::media::{self, IconOf, load_icon, load_thumbnails};
 
 use super::{Parts, Picture, Wanted, is_picture};
@@ -54,7 +57,7 @@ impl Drop for Slot<'_> {
 }
 
 pub fn thumbnails(parts: &Parts, wanted: Vec<Wanted>, edge: u32, events: &Events<(usize, Picture)>, cancel: &Cancel) {
-    let wanted: Vec<_> = wanted.into_iter().filter(|file| is_picture(&file.path)).collect();
+    let wanted: Vec<_> = wanted.into_iter().filter(|file| is_picture(&file.path) && !is_remote(&file.path)).collect();
     if wanted.is_empty() {
         return;
     }

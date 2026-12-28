@@ -9,6 +9,7 @@ mod ftp_server;
 mod http_server;
 mod s3;
 mod s3_server;
+mod shared;
 mod ssh;
 mod ssh_server;
 mod support;

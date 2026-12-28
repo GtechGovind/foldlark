@@ -12,7 +12,7 @@ use std::{
     thread,
 };
 
-use crate::support::{Folder, SECRET, USER, slow_down};
+use super::shared::{Folder, SECRET, USER, slow_down};
 
 pub struct FtpServer {
     pub port: u16,

@@ -6,13 +6,16 @@ use windows::{
     Win32::{
         Foundation::{ERROR_FILE_NOT_FOUND, WIN32_ERROR},
         System::Registry::{
-            HKEY, HKEY_CURRENT_USER, KEY_READ, KEY_WRITE, REG_OPTION_NON_VOLATILE, REG_SAM_FLAGS, REG_SZ,
-            REG_VALUE_TYPE, RegCloseKey, RegCreateKeyExW, RegDeleteKeyW, RegDeleteTreeW, RegDeleteValueW,
+            HKEY, HKEY_CURRENT_USER, KEY_READ, KEY_WRITE, REG_DWORD, REG_NOTIFY_CHANGE_LAST_SET,
+            REG_NOTIFY_CHANGE_NAME, REG_OPTION_NON_VOLATILE, REG_SAM_FLAGS, REG_SZ, REG_VALUE_TYPE, RegCloseKey,
+            RegCreateKeyExW, RegDeleteKeyW, RegDeleteTreeW, RegDeleteValueW, RegEnumKeyExW, RegNotifyChangeKeyValue,
             RegOpenKeyExW, RegQueryInfoKeyW, RegQueryValueExW, RegSetValueExW,
         },
     },
-    core::{HSTRING, Result},
+    core::{HSTRING, PWSTR, Result},
 };
+
+use crate::signal::Signal;
 
 /// An open key. Paths are below it.
 pub struct Key(HKEY);
@@ -27,6 +30,24 @@ pub struct Value {
 impl Value {
     pub fn text(text: &str) -> Self {
         Self { kind: REG_SZ, data: text.encode_utf16().chain([0]).flat_map(u16::to_le_bytes).collect() }
+    }
+
+    #[cfg(test)]
+    pub fn from_number(number: u32) -> Self {
+        Self { kind: REG_DWORD, data: number.to_le_bytes().into() }
+    }
+
+    /// `None` when it is no text.
+    pub fn as_text(&self) -> Option<String> {
+        let units: Vec<u16> = self.data.as_chunks::<2>().0.iter().map(|pair| u16::from_le_bytes(*pair)).collect();
+        let text = units.split(|unit| *unit == 0).next().unwrap_or_default();
+        (self.kind == REG_SZ).then(|| String::from_utf16_lossy(text))
+    }
+
+    /// `None` when it is no number.
+    pub fn number(&self) -> Option<u32> {
+        let bytes = self.data.as_slice().try_into().ok()?;
+        (self.kind == REG_DWORD).then(|| u32::from_le_bytes(bytes))
     }
 }
 
@@ -86,6 +107,32 @@ impl Key {
             .ok()?;
         data.truncate(size as usize);
         Ok(Some(Value { kind, data }))
+    }
+
+    /// The names of the keys directly inside.
+    pub fn names(&self) -> Vec<String> {
+        let mut names = Vec::new();
+        // The longest name of a key, with the zero at its end.
+        let mut name = [0; 256];
+        loop {
+            let mut length = name.len() as u32;
+            let at = names.len() as u32;
+            // SAFETY: the key is open, and Windows writes at most `length` letters to `name`.
+            let read = unsafe {
+                RegEnumKeyExW(self.0, at, Some(PWSTR(name.as_mut_ptr())), &mut length, None, None, None, None)
+            };
+            if read.is_err() {
+                return names;
+            }
+            names.push(String::from_utf16_lossy(name.get(..length as usize).unwrap_or_default()));
+        }
+    }
+
+    /// Sets `changed` once, when something in this key or below it changes.
+    pub fn tell_changes(&self, changed: &Signal) -> Result<()> {
+        let what = REG_NOTIFY_CHANGE_NAME | REG_NOTIFY_CHANGE_LAST_SET;
+        // SAFETY: the key and the event are open. When either is closed Windows forgets the wish.
+        unsafe { RegNotifyChangeKeyValue(self.0, true, what, Some(changed.handle()), true) }.ok()
     }
 
     /// Writes a value, or removes it for `None`.
@@ -157,4 +204,4 @@ fn found(result: WIN32_ERROR) -> Result<bool> {
 
 #[cfg(test)]
 #[path = "../../tests/unit/shell/registry.rs"]
-pub(super) mod tests;
+pub(crate) mod tests;

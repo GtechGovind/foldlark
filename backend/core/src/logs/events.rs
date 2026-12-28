@@ -40,6 +40,8 @@ pub const PANE_SPLIT: &str = "pane.split";
 pub const PLUGIN_CALL: &str = "plugin.call";
 pub const PREVIEW_OPEN: &str = "preview.open";
 pub const RECYCLE_RESTORE: &str = "recycle.restore";
+/// A folder on a server was opened, or the app signed in there.
+pub const REMOTE_OPEN: &str = "remote.open";
 pub const SEARCH_RUN: &str = "search.run";
 pub const SELECTION_CHANGE: &str = "selection.change";
 pub const STORE_OPEN: &str = "store.open";

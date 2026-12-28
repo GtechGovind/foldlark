@@ -2,8 +2,10 @@
 //!
 //! Each drive is asked on its own thread, so a sleeping or dead one never makes the others wait.
 
+mod linux;
 mod watch;
 
+pub use linux::{Permissions, linux_path, linux_permissions, linux_root, linux_systems, watch_linux_systems, wsl};
 pub use watch::watch_drives;
 
 use crate::folders::{FolderError, long_path};

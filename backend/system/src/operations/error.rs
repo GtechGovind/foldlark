@@ -32,6 +32,8 @@ pub enum OperationError {
     DeletedForGood,
     /// The cloud service could not deliver the file.
     CloudUnavailable,
+    /// A server said no, or could not be asked. The code says why.
+    Remote(&'static str),
     /// The job stopped before this item was finished.
     Cancelled,
     /// Windows gave a reason that has no code of ours.
@@ -56,6 +58,7 @@ impl OperationError {
             Self::NoRecycleBin => "no_recycle_bin",
             Self::DeletedForGood => "deleted_for_good",
             Self::CloudUnavailable => "cloud_unavailable",
+            Self::Remote(code) => code,
             Self::Cancelled => "cancelled",
             Self::Failed => "failed",
         }

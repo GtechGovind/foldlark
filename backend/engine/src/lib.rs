@@ -11,6 +11,7 @@ pub mod home;
 mod index;
 pub mod media;
 pub mod operations;
+pub mod remote;
 mod running;
 pub mod search;
 mod session;
@@ -34,6 +35,7 @@ pub struct Engine {
     pub home: home::Home,
     pub media: media::Media,
     pub operations: operations::Operations,
+    pub remote: remote::Remote,
     pub search: search::Search,
     pub settings: settings::SettingsStore,
     pub shell: shell::Shell,
@@ -44,6 +46,7 @@ impl Engine {
     pub fn new(data: &Path) -> Self {
         let shared = Shared::new(data);
         let git = git::Git::new(data);
+        let settings = settings::SettingsStore::new(&shared);
         Self {
             drives: drives::Drives,
             files: files::Files,
@@ -52,7 +55,8 @@ impl Engine {
             media: media::Media::new(&shared),
             operations: operations::Operations::new(&shared),
             search: search::Search::new(&shared, git),
-            settings: settings::SettingsStore::new(&shared),
+            remote: remote::Remote::new(&shared, &settings),
+            settings,
             shell: shell::Shell,
         }
     }

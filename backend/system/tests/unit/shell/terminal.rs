@@ -32,3 +32,9 @@ fn a_local_drive_keeps_its_letter() {
     let folder = env::temp_dir();
     assert_eq!(with_share(folder.clone()), folder);
 }
+
+#[test]
+fn a_folder_in_linux_opens_linux() {
+    assert_eq!(quoted(&for_linux("Ubuntu", "/home/a b")), r#""--distribution" "Ubuntu" "--cd" "/home/a b""#);
+    assert_eq!(quoted(&[r#"a" --exec "x"#, r"b\", r#"c\"d"#]), r#""a\" --exec \"x" "b\\" "c\\\"d""#);
+}
