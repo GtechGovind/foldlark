@@ -26,7 +26,7 @@ impl TestFolder {
     }
 
     fn open(&self, look: Look) -> (Running<FolderEvent>, OpenFolder) {
-        Files.open(&Place::Folder(self.0.clone()), look).unwrap()
+        Files::new(&Archives::new(&self.0)).open(&Place::Folder(self.0.clone()), look).unwrap()
     }
 }
 
@@ -154,7 +154,7 @@ fn a_folder_that_can_no_longer_be_followed_stays_on_screen() {
 #[test]
 fn the_day_starts_at_midnight_on_the_users_clock() {
     let midnight = start_of_today().duration_since(UNIX_EPOCH).unwrap().as_secs() as i64;
-    let offset = Files.clock_offset();
+    let offset = clock_offset();
     assert_eq!((midnight + offset) % DAY as i64, 0);
     assert!((-11 * 3600..=13 * 3600).contains(&offset));
 }
@@ -189,6 +189,7 @@ fn deleted_items_with_the_same_name_stay_apart() {
             ..Rows::default()
         };
         let mut folder = Folder {
+            archives: Archives::new(Path::new("")),
             place: Place::RecycleBin,
             look: Look::default(),
             rows,

@@ -88,11 +88,6 @@ impl Shell {
         })
     }
 
-    /// Runs a verb from [`Self::offers`], such as Print. Sends an error code when it failed.
-    pub fn run_verb(&self, file: PathBuf, verb: Verb) -> io::Result<Running<&'static str>> {
-        once("verb", move || shell::run_verb(&file, verb))
-    }
-
     /// Opens a folder in File Explorer, or shows a file selected in its folder.
     ///
     /// `place` can also be a Windows name such as `shell:ControlPanelFolder`.
@@ -142,6 +137,11 @@ impl Shell {
     /// `update`. Called inside one, the next event would find the app already in use.
     pub fn drag(&self, files: &[PathBuf]) -> Dragged {
         input::drag_out(files)
+    }
+
+    /// Whether the pointer is over the window that the mouse button was pressed in.
+    pub fn is_over_own_window(&self) -> bool {
+        input::is_over_own_window()
     }
 }
 

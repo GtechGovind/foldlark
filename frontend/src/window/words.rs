@@ -72,6 +72,9 @@ pub fn blocked(needs: Needs) -> &'static str {
         Needs::OtherFolder => "window.blocked.not_a_folder",
         Needs::Undo => "window.blocked.nothing_to_undo",
         Needs::Redo => "window.blocked.nothing_to_redo",
+        Needs::OnDisk => "window.blocked.in_archive",
+        Needs::CanChange => "window.blocked.read_only_archive",
+        Needs::Archives | Needs::Packed => "window.blocked.no_archive",
     }
 }
 

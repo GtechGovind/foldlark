@@ -71,6 +71,7 @@ pub enum Part {
     IndexState,
     Explore,
     Never,
+    AddOns,
     Shortcuts,
     Summon,
     Takeover,

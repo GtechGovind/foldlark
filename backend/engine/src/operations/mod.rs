@@ -3,6 +3,7 @@
 //! `core::operations` decides, `system::operations` does the work, and this part joins them. Every step goes
 //! the same way: save it in the journal, do it, mark how it ended.
 
+mod adding;
 mod again;
 mod ask;
 mod bin;
@@ -15,6 +16,9 @@ mod kill_tests;
 #[path = "../../tests/unit/operations/log.rs"]
 mod log_tests;
 mod look;
+mod packed;
+mod reading;
+mod repack;
 mod settle;
 #[cfg(test)]
 #[path = "../../tests/unit/operations/settle.rs"]
@@ -60,7 +64,10 @@ use backend_core::{
 };
 use backend_system::operations::has_recycle_bin;
 
-use crate::{Cancel, Running, Shared};
+use crate::{
+    Cancel, Running, Shared,
+    archives::{Archives, How, Password},
+};
 pub use again::{delete_for_good, retry};
 use settle::Settled;
 use talk::Talk;
@@ -72,6 +79,7 @@ use work::Worker;
 #[derive(Clone)]
 pub struct Operations {
     shared: Shared,
+    archives: Archives,
     turns: Turns,
     settled: Arc<Mutex<Settled>>,
     /// Tests turn this off to work as on a USB drive.
@@ -117,6 +125,45 @@ pub enum Task {
     /// The given entry of the history, or the newest one.
     Undo(Option<OperationId>),
     Redo(Option<OperationId>),
+    /// Unpacks each archive into the folder `to`.
+    Extract {
+        archives: Vec<ItemPath>,
+        to: ItemPath,
+        layout: Layout,
+    },
+    /// Makes the new archive `to`.
+    Pack {
+        items: Vec<ItemPath>,
+        to: ItemPath,
+        how: How,
+    },
+    /// Reads everything in archives, to find out whether it is complete.
+    Test(Vec<ItemPath>),
+    /// Takes items of an archive out for a while. [`Summary::fetched`] says where they are.
+    Fetch {
+        items: Vec<ItemPath>,
+        reason: Fetched,
+    },
+}
+
+/// What items are taken out of an archive for.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Fetched {
+    /// To open them in another app, which must not save its changes there.
+    Open,
+    Clipboard,
+    Drag,
+}
+
+/// Where the content of an archive goes.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Layout {
+    /// Straight into the folder.
+    Here,
+    /// Into a new folder with the name of the archive.
+    Folder,
+    /// Like `Here` when it is one item, and like `Folder` when it is more.
+    Smart,
 }
 
 /// What a job tells the window.
@@ -163,6 +210,15 @@ pub enum Question {
         count: usize,
         example: ItemPath,
     },
+    /// Answer with [`Reply::Password`]. `wrong` when the last one did not fit.
+    Password {
+        archive: ItemPath,
+        wrong: bool,
+    },
+    /// It becomes so large that it may only be made to fill the drive.
+    LargeArchive {
+        archive: ItemPath,
+    },
 }
 
 /// A delete that needs a clear yes. With `dangers`, ask twice.
@@ -183,9 +239,10 @@ pub struct DeleteQuestion {
 }
 
 /// The user's answer to a [`Question`].
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Reply {
     Conflict { answer: Answer, same_for_the_rest: bool },
+    Password(Password),
     Yes,
     No,
 }
@@ -219,6 +276,10 @@ pub struct Summary {
     pub made: Option<ItemPath>,
     /// The entry that Undo or Redo worked on. Trying again must not take another one.
     pub reversed: Option<OperationId>,
+    /// Files in archives that were found to be complete.
+    pub tested: Option<u64>,
+    /// Where the items of [`Task::Fetch`] are now, in the same order.
+    pub fetched: Vec<ItemPath>,
 }
 
 /// The undo history and what the user must be told about it.
@@ -265,8 +326,14 @@ impl Job {
 }
 
 impl Operations {
-    pub(crate) fn new(shared: &Shared) -> Self {
-        Self { shared: shared.clone(), turns: Turns::default(), settled: Arc::default(), has_bin: has_recycle_bin }
+    pub(crate) fn new(shared: &Shared, archives: &Archives) -> Self {
+        Self {
+            shared: shared.clone(),
+            archives: archives.clone(),
+            turns: Turns::default(),
+            settled: Arc::default(),
+            has_bin: has_recycle_bin,
+        }
     }
 
     /// Does `task` when all earlier ones are done.

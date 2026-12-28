@@ -85,8 +85,9 @@ fn every_control_changes_the_field_it_names_and_no_other() {
         assert_eq!(names.join(" "), expected, "{label}");
         fields.extend(names);
     }
-    // No other field is without a control. The drives have switches made from what is there, and the window is moved.
-    fields.extend(["index_skips", "window"].map(String::from));
+    // No other field is without a control. Drives and add-ons have switches made from what is there, and the window
+    // is moved.
+    fields.extend(["add_ons", "index_skips", "menus", "window"].map(String::from));
     let mut every: Vec<_> = serde_json::to_value(&start).unwrap().as_object().unwrap().keys().cloned().collect();
     every.sort();
     fields.sort();
@@ -97,6 +98,7 @@ fn every_control_changes_the_field_it_names_and_no_other() {
 fn every_text_is_in_the_language_file() {
     let mut keys =
         vec!["settings.found_none", "settings.index.drive", "settings.problem.save", "settings.summon.taken"];
+    keys.extend(["settings.add_on.slow", "settings.add_on.crashed", "settings.add_on.off", "settings.add_on.use"]);
     for page in PAGES {
         keys.push(page.title);
         keys.extend(page.columns.into_iter().flatten().map(|group| group.title));

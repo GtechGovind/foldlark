@@ -2,19 +2,27 @@
 //!
 //! Nothing here happens by itself: the user turns it on in Settings.
 
-use std::{ffi::OsStr, io, path::Path};
+use std::{
+    ffi::OsStr,
+    io,
+    path::{Path, PathBuf},
+    time::Duration,
+};
 
 use backend_core::logs::{Job, events};
 use backend_system::shell::{
     ShellError, pass_on,
     program::{self, installed_program},
     registry::Key,
-    takeover,
+    takeover, wait_for_selection,
 };
 
 pub use backend_system::shell::{explorer_words, takeover::Takeover, trim_memory};
 
 use crate::Running;
+
+/// Windows itself gives up earlier.
+const SELECTS_WITHIN: Duration = Duration::from_secs(15);
 
 type Done = Result<(), &'static str>;
 
@@ -75,6 +83,16 @@ pub fn refresh_program() {
         }
         Ok(())
     });
+}
+
+/// Another program asked for `folder`, and may say in a moment which file in it it means. Sends the first one.
+pub fn selection_in(folder: PathBuf) -> io::Result<Running<PathBuf>> {
+    Running::start("selection from outside", move |events, cancel| {
+        let items = wait_for_selection(&folder, SELECTS_WITHIN, &|| cancel.is_stopped());
+        if let Some(item) = items.into_iter().next() {
+            events.send(item);
+        }
+    })
 }
 
 /// Passes a place that only Windows can show on to File Explorer. For a start that does only this:

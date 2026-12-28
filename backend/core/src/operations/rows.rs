@@ -21,6 +21,7 @@ pub fn step_name(step: &Step) -> &'static str {
         Step::New { kind: ItemKind::File, .. } => "new_file",
         Step::New { kind: ItemKind::Folder, .. } => "new_folder",
         Step::Recycle { .. } => "recycle",
+        Step::Unpack { .. } => "unpack",
         Step::Restore { .. } => "restore",
         Step::Delete { .. } => "delete",
     }
@@ -38,6 +39,7 @@ pub fn read_step(row: &Row, first: usize) -> rusqlite::Result<Step> {
         "new_file" => Step::New { path: target()?, kind: ItemKind::File },
         "new_folder" => Step::New { path: target()?, kind: ItemKind::Folder },
         "recycle" => Step::Recycle { path: source()? },
+        "unpack" => Step::Unpack { from: source()?, to: target()? },
         "restore" => Step::Restore { bin: source()?, to: target()? },
         "delete" => Step::Delete { path: source()? },
         _ => return Err(rusqlite::Error::InvalidQuery),

@@ -54,6 +54,14 @@ pub fn open_from_outside(folder: ItemPath, item: Option<ItemPath>, place: Option
     open_with(Tabs::new(place), Some(start), None, item, cx);
 }
 
+/// Selects this item of the folder that was just opened. Its name came later than the folder.
+pub fn select_from_outside(item: &ItemPath, cx: &mut App) {
+    if let Some((handle, view)) = windows(cx).first().cloned() {
+        // A window that is closing has nothing to select.
+        let _ = handle.update(cx, |_, window, cx| view.update(cx, |this, cx| this.reveal(item, window, cx)));
+    }
+}
+
 /// Whether the window used last can run this action now. If not, a short fixed reason.
 ///
 /// With `on` it can only when exactly this item is selected.

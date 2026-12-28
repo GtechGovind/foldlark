@@ -6,7 +6,10 @@ mod watch;
 
 pub use watch::watch_drives;
 
-use crate::folders::{FolderError, long_path};
+use crate::{
+    folders::{FolderError, long_path},
+    shell::rules,
+};
 use backend_core::logs::{Job, events};
 use std::{
     path::{Path, PathBuf},
@@ -76,7 +79,7 @@ pub struct Space {
 
 /// Sends every drive at once as `Waiting`, then each again as its answers arrive.
 ///
-/// Ends when all have answered, after 20 seconds, or when `stopped`. Logs `drives.list`, so the caller must not.
+/// Those an administrator hides are left out. Ends when all have answered, after 20 seconds, or when `stopped`. Logs `drives.list`, so the caller must not.
 pub fn list_drives(stopped: &dyn Fn() -> bool, on_drive: &mut dyn FnMut(Drive)) -> Result<(), FolderError> {
     let job = Job::start(events::DRIVES_LIST);
     let letters = letters();
@@ -86,7 +89,9 @@ pub fn list_drives(stopped: &dyn Fn() -> bool, on_drive: &mut dyn FnMut(Drive)) 
         return Err(error);
     }
     let roots = (b'A'..=b'Z').filter(|letter| letters & bit(*letter) != 0);
-    let roots: Vec<PathBuf> = roots.map(|letter| format!(r"{}:\", char::from(letter)).into()).collect();
+    let hidden = rules::Drives::hidden();
+    let roots = roots.map(|letter| PathBuf::from(format!(r"{}:\", char::from(letter))));
+    let roots: Vec<PathBuf> = roots.filter(|root| !hidden.have(root)).collect();
     let count = roots.len() as u64;
     if ask_all(roots, ask, ANSWER_LIMIT, stopped, on_drive) {
         job.done(Some(count));

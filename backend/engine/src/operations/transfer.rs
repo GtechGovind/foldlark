@@ -33,6 +33,8 @@ pub enum Mode {
     Move,
     Restore,
     Rename,
+    /// From the folder where an archive was unpacked.
+    Unpack,
 }
 
 impl Mode {
@@ -42,6 +44,7 @@ impl Mode {
             Self::Move => OperationKind::Move,
             Self::Restore => OperationKind::Restore,
             Self::Rename => OperationKind::Rename,
+            Self::Unpack => OperationKind::Extract,
         }
     }
 
@@ -49,7 +52,8 @@ impl Mode {
         match self {
             Self::Copy => Step::Copy { from, to, replace },
             Self::Restore => Step::Restore { bin: from, to },
-            Self::Move | Self::Rename => Step::Move { from, to, replace },
+            Self::Unpack if !replace => Step::Unpack { from, to },
+            Self::Move | Self::Rename | Self::Unpack => Step::Move { from, to, replace },
         }
     }
 }
@@ -211,7 +215,7 @@ impl Transfers {
         let decision = match self.ask.conflicts.found(conflict.clone(), identical) {
             None => return Vec::new(),
             Some(Decision::Merge) => match self.mode {
-                Mode::Copy | Mode::Move => return self.merge(worker, conflict),
+                Mode::Copy | Mode::Move | Mode::Unpack => return self.merge(worker, conflict),
                 // The bin has no path to single items inside a folder. Next to the other one nothing is lost.
                 Mode::Restore => Decision::KeepBoth,
                 Mode::Rename => {

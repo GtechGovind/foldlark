@@ -22,6 +22,12 @@ The first version.
   be taken back on its own. Nothing is replaced without asking, and a replaced file goes to the Recycle Bin.
 - **Recycle Bin** with restore, delete for good and empty.
 - **Preview with Space** for pictures and for text of any size, and a details panel beside the files.
+- **Archives open like folders:** zip, 7z, rar, tar, zst, xz, cab and iso. Extract, make and test them, with
+  passwords for zip files, and change zip, 7z and tar files in place.
+- **Menus, icons and previews of your other programs,** such as Office. They run in a program of their own, so one
+  that crashes or hangs is left out and the app goes on. The right-click menus can be changed to your taste.
+- **The command `lark`** opens folders, shows files and runs actions from a terminal. Keys of your choice show or
+  hide the app.
 - **Home** shows the files, folders and apps you may need next, and says why. Anything can be hidden from it for
   good.
 - **Pins and drives in the sidebar,** with free space.
@@ -42,8 +48,7 @@ The first version.
 - The files are not signed yet, so Windows may warn before the first start. Compare the checksum first, as
   [SECURITY.md](SECURITY.md) shows.
 - Only for PCs with an Intel or AMD processor, and only in English.
-- The desktop, the taskbar, phones, the Control Panel and zip files stay with File Explorer.
-- Items that other programs add to the right-click menu are not shown.
+- The desktop, the taskbar, phones and the Control Panel stay with File Explorer.
 - Shortcuts to files cannot be made yet.
-- The preview shows pictures and text. Other files show their icon.
+- The preview shows pictures, text, archives, and what your other programs can preview.
 - [docs/user-guide.md](docs/user-guide.md) describes everything in this version and its known limits.

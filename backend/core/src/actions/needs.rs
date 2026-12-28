@@ -20,6 +20,14 @@ pub enum Needs {
     OtherFolder,
     Undo,
     Redo,
+    /// Not in an archive, because Windows and other apps cannot look in there.
+    OnDisk,
+    /// The open folder is not in an archive that can only be read.
+    CanChange,
+    /// Only archives are selected, or an open one with nothing selected.
+    Archives,
+    /// Archives, or something in an open one.
+    Packed,
 }
 
 /// What is true in the active pane right now.
@@ -37,6 +45,12 @@ pub struct Situation {
     pub other_in_folder: bool,
     pub can_undo: bool,
     pub can_redo: bool,
+    /// The open folder is an archive, or in one.
+    pub in_archive: bool,
+    /// That archive cannot be changed.
+    pub is_read_only: bool,
+    /// Every selected item is an archive.
+    pub only_archives: bool,
 }
 
 impl Needs {
@@ -55,6 +69,11 @@ impl Needs {
             Self::OtherFolder => now.other_in_folder,
             Self::Undo => now.can_undo,
             Self::Redo => now.can_redo,
+            Self::OnDisk => !now.in_archive,
+            Self::CanChange => !now.is_read_only,
+            Self::Archives if now.selected == 0 => now.in_archive,
+            Self::Archives => now.only_archives,
+            Self::Packed => now.in_archive || (now.selected > 0 && now.only_archives),
         }
     }
 
@@ -73,6 +92,9 @@ impl Needs {
             Self::OtherFolder => "not_a_folder",
             Self::Undo => "nothing_to_undo",
             Self::Redo => "nothing_to_redo",
+            Self::OnDisk => "in_archive",
+            Self::CanChange => "read_only_archive",
+            Self::Archives | Self::Packed => "no_archive",
         }
     }
 }

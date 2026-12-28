@@ -171,6 +171,10 @@ pub fn open_window(ask: Ask, job: Job, cx: &mut App) {
         Ask::OpenIn { path, select, place } => (path, select, Some(place)),
     };
     let folder = if select { path.parent().unwrap_or(&path).to_owned() } else { path.clone() };
+    // Nobody named a file yet. A copy for a test must not get on Windows' list of open folders.
+    if !select && place.is_none() && std::env::var_os(instance::DATA).is_none() {
+        select_later(folder.clone(), cx);
+    }
     window::open_from_outside(folder, select.then_some(path), place, job, cx);
     cx.activate(true);
 }
@@ -180,4 +184,19 @@ pub fn open_window_on(screen: Screen, cx: &mut App) {
     background::wake(cx);
     window::open_on(screen, cx);
     cx.activate(true);
+}
+
+/// Windows says only after the folder is open which file "Show in folder" of another program means.
+fn select_later(folder: PathBuf, cx: &App) {
+    // Without a thread the folder opens without a selected file.
+    let Ok(selection) = explorer::selection_in(folder) else { return };
+    cx.spawn(async move |cx| {
+        if let Some(item) = selection.next().await {
+            cx.update(|cx| {
+                window::select_from_outside(&item, cx);
+                cx.activate(true);
+            });
+        }
+    })
+    .detach();
 }

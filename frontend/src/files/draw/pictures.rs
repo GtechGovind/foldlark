@@ -17,7 +17,7 @@ use backend_engine::{
 };
 use gpui::{App, Context, Global, RenderImage, Task, Window};
 
-use crate::files::{FolderView, sizes::ROW_ICON, words::Kind};
+use crate::files::{FolderView, draw::others::Others, sizes::ROW_ICON, words::Kind};
 use crate::{app::Backend, preview::to_image};
 
 /// Scrolling asks for pictures at most this often.
@@ -38,6 +38,8 @@ pub struct Pictures {
     timer: Option<Task<()>>,
     /// Dropping them stops loading what scrolled away.
     readers: Vec<Task<()>>,
+    /// What other programs have for them, also by `picture_name`.
+    pub(super) others: Others,
 }
 
 #[derive(Clone)]
@@ -55,12 +57,15 @@ pub enum Found {
     Coming,
     /// It has none, so nobody asks again.
     Nothing,
+    /// An icon, or a small picture of a file that is one.
     Picture(Arc<RenderImage>),
+    /// What is inside a file, from another program.
+    Inside(Arc<RenderImage>),
 }
 
 impl Found {
     pub fn image(self) -> Option<Arc<RenderImage>> {
-        if let Self::Picture(image) = self { Some(image) } else { None }
+        if let Self::Picture(image) | Self::Inside(image) = self { Some(image) } else { None }
     }
 }
 
@@ -82,12 +87,13 @@ impl Pictures {
 
     /// Forgets every picture and frees its memory on the graphics card.
     pub fn clear(&mut self, window: Option<&mut Window>, cx: &mut App) {
-        let loaded = std::mem::take(self).loaded;
-        free(loaded.into_values().filter_map(|loaded| loaded.found.image()), window, cx);
+        let old = std::mem::take(self);
+        let loaded = old.loaded.into_values().filter_map(|loaded| loaded.found.image());
+        free(loaded.chain(old.others.into_images()), window, cx);
     }
 }
 
-fn free(images: impl Iterator<Item = Arc<RenderImage>>, mut window: Option<&mut Window>, cx: &mut App) {
+pub(super) fn free(images: impl Iterator<Item = Arc<RenderImage>>, mut window: Option<&mut Window>, cx: &mut App) {
     for image in images {
         cx.drop_image(image, window.as_deref_mut());
     }
@@ -110,6 +116,9 @@ impl FolderView {
     /// The picture or icon to draw for this item now.
     pub(in crate::files) fn found(&self, position: usize, window: &Window, cx: &App) -> Found {
         let item = &self.rows.items[position];
+        if let Some(found) = self.pictures.others.found(picture_name(&self.rows, position)) {
+            return found;
+        }
         if let Some(ending) = shared_ending(item) {
             let icons = cx.try_global::<SharedIcons>();
             let icon = icons.and_then(|icons| icons.0.get(&(ending, self.pixels(window))));
@@ -143,6 +152,9 @@ impl FolderView {
         let far = self.pictures.loaded.extract_if(|name, _| !names.contains(name.as_str()));
         let far: Vec<_> = far.filter_map(|(_, loaded)| loaded.found.image()).collect();
         free(far.into_iter(), Some(window), cx);
+        let far = self.pictures.others.keep_only(&names);
+        free(far.into_iter(), Some(window), cx);
+        self.ask_others(rows.start.min(count)..near.end, edge, window, cx);
 
         let (mut thumbnails, mut icons, mut shared) = (Vec::new(), Vec::new(), Vec::new());
         // What is on screen comes first, then what comes next when scrolling on.
@@ -169,7 +181,8 @@ impl FolderView {
             let wanted = Loaded { found: Found::Coming, size: item.size, modified: item.modified, edge };
             if matches!(kind, Kind::Other | Kind::App) {
                 icons.push((path, name.to_owned(), wanted));
-            } else if self.chosen.thumbnails && kind.is_picture() {
+            } else if self.chosen.thumbnails && kind.is_picture() && self.rows.archive.is_none() {
+                // In an archive each one would have to be unpacked first.
                 thumbnails.push((path, name.to_owned(), wanted));
             }
         }

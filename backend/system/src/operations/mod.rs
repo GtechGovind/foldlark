@@ -22,7 +22,8 @@ pub use error::OperationError;
 pub use recycle_bin::{BinItem, empty_recycle_bin, has_recycle_bin, list_recycle_bin};
 
 pub(crate) use com::on_com_thread;
-pub(crate) use items::{item_at, shell_path, take_text};
+pub(crate) use items::item_at;
+pub use items::{shell_path, take_text};
 
 use std::{ffi::OsStr, path::Path};
 

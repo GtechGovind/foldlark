@@ -2,6 +2,8 @@
 
 mod facts;
 mod glance;
+mod looks;
+mod page;
 mod pictures;
 mod preview;
 #[cfg(test)]
@@ -18,11 +20,14 @@ use std::{
 
 use backend_system::media::{Pixels, ThumbnailCache, Wanted as SystemWanted};
 
-use crate::{Running, Shared};
+use plugin_api::Plugin;
+
+use crate::{Running, Shared, archives::Archives};
 use pictures::Slots;
 
 pub use facts::PictureFacts;
 pub use glance::Glance;
+pub use looks::{Badge, Look, LookWanted};
 pub use preview::Preview;
 pub use text::{OpenText, Row, Rows, RowsWanted};
 
@@ -60,6 +65,13 @@ impl From<Pixels> for Picture {
     }
 }
 
+/// A picture that a plugin sent, once its size was checked.
+impl From<plugin_api::shell::Image> for Picture {
+    fn from(from: plugin_api::shell::Image) -> Self {
+        Pixels { width: from.width, height: from.height, rgba: from.rgba }.into()
+    }
+}
+
 /// A file whose picture is wanted. Size and date find the saved copy again.
 #[derive(Clone, Debug)]
 pub struct Wanted {
@@ -76,18 +88,25 @@ pub struct Media(Arc<Parts>);
 
 struct Parts {
     shared: Shared,
+    archives: Archives,
     saved: OnceLock<ThumbnailCache>,
     picture_slots: Slots,
     icon_slots: Slots,
+    others: looks::Others,
+    /// Draws pages, which takes long. The one for icons does not wait for it.
+    pages: Plugin,
 }
 
 impl Media {
-    pub(crate) fn new(shared: &Shared) -> Self {
+    pub(crate) fn new(shared: &Shared, archives: &Archives) -> Self {
         Self(Arc::new(Parts {
             shared: shared.clone(),
+            archives: archives.clone(),
             saved: OnceLock::new(),
             picture_slots: Slots::new(PICTURE_WORKERS),
             icon_slots: Slots::new(ICON_WORKERS),
+            others: looks::Others::new(shared),
+            pages: Plugin::new("shell-host", &shared.data),
         }))
     }
 
@@ -109,17 +128,41 @@ impl Media {
         })
     }
 
+    /// What other installed programs have for these files: icons, small pictures and badges. A file can have many
+    /// answers or none. They run outside of the app, so nothing comes when that program is missing.
+    ///
+    /// Drop the job when the items scroll away.
+    pub fn looks(&self, wanted: Vec<LookWanted>, edge: u32) -> io::Result<Running<(usize, Look)>> {
+        let parts = self.0.clone();
+        Running::start("looks", move |events, cancel| looks::looks(&parts, wanted, edge, events, cancel))
+    }
+
     /// Opens a file for preview: pictures fit `edge` pixels, and text is cut into rows of `columns` letters.
     pub fn preview(&self, path: PathBuf, edge: u32, columns: usize) -> io::Result<Running<Preview>> {
         let parts = self.0.clone();
         Running::start("preview", move |events, cancel| preview::open(&parts, &path, edge, columns, events, cancel))
     }
 
+    /// What the preview program of another installed app, such as Office, draws for a file. It comes again each time
+    /// more of it is finished. Ask after [`Self::preview`] said `no_preview`. An error is a short fixed reason.
+    pub fn page(&self, path: PathBuf, width: u32, height: u32) -> io::Result<Running<Result<Picture, &'static str>>> {
+        let parts = self.0.clone();
+        Running::start("preview page", move |events, cancel| match parts.on_disk(path, &|| cancel.is_stopped()) {
+            Ok(file) => page::open(&parts.pages, file, (width, height), events, cancel),
+            Err(code) => _ = events.send(Err(code)),
+        })
+    }
+
     /// A picture again with more pixels, for zooming in. An error is a short fixed reason.
     pub fn picture(&self, path: PathBuf, edge: u32) -> io::Result<Running<Result<Picture, &'static str>>> {
+        let parts = self.0.clone();
         Running::start("preview picture", move |events, cancel| {
-            let result = backend_system::media::load_picture(&path, edge, &|| cancel.is_stopped());
-            events.send(result.map(Picture::from).map_err(|error| error.code()));
+            let stopped = || cancel.is_stopped();
+            let load = |file: PathBuf| {
+                let picture = backend_system::media::load_picture(&file, edge, &stopped);
+                picture.map(Picture::from).map_err(|error| error.code())
+            };
+            events.send(parts.on_disk(path, &stopped).and_then(load));
         })
     }
 
@@ -132,6 +175,15 @@ impl Media {
 }
 
 impl Parts {
+    /// The file itself, or for one in an archive the copy that the preview has taken out already.
+    fn on_disk(&self, path: PathBuf, stopped: &dyn Fn() -> bool) -> Result<PathBuf, &'static str> {
+        if !self.archives.is_inside(&path) {
+            return Ok(path);
+        }
+        let place = self.archives.locate(&path, false, stopped)?;
+        self.archives.fetch_one(&place, &place.inside, false, stopped)
+    }
+
     /// Opened by the first worker that needs it, because it looks through the folder.
     fn saved(&self) -> io::Result<&ThumbnailCache> {
         if let Some(saved) = self.saved.get() {

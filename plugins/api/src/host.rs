@@ -27,7 +27,8 @@ use windows::{
         System::{
             JobObjects::{
                 AssignProcessToJobObject, CreateJobObjectW, JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE,
-                JOBOBJECT_EXTENDED_LIMIT_INFORMATION, JobObjectExtendedLimitInformation, SetInformationJobObject,
+                JOB_OBJECT_LIMIT_SILENT_BREAKAWAY_OK, JOBOBJECT_EXTENDED_LIMIT_INFORMATION,
+                JobObjectExtendedLimitInformation, SetInformationJobObject,
             },
             Threading::CREATE_NO_WINDOW,
         },
@@ -91,6 +92,7 @@ impl std::error::Error for PluginError {}
 pub struct Plugin {
     program: PathBuf,
     arguments: Vec<OsString>,
+    frees_programs: bool,
     state: Mutex<State>,
 }
 
@@ -110,7 +112,12 @@ impl Plugin {
 
     /// Any program that calls [`crate::serve`].
     pub fn at(program: PathBuf, arguments: Vec<OsString>) -> Self {
-        Self { program, arguments, state: Mutex::default() }
+        Self { program, arguments, frees_programs: false, state: Mutex::default() }
+    }
+
+    /// For a plugin that starts programs for the user. They stay open when the plugin or the app ends.
+    pub fn frees_programs(self) -> Self {
+        Self { frees_programs: true, ..self }
     }
 
     /// Asks one question and waits for the whole answer. `on_part` gets what arrives before the end.
@@ -168,7 +175,7 @@ impl Plugin {
         if state.failures > MAX_RESTARTS {
             return Err(PluginError::GaveUp);
         }
-        let started = Connection::start(&self.program, &self.arguments);
+        let started = Connection::start(&self.program, &self.arguments, self.frees_programs);
         if matches!(started, Err(PluginError::TooSlow | PluginError::Broken)) {
             state.failures += 1;
         }
@@ -212,7 +219,7 @@ enum Broken {
 }
 
 impl Connection {
-    fn start(program: &Path, arguments: &[OsString]) -> Result<Self, PluginError> {
+    fn start(program: &Path, arguments: &[OsString], frees_programs: bool) -> Result<Self, PluginError> {
         let spawned = Command::new(program)
             .args(arguments)
             .stdin(Stdio::piped())
@@ -224,7 +231,7 @@ impl Connection {
         let (Some(mut input), Some(mut output)) = (child.stdin.take(), child.stdout.take()) else {
             return Err(PluginError::Missing);
         };
-        let ends_with_us = match end_with_us(&child) {
+        let ends_with_us = match end_with_us(&child, frees_programs) {
             Ok(ends_with_us) => ends_with_us,
             Err(_) => {
                 let _ = child.kill();
@@ -369,10 +376,13 @@ fn read_answers(output: &mut ChildStdout, waiting: &Waiting) {
     }
 }
 
-/// Makes Windows end `child` when the returned handle is closed.
-fn end_with_us(child: &Child) -> io::Result<OwnedHandle> {
+/// Makes Windows end `child` when the returned handle is closed, and the programs it started unless they are free.
+fn end_with_us(child: &Child, frees_programs: bool) -> io::Result<OwnedHandle> {
     let mut limits = JOBOBJECT_EXTENDED_LIMIT_INFORMATION::default();
     limits.BasicLimitInformation.LimitFlags = JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE;
+    if frees_programs {
+        limits.BasicLimitInformation.LimitFlags |= JOB_OBJECT_LIMIT_SILENT_BREAKAWAY_OK;
+    }
     // SAFETY: the new handle has no other owner, `limits` outlives the call and has the size we say, and the
     // child's handle is open as long as `child`.
     unsafe {

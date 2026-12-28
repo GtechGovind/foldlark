@@ -2,25 +2,33 @@
 
 use std::{
     fs,
-    path::Path,
-    sync::{Mutex, PoisonError},
+    path::{Path, PathBuf},
+    sync::{Arc, Mutex, PoisonError},
     thread,
     time::{Duration, Instant},
 };
 
+use backend_core::items::ItemKind;
 use backend_system::{
     apps::is_on_network,
     media::{MediaError, PreviewFile, Wanted, load_far_picture, load_picture, load_thumbnails, saved_thumbnail},
 };
 
+use plugin_api::archives::Part;
+
 use super::{OpenText, Parts, Picture, Rows, THUMBNAIL_EDGE, is_picture};
-use crate::{Cancel, Events};
+use crate::{
+    Cancel, Events,
+    archives::{Contents, Fetch, is_archive},
+};
 
 /// A smaller picture file opens so fast that a small copy first would only flicker.
 const SMALL_COPY_FROM: u64 = 256 << 10;
 /// From this size on, a picture on the network is read with progress.
 const FAR_FROM: u64 = 1 << 20;
 const PROGRESS_EVERY: Duration = Duration::from_millis(100);
+/// Files in archives are taken out for a preview up to this size.
+const MOST_TAKEN_OUT: u64 = 1 << 30;
 /// Drawings are read whole.
 const MAX_SVG: u64 = 16 << 20;
 
@@ -37,14 +45,29 @@ pub enum Preview {
     /// An SVG drawing, drawn by the window in any size. It names no other files.
     Drawing(Vec<u8>),
     Text(OpenText, Rows),
+    /// What is in an archive.
+    Archive(Arc<Contents>),
     /// Nothing to show, with a short fixed reason.
     Problem(&'static str),
 }
 
 pub fn open(parts: &Parts, path: &Path, edge: u32, columns: usize, events: &Events<Preview>, cancel: &Cancel) {
+    // A file in an archive is taken out first. The next look at it is quick.
+    let taken_out = parts.archives.is_inside(path).then(|| take_out(parts, path, events, cancel));
+    let path = match &taken_out {
+        Some(Ok(file)) => file,
+        Some(Err(code)) => {
+            if !cancel.is_stopped() {
+                events.send(Preview::Problem(code));
+            }
+            return;
+        }
+        None => path,
+    };
     let result = match fs::metadata(path) {
         Err(error) => Err(MediaError::from(error).code()),
         Ok(details) if details.is_dir() => Err("folder"),
+        Ok(_) if is_archive(path) => parts.archives.contents(path, &|| cancel.is_stopped()).map(Preview::Archive),
         Ok(_) if is_drawing(path) => drawing(path).map(Preview::Drawing),
         Ok(details) if is_picture(path) && details.len() >= FAR_FROM && is_on_network(path) => {
             far_picture(parts, path, &details, edge, events, cancel).map(Preview::Sharp)
@@ -55,6 +78,26 @@ pub fn open(parts: &Parts, path: &Path, edge: u32, columns: usize, events: &Even
     if !cancel.is_stopped() {
         events.send(result.unwrap_or_else(Preview::Problem));
     }
+}
+
+fn take_out(parts: &Parts, path: &Path, events: &Events<Preview>, cancel: &Cancel) -> Result<PathBuf, &'static str> {
+    let stopped = || cancel.is_stopped();
+    let place = parts.archives.locate(path, false, &stopped)?;
+    let contents = parts.archives.contents(&place.file, &stopped)?;
+    match contents.item(&place.inside) {
+        None => return Err("not_found"),
+        Some(item) if item.kind == ItemKind::Folder => return Err("folder"),
+        // Someone who only looks does not expect the drive to fill.
+        Some(item) if item.size > MOST_TAKEN_OUT => return Err("packed_too_large"),
+        Some(_) => {}
+    }
+    let mut on_part = |part| {
+        if let Part::Progress(now) = part {
+            events.send(Preview::Progress { done: now.bytes_done, total: now.bytes_total });
+        }
+    };
+    let names = std::slice::from_ref(&place.inside);
+    parts.archives.fetch(&place, names, Fetch::default(), &stopped, &mut on_part).map(|mut files| files.swap_remove(0))
 }
 
 /// The sharp picture of a file on the network. Making a small copy would read the file twice, so it is only

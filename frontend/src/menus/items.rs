@@ -5,16 +5,20 @@ use backend_core::{
     items::ItemPath,
     navigation::Place,
 };
-use backend_engine::shell::{App as OtherApp, Verb};
+use backend_engine::{
+    archives::{is_archive, stem},
+    shell::{App as OtherApp, Verb},
+};
 use gpui::SharedString;
 
 use super::{
     Shown,
+    others::send_to,
     parts::{sort_menu, view_menu},
     rows::{Choice, Menu, Row},
     work::copy_paths,
 };
-use crate::app::Command;
+use crate::{app::Command, ui::text::t_with};
 
 /// More would only be hard to choose from. Windows' own chooser has the rest.
 const MOST_APPS: usize = 6;
@@ -63,9 +67,54 @@ fn empty_space(folder: &ItemPath, now: &Situation, shown: Shown) -> Menu {
             Row::action(ActionId::ShowHidden, "eye", "menus.show_hidden", now).checked(shown.hidden),
             Row::action(ActionId::Refresh, "refresh", "menus.refresh", now),
         ],
-        terminals(folder, ActionId::OpenTerminal.action().shortcut),
-        vec![copy_folder_path(folder), show_in_explorer(folder), properties(folder)],
+        // Other programs cannot look into an archive.
+        if now.in_archive {
+            vec![extract(&[], now), Row::action(ActionId::TestArchive, "check-circle", "menus.test_archive", now)]
+        } else {
+            terminals(folder, ActionId::OpenTerminal.action().shortcut)
+        },
+        if now.in_archive {
+            vec![copy_folder_path(folder)]
+        } else {
+            vec![copy_folder_path(folder), show_in_explorer(folder), properties(folder)]
+        },
     ])
+}
+
+/// Extracting `archives`, or the open one when there are none.
+fn extract(archives: &[ItemPath], now: &Situation) -> Row {
+    let to_folder = Row::action(ActionId::ExtractToFolder, "folder-plus", "menus.extract.to_folder", now);
+    let name = match archives {
+        [archive] => Some(t_with("menus.extract.to_named", stem(archive)).into()),
+        _ => None,
+    };
+    let rows = vec![
+        Row::action(ActionId::ExtractHere, "download", "menus.extract.here", now),
+        Row { name, ..to_folder },
+        Row::action(ActionId::ExtractSmart, "zip", "menus.extract.smart", now),
+        Row::action(ActionId::ExtractTo, "folder-open", "menus.extract.to", now),
+    ];
+    Row::sub("zip", "menus.extract", Menu::new(vec![rows]))
+}
+
+/// What can be done with files of an open archive. Apps and Windows cannot reach them there.
+fn in_archive(items: &[ItemPath], now: &Situation, kind: Option<&Kind>) -> Vec<Vec<Row>> {
+    let mut open = vec![Row::action(ActionId::Open, open_icon(items, kind), "menus.open", now)];
+    if matches!(items, [_]) {
+        open.push(Row::action(ActionId::Preview, "eye", "menus.preview", now));
+    }
+    let out = if now.only_archives {
+        vec![extract(items, now)]
+    } else {
+        vec![
+            Row::action(ActionId::ExtractHere, "download", "menus.extract.selected", now),
+            Row::action(ActionId::ExtractTo, "folder-open", "menus.extract.to", now),
+        ]
+    };
+    let other_pane =
+        now.is_split.then(|| Row::action(ActionId::CopyToOtherPane, "split", "menus.copy_to_other_pane", now));
+    let copy_path = Row::action(ActionId::CopyPath, "link", "menus.copy_path", now);
+    vec![open, out, other_pane.into_iter().collect(), vec![copy_path]]
 }
 
 fn in_folder(folder: &ItemPath, items: &[ItemPath], now: &Situation, kind: Option<&Kind>) -> Menu {
@@ -84,8 +133,13 @@ fn in_folder(folder: &ItemPath, items: &[ItemPath], now: &Situation, kind: Optio
     } else {
         Vec::new()
     };
+    let mut packing = vec![Row::action(ActionId::MakeArchive, "zip", "menus.make_archive", now)];
+    if now.only_archives {
+        packing.insert(0, extract(items, now));
+        packing.push(Row::action(ActionId::TestArchive, "check-circle", "menus.test_archive", now));
+    }
     let copy_path = Row::action(ActionId::CopyPath, "link", "menus.copy_path", now);
-    let more = [verbs(items, kind), vec![copy_path]].concat();
+    let more = [verbs(items, kind), vec![send_to(), copy_path]].concat();
     // In a selected folder, otherwise in the open one like the shortcut.
     let terminal = match items {
         [inner] if is_folder(items, kind) => terminals(inner, None),
@@ -97,7 +151,10 @@ fn in_folder(folder: &ItemPath, items: &[ItemPath], now: &Situation, kind: Optio
         Row::action(ActionId::Rename, "edit", "menus.rename", now),
         Row::action(ActionId::Delete, "trash", "menus.delete", now),
     ];
-    Menu { tiles, ..Menu::new(vec![open, other_pane, more, terminal, about(items)]) }
+    if now.in_archive {
+        return Menu { tiles, ..Menu::new(in_archive(items, now, kind)) };
+    }
+    Menu { tiles, ..Menu::new(vec![open, packing, other_pane, more, terminal, about(items)]) }
 }
 
 /// These items are not the selection of a folder, so each command names them.
@@ -114,7 +171,7 @@ fn on_home(first: &ItemPath, items: &[ItemPath], kind: Option<&Kind>) -> Menu {
     }
     let paths = items.to_vec();
     let copy_path = Row::run("link", "menus.copy_path", move |_, cx| copy_paths(&paths, cx));
-    let more = [verbs(items, kind), vec![copy_path]].concat();
+    let more = [verbs(items, kind), vec![send_to(), copy_path]].concat();
     let terminal = if is_folder(items, kind) { terminals(first, None) } else { Vec::new() };
     Menu::new(vec![open, more, terminal, about(items)])
 }
@@ -147,9 +204,12 @@ pub fn apps_menu(apps: Apps, file: &ItemPath) -> Menu {
 /// Open, and what else opens one item: a tab for a folder, another app for a file.
 fn opening(items: &[ItemPath], kind: Option<&Kind>, open: Row, new_tab: impl Fn() -> Row) -> Vec<Row> {
     let mut rows = vec![open];
-    if is_folder(items, kind) {
+    if is_folder(items, kind) || matches!(items, [one] if is_archive(one)) {
         rows.push(new_tab());
-    } else if let [file] = items {
+    }
+    if let [file] = items
+        && !is_folder(items, kind)
+    {
         rows.push(Row::new("grid", "menus.open_with", Choice::ChooseApp(file.clone())));
     }
     rows

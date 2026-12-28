@@ -31,5 +31,15 @@
   "preview.damaged": "This picture is damaged and cannot be shown.",
   "preview.too_large": "This picture is too large to preview.",
   "preview.folder": "Folder",
-  "preview.failed": "This file could not be read. Try again."
+  "preview.failed": "This file could not be read. Try again.",
+  "preview.archive": "What is in the archive",
+  "preview.archive.files": "{} files",
+  "preview.archive.folders": "{} folders",
+  "preview.archive.left_out": "{} will be left out",
+  "preview.archive.locked": "needs a password",
+  "preview.archive.more": "And {} more",
+  "preview.archive.one_file": "1 file",
+  "preview.archive.one_folder": "1 folder",
+  "preview.archive.unpacked": "{} when extracted",
+  "preview.packed_too_large": "This file is too large to look into while it is in the archive. You can open or extract it."
 }

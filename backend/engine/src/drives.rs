@@ -18,11 +18,12 @@ use backend_core::{
 use backend_system::{
     drives::{list_drives, space, watch_drives},
     folders::{FolderError, long_path},
+    shell::rules::Drives as ClosedDrives,
 };
 
 pub use backend_system::drives::{Drive, DriveKind, DriveState, Space, Volume};
 
-use crate::{Cancel, Events, Running};
+use crate::{Cancel, Events, Running, archives::Archives};
 
 /// A menu with more folders than this is of no use to anyone.
 const MOST_FOLDERS: usize = 200;
@@ -31,14 +32,17 @@ const HIDDEN: u32 = 0x2;
 const DIRECTORY: u32 = 0x10;
 
 /// The drives of this PC.
-#[derive(Clone, Copy)]
-pub struct Drives;
+#[derive(Clone)]
+pub struct Drives(Archives);
 
 /// What is at a path.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Found {
+    /// Also an archive, and a folder in one.
     Folder,
     File,
+    /// A file in an archive. Other apps cannot open it before it is taken out.
+    Packed,
     /// Nothing. `nearest` is the closest folder above it that is still there.
     Gone {
         nearest: Option<PathBuf>,
@@ -54,6 +58,10 @@ pub struct Inside {
 }
 
 impl Drives {
+    pub(crate) fn new(archives: &Archives) -> Self {
+        Self(archives.clone())
+    }
+
     /// Sends all drives by letter, and again each time one answers, comes or goes.
     pub fn watch(&self) -> io::Result<Running<Vec<Drive>>> {
         Running::start("drives", |events, cancel| {
@@ -87,9 +95,10 @@ impl Drives {
 
     /// Says what is at each path, in the same order.
     pub fn look(&self, paths: Vec<PathBuf>) -> io::Result<Running<(PathBuf, Found)>> {
+        let archives = self.0.clone();
         Running::start("look", move |events, cancel| {
             for path in paths {
-                let found = find(&path);
+                let found = find(&path, &archives, cancel);
                 if cancel.is_stopped() || !events.send((path, found)) {
                     return;
                 }
@@ -99,7 +108,13 @@ impl Drives {
 
     /// The folders inside `folder`, for the menus of the address bar. The error is a short code.
     pub fn folders_in(&self, folder: PathBuf, show_hidden: bool) -> io::Result<Running<Result<Inside, &'static str>>> {
+        let archives = self.0.clone();
         Running::start("folders in", move |events, cancel| {
+            if archives.split(&folder).is_some() {
+                let listed = archives.list(&folder, &|| cancel.is_stopped());
+                events.send(listed.map(|(items, _)| packed_folders(&folder, items)));
+                return;
+            }
             if let Some(answer) = folders_in(&folder, show_hidden, cancel).transpose() {
                 events.send(answer.map_err(|error| error.code()));
             }
@@ -143,7 +158,25 @@ fn merge(drives: &mut Vec<Drive>, news: Drive) {
     }
 }
 
-fn find(path: &Path) -> Found {
+fn find(path: &Path, archives: &Archives, cancel: &Cancel) -> Found {
+    let stopped = || cancel.is_stopped();
+    if let Some(place) = archives.split(path) {
+        // The archive itself counts as a folder also when it is damaged. Opening it tells the user the reason.
+        if place.inside.is_empty() || archives.is_folder(path, &stopped) {
+            return Found::Folder;
+        }
+        let packed = archives
+            .locate(path, false, &stopped)
+            .and_then(|place| Ok(archives.contents(&place.file, &stopped)?.item(&place.inside).is_some()));
+        match packed {
+            Ok(true) => return Found::Packed,
+            Ok(false) => {
+                let is_folder = |folder: &Path| folder.is_dir() || archives.is_folder(folder, &stopped);
+                return Found::Gone { nearest: nearest_folder(path, is_folder) };
+            }
+            Err(_) => return Found::Folder,
+        }
+    }
     let Ok(long) = long_path(path) else { return Found::Gone { nearest: None } };
     match fs::metadata(&long) {
         Ok(data) if data.is_dir() => Found::Folder,
@@ -157,8 +190,20 @@ fn find(path: &Path) -> Found {
     }
 }
 
+fn packed_folders(folder: &Path, mut items: Vec<Item>) -> Inside {
+    items.retain(|item| item.kind == ItemKind::Folder);
+    let sorted = sort_items(&items, SortOrder::default(), &|| false).unwrap_or_default();
+    Inside {
+        folders: sorted.iter().take(MOST_FOLDERS).map(|at| folder.join(&items[*at].name)).collect(),
+        has_more: items.len() > MOST_FOLDERS,
+    }
+}
+
 /// `None` when it was cancelled.
 fn folders_in(folder: &Path, show_hidden: bool, cancel: &Cancel) -> Result<Option<Inside>, FolderError> {
+    if ClosedDrives::closed().have(folder) {
+        return Err(FolderError::AccessDenied);
+    }
     let mut items = Vec::new();
     let mut paths = Vec::new();
     for entry in fs::read_dir(long_path(folder)?)? {

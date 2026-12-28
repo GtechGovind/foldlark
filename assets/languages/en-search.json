@@ -94,5 +94,8 @@
   "search.preview": "Preview",
   "search.look_everywhere": "Look on every drive",
   "search.stop": "Stop",
-  "search.words": "Search again"
+  "search.words": "Search again",
+  "search.blocked.in_archive": "Extract it first",
+  "search.blocked.read_only_archive": "This archive can only be read",
+  "search.blocked.no_archive": "Select an archive first"
 }

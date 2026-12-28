@@ -171,6 +171,7 @@ impl MainWindow {
             (Undo, _) => self.work(FileWork::Undo, window, cx),
             (Redo, _) => self.work(FileWork::Redo, window, cx),
             (CopyToOtherPane | MoveToOtherPane, _) => self.send_across(id == MoveToOtherPane, window, cx),
+            (id, Some(folder)) => return self.archive_action(id, folder, window, cx),
             _ => return false,
         }
         true
@@ -266,8 +267,10 @@ impl MainWindow {
         let history = panes.active();
         let place = &history.current().place;
         let transfers = self.transfers.read(cx);
+        let archive = self.open_archive(cx);
+        let facts = pane.facts(cx);
         Situation {
-            selected: pane.facts(cx).selected,
+            selected: facts.selected,
             in_folder: matches!(place, Place::Folder(_)),
             in_recycle_bin: *place == Place::RecycleBin,
             can_paste: ask_clipboard && Backend::engine(cx).shell.can_paste(),
@@ -278,6 +281,9 @@ impl MainWindow {
             other_in_folder: panes.copy_target().is_ok(),
             can_undo: transfers.can_undo(),
             can_redo: transfers.can_redo(),
+            is_read_only: archive.as_ref().is_some_and(|archive| !archive.can_change),
+            in_archive: archive.is_some(),
+            only_archives: facts.only_archives,
         }
     }
 

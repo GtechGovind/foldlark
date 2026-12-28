@@ -66,6 +66,11 @@ pub fn saved_thumbnail(file: &Wanted, longest: u32, cache: &ThumbnailCache) -> O
     cache.load(cache::key(&file.path, file.size, file.modified, longest), longest)
 }
 
+/// Keeps a thumbnail that was made elsewhere. A full disk only means that it is made again next time.
+pub fn save_thumbnail(file: &Wanted, longest: u32, cache: &ThumbnailCache, pixels: &Pixels) {
+    let _ = cache.save(cache::key(&file.path, file.size, file.modified, longest), pixels);
+}
+
 fn load(file: &Wanted, longest: u32, cache: &ThumbnailCache, stopped: &dyn Fn() -> bool) -> Result<Pixels, MediaError> {
     let key = cache::key(&file.path, file.size, file.modified, longest);
     if let Some(saved) = cache.load(key, longest) {
