@@ -27,6 +27,7 @@ impl FolderView {
         self.look_changed = false;
         self.pictures.clear(Some(window), cx);
         self.sums.clear();
+        self.details.clear();
         self.scroll_to(0.);
         self.state = State::Loading { waited: None };
         self.waiter = Task::ready(());

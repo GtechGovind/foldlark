@@ -18,7 +18,10 @@ use super::{
     rows::{Choice, Menu, Row},
     work::copy_paths,
 };
-use crate::{app::Command, ui::text::t_with};
+use crate::{
+    app::{Command, FileWork},
+    ui::text::t_with,
+};
 
 /// More would only be hard to choose from. Windows' own chooser has the rest.
 const MOST_APPS: usize = 6;

@@ -5,7 +5,7 @@ use std::time::Instant;
 use backend_core::{
     actions::ActionId,
     items::{Jump, SortBy},
-    settings::{Typing, ViewAs},
+    settings::{ColumnId, Typing, ViewAs},
 };
 use gpui::{Context, KeyDownEvent, Modifiers, Window, point, px};
 
@@ -39,8 +39,10 @@ impl FolderView {
             ActionId::FoldersFirst => self.toggle_folders_first(cx),
             ActionId::FitColumns => self.fit_all_columns(cx),
             ActionId::FoldGroups => self.fold_all(cx),
-            ActionId::ShowHidden | ActionId::ShowSystem | ActionId::ShowEndings | ActionId::ShowChecksums => {
-                self.toggle(action, cx);
+            ActionId::ShowHidden | ActionId::ShowSystem | ActionId::ShowEndings => self.toggle(action, cx),
+            ActionId::ShowChecksums => {
+                let is_shown = self.shows_column(&ColumnId::Checksum);
+                self.show_column(&ColumnId::Checksum, !is_shown, cx);
             }
             ActionId::Refresh => self.refresh(window, cx),
             ActionId::SelectAll => self.selection.all(&self.rows.visible),

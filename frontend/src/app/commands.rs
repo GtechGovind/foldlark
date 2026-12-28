@@ -2,7 +2,9 @@
 
 use std::rc::Rc;
 
-use backend_core::{actions::ActionId, items::ItemPath, navigation::Place, operations::edits::Field};
+use backend_core::{
+    actions::ActionId, items::ItemPath, navigation::Place, operations::edits::Field, settings::ColumnId,
+};
 use backend_engine::{
     archives::How,
     operations::{Fetched, Layout},
@@ -60,6 +62,10 @@ pub enum Command {
     Work(FileWork),
     Pin(ItemPath),
     Unpin(ItemPath),
+    /// Shows or hides a column of the active folder.
+    ShowColumn(ColumnId, bool),
+    /// The list of everything Windows can show in a column.
+    ChooseColumns,
     /// The right-click menu for what is selected in the active pane.
     ShowMenu(Point<Pixels>),
     /// Opens the settings file in a text editor.

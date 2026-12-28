@@ -100,7 +100,6 @@
   "menus.view.icons": "Icons",
   "menus.view.larger": "Larger",
   "menus.view.smaller": "Smaller",
-  "menus.view.checksums": "Checksums",
   "menus.view.details": "Details panel",
   "menus.new.folder": "Folder",
   "menus.new.file": "File",
@@ -142,5 +141,10 @@
   "menus.rule.for_content": "Use for all folders with {}",
   "menus.rule.for_all": "Use for all folders",
   "menus.rule.remove": "Remove this rule",
-  "menus.rule.forget": "Forget this view"
+  "menus.rule.forget": "Forget this view",
+  "menus.view.beside": "Columns in the list",
+  "menus.view.more_columns": "More columns…",
+  "menus.view.fit_columns": "Fit the columns",
+  "menus.why.only_list": "Only in a list",
+  "menus.empty_drive": "Empty only {}"
 }

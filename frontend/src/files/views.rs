@@ -11,7 +11,7 @@ use backend_core::{
 use backend_engine::views::Found;
 use gpui::{App, Context};
 
-use super::{FolderView, draw::header::Columns, settings::clamp_icons};
+use super::{FolderView, settings::clamp_icons};
 use crate::{
     app::{Backend, change_settings},
     window,
@@ -50,7 +50,7 @@ impl FolderView {
         let view_as = if stays { ViewAs::Columns } else { view.view_as };
         self.keep_first_row(|this| {
             (this.view_as, this.icon_size) = (view_as, clamp_icons(view.icon_size));
-            this.columns = view.columns.map_or_else(Columns::default, Columns::from_saved);
+            this.columns = view.columns;
             this.measure_names(cx);
         });
         self.pictures.rows_changed();
@@ -104,8 +104,8 @@ impl FolderView {
         if self.seen.remember_views {
             self.remember(Some(self.now()), cx);
         } else {
-            let icons = self.icon_size.round() as u16;
-            change_settings(move |settings| settings.icon_size = icons, cx);
+            let (icons, columns) = (self.icon_size.round() as u16, self.columns.clone());
+            change_settings(move |settings| (settings.icon_size, settings.columns) = (icons, columns), cx);
         }
     }
 
@@ -125,7 +125,7 @@ impl FolderView {
             folders_first: order.folders_first,
             group_by: self.look.group,
             folded: self.look.folded.clone(),
-            columns: self.columns.to_save(),
+            columns: self.columns.clone(),
         }
     }
 

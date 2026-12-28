@@ -13,9 +13,17 @@ use backend_engine::media::Wanted;
 use gpui::{Anchor, Context, Pixels, Point, Window};
 use gpui_component::{WindowExt, notification::Notification};
 
-use super::{MainWindow, going::Step, opening, pane::Pane, servers, words::blocked};
+use super::{
+    MainWindow,
+    going::Step,
+    opening,
+    pane::Pane,
+    servers,
+    words::{self, blocked},
+};
 use crate::{
     app::{self, Backend, Command, FileWork},
+    files::choose_columns,
     menus,
     preview::{self, is_shown_as_picture},
     settings, sharing,
@@ -68,6 +76,16 @@ impl MainWindow {
             Command::Work(work) => self.work(work, window, cx),
             Command::Pin(item) => self.pin(&item, window, cx),
             Command::Unpin(item) => self.unpin(&item, window, cx),
+            Command::ShowColumn(id, is_visible) => {
+                if let Some(folder) = self.active_pane().and_then(Pane::shown_folder).cloned() {
+                    folder.update(cx, |folder, cx| folder.show_column(&id, is_visible, cx));
+                }
+            }
+            Command::ChooseColumns => {
+                if let Some(folder) = self.active_pane().and_then(Pane::shown_folder).cloned() {
+                    choose_columns(folder, window, cx);
+                }
+            }
             Command::ShowMenu(position) => self.show_menu(position, window, cx),
             Command::EditSettingsFile => self.edit_settings(window, cx),
             Command::QuitFully => transfers::quit(window, cx),
@@ -302,7 +320,7 @@ impl MainWindow {
             source: view.source,
             content: view.content,
             hidden,
-            checksums,
+            columns: view.columns,
             details,
         })
     }

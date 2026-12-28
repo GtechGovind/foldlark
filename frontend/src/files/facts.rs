@@ -1,12 +1,15 @@
 //! What the window asks about the folder that is shown.
 
+use std::path::Path;
+
 use backend_core::{
     items::{Group, Item, ItemPath, Kind, SortBy, SortOrder},
     settings::{ViewAs, ViewSource},
 };
 use backend_engine::archives::InArchive;
+use gpui::App;
 
-use super::{FolderView, draw::states::State};
+use super::{FolderView, ShownColumn, draw::states::State};
 
 impl FolderView {
     /// Full paths of the selected items, in the order shown.
@@ -25,8 +28,9 @@ impl FolderView {
     }
 
     /// What the buttons above the files show as chosen.
-    pub fn view(&self) -> ShownAs {
+    pub fn view(&self, cx: &App) -> ShownAs {
         ShownAs {
+            columns: self.all_columns(cx),
             view_as: self.view_as,
             is_flat: self.look.is_flat,
             order: self.look.order,
@@ -101,6 +105,8 @@ pub struct ShownAs {
     /// Where this comes from.
     pub source: ViewSource,
     /// What most files are.
+    /// The columns beside the names, also the hidden ones.
+    pub columns: Vec<ShownColumn>,
     pub content: Option<Kind>,
 }
 

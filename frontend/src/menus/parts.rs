@@ -6,7 +6,7 @@ use backend_core::{
     actions::{ActionId, Situation},
     items::{ItemPath, SortBy},
     navigation::Place,
-    settings::ViewAs,
+    settings::{ColumnId, ViewAs},
 };
 use backend_engine::shell::Verb;
 use gpui::{App, Window};
@@ -17,7 +17,10 @@ use super::{
     rows::{Choice, Menu, Row},
     views::rule_row,
 };
-use crate::app::{Arrive, Command};
+use crate::{
+    app::{Arrive, Command},
+    files::ShownColumn,
+};
 
 /// Hears what was chosen in a menu.
 pub type Heard<T> = Rc<dyn Fn(T, &mut Window, &mut App)>;
@@ -93,10 +96,38 @@ pub fn view_menu(shown: &Shown) -> Menu {
             act(ActionId::SmallerIcons, "zoom-out", "menus.view.smaller"),
         ],
         vec![
-            act(ActionId::ShowChecksums, "tag", "menus.view.checksums").checked(shown.checksums),
+            Row {
+                blocked: (shown.view_as != ViewAs::Rows).then_some("menus.why.only_list"),
+                ..Row::sub("columns", "menus.view.beside", column_menu(&shown.columns))
+            },
             act(ActionId::ShowDetails, "panel", "menus.view.details").checked(shown.details),
         ],
         vec![rule_row(shown)],
+    ])
+}
+
+/// Shows and hides the columns beside the names.
+pub fn column_menu(columns: &[ShownColumn]) -> Menu {
+    let row = |column: &ShownColumn| {
+        let icon = match column.id {
+            ColumnId::Checksum => "tag",
+            ColumnId::Git => "git",
+            ColumnId::Type => "shapes",
+            ColumnId::Date => "clock",
+            ColumnId::Size => "ruler",
+            ColumnId::Property(_) => "info",
+        };
+        let command = Command::ShowColumn(column.id.clone(), !column.is_visible);
+        let id = Some(String::from(column.id.clone()).into());
+        Row { id, name: Some(column.label.clone()), ..Row::ask(icon, "menus.view.beside", command) }
+            .checked(column.is_visible)
+    };
+    Menu::new(vec![
+        columns.iter().map(row).collect(),
+        vec![
+            Row::ask("plus", "menus.view.more_columns", Command::ChooseColumns),
+            act(ActionId::FitColumns, "columns", "menus.view.fit_columns"),
+        ],
     ])
 }
 

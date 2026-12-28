@@ -3,6 +3,7 @@
 //! The engine sends finished rows, and the view keeps the last ones. What the user does is
 //! spread over `input`, and `draw` puts it on screen.
 
+mod choose;
 mod cut;
 mod draw;
 mod facts;
@@ -61,7 +62,9 @@ mod tests_work;
 mod views;
 pub mod words;
 
+pub use choose::choose_columns;
 pub use cut::set_cut;
+pub use draw::columns::ShownColumn;
 pub use draw::icons::{file_icon, kind_icon};
 pub use facts::{FolderFacts, ShownAs};
 pub use input::drag::packed_files_ready;
@@ -72,7 +75,7 @@ use std::path::Path;
 use backend_core::{
     items::{ItemKind, ItemPath, Jump, SavedSelection, Selection},
     navigation::{Place, Visit, is_remote},
-    settings::{Settings, ViewAs},
+    settings::{ColumnView, Settings, ViewAs},
 };
 use backend_engine::{
     archives::is_archive,
@@ -86,7 +89,7 @@ use gpui::{
 use crate::{
     app::{Backend, Command, Run},
     files::{
-        draw::header::Columns, draw::pictures::Pictures, draw::states::State, draw::sums::Sums, filter::FilterBar,
+        draw::pictures::Pictures, draw::properties::Details, draw::states::State, draw::sums::Sums, filter::FilterBar,
         git::Git, input::mouse::Pointer, input::rename::Renaming, parents::Parents, settings::Chosen, sizes::TEXT_LINE,
         views::Origin,
     },
@@ -152,7 +155,8 @@ pub struct FolderView {
     is_split: bool,
     /// Saves the size of the icons and the columns when they have come to rest.
     saver: Option<Task<()>>,
-    columns: Columns,
+    /// The columns beside the names, in their order.
+    columns: Vec<ColumnView>,
     /// Finds how wide the columns have to be.
     fitter: Task<()>,
     clock_offset: i64,
@@ -160,6 +164,7 @@ pub struct FolderView {
     git: Git,
     pictures: Pictures,
     sums: Sums,
+    details: Details,
     filter: Option<FilterBar>,
     renaming: Option<Renaming>,
     pointer: Pointer,
@@ -208,13 +213,14 @@ impl FolderView {
             text: sizes.text,
             name_lines: 1,
             chosen: Chosen::read(&settings),
+            columns: settings.columns.clone(),
             seen: settings,
             is_split: false,
             saver: None,
-            columns: Columns::default(),
             fitter: Task::ready(()),
             clock_offset: engine.files.clock_offset(),
             sums: Sums::default(),
+            details: Details::default(),
             git: Git::default(),
             pictures: Pictures::default(),
             filter: None,

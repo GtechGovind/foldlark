@@ -4,7 +4,7 @@ use backend_core::{
     actions::ActionId,
     items::{Kind, SortBy},
     navigation::History,
-    settings::{Applies, ViewSource},
+    settings::{Applies, ColumnId, ViewSource},
 };
 use backend_engine::files::FolderEvent;
 use gpui::TestAppContext;
@@ -13,6 +13,11 @@ use super::tests::{Test, TestFolder, many};
 use super::*;
 
 const PHOTOS: [&str; 4] = ["a.jpg", "b.jpg", "c.jpg", "d.txt"];
+
+/// The width that is kept, also while no columns are on screen.
+fn date_width(view: &FolderView) -> u16 {
+    view.columns.iter().find(|column| column.id == ColumnId::Date).unwrap().width
+}
 
 impl Test<'_> {
     fn go(&mut self, folder: &TestFolder) {
@@ -27,7 +32,7 @@ impl Test<'_> {
 
     /// How it is shown, how it is sorted, and where that comes from.
     fn view(&mut self) -> (ViewAs, SortBy, ViewSource) {
-        let shown = self.view.read_with(self.cx, |view, _| view.view());
+        let shown = self.view.read_with(self.cx, |view, cx| view.view(cx));
         (shown.view_as, shown.order.by, shown.source)
     }
 }
@@ -44,10 +49,10 @@ fn each_folder_opens_as_it_was_left(cx: &mut TestAppContext) {
     test.act(ActionId::LargerIcons);
     test.go(&other);
     assert_eq!(test.view(), (ViewAs::Rows, SortBy::Name, ViewSource::Usual));
-    test.view.update(test.cx, |view, cx| view.set_column(SortBy::Date, 150., cx));
+    test.view.update(test.cx, |view, cx| view.set_column(&ColumnId::Date, 150., cx));
     test.go(&one);
     assert_eq!(test.view(), (ViewAs::Icons, SortBy::Size, ViewSource::Own));
-    assert_eq!(test.view.read_with(test.cx, |view, _| (view.icon_size, view.columns.date)), (120., 96.));
+    assert_eq!(test.view.read_with(test.cx, |view, _| (view.icon_size, date_width(view))), (120., 96));
     assert!(test.saved(|settings| settings.open_as == ViewAs::Rows && settings.sort_by == SortBy::Name));
     // What all folders do is weaker, until this view is forgotten.
     test.change(|settings| settings.open_as = ViewAs::Names);
@@ -56,7 +61,7 @@ fn each_folder_opens_as_it_was_left(cx: &mut TestAppContext) {
     test.until("the usual view", |view| view.origin.source == Some(ViewSource::Usual));
     assert_eq!(test.view(), (ViewAs::Names, SortBy::Name, ViewSource::Usual));
     test.go(&other);
-    assert_eq!((test.view().2, test.view.read_with(test.cx, |view, _| view.columns.date)), (ViewSource::Own, 150.));
+    assert_eq!((test.view().2, test.view.read_with(test.cx, |view, _| date_width(view))), (ViewSource::Own, 150));
 }
 
 #[gpui::test]

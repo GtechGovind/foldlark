@@ -151,6 +151,31 @@ impl FolderView {
             .tooltip(move |window, cx| Tooltip::new(words(state)).build(window, cx));
         Some(mark)
     }
+
+    /// What the column says. `None` for an item as in the last commit.
+    pub(super) fn git_words(&self, position: usize) -> Option<&'static str> {
+        self.git_state(position).map(short_words)
+    }
+
+    /// The mark with its words, for a column of its own.
+    pub(super) fn git_cell(&self, position: usize, cell: Div, colors: &Colors) -> Div {
+        cell.flex()
+            .items_center()
+            .gap(px(6.))
+            .children(self.git_mark(position, colors))
+            .children(self.git_words(position).map(|words| div().min_w_0().truncate().child(words)))
+    }
+}
+
+/// Such as "New".
+fn short_words(state: State) -> &'static str {
+    t(match state {
+        State::Ignored => "files.git.column.ignored",
+        State::Staged => "files.git.column.staged",
+        State::New => "files.git.column.new",
+        State::Changed => "files.git.column.changed",
+        State::Conflict => "files.git.column.conflict",
+    })
 }
 
 fn words(state: State) -> &'static str {

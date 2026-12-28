@@ -44,7 +44,7 @@ impl MainWindow {
     pub(super) fn head(&self, width: f32, cx: &mut Context<Self>) -> Option<AnyElement> {
         let panes = self.active_panes()?;
         let (place, is_split) = (&panes.active().current().place, panes.is_split());
-        let shown = self.active_pane()?.shown_folder().map(|folder| folder.read(cx).view());
+        let shown = self.active_pane()?.shown_folder().map(|folder| folder.read(cx).view(cx));
         let bar = div()
             .id("head")
             .role(Role::Toolbar)

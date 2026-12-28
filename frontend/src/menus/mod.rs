@@ -31,14 +31,17 @@ use backend_core::{
     settings::{ViewAs, ViewSource},
 };
 use backend_engine::{archives::may_be_inside, menus::Target};
-use gpui::{App, Pixels, Point, Window};
+use gpui::{App, Pixels, Point, SharedString, Window};
 
-use crate::app::{Backend, Run};
+use crate::{
+    app::{Backend, Run},
+    files::ShownColumn,
+};
 
 pub use layer::{MenuLayer, layer};
 pub use parts::{
-    Dropped, Heard, arrange_menu, drive_menu, drop_menu, new_menu, pin_menu, server_menu, sort_menu, tab_menu,
-    view_menu,
+    Dropped, Heard, arrange_menu, column_menu, drive_menu, drop_menu, new_menu, pin_menu, server_menu, sort_menu,
+    tab_menu, view_menu,
 };
 pub use rows::{Choice, Menu, Row};
 pub use work::{choose_app, copy_paths, give, problem, show_windows_properties};

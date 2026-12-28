@@ -7,7 +7,7 @@ use std::path::Path;
 
 use serde::{Deserialize, Serialize};
 
-use super::Settings;
+use super::{ColumnView, Settings, columns};
 use crate::{
     items::{Column, Common, Item, Kind, SortBy, SortOrder},
     operations::paths::parts,
@@ -43,8 +43,9 @@ pub struct View {
     pub group_by: Option<SortBy>,
     /// The groups that show only their title.
     pub folded: Vec<Common>,
-    /// How wide the columns for date, type and size are, when the user changed them.
-    pub columns: Option<[u16; 3]>,
+    /// The columns beside the names, in their order.
+    #[serde(deserialize_with = "columns::read")]
+    pub columns: Vec<ColumnView>,
 }
 
 /// A view for many folders at once.
@@ -93,7 +94,7 @@ impl Settings {
             group_by: self.group_by,
             then: None,
             folded: Vec::new(),
-            columns: None,
+            columns: self.columns.clone(),
         }
     }
 
@@ -104,6 +105,7 @@ impl Settings {
         (self.sort_by, self.sort_descending) = (view.sort_by, view.sort_descending);
         self.folders_first = view.folders_first;
         self.group_by = view.group_by;
+        self.columns.clone_from(&view.columns);
     }
 
     /// Adds a rule in place of the one for the same folders.

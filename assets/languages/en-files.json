@@ -154,5 +154,14 @@
   "files.sorted.then_down": "Sorted second, largest or last first",
   "files.sorted.then_up": "Sorted second, smallest or first first",
   "files.view.mixed": "The files in this folder are of many kinds.",
-  "files.view.no_rule": "This folder has a name that no rule can have."
+  "files.view.no_rule": "This folder has a name that no rule can have.",
+  "files.column.git": "Git",
+  "files.columns.choose": "Columns",
+  "files.columns.filter": "Find a column",
+  "files.columns.done": "Done",
+  "files.git.column.ignored": "Ignored",
+  "files.git.column.staged": "Ready",
+  "files.git.column.new": "New",
+  "files.git.column.changed": "Changed",
+  "files.git.column.conflict": "Conflict"
 }
