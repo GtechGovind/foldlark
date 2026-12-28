@@ -54,6 +54,10 @@ fn the_terminal_goes_along_and_keeps_its_keys(cx: &mut TestAppContext) {
     go(&view, &folder.make("it's two"), cx);
     until(cx, |cx| text(&view, cx).contains("it's two>"));
 
+    // The way to the folder took the keyboard to the files. The key brings it back first.
+    assert_eq!(is_shown(&view, cx), (true, false));
+    cx.simulate_keystrokes("ctrl-j");
+    assert_eq!(is_shown(&view, cx), (true, true));
     // The same key hides it, and it goes on behind. The files have the keyboard again.
     cx.simulate_keystrokes("ctrl-j");
     assert_eq!(is_shown(&view, cx), (false, false));
