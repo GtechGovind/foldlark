@@ -60,6 +60,8 @@ pub struct NewNames {
     pub problems: usize,
     /// The step whose regex is not finished. Then nothing else is known.
     pub bad_regex: Option<usize>,
+    /// So many names were written, and there are more or fewer items. Then nothing else is known.
+    pub other_count: Option<usize>,
 }
 
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
@@ -89,6 +91,25 @@ impl RenameList {
         })
     }
 
+    /// The names as the user wrote them, one in each line and in the order of the items.
+    pub fn preview_text(&self, text: String) -> io::Result<Running<NewNamesEvent>> {
+        let this = self.clone();
+        Running::start("new names", move |events, _| {
+            let mut lines: Vec<&str> = text.lines().collect();
+            // `lines` hears nothing of an empty last line, and no text at all is one empty name.
+            if text.is_empty() || (text.ends_with('\n') && lines.len() < this.items.len()) {
+                lines.push("");
+            }
+            let names = match lines.len() {
+                count if count == this.items.len() => {
+                    this.checked(lines.into_iter().map(|line| Some(line.to_owned())).collect())
+                }
+                count => NewNames { other_count: Some(count), ..NewNames::default() },
+            };
+            events.send(NewNamesEvent::Names(names));
+        })
+    }
+
     /// Only the items that get another name, for `Task::RenameMany`.
     pub fn changes(&self, names: &NewNames) -> Vec<NewName> {
         let lines = self.items.iter().zip(&names.lines);
@@ -104,28 +125,36 @@ impl RenameList {
             self.read_photos(events, cancel);
         }
         let photos = self.photos();
-        let mut names = NewNames { lines: Vec::with_capacity(self.items.len()), ..NewNames::default() };
-        let (mut wanted, mut places) = (Vec::new(), Vec::new());
+        let mut names = Vec::with_capacity(self.items.len());
         for (at, item) in self.items.iter().enumerate() {
             if cancel.is_stopped() {
                 return None;
             }
             let old = item.path.file_name().unwrap_or_default().to_string_lossy();
             let photo = photos.get(&at).and_then(Option::as_ref);
-            let name = renamer.name(&Subject { name: &old, kind: item.kind, changed: item.changed, photo }, at);
+            names.push(renamer.name(&Subject { name: &old, kind: item.kind, changed: item.changed, photo }, at));
+        }
+        drop(photos);
+        Some(self.checked(names))
+    }
+
+    /// One name for each item, compared with what is on the disk.
+    fn checked(&self, new: Vec<Option<String>>) -> NewNames {
+        let mut names = NewNames { lines: Vec::with_capacity(new.len()), ..NewNames::default() };
+        let (mut wanted, mut places) = (Vec::new(), Vec::new());
+        for (at, (item, name)) in self.items.iter().zip(new).enumerate() {
             if let Some(new) = name.as_ref().and_then(|name| new_name(item, name)) {
                 wanted.push((item.path.clone(), new));
                 places.push(at);
             }
             names.lines.push(NewLine { name, problem: None });
         }
-        drop(photos);
         for (at, problem) in places.into_iter().zip(check(&wanted).0) {
             names.lines[at].problem = problem;
             names.problems += usize::from(problem.is_some());
         }
         names.changed = wanted.len();
-        Some(names)
+        names
     }
 
     /// Reads the pictures that were not read before. Stopping it keeps what is there.

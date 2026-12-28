@@ -160,7 +160,8 @@ box.
 With several items selected, F2 opens a page that renames them all. Add steps at the left: replace text or a regular
 expression, add text, numbers, dates or details of a photo, and change capitals. The new names show at the right while
 you type. A name that is taken or not allowed is marked, and nothing starts until all names work. Files may also swap
-names. **Saved steps** keeps a set of steps for the next time. One undo brings all old names back.
+names. **Saved steps** keeps a set of steps for the next time. **Edit as text** shows the names as lines of text to edit
+freely. Nothing starts until there is one line for each item. One undo brings all old names back.
 
 **Select by name, type or date** with `Ctrl+Shift+L`: type a name, a pattern such as `*.jpg` or a regex such as
 `/^IMG_\d+/`, choose a type and a date, and press Enter. What was selected before stays selected.

@@ -12,6 +12,7 @@ use gpui_component::input::InputState;
 use super::{
     on_escape,
     rename_step::{KINDS, StepBox},
+    rename_text::NamesText,
 };
 use crate::app::{Command, FileWork, Run};
 
@@ -22,6 +23,8 @@ pub struct BatchRename {
     pub(super) steps: Vec<StepBox>,
     next_id: usize,
     pub(super) with_ending: bool,
+    /// Used in place of the steps while it is there.
+    pub(super) text: Option<NamesText>,
     /// What the steps made of the names, or the last ones while new ones are on their way.
     pub(super) names: Arc<NewNames>,
     pub(super) state: State,
@@ -55,6 +58,7 @@ impl BatchRename {
             steps: Vec::new(),
             next_id: 0,
             with_ending: false,
+            text: None,
             names: Arc::default(),
             state: State::Checking,
             saving: None,
@@ -69,6 +73,9 @@ impl BatchRename {
 
     /// Puts the keyboard into the first text box.
     pub fn focus(&self, window: &mut Window, cx: &mut App) {
+        if let Some(text) = &self.text {
+            return text.input.update(cx, |input, cx| input.focus(window, cx));
+        }
         match self.steps.iter().find_map(|step| step.inputs.first()) {
             Some((_, input)) => input.read(cx).focus_handle(cx).focus(window, cx),
             None => self.focus.focus(window, cx),
@@ -79,6 +86,8 @@ impl BatchRename {
         if self.saving.take().is_some() {
             self.focus.focus(window, cx);
             cx.notify();
+        } else if self.text.is_some() {
+            self.leave_text(window, cx);
         } else {
             self.close(window, cx);
         }
@@ -146,7 +155,11 @@ impl BatchRename {
             return;
         }
         self.state = State::Checking;
-        let Ok(running) = self.list.preview(self.rules()) else {
+        let running = match &self.text {
+            Some(text) => self.list.preview_text(text.input.read(cx).value().to_string()),
+            None => self.list.preview(self.rules()),
+        };
+        let Ok(running) = running else {
             // No thread could start. The next change tries again, and nothing can be renamed until then.
             return crate::window::tell("window.busy", cx);
         };

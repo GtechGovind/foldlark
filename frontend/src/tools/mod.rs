@@ -21,6 +21,7 @@ mod rename_step;
 #[cfg(test)]
 #[path = "../../tests/unit/tools/rename.rs"]
 mod rename_tests;
+mod rename_text;
 
 use gpui::{
     AnyElement, App, Context, Div, Entity, FocusHandle, FontWeight, InteractiveElement, IntoElement, KeyDownEvent,

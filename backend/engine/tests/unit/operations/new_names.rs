@@ -68,3 +68,23 @@ fn a_file_without_photo_details_is_left_alone() {
     let bad = RenameStep::Replace { find: "(".into(), with: String::new(), regex: true, match_case: true };
     assert_eq!(names(&list, vec![number(1), bad]).bad_regex, Some(1));
 }
+
+#[test]
+fn names_as_text_need_one_line_for_each_item() {
+    let place = Place::new();
+    let list = list(["1.txt", "2.txt"].map(|name| place.file(&format!("in/{name}"), name)));
+    let names = |text: &str| match list.preview_text(text.into()).unwrap().next_blocking() {
+        Some(NewNamesEvent::Names(names)) => names,
+        other => panic!("{other:?}"),
+    };
+    for (text, count) in [("a.txt", 1), ("", 1), ("a.txt\nb.txt\nc.txt", 3)] {
+        assert_eq!(names(text), NewNames { other_count: Some(count), ..NewNames::default() }, "{text}");
+    }
+    // The two names change places. An empty line at the end is no name.
+    let new = names("2.txt\r\n1.txt\r\n");
+    assert_eq!((new.changed, new.problems, new.other_count), (2, 0, None));
+    let new = names("a.txt\n");
+    assert_eq!((new.problems, new.lines[1].problem), (1, Some("empty_name")));
+    let new = names("a.txt\nA.TXT");
+    assert_eq!(new.problems, 2);
+}

@@ -48,7 +48,10 @@ impl Render for BatchRename {
                     .gap(px(24.))
                     .px(px(24.))
                     .pb(px(18.))
-                    .child(self.steps(is_wide, cx))
+                    .map(|body| match &self.text {
+                        Some(text) => body.child(self.text_view(text, cx)),
+                        None => body.child(self.steps(is_wide, cx)),
+                    })
                     .child(self.new_names(&status, window, cx)),
             )
             .child(LiveRegion::new("rename-status", status).absolute().size_0().overflow_hidden())
@@ -68,6 +71,11 @@ impl BatchRename {
                 t_with("tools.rename.reading", number(done)).replacen("{}", &number(all), 1)
             }
             _ if self.names.bad_regex.is_some() => t("tools.rename.bad_regex").into(),
+            _ if self.names.other_count.is_some() => t_with(
+                "tools.rename.other_count",
+                number(self.names.other_count.unwrap_or_default()),
+            )
+            .replacen("{}", &number(self.list.items().len()), 1),
             (_, 0) => t("tools.rename.nothing").into(),
             (_, 1) => t("tools.rename.one").into(),
             (_, many) => t_with("tools.rename.many", number(many)),
@@ -75,6 +83,19 @@ impl BatchRename {
     }
 
     fn buttons(&self, cx: &mut Context<Self>) -> Vec<AnyElement> {
+        let is_text = self.text.is_some();
+        let as_text = text_button(
+            "rename-as-text",
+            t(if is_text { "tools.rename.with_steps" } else { "tools.rename.as_text" }),
+            false,
+            cx,
+        )
+        .icon(component_icon("edit"))
+        .disabled(self.state == State::Renaming)
+        .on_click(cx.listener(|page, _, window, cx| match page.text {
+            Some(_) => page.leave_text(window, cx),
+            None => page.edit_as_text(window, cx),
+        }));
         let presets = text_button("rename-presets", t("tools.rename.presets"), false, cx)
             .icon(component_icon("tag"))
             .on_click(cx.listener(|page, event: &ClickEvent, window, cx| {
@@ -86,7 +107,10 @@ impl BatchRename {
             .on_click(cx.listener(|page, _, window, cx| page.start(window, cx)));
         let close = icon_button("tool-close", "close", t("tools.close"))
             .on_click(cx.listener(|page, _, window, cx| page.close(window, cx)));
-        vec![presets.into_any_element(), start.into_any_element(), close.into_any_element()]
+        // The steps are not on the page while the names are text.
+        let presets = (!is_text).then(|| presets.into_any_element());
+        let buttons = [Some(as_text.into_any_element()), presets, Some(start.into_any_element())];
+        buttons.into_iter().flatten().chain([close.into_any_element()]).collect()
     }
 
     fn steps(&self, is_wide: bool, cx: &mut Context<Self>) -> impl IntoElement + use<> {

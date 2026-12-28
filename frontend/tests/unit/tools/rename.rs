@@ -167,3 +167,35 @@ fn every_kind_of_step_fits_into_every_window(cx: &mut TestAppContext) {
 fn shown_or_left_alone(page: &Entity<BatchRename>, cx: &mut VisualTestContext) {
     until(cx, |cx| page.read_with(cx, |page, _| page.state == super::rename::State::Ready));
 }
+
+#[gpui::test]
+fn names_are_edited_as_text_and_a_missing_line_blocks_the_button(cx: &mut TestAppContext) {
+    let (folder, view, page, cx) = open(cx);
+    shown(&page, cx);
+    let write = |text: &str, cx: &mut VisualTestContext| {
+        cx.update(|window, cx| {
+            let input = page.read(cx).text.as_ref().unwrap().input.clone();
+            input.update(cx, |input, cx| input.set_value(text.to_owned(), window, cx));
+            page.update(cx, |page, cx| page.look_again(cx));
+        });
+        shown_or_left_alone(&page, cx);
+    };
+    cx.update(|window, cx| page.update(cx, |page, cx| page.edit_as_text(window, cx)));
+    let text = |cx: &mut VisualTestContext| {
+        page.read_with(cx, |page, cx| page.text.as_ref().map(|text| text.input.read(cx).value().to_string()))
+    };
+    assert_eq!(text(cx), Some(NAMES.join("\n")));
+    write("a.txt\nb.txt", cx);
+    assert!(!page.read_with(cx, |page, _| page.can_start()));
+    assert_eq!(page.read_with(cx, |page, _| page.names.other_count), Some(2));
+    // Escape goes back to the steps first, and the page stays.
+    cx.simulate_keystrokes("escape");
+    assert_eq!(text(cx), None);
+    assert!(view.read_with(cx, |view, _| view.batch_rename().is_some()));
+    cx.update(|window, cx| page.update(cx, |page, cx| page.edit_as_text(window, cx)));
+    write("a.txt\nimg 2.txt\nimg 1.txt", cx);
+    assert!(page.read_with(cx, |page, _| page.can_start()));
+    cx.update(|window, cx| page.update(cx, |page, cx| page.start(window, cx)));
+    until(cx, |_| names(&folder) == ["a.txt", "img 1.txt", "img 2.txt"]);
+    assert_eq!(fs::read_to_string(folder.0.join(r"in\img 1.txt")).unwrap(), "img 3.txt");
+}
