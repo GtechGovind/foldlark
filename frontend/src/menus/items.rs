@@ -164,7 +164,7 @@ fn in_folder(folder: &ItemPath, items: &[ItemPath], now: &Situation, kind: Optio
     if now.in_archive {
         return Menu { tiles, ..Menu::new(in_archive(items, now, kind)) };
     }
-    Menu { tiles, ..Menu::new(vec![open, packing, other_pane, more, terminal, about(items)]) }
+    Menu { tiles, ..Menu::new(vec![open, packing, other_pane, more, terminal, about_selection(items, now)]) }
 }
 
 /// These items are not the selection of a folder, so each command names them.
@@ -273,19 +273,31 @@ fn is_folder(items: &[ItemPath], kind: Option<&Kind>) -> bool {
     items.len() == 1 && kind.is_some_and(|kind| kind.folder)
 }
 
-fn about(items: &[ItemPath]) -> Vec<Row> {
+/// Works on what is selected, so nothing has to copy a long list of files.
+fn about_selection(items: &[ItemPath], now: &Situation) -> Vec<Row> {
     // Nothing of Windows and of other programs reaches a server.
+    if now.on_server {
+        return Vec::new();
+    }
+    let mut rows = one_item(items);
+    rows.push(Row::action(ActionId::CheckForViruses, "shield", "menus.check_for_viruses", now));
+    rows.push(Row::action(ActionId::ShowProperties, "info", "menus.properties", now));
+    rows
+}
+
+fn about(items: &[ItemPath]) -> Vec<Row> {
     if items.iter().any(|item| is_remote(item)) {
         return Vec::new();
     }
-    let mut rows = Vec::new();
-    if let [item] = items {
-        rows.push(show_in_explorer(item));
-        rows.push(Row::ask("history", "menus.older_versions", Command::ShowVersions(item.clone())));
-    }
+    let mut rows = one_item(items);
     rows.push(Row::ask("shield", "menus.check_for_viruses", Command::CheckForViruses(items.to_vec())));
     rows.push(properties(items));
     rows
+}
+
+fn one_item(items: &[ItemPath]) -> Vec<Row> {
+    let [item] = items else { return Vec::new() };
+    vec![show_in_explorer(item), Row::ask("history", "menus.older_versions", Command::ShowVersions(item.clone()))]
 }
 
 fn show_in_explorer(place: &ItemPath) -> Row {
