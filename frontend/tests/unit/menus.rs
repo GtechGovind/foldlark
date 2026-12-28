@@ -287,7 +287,7 @@ fn a_newer_menu_takes_the_place_of_one_that_still_looks(cx: &mut TestAppContext)
     let mut test = Test::new(cx);
     let file = test.folder.file("notes.txt");
     let request = test.request(vec![file], folder_with(1), point(px(40.), px(40.)));
-    let (pins, run) = (pin_menu(&r"C:\a".into(), 0, 1, Rc::new(|_, _, _| {})), test.run());
+    let (pins, run) = (pin_menu(&r"C:\a".into(), 0, 1, Rc::new(|_, _, _| {}), new_menu()), test.run());
     test.cx.update(|window, cx| {
         show(request, window, cx);
         open(pins, point(px(60.), px(60.)), run, window, cx);
@@ -468,8 +468,14 @@ fn a_tab_a_pin_and_a_drop_run_their_own_work(cx: &mut TestAppContext) {
     let say = |heard: &Rc<RefCell<Vec<String>>>, text: String| heard.borrow_mut().push(text);
     let (one, two, three) = (heard.clone(), heard.clone(), heard.clone());
     let menus = [
-        (tab_menu(false, Rc::new(move |id, _, _| say(&one, format!("{id:?}")))), "menus.tab.to_window"),
-        (pin_menu(&r"C:\a".into(), 1, 3, Rc::new(move |to, _, _| say(&two, to.to_string()))), "menus.move_down"),
+        (
+            tab_menu(false, &Situation::default(), Rc::new(move |id, _, _| say(&one, format!("{id:?}")))),
+            "menus.tab.to_window",
+        ),
+        (
+            pin_menu(&r"C:\a".into(), 1, 3, Rc::new(move |to, _, _| say(&two, to.to_string())), new_menu()),
+            "menus.move_down",
+        ),
         (drop_menu(Rc::new(move |how, _, _| say(&three, format!("{how:?}"))), true, true), "menus.drop.move"),
     ];
     for (menu, row) in menus {

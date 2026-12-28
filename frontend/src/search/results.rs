@@ -28,6 +28,7 @@ pub enum Kind {
     Apps,
     Commands,
     Pages,
+    Workspaces,
     /// Before anything is typed: what was searched before, and what is used a lot.
     Recent,
     Often,
@@ -44,6 +45,7 @@ impl Kind {
             Self::Apps => "search.group.apps",
             Self::Commands => "search.group.commands",
             Self::Pages => "search.group.pages",
+            Self::Workspaces => "search.group.workspaces",
             Self::Recent => "search.group.recent",
             Self::Often => "search.group.often",
         })
@@ -77,7 +79,7 @@ impl Kind {
             Self::Folders => Some("folder"),
             Self::Apps => Some("app"),
             Self::Pages => Some("setting"),
-            Self::Commands | Self::Recent | Self::Often => None,
+            Self::Commands | Self::Workspaces | Self::Recent | Self::Often => None,
         }
     }
 
@@ -97,6 +99,7 @@ pub enum Choice {
     App(App),
     Page(&'static SettingsPage),
     File(Found),
+    Workspace(SharedString),
     /// Words that were searched before.
     Words(SharedString),
 }
@@ -109,7 +112,7 @@ impl Choice {
             Self::App(app) => &app.name,
             Self::Page(page) => page_name(page.code),
             Self::File(found) => &found.item.name,
-            Self::Words(words) => words,
+            Self::Words(words) | Self::Workspace(words) => words,
         }
     }
 
@@ -120,6 +123,7 @@ impl Choice {
             Self::Page(_) => "search.kind.page",
             Self::File(found) if found.item.kind == ItemKind::Folder => "search.kind.folder",
             Self::File(_) => "search.kind.file",
+            Self::Workspace(_) => "search.kind.workspace",
             Self::Words(_) => "search.group.recent",
         })
     }
@@ -136,6 +140,7 @@ impl Choice {
             Self::App(app) => format!("app {}", app.launch_id),
             Self::Page(page) => format!("page {}", page.code),
             Self::File(found) => format!("file {}", found.path.display()),
+            Self::Workspace(name) => format!("workspace {name}"),
             Self::Words(words) => format!("words {words}"),
         }
     }
@@ -174,6 +179,7 @@ pub struct From<'a> {
     pub files: &'a [Found],
     pub recent: &'a [SharedString],
     pub often: &'a [Choice],
+    pub workspaces: &'a [SharedString],
     /// More files may come, and it takes a while.
     pub is_waiting: bool,
 }
@@ -219,6 +225,10 @@ pub fn rows(from: &From) -> Vec<Row> {
     if is_asked && from.has_apps && wanted(Kind::Apps) {
         let found = from.apps.iter().enumerate().filter_map(|(at, app)| Some((place(&app.name)?, false, at)));
         add(Kind::Apps, found.collect(), &|at| Choice::App(from.apps[at].clone()), few(FEW));
+    }
+    if wanted(Kind::Workspaces) {
+        let found = from.workspaces.iter().enumerate().filter_map(|(at, name)| Some((place(name)?, false, at)));
+        add(Kind::Workspaces, found.collect(), &|at| Choice::Workspace(from.workspaces[at].clone()), few(FEW));
     }
     if wanted(Kind::Commands) {
         let own = from.own.iter().enumerate().filter_map(|(at, command)| {

@@ -178,5 +178,17 @@
   "menus.path.linux": "Linux path",
   "menus.path.web": "Web address",
   "menus.put_on_shelf": "Put on the shelf",
-  "menus.select_matching": "Select by name, type or date"
+  "menus.select_matching": "Select by name, type or date",
+  "menus.pin.group": "Group",
+  "menus.pin.new_group": "New group…",
+  "menus.pin.no_group": "No group",
+  "menus.pin.rename_group": "Rename group",
+  "menus.pin.end_group": "Take pins out of the group",
+  "menus.why.no_closed_tab": "No tab was closed",
+  "menus.terminal.copy": "Copy",
+  "menus.terminal.paste": "Paste",
+  "menus.workspace.switch": "Switch workspace",
+  "menus.workspace.rename": "Rename",
+  "menus.workspace.remove": "Remove",
+  "menus.tab.reopen": "Reopen closed tab"
 }

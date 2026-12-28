@@ -7,6 +7,7 @@ mod archives;
 mod burning;
 mod details;
 mod details_panel;
+mod ended;
 mod from_outside;
 mod gestures;
 mod going;
@@ -16,9 +17,11 @@ mod many;
 mod opening;
 mod outside;
 mod pane;
+mod panes;
 mod pasted;
 mod remember;
 mod servers;
+mod session;
 mod sheets;
 mod shelf;
 mod shelf_draw;
@@ -26,6 +29,7 @@ mod sidebar;
 mod spring;
 mod stack;
 mod tabs;
+mod terminal;
 #[cfg(test)]
 #[path = "../../tests/unit/window.rs"]
 pub(crate) mod tests;
@@ -39,21 +43,32 @@ mod tests_moves;
 #[path = "../../tests/unit/window/places.rs"]
 mod tests_places;
 #[cfg(test)]
+#[path = "../../tests/unit/window/portable.rs"]
+mod tests_portable;
+#[cfg(test)]
+#[path = "../../tests/unit/window/session.rs"]
+mod tests_session;
+#[cfg(test)]
 #[path = "../../tests/unit/window/start.rs"]
 mod tests_start;
 mod tool;
+mod travel;
 mod words;
+mod workspaces;
 
-use std::{collections::HashMap, rc::Rc};
+use std::{
+    collections::{HashMap, HashSet},
+    rc::Rc,
+};
 
 use backend_core::{
     actions::{ActionId, Focus},
     items::ItemPath,
     logs::Job,
-    navigation::{Panes, Place, Side, TabId, Tabs},
-    settings::Backspace,
+    navigation::{Panes, Place, Side, Tab, TabId, Tabs, is_remote},
+    settings::{Backspace, WindowPlace},
 };
-use backend_engine::operations::Task;
+use backend_engine::archives::may_be_inside;
 use gpui::{
     AppContext, Context, Entity, FocusHandle, IntoElement, ParentElement, Point, Render, ScrollHandle, Styled,
     Subscription, Window, canvas, div, prelude::*, px,
@@ -62,6 +77,7 @@ use gpui::{
 pub use details_panel::when;
 pub use from_outside::{can_run_from_outside, open_from_outside, run_from_outside, select_from_outside};
 pub use opening::{in_front, open, open_on, settings_changed, start_place, tell};
+pub use session::{open_first, open_waiting, quit};
 pub use words::{settings_problem, view_problem};
 
 use crate::{
@@ -70,7 +86,7 @@ use crate::{
     preview::{Preview, PreviewEvent},
     search::Palette,
     sharing::Sharing,
-    transfers::{Ended, Transfers},
+    transfers::Transfers,
     ui::{
         motion::Slide,
         theme::{self, colors, sizes},
@@ -89,8 +105,14 @@ pub struct MainWindow {
     run: Run,
     focus: FocusHandle,
     tabs: Tabs,
+    /// The name of the workspace that these tabs belong to.
+    workspace: Option<String>,
     /// What each visited pane shows. Kept while its tab is open, so switching tabs costs nothing.
     panes: HashMap<(TabId, Side), Pane>,
+    /// Tabs that were brought back and not shown yet, so their folders may be gone.
+    unchecked: HashSet<TabId>,
+    /// Where the window is, for the next start.
+    place: Option<WindowPlace>,
     /// The tab under the pointer while it is dragged.
     dragged: Option<TabId>,
     going: Option<Going>,
@@ -117,12 +139,14 @@ pub struct MainWindow {
     spring: spring::Spring,
     tool: Option<tool::OpenTool>,
     shelf: shelf::Shelf,
-    _remembered: [Subscription; 2],
+    terminal: terminal::TerminalPanel,
+    _remembered: [Subscription; 3],
     _subscriptions: Vec<Subscription>,
 }
 
 impl MainWindow {
-    fn new(tabs: Tabs, start: Option<Job>, window: &mut Window, cx: &mut Context<Self>) -> Self {
+    fn new(opened: opening::New, window: &mut Window, cx: &mut Context<Self>) -> Self {
+        let opening::New { tabs, start, is_restored, workspace, .. } = opened;
         let this = cx.weak_entity();
         let run: Run = Rc::new(move |command, window, cx| {
             let this = this.clone();
@@ -138,7 +162,10 @@ impl MainWindow {
         let mut main = Self {
             start,
             focus: cx.focus_handle(),
+            unchecked: if is_restored { tabs.all().iter().map(Tab::id).collect() } else { HashSet::new() },
+            place: remember::now(window),
             tabs,
+            workspace,
             panes: HashMap::new(),
             dragged: None,
             going: None,
@@ -186,10 +213,11 @@ impl MainWindow {
             spring: spring::Spring::default(),
             tool: None,
             shelf: shelf::Shelf::new(cx),
+            terminal: terminal::TerminalPanel::default(),
             preview,
             run,
         };
-        let from_command = main.start.is_some();
+        let from_command = main.start.is_some() && !is_restored;
         main.show_tab(window, cx);
         if from_command {
             main.check_place(Missing::Home, window, cx);
@@ -200,6 +228,25 @@ impl MainWindow {
     /// The panes of the active tab. `None` only while the window closes.
     fn active_panes(&self) -> Option<&Panes> {
         self.tabs.active().map(|tab| &tab.panes)
+    }
+
+    /// The folder on screen. `None` for Home and other pages.
+    fn open_folder(&self) -> Option<ItemPath> {
+        match &self.active_panes()?.active().current().place {
+            Place::Folder(folder) => Some(folder.clone()),
+            _ => None,
+        }
+    }
+
+    /// The folder on screen when Windows and other programs can work in it: not in an archive, not on a server.
+    fn folder_on_disk(&self, cx: &Context<Self>) -> Option<ItemPath> {
+        let folder = self.open_folder().filter(|folder| !is_remote(folder))?;
+        let view = self.active_pane()?.shown_folder()?.read(cx);
+        let facts = view.facts();
+        // Only the list of an archive says that it is one, so without a list the name must do.
+        let is_unknown = facts.is_loading || facts.shown + facts.filtered_out == 0;
+        let is_packed = view.archive().is_some() || is_unknown && may_be_inside(&folder);
+        (!is_packed).then_some(folder)
     }
 
     fn active_pane(&self) -> Option<&Pane> {
@@ -223,84 +270,6 @@ impl MainWindow {
     fn current(&self) -> Option<((TabId, Side), Place)> {
         let key = self.active_key()?;
         Some((key, self.place_of(key)?.clone()))
-    }
-
-    /// Shows the result of file work where the user is looking. It never takes them to another place.
-    fn work_ended(&mut self, _: &Entity<Transfers>, ended: &Ended, window: &mut Window, cx: &mut Context<Self>) {
-        if let Task::Copy { to, .. } | Task::Move { to, .. } | Task::Link { to, .. } = &ended.task {
-            self.select_pasted(to, &ended.placed, cx);
-        }
-        match &ended.task {
-            // From a page that covers the files, so nobody could see it.
-            Task::Save { .. } if ended.all_done && self.tool().is_some() => self.tell("tools.saved", window, cx),
-            // Ready to type a better name.
-            Task::New { .. } | Task::NewFrom { .. } | Task::Save { .. } | Task::Gather { .. } | Task::Admin(_) => {
-                if let Some(made) = &ended.made {
-                    // Another name would need admin rights again.
-                    self.select_here(made, !matches!(ended.task, Task::Admin(_)), cx);
-                }
-            }
-            Task::Extract { .. } | Task::Pack { .. } => {
-                if let Some(made) = &ended.made {
-                    self.select_here(made, false, cx);
-                }
-            }
-            Task::Fetch { items, reason } if !ended.fetched.is_empty() => {
-                self.taken_out(items, *reason, ended.fetched.clone(), window, cx);
-            }
-            Task::Burn(items) if ended.all_done => self.burn(items.clone(), false, window, cx),
-            Task::Rename { item, name } if ended.all_done => self.select_here(&item.with_file_name(name), false, cx),
-            Task::Pictures { .. } | Task::Split { .. } | Task::Join(_) => {
-                if ended.unchecked {
-                    self.tell("tools.split.unchecked", window, cx);
-                }
-                if let Some(made) = &ended.made {
-                    self.select_here(made, false, cx);
-                }
-            }
-            Task::RenameMany(_) => self.renamed_many(ended, window, cx),
-            // Pasting files again that were cut and have moved would only fail.
-            Task::Move { items, .. } if ended.all_done => {
-                if let Ok(clearing) = Backend::engine(cx).shell.clear_cut_files(items.clone()) {
-                    cx.background_spawn(async move { while clearing.next().await.is_some() {} }).detach();
-                }
-            }
-            Task::Open(_) if ended.all_done => self.tell("servers.copy_opened", window, cx),
-            _ => {}
-        }
-        if matches!(ended.task, Task::Open(_)) {
-            return;
-        }
-        if let Task::Move { items, .. } = &ended.task
-            && ended.all_done
-        {
-            self.take_off_shelf(items, window, cx);
-        }
-        self.check_shelf(cx);
-        // Nobody tells when something changes in the Recycle Bin, on a server or on some network drives.
-        let silent: Vec<_> = self
-            .panes
-            .iter()
-            .filter_map(|(key, pane)| {
-                let folder = pane.shown_folder()?;
-                let is_bin = *self.place_of(*key)? == Place::RecycleBin;
-                (is_bin || folder.read(cx).is_not_watched()).then(|| folder.clone())
-            })
-            .collect();
-        for folder in silent {
-            folder.update(cx, |folder, cx| folder.action(ActionId::Refresh, window, cx));
-        }
-    }
-
-    fn select_here(&self, item: &ItemPath, rename: bool, cx: &mut Context<Self>) {
-        let shown = self.current().is_some_and(
-            |(_, place)| matches!(&place, Place::Folder(folder) if Some(folder.as_path()) == item.parent()),
-        );
-        if let (true, Some(name), Some(view)) =
-            (shown, item.file_name(), self.active_pane().and_then(Pane::shown_folder).cloned())
-        {
-            view.update(cx, |view, cx| view.select_name(name.to_string_lossy().into_owned(), rename, cx));
-        }
     }
 
     /// The arrows of the preview move the selection, and the preview follows the selection.

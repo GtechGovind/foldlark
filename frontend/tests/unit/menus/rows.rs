@@ -11,9 +11,9 @@ use backend_core::{
 use backend_engine::shell::{App as OtherApp, Verb};
 
 use super::{
-    Dropped, Shown, arrange_menu, drive_menu, drop_menu,
+    Dropped, Shown, arrange_menu, drive_menu, drop_menu, groups,
     items::{Apps, Kind, apps_menu, menu},
-    new_menu, pin_menu, problem,
+    new_menu, pin_group_menu, pin_menu, problem,
     rows::{Choice, Menu, Row},
     server_menu, sort_menu, tab_menu,
     tests::folder_with,
@@ -34,7 +34,13 @@ fn rows(items: &[PathBuf], place: &Place, now: &Situation, kind: Option<&Kind>) 
 }
 
 fn pins(at: usize, count: usize) -> Menu {
-    pin_menu(&PathBuf::from(r"C:\a"), at, count, Rc::new(|_, _, _| {}))
+    pin_menu(
+        &PathBuf::from(r"C:\a"),
+        at,
+        count,
+        Rc::new(|_, _, _| {}),
+        groups(vec!["Work".into()], None, Rc::new(|_, _, _| {})),
+    )
 }
 
 fn words(text: &str) -> Vec<&str> {
@@ -78,7 +84,7 @@ fn each_kind_of_item_has_its_own_rows() {
     );
     let split = Situation { is_split: true, ..now };
     assert!(labels(&rows(&one, &folder, &split, Some(&file))).contains(&"move_to_other_pane"));
-    assert_eq!(labels(&pins(0, 2)), words("open open_in_new_tab move_up move_down unpin"));
+    assert_eq!(labels(&pins(0, 2)), words("open open_in_new_tab move_up move_down pin.group unpin"));
     assert_eq!(
         labels(&drive_menu(&PathBuf::from(r"C:\"))),
         words("open open_in_new_tab open_terminal open_terminal_as_admin properties")
@@ -221,9 +227,11 @@ fn every_text_is_in_the_language_file() {
     let mut menus = vec![
         pins(0, 1),
         drive_menu(&item[0]),
+        pin_group_menu(Rc::new(|_, _, _| {})),
+        groups(vec!["Work".into()], Some("Work".into()), Rc::new(|_, _, _| {})),
         new_menu(),
-        tab_menu(true, Rc::new(|_, _, _| {})),
-        tab_menu(false, Rc::new(|_, _, _| {})),
+        tab_menu(true, &Situation::default(), Rc::new(|_, _, _| {})),
+        tab_menu(false, &Situation::default(), Rc::new(|_, _, _| {})),
         drop_menu(Rc::new(|_: Dropped, _, _| {}), true, true),
         apps_menu(Apps::Looking, &item[0]),
         apps_menu(Apps::NotForFolders, &item[0]),

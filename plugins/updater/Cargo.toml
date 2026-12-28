@@ -14,6 +14,7 @@ name = "foldlark-updater"
 path = "src/main.rs"
 
 [dependencies]
+backend-core.workspace = true
 plugin-api.workspace = true
 windows = { workspace = true, features = ["Win32_Networking_WinHttp"] }
 

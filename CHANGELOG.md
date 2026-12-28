@@ -12,8 +12,22 @@ The first version.
 
 - **Folders as layers.** The open folder is a sheet, and the folders above it lie behind it, so the way back is in
   sight. Scrolling over the sheets behind slides them apart and shows their folders.
-- **Tabs and two sides.** Tabs can be pinned, duplicated and dragged between windows. A tab can show two folders
-  side by side, with keys to copy and move between them.
+- **Tabs and two sides.** Tabs can be pinned, duplicated and dragged between windows. A tab can show up to four
+  folders beside and below each other, with keys to copy and move between them.
+- **Workspaces.** Sets of tabs with a name, which Ctrl+K switches between. Each one remembers how you left it.
+- **Terminal below the files.** Ctrl+J shows PowerShell in the window. It goes along with the folder on screen, but never
+  while something runs in it.
+- **Runs from a folder.** With a folder `Foldlark data` beside the program, everything stays in there and Windows is not
+  changed.
+- **Everything comes back.** The next start opens your windows and tabs as they were, and Ctrl+Shift+T opens closed
+  tabs again.
+- **An address bar that helps.** It offers folders, names such as %APPDATA% and shell:Startup, network and Linux paths,
+  and opens a terminal when you type its name. Ctrl+G finds a visited folder by pieces of its name.
+- **Quick ways around.** Right-click Back for a list of places, Ctrl+U swaps the two sides, the icon of the open
+  folder can be dragged, and a new folder named `a\b\c` makes all three.
+- **A list of connections.** Settings shows every connection the app or a plugin makes. It stays on your PC and can be
+  cleared.
+- **Touchpad.** The list follows two fingers exactly, and pinching makes icons and pictures larger or smaller.
 - **List and icons,** sorted by name, date, type or size, in groups by the date of the last change, with a filter
   that takes words, wildcards and regular expressions.
 - **Search by name on every drive while you type,** with Ctrl+K. The same box finds apps, pages of Windows Settings
@@ -54,7 +68,8 @@ The first version.
   use a file, who signed a program, and a warning before names that pretend to be another kind of file.
 - **Home** shows the files, folders and apps you may need next, and says why. Anything can be hidden from it for
   good.
-- **Pins and drives in the sidebar,** with free space.
+- **Pins and drives in the sidebar,** with free space. Pins can be in groups, and Alt+1 to Alt+9 open them.
+- **A folder tree in the sidebar,** if you unfold it. It follows the open folder.
 - **In place of File Explorer, if you want.** Off at first. Folders, drives and Win+E then open here. One switch, a
   script, or removing the app gives them back exactly as they were.
 - **Ready in the background.** After the last window closes, the app stays in memory without drawing, so that the

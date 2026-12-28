@@ -179,6 +179,7 @@ pub fn reason(need: Needs) -> &'static str {
         Needs::Content => "menus.why.nothing_copied",
         Needs::OtherPane | Needs::OtherFolder => "menus.why.other_pane",
         Needs::Undo => "menus.why.nothing_to_undo",
+        Needs::ClosedTab => "menus.why.no_closed_tab",
         Needs::OnDisk => "menus.why.in_archive",
         Needs::CanChange => "menus.why.read_only",
         _ => "menus.why.not_here",

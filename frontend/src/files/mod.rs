@@ -65,8 +65,7 @@ pub mod words;
 pub use cut::set_cut;
 pub use draw::icons::{file_icon, kind_icon};
 pub use facts::{FolderFacts, ShownAs};
-pub use input::drag::drag_files;
-pub use input::drag::{dropped_on_disk, packed_files_ready};
+pub use input::drag::{drag_files, dropped_on_disk, packed_files_ready};
 pub use input::inner_drag::InnerDrag;
 
 pub use git::Branch;

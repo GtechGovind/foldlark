@@ -17,7 +17,7 @@ use gpui::{
 use gpui_component::WindowExt;
 use serde_json::Value;
 
-use super::{MainWindow, going::Step, opening};
+use super::{MainWindow, going::Step, opening, pane::Pane};
 use crate::{
     app::{Backend, Command},
     sharing, transfers,
@@ -109,6 +109,7 @@ pub fn windows(cx: &TestAppContext) -> Vec<(AnyWindowHandle, Entity<MainWindow>)
 }
 
 /// Waits for the engine, which works on real threads.
+#[track_caller]
 pub fn until(cx: &mut VisualTestContext, mut done: impl FnMut(&mut VisualTestContext) -> bool) {
     let start = Instant::now();
     loop {
@@ -124,6 +125,12 @@ pub fn until(cx: &mut VisualTestContext, mut done: impl FnMut(&mut VisualTestCon
 /// Folders of the active tabs' active pane.
 pub fn place(view: &Entity<MainWindow>, cx: &mut VisualTestContext) -> Place {
     view.read_with(cx, |view, _| view.active_panes().unwrap().active().current().place.clone())
+}
+
+/// What is selected in the active pane. Nothing while no folder is shown there.
+pub fn selected(view: &Entity<MainWindow>, cx: &mut VisualTestContext) -> Vec<PathBuf> {
+    let folder = view.read_with(cx, |view, _| view.active_pane().and_then(Pane::shown_folder).cloned());
+    folder.map(|folder| folder.read_with(cx, |folder, _| folder.selected())).unwrap_or_default()
 }
 
 pub fn messages(cx: &mut VisualTestContext) -> usize {

@@ -164,6 +164,8 @@ pub enum OperationError {
     ReservedName,
     EndsWithDotOrSpace,
     NameTooLong,
+    /// A new folder can only be made inside the open one.
+    LeavesFolder,
     NameTaken,
     /// A folder cannot go inside itself.
     IntoItself,
@@ -181,6 +183,7 @@ impl OperationError {
             Self::ReservedName => "reserved_name",
             Self::EndsWithDotOrSpace => "ends_with_dot_or_space",
             Self::NameTooLong => "name_too_long",
+            Self::LeavesFolder => "leaves_folder",
             Self::NameTaken => "name_taken",
             Self::IntoItself => "into_itself",
             Self::NotSettled => "not_settled",

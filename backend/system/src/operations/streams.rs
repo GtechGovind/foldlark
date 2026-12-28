@@ -48,7 +48,7 @@ pub(super) fn copy_streams(source: &File, target: &File) -> Result<(), Operation
         let (kind, name) = (number(0), number(16) as usize);
         let mut size = u64::from(number(8)) | u64::from(number(12)) << 32;
         if kind != BACKUP_ALTERNATE_DATA.0 && kind != BACKUP_EA_DATA.0 {
-            reader.skip(name as u64 + size);
+            reader.skip(name as u64 + size, &mut piece)?;
             continue;
         }
         head.resize(HEAD + name, 0);
@@ -87,9 +87,10 @@ impl Reader {
         Ok(())
     }
 
-    /// Goes to the next stream. Windows stops at its start and calls that an error, so there is nothing to check.
-    fn skip(&mut self, bytes: u64) {
+    /// Goes to the next stream. `piece` is room for what has to be read on the way.
+    fn skip(&mut self, bytes: u64, piece: &mut [u8]) -> Result<(), OperationError> {
         let (mut low, mut high) = (0, 0);
+        // Windows stops at the start of the next stream and calls that an error, so only the numbers count.
         // SAFETY: as above, and both numbers live through the call.
         let _ = unsafe {
             BackupSeek(
@@ -101,6 +102,14 @@ impl Reader {
                 &raw mut self.context,
             )
         };
+        // Some versions of Windows do not move at all in a file with gaps.
+        let mut left = bytes.saturating_sub(u64::from(low) | u64::from(high) << 32);
+        while left > 0 {
+            let length = piece.len().min(usize::try_from(left).unwrap_or(piece.len()));
+            self.fill(&mut piece[..length])?;
+            left -= length as u64;
+        }
+        Ok(())
     }
 }
 

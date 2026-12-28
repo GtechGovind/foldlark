@@ -65,6 +65,8 @@ actions! {
     NewPrivateWindow  "action.new_private_window"  Window None, [];
     NewTab            "action.new_tab"             Window ctrl("t"), [];
     CloseTab          "action.close_tab"           Window ctrl("w"), [];
+    ReopenTab         "action.reopen_tab"          Window ctrl_shift("t"), [ClosedTab];
+    BringBackSession  "action.bring_back_session"  Window None, [LastSession];
     NextTab           "action.next_tab"            Window ctrl("tab"), [];
     PreviousTab       "action.previous_tab"        Window ctrl_shift("tab"), [];
     MoveTabLeft       "action.move_tab_left"       Window ctrl_shift("pageup"), [];
@@ -72,10 +74,16 @@ actions! {
     DuplicateTab      "action.duplicate_tab"       Window None, [];
     PinTab            "action.pin_tab"             Window None, [];
     MoveTabToWindow   "action.move_tab_to_window"  Window None, [];
+    ShowTerminal      "action.show_terminal"       Window ctrl("j"), [];
+    SaveWorkspace     "action.save_workspace"      Window None, [Kept];
+    RenameWorkspace   "action.rename_workspace"    Window None, [Workspace];
+    RemoveWorkspace   "action.remove_workspace"    Window None, [Workspace];
 
     // Panes.
     SplitPanes        "action.split_panes"         Window ctrl_shift("p"), [];
+    SplitDown         "action.split_down"          Window ctrl_shift("d"), [];
     SwitchPane        "action.switch_pane"         Window key("f6"), [OtherPane];
+    SwapPanes         "action.swap_panes"          Window ctrl("u"), [OtherPane];
     CopyToOtherPane   "action.copy_to_other_pane"  Files shift("f5"), [OtherPane, OtherFolder, Selection, Folder];
     MoveToOtherPane   "action.move_to_other_pane"  Files shift("f6"), [OtherPane, OtherFolder, Selection, Folder, OnDisk];
     CopyTo            "action.copy_to"             Files None, [Selection, Folder];
@@ -88,6 +96,16 @@ actions! {
     GoHome            "action.go_home"             Window alt("home"), [];
     OpenRecycleBin    "action.open_recycle_bin"    Window None, [];
     EditAddress       "action.edit_address"        Window alt("d"), [];
+    FindVisited       "action.find_visited"        Window ctrl("g"), [];
+    OpenPin1          "action.open_pin_1"          Window alt("1"), [Pin(1)];
+    OpenPin2          "action.open_pin_2"          Window alt("2"), [Pin(2)];
+    OpenPin3          "action.open_pin_3"          Window alt("3"), [Pin(3)];
+    OpenPin4          "action.open_pin_4"          Window alt("4"), [Pin(4)];
+    OpenPin5          "action.open_pin_5"          Window alt("5"), [Pin(5)];
+    OpenPin6          "action.open_pin_6"          Window alt("6"), [Pin(6)];
+    OpenPin7          "action.open_pin_7"          Window alt("7"), [Pin(7)];
+    OpenPin8          "action.open_pin_8"          Window alt("8"), [Pin(8)];
+    OpenPin9          "action.open_pin_9"          Window alt("9"), [Pin(9)];
     ConnectToServer   "action.connect_to_server"   Window None, [];
     Refresh           "action.refresh"             Window key("f5"), [];
 
@@ -109,7 +127,7 @@ actions! {
     SortByType        "action.sort_by_type"        Window None, [];
     SortBySize        "action.sort_by_size"        Window None, [];
     FilterFolder      "action.filter_folder"       Window ctrl("f"), [];
-    GroupByDate       "action.group_by_date"       Window ctrl("g"), [Folder];
+    GroupByDate       "action.group_by_date"       Window ctrl_shift("g"), [Folder];
     GroupByType       "action.group_by_type"       Window None, [Folder];
     GroupBySize       "action.group_by_size"       Window None, [Folder];
     GroupByName       "action.group_by_name"       Window None, [Folder];

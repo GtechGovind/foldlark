@@ -32,6 +32,7 @@ fn every_kind_of_work_goes_back_and_forth_also_after_a_restart() {
         move_to(&two, place.path("b")),
         Task::Rename { item: one, name: "ONE.txt".into() },
         Task::New { inside: place.path("a"), name: "New".into(), kind: ItemKind::Folder },
+        Task::Nest { folder: place.path("a/New"), names: vec!["x".into(), "y".into(), "z".into()] },
         delete(place.path("b/tree")),
     ];
     for task in work.clone() {
@@ -57,6 +58,25 @@ fn every_kind_of_work_goes_back_and_forth_also_after_a_restart() {
         place.restart();
     }
     assert_eq!(place.history().entries.len(), work.len());
+}
+
+#[test]
+fn folders_inside_each_other_go_back_and_come_again() {
+    let mut place = Place::new();
+    place.folder("a/New");
+    let names = ["x", "y", "z"].map(String::from).to_vec();
+    let made = ["x/", "x/y/", "x/y/z/"];
+    assert_eq!(place.run(Task::Nest { folder: place.path("a/New"), names }).summary.failed, 0);
+    assert_eq!(place.tree("a"), made);
+    for _ in 0..2 {
+        place.restart();
+        let ran = place.run(UNDO);
+        assert_eq!((ran.summary.failed, ran.summary.problem), (0, None));
+        assert_eq!(place.tree("a"), ["New/"]);
+        let ran = place.run(REDO);
+        assert_eq!((ran.summary.failed, ran.summary.problem), (0, None));
+        assert_eq!(place.tree("a"), made);
+    }
 }
 
 #[test]

@@ -43,7 +43,7 @@ fn play_app(slow: Duration) {
         thread::sleep(Duration::from_secs(20));
         std::process::exit(1);
     });
-    let (data, name) = instance::data_folder();
+    let instance::DataFolder { path: data, name, .. } = instance::data_folder();
     let mut heard = fs::File::options().create(true).append(true).open(data.join("heard.txt")).unwrap();
     let started: Vec<_> = env::args().skip(1).collect();
     writeln!(heard, "started {started:?} in {}", env::current_dir().unwrap().display()).unwrap();

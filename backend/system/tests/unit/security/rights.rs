@@ -18,7 +18,8 @@ fn rights_come_back_exactly_after_they_were_changed() {
         let changed = given_to(&before, owner, is_folder).unwrap();
         set_rights(&item, &changed).unwrap();
         let now = rights(&item).unwrap();
-        assert_ne!(now, before);
+        // Where the owner could do everything before, that is still the same.
+        assert!(now != before || before.contains(&format!("FA;;;{owner})")), "{now}");
         assert!(now.contains("FA;;;"), "{now}");
         // Doing it again adds the entry to one that is there already, and it still comes back.
         set_rights(&item, &before).unwrap();
@@ -38,6 +39,24 @@ fn rights_that_were_cut_off_from_the_folder_above_stay_cut_off() {
     assert!(before.contains("D:PAI("), "{before}");
     set_rights(&item, &given_to(&before, &owner, false).unwrap()).unwrap();
     set_rights(&item, &before).unwrap();
+    assert_eq!(rights(&item).unwrap(), before);
+}
+
+#[test]
+fn old_rights_are_read_the_same_after_the_folder_above_has_changed() {
+    let test = TestFolder::new();
+    let folder = test.0.join("folder");
+    fs::create_dir(&folder).unwrap();
+    fs::write(folder.join("file"), "text").unwrap();
+    let (above, item) =
+        (Held::open(&folder, For::Rights).unwrap(), Held::open(&folder.join("file"), For::Rights).unwrap());
+    let first = rights(&above).unwrap();
+    let owner = first.strip_prefix("O:").unwrap().split_once("D:").unwrap().0.to_owned();
+    // Without the mark "AI", as on drives that were set up long ago.
+    set_rights(&above, &format!("O:{owner}D:(A;OICI;FA;;;{owner})")).unwrap();
+    set_rights(&item, &format!("O:{owner}D:(A;ID;FA;;;{owner})")).unwrap();
+    let before = rights(&item).unwrap();
+    set_rights(&above, &format!("O:{owner}D:(A;OICI;FA;;;{owner})(A;OICI;FR;;;WD)")).unwrap();
     assert_eq!(rights(&item).unwrap(), before);
 }
 

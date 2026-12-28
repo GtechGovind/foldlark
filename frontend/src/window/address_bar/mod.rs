@@ -1,57 +1,41 @@
 //! Typing a path. The box takes the place of the head, and offers the folders that fit.
 
-pub(in crate::window) mod menu;
+pub(in crate::window) mod copied;
+mod menu;
+mod offers;
 
-use backend_core::{
-    items::ItemPath,
-    navigation::{Place, typed_path},
-};
-use backend_engine::{
-    Running,
-    drives::{Found, Inside},
-};
+use backend_core::navigation::Place;
+use backend_engine::places::Target;
 use gpui::{
-    AnyElement, AppContext, Context, Entity, InteractiveElement, IntoElement, KeyDownEvent, ParentElement, Role,
-    SharedString, StatefulInteractiveElement, Styled, Subscription, Task, Window, div, prelude::FluentBuilder, px,
+    AnyElement, AppContext, Context, Entity, Focusable, InteractiveElement, IntoElement, KeyDownEvent, ParentElement,
+    Styled, Subscription, Task, Window, div, px,
 };
 use gpui_component::input::{Input, InputEvent, InputState};
 
-use crate::window::{MainWindow, address_bar::menu::PlaceMenu, going::Step, words};
+use crate::window::{MainWindow, address_bar::menu::PlaceMenu, going::Step};
 use crate::{
     app::Backend,
-    ui::{
-        icons::{folder, icon},
-        text::t,
-        theme::{colors, shadow},
-    },
+    ui::{icons::icon, text::t, theme::colors},
 };
-
-/// More than this and typing one more letter is faster than reading.
-const MOST: usize = 8;
+use offers::{Offers, Row};
 
 pub struct AddressBar {
-    input: Entity<InputState>,
-    is_typing: bool,
-    /// Looks whether the typed path exists. Dropping it cancels the look.
+    pub(super) input: Entity<InputState>,
+    typing: Option<Typing>,
+    /// Finds out where the typed text leads. Dropping it cancels the look.
     looking: Option<Task<()>>,
-    suggestions: Suggestions,
-    /// A path that was copied elsewhere. Gone with the first typed letter.
-    copied: Option<ItemPath>,
-    /// Looks at the clipboard once each time the box opens.
-    copying: Option<Task<()>>,
+    offers: Offers,
     /// The folders beside a part, or those that a long line leaves out.
     pub places: Option<PlaceMenu>,
-    _typed: Subscription,
+    _events: [Subscription; 2],
 }
 
-/// The folders whose names go on like the typed one.
-#[derive(Default)]
-struct Suggestions {
-    /// The folder they are in, so that it is read once.
-    of: Option<ItemPath>,
-    all: Vec<ItemPath>,
-    chosen: Option<usize>,
-    reading: Option<Task<()>>,
+/// What the box is for.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(super) enum Typing {
+    Path,
+    /// Pieces of the name of a folder that was visited.
+    Visited,
 }
 
 impl AddressBar {
@@ -59,103 +43,98 @@ impl AddressBar {
         let input = cx.new(|cx| InputState::new(window, cx).placeholder(t("window.address.example")));
         let typed = cx.subscribe_in(&input, window, |this, input, event, window, cx| match event {
             InputEvent::PressEnter { .. } => {
-                let text = input.read(cx).value();
-                match this.address.suggestions.chosen.and_then(|at| this.suggested(cx).into_iter().nth(at)) {
-                    Some(folder) => this.go_to_typed(&folder.to_string_lossy(), window, cx),
-                    None => this.go_to_typed(&text, window, cx),
+                let rows = this.offered(cx);
+                let is_visited = this.address.typing == Some(Typing::Visited);
+                // A terminal comes first, and so does the folder that fits best. Of paths, the typed one counts.
+                let first = matches!(rows.first(), Some(Row::Terminal(_))) || is_visited;
+                match this.address.offers.chosen.or(first.then_some(0)).and_then(|at| rows.into_iter().nth(at)) {
+                    Some(row) => this.choose_offer(row, window, cx),
+                    None if is_visited => this.tell("window.address.none_visited", window, cx),
+                    None => this.go_to_typed(input.read(cx).value().to_string(), window, cx),
                 }
             }
-            InputEvent::Change if this.address.is_typing => this.suggest(cx),
+            InputEvent::Change if this.address.is_typing() => this.suggest(cx),
             _ => {}
         });
-        Self {
-            input,
-            is_typing: false,
-            looking: None,
-            suggestions: Suggestions::default(),
-            copied: None,
-            copying: None,
-            places: None,
-            _typed: typed,
-        }
+        let (this, box_focus) = (cx.weak_entity(), input.read(cx).focus_handle(cx));
+        // Tab would go to the next control instead.
+        let tab = cx.intercept_keystrokes(move |event, window, cx| {
+            let is_tab = event.keystroke.key == "tab" && !event.keystroke.modifiers.modified();
+            if is_tab && box_focus.is_focused(window) {
+                // The window may be closing.
+                let is_written = this.update(cx, |this, cx| this.write_chosen(window, cx)).unwrap_or(false);
+                if is_written {
+                    cx.stop_propagation();
+                }
+            }
+        });
+        let offers = Offers::default();
+        Self { input, typing: None, looking: None, offers, places: None, _events: [typed, tab] }
     }
 
     pub fn is_typing(&self) -> bool {
-        self.is_typing
+        self.typing.is_some()
+    }
+
+    pub(super) fn typing(&self) -> Option<Typing> {
+        self.typing
     }
 
     /// Shows the name again.
     pub fn stop(&mut self) {
-        (self.is_typing, self.looking, self.places) = (false, None, None);
-        self.suggestions = Suggestions::default();
-        (self.copied, self.copying) = (None, None);
+        (self.typing, self.looking, self.places) = (None, None, None);
+        self.offers = Offers::default();
     }
-}
-
-/// Looks at the clipboard. Tests never use the real one.
-fn copied_path(cx: &Context<MainWindow>) -> Option<Running<ItemPath>> {
-    if cfg!(test) { None } else { Backend::engine(cx).shell.copied_path().ok() }
-}
-
-/// The folder that is typed so far, and the beginning of the name after it.
-fn typed_parts(text: &str) -> Option<(ItemPath, String)> {
-    let (folder, name) = text.rsplit_once(['\\', '/'])?;
-    Some((typed_path(&format!(r"{folder}\"))?, name.trim_end_matches('"').to_lowercase()))
 }
 
 impl MainWindow {
     /// Turns the head into a text box.
     pub(in crate::window) fn edit_address(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        let place = self.active_panes().map(|panes| panes.active().current().place.clone());
-        let path = match &place {
-            Some(Place::Folder(folder)) => folder.to_string_lossy().into_owned(),
-            _ => String::new(),
-        };
+        let path = self.open_folder().map(|folder| folder.to_string_lossy().into_owned());
+        self.type_in(Typing::Path, path.unwrap_or_default(), window, cx);
+    }
+
+    /// The same box finds a visited folder by pieces of its name.
+    pub(in crate::window) fn find_visited(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        self.type_in(Typing::Visited, String::new(), window, cx);
+        self.read_visited(cx);
+    }
+
+    fn type_in(&mut self, typing: Typing, text: String, window: &mut Window, cx: &mut Context<Self>) {
         self.close_fan(cx);
         self.address.stop();
-        self.address.is_typing = true;
+        self.address.typing = Some(typing);
+        let example = match typing {
+            Typing::Path => "window.address.example",
+            Typing::Visited => "window.address.visited",
+        };
         self.address.input.update(cx, |input, cx| {
-            input.set_value(path, window, cx);
+            input.set_placeholder(t(example), window, cx);
+            input.set_value(text, window, cx);
             input.focus(window, cx);
             input.select_all(window, cx);
         });
-        self.look_for_copied(cx);
+        if typing == Typing::Path {
+            self.look_for_copied(cx);
+        }
         cx.notify();
     }
 
-    /// Offers the path that was copied last, so that Enter goes there.
-    fn look_for_copied(&mut self, cx: &mut Context<Self>) {
-        let Some(look) = copied_path(cx) else { return };
-        self.address.copying = Some(cx.spawn(async move |this, cx| {
-            let Some(path) = look.next().await else { return };
-            // The window may be closed by now.
-            let _ = this.update(cx, |this, cx| this.offer(path, cx));
-        }));
-    }
-
-    fn offer(&mut self, path: ItemPath, cx: &mut Context<Self>) {
-        let is_here = matches!(self.current(), Some((_, Place::Folder(here))) if here == path);
-        if self.address.is_typing && !is_here {
-            self.address.copied = Some(path);
-            self.address.suggestions.chosen = Some(0);
-            cx.notify();
-        }
-    }
-
-    fn go_to_typed(&mut self, text: &str, window: &mut Window, cx: &mut Context<Self>) {
-        let Some(path) = typed_path(text) else { return self.tell("window.address.not_a_path", window, cx) };
-        let Ok(look) = Backend::engine(cx).drives.look(vec![path]) else {
+    pub(super) fn go_to_typed(&mut self, text: String, window: &mut Window, cx: &mut Context<Self>) {
+        let Ok(find) = Backend::engine(cx).places.find(text, self.open_folder()) else {
             return self.tell("window.busy", window, cx);
         };
         self.address.looking = Some(cx.spawn_in(window, async move |this, cx| {
-            let Some((path, found)) = look.next().await else { return };
+            let Some(target) = find.next().await else { return };
             // The window may be closed by now.
             let _ = this.update_in(cx, |this, window, cx| {
-                match found {
-                    Found::Folder => this.go_to(Step::To(Place::Folder(path)), window, cx),
-                    Found::File | Found::Packed => this.reveal(&path, window, cx),
+                match target {
+                    Target::Folder(path) => this.go_to(Step::To(Place::Folder(path)), window, cx),
+                    Target::File(path) => this.reveal(&path, window, cx),
+                    Target::Explorer(place) => this.show_in_explorer(place, window, cx),
                     // The text stays, so a small mistake can be corrected.
-                    Found::Gone { .. } => return this.tell("window.address.missing", window, cx),
+                    Target::Gone => return this.tell("window.address.missing", window, cx),
+                    Target::NotAPlace => return this.tell("window.address.not_a_path", window, cx),
                 }
                 this.stop_typing(window, cx);
             });
@@ -168,57 +147,15 @@ impl MainWindow {
         cx.notify();
     }
 
-    /// Reads the folder that is typed, unless it is the one that was read last.
-    fn suggest(&mut self, cx: &mut Context<Self>) {
-        cx.notify();
-        (self.address.copied, self.address.copying) = (None, None);
-        self.address.suggestions.chosen = None;
-        let folder = typed_parts(&self.address.input.read(cx).value()).map(|(folder, _)| folder);
-        if self.address.suggestions.of == folder {
-            return;
-        }
-        self.address.suggestions = Suggestions { of: folder.clone(), ..Suggestions::default() };
-        let engine = Backend::engine(cx);
-        let show_hidden = engine.settings.read(|settings| settings.show_hidden);
-        let Some(Ok(load)) = folder.map(|folder| engine.drives.folders_in(folder, show_hidden)) else { return };
-        self.address.suggestions.reading = Some(cx.spawn(async move |this, cx| {
-            // A path that is not there yet has nothing to offer.
-            let Some(Ok(Inside { folders, .. })) = load.next().await else { return };
-            // The window may be closed by now.
-            let _ = this.update(cx, |this, cx| {
-                this.address.suggestions.all = folders;
-                cx.notify();
-            });
-        }));
-    }
-
-    fn suggested(&self, cx: &Context<Self>) -> Vec<ItemPath> {
-        if let Some(copied) = &self.address.copied {
-            return vec![copied.clone()];
-        }
-        let Some((_, start)) = typed_parts(&self.address.input.read(cx).value()) else { return Vec::new() };
-        let fits = |folder: &&ItemPath| {
-            folder.file_name().is_some_and(|name| {
-                let name = name.to_string_lossy().to_lowercase();
-                name.starts_with(&start) && name != start
-            })
-        };
-        self.address.suggestions.all.iter().filter(fits).take(MOST).cloned().collect()
-    }
-
-    /// Escape ends it, the arrows choose, and Tab writes what is chosen.
+    /// Escape ends it, and the arrows choose.
     fn address_key(&mut self, event: &KeyDownEvent, window: &mut Window, cx: &mut Context<Self>) {
-        let shown = self.suggested(cx);
-        let chosen = &mut self.address.suggestions.chosen;
+        let shown = self.offered(cx);
+        let chosen = &mut self.address.offers.chosen;
         match event.keystroke.key.as_str() {
             "escape" => self.stop_typing(window, cx),
             "down" if !shown.is_empty() => *chosen = Some(chosen.map_or(0, |at| (at + 1) % shown.len())),
             "up" if !shown.is_empty() => {
                 *chosen = Some(chosen.map_or(shown.len() - 1, |at| (at + shown.len() - 1) % shown.len()));
-            }
-            "tab" if !shown.is_empty() => {
-                let folder = shown[chosen.unwrap_or(0)].clone();
-                self.write_folder(&folder, window, cx);
             }
             _ => return,
         }
@@ -226,17 +163,29 @@ impl MainWindow {
         cx.notify();
     }
 
-    fn write_folder(&mut self, folder: &ItemPath, window: &mut Window, cx: &mut Context<Self>) {
-        let text = format!(r"{}\", folder.to_string_lossy().trim_end_matches('\\'));
+    /// Writes the chosen line, or the first. The box then holds a path, so the folders inside it come next.
+    fn write_chosen(&mut self, window: &mut Window, cx: &mut Context<Self>) -> bool {
+        let at = self.address.offers.chosen.unwrap_or(0);
+        let Some(text) = self.offered(cx).get(at).map(Row::text) else { return false };
+        self.address.typing = Some(Typing::Path);
         self.address.input.update(cx, |input, cx| {
             input.set_value(text, window, cx);
             input.focus(window, cx);
         });
         self.suggest(cx);
+        true
     }
 
     pub(super) fn address_box(&self, cx: &mut Context<Self>) -> AnyElement {
         let colors = colors(cx);
+        let sign = |name, _: &mut Context<Self>| icon(name, px(20.)).text_color(colors.muted).into_any_element();
+        let (sign, name) = match (self.address.typing, self.current()) {
+            (Some(Typing::Visited), _) => (sign("clock", cx), "window.address.visited"),
+            (_, Some((_, Place::Folder(folder)))) => {
+                (self.folder_sign(&folder, cx).into_any_element(), "window.address")
+            }
+            _ => (sign("folder", cx), "window.address"),
+        };
         div()
             .debug_selector(|| "address".into())
             .flex_1()
@@ -249,78 +198,14 @@ impl MainWindow {
             .border_2()
             .border_color(colors.accent)
             .capture_key_down(cx.listener(Self::address_key))
-            .child(icon("folder", px(20.)).text_color(colors.muted))
-            .child(div().flex_1().child(
-                Input::new(&self.address.input).aria_label(t("window.address")).appearance(false).text_size(px(16.)),
-            ))
+            .child(sign)
+            .child(
+                div()
+                    .flex_1()
+                    .child(Input::new(&self.address.input).aria_label(t(name)).appearance(false).text_size(px(16.))),
+            )
             .child(div().text_size(px(12.5)).text_color(colors.muted).child(t("window.key.escape")))
             .into_any_element()
-    }
-
-    /// Below the box, over the files.
-    pub(super) fn suggestions(&self, cx: &mut Context<Self>) -> Option<AnyElement> {
-        let shown = if self.address.is_typing { self.suggested(cx) } else { Vec::new() };
-        if shown.is_empty() {
-            return None;
-        }
-        let colors = colors(cx);
-        let rows = shown.into_iter().enumerate().map(|(at, own)| {
-            let is_chosen = self.address.suggestions.chosen == Some(at);
-            let is_copied = self.address.copied.is_some();
-            let name = match is_copied {
-                true => SharedString::from(own.display().to_string()),
-                false => words::folder_name(&own, &self.sidebar.drives).into(),
-            };
-            div()
-                .id(("suggestion", at))
-                .debug_selector(move || format!("suggestion-{at}"))
-                .role(Role::ListBoxOption)
-                .aria_label(name.clone())
-                .aria_selected(is_chosen)
-                .h(px(36.))
-                .flex()
-                .items_center()
-                .gap(px(13.))
-                .px(px(12.))
-                .rounded(px(10.))
-                .font_weight(gpui::FontWeight(500.))
-                .map(|row| if is_chosen { row.bg(colors.selected) } else { row.hover(|row| row.bg(colors.raised)) })
-                .child(if is_copied {
-                    icon("paste", px(20.)).text_color(colors.muted).into_any_element()
-                } else {
-                    folder(px(20.), cx).into_any_element()
-                })
-                .child(div().flex_1().min_w_0().truncate().text_ellipsis_middle().child(name))
-                .when(is_copied, |row| {
-                    row.child(div().flex_none().text_color(colors.muted).child(t("window.address.copied")))
-                })
-                // Before the click outside the box ends the typing.
-                .on_mouse_down(
-                    gpui::MouseButton::Left,
-                    cx.listener(move |this, _, window, cx| {
-                        cx.stop_propagation();
-                        this.go_to_typed(&own.to_string_lossy(), window, cx);
-                    }),
-                )
-        });
-        Some(
-            div()
-                .id("suggestions")
-                .role(Role::ListBox)
-                .aria_label(t("window.address.suggestions"))
-                .occlude()
-                .absolute()
-                .left(px(14.))
-                .top(px(58.))
-                .w(px(520.))
-                .max_w_full()
-                .p(px(8.))
-                .rounded(px(16.))
-                .bg(colors.panel)
-                .shadow(shadow(true, cx))
-                .children(rows)
-                .into_any_element(),
-        )
     }
 }
 

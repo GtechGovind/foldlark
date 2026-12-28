@@ -71,6 +71,7 @@
   "files.name.empty": "A name needs at least one letter.",
   "files.name.forbidden": "A name cannot have {} in it.",
   "files.name.invisible": "This name has an invisible letter that Windows does not allow.",
+  "files.name.leaves_folder": "A new folder can only be made inside this folder.",
   "files.name.refused": "Windows does not allow this name.",
   "files.name.reserved": "Windows keeps this name for itself.",
   "files.name.taken": "There is already an item with this name.",

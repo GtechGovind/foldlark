@@ -217,6 +217,31 @@ fn rename_explains_bad_names_and_asks_when_the_name_is_taken() {
 }
 
 #[test]
+fn a_new_folder_can_be_several_and_uses_those_that_are_there() {
+    let place = Place::new();
+    let nest = |names: &[&str]| {
+        let folder = place.folder("in/New folder");
+        place.run(Task::Nest { folder, names: names.iter().map(|name| name.to_string()).collect() })
+    };
+    assert_eq!(nest(&["a", "b", "c"]).summary.done, 1);
+    assert_eq!(place.tree("in"), ["a/", "a/b/", "a/b/c/"]);
+    assert_eq!(nest(&["A", "b", "d", "e"]).summary.done, 1);
+    assert_eq!(place.tree("in"), ["a/", "a/b/", "a/b/c/", "a/b/d/", "a/b/d/e/"]);
+    // The name it has already is one of them.
+    assert_eq!(nest(&["New folder", "x"]).summary.done, 1);
+    assert_eq!(place.tree("in/New folder"), ["x/"]);
+    // Nothing is made when all are there, a file is in the way, or a name leads out.
+    place.file("in/file", "f");
+    let before = place.tree("in");
+    for (names, reason) in
+        [(["a", "b"], "name_taken"), (["file", "b"], "name_taken"), (["..", "b"], "ends_with_dot_or_space")]
+    {
+        assert_eq!(nest(&names).summary.problem, Some(reason));
+        assert_eq!(place.tree("in"), before);
+    }
+}
+
+#[test]
 fn a_permanent_delete_asks_with_count_and_size_and_no_means_no() {
     let place = Place::new();
     place.file("tree/a.txt", "12345");

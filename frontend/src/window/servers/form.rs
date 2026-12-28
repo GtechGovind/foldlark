@@ -10,7 +10,7 @@ use gpui_component::{WindowExt, input::InputState};
 
 use super::parts::{connect_after, field, line, remember, warning};
 use crate::{
-    app::{Arrive, Backend},
+    app::{Arrive, Backend, is_portable},
     transfers::parts::{sheet, text},
     ui::{
         controls::{choice, icon_button, switch, text_button},
@@ -92,6 +92,7 @@ impl Form {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) -> Self {
+        let is_kept = !is_portable(cx);
         let mut input = |value: String, example: &'static str| {
             cx.new(|cx| {
                 let input = InputState::new(window, cx).default_value(value);
@@ -105,7 +106,7 @@ impl Form {
             before,
             kind: server.kind,
             is_plain: server.is_plain,
-            is_kept: true,
+            is_kept,
             name: input(server.name, "servers.form.name.example"),
             host: input(server.host, "servers.form.host.example"),
             port: input(server.port.map(|port| port.to_string()).unwrap_or_default(), ""),
@@ -277,7 +278,7 @@ impl Render for Form {
                     .gap(px(8.))
                     .children(self.lines(cx))
                     .children((!is_private).then(|| warning("server-open", open, cx)))
-                    .child(remember(self.is_kept, |form: &mut Self, is_kept| form.is_kept = is_kept, cx)),
+                    .children(remember(self.is_kept, |form: &mut Self, is_kept| form.is_kept = is_kept, cx)),
             )
             .children(problem)
             .child(div().flex().justify_end().gap(px(10.)).child(cancel).child(save))

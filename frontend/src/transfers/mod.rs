@@ -60,11 +60,12 @@ use crate::{
     app::{Backend, FileWork, Run},
     ui::text::{t, t_with},
 };
+pub use confirm::{WIDTH, body};
 use conflict::Asked;
 pub use errors::{error, is_about_archives};
 use history::HistoryList;
 pub use keep::{history_changed, is_working, stop, window_closed};
-pub use parts::sheet;
+pub use parts::{question, sheet};
 pub use words::name;
 use work::Work;
 
@@ -140,6 +141,7 @@ impl Transfers {
             FileWork::Link { items, to } => Task::Link { items, to, kind: LinkKind::Shortcut },
             FileWork::Rename { item, name } => Task::Rename { item, name },
             FileWork::RenameMany(items) => Task::RenameMany(items),
+            FileWork::Nest { folder, names } => Task::Nest { folder, names },
             FileWork::NewFolder { inside } => {
                 Task::New { inside, name: t("transfers.new_folder").into(), kind: ItemKind::Folder }
             }

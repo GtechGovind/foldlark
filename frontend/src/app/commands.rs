@@ -68,6 +68,8 @@ pub enum Command {
     Work(FileWork),
     /// Runs a command that the user added, on what is selected.
     RunOwn(OwnCommand),
+    /// Show the workspace with this name.
+    OpenWorkspace(String),
     Pin(ItemPath),
     Unpin(ItemPath),
     /// The right-click menu for what is selected in the active pane.
@@ -115,6 +117,11 @@ pub enum FileWork {
     },
     /// All or none, each item with its new name.
     RenameMany(Vec<(ItemPath, String)>),
+    /// The names for a folder that was just made, each inside the one before.
+    Nest {
+        folder: ItemPath,
+        names: Vec<String>,
+    },
     NewFolder {
         inside: ItemPath,
     },

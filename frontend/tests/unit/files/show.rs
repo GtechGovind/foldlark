@@ -7,7 +7,7 @@ use std::{
 
 use backend_core::{actions::ActionId, items::Item};
 use backend_engine::files::FolderEvent;
-use gpui::{Modifiers, ScrollDelta, ScrollEvent, TestAppContext, point};
+use gpui::{Modifiers, PinchEvent, ScrollDelta, ScrollEvent, TestAppContext, TouchPhase, point};
 
 use super::tests::{Test, TestFolder, item, many, named, names, rows};
 use super::*;
@@ -164,6 +164,32 @@ fn icons_zoom_smoothly_and_keep_the_first_item_in_view(cx: &mut TestAppContext) 
     assert_eq!(test.view.read_with(test.cx, |view, _| view.icons()), Some(256.));
     test.cx.simulate_event(wheel(-300.));
     assert_eq!(test.view.read_with(test.cx, |view, _| view.icons()), Some(48.));
+    // Two fingers that end twice as far apart make them twice as large.
+    let pinch = |delta: f32| PinchEvent {
+        position: point(px(300.), px(300.)),
+        delta,
+        modifiers: Modifiers::none(),
+        phase: TouchPhase::Moved,
+    };
+    test.cx.simulate_event(pinch(0.5));
+    test.cx.simulate_event(pinch(1. / 3.));
+    let size = test.view.read_with(test.cx, |view, _| view.icons()).unwrap();
+    assert!((size - 96.).abs() < 0.01, "{size}");
+}
+
+#[gpui::test]
+fn the_list_follows_two_fingers_exactly(cx: &mut TestAppContext) {
+    let test = Test::with(many(1000), cx);
+    for moved in [-3., -40.5, -0.5, 10.] {
+        let before = test.view.read_with(test.cx, |view, _| view.scrolled());
+        test.cx.simulate_event(ScrollEvent {
+            position: point(px(300.), px(300.)),
+            delta: ScrollDelta::Pixels(point(px(0.), px(moved))),
+            ..ScrollEvent::default()
+        });
+        let after = test.view.read_with(test.cx, |view, _| view.scrolled());
+        assert!((before - after - moved).abs() < 0.01, "{before} {after} {moved}");
+    }
 }
 
 #[gpui::test]

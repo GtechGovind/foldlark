@@ -123,6 +123,7 @@ impl<'a> Worker<'a> {
             Task::Sort(files) => self.sort(files),
             Task::Split { item, size } => self.split(&item, size),
             Task::Join(first) => self.join(&first),
+            Task::Nest { folder, names } => self.nest(&folder, &names),
             Task::Delete { items, forever, ask } => self.delete(items, forever, ask),
             Task::Edit { items, changes, inside } => self.edit(items, &changes, inside),
             Task::Restore(items) => self.restore(&items),
@@ -308,7 +309,12 @@ impl<'a> Worker<'a> {
                 let last = phase + 1 == units[order[at].0].steps.len();
                 let place = place_of(&steps[at], &outcome);
                 if let Err(code) = self.settle_step(ids[at], &steps[at], outcome, last, &mut not_done) {
-                    failed[order[at].0] = Some(if phase > 0 { KEPT_BOTH } else { code });
+                    failed[order[at].0] = Some(match steps[at] {
+                        // Nothing old was to be removed.
+                        Step::New { .. } => code,
+                        _ if phase > 0 => KEPT_BOTH,
+                        _ => code,
+                    });
                 } else if let Some(place) = place.filter(|_| last) {
                     self.note_placed(&place);
                 }

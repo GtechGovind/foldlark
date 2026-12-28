@@ -114,7 +114,7 @@ pub fn new_menu() -> Menu {
 }
 
 /// `run` hears which action of this tab was chosen.
-pub fn tab_menu(is_pinned: bool, run: Heard<ActionId>) -> Menu {
+pub fn tab_menu(is_pinned: bool, now: &Situation, run: Heard<ActionId>) -> Menu {
     let row = |id: ActionId, icon, label| {
         let run = run.clone();
         Row { shortcut: id.action().shortcut, ..Row::run(icon, label, move |window, cx| run(id, window, cx)) }
@@ -126,7 +126,21 @@ pub fn tab_menu(is_pinned: bool, run: Heard<ActionId>) -> Menu {
             row(ActionId::PinTab, icon, pin),
             row(ActionId::MoveTabToWindow, "window", "menus.tab.to_window"),
         ],
-        vec![row(ActionId::CloseTab, "close", "menus.tab.close")],
+        vec![
+            Row::action(ActionId::ReopenTab, "undo", "menus.tab.reopen", now),
+            row(ActionId::CloseTab, "close", "menus.tab.close"),
+        ],
+    ])
+}
+
+/// For the name of the workspace in the title bar.
+pub fn workspace_menu(now: &Situation) -> Menu {
+    Menu::new(vec![
+        vec![Row::action(ActionId::ShowCommands, "search", "menus.workspace.switch", now)],
+        vec![
+            Row::action(ActionId::RenameWorkspace, "edit", "menus.workspace.rename", now),
+            Row::action(ActionId::RemoveWorkspace, "close", "menus.workspace.remove", now),
+        ],
     ])
 }
 
@@ -151,7 +165,7 @@ pub fn server_menu(name: &str) -> Menu {
 }
 
 /// `move_to` hears the new place of the pin that is at `at` now.
-pub fn pin_menu(folder: &ItemPath, at: usize, count: usize, move_to: Heard<usize>) -> Menu {
+pub fn pin_menu(folder: &ItemPath, at: usize, count: usize, move_to: Heard<usize>, groups: Menu) -> Menu {
     let row = |to: Option<usize>, icon, label| {
         let move_to = move_to.clone();
         let work = move |window: &mut Window, cx: &mut App| {
@@ -166,9 +180,49 @@ pub fn pin_menu(folder: &ItemPath, at: usize, count: usize, move_to: Heard<usize
         vec![
             row(at.checked_sub(1), "up", "menus.move_up"),
             row(Some(at + 1).filter(|next| *next < count), "down", "menus.move_down"),
+            Row::sub("folder", "menus.pin.group", groups),
         ],
         vec![Row::ask("unpin", "menus.unpin", Command::Unpin(folder.clone()))],
     ])
+}
+
+/// What somebody wants with a group of pins.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum Grouping {
+    /// A name has to be asked for.
+    Name,
+    In(String),
+    Out,
+}
+
+/// The groups a pin can be in. `own` is the one it is in now.
+pub fn groups(all: Vec<String>, own: Option<String>, heard: Heard<Grouping>) -> Menu {
+    let row = |wants: Grouping, icon, label| {
+        let heard = heard.clone();
+        Row::run(icon, label, move |window, cx| heard(wants.clone(), window, cx))
+    };
+    let known = all.into_iter().map(|group| {
+        let is_own = own.as_ref() == Some(&group);
+        let name = Some(group.clone().into());
+        Row { name, ..row(Grouping::In(group), "folder", "menus.pin.group") }.checked(is_own)
+    });
+    Menu::new(vec![
+        known.collect(),
+        vec![row(Grouping::Name, "plus", "menus.pin.new_group")],
+        if own.is_some() { vec![row(Grouping::Out, "close", "menus.pin.no_group")] } else { Vec::new() },
+    ])
+}
+
+/// The menu on the title of a group.
+pub fn pin_group_menu(heard: Heard<Grouping>) -> Menu {
+    let row = |wants: Grouping, icon, label| {
+        let heard = heard.clone();
+        Row::run(icon, label, move |window, cx| heard(wants.clone(), window, cx))
+    };
+    Menu::new(vec![vec![
+        row(Grouping::Name, "edit", "menus.pin.rename_group"),
+        row(Grouping::Out, "close", "menus.pin.end_group"),
+    ]])
 }
 
 pub fn drop_menu(run: Heard<Dropped>, can_move: bool, can_link: bool) -> Menu {

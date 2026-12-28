@@ -151,6 +151,12 @@ The app passes its data folder as the first argument. `serve` then starts the lo
 from the source code, so a plugin cannot log a file name by mistake either. Without the argument the plugin works
 without logs.
 
+### Connections
+
+Whoever uses the app can see every connection in Settings, page "Network". Call `backend_core::logs::ledger::connect` with
+the name of the other computer right before connecting, keep what it gives as long as the connection, and tell it how
+many bytes went each way. `tests/structure.rs` fails for code that connects without it.
+
 ## The app's side
 
 The app holds one `Plugin` for each plugin. Making it starts nothing:

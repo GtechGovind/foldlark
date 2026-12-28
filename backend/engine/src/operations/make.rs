@@ -11,7 +11,11 @@ use std::{
 use backend_core::{
     items::{ItemKind, ItemPath},
     navigation::is_remote,
-    operations::{LinkKind, Step, journal::OperationKind, names::keep_both_name},
+    operations::{
+        LinkKind, OperationError as NameError, Step,
+        journal::OperationKind,
+        names::{check_name, is_same_name, keep_both_name},
+    },
 };
 use backend_system::{
     operations::{self as system, OperationError, Outcome, Refused},
@@ -88,6 +92,52 @@ impl Worker<'_> {
         }
         // When it stays, the next start with this number writes over it.
         let _ = fs::remove_file(file);
+    }
+
+    /// Folders that are there already are used. The new one becomes the first that is not.
+    pub fn nest(&mut self, folder: &Path, names: &[String]) {
+        if self.operations.archives.split(folder).is_some() || is_remote(folder) {
+            return self.refuse("not_supported");
+        }
+        if let Some(error) = names.iter().find_map(|name| check_name(name).err()) {
+            return self.refuse(error.code());
+        }
+        let Some(inside) = folder.parent() else { return };
+        let mut path = inside.to_path_buf();
+        let paths = names.iter().map(|name| {
+            path.push(name);
+            path.clone()
+        });
+        let paths: Vec<_> = paths.collect();
+        let is_folder = |path: &&ItemPath| matches!(look::look(path), Ok(Some(now)) if now.kind == ItemKind::Folder);
+        let there = paths.iter().take_while(is_folder).count();
+        let (known, new) = paths.split_at(there);
+        if !new.first().is_some_and(|first| matches!(look::look(first), Ok(None))) {
+            return self.refuse(NameError::NameTaken.code());
+        }
+        // The first name can be the one it has.
+        let old = folder.file_name().map(|name| name.to_string_lossy()).unwrap_or_default();
+        let is_named = is_same_name(&names[0], &old);
+        let make = |path: &ItemPath| Step::New { path: path.clone(), kind: ItemKind::Folder };
+        let first = match &new[0] {
+            first if is_named => make(first),
+            to if known.is_empty() => Step::Rename { from: folder.into(), to: to.clone() },
+            to => Step::Move { from: folder.into(), to: to.clone(), replace: false },
+        };
+        // Undo takes the others away with the second one, so they need no steps of their own.
+        let steps = std::iter::once(first).chain(new.get(1).map(make)).collect();
+        if self.begin(OperationKind::New)
+            && self.run_units(&[Unit { from: folder.into(), to: None, steps }], &mut || {})
+            && self.summary.done == 1
+        {
+            let made = new.iter().skip(2).try_for_each(|path| {
+                system::create(path, ItemKind::Folder).map(|_| ()).map_err(|reason| (path, reason.code()))
+            });
+            if let Err((path, code)) = made {
+                self.summary.done = 0;
+                self.fail(path, None, code);
+            }
+        }
     }
 
     /// Makes a file with this content.

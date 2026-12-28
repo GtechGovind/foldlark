@@ -33,6 +33,7 @@ impl MainWindow {
             .flex_col()
             .children(self.head(width, cx))
             .child(div().flex_1().min_h_0().flex().child(self.panes(cx)).children(self.details_panel(window, cx)))
+            .children(self.terminal_panel(window, cx))
             .children(self.suggestions(cx))
             .into_any_element()
     }

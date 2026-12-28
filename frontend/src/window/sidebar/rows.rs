@@ -17,6 +17,7 @@ use gpui::{
     prelude::FluentBuilder, px,
 };
 
+use super::groups;
 use crate::window::{MainWindow, going::Step, tabs::bar::DragLabel, words};
 use crate::{
     app::{Backend, Command},
@@ -28,6 +29,19 @@ use crate::{
         theme::{colors, shadow, sizes},
     },
 };
+
+/// The actions of the first pins, in their order.
+pub(in crate::window) const OPEN_PIN: [ActionId; 9] = [
+    ActionId::OpenPin1,
+    ActionId::OpenPin2,
+    ActionId::OpenPin3,
+    ActionId::OpenPin4,
+    ActionId::OpenPin5,
+    ActionId::OpenPin6,
+    ActionId::OpenPin7,
+    ActionId::OpenPin8,
+    ActionId::OpenPin9,
+];
 
 /// A pin on its way to another position.
 struct DraggedPin(ItemPath);
@@ -50,7 +64,7 @@ impl MainWindow {
 
     /// A pin without its menu and without dragging.
     pub(in crate::window) fn pin_link(&self, at: usize, cx: &mut Context<Self>) -> Option<Stateful<Div>> {
-        let Pin { path, kind, state } = self.sidebar.pins.get(at)?.clone();
+        let Pin { path, kind, state, .. } = self.sidebar.pins.get(at)?.clone();
         let colors = colors(cx);
         let is_folder = kind != ItemKind::File;
         let name = words::folder_name(&path, &self.sidebar.drives);
@@ -60,9 +74,11 @@ impl MainWindow {
             PinState::Gone => Some(t("window.pin.gone")),
         };
         let label = problem.map_or_else(|| name.clone(), |problem| format!("{name}, {problem}"));
+        let path_text = path.to_string_lossy();
+        let tooltip = OPEN_PIN.get(at).map_or_else(|| path_text.to_string(), |open| with_shortcut(&path_text, *open));
         let is_here = is_folder && self.is_here(&Place::Folder(path.clone()));
         let row = self
-            .row(("pin", at), label.into(), path.to_string_lossy().into_owned().into(), is_here, cx)
+            .row(("pin", at), label.into(), tooltip.into(), is_here, cx)
             .child(if is_folder {
                 folder(px(20.), cx).into_any_element()
             } else {
@@ -71,16 +87,26 @@ impl MainWindow {
             .child(row_name(name.into()))
             .children(problem.map(|problem| note(problem.into(), cx)))
             .when(problem.is_some(), |row| row.text_color(colors.muted));
-        Some(if state == PinState::Gone {
-            row.on_click(cx.listener(|this, _, window, cx| this.tell("window.pin.gone_long", window, cx)))
-        } else if is_folder {
+        Some(if is_folder && state != PinState::Gone {
             opens(row, Place::Folder(path), cx)
         } else {
-            row.on_click(cx.listener(move |this, _, window, cx| {
-                this.sidebar.popup = None;
-                this.run(Command::Open(vec![path.clone()]), window, cx);
-            }))
+            row.on_click(cx.listener(move |this, _, window, cx| this.open_pin(at, window, cx)))
         })
+    }
+
+    /// Opens the pin at this place, counted from 0.
+    pub(in crate::window) fn open_pin(&mut self, at: usize, window: &mut Window, cx: &mut Context<Self>) {
+        let Some(Pin { path, kind, state, .. }) = self.sidebar.pins.get(at).cloned() else { return };
+        if state == PinState::Gone {
+            return self.tell("window.pin.gone_long", window, cx);
+        }
+        self.sidebar.popup = None;
+        if kind == ItemKind::File {
+            return self.run(Command::Open(vec![path]), window, cx);
+        }
+        self.go_to(Step::To(Place::Folder(path)), window, cx);
+        self.focus_pane(window, cx);
+        cx.notify();
     }
 
     pub(in crate::window) fn pin_row(&self, at: usize, cx: &mut Context<Self>) -> Option<AnyElement> {
@@ -100,7 +126,9 @@ impl MainWindow {
                 // The window may be closing.
                 let _ = view.update(cx, |this, cx| this.move_pin(&path, to, window, cx));
             });
-            menus::pin_menu(&item, at, this.sidebar.pins.len(), move_to)
+            let regroup = groups::regroup(cx.weak_entity(), item.clone());
+            let own = this.sidebar.pins.get(at).and_then(|pin| pin.group.clone());
+            menus::pin_menu(&item, at, this.sidebar.pins.len(), move_to, menus::groups(this.groups(), own, regroup))
         });
         Some(row.into_any_element())
     }

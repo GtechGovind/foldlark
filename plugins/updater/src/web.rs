@@ -7,14 +7,15 @@ use std::{
     time::Duration,
 };
 
+use backend_core::logs::ledger::{self, Purpose};
 use windows::{
     Win32::Networking::WinHttp::{
         ERROR_WINHTTP_CANNOT_CONNECT, ERROR_WINHTTP_NAME_NOT_RESOLVED, ERROR_WINHTTP_SECURE_FAILURE,
         ERROR_WINHTTP_TIMEOUT, WINHTTP_ACCESS_TYPE_AUTOMATIC_PROXY, WINHTTP_DISABLE_AUTHENTICATION,
         WINHTTP_DISABLE_COOKIES, WINHTTP_FLAG_SECURE, WINHTTP_OPEN_REQUEST_FLAGS, WINHTTP_OPTION_DISABLE_FEATURE,
-        WINHTTP_QUERY_FLAG_NUMBER, WINHTTP_QUERY_STATUS_CODE, WinHttpCloseHandle, WinHttpConnect, WinHttpOpen,
-        WinHttpOpenRequest, WinHttpQueryHeaders, WinHttpReadData, WinHttpReceiveResponse, WinHttpSendRequest,
-        WinHttpSetOption, WinHttpSetTimeouts,
+        WINHTTP_OPTION_URL, WINHTTP_QUERY_FLAG_NUMBER, WINHTTP_QUERY_STATUS_CODE, WinHttpCloseHandle, WinHttpConnect,
+        WinHttpOpen, WinHttpOpenRequest, WinHttpQueryHeaders, WinHttpQueryOption, WinHttpReadData,
+        WinHttpReceiveResponse, WinHttpSendRequest, WinHttpSetOption, WinHttpSetTimeouts,
     },
     core::{Error, HRESULT, HSTRING, PCWSTR, w},
 };
@@ -86,6 +87,7 @@ fn read(server: &Server, path: &str, to: &SyncSender<Piece>) -> Result<(), &'sta
     if !server.is_secure && server.host != "127.0.0.1" {
         return Err("not_secure");
     }
+    let mut line = ledger::connect(server.host, Purpose::Update);
     let secure = if server.is_secure { WINHTTP_FLAG_SECURE } else { WINHTTP_OPEN_REQUEST_FLAGS(0) };
     let (host, path) = (HSTRING::from(server.host), HSTRING::from(path));
     // No cookies and no sign-in: nothing may tell one user from another.
@@ -114,6 +116,10 @@ fn read(server: &Server, path: &str, to: &SyncSender<Piece>) -> Result<(), &'sta
         .map_err(code)?;
         [request, connection, session]
     };
+    // The page may send Windows on to another computer, which holds the file. That is one more connection.
+    if let Some(host) = answered_by(&request[0]).filter(|host| !host.eq_ignore_ascii_case(server.host)) {
+        line = ledger::connect(&host, Purpose::Update);
+    }
     match status {
         200 => {}
         404 => return Err("no_release"),
@@ -124,10 +130,28 @@ fn read(server: &Server, path: &str, to: &SyncSender<Piece>) -> Result<(), &'sta
         // SAFETY: the request is open, and Windows writes at most `PIECE` bytes into `piece`.
         unsafe { WinHttpReadData(request[0].0, piece.as_mut_ptr().cast(), PIECE as u32, &mut read) }.map_err(code)?;
         piece.truncate(read as usize);
+        line.received(read.into());
         if piece.is_empty() || to.send(Ok(piece)).is_err() {
             return Ok(());
         }
     }
+}
+
+/// The computer that the answer came from.
+fn answered_by(request: &Handle) -> Option<String> {
+    let mut address = [0_u16; 4096];
+    let mut size = size_of_val(&address) as u32;
+    // SAFETY: the request is open, and Windows writes at most `size` bytes into `address`.
+    unsafe {
+        WinHttpQueryOption(request.0, WINHTTP_OPTION_URL, Some(address.as_mut_ptr().cast()), &mut size).ok()?;
+    }
+    host(&String::from_utf16_lossy(address.get(..size as usize / 2)?)).map(str::to_owned)
+}
+
+/// The `github.com` of `https://github.com:443/one`.
+fn host(address: &str) -> Option<&str> {
+    let rest = address.split_once("://")?.1;
+    rest.split(['/', ':', '?', '\0']).next().filter(|host| !host.is_empty())
 }
 
 struct Handle(*mut c_void);
@@ -155,3 +179,7 @@ fn code(error: Error) -> &'static str {
         "cut_off"
     }
 }
+
+#[cfg(test)]
+#[path = "../tests/unit/web.rs"]
+mod tests;

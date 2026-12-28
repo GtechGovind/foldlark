@@ -70,10 +70,12 @@ pub fn after_first_frame(cx: &mut App) {
         return;
     }
     background::follow(cx);
+    window::open_waiting(cx);
     sharing::follow(cx);
     if let Some(code) = std::mem::take(&mut cx.global_mut::<Working>().problem) {
         window::tell(window::settings_problem(code), cx);
     }
+    super::portable::tell_read_only(cx);
     summon::say_if_taken(cx);
     updates::window_opened(cx);
     settings::show_first_run(cx);
@@ -85,8 +87,8 @@ pub fn start_work(cx: &mut App) {
     let engine = Backend::engine(cx);
     cx.set_global(Working { problem: engine.settings.problem() });
     engine.search.start(&engine.settings);
-    // A copy for a test or a private one must not replace the program of the user.
-    if std::env::var_os(instance::DATA).is_none() && !engine.is_private {
+    // A copy for a test, a private one or one in a folder must not replace the program of the user.
+    if std::env::var_os(instance::DATA).is_none() && !engine.is_private && !super::is_portable(cx) {
         explorer::refresh_program();
     }
     // Another thread deletes, and without one the next start does.
@@ -181,7 +183,8 @@ fn run_action(request: &Request, action: Option<&'static Action>, on: Option<&Pa
 pub fn open_window(ask: Ask, job: Job, cx: &mut App) {
     background::wake(cx);
     let (path, select, place) = match ask {
-        Ask::Window | Ask::Ready | Ask::Run { .. } => return window::open(window::start_place(cx), job, cx),
+        Ask::Window | Ask::Ready | Ask::Run { .. } if cx.windows().is_empty() => return window::open_first(job, cx),
+        Ask::Window | Ask::Ready | Ask::Run { .. } => return window::open(window::start_place(cx), job, cx).detach(),
         Ask::Folder(folder) => (folder, false, None),
         Ask::Select(item) => (item, true, None),
         Ask::OpenIn { path, select, place } => (path, select, Some(place)),

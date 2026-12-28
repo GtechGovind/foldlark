@@ -67,7 +67,8 @@ pub fn window_closed(cx: &mut App) {
     if !cx.windows().is_empty() {
         return;
     }
-    let stays = Backend::engine(cx).settings.read(|settings| settings.keep_running);
+    // Without a window, nobody would know why the USB stick with the program cannot be taken out.
+    let stays = Backend::engine(cx).settings.read(|settings| settings.keep_running) && !super::is_portable(cx);
     if works || stays && reachable || !quit_if_idle(cx) {
         rest(cx);
     }

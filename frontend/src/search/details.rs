@@ -131,6 +131,7 @@ impl Palette {
             }
             Choice::Own(_, needs) => line("code", if needs.is_some() { colors.muted } else { colors.text }),
             Choice::Page(_) => line("gear", colors.text),
+            Choice::Workspace(_) => line("tab", colors.text),
             Choice::Words(_) => line("history", colors.text),
             Choice::App(app) => match self.icons.get(&app.launch_id) {
                 Some(Some(icon)) => img(icon.clone()).size(size).flex_none().into_any_element(),
@@ -189,6 +190,9 @@ fn sign_of(action: ActionId) -> &'static str {
         ActionId::SwitchPane | ActionId::ShowDetails => "panel",
         ActionId::CloseTab => "close",
         ActionId::SplitPanes => "split",
+        ActionId::SplitDown => "split-down",
+        ActionId::ShowTerminal => "terminal",
+        ActionId::SaveWorkspace | ActionId::RenameWorkspace | ActionId::RemoveWorkspace => "tab",
         ActionId::OpenRecycleBin | ActionId::EmptyRecycleBin | ActionId::Delete => "trash",
         ActionId::DeleteForever => "shredder",
         ActionId::ViewDetails | ActionId::ViewBelow => "list",

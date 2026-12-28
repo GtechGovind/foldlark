@@ -2,20 +2,21 @@
 
 use std::{
     collections::HashMap,
-    net::{Ipv4Addr, SocketAddr, TcpListener, UdpSocket},
+    net::{Ipv4Addr, SocketAddr, UdpSocket},
     path::Path,
     sync::{Mutex, MutexGuard, PoisonError},
     thread::{self, Scope},
     time::{Duration, Instant},
 };
 
+use backend_core::logs::ledger::{self, Purpose};
 use plugin_api::sharing::{Device, Kind, Nearby};
 
 use crate::{
     crypto::text,
     desk::{Desk, Tell},
     files::Code,
-    network::{address, beacon::Beacon, dns, is_test, pc_name, presence},
+    network::{address, beacon::Beacon, dns, door, is_test, pc_name, presence},
     quick::{self, Me, SERVICE},
 };
 
@@ -25,6 +26,8 @@ const CHECK_ADDRESS: Duration = Duration::from_secs(3);
 /// Windows PCs are asked this often, and are gone when they miss that many questions.
 const ASK_EACH: Duration = Duration::from_secs(4);
 const MISSES: u32 = 3;
+/// Where devices ask all others for a service (RFC 6762).
+const DNS: &str = "224.0.0.251";
 
 /// Devices that files can be sent to now, by their number.
 #[derive(Default)]
@@ -72,7 +75,7 @@ impl Around<'_> {
 
     /// While this PC has this address.
     fn on(&self, here: Ipv4Addr) -> Result<(), Code> {
-        let listener = TcpListener::bind((here, 0)).map_err(|_| "no_network")?;
+        let listener = door::open(here)?;
         let address = listener.local_addr().map_err(|_| "no_network")?;
         let me = Me::new(&pc_name())?;
         // It also takes back that there was no network.
@@ -94,6 +97,8 @@ impl Around<'_> {
             }
             changed
         };
+        // Windows itself asks and answers there. Everybody in the network hears it.
+        let _asks = (!is_test()).then(|| ledger::connect(DNS, Purpose::Nearby));
         let seen = Seen { around: self, devices: Mutex::default() };
         thread::scope(|threads| {
             let _shown = if is_test() {
@@ -156,6 +161,7 @@ impl Around<'_> {
     }
 
     fn find_pcs(&self, seen: &Seen, here: Ipv4Addr, is_over: &(dyn Fn() -> bool + Sync)) {
+        let _line = ledger::connect(&Ipv4Addr::BROADCAST.to_string(), Purpose::Nearby);
         let socket = UdpSocket::bind((here, 0)).and_then(|socket| socket.set_broadcast(true).map(|()| socket));
         let Ok(socket) = socket else { return };
         let mine = pc_name();

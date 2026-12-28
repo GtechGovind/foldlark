@@ -48,11 +48,14 @@ pub const INDEX_LOAD: &str = "index.load";
 pub const INDEX_RESCAN: &str = "index.rescan";
 pub const INDEX_SCAN: &str = "index.scan";
 pub const LOCK_FIND: &str = "lock.find";
+/// Adding to the list of connections.
+pub const LEDGER_WRITE: &str = "ledger.write";
 pub const SHELL_ICONS: &str = "shell.icons";
 pub const MENU_OPEN: &str = "menu.open";
 pub const NAV_GO: &str = "nav.go";
 pub const OPERATION_FAST_COPY: &str = "operation.fast_copy";
 pub const OPERATION_CHECK: &str = "operation.check";
+pub const NAV_SUGGEST: &str = "nav.suggest";
 pub const OPERATION_RENAME: &str = "operation.rename";
 pub const OPERATION_RUN: &str = "operation.run";
 pub const OPERATION_VERIFY: &str = "operation.verify";
@@ -68,6 +71,8 @@ pub const SEARCH_CONTENT: &str = "search.content";
 /// A folder on a server was opened, or the app signed in there.
 pub const REMOTE_OPEN: &str = "remote.open";
 pub const SEARCH_RUN: &str = "search.run";
+pub const SESSION_RESTORE: &str = "session.restore";
+pub const SESSION_SAVE: &str = "session.save";
 pub const SECURITY_READ: &str = "security.read";
 pub const SECURITY_SCAN: &str = "security.scan";
 pub const SELECTION_CHANGE: &str = "selection.change";
@@ -82,7 +87,10 @@ pub const TERMINAL_OPEN: &str = "terminal.open";
 pub const TEXT_INDEX_BUILD: &str = "text_index.build";
 pub const THEME_CHANGE: &str = "theme.change";
 pub const THUMBS_LOAD: &str = "thumbs.load";
+pub const TREE_EXPAND: &str = "tree.expand";
 pub const UNDO_RUN: &str = "undo.run";
+pub const WORKSPACE_OPEN: &str = "workspace.open";
+pub const WORKSPACE_SAVE: &str = "workspace.save";
 pub const UPDATE_CHECK: &str = "update.check";
 pub const UPDATE_FETCH: &str = "update.fetch";
 /// Done when the setup has started. It ends the app.

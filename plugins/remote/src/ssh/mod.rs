@@ -5,12 +5,12 @@ mod sftp;
 mod talk;
 
 use std::{
-    io::Read,
+    io::{self, Read, Write},
     process::{Child, ChildStdin, ChildStdout},
     sync::{Arc, Mutex, PoisonError},
 };
 
-use backend_core::{items::ItemKind, settings::Server};
+use backend_core::{items::ItemKind, logs::ledger::Connection, settings::Server};
 use backend_system::security::secrets;
 use plugin_api::remote::{
     Entry,
@@ -27,8 +27,31 @@ use talk::{Check, Told, start};
 pub const IDENTITY_CHANGED: Problem = "identity_changed";
 
 pub struct Ssh {
-    sftp: Sftp<ChildStdout, ChildStdin>,
+    sftp: Sftp<Counted<ChildStdout>, Counted<ChildStdin>>,
     program: Arc<Program>,
+}
+
+/// Counts for the list of connections what goes through it. SSH itself adds a little to that.
+struct Counted<T>(T, Arc<Connection>);
+
+impl<T: Read> Read for Counted<T> {
+    fn read(&mut self, buffer: &mut [u8]) -> io::Result<usize> {
+        let size = self.0.read(buffer)?;
+        self.1.received(size as u64);
+        Ok(size)
+    }
+}
+
+impl<T: Write> Write for Counted<T> {
+    fn write(&mut self, bytes: &[u8]) -> io::Result<usize> {
+        let size = self.0.write(bytes)?;
+        self.1.sent(size as u64);
+        Ok(size)
+    }
+
+    fn flush(&mut self) -> io::Result<()> {
+        self.0.flush()
+    }
 }
 
 /// The running `ssh.exe`. It ends with the session.
@@ -51,7 +74,7 @@ impl Drop for Program {
 
 /// How the server proves who it is now, such as "ssh-ed25519 SHA256:...". Nothing is sent to it but the greeting.
 pub fn identity(server: &Server, stop: &Stop) -> Result<String, Problem> {
-    let (program, told) = run(server, Check::Unknown)?;
+    let (program, told, _line) = run(server, Check::Unknown)?;
     let _during = stop.during(aborter(&program));
     // Without a known server it ends by itself.
     let told = told.wait();
@@ -68,11 +91,12 @@ pub fn open(server: &Server, stop: &Stop) -> Result<Ssh, Problem> {
     if server.key.as_ref().is_some_and(|key| !key.is_file()) {
         return Err("no_key_file");
     }
-    let (program, told) = run(server, Check::Is(identity))?;
+    let (program, told, line) = run(server, Check::Is(identity))?;
+    let line = Arc::new(line);
     let _during = stop.during(aborter(&program));
     let (input, output) = {
         let mut child = program.0.lock().unwrap_or_else(PoisonError::into_inner);
-        (child.stdout.take().ok_or(GONE)?, child.stdin.take().ok_or(GONE)?)
+        (Counted(child.stdout.take().ok_or(GONE)?, line.clone()), Counted(child.stdin.take().ok_or(GONE)?, line))
     };
     match Sftp::start(input, output) {
         Ok(sftp) => Ok(Ssh { sftp, program }),
@@ -89,9 +113,9 @@ pub fn open(server: &Server, stop: &Stop) -> Result<Ssh, Problem> {
     }
 }
 
-fn run(server: &Server, check: Check) -> Result<(Arc<Program>, Told), Problem> {
-    let (child, told) = start(server, check)?;
-    Ok((Arc::new(Program(Mutex::new(child))), told))
+fn run(server: &Server, check: Check) -> Result<(Arc<Program>, Told, Connection), Problem> {
+    let (child, told, line) = start(server, check)?;
+    Ok((Arc::new(Program(Mutex::new(child))), told, line))
 }
 
 fn aborter(program: &Arc<Program>) -> Box<dyn Fn() + Send> {

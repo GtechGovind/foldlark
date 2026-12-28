@@ -1,5 +1,5 @@
 use super::*;
-use std::{ffi::OsString, fs::OpenOptions, os::windows::ffi::OsStringExt, sync::mpsc::channel};
+use std::{ffi::OsString, fs::OpenOptions, os::windows::ffi::OsStringExt, path::PathBuf, sync::mpsc::channel};
 
 fn name(test: &str) -> String {
     format!("test-{test}-{}", std::process::id())

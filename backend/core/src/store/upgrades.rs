@@ -42,6 +42,8 @@ pub const ALL: &[&str] = &[
     CREATE TABLE home_never (kind TEXT NOT NULL, what BLOB NOT NULL) STRICT;",
     // 3: how each folder was left, as JSON. The folder is written in one form, so it is found again.
     "CREATE TABLE folder_views (id INTEGER PRIMARY KEY, folder TEXT NOT NULL UNIQUE, view TEXT NOT NULL) STRICT;",
+    // 4: pins in groups. Without a name a pin is in none.
+    "ALTER TABLE home_pins ADD COLUMN in_group TEXT;",
 ];
 
 /// Brings the database to the newest version. All missing upgrades are saved together, or none.

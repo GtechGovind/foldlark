@@ -33,6 +33,10 @@ pub fn claims(task: &Task, archives: &Archives) -> Claims {
             let (items, new) = (known.all(items), known.all(&new_paths(items, to)));
             Claims::new(paths(&items), paths(&new), Vec::new())
         }
+        Task::Nest { folder, names } => {
+            let named = names.first().map(|name| folder.with_file_name(name));
+            known.change(&std::iter::once(folder.clone()).chain(named).collect::<Vec<_>>())
+        }
         Task::Gather { items, name } => {
             let folder = items.first().and_then(|item| item.parent()).map(|folder| folder.join(name));
             known.change(&items.iter().cloned().chain(folder).collect::<Vec<_>>())

@@ -13,7 +13,7 @@ use backend_engine::media::Wanted;
 use gpui::{Anchor, AppContext, Context, Pixels, Point, Window};
 use gpui_component::{WindowExt, notification::Notification};
 
-use super::{MainWindow, going::Step, opening, pane::Pane, servers, words::blocked};
+use super::{MainWindow, going::Step, opening, pane::Pane, servers, session, sidebar::rows::OPEN_PIN, words::blocked};
 use crate::{
     app::{self, Backend, Command, FileWork},
     menus,
@@ -67,6 +67,7 @@ impl MainWindow {
             Command::OpenSettingsPage(address) => cx.open_url(address),
             Command::Work(work) => self.work(work, window, cx),
             Command::RunOwn(command) => self.run_own(command, window, cx),
+            Command::OpenWorkspace(name) => self.open_workspace(name, window, cx),
             Command::Pin(item) => self.pin(&item, window, cx),
             Command::Unpin(item) => self.unpin(&item, window, cx),
             Command::ShowMenu(position) => self.show_menu(position, window, cx),
@@ -89,7 +90,7 @@ impl MainWindow {
             return;
         }
         let job = Job::start(events::ACTION_RUN);
-        if self.window_action(id, window, cx) {
+        if self.window_action(id, window, cx) || self.workspace_action(id, window, cx) {
             return job.done(None);
         }
         // The files lie under the page, so nothing may happen to them unseen.
@@ -123,6 +124,9 @@ impl MainWindow {
                 let here = self.current().map(|(_, place)| place).filter(|place| same && *place != Place::Settings);
                 self.open_tab(here.unwrap_or(Place::Home), window, cx);
             }
+            ReopenTab => self.reopen_tab(window, cx),
+            // Later, because it may add to this window too.
+            BringBackSession => cx.defer(session::bring_back_last),
             CloseTab => self.with_active_tab(Self::close_tab, window, cx),
             NextTab => self.change_tab(|tabs| tabs.activate_next(), window, cx),
             PreviousTab => self.change_tab(|tabs| tabs.activate_previous(), window, cx),
@@ -133,14 +137,22 @@ impl MainWindow {
             MoveTabToWindow => {
                 self.with_active_tab(|this, tab, window, cx| this.pull_out(tab, None, window, cx), window, cx)
             }
+            ShowTerminal => self.toggle_terminal(window, cx),
             SplitPanes => self.toggle_split(window, cx),
+            SplitDown => self.toggle_split_down(window, cx),
             SwitchPane => self.switch_side(window, cx),
+            SwapPanes => self.swap_sides(window, cx),
             GoBack => self.go_to(Step::Back, window, cx),
             GoForward => self.go_to(Step::Forward, window, cx),
             GoUp => self.go_to(Step::Up, window, cx),
             GoHome => self.go_to(Step::To(Place::Home), window, cx),
             OpenRecycleBin => self.go_to(Step::To(Place::RecycleBin), window, cx),
             EditAddress => self.edit_address(window, cx),
+            FindVisited => self.find_visited(window, cx),
+            OpenPin1 | OpenPin2 | OpenPin3 | OpenPin4 | OpenPin5 | OpenPin6 | OpenPin7 | OpenPin8 | OpenPin9 => {
+                let at = OPEN_PIN.iter().position(|open| *open == id);
+                self.open_pin(at.unwrap_or_default(), window, cx);
+            }
             ConnectToServer => self.run(Command::EditServer(None), window, cx),
             ShowUndoHistory => self.transfers.update(cx, |transfers, cx| transfers.show_history(window, cx)),
             ShowShelf => self.toggle_shelf(window, cx),
@@ -357,6 +369,7 @@ impl MainWindow {
         let place = &history.current().place;
         let transfers = self.transfers.read(cx);
         let can_paste = ask_clipboard && Backend::engine(cx).shell.can_paste();
+        let (can_reopen, can_bring_back) = session::can_bring_back(cx);
         let archive = self.open_archive(cx);
         let facts = pane.facts(cx);
         Situation {
@@ -373,15 +386,20 @@ impl MainWindow {
             other_in_folder: panes.copy_target().is_ok(),
             can_undo: transfers.can_undo(),
             can_redo: transfers.can_redo(),
+            can_reopen,
+            can_bring_back,
+            pins: self.sidebar.pins.len(),
+            in_workspace: self.workspace.is_some(),
             is_read_only: archive.as_ref().is_some_and(|archive| !archive.can_change),
             in_archive: archive.is_some(),
             only_archives: facts.only_archives,
+            is_private: Backend::engine(cx).is_private,
         }
     }
 
     /// What has the keyboard now.
     pub(super) fn focus_now(&self, window: &mut Window, cx: &mut Context<Self>) -> Focus {
-        if window.has_focused_input(cx) {
+        if window.has_focused_input(cx) || self.is_in_terminal(window, cx) {
             return Focus::TextBox;
         }
         let in_files = self

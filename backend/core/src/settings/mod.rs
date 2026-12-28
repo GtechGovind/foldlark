@@ -97,10 +97,12 @@ pub struct Settings {
     pub corners: u16,
     /// How wide the sidebar is, in pixels.
     pub sidebar_width: u16,
+    /// Of the terminal below the files, in pixels.
+    pub terminal_height: u16,
 
     /// What "Terminal here" opens.
     pub terminal: Terminal,
-    /// What a new window without a folder shows.
+    /// What the first window shows. Later ones open Home, or Downloads if that is chosen.
     pub start_in: StartIn,
     pub home_continue: bool,
     pub home_apps: bool,
@@ -121,6 +123,8 @@ pub struct Settings {
     pub middle_click: OpensIn,
     /// The side buttons of the mouse go back and forward.
     pub side_buttons: bool,
+    /// A double click on the empty part of a folder goes to the folder above.
+    pub empty_goes_up: bool,
     /// Scrolling over the sheets behind a folder opens them.
     pub stack_scroll: bool,
     /// Two fingers sideways on a touchpad go back and forward.
@@ -237,6 +241,7 @@ impl Default for Settings {
             row_height: 40,
             corners: 20,
             sidebar_width: 220,
+            terminal_height: 260,
             terminal: Terminal::default(),
             start_in: StartIn::default(),
             home_continue: true,
@@ -249,6 +254,7 @@ impl Default for Settings {
             one_click: false,
             middle_click: OpensIn::default(),
             side_buttons: true,
+            empty_goes_up: false,
             stack_scroll: true,
             swipe: true,
             swipe_distance: 120,
@@ -413,7 +419,9 @@ pub enum Terminal {
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum StartIn {
+    /// The windows and tabs that were open the last time.
     #[default]
+    LastTime,
     Home,
     Downloads,
 }

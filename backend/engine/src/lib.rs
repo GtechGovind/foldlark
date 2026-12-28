@@ -6,6 +6,7 @@
 pub mod archives;
 pub mod burning;
 pub mod checksums;
+pub mod connections;
 pub mod dialogs;
 pub mod drives;
 pub mod explorer;
@@ -16,11 +17,14 @@ pub mod hotkey;
 mod index;
 mod inside;
 pub mod inspect;
+pub mod last_session;
 pub mod media;
 pub mod menus;
 pub mod operations;
 mod own;
 mod path_text;
+pub mod places;
+pub mod portable;
 pub mod private;
 pub mod properties;
 pub mod remote;
@@ -33,12 +37,14 @@ pub mod settings;
 mod shared;
 pub mod sharing;
 pub mod shell;
+pub mod terminal;
 mod text_index;
 mod text_session;
 mod unignored;
 pub mod updates;
 pub mod versions;
 pub mod views;
+pub mod workspaces;
 
 use std::path::Path;
 
@@ -49,16 +55,19 @@ pub(crate) use shared::Shared;
 /// Everything the window may ask for. Cheap to clone.
 #[derive(Clone)]
 pub struct Engine {
+    pub connections: connections::Connections,
     pub dialogs: dialogs::Dialogs,
     pub drives: drives::Drives,
     pub files: files::Files,
     pub git: git::Git,
     pub home: home::Home,
     pub inspect: inspect::Inspect,
+    pub last_session: last_session::LastSession,
     pub media: media::Media,
     pub menus: menus::Menus,
     pub operations: operations::Operations,
     pub rules: rules::Rules,
+    pub places: places::Places,
     pub properties: properties::Properties,
     pub remote: remote::Remote,
     pub search: search::Search,
@@ -66,11 +75,13 @@ pub struct Engine {
     pub settings: settings::SettingsStore,
     pub sharing: sharing::Sharing,
     pub shell: shell::Shell,
+    shared: Shared,
     pub updates: updates::Updates,
     pub versions: versions::Versions,
     /// This copy of the app remembers nothing after it ends.
     pub is_private: bool,
     pub views: views::Views,
+    pub workspaces: workspaces::Workspaces,
 }
 
 impl Engine {
@@ -86,27 +97,37 @@ impl Engine {
         let home = home::Home::new(shared);
         let operations = operations::Operations::new(shared, &archives);
         Self {
+            connections: connections::Connections::new(shared),
             dialogs: dialogs::Dialogs::new(shared, &home),
             drives: drives::Drives::new(&archives),
             files: files::Files::new(&archives),
             git: git.clone(),
             home,
             inspect: inspect::Inspect,
+            last_session: last_session::LastSession::new(shared),
             media: media::Media::new(shared, &archives),
             menus: menus::Menus::new(shared, &settings),
             rules: rules::Rules::new(&operations),
             operations,
+            places: places::Places::new(shared, &archives),
             properties: properties::Properties,
             remote: remote::Remote::new(shared, &settings),
             search: search::Search::new(shared, git),
             security: security::Security,
             sharing: sharing::Sharing::new(shared),
             shell: shell::Shell,
+            shared: shared.clone(),
             updates: updates::Updates::new(shared),
             versions: versions::Versions,
             is_private: false,
             views: views::Views::new(shared, &settings),
+            workspaces: workspaces::Workspaces::new(shared),
             settings,
         }
+    }
+
+    /// Lets go of the database, for the end of the app.
+    pub fn close(&self) {
+        self.shared.close();
     }
 }

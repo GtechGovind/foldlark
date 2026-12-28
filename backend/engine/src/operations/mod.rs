@@ -193,6 +193,11 @@ pub enum Task {
     Join(ItemPath),
     /// Files with their full new paths, as rules want it. Missing folders are made.
     Sort(Vec<(ItemPath, ItemPath)>),
+    /// Gives a folder that was just made its name, and makes the folders after the first inside it.
+    Nest {
+        folder: ItemPath,
+        names: Vec<String>,
+    },
     /// Makes a file from one of [`crate::Shell::templates`]. `name` is without the ending.
     NewFrom {
         inside: ItemPath,

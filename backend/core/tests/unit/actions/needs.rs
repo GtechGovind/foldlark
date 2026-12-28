@@ -50,6 +50,13 @@ fn an_open_archive_allows_only_what_works_in_it() {
 }
 
 #[test]
+fn a_private_window_keeps_no_workspace() {
+    let private = Situation { is_private: true, ..Situation::default() };
+    assert_eq!(ActionId::SaveWorkspace.action().blocked_by(&private), Some(Needs::Kept));
+    assert_eq!(ActionId::SaveWorkspace.action().blocked_by(&Situation::default()), None);
+}
+
+#[test]
 fn every_action_can_run_somewhere() {
     let folder = Situation {
         selected: 1,
@@ -65,9 +72,14 @@ fn every_action_can_run_somewhere() {
         other_in_folder: true,
         can_undo: true,
         can_redo: true,
+        can_reopen: true,
+        pins: 9,
+        can_bring_back: true,
+        in_workspace: true,
         in_archive: false,
         is_read_only: false,
         only_archives: true,
+        is_private: false,
     };
     let bin = Situation { in_folder: false, in_recycle_bin: true, ..folder };
     for action in ACTIONS {
