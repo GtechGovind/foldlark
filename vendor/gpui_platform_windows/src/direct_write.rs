@@ -3,6 +3,7 @@ use std::{
     ffi::{c_uint, c_void},
     mem::ManuallyDrop,
     sync::OnceLock,
+    time::{Duration, Instant},
 };
 
 use anyhow::{Context, Result};
@@ -102,8 +103,13 @@ impl Drop for DirectWriteComponents {
     }
 }
 
+/// Added by Foldlark: how long the list of the fonts of Windows counts as new.
+const FONTS_STAY: Duration = Duration::from_secs(2);
+
 struct DirectWriteState {
     system_font_collection: IDWriteFontCollection1,
+    /// Added by Foldlark.
+    system_fonts_read: Instant,
     custom_font_collection: IDWriteFontCollection1,
     fonts: Vec<FontInfo>,
     font_to_font_id: FxHashMap<Font, FontId>,
@@ -159,6 +165,7 @@ impl DirectWriteTextSystem {
             components,
             state: RwLock::new(DirectWriteState {
                 system_font_collection,
+                system_fonts_read: Instant::now(),
                 custom_font_collection,
                 fonts: Vec::new(),
                 font_to_font_id: FxHashMap::default(),
@@ -277,7 +284,10 @@ impl DirectWriteState {
         };
 
         let mut font_id = select_font(self, font);
-        if font_id.is_none() {
+        // Changed by Foldlark: not when they were read a moment ago. A theme asks for several fonts that do
+        // not exist while the app starts, and each of them cost 8 to 48 ms.
+        if font_id.is_none() && self.system_fonts_read.elapsed() > FONTS_STAY {
+            self.system_fonts_read = Instant::now();
             // try updating system fonts and reselect
             let mut collection = None;
             let font_collection_updated = unsafe {
