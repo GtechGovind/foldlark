@@ -6,11 +6,7 @@ use std::{
     time::{Duration, SystemTime},
 };
 
-use backend_core::{
-    items::ItemKind,
-    navigation::{Place, is_remote},
-    settings::ViewAs,
-};
+use backend_core::{items::ItemKind, settings::ColumnId};
 use backend_engine::files::Rows;
 use gpui::{
     AnyElement, Context, FontWeight, InteractiveElement, IntoElement, ParentElement, Role, SharedString,
@@ -20,15 +16,10 @@ use gpui_component::tooltip::Tooltip;
 
 use crate::{
     app::Backend,
-    files::{
-        FolderView,
-        draw::{header::NARROWEST_NAME, pictures::picture_key},
-        sizes::GAP,
-    },
+    files::{FolderView, draw::pictures::picture_key},
     ui::text::t,
 };
 
-const WIDTH: f32 = 130.;
 /// Enough to tell files apart at a glance. All of it is at the pointer and in the properties.
 const SHOWN: usize = 12;
 /// Scrolling asks at most this often.
@@ -74,17 +65,9 @@ impl Sums {
 }
 
 impl FolderView {
-    /// `None` when it is off, when names would get too little room, and where files are not on this PC's disks.
-    pub(in crate::files) fn sum_width(&self) -> Option<f32> {
-        let is_on_disk =
-            matches!(&self.place, Place::Folder(folder) if !is_remote(folder)) && self.rows.archive.is_none();
-        let is_on = self.chosen.checksums && self.view_as == ViewAs::Rows && is_on_disk;
-        (is_on && self.left_by_columns() - WIDTH - GAP >= NARROWEST_NAME).then_some(WIDTH)
-    }
-
     /// Call it with the rows of every frame.
     pub(in crate::files) fn work_out_sums(&mut self, on_screen: Range<usize>, cx: &mut Context<Self>) {
-        if self.sum_width().is_none() {
+        if self.column_width(&ColumnId::Checksum).is_none() {
             // Nobody sees them, so nothing is read.
             self.sums.reader = None;
             return self.sums.rows_changed();
@@ -134,17 +117,10 @@ impl FolderView {
         }));
     }
 
-    pub(in crate::files) fn sum_title(&self) -> Option<impl IntoElement + use<>> {
-        let width = self.sum_width()?;
-        let title = t("files.column.checksum");
-        Some(div().id("checksum").role(Role::ColumnHeader).aria_label(title).w(px(width)).flex_none().child(title))
-    }
-
-    pub(in crate::files) fn sum(&self, position: usize) -> Option<AnyElement> {
-        let width = self.sum_width()?;
+    pub(super) fn sum(&self, position: usize, width: f32) -> AnyElement {
         let item = &self.rows.items[position];
         let cell = div().id(("sum", position)).w(px(width)).flex_none().truncate().text_size(px(self.text - 1.));
-        Some(match self.sums.of(&self.rows, position) {
+        match self.sums.of(&self.rows, position) {
             _ if item.kind == ItemKind::Folder => cell.into_any_element(),
             _ if item.cloud_only => cell.child(t("files.checksum.online")).into_any_element(),
             None => cell.child(t("files.checksum.waiting")).into_any_element(),
@@ -158,7 +134,13 @@ impl FolderView {
                     .tooltip(move |window, cx| Tooltip::new(full.clone()).build(window, cx))
                     .into_any_element()
             }
-        })
+        }
+    }
+
+    /// The checksums on screen and of the rest, as they are drawn, once they are known.
+    pub(super) fn known_sums(&self) -> impl Iterator<Item = String> {
+        let known = self.rows.visible.iter().filter_map(|&at| self.sums.of(&self.rows, at)?.as_ref().ok());
+        known.map(|sum| sum.chars().take(SHOWN).collect())
     }
 }
 

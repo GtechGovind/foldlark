@@ -193,6 +193,9 @@ pub fn folder_colors(accent: Accent) -> (Rgba, Rgba) {
     (mix(color, rgb(0x00_0000), 0.85), mix(color, rgb(0xFF_FFFF), 0.75))
 }
 
+/// For a sign on [`accent_color`] of the light theme, whatever the theme of the app is.
+pub const ON_STRONG_ACCENT: u32 = 0xFF_FFFF;
+
 /// `part` of one colour with the rest of the other.
 fn mix(one: Rgba, other: Rgba, part: f32) -> Rgba {
     let mix = |one: f32, other: f32| one * part + other * (1. - part);

@@ -1,6 +1,6 @@
 //! What is done most with files, at the bottom of the sheet where the thumbs are. Only while fingers are used.
 
-use backend_core::navigation::Place;
+use backend_core::{actions::ActionId, navigation::Place};
 use gpui::prelude::FluentBuilder;
 use gpui::{
     AnyElement, ClickEvent, Context, InteractiveElement, IntoElement, ParentElement, Role, StatefulInteractiveElement,
@@ -8,13 +8,19 @@ use gpui::{
 };
 use gpui_component::Disableable;
 
-use super::{MainWindow, head::EDIT};
+use super::{
+    MainWindow,
+    head::{EDIT, Tool},
+};
 use crate::{
     app::Command,
     ui::{controls::icon_button, text::t, theme::colors, touch},
 };
 
-const HEIGHT: f32 = 60.;
+pub(super) const HEIGHT: f32 = 60.;
+/// What the keyboard and the mouse do in other ways.
+const MORE: [Tool; 2] =
+    [("move", "action.move_to", ActionId::MoveTo), ("shelf", "action.put_on_shelf", ActionId::PutOnShelf)];
 
 impl MainWindow {
     /// `None` for the mouse, and where no files are.
@@ -26,9 +32,10 @@ impl MainWindow {
         let has_selection = pane.facts(cx).selected > 0;
         // The bin has its own two buttons in the head.
         let is_bin = self.current().is_some_and(|(_, place)| place == Place::RecycleBin);
-        let edit = if is_bin { &[][..] } else { &EDIT[..] };
-        let edit: Vec<_> = edit
+        let edit: Vec<_> = EDIT
             .iter()
+            .chain(&MORE)
+            .filter(|_| !is_bin)
             .map(|(icon, label, action)| {
                 self.action_button(icon, label, *action, cx).debug_selector(move || format!("touch-{icon}"))
             })

@@ -14,6 +14,7 @@ mod look;
 mod never;
 mod options;
 mod preview;
+mod repair;
 mod sample;
 mod search;
 mod summon;
@@ -45,6 +46,7 @@ use crate::{
 
 pub use first_run::show_first_run;
 pub use help::show_help;
+pub use repair::check_takeover;
 
 /// In the order of the list at the left.
 static PAGES: [&Page; 8] =

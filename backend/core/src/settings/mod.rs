@@ -1,5 +1,6 @@
 //! The settings: one readable file that may be edited by hand.
 
+mod columns;
 mod file;
 mod menus;
 mod servers;
@@ -11,6 +12,7 @@ mod views;
 use serde::{Deserialize, Deserializer, Serialize, de::IgnoredAny};
 use serde_json::{Map, Value};
 
+pub use columns::{ColumnId, ColumnView, move_column, show_column, usual_columns};
 pub use file::{SettingsError, SettingsFile};
 pub use menus::{MenuEdit, can_shift};
 pub use servers::{Server, ServerKind};
@@ -46,8 +48,9 @@ pub struct Settings {
     /// Files that Windows itself needs.
     pub show_protected: bool,
     pub show_endings: bool,
-    /// A column with the SHA-256 checksum of each file.
-    pub show_checksums: bool,
+    /// The columns beside the names, in their order.
+    #[serde(deserialize_with = "columns::read")]
+    pub columns: Vec<ColumnView>,
     /// The branch of a Git repository, and marks on what differs from its last commit.
     pub show_git: bool,
     pub sort_by: SortBy,
@@ -209,7 +212,7 @@ impl Default for Settings {
             show_hidden: false,
             show_protected: false,
             show_endings: true,
-            show_checksums: false,
+            columns: usual_columns(),
             show_git: true,
             sort_by: SortBy::default(),
             sort_descending: false,

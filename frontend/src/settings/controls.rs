@@ -22,7 +22,7 @@ use crate::{
         controls::{pressable, quiet},
         icons::icon,
         text::{shortcut, t},
-        theme::{accent_color, colors},
+        theme::{ON_STRONG_ACCENT, accent_color, colors},
         touch,
     },
 };
@@ -179,7 +179,7 @@ pub fn dots(now: Accent, cx: &mut Context<SettingsView>) -> Div {
             .rounded_full()
             .cursor_pointer()
             .bg(accent_color(accent, false))
-            .when(accent == now, |dot| dot.child(icon("check", px(16.)).text_color(gpui::white())))
+            .when(accent == now, |dot| dot.child(icon("check", px(16.)).text_color(gpui::rgb(ON_STRONG_ACCENT))))
             .on_click(cx.listener(move |view, _, _, cx| view.change(move |new| new.accent = accent, cx)))
     }))
 }

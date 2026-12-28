@@ -86,6 +86,71 @@ public static class Watch
         return GetForegroundWindow() == window;
     }
 
+    /// Behind all others, without the keyboard.
+    public static void SendToBack(IntPtr window) { SetWindowPos(window, new IntPtr(1), 0, 0, 0, 0, 0x13); }
+
+    public static void Minimise(IntPtr window) { ShowWindow(window, 7); }
+
+    /// Turns the wheel over a window without touching the mouse. Gives the longest time, in milliseconds, in which the
+    /// screen showed no new picture, or -1 when nothing moved.
+    public static double Scroll(IntPtr window, int milliseconds)
+    {
+        SetThreadDpiAwarenessContext(new IntPtr(-4));
+        Rect place;
+        if (!Inside(window, out place) || !IsInFront(window, place)) return -1;
+        int x = (place.Left + place.Right) / 2, y = (place.Top + place.Bottom) / 2;
+        // A small part of the window, because a look must take much less time than one picture of the screen.
+        Rect part = new Rect { Left = x - 120, Right = x + 120, Top = y - 120, Bottom = y + 120 };
+        DwmFlush();
+        Stopwatch clock = Stopwatch.StartNew();
+        for (int i = 0; i < 60; i++) DwmFlush();
+        double refresh = clock.Elapsed.TotalMilliseconds / 60;
+        // The same way in the same time on every screen.
+        int turn = -Math.Max(1, (int)(120 * refresh / 16.7));
+        IntPtr where = new IntPtr((y << 16) | (x & 0xFFFF));
+        double longest = -1, change = 0;
+        int[] last = null, before = null;
+        using (Eye eye = new Eye(new Size(240, 240)))
+        {
+            clock.Restart();
+            while (clock.ElapsedMilliseconds < milliseconds)
+            {
+                PostMessage(window, 0x20A, new IntPtr((long)turn << 16), where);
+                // Returns when the screen gets its next picture.
+                DwmFlush();
+                int[] now = eye.Look(part, before);
+                double time = clock.Elapsed.TotalMilliseconds;
+                // The first half second is for the wheel to begin.
+                if (Differs(last, now))
+                {
+                    if (time > 500 && change > 0) longest = Math.Max(longest, Math.Round((time - change) / refresh) * refresh);
+                    change = time;
+                }
+                before = last;
+                last = now;
+            }
+            // Standing still at the end counts too.
+            if (longest >= 0) longest = Math.Max(longest, Math.Round((clock.Elapsed.TotalMilliseconds - change) / refresh) * refresh);
+        }
+        return IsInFront(window, place) ? longest : -1;
+    }
+
+    /// Small photos that all look different.
+    public static void MakePictures(string folder, int count)
+    {
+        for (int i = 0; i < count; i++)
+        {
+            using (Bitmap bitmap = new Bitmap(320, 240))
+            using (Graphics graphics = Graphics.FromImage(bitmap))
+            using (Font font = new Font("Segoe UI", 60))
+            {
+                graphics.Clear(Color.FromArgb(i * 37 % 256, i * 59 % 256, i * 83 % 256));
+                graphics.DrawString(i.ToString(), font, Brushes.White, 10, 60);
+                bitmap.Save(System.IO.Path.Combine(folder, string.Format("photo {0:d6}.jpg", i)), ImageFormat.Jpeg);
+            }
+        }
+    }
+
     /// Asks one window to close, as its X does.
     public static void Close(IntPtr window) { PostMessage(window, 0x10, IntPtr.Zero, IntPtr.Zero); }
 
@@ -168,6 +233,7 @@ public static class Watch
 
     static bool Differs(int[] last, int[] now)
     {
+        if (last == null) return true;
         int changed = 0;
         for (int i = 0; i < now.Length; i++) if (last[i] != now[i]) changed++;
         return changed > now.Length / Unseen;
@@ -304,6 +370,7 @@ public static class Watch
     [DllImport("user32")] static extern bool SetWindowPos(IntPtr window, IntPtr after, int x, int y, int width, int height, int flags);
     [DllImport("user32")] static extern bool SetForegroundWindow(IntPtr window);
     [DllImport("user32")] static extern IntPtr GetForegroundWindow();
+    [DllImport("user32")] static extern bool ShowWindow(IntPtr window, int how);
     [DllImport("user32")] static extern bool PostMessage(IntPtr window, int message, IntPtr w, IntPtr l);
     [DllImport("user32")] static extern int SendInput(int count, Input[] inputs, int size);
     [DllImport("user32")] static extern IntPtr SetThreadDpiAwarenessContext(IntPtr context);
@@ -317,6 +384,7 @@ public static class Watch
     [DllImport("gdi32")] static extern bool BitBlt(IntPtr to, int x, int y, int width, int height, IntPtr from, int fromX, int fromY, int how);
     [DllImport("user32")] static extern IntPtr WindowFromPoint(Spot spot);
     [DllImport("user32")] static extern IntPtr GetAncestor(IntPtr window, int which);
+    [DllImport("dwmapi")] static extern int DwmFlush();
     [DllImport("dwmapi")] static extern int DwmGetWindowAttribute(IntPtr window, int which, out Rect value, int size);
     [DllImport("dwmapi")] static extern int DwmGetWindowAttribute(IntPtr window, int which, out int value, int size);
     [DllImport("kernel32")] static extern IntPtr OpenProcess(int access, bool inherit, int id);

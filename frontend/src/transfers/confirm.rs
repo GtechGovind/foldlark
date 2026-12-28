@@ -136,9 +136,12 @@ pub fn steps(question: &Question) -> Vec<Step> {
     match question {
         Question::Delete(delete) => delete_steps(delete),
         Question::Admin(question) => admin::steps(question),
-        Question::EmptyRecycleBin => vec![Step {
+        Question::EmptyRecycleBin(drive) => vec![Step {
             icon: "trash",
-            title: t("transfers.ask.empty_bin").into(),
+            title: match drive {
+                Some(root) => t_with("transfers.ask.empty_drive", root.display().to_string().trim_end_matches('\\')),
+                None => t("transfers.ask.empty_bin").into(),
+            },
             meaning: t("transfers.ask.empty_bin.why").into(),
             yes: t("transfers.ask.empty_bin.yes"),
             weight: Weight::ForGood,

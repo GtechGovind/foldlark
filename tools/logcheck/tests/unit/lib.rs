@@ -1,3 +1,7 @@
+use std::time::Duration;
+
+use backend_core::logs::{self, Job, events};
+
 use super::*;
 
 const PROOF: &str = "folder.open.start\nfolder.open.first_rows ms<=30\nfolder.open.done\n!folder.open.failed\n";
@@ -45,4 +49,39 @@ fn the_proof_comes_from_the_right_story() {
     assert_eq!(proof_of("M1-01", file), Some("a.start\n"));
     assert_eq!(proof_of("M1-02", file), None);
     assert_eq!(proof_of("M1-03", file), Some("c.start\n"));
+}
+
+#[test]
+fn every_story_with_a_proof_is_found() {
+    let file = "# Milestone\n## M1-01 A\n```log\na.start\n```\n## M1-02 B\nno log\n## M1-03 C\n```log\nc.start\n```\n";
+    assert_eq!(stories_in(file), ["M1-01", "M1-03"]);
+}
+
+/// The lines of the app itself, with a second window that opens later.
+#[test]
+fn the_life_of_the_app_proves_itself() {
+    let folder = std::env::temp_dir().join(format!("logcheck-{}", std::process::id()));
+    logs::start_logging(&folder, "app").unwrap();
+    let life = Job::start(events::APP);
+    logs::note(events::APP_LOG_READY);
+    let first = life.first_part(events::APP_WINDOW);
+    first.step(".first_frame", None);
+    first.done(None);
+    life.step(".ready", None);
+    let later = Job::start(events::APP_WINDOW);
+    later.step(".first_frame", None);
+    later.done(None);
+    life.step(".stop", None);
+    life.done(None);
+    logs::flush(Duration::from_secs(5));
+    let log = std::fs::read_to_string(folder.join("app.log")).unwrap();
+    let _ = std::fs::remove_dir_all(&folder);
+    let proofs = [
+        "app.start\napp.log.ready\napp.stop\n!app.crash.found",
+        "app.start\napp.window.first_frame ms<=5000\napp.ready\n!app.start.failed",
+        "app.start\napp.ready\napp.stop\n!app.failed",
+    ];
+    for proof in proofs {
+        assert_eq!(check(proof, &log), Ok(()), "{log}");
+    }
 }

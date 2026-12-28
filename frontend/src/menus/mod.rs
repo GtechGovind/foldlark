@@ -33,14 +33,17 @@ use backend_core::{
     settings::{ViewAs, ViewSource},
 };
 use backend_engine::{archives::may_be_inside, menus::Target};
-use gpui::{App, Pixels, Point, Window};
+use gpui::{App, Pixels, Point, SharedString, Window};
 
-use crate::app::{Backend, Run};
+use crate::{
+    app::{Backend, Run},
+    files::ShownColumn,
+};
 
 pub use layer::{MenuLayer, layer};
 pub use parts::{
-    Dropped, Heard, arrange_menu, drive_menu, drop_menu, new_menu, pin_menu, server_menu, sort_menu, tab_menu,
-    view_menu,
+    Dropped, Heard, arrange_menu, column_menu, drive_menu, drop_menu, new_menu, pin_menu, server_menu, sort_menu,
+    tab_menu, view_menu,
 };
 pub use paths::{copy_paths_as, path_style};
 pub use rows::{Choice, Menu, Row};
@@ -61,8 +64,10 @@ pub struct Shown {
     pub content: Option<Kind>,
     /// Hidden files are shown.
     pub hidden: bool,
-    /// The column with checksums is there.
-    pub checksums: bool,
+    /// The columns beside the names, also the hidden ones.
+    pub columns: Vec<ShownColumn>,
+    /// The names and roots of the drives that have something in the open Recycle Bin.
+    pub bin_drives: Vec<(SharedString, ItemPath)>,
     /// The details panel is open.
     pub details: bool,
 }

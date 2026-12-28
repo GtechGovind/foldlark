@@ -97,10 +97,36 @@ fn everything_to_press_is_large_enough_while_fingers_are_used(cx: &mut TestAppCo
     assert!(small < px(touch::TARGET));
     cx.update(|_, cx| change_settings(|settings| settings.touch = Touch::On, cx));
     cx.run_until_parked();
-    for name in ["tab-0", "part-0-0", "name", "touch-cut", "touch-trash", "touch-several", "touch-more"] {
+    for name in [
+        "tab-0",
+        "part-0-0",
+        "name",
+        "touch-cut",
+        "touch-trash",
+        "touch-move",
+        "touch-shelf",
+        "touch-several",
+        "touch-more",
+    ] {
         let size = cx.debug_bounds(name).unwrap_or_else(|| panic!("{name}")).size;
         assert!(size.width >= px(touch::TARGET) && size.height >= px(touch::TARGET), "{name}: {size:?}");
     }
+    run(&view, Command::Action(ActionId::OpenStack), cx);
+    let appears = |name: &'static str, cx: &mut VisualTestContext| {
+        until(cx, |cx| {
+            wait(Duration::from_millis(50), cx);
+            cx.debug_bounds(name).is_some()
+        });
+    };
+    appears("fan-1-0", cx);
+    assert!(cx.debug_bounds("fan-1-0").unwrap().size.height >= px(touch::TARGET));
+    cx.simulate_keystrokes("escape");
+    run(&view, Command::ChooseColumns, cx);
+    appears("choose-column-1", cx);
+    let line = |name, cx: &mut VisualTestContext| cx.debug_bounds(name).unwrap();
+    let (first, second) = (line("choose-column-0", cx), line("choose-column-1", cx));
+    assert!(first.size.height >= px(touch::TARGET) && first.bottom() <= second.top());
+    cx.simulate_keystrokes("escape");
     // Chosen by hand, so the mouse does not end it, and neither does it come when it is off.
     let first = row(0, cx);
     cx.simulate_mouse_move(first, None, gpui::Modifiers::default());
@@ -209,7 +235,7 @@ fn two_fingers_change_the_icons_and_open_the_sheets(cx: &mut TestAppContext) {
     });
     let shown = |cx: &mut VisualTestContext| {
         view.read_with(cx, |view, cx| {
-            let shown = view.active_pane().unwrap().shown_folder().unwrap().read(cx).view();
+            let shown = view.active_pane().unwrap().shown_folder().unwrap().read(cx).view(cx);
             let icons = Backend::engine(cx).settings.read(|settings| settings.icon_size);
             (shown.view_as, f32::from(icons), view.fan.open.end())
         })

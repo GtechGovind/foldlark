@@ -1,14 +1,17 @@
 //! What the window asks about the folder that is shown.
 
+use std::path::Path;
+
 use backend_core::{
     items::{Group, Item, ItemPath, Kind, SortBy, SortOrder},
     settings::{ViewAs, ViewSource},
 };
 use backend_engine::archives::InArchive;
+use gpui::App;
 
 use backend_engine::operations::ToRename;
 
-use super::{FolderView, draw::states::State};
+use super::{FolderView, ShownColumn, draw::states::State};
 
 impl FolderView {
     /// Full paths of the selected items, in the order shown.
@@ -45,8 +48,9 @@ impl FolderView {
     }
 
     /// What the buttons above the files show as chosen.
-    pub fn view(&self) -> ShownAs {
+    pub fn view(&self, cx: &App) -> ShownAs {
         ShownAs {
+            columns: self.all_columns(cx),
             view_as: self.view_as,
             is_flat: self.look.is_flat,
             order: self.look.order,
@@ -54,6 +58,14 @@ impl FolderView {
             source: self.origin.source.clone().unwrap_or_default(),
             content: self.origin.content,
         }
+    }
+
+    /// The drives whose deleted items are in the open Recycle Bin.
+    pub fn bin_drives(&self) -> Vec<ItemPath> {
+        let mut roots: Vec<&Path> = self.rows.bin.iter().filter_map(|item| item.path.ancestors().last()).collect();
+        roots.sort_unstable();
+        roots.dedup();
+        roots.into_iter().map(Path::to_owned).collect()
     }
 
     /// The one selected item, for the panel beside the files.
@@ -113,6 +125,8 @@ impl FolderView {
 #[derive(Clone, Debug)]
 pub struct ShownAs {
     pub view_as: ViewAs,
+    /// The columns beside the names, also the hidden ones.
+    pub columns: Vec<ShownColumn>,
     /// Everything below the folder is shown too.
     pub is_flat: bool,
     pub order: SortOrder,

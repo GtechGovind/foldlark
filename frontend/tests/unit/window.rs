@@ -163,6 +163,29 @@ pub fn spoken(cx: &mut VisualTestContext) -> Vec<Value> {
     tree["nodes"].as_object().unwrap().values().map(|node| node["aria"].clone()).collect()
 }
 
+/// Fails when a control on the screen has no name or role. Gives the number of controls.
+pub fn all_named(cx: &mut VisualTestContext, screen: &str) -> u64 {
+    let mut checked = 0;
+    for node in spoken(cx) {
+        let role = node["role"].as_str().unwrap();
+        // Only a title of the library itself names this one. Ours is on the group right inside, which is checked where
+        // dialogs are.
+        if role == "Dialog" {
+            continue;
+        }
+        let is_control = !node["on_action"].is_null()
+            || matches!(role, "Button" | "CheckBox" | "Switch" | "Slider" | "Tab" | "TextInput" | "MenuItem");
+        let name = node["label"].as_str().unwrap_or_default();
+        assert!(!is_control || (!name.trim().is_empty() && role != "GenericContainer"), "{screen}: {node}");
+        // A key of the texts, such as "window.home", means that its text is missing.
+        let is_key =
+            ["window.", "settings.", "menus.", "files.", "action."].iter().any(|start| name.starts_with(start));
+        assert!(!is_key, "{screen}: {name} has no text");
+        checked += u64::from(is_control);
+    }
+    checked
+}
+
 #[gpui::test]
 fn tabs_open_close_duplicate_pin_and_move_by_key(cx: &mut TestAppContext) {
     let (folder, view, cx) = start(cx, |_| Place::Home);

@@ -96,7 +96,8 @@ fn kill_once(bin: bool, name: &str) -> Killed {
     }
     place.folder("copies");
     let mut child = Command::new(std::env::current_exe().unwrap());
-    child.args(["--exact", &format!("operations::kill_tests::{name}")]).env(CHILD, &place.root);
+    let test = format!("operations::kill_tests::{name}");
+    child.args(["--include-ignored", "--exact", &test]).env(CHILD, &place.root);
     if bin {
         child.env(WITH_BIN, "1");
     }
@@ -133,20 +134,21 @@ fn look(killed: &Killed, bin: bool, moment: &str) {
     assert!(lost.is_empty(), "killed after {:?}, {moment}: lost {lost:?}", killed.after);
 }
 
-fn kill_at_random_moments(bin: bool, name: &str) {
+/// Kills until `enough` came in the middle of a step, or until there were `most`.
+fn kill_at_random_moments(enough: usize, most: usize, bin: bool, name: &str) {
     if let Some(root) = std::env::var_os(CHILD) {
         return work_until_killed(Path::new(&root), std::env::var_os(WITH_BIN).is_some());
     }
     let mut all_killed = Vec::new();
     let mut hits = 0;
-    while hits < HITS && all_killed.len() < MOST_KILLS {
+    while hits < enough && all_killed.len() < most {
         let killed = kill_once(bin, name);
         // Only reads the database.
         hits += usize::from(!killed.place.operations.store(journal::cut_off).unwrap().is_empty());
         all_killed.push(killed);
     }
     println!("{hits} of {} kills cut off a step", all_killed.len());
-    assert_eq!(hits, HITS, "too few kills came in the middle of a step");
+    assert!(hits >= HITS, "too few kills came in the middle of a step");
 
     // Everything that needs Windows' engine or its Recycle Bin comes after the last kill.
     for mut killed in all_killed {
@@ -163,12 +165,12 @@ fn kill_at_random_moments(bin: bool, name: &str) {
 
 #[test]
 fn killed_work_loses_no_file() {
-    kill_at_random_moments(false, "killed_work_loses_no_file");
+    kill_at_random_moments(HITS, MOST_KILLS, false, "killed_work_loses_no_file");
 }
 
 #[test]
 fn killed_work_with_a_recycle_bin_loses_no_file() {
-    kill_at_random_moments(true, "killed_work_with_a_recycle_bin_loses_no_file");
+    kill_at_random_moments(HITS, MOST_KILLS, true, "killed_work_with_a_recycle_bin_loses_no_file");
 }
 
 const BIG_CHILD: &str = "EXPLORER_TEST_KILL_BIG";
@@ -233,4 +235,13 @@ fn a_killed_copy_goes_on_from_where_it_stopped() {
     assert!(place.history().cut_off.is_empty());
     place.run_with(Task::Undo(None), all(Answer::KeepBoth));
     assert!(!place.path("to/big.bin").exists() && place.path("big.bin").exists());
+}
+
+/// The long run before a release, the only loop here. It has no Recycle Bin, which costs the most turns, but file
+/// operations of the whole PC can still be slow until everything that uses the counter is closed.
+/// Run with: cargo test -p backend-engine --release -- --ignored killed_work_two_hundred_times
+#[test]
+#[ignore = "takes many minutes"]
+fn killed_work_two_hundred_times_loses_no_file() {
+    kill_at_random_moments(200, 200, false, "killed_work_two_hundred_times_loses_no_file");
 }

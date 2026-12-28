@@ -79,6 +79,8 @@ fn every_control_changes_the_field_it_names_and_no_other() {
         ("settings.index.on", "index"),
         ("settings.text_index.on", "text_index"),
         ("settings.open_with", "one_click"),
+        // The others of these are chosen in the list itself.
+        ("settings.show_checksums", "columns"),
     ];
     let mut fields = Vec::new();
     for (label, mut names) in of {

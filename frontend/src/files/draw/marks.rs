@@ -1,6 +1,9 @@
 //! Signs in the columns: what is new, what is large, and what kind it is. Each has a colour, but its shape says it too.
 
-use backend_core::items::{Item, SortBy, day_of};
+use backend_core::{
+    items::{Item, SortBy, day_of},
+    settings::ColumnId,
+};
 use gpui::{AnyElement, Div, IntoElement, ParentElement, Rgba, Styled, div, prelude::FluentBuilder, px};
 
 use crate::files::{
@@ -73,8 +76,9 @@ impl FolderView {
     }
 
     /// The room that signs may take in this column.
-    pub(in crate::files) fn sign_width(&self, by: SortBy) -> f32 {
-        if self.has_marks(by) { SIGN + ROOM } else { 0. }
+    pub(in crate::files) fn sign_width(&self, id: &ColumnId) -> f32 {
+        let has_signs = *id == ColumnId::Git || id.sorts().is_some_and(|by| self.has_marks(by));
+        if has_signs { SIGN + ROOM } else { 0. }
     }
 }
 

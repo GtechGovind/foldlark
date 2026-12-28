@@ -7,6 +7,9 @@ mod adding;
 mod admin;
 mod again;
 mod ask;
+#[cfg(test)]
+#[path = "../../tests/unit/operations/awkward.rs"]
+mod awkward_tests;
 mod bin;
 mod burn;
 #[cfg(test)]
@@ -308,7 +311,8 @@ pub enum Question {
     Delete(DeleteQuestion),
     /// Some of it will not work. Yes does the rest.
     Trouble(Trouble),
-    EmptyRecycleBin,
+    /// Of one drive, or of all.
+    EmptyRecycleBin(Option<ItemPath>),
     Admin(Box<AdminQuestion>),
     /// `Changed` or `FolderMissing`, for `count` items such as `example`.
     Undo {

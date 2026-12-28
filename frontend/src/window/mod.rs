@@ -40,6 +40,9 @@ mod tests_moves;
 #[path = "../../tests/unit/window/places.rs"]
 mod tests_places;
 #[cfg(test)]
+#[path = "../../tests/unit/window/screens.rs"]
+mod tests_screens;
+#[cfg(test)]
 #[path = "../../tests/unit/window/start.rs"]
 mod tests_start;
 mod tool;
@@ -87,7 +90,7 @@ use sidebar::Sidebar;
 use stack::{Fan, Layout, TOP};
 
 pub struct MainWindow {
-    /// The start-up job, until the first frame.
+    /// The job of opening it, until the first frame.
     start: Option<Job>,
     run: Run,
     focus: FocusHandle,
@@ -326,7 +329,10 @@ impl MainWindow {
 
     /// The file list moves with Page Up and other keys, so the window's own shortcuts come before it.
     fn on_key_first(&mut self, event: &gpui::KeyDownEvent, window: &mut Window, cx: &mut Context<Self>) {
-        if app::action_for_key(event, Focus::Other).is_some() && self.focus_now(window, cx) == Focus::Files {
+        let focus = self.focus_now(window, cx);
+        if self.escapes_fan(&event.keystroke.key, focus, cx) {
+            cx.stop_propagation();
+        } else if app::action_for_key(event, Focus::Other).is_some() && focus == Focus::Files {
             self.on_key(event, window, cx);
         }
     }
@@ -352,7 +358,7 @@ impl Render for MainWindow {
         if let Some(start) = self.start.take() {
             // By then this one is on the screen.
             window.on_next_frame(|_, cx| {
-                start.step(".window.first_frame", None);
+                start.step(".first_frame", None);
                 start.done(None);
                 app::after_first_frame(cx);
             });

@@ -51,7 +51,7 @@ pub struct Asked {
     for_good: bool,
     same_for_the_rest: bool,
     /// Of the incoming and of the existing item.
-    pictures: [Option<Arc<RenderImage>>; 2],
+    pub(super) pictures: [Option<Arc<RenderImage>>; 2],
     _reader: gpui::Task<()>,
 }
 
@@ -249,6 +249,7 @@ fn side(
     let folder = path.parent().map(|folder| folder.display().to_string()).unwrap_or_default();
     div()
         .id(("transfers-side", at))
+        .debug_selector(move || format!("transfers-side-{at}"))
         .role(Role::Group)
         .aria_label(format!("{heard}: {size}. {date}. {}", words::folder(path)))
         .tooltip(move |window, cx| gpui_component::tooltip::Tooltip::new(folder.clone()).build(window, cx))

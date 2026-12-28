@@ -100,6 +100,19 @@ fn running_work_shows_how_far_it_is_and_can_be_cancelled(cx: &mut TestAppContext
     assert!(heard.contains("Copying a.txt to to. 6.0 GB of 10 GB, about 2 min left"), "{heard}");
     assert!(heard.contains("Copying to to, 60%"), "{heard}");
     assert!(heard.contains("112 MB/s") && heard.contains("Cancel: Copying a.txt to to"), "{heard}");
+    // More progress changes what is there. It adds nothing that would be read again.
+    let named = |test: &mut Test| {
+        let names = test.names_of(&["Group", "Status", "Alert", "Label"]);
+        names.into_iter().filter(|name| name.contains("Copying")).collect::<Vec<_>>()
+    };
+    let once = named(&mut test);
+    assert_eq!(once.len(), 1, "{once:?}");
+    for items_done in [4, 5] {
+        let progress = Progress { items_done, bytes_done: items_done << 31, ..progress };
+        test.view.update_in(test.cx, |view, window, cx| view.heard(0, Event::Progress(progress), Some(window), cx));
+        let now = named(&mut test);
+        assert!(now.len() == 1 && now != once, "{now:?}");
+    }
     let cancel = test.cx.debug_bounds("transfers-close").unwrap();
     assert!(cancel.size.width >= px(28.) && cancel.size.height >= px(28.));
 
@@ -125,6 +138,8 @@ fn failed_items_are_named_and_can_be_tried_again(cx: &mut TestAppContext) {
         "{heard}"
     );
     assert_eq!(place.read("to/a.txt"), "a");
+    let said = test.names_of(&["Group", "Status", "Alert", "ListItem", "Label"]);
+    assert_eq!(said.iter().filter(|name| name.contains("b.txt")).count(), 1, "an error is said once: {said:?}");
 
     place.file("from/b.txt", "b");
     test.click("transfers-retry");

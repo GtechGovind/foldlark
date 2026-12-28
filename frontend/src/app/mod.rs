@@ -109,30 +109,31 @@ fn run_with(engine: Engine, data: &Path, ask: Ask, listener: Option<Listener>, p
         cx.on_window_closed(|cx, _| background::window_closed(cx)).detach();
         cx.on_app_quit(move |cx| {
             let private = private.clone();
+            let life = start::life(cx);
             let (search, settings) = (Backend::engine(cx).search, Backend::engine(cx).settings);
             cx.background_executor().spawn(async move {
                 // Such as where the window was. Without a disk to write to, nothing more can be done.
                 let _ = settings.change(|_| ());
                 search.close();
-                logs::note(events::APP_STOP);
+                life.step(".stop", None);
+                life.done(None);
                 logs::flush(Duration::from_millis(500));
                 // Last, so that nothing is written after it.
                 drop(private.lock().unwrap_or_else(PoisonError::into_inner).take());
             })
         })
         .detach();
-        let job = start::start_job(&start);
+        start::begin(&start, cx);
         if ask == Ask::Ready {
             start::start_work(cx);
             background::rest(cx);
-            job.done(None);
         } else {
-            start::open_window(ask, job, cx);
+            start::open_first_window(ask, cx);
         }
     });
 }
 
 /// Opens a window, also when the app was only ready in the background.
 pub fn open_window(cx: &mut App) {
-    start::open_window(Ask::Window, logs::Job::start(events::APP), cx);
+    start::open_window(Ask::Window, logs::Job::start(events::APP_WINDOW), cx);
 }

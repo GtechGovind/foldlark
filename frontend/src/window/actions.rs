@@ -13,9 +13,17 @@ use backend_engine::media::Wanted;
 use gpui::{Anchor, AppContext, Context, Pixels, Point, Window};
 use gpui_component::{WindowExt, notification::Notification};
 
-use super::{MainWindow, going::Step, opening, pane::Pane, servers, words::blocked};
+use super::{
+    MainWindow,
+    going::Step,
+    opening,
+    pane::Pane,
+    servers,
+    words::{self, blocked},
+};
 use crate::{
     app::{self, Backend, Command, FileWork},
+    files::choose_columns,
     menus,
     preview::{self, is_shown_as_picture},
     settings, sharing,
@@ -69,6 +77,16 @@ impl MainWindow {
             Command::RunOwn(command) => self.run_own(command, window, cx),
             Command::Pin(item) => self.pin(&item, window, cx),
             Command::Unpin(item) => self.unpin(&item, window, cx),
+            Command::ShowColumn(id, is_visible) => {
+                if let Some(folder) = self.active_pane().and_then(Pane::shown_folder).cloned() {
+                    folder.update(cx, |folder, cx| folder.show_column(&id, is_visible, cx));
+                }
+            }
+            Command::ChooseColumns => {
+                if let Some(folder) = self.active_pane().and_then(Pane::shown_folder).cloned() {
+                    choose_columns(folder, window, cx);
+                }
+            }
             Command::ShowMenu(position) => self.show_menu(position, window, cx),
             Command::CloseTool => self.close_tool(window, cx),
             Command::EditSettingsFile => self.edit_settings(window, cx),
@@ -139,6 +157,7 @@ impl MainWindow {
             GoForward => self.go_to(Step::Forward, window, cx),
             GoUp => self.go_to(Step::Up, window, cx),
             GoHome => self.go_to(Step::To(Place::Home), window, cx),
+            OpenStack => self.toggle_fan(window, cx),
             OpenRecycleBin => self.go_to(Step::To(Place::RecycleBin), window, cx),
             EditAddress => self.edit_address(window, cx),
             ConnectToServer => self.run(Command::EditServer(None), window, cx),
@@ -226,7 +245,7 @@ impl MainWindow {
             (NewFolder, Some(inside)) => self.work(FileWork::NewFolder { inside }, window, cx),
             (NewFile, Some(inside)) => self.work(FileWork::NewFile { inside }, window, cx),
             (RestoreFromBin, _) => self.work(FileWork::Restore(items(self, cx)), window, cx),
-            (EmptyRecycleBin, _) => self.work(FileWork::EmptyRecycleBin, window, cx),
+            (EmptyRecycleBin, _) => self.work(FileWork::EmptyRecycleBin(None), window, cx),
             (Undo, _) => self.work(FileWork::Undo, window, cx),
             (Redo, _) => self.work(FileWork::Redo, window, cx),
             (Rename, Some(_)) if self.situation(false, cx).selected > 1 => self.show_batch_rename(window, cx),
@@ -327,11 +346,14 @@ impl MainWindow {
 
     /// How the active folder is shown, for the check marks of the menus.
     pub(super) fn shown(&self, cx: &Context<Self>) -> menus::Shown {
-        let view = self.active_pane().and_then(|pane| pane.shown_folder()).map(|folder| folder.read(cx).view());
-        let (hidden, checksums, details) = Backend::engine(cx)
-            .settings
-            .read(|settings| (settings.show_hidden, settings.show_checksums, settings.show_details));
+        let view = self.active_pane().and_then(|pane| pane.shown_folder()).map(|folder| folder.read(cx).view(cx));
+        let (hidden, details) =
+            Backend::engine(cx).settings.read(|settings| (settings.show_hidden, settings.show_details));
+        let bin_drives = self.active_pane().and_then(|pane| pane.shown_folder()).map(|bin| bin.read(cx).bin_drives());
+        let named = |root: ItemPath| (words::folder_name(&root, &self.sidebar.drives).into(), root);
+        let bin_drives = bin_drives.unwrap_or_default().into_iter().map(named).collect();
         view.map_or_else(Default::default, |view| menus::Shown {
+            bin_drives,
             view_as: view.view_as,
             is_flat: view.is_flat,
             order: view.order,
@@ -339,7 +361,7 @@ impl MainWindow {
             source: view.source,
             content: view.content,
             hidden,
-            checksums,
+            columns: view.columns,
             details,
         })
     }

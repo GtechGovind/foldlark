@@ -62,6 +62,7 @@ the three dots.
 
 - Scroll up over the sheets behind to slide them apart. Each then shows its folders, and a click opens one. Scroll
   down to close them. Alt with the wheel does the same anywhere in the window.
+- Alt+Down opens and closes them too, and Escape closes them. A sheet that cannot be read says why.
 - Each sheet behind shows its path as a line of names. Click a name to go to that folder.
 - Click the arrow in front of a name to see the folders beside it.
 - A long path shows its first folder and its last two. The three dots open a menu with the folders between.
@@ -106,6 +107,9 @@ gone, the nearest folder above it that still exists is offered.
   to turn the order around. Shift+click another column name, or press Shift+Enter on it, to sort equal items by that
   one too. Drag the edge of a column name to change its width, or double-click the edge to fit the longest text. With
   the keyboard, move to a column name and press Shift+Left or Shift+Right.
+  - Right-click a column name, or press the Menu key on it, to show or hide a column. "More columns…" lists every
+    detail that Windows knows, such as artist or date taken.
+  - Drag a column name to another place, or press Ctrl+Left or Ctrl+Right on it. The name of the items stays first.
 - **Icons** (Ctrl+2) shows tiles. Pictures show a small copy of themselves. Ctrl with the mouse wheel changes the
   size. A long name takes up to three lines.
 - **Only names** (Ctrl+3) shows many columns of names, which scroll sideways.
@@ -561,7 +565,8 @@ The Recycle Bin in the sidebar lists your deleted items, with the folder each on
 
 - **Restore** puts the selected items back. An item has to be restored before it can be opened.
 - **Delete forever** removes the selected items for good, after a question.
-- **Empty Recycle Bin** removes everything in it, after a question.
+- **Empty Recycle Bin** removes everything in it, after a question. With deleted items of more than one drive, the
+  right-click menu can also empty the bin of only one of them.
 
 ## In place of File Explorer
 
@@ -587,7 +592,7 @@ Ways back:
 4. Removing the app. The uninstaller gives folders back first.
 
 If the page says "Needs a repair", only a part of the change is in place. **Repair** completes it, and **Back to File
-Explorer** takes it back.
+Explorer** takes it back. The app looks for this when it starts, and asks you then.
 
 ## Settings
 
@@ -732,6 +737,7 @@ be changed in this version.
 | Alt+Left, Alt+Right | Back, forward |
 | Backspace | Back, or up if set so |
 | Alt+Up | Up one folder |
+| Alt+Down | Show the folders above |
 | Alt+Home | Home |
 | Alt+D, Ctrl+L, F4 | Type a folder path |
 | F5 | Refresh |

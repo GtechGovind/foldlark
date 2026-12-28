@@ -120,7 +120,6 @@
   "menus.edit.pin": "Keep at the top",
   "menus.edit.rename": "Other name",
   "menus.edit.rename.hint": "Enter saves, Esc goes back. Empty gives the old name back.",
-  "menus.view.checksums": "Checksums",
   "menus.drop.link": "Make a shortcut here",
   "menus.extract": "Extract",
   "menus.extract.here": "Extract here",
@@ -178,5 +177,10 @@
   "menus.path.linux": "Linux path",
   "menus.path.web": "Web address",
   "menus.put_on_shelf": "Put on the shelf",
-  "menus.select_matching": "Select by name, type or date"
+  "menus.select_matching": "Select by name, type or date",
+  "menus.view.beside": "Columns in the list",
+  "menus.view.more_columns": "More columns…",
+  "menus.view.fit_columns": "Fit the columns",
+  "menus.why.only_list": "Only in a list",
+  "menus.empty_drive": "Empty only {}"
 }
