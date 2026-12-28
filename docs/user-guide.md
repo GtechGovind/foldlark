@@ -744,6 +744,7 @@ damaged file can only end that program, and the preview then says so.
 | Sound off or on | M |
 | Louder, quieter | Up, Down |
 | 5 seconds back or on | Shift+Left, Shift+Right |
+| To the start, to the end | Home, End |
 
 Below a picture, a strip shows the other pictures of the folder. The buttons open the file, share it, turn a
 picture, delete a picture to the Recycle Bin, or copy the whole text. Turning changes only the view, not the file.
