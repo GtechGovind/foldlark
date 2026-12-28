@@ -4,6 +4,7 @@
 
 mod entries;
 mod error;
+mod far;
 mod joined;
 mod list;
 mod listener;

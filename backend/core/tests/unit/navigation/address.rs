@@ -6,6 +6,7 @@ fn each_part_opens_its_folder() {
         (r"C:\one\two", vec!["C:", "one", "two"]),
         (r"C:\", vec!["C:"]),
         (r"\\?\C:\one", vec!["C:", "one"]),
+        (r"\\server", vec![r"\\server"]),
         (r"\\server\share\one", vec![r"\\server\share", "one"]),
         (r"\\?\UNC\server\share\one", vec![r"\\server\share", "one"]),
     ] {
@@ -27,6 +28,8 @@ fn pasted_paths_are_cleaned() {
         (r"C:\..\..", r"C:\"),
         ("c:", r"c:\"),
         (r"\\server\share\a", r"\\server\share\a"),
+        (r"\\server\", r"\\server"),
+        ("//server", r"\\server"),
         (r"\\?\C:\odd. ", r"\\?\C:\odd."),
         (r"C:\it's", r"C:\it's"),
     ] {

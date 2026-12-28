@@ -15,6 +15,8 @@ pub enum FolderError {
     /// The drive was removed, or has no disc or card in it.
     DriveGone,
     Network,
+    /// Another PC gave no answer for a set time.
+    TimedOut,
     Other,
 }
 
@@ -28,13 +30,20 @@ impl FolderError {
             Self::BadPath => "bad_path",
             Self::DriveGone => "drive_gone",
             Self::Network => "network",
+            Self::TimedOut => "timeout",
             Self::Other => "other",
         }
     }
 
     fn from_windows(code: win::WIN32_ERROR) -> Self {
         match code {
-            win::ERROR_ACCESS_DENIED | win::ERROR_LOGON_FAILURE => Self::AccessDenied,
+            win::ERROR_ACCESS_DENIED
+            | win::ERROR_LOGON_FAILURE
+            | win::ERROR_INVALID_PASSWORD
+            | win::ERROR_ACCOUNT_RESTRICTION
+            | win::ERROR_PASSWORD_EXPIRED
+            | win::ERROR_LOGON_TYPE_NOT_GRANTED
+            | win::ERROR_NETWORK_ACCESS_DENIED => Self::AccessDenied,
             win::ERROR_FILE_NOT_FOUND | win::ERROR_PATH_NOT_FOUND | win::ERROR_DELETE_PENDING => Self::NotFound,
             win::ERROR_DIRECTORY => Self::NotAFolder,
             win::ERROR_INVALID_NAME | win::ERROR_BAD_PATHNAME | win::ERROR_FILENAME_EXCED_RANGE => Self::BadPath,
@@ -60,6 +69,12 @@ impl FolderError {
             | win::ERROR_HOST_UNREACHABLE => Self::Network,
             _ => Self::Other,
         }
+    }
+}
+
+impl From<win::WIN32_ERROR> for FolderError {
+    fn from(code: win::WIN32_ERROR) -> Self {
+        Self::from_windows(code)
     }
 }
 

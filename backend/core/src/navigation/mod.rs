@@ -7,7 +7,7 @@ mod history;
 mod panes;
 mod tabs;
 
-pub use address::{AddressPart, address_parts, nearest_folder, typed_path};
+pub use address::{AddressPart, address_parts, nearest_folder, server_name, typed_path};
 pub use history::{History, Place, Tool, Visit};
 pub use panes::{PaneError, Panes, Side};
 pub use tabs::{Tab, TabId, Tabs};

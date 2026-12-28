@@ -75,6 +75,12 @@ fn in_folder(folder: &ItemPath, items: &[ItemPath], now: &Situation, kind: Optio
     open.push(Row::action(ActionId::Preview, "eye", "menus.preview", now));
     if is_folder(items, kind) {
         open.push(Row::action(ActionId::Pin, "pin", "menus.pin", now));
+        // Only a folder on another PC can get a letter.
+        if let [folder] = items
+            && folder.to_string_lossy().starts_with(r"\\")
+        {
+            open.push(Row::ask("network", "menus.connect_drive", Command::MapDrive(Some(folder.clone()))));
+        }
     }
     let other_pane = if now.is_split {
         vec![

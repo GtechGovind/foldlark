@@ -51,7 +51,7 @@ impl FolderView {
         match self.state {
             State::Loading { .. } => self.is_slow() && self.rows.items.is_empty(),
             State::Ready => self.rows.visible.is_empty(),
-            State::Failed { .. } => true,
+            State::Failed { .. } => !self.rows.is_last_known,
         }
     }
 
@@ -98,6 +98,8 @@ impl FolderView {
             "bad_path" => ("link-off", "files.error.bad_path"),
             "drive_gone" => ("unplugged", "files.error.drive_gone"),
             "network" => ("unplugged", "files.error.network"),
+            "timeout" => ("unplugged", "files.error.timeout"),
+            "sign_in" => ("lock", "files.error.sign_in"),
             "stopped" => ("folder", "files.error.stopped"),
             _ => ("link-off", "files.error.other"),
         };
@@ -110,6 +112,10 @@ impl FolderView {
             this.load(window, cx);
             this.focus(window, cx);
         }));
+        let sign_in = (code == "sign_in").then(|| {
+            let sign_in = text_button("sign-in", t("files.sign_in"), true, cx);
+            sign_in.on_click(cx.listener(|this, _, window, cx| this.sign_in(window, cx)))
+        });
         let up = above.map(|above| {
             let up = text_button("above", t("files.go_above"), false, cx).icon(component_icon("up"));
             up.on_click(cx.listener(move |this, _, window, cx| {
@@ -119,7 +125,10 @@ impl FolderView {
         let path = place.map(|place| {
             div().max_w(px(420.)).text_center().text_size(px(self.text)).text_color(colors(cx).muted).child(place)
         });
-        card(sign, t(text), cx).children(path).child(buttons([retry].into_iter().chain(up))).into_any_element()
+        card(sign, t(text), cx)
+            .children(path)
+            .child(buttons(sign_in.into_iter().chain([retry]).chain(up)))
+            .into_any_element()
     }
 
     /// F5: a folder on screen is read again in place, and one that failed is tried anew.

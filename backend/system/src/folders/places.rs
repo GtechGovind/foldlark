@@ -102,11 +102,10 @@ unsafe fn read(item: &IShellItem) -> Option<PlaceItem> {
         // A library is a file of settings. Its folders are what the user means.
         let is_folder = kinds.contains(SFGAO_FOLDER) && !kinds.contains(SFGAO_STREAM);
         let path = if is_real && is_folder { name(item, SIGDN_FILESYSPATH) } else { None };
-        Some(PlaceItem {
-            name: name(item, SIGDN_NORMALDISPLAY)?,
-            path: path.map(PathBuf::from),
-            address: name(item, SIGDN_DESKTOPABSOLUTEPARSING)?,
-        })
+        let address = name(item, SIGDN_DESKTOPABSOLUTEPARSING)?;
+        // Windows does not call a PC in the network a folder on a disk, but its shares can be listed.
+        let path = path.or_else(|| address.starts_with(r"\\").then(|| address.clone()));
+        Some(PlaceItem { name: name(item, SIGDN_NORMALDISPLAY)?, path: path.map(PathBuf::from), address })
     }
 }
 

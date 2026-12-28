@@ -9,6 +9,7 @@ mod ejecting;
 mod gestures;
 mod going;
 mod head;
+mod network;
 mod opening;
 mod outside;
 mod pane;

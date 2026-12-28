@@ -41,6 +41,13 @@ pub enum Command {
     ShowInExplorer(ItemPath),
     /// Make the drive with this top folder safe to take out.
     Eject(ItemPath),
+    /// Take the letter of this network drive away. `force` also when programs have files open on it.
+    Disconnect {
+        root: ItemPath,
+        force: bool,
+    },
+    /// Give a network folder a drive letter.
+    MapDrive(Option<ItemPath>),
     Pin(ItemPath),
     Unpin(ItemPath),
     /// The right-click menu for what is selected in the active pane.

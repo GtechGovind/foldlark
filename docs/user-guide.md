@@ -98,6 +98,13 @@ address bar, as can "Desktop", "Recycle Bin" and names that Windows knows, such 
 This PC shows your own folders and all drives with their type and space. What only Windows can open, such as a part of
 the Control Panel, says "Opens in Windows".
 
+Network shows the PCs that Windows finds. A PC opens like a folder and shows what it shares. When a place needs a name
+and password, "Sign in" opens the window of Windows for that. "Connect a network drive" gives a network folder a drive
+letter, and "Disconnect" in the menu of such a drive takes it away.
+
+When another PC is slow, its last known list is shown and says so, until the PC answers. After 20 seconds without an
+answer you can try again. These lists are kept in memory only, until the app ends.
+
 The folders of OneDrive, Dropbox, iCloud and other cloud services appear in the sidebar under "Elsewhere" as soon as
 they are set up, and go when they are removed. Google Drive has a drive letter and is among the drives.
 

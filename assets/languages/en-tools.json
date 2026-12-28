@@ -25,6 +25,7 @@
   "tools.places.none": "Nothing here",
   "tools.places.again": "Refresh",
   "tools.places.explorer": "Open in File Explorer",
+  "tools.network.connect": "Connect a network drive",
   "tools.network.looking": "Looking for PCs in your network",
   "tools.network.none": "No PCs were found. To open one, type its name in the address bar, such as \\\\server",
   "tools.drives.folders": "Your folders",

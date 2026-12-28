@@ -22,16 +22,18 @@ use backend_core::{
         remove_items, sort_items,
     },
     logs::{Job, events},
-    navigation::{Place, nearest_folder},
+    navigation::{Place, nearest_folder, server_name},
 };
 use backend_system::{
     apps::start_of_today,
-    folders::{Change, FolderWatch, Update, list_folder},
+    folders::{Change, FolderError, FolderWatch, Update, list_folder},
+    network::is_far,
     operations::{OperationError, list_recycle_bin},
 };
 
 use crate::{
     Cancel, Events, Running,
+    far::Far,
     search::Search,
     sizes::{FolderSizes, follow},
 };
@@ -44,11 +46,18 @@ const SHARE: u32 = 20;
 
 const DAY: u64 = 24 * 60 * 60;
 
+/// A folder on another PC that cannot be opened in this time does not answer.
+const FAR_LIMIT: Duration = Duration::from_secs(20);
+/// How often the user's wishes are heard while another PC is silent.
+const CHECK: Duration = Duration::from_millis(50);
+
 /// Folders and their items.
 #[derive(Clone)]
 pub struct Files {
     /// Knows what folders hold in all.
     search: Search,
+    /// Folders on other PCs.
+    pub(crate) far: Far,
 }
 
 /// How the rows are ordered and which are shown.
@@ -78,6 +87,8 @@ pub struct Rows {
     /// The filter text cannot be used yet. These rows follow the last good one.
     pub is_filter_bad: bool,
     pub is_loading: bool,
+    /// Another PC has not answered yet. These are the rows from the last time.
+    pub is_last_known: bool,
     /// Set when the folder itself changed: where each item of the rows before is now.
     pub places: Option<Vec<Option<usize>>>,
 }
@@ -120,20 +131,19 @@ enum Message {
 
 impl Files {
     pub(crate) fn new(search: &Search) -> Self {
-        Self { search: search.clone() }
+        Self { search: search.clone(), far: Far::default() }
     }
 
     /// Lists a folder or the Recycle Bin and keeps sending rows until one of the two is dropped.
     pub fn open(&self, place: &Place, look: Look) -> io::Result<(Running<FolderEvent>, OpenFolder)> {
         let (ask, messages) = mpsc::channel();
         let (place, updates, sizes) = (place.clone(), ask.clone(), ask.clone());
-        let search = self.search.clone();
+        let (search, far) = (self.search.clone(), self.far.clone());
         let running = Running::start("folder", move |events, cancel| {
             let cost = Arc::new(AtomicU64::new(0));
-            let is_watched = match &place {
-                Place::Folder(folder) => watch(folder, updates, cost.clone(), cancel),
-                _ => true,
-            };
+            // Its own, because a network drive is let go while the page stays open.
+            let watching = Cancel::default();
+            let far = matches!(&place, Place::Folder(folder) if is_far(folder)).then_some(far);
             let mut folder = Folder {
                 place: place.clone(),
                 look: Look::default(),
@@ -141,14 +151,26 @@ impl Files {
                 sorted: Vec::new(),
                 filter: Filter::default(),
                 waiting: VecDeque::new(),
-                cost,
+                cost: cost.clone(),
+                far: far.clone(),
                 messages,
                 events,
                 cancel,
             };
             folder.set_look(look);
-            let failed = folder.run(is_watched, &|folder| follow_sizes(&search, folder, &sizes, cancel)).err();
+            folder.show_last_known();
+            let watched = match &place {
+                Place::Folder(path) if server_name(path).is_none() => {
+                    watch(path, updates, cost, far.as_ref(), &watching, cancel, &mut || folder.look_meanwhile())
+                }
+                // Nothing tells us about what a whole PC shares, so there is nothing to miss either.
+                _ => Ok(true),
+            };
+            let add_up = |folder: &Path| follow_sizes(&search, folder, &sizes, cancel);
+            let failed = watched.and_then(|is_watched| folder.run(is_watched, &add_up)).err();
+            watching.stop();
             if let Some(code) = failed {
+                let code = if far.is_some() && code == "access_denied" { "sign_in" } else { code };
                 events.send(FolderEvent::Failed { code, above: above(&place, code) });
             }
         })?;
@@ -198,11 +220,22 @@ impl Drop for OpenFolder {
     }
 }
 
-/// Follows `folder` on a thread of its own. Returns once no change can be missed, false if it cannot be followed.
-/// `cost` is how many milliseconds the last change took to show.
-fn watch(folder: &Path, updates: Sender<Message>, cost: Arc<AtomicU64>, cancel: &Cancel) -> bool {
+/// Follows `folder` on a thread of its own until `watching` is stopped. Returns once no change can be missed, false if
+/// it cannot be followed, and an error when another PC does not answer. `cost` is how many milliseconds the last change
+/// took to show.
+fn watch(
+    folder: &Path,
+    updates: Sender<Message>,
+    cost: Arc<AtomicU64>,
+    far: Option<&Far>,
+    watching: &Cancel,
+    cancel: &Cancel,
+    meanwhile: &mut dyn FnMut(),
+) -> Result<bool, &'static str> {
     let (ready, wait) = mpsc::channel();
-    let Ok(stop) = cancel.signal() else { return false };
+    let Ok(stop) = watching.signal() else { return Ok(false) };
+    let again = updates.clone();
+    let alive = far.map(|far| far.watches(folder, watching, move || _ = again.send(Message::WatchEnded("network"))));
     let folder = folder.to_owned();
     let thread = thread::Builder::new().name("folder watch".into()).spawn(move || {
         let watch = FolderWatch::open(&folder);
@@ -211,11 +244,30 @@ fn watch(folder: &Path, updates: Sender<Message>, cost: Arc<AtomicU64>, cancel: 
         let Ok(watch) = watch else { return };
         let rest = || Duration::from_millis(cost.load(Ordering::Relaxed)) * SHARE;
         let ended = watch.run(&stop, &rest, &mut |update| _ = updates.send(Message::Update(update)));
+        drop(alive);
         if let Err(error) = ended {
             let _ = updates.send(Message::WatchEnded(error.code()));
         }
     });
-    thread.is_ok() && wait.recv().unwrap_or(false)
+    if thread.is_err() {
+        return Ok(false);
+    }
+    if far.is_none() {
+        return Ok(wait.recv().unwrap_or(false));
+    }
+    let started = Instant::now();
+    while !cancel.is_stopped() {
+        match wait.recv_timeout(CHECK) {
+            Err(RecvTimeoutError::Timeout) if started.elapsed() < FAR_LIMIT => meanwhile(),
+            Err(RecvTimeoutError::Timeout) => {
+                let silent = FolderError::TimedOut.code();
+                Job::start(events::FOLDER_OPEN).failed(silent);
+                return Err(silent);
+            }
+            answer => return Ok(answer.unwrap_or(false)),
+        }
+    }
+    Ok(false)
 }
 
 struct Folder<'a> {
@@ -230,6 +282,8 @@ struct Folder<'a> {
     waiting: VecDeque<Message>,
     /// Milliseconds the last change took.
     cost: Arc<AtomicU64>,
+    /// Only for a folder on another PC.
+    far: Option<Far>,
     messages: Receiver<Message>,
     events: &'a Events<FolderEvent>,
     cancel: &'a Cancel,
@@ -293,15 +347,48 @@ impl Folder<'_> {
         }
     }
 
+    /// A folder on another PC starts with what it held the last time, until that PC answers.
+    fn show_last_known(&mut self) {
+        let (Some(far), Place::Folder(folder)) = (&self.far, &self.place) else { return };
+        // Also without a list: rows that are sent while the other PC is silent are not all there is.
+        self.rows.is_loading = true;
+        if let Some(items) = far.last_list(folder) {
+            self.rows.items = items;
+            self.rows.is_last_known = true;
+            self.sort();
+            self.send(None);
+        }
+    }
+
+    fn look_meanwhile(&mut self) {
+        if self.take_looks() {
+            self.send(None);
+        }
+    }
+
+    /// Keeps the list for the next time. One that was cut short would hide what is there.
+    fn remember(&self) {
+        if self.cancel.is_stopped() || self.rows.is_last_known {
+            return;
+        }
+        if let (Some(far), Place::Folder(folder)) = (&self.far, &self.place) {
+            far.remember(folder, &self.rows.items);
+        }
+    }
+
     fn first_list(&mut self) -> Result<(), &'static str> {
+        if self.rows.is_last_known {
+            return self.list_again();
+        }
         self.rows.is_loading = true;
         let mut shown_at = None;
         let (place, cancel) = (self.place.clone(), self.cancel);
         read(&place, cancel, &mut |items, bin| {
+            let items_empty = items.is_empty();
             Arc::make_mut(&mut self.rows.items).extend(items);
             Arc::make_mut(&mut self.rows.bin).extend(bin);
-            self.take_looks();
-            if shown_at.is_none_or(|at: Instant| at.elapsed() >= SHOW_EVERY) {
+            let is_new = !items_empty | self.take_looks();
+            if is_new && shown_at.is_none_or(|at: Instant| at.elapsed() >= SHOW_EVERY) {
                 self.sort();
                 self.send(None);
                 shown_at = Some(Instant::now());
@@ -310,18 +397,22 @@ impl Folder<'_> {
         self.rows.is_loading = false;
         self.sort();
         self.send(None);
+        self.remember();
         Ok(())
     }
 
     fn list_again(&mut self) -> Result<(), &'static str> {
         let (mut items, mut bin) = (Vec::new(), Vec::new());
-        read(&self.place, self.cancel, &mut |more, more_bin| {
+        let (place, cancel) = (self.place.clone(), self.cancel);
+        read(&place, cancel, &mut |more, more_bin| {
             items.extend(more);
             bin.extend(more_bin);
+            self.look_meanwhile();
         })?;
         if self.cancel.is_stopped() {
             return Ok(());
         }
+        (self.rows.is_loading, self.rows.is_last_known) = (false, false);
         if self.place == Place::RecycleBin {
             self.replace_bin(items, bin);
             return Ok(());
@@ -408,6 +499,7 @@ impl Folder<'_> {
             self.sort();
         }
         self.send(Some(places));
+        self.remember();
     }
 
     /// Only sizes are other ones, so every item stays where it is unless they give the order.
@@ -423,14 +515,19 @@ impl Folder<'_> {
         self.send(None);
     }
 
-    /// Takes the newest look and keeps everything else for later.
-    fn take_looks(&mut self) {
+    /// Takes the newest look and keeps everything else for later. True when there was one.
+    fn take_looks(&mut self) -> bool {
+        let mut is_new = false;
         while let Ok(message) = self.messages.try_recv() {
             match message {
-                Message::Look(look) => self.set_look(look),
+                Message::Look(look) => {
+                    self.set_look(look);
+                    is_new = true;
+                }
                 other => self.waiting.push_back(other),
             }
         }
+        is_new
     }
 
     fn set_look(&mut self, look: Look) {

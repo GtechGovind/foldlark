@@ -19,7 +19,7 @@ use super::parts::{arrows, note, page, waiting};
 use crate::{
     app::{Backend, Command, Run},
     home::{opens_menu, words::health_hint},
-    menus,
+    menus::{self, Leaves},
     ui::{
         controls::{icon_button, pressable, quiet},
         icons::{self, icon},
@@ -114,8 +114,15 @@ impl DrivesView {
     }
 
     fn open_menu(&self, root: &ItemPath, at: Point<Pixels>, window: &mut Window, cx: &mut Context<Self>) {
-        let can_eject = self.care.iter().any(|care| care.root == *root && care.can_eject);
-        menus::open(menus::drive_menu(root, can_eject), at, self.run.clone(), window, cx);
+        let mut drives = self.drives.iter().flatten();
+        let leaves = if drives.any(|drive| drive.root == *root && drive.kind == DriveKind::Network) {
+            Leaves::Disconnects
+        } else if self.care.iter().any(|care| care.root == *root && care.can_eject) {
+            Leaves::Ejects
+        } else {
+            Leaves::Never
+        };
+        menus::open(menus::drive_menu(root, leaves), at, self.run.clone(), window, cx);
     }
 
     fn drive(&self, at: usize, drive: &Drive, cx: &mut Context<Self>) -> AnyElement {

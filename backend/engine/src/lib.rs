@@ -6,10 +6,12 @@
 pub mod drives;
 pub mod eject;
 pub mod explorer;
+mod far;
 pub mod files;
 pub mod home;
 mod index;
 pub mod media;
+pub mod network;
 pub mod operations;
 pub mod places;
 mod running;
@@ -34,6 +36,7 @@ pub struct Engine {
     pub files: files::Files,
     pub home: home::Home,
     pub media: media::Media,
+    pub network: network::Network,
     pub operations: operations::Operations,
     pub places: places::Places,
     pub search: search::Search,
@@ -51,6 +54,7 @@ impl Engine {
             files: files::Files::new(&search),
             home: home::Home::new(&shared),
             media: media::Media::new(&shared),
+            network: network::Network,
             operations: operations::Operations::new(&shared),
             places: places::Places,
             search,

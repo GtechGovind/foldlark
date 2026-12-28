@@ -86,6 +86,7 @@ actions! {
     OpenRecycleBin    "action.open_recycle_bin"    Window None, [];
     ShowThisPc        "action.show_this_pc"        Window None, [];
     ShowNetwork       "action.show_network"        Window None, [];
+    MapDrive          "action.map_drive"           Window None, [];
     ShowLibraries     "action.show_libraries"      Window None, [];
     ShowControlPanel  "action.show_control_panel"  Window None, [];
     ShowChanges       "action.show_changes"        Window None, [];

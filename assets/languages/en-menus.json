@@ -49,6 +49,8 @@
   "menus.group_by_date": "Group by last change",
   "menus.app": "App",
   "menus.properties": "Properties",
+  "menus.connect_drive": "Give it a drive letter",
+  "menus.disconnect": "Disconnect",
   "menus.eject": "Eject",
   "menus.copy_path": "Copy path",
   "menus.sort": "Sort and group",

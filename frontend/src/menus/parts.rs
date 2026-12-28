@@ -100,9 +100,25 @@ pub fn tab_menu(is_pinned: bool, run: Heard<ActionId>) -> Menu {
     ])
 }
 
-pub fn drive_menu(root: &ItemPath, can_eject: bool) -> Menu {
-    let eject = can_eject.then(|| Row::ask("eject", "menus.eject", Command::Eject(root.clone())));
-    Menu::new(vec![going(root), terminals(root, None), eject.into_iter().collect(), vec![properties(root)]])
+/// How a drive can be taken away.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Leaves {
+    Never,
+    Ejects,
+    /// A network folder with a letter.
+    Disconnects,
+}
+
+pub fn drive_menu(root: &ItemPath, leaves: Leaves) -> Menu {
+    let leave = match leaves {
+        Leaves::Never => None,
+        Leaves::Ejects => Some(Row::ask("eject", "menus.eject", Command::Eject(root.clone()))),
+        Leaves::Disconnects => {
+            let command = Command::Disconnect { root: root.clone(), force: false };
+            Some(Row::ask("unplugged", "menus.disconnect", command))
+        }
+    };
+    Menu::new(vec![going(root), terminals(root, None), leave.into_iter().collect(), vec![properties(root)]])
 }
 
 /// `move_to` hears the new place of the pin that is at `at` now.

@@ -9,23 +9,27 @@ use std::{
         atomic::{AtomicUsize, Ordering},
     },
     thread,
+    time::Duration,
 };
 
 use backend_core::{
     items::{Item, ItemKind, SortOrder, sort_items},
-    navigation::nearest_folder,
+    navigation::{nearest_folder, server_name},
 };
 use backend_system::{
     drives::{list_drives, space, watch_drives},
     folders::{FolderError, long_path},
+    network::is_far,
 };
 
 pub use backend_system::drives::{Drive, DriveKind, DriveState, Space, Volume};
 
-use crate::{Cancel, Events, Running};
+use crate::{Cancel, Events, Running, far::within};
 
 /// A menu with more folders than this is of no use to anyone.
 const MOST_FOLDERS: usize = 200;
+/// Another PC that needs longer to say what is at a path is shown as slow.
+const FAR_LIMIT: Duration = Duration::from_secs(1);
 const HIDDEN: u32 = 0x2;
 /// Also set on links to folders, which `is_dir` leaves out.
 const DIRECTORY: u32 = 0x10;
@@ -89,7 +93,13 @@ impl Drives {
     pub fn look(&self, paths: Vec<PathBuf>) -> io::Result<Running<(PathBuf, Found)>> {
         Running::start("look", move |events, cancel| {
             for path in paths {
-                let found = find(&path);
+                // Opening it tells the user more than waiting for a PC that is silent.
+                let asked = path.clone();
+                let found = if is_far(&path) {
+                    within(FAR_LIMIT, move || find(&asked)).unwrap_or(Found::Folder)
+                } else {
+                    find(&path)
+                };
                 if cancel.is_stopped() || !events.send((path, found)) {
                     return;
                 }
@@ -144,6 +154,9 @@ fn merge(drives: &mut Vec<Drive>, news: Drive) {
 }
 
 fn find(path: &Path) -> Found {
+    if server_name(path).is_some() {
+        return Found::Folder;
+    }
     let Ok(long) = long_path(path) else { return Found::Gone { nearest: None } };
     match fs::metadata(&long) {
         Ok(data) if data.is_dir() => Found::Folder,

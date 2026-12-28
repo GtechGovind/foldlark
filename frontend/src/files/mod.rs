@@ -6,6 +6,7 @@
 mod cut;
 mod draw;
 mod facts;
+mod far;
 mod filter;
 mod input;
 mod lines;
@@ -76,6 +77,8 @@ pub struct FolderView {
     state: State,
     /// Counts the seconds while the folder is being read, and ends with it.
     waiter: Task<()>,
+    /// Waits until the user has signed in to another PC.
+    signing_in: Task<()>,
     /// The user chose to go on waiting for a slow place.
     is_patient: bool,
     /// The rows took the place of placeholders, so they come up a little.
@@ -141,6 +144,7 @@ impl FolderView {
             reader: Task::ready(()),
             state: State::Loading { waited: None },
             waiter: Task::ready(()),
+            signing_in: Task::ready(()),
             is_patient: false,
             rises: false,
             loads: 0,
@@ -237,7 +241,7 @@ impl FolderView {
         self.rises = false;
         if let Some(folder) = &self.folder {
             folder.look(self.look.clone());
-        } else if self.not_watched && self.state == State::Ready {
+        } else if self.rows.is_last_known || self.not_watched && self.state == State::Ready {
             // Reading was stopped halfway, and only the engine can bring the rows in another order.
             let (this, window) = (cx.weak_entity(), self.window);
             cx.defer(move |cx| {
@@ -291,7 +295,8 @@ impl Render for FolderView {
             .children(self.has_header().then(|| self.header(cx)))
             .child(self.list(window, cx))
             .children(self.slow_note(cx))
-            .children(self.not_watched.then(|| self.note("files.not_watched", cx)))
+            .children(self.last_known_note(cx))
+            .children((self.not_watched && !self.rows.is_last_known).then(|| self.note("files.not_watched", cx)))
             .children(self.moving_line(cx))
             .children(self.drop_label(cx))
             .children(self.drop_menu())

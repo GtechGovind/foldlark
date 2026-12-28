@@ -104,3 +104,35 @@ fn fingers_that_move_sideways_do_not_scroll_the_rows(cx: &mut TestAppContext) {
     assert_eq!(scroll(-200., 0.), 0.);
     assert_eq!(scroll(0., -200.), 200.);
 }
+
+#[gpui::test]
+fn a_silent_pc_leaves_its_last_known_list_with_a_way_to_try_again(cx: &mut TestAppContext) {
+    let mut test = Test::with(Rows::default(), cx);
+    let old = |is_loading| Rows { is_loading, is_last_known: true, ..named(&["a.txt", "b.txt"]) };
+    test.send(FolderEvent::Rows(old(true)));
+    // A PC that answers at once needs no word about it.
+    assert!(test.cx.debug_bounds("last-known").is_none());
+    test.pass(150);
+    assert!(test.cx.debug_bounds("last-known").is_some());
+    assert_eq!(test.shown(), ["a.txt", "b.txt"]);
+    test.send(FolderEvent::Failed { code: "timeout", above: None });
+    assert_eq!(test.shown(), ["a.txt", "b.txt"]);
+    assert!(test.cx.debug_bounds("last-known").is_some());
+    assert!(!test.view.read_with(test.cx, |view, _| view.has_message()));
+
+    // Without a last list there is only the reason.
+    let mut test = waiting(test.cx);
+    test.send(FolderEvent::Failed { code: "timeout", above: None });
+    assert!(test.view.read_with(test.cx, |view, _| view.has_message()));
+}
+
+#[gpui::test]
+fn an_answer_takes_the_place_of_the_last_known_list(cx: &mut TestAppContext) {
+    let mut test = Test::with(Rows::default(), cx);
+    test.send(FolderEvent::Rows(Rows { is_loading: true, is_last_known: true, ..named(&["old.txt"]) }));
+    test.pass(150);
+    test.send(FolderEvent::Rows(Rows { places: Some(vec![None]), ..named(&["new.txt"]) }));
+    assert_eq!(test.shown(), ["new.txt"]);
+    assert_eq!(test.state(), State::Ready);
+    assert!(test.cx.debug_bounds("last-known").is_none());
+}

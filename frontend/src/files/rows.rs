@@ -15,6 +15,11 @@ use crate::app::Backend;
 /// A folder that answers sooner than this never shows placeholders.
 const PATIENCE: Duration = Duration::from_millis(100);
 
+/// Another PC gave no answer, or can no longer be reached.
+fn is_silent(code: &str) -> bool {
+    matches!(code, "timeout" | "network")
+}
+
 impl FolderView {
     /// Opens the place from the start. Everything of the old one is dropped first, which stops its work.
     pub(super) fn load(&mut self, window: &mut Window, cx: &mut Context<Self>) {
@@ -43,6 +48,7 @@ impl FolderView {
         };
         self.folder = Some(folder);
         self.wait(cx);
+        self.signing_in = Task::ready(());
         self.reader = cx.spawn_in(window, async move |this, cx| {
             while let Some(event) = events.next().await {
                 if this.update_in(cx, |this, window, cx| this.folder_event(event, window, cx)).is_err() {
@@ -91,6 +97,12 @@ impl FolderView {
         match event {
             FolderEvent::Rows(rows) => self.show(rows, window, cx),
             FolderEvent::NotWatched => self.not_watched = true,
+            FolderEvent::Failed { code, above } if is_silent(code) && !self.rows.items.is_empty() => {
+                // What the other PC said last is worth more than an empty page.
+                self.rows.is_last_known = true;
+                (self.folder, self.waiter) = (None, Task::ready(()));
+                self.state = State::Failed { code, above };
+            }
             FolderEvent::Failed { code, above } => {
                 self.replace_rows(Rows::default(), cx);
                 self.selection = Selection::default();

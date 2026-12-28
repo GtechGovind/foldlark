@@ -54,6 +54,8 @@ impl MainWindow {
             Command::OpenSettingsPage(address) => cx.open_url(address),
             Command::Work(work) => self.work(work, window, cx),
             Command::ShowInExplorer(place) => self.show_in_explorer(place, window, cx),
+            Command::Disconnect { root, force } => self.disconnect(root, force, window, cx),
+            Command::MapDrive(folder) => self.map_drive(folder, window, cx),
             Command::Eject(root) => self.eject(root, window, cx),
             Command::Pin(item) => self.pin(&item, window, cx),
             Command::Unpin(item) => self.unpin(&item, window, cx),
@@ -120,6 +122,7 @@ impl MainWindow {
             OpenRecycleBin => self.go_to(Step::To(Place::RecycleBin), window, cx),
             ShowThisPc => self.go_to(Step::To(Place::Tool(Tool::ThisPc)), window, cx),
             ShowNetwork => self.go_to(Step::To(Place::Tool(Tool::Network)), window, cx),
+            MapDrive => self.map_drive(None, window, cx),
             ShowLibraries => self.go_to(Step::To(Place::Tool(Tool::Libraries)), window, cx),
             ShowControlPanel => self.go_to(Step::To(Place::Tool(Tool::ControlPanel)), window, cx),
             ShowChanges => self.go_to(Step::To(Place::Tool(Tool::Changes)), window, cx),
@@ -140,6 +143,10 @@ impl MainWindow {
         // Reading the selection can be long work, so only for the actions that need it.
         let items = |this: &Self, cx: &Context<Self>| this.selected(cx);
         match (id, folder) {
+            (Open | OpenInNewTab, _) if let Some(folder) = self.far_folder(cx) => {
+                let is_here = id == Open;
+                self.run(if is_here { Command::Go(folder) } else { Command::GoInNewTab(folder) }, window, cx);
+            }
             (Open, _) => self.open_items(items(self, cx), false, window, cx),
             (OpenInNewTab, _) => self.open_items(items(self, cx), true, window, cx),
             (OpenWith, _) => {

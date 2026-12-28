@@ -22,6 +22,7 @@ use crate::window::{MainWindow, going::Step, tabs::bar::DragLabel, words};
 use crate::{
     app::{Backend, Command},
     menus,
+    menus::Leaves,
     ui::{
         controls::{pressable, with_shortcut},
         icons::{file, folder, icon},
@@ -114,7 +115,7 @@ impl MainWindow {
             .child(sign("cloud", is_here, cx))
             .child(row_name(name))
             .map(|row| opens(row, place, cx))
-            .map(|row| right_click(row, cx, move |_, _| menus::drive_menu(&folder, false)))
+            .map(|row| right_click(row, cx, move |_, _| menus::drive_menu(&folder, Leaves::Never)))
             .into_any_element()
     }
 
@@ -155,8 +156,12 @@ impl MainWindow {
             .map(|row| {
                 let (root, is_elsewhere) = (drive.root.clone(), drive.kind == DriveKind::Network);
                 right_click(row, cx, move |_, cx| {
-                    let can_eject = !is_elsewhere && Backend::engine(cx).drives.can_eject(&root);
-                    menus::drive_menu(&root, can_eject)
+                    let leaves = match is_elsewhere {
+                        true => Leaves::Disconnects,
+                        false if Backend::engine(cx).drives.can_eject(&root) => Leaves::Ejects,
+                        false => Leaves::Never,
+                    };
+                    menus::drive_menu(&root, leaves)
                 })
             })
             .into_any_element()

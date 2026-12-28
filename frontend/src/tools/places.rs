@@ -137,7 +137,12 @@ impl PlacesView {
                 }))
                 .into_any_element()
         });
-        [Some(again), elsewhere].into_iter().flatten().collect()
+        let connect = (self.tool == Tool::Network).then(|| {
+            text_button("map-drive", t("tools.network.connect"), false, cx)
+                .on_click(cx.listener(|view, _, window, cx| view.send(Command::MapDrive(None), window, cx)))
+                .into_any_element()
+        });
+        [connect, Some(again), elsewhere].into_iter().flatten().collect()
     }
 }
 

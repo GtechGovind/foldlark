@@ -4,7 +4,7 @@ use std::io;
 
 use backend_core::{items::ItemPath, navigation::Place};
 use backend_engine::{Running, drives::Found};
-use gpui::{Anchor, Context, Window};
+use gpui::{Anchor, Context, SharedString, Window};
 use gpui_component::{WindowExt, notification::Notification};
 
 use super::{
@@ -78,24 +78,33 @@ impl MainWindow {
 
     /// Says that a place cannot be shown here, with a button that opens it in File Explorer.
     pub(super) fn offer_explorer(&mut self, place: ItemPath, window: &mut Window, cx: &mut Context<Self>) {
+        let button = t("menus.show_in_explorer");
+        self.offer(t("window.only_explorer"), button, Command::ShowInExplorer(place), window, cx);
+    }
+
+    /// A message at the bottom that stays, with a button that runs `command`.
+    pub(super) fn offer(
+        &mut self,
+        text: impl Into<SharedString>,
+        button: &'static str,
+        command: Command,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
         struct Offer;
         let run = self.run.clone();
-        let offer = Notification::new()
-            .id::<Offer>()
-            .message(t("window.only_explorer"))
-            .placement(Anchor::BottomCenter)
-            .autohide(false)
-            .action(move |_, _, cx| {
-                let (run, place) = (run.clone(), place.clone());
-                text_button("open-in-explorer", t("menus.show_in_explorer"), false, cx).on_click(cx.listener(
-                    move |offer, _, window, cx| {
+        let offer =
+            Notification::new().id::<Offer>().message(text).placement(Anchor::BottomCenter).autohide(false).action(
+                move |_, _, cx| {
+                    let (run, command) = (run.clone(), command.clone());
+                    text_button("offer", button, false, cx).on_click(cx.listener(move |offer, _, window, cx| {
                         offer.dismiss(window, cx);
-                        let (run, place) = (run.clone(), place.clone());
+                        let (run, command) = (run.clone(), command.clone());
                         // The window may be busy with this click.
-                        window.defer(cx, move |window, cx| run(Command::ShowInExplorer(place), window, cx));
-                    },
-                ))
-            });
+                        window.defer(cx, move |window, cx| run(command, window, cx));
+                    }))
+                },
+            );
         window.push_notification(offer, cx);
     }
 

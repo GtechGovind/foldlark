@@ -23,6 +23,7 @@
   "action.show_changes": "What changed",
   "action.show_this_pc": "This PC",
   "action.show_network": "Network",
+  "action.map_drive": "Connect a network drive",
   "action.show_libraries": "Libraries",
   "action.show_control_panel": "Control Panel",
   "action.edit_address": "Type a folder path",

@@ -2,9 +2,11 @@
 
 use super::{
     FolderError,
+    far::read_far,
     path::open_folder,
     records::{Buffer, name_at, records, u32_at, u64_at},
 };
+use crate::network::is_far;
 use backend_core::{
     items::{Item, ItemKind},
     logs::{Job, events},
@@ -35,14 +37,19 @@ const WINDOWS_TO_UNIX: Duration = Duration::from_secs(11_644_473_600);
 
 /// Sends every item of `folder` in batches, a small one first, and returns how many there were.
 ///
-/// Returns `None` when `stopped` ended it early. Logs `folder.open`, so the caller must not.
+/// A folder on another PC may stop answering. While it is silent, empty batches come, so that the caller can do other
+/// work. Returns `None` when `stopped` ended it early. Logs `folder.open`, so the caller must not.
 pub fn list_folder(
     folder: &Path,
     stopped: &dyn Fn() -> bool,
     on_batch: &mut dyn FnMut(Vec<Item>),
 ) -> Result<Option<u64>, FolderError> {
     let job = Job::start(events::FOLDER_OPEN);
-    let result = read(folder, &job, stopped, on_batch);
+    let result = if is_far(folder) {
+        read_far(folder, stopped, on_batch)
+    } else {
+        read(folder, &|count| job.step(".first_rows", Some(count)), stopped, on_batch)
+    };
     match &result {
         Ok(Some(count)) => job.done(Some(*count)),
         Ok(None) => drop(job),
@@ -51,9 +58,10 @@ pub fn list_folder(
     result
 }
 
-fn read(
+/// `on_first` hears how many came first.
+pub(super) fn read(
     folder: &Path,
-    job: &Job,
+    on_first: &dyn Fn(u64),
     stopped: &dyn Fn() -> bool,
     on_batch: &mut dyn FnMut(Vec<Item>),
 ) -> Result<Option<u64>, FolderError> {
@@ -91,7 +99,7 @@ fn read(
             on_batch(std::mem::take(&mut batch));
         }
         if first {
-            job.step(".first_rows", Some(count));
+            on_first(count);
             first = false;
         }
         if !more {

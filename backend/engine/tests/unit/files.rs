@@ -202,6 +202,7 @@ fn deleted_items_with_the_same_name_stay_apart() {
             filter: Filter::default(),
             waiting: VecDeque::new(),
             cost: Arc::default(),
+            far: None,
             messages: mpsc::channel().1,
             events,
             cancel,
@@ -213,4 +214,71 @@ fn deleted_items_with_the_same_name_stay_apart() {
     assert_eq!(rows.items.iter().map(|item| item.size).collect::<Vec<_>>(), [2, 3]);
     assert_eq!(*rows.bin, [place("two"), place("three")]);
     assert_eq!(rows.places.unwrap(), [None, Some(0)]);
+}
+
+/// Made with a folder of this PC. A real server would only be slower.
+#[test]
+fn the_last_known_list_is_shown_until_another_pc_answers_or_gives_up() {
+    let test = TestFolder::new(&["new.txt", "same.txt"]);
+    let open = |folder: PathBuf, far: Far| {
+        Running::start("test", move |events, cancel| {
+            let (ask, messages) = mpsc::channel();
+            let mut open = Folder {
+                place: Place::Folder(folder),
+                look: Look::default(),
+                rows: Rows::default(),
+                sorted: Vec::new(),
+                filter: Filter::default(),
+                waiting: VecDeque::new(),
+                cost: Arc::default(),
+                far: Some(far),
+                messages,
+                events,
+                cancel,
+            };
+            open.show_last_known();
+            // The user can still sort while the other PC is silent.
+            let order = SortOrder { by: SortBy::Name, descending: true, ..SortOrder::default() };
+            ask.send(Message::Look(Look { order, ..Look::default() })).unwrap();
+            open.look_meanwhile();
+            ask.send(Message::Stop).unwrap();
+            if let Err(code) = open.run(true, &|_| {}) {
+                events.send(FolderEvent::Failed { code, above: None });
+            }
+        })
+        .unwrap()
+    };
+    let far = Far::default();
+    // The first visit has nothing to show, and is remembered.
+    let running = open(test.0.clone(), far.clone());
+    assert!(rows_when(&running, |_| true).is_loading);
+    assert!(!rows_when(&running, |rows| !rows.is_loading).is_last_known);
+    while running.next_blocking().is_some() {}
+    drop(running);
+    // Leaving before the list is whole keeps the one from before.
+    drop(open(test.0.clone(), far.clone()));
+    fs::rename(test.0.join("new.txt"), test.0.join("newer.txt")).unwrap();
+    let running = open(test.0.clone(), far.clone());
+    let old = rows_when(&running, |_| true);
+    assert!(old.is_last_known && old.is_loading);
+    let names = |rows: &Rows| rows.visible.iter().map(|&row| rows.items[row].name.clone()).collect::<Vec<_>>();
+    assert_eq!(names(&old), ["new.txt", "same.txt"]);
+    assert_eq!(names(&rows_when(&running, |_| true)), ["same.txt", "new.txt"]);
+    let now = rows_when(&running, |rows| !rows.is_last_known);
+    assert!(!now.is_loading);
+    assert_eq!(names(&now), ["same.txt", "newer.txt"]);
+    // What was selected stays selected, because each old row is told where it is now.
+    assert_eq!(now.places.as_ref().unwrap().iter().filter(|place| place.is_none()).count(), 1);
+
+    // A server that is gone: the old rows came first, then the reason.
+    let gone = test.0.join("gone");
+    far.remember(&gone, &now.items);
+    let running = open(gone, far.clone());
+    assert!(rows_when(&running, |_| true).is_last_known);
+    while let Some(event) = running.next_blocking() {
+        if let FolderEvent::Failed { code, .. } = event {
+            return assert_eq!(code, "not_found");
+        }
+    }
+    panic!("nothing said that it failed");
 }
