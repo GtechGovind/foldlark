@@ -15,6 +15,8 @@ The first version.
 - **Tabs and two sides.** Tabs can be pinned, duplicated and dragged between windows. A tab can show up to four
   folders beside and below each other, with keys to copy and move between them.
 - **Workspaces.** Sets of tabs with a name, which Ctrl+K switches between. Each one remembers how you left it.
+- **Terminal below the files.** Ctrl+J shows PowerShell in the window. It goes along with the folder on screen, but never
+  while something runs in it.
 - **Runs from a folder.** With a folder `Foldlark data` beside the program, everything stays in there and Windows is not
   changed.
 - **Everything comes back.** The next start opens your windows and tabs as they were, and Ctrl+Shift+T opens closed

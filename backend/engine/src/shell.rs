@@ -113,6 +113,11 @@ impl Shell {
         once("terminal", move || shell::open_named_terminal(&folder, terminal))
     }
 
+    /// The user's own folder.
+    pub fn home_folder(&self) -> Option<PathBuf> {
+        std::env::var_os("USERPROFILE").map(PathBuf::from)
+    }
+
     /// The user's Downloads folder, also when they moved it to another drive.
     pub fn downloads(&self) -> Option<PathBuf> {
         downloads_folder()

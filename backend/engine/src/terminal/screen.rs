@@ -115,6 +115,16 @@ impl Screen {
         self.shows_cursor.then_some(self.cursor)
     }
 
+    /// Whether a program such as an editor uses the whole screen.
+    pub fn has_other(&self) -> bool {
+        self.behind.is_some()
+    }
+
+    /// Whether the arrow keys must send their other codes.
+    pub fn wants_app_keys(&self) -> bool {
+        self.wants_app_keys
+    }
+
     /// How many lines there are above the screen.
     pub fn history(&self) -> usize {
         self.history.len()

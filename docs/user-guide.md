@@ -5,7 +5,8 @@ version 0.1.0.
 
 Contents: [Install](#install) · [The window](#the-window) · [Folders](#folders) · [Working with files](#working-with-files) ·
 [Undo](#undo-and-the-history) · [Search](#search-and-commands) · [Preview](#preview) · [Home](#home) ·
-[Tabs and two sides](#tabs-and-two-sides) · [Recycle Bin](#recycle-bin) · [In place of File Explorer](#in-place-of-file-explorer) ·
+[Tabs and two sides](#tabs-and-two-sides) · [Workspaces](#workspaces) · [Terminal](#terminal) ·
+[Recycle Bin](#recycle-bin) · [In place of File Explorer](#in-place-of-file-explorer) ·
 [Settings](#settings) · [Shortcuts](#shortcuts) · [Known limits](#known-limits)
 
 ## Install
@@ -395,6 +396,26 @@ workspace, Ctrl+Shift+T brings them back.
 Click the name beside the tabs to rename or remove the workspace. Removing it keeps the tabs open, and no file is
 touched. A workspace is open in one window at a time.
 
+## Terminal
+
+Ctrl+J shows a terminal below the files. It runs PowerShell 7 when that is installed, and else Windows PowerShell.
+When you go to another folder, the terminal goes there too. It never does so while a program runs in it or while a
+command is half typed. Then it follows as soon as the next command can be typed.
+
+| Do this | With |
+|---|---|
+| Show the terminal, or put the keyboard in it | Ctrl+J |
+| Hide it. What runs in it goes on. | Ctrl+J in the terminal |
+| Copy what is selected, or stop what runs | Ctrl+C |
+| Paste | Ctrl+V |
+| Scroll | The mouse wheel, Shift+Page Up, Shift+Page Down |
+
+A double-click selects a word and a triple click a line. All other keys go to PowerShell, apart from those with
+Ctrl+Shift and Ctrl+Tab. The cross in the corner ends the terminal and everything that runs in it, and so does closing
+the window. Settings, page "Look", has the height.
+
+Shift+F4 still opens a terminal in a window of its own.
+
 ## Recycle Bin
 
 The Recycle Bin in the sidebar lists your deleted items, with the folder each one came from.
@@ -569,6 +590,7 @@ be changed in this version.
 | Ctrl+Shift+T | Reopen the tab closed last |
 | Ctrl+Tab, Ctrl+Shift+Tab | Next, previous tab |
 | Ctrl+Shift+Page Up, Ctrl+Shift+Page Down | Move tab left, right |
+| Ctrl+J | Show or hide the terminal |
 | Ctrl+Shift+P | Two sides |
 | Ctrl+Shift+D | One below the other |
 | F6 | Go to the next side |

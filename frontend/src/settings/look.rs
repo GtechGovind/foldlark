@@ -183,6 +183,18 @@ pub const PAGE: Page = Page {
                             words: Words::Pixels,
                         }),
                     },
+                    Setting {
+                        label: "settings.terminal_height",
+                        control: Slider(Range {
+                            least: 120,
+                            most: 600,
+                            step: 20,
+                            is_doubling: false,
+                            read: |now| now.terminal_height,
+                            write: |new, value| new.terminal_height = value,
+                            words: Words::Pixels,
+                        }),
+                    },
                 ],
             },
         ],

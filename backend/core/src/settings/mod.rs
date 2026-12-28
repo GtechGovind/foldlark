@@ -56,6 +56,8 @@ pub struct Settings {
     pub corners: u16,
     /// How wide the sidebar is, in pixels.
     pub sidebar_width: u16,
+    /// Of the terminal below the files, in pixels.
+    pub terminal_height: u16,
 
     /// What the first window shows. Later ones open Home, or Downloads if that is chosen.
     pub start_in: StartIn,
@@ -146,6 +148,7 @@ impl Default for Settings {
             row_height: 40,
             corners: 20,
             sidebar_width: 220,
+            terminal_height: 260,
             start_in: StartIn::default(),
             home_continue: true,
             home_apps: true,

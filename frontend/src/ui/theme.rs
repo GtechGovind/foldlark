@@ -165,6 +165,17 @@ pub fn accent_color(accent: Accent, dark: bool) -> Rgba {
     })
 }
 
+/// The 16 colours of a terminal, in its order: black, red, green, yellow, blue, magenta, cyan and white, and the
+/// same for bright ones. They are the accents, because those can be read on our panels.
+pub fn terminal_colors(cx: &App) -> [Rgba; 16] {
+    let colors = colors(cx);
+    let accent = |accent| accent_color(accent, colors.dark);
+    let [red, green, yellow] = [Accent::Red, Accent::Green, Accent::Orange].map(accent);
+    let [blue, magenta, cyan] = [Accent::Blue, Accent::Purple, Accent::Teal].map(accent);
+    let eight = [colors.muted, red, green, yellow, blue, magenta, cyan, colors.text];
+    std::array::from_fn(|at| eight[at % 8])
+}
+
 fn colors_of(dark: bool, accent: Accent, accent_folders: bool) -> Colors {
     let mut colors = if dark { dark_colors() } else { light_colors() };
     colors.accent = accent_color(accent, dark);
@@ -178,7 +189,7 @@ fn colors_of(dark: bool, accent: Accent, accent_folders: bool) -> Colors {
 }
 
 /// `part` of one colour with the rest of the other.
-fn mix(one: Rgba, other: Rgba, part: f32) -> Rgba {
+pub fn mix(one: Rgba, other: Rgba, part: f32) -> Rgba {
     let mix = |one: f32, other: f32| one * part + other * (1. - part);
     Rgba { r: mix(one.r, other.r), g: mix(one.g, other.g), b: mix(one.b, other.b), a: 1. }
 }

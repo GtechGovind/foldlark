@@ -58,6 +58,10 @@ that file could not be read, `settings.json.broken-1`
 when a hand-edited file could not be read, `app.db-wal` and `app.db-shm` from the database, and `app.db.damaged-1`
 when the database was damaged and replaced.
 
+The terminal in the window is PowerShell. As in a window of its own, it keeps the commands you type in its history file,
+`%APPDATA%\Microsoft\Windows\PowerShell\PSReadLine`. What Foldlark types there to change the folder is left out, and a
+copy that runs from a folder keeps no history at all. What the terminal shows is kept only in memory.
+
 ### The database
 
 `app.db` is an SQLite file. Its tables are defined in `backend/core/src/store/upgrades.rs`.

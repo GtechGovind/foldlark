@@ -73,6 +73,7 @@ actions! {
     DuplicateTab      "action.duplicate_tab"       Window None, [];
     PinTab            "action.pin_tab"             Window None, [];
     MoveTabToWindow   "action.move_tab_to_window"  Window None, [];
+    ShowTerminal      "action.show_terminal"       Window ctrl("j"), [];
     SaveWorkspace     "action.save_workspace"      Window None, [];
     RenameWorkspace   "action.rename_workspace"    Window None, [Workspace];
     RemoveWorkspace   "action.remove_workspace"    Window None, [Workspace];

@@ -17,6 +17,7 @@ mod sheets;
 mod sidebar;
 mod stack;
 mod tabs;
+mod terminal;
 #[cfg(test)]
 #[path = "../../tests/unit/window.rs"]
 mod tests;
@@ -112,6 +113,7 @@ pub struct MainWindow {
     palette: Entity<Palette>,
     transfers: Entity<Transfers>,
     details: details::Details,
+    terminal: terminal::TerminalPanel,
     _remembered: [Subscription; 3],
     _subscriptions: Vec<Subscription>,
 }
@@ -175,6 +177,7 @@ impl MainWindow {
             ],
             transfers,
             details: details::Details::default(),
+            terminal: terminal::TerminalPanel::default(),
             preview,
             run,
         };

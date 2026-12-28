@@ -81,6 +81,8 @@
   "menus.tab.unpin": "Unpin tab",
   "menus.tab.to_window": "Move to a new window",
   "menus.tab.close": "Close tab",
+  "menus.terminal.copy": "Copy",
+  "menus.terminal.paste": "Paste",
   "menus.workspace.switch": "Switch workspace",
   "menus.workspace.rename": "Rename",
   "menus.workspace.remove": "Remove",

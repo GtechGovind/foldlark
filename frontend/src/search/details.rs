@@ -184,6 +184,7 @@ fn sign_of(action: ActionId) -> &'static str {
         ActionId::CloseTab => "close",
         ActionId::SplitPanes => "split",
         ActionId::SplitDown => "split-down",
+        ActionId::ShowTerminal => "terminal",
         ActionId::SaveWorkspace | ActionId::RenameWorkspace | ActionId::RemoveWorkspace => "tab",
         ActionId::OpenRecycleBin | ActionId::EmptyRecycleBin | ActionId::Delete => "trash",
         ActionId::DeleteForever => "shredder",

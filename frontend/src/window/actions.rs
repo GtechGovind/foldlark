@@ -114,6 +114,7 @@ impl MainWindow {
             MoveTabToWindow => {
                 self.with_active_tab(|this, tab, window, cx| this.pull_out(tab, None, window, cx), window, cx)
             }
+            ShowTerminal => self.toggle_terminal(window, cx),
             SplitPanes => self.toggle_split(window, cx),
             SplitDown => self.toggle_split_down(window, cx),
             SwitchPane => self.switch_side(window, cx),
@@ -300,7 +301,7 @@ impl MainWindow {
 
     /// What has the keyboard now.
     pub(super) fn focus_now(&self, window: &mut Window, cx: &mut Context<Self>) -> Focus {
-        if window.has_focused_input(cx) {
+        if window.has_focused_input(cx) || self.is_in_terminal(window, cx) {
             return Focus::TextBox;
         }
         let in_files = self

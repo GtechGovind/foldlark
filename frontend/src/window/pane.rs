@@ -145,6 +145,7 @@ impl MainWindow {
         self.close_fan(cx);
         self.details_follow(window, cx);
         self.follow_tree(cx);
+        self.follow_in_terminal(cx);
         cx.notify();
     }
 
