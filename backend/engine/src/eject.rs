@@ -8,7 +8,7 @@ use std::{
 
 pub use backend_system::drives::EjectError;
 pub use backend_system::drives::Health;
-use backend_system::drives::{can_eject, eject, health};
+use backend_system::drives::{Protection, can_eject, eject, health, protection};
 
 use crate::{Engine, Running, drives::Drives};
 
@@ -56,6 +56,8 @@ impl Engine {
 pub struct Care {
     pub root: PathBuf,
     pub can_eject: bool,
+    /// What BitLocker says. `None` until it is known, and where Windows does not say.
+    pub protection: Option<Protection>,
     /// `None` until it is known, and where Windows does not say.
     pub health: Option<Health>,
 }
@@ -66,10 +68,15 @@ impl Drives {
         can_eject(root)
     }
 
-    /// Sends one list for all `roots` at once, and a second one when Windows has told their health.
+    /// Sends one list for all `roots` at once, and a second one when Windows has told their health and protection.
     pub fn care(&self, roots: Vec<PathBuf>) -> io::Result<Running<Vec<Care>>> {
         Running::start("drive care", move |events, _| {
-            let care = |root: &PathBuf| Care { root: root.clone(), can_eject: can_eject(root), health: None };
+            let care = |root: &PathBuf| Care {
+                root: root.clone(),
+                can_eject: can_eject(root),
+                protection: None,
+                health: None,
+            };
             let mut list: Vec<Care> = roots.iter().map(care).collect();
             if !events.send(list.clone()) {
                 return;
@@ -77,6 +84,7 @@ impl Drives {
             let roots: Vec<&Path> = roots.iter().map(PathBuf::as_path).collect();
             for (care, health) in list.iter_mut().zip(health(&roots)) {
                 care.health = health;
+                care.protection = protection(&care.root);
             }
             events.send(list);
         })

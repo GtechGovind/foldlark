@@ -2,15 +2,18 @@
 //!
 //! Each drive is asked on its own thread, so a sleeping or dead one never makes the others wait.
 
+mod bitlocker;
 mod blockers;
 mod device;
 mod eject;
 mod health;
 mod image;
 mod leaving;
+mod mounted;
 mod tools;
 mod watch;
 
+pub use bitlocker::{Protection, lock, protection, unlock};
 pub use eject::{EjectError, can_eject, eject};
 pub use health::{Health, health};
 pub use image::{MountError, is_image, mount, opens_as_drive};
@@ -20,6 +23,7 @@ pub use watch::watch_drives;
 
 use crate::folders::{FolderError, long_path};
 use backend_core::logs::{Job, events};
+use mounted::mounted_folders;
 use std::{
     path::{Path, PathBuf},
     sync::mpsc::{RecvTimeoutError, Sender, channel},
@@ -104,6 +108,11 @@ pub fn list_drives(stopped: &dyn Fn() -> bool, on_drive: &mut dyn FnMut(Drive)) 
         job.done(Some(count));
     }
     Ok(())
+}
+
+/// Like [`list_drives`], for drives that open as a folder. Ends without a word when there are none.
+pub fn list_mounted(stopped: &dyn Fn() -> bool, on_drive: &mut dyn FnMut(Drive)) {
+    ask_all(mounted_folders(), ask, ANSWER_LIMIT, stopped, on_drive);
 }
 
 /// The space on the drive that holds `folder`, network folders included. May wait for a sleeping drive.

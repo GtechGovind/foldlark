@@ -45,6 +45,7 @@ fn drives_open_eject_and_warn(cx: &mut TestAppContext) {
             let mut view = DrivesView::new(run, cx);
             // Only the test decides what it shows.
             view._drives = Task::ready(());
+            view._mounted = Task::ready(());
             view
         });
         made = Some(view.clone());
@@ -56,7 +57,8 @@ fn drives_open_eject_and_warn(cx: &mut TestAppContext) {
         view.folders = vec![r"C:\Users\someone\Desktop".into()];
         view.show(vec![drive(r"Y:\", DriveKind::Removable, ready(1, 4))], cx);
         view.asking = Task::ready(());
-        view.care = vec![Care { root: r"Y:\".into(), can_eject: true, health: Some(Health::Warning) }];
+        view.care =
+            vec![Care { root: r"Y:\".into(), can_eject: true, protection: None, health: Some(Health::Warning) }];
     });
     cx.run_until_parked();
     let click = |cx: &mut gpui::VisualTestContext, at| {
@@ -74,4 +76,15 @@ fn drives_open_eject_and_warn(cx: &mut TestAppContext) {
     assert!(matches!(&asked[1], Command::Eject(ejected) if *ejected == root));
     assert!(matches!(&asked[2], Command::Go(Place::Folder(folder)) if folder.ends_with("Desktop")));
     let _ = std::fs::remove_dir_all(&data);
+}
+
+#[test]
+fn a_menu_has_only_what_works_on_that_drive() {
+    use backend_engine::bitlocker::Protection::{Off, On};
+    let fixed = drive(r"Y:\", DriveKind::Fixed, ready(1, 4));
+    assert_eq!(tools(&fixed, Some(On)), Tools::AllAndLock);
+    assert_eq!(tools(&fixed, Some(Off)), Tools::All);
+    assert_eq!(tools(&drive(r"Y:\", DriveKind::Network, ready(1, 4)), Some(On)), Tools::None);
+    // It has no letter of its own, and the tools would take the drive around it.
+    assert_eq!(tools(&drive(r"Y:\Data\", DriveKind::Fixed, ready(1, 4)), Some(On)), Tools::None);
 }

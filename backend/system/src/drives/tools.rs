@@ -16,6 +16,7 @@ use windows::{
     core::{HSTRING, PCWSTR, w},
 };
 
+use super::bitlocker::is_own;
 use crate::{
     operations::com::on_com_thread,
     shell::{ShellError, Verb, run_verb},
@@ -33,21 +34,22 @@ pub enum DriveTool {
     Check,
     Optimise,
     Clean,
+    /// Turning protection on and off, and its keys.
+    BitLocker,
 }
 
 /// Whether formatting makes sense: not for the drive Windows runs from.
 pub fn can_format(root: &Path) -> bool {
-    letter(root)
-        .is_some_and(|letter| Some(letter) != env::var_os("SystemDrive").as_ref().and_then(|own| letter_of(own)))
+    letter(root).is_some() && !is_own(root)
 }
 
-fn letter_of(name: &std::ffi::OsStr) -> Option<u8> {
-    letter(Path::new(name))
-}
-
-fn letter(root: &Path) -> Option<u8> {
-    let letter = *root.as_os_str().as_encoded_bytes().first()?;
-    letter.is_ascii_alphabetic().then(|| letter.to_ascii_uppercase())
+/// The letter of `C:\` or `C:`. `None` for a folder such as `C:\Data`, also when that is a drive of its own: what is done
+/// with a letter must never reach the drive around it.
+pub(super) fn letter(root: &Path) -> Option<u8> {
+    match root.as_os_str().as_encoded_bytes() {
+        [letter, b':'] | [letter, b':', b'\\'] if letter.is_ascii_alphabetic() => Some(letter.to_ascii_uppercase()),
+        _ => None,
+    }
 }
 
 /// Opens the tool for the drive at `root`. Formatting returns when its window is closed. Nothing is changed before the
@@ -62,6 +64,7 @@ pub fn open_tool(root: &Path, tool: DriveTool) -> Result<(), ShellError> {
         DriveTool::Format if !can_format(root) => Err(ShellError::AccessDenied),
         DriveTool::Format => on_com_thread(|| format(letter)).map_err(ShellError::from).flatten(),
         DriveTool::Clean => start(program("cleanmgr.exe"), &format!("/d {}:", char::from(letter))),
+        DriveTool::BitLocker => start(program("control.exe"), "/name Microsoft.BitLockerDriveEncryption"),
         _ => start(program("dfrgui.exe"), ""),
     };
     match result {
@@ -84,7 +87,7 @@ fn format(letter: u8) -> Result<(), ShellError> {
     }
 }
 
-fn program(name: &str) -> PathBuf {
+pub(super) fn program(name: &str) -> PathBuf {
     let windows = env::var_os("SystemRoot").map_or_else(|| PathBuf::from(r"C:\Windows"), PathBuf::from);
     windows.join("System32").join(name)
 }

@@ -22,7 +22,7 @@ use crate::window::{MainWindow, going::Step, tabs::bar::DragLabel, words};
 use crate::{
     app::{Backend, Command},
     menus,
-    menus::Leaves,
+    menus::{Leaves, Tools},
     ui::{
         controls::{pressable, with_shortcut},
         icons::{file, folder, icon},
@@ -115,7 +115,7 @@ impl MainWindow {
             .child(sign("cloud", is_here, cx))
             .child(row_name(name))
             .map(|row| opens(row, place, cx))
-            .map(|row| right_click(row, cx, move |_, _| menus::drive_menu(&folder, Leaves::Never, false)))
+            .map(|row| right_click(row, cx, move |_, _| menus::drive_menu(&folder, Leaves::Never, Tools::None)))
             .into_any_element()
     }
 
@@ -128,7 +128,9 @@ impl MainWindow {
             DriveState::Waiting => Err(t("window.drive.waiting")),
             DriveState::NotAnswering => Err(t("window.drive.not_answering")),
             DriveState::Unavailable(error) if error.code() == "drive_gone" => Err(t("window.drive.empty")),
-            DriveState::Unavailable(error) if error.code() == "access_denied" => Err(t("window.drive.locked")),
+            DriveState::Unavailable(error) if matches!(error.code(), "access_denied" | "locked") => {
+                Err(t("window.drive.locked"))
+            }
             DriveState::Unavailable(_) => Err(t("window.drive.unavailable")),
         };
         let facts = match state {
@@ -155,14 +157,14 @@ impl MainWindow {
             .map(|row| opens(row, place, cx))
             .map(|row| {
                 let (root, is_elsewhere) = (drive.root.clone(), drive.kind == DriveKind::Network);
-                let has_tools = words::has_tools(drive.kind);
+                let tools = words::tools(drive, None);
                 right_click(row, cx, move |_, cx| {
                     let leaves = match is_elsewhere {
                         true => Leaves::Disconnects,
                         false if Backend::engine(cx).drives.can_eject(&root) => Leaves::Ejects,
                         false => Leaves::Never,
                     };
-                    menus::drive_menu(&root, leaves, has_tools)
+                    menus::drive_menu(&root, leaves, tools)
                 })
             })
             .into_any_element()

@@ -1,7 +1,7 @@
-//! Folders on other PCs: signing in, and the last known list while the other PC is silent.
+//! Folders that ask for a password first, on other PCs and on locked drives: signing in, and the last known list while the other PC is silent.
 
 use backend_core::navigation::Place;
-use backend_engine::network::Connecting;
+use backend_engine::{bitlocker::Locking, network::Connecting};
 use gpui::{
     AnyElement, Context, InteractiveElement, IntoElement, ParentElement, Role, StatefulInteractiveElement, Styled,
     Window, div, px,
@@ -33,6 +33,25 @@ impl FolderView {
                 Connecting::Cancelled => {}
                 Connecting::Failed("other_name") => this.ask(Command::Tell("files.sign_in.other_name"), window, cx),
                 Connecting::Failed(_) => this.ask(Command::Tell("files.sign_in.failed"), window, cx),
+            });
+        });
+    }
+
+    /// Windows asks for the password of a locked drive. Then the folder is opened again.
+    pub(super) fn unlock(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        let Place::Folder(folder) = &self.place else { return };
+        let root = folder.ancestors().last().unwrap_or(folder).to_path_buf();
+        let Ok(asked) = Backend::engine(cx).drives.unlock(root) else { return };
+        self.signing_in = cx.spawn_in(window, async move |this, cx| {
+            let Some(ended) = asked.next().await else { return };
+            // The pane may be closed by now.
+            let _ = this.update_in(cx, |this, window, cx| match ended {
+                Locking::Done => {
+                    this.load(window, cx);
+                    this.focus(window, cx);
+                }
+                Locking::Failed(_) => this.ask(Command::Tell("window.unlock_failed"), window, cx),
+                Locking::Cancelled | Locking::WaitsForWork => {}
             });
         });
     }

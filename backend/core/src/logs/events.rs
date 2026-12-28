@@ -18,7 +18,9 @@ pub const CLOUD_STATE: &str = "cloud.state";
 pub const DRAG_DROP: &str = "drag.drop";
 pub const DRIVES_LIST: &str = "drives.list";
 pub const DRIVE_EJECT: &str = "drive.eject";
+pub const DRIVE_LOCK: &str = "drive.lock";
 pub const DRIVE_MOUNT: &str = "drive.mount";
+pub const DRIVE_UNLOCK: &str = "drive.unlock";
 /// Opening folders was switched to our app or back.
 pub const DEFAULT_SWITCH: &str = "default.switch";
 pub const EXPLORER_REFRESH: &str = "explorer.refresh";

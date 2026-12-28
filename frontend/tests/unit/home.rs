@@ -409,7 +409,7 @@ fn a_drive_shows_what_is_wrong_and_can_be_ejected(cx: &mut TestAppContext) {
     let volume = Volume { name: "Stick".into(), space: Space { free: 1, total: 4 }, file_system: "NTFS".into() };
     let drive =
         |root: &str| Drive { root: root.into(), kind: DriveKind::Removable, state: DriveState::Ready(volume.clone()) };
-    let care = |root: &str, can_eject, health| Care { root: root.into(), can_eject, health };
+    let care = |root: &str, can_eject, health| Care { root: root.into(), can_eject, protection: None, health };
     view.update(cx, |view, cx| {
         view.show_drives(vec![drive(r"Y:\"), drive(r"Z:\")], cx);
         view.care_task = Task::ready(());

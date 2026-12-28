@@ -56,6 +56,8 @@ impl MainWindow {
             Command::Work(work) => self.work(work, window, cx),
             Command::ShowInExplorer(place) => self.show_in_explorer(place, window, cx),
             Command::Mount(image) => self.mount(image, window, cx),
+            Command::UnlockDrive(root) => self.unlock_drive(root, window, cx),
+            Command::LockDrive(root) => self.lock_drive(root, window, cx),
             Command::DriveTool(root, tool) => self.open_drive_tool(root, tool, window, cx),
             Command::Disconnect { root, force } => self.disconnect(root, force, window, cx),
             Command::MapDrive(folder) => self.map_drive(folder, window, cx),

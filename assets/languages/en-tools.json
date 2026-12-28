@@ -17,6 +17,7 @@
   "tools.changes.show": "{name}, {what}, {when}. Show in its folder",
   "tools.changes.gone": "{name}, {what}, {when}",
   "tools.drives.more": "More for {}",
+  "tools.drives.mounted": "Drives in folders",
   "tools.space.cache": "Cache",
   "tools.space.clean": "Clean up",
   "tools.space.delete": "Delete ticked",

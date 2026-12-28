@@ -17,7 +17,7 @@ use backend_core::{
     navigation::{nearest_folder, server_name},
 };
 use backend_system::{
-    drives::{list_drives, space, watch_drives},
+    drives::{list_drives, list_mounted, space, watch_drives},
     folders::{FolderError, long_path},
     network::is_far,
 };
@@ -76,6 +76,21 @@ impl Drives {
                         .name("list drives".into())
                         .spawn_scoped(scope, move || send_drives(known, events, &stopped));
                 });
+            });
+        })
+    }
+
+    /// Sends the drives that open as a folder on another drive, and again each time one answers. Sends nothing when there
+    /// are none.
+    pub fn in_folders(&self) -> io::Result<Running<Vec<Drive>>> {
+        Running::start("mounted drives", |events, cancel| {
+            let mut known: Vec<Drive> = Vec::new();
+            list_mounted(&|| cancel.is_stopped(), &mut |drive| {
+                match known.iter_mut().find(|other| other.root == drive.root) {
+                    Some(other) => *other = drive,
+                    None => known.push(drive),
+                }
+                events.send(known.clone());
             });
         })
     }

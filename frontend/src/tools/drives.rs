@@ -19,14 +19,14 @@ use super::parts::{arrows, note, page, waiting};
 use crate::{
     app::{Backend, Command, Run},
     home::{opens_menu, words::health_hint},
-    menus::{self, Leaves},
+    menus::{self, Leaves, Tools},
     ui::{
         controls::{icon_button, pressable, quiet},
         icons::{self, icon},
         text::{size, t, t_with},
         theme::{colors, sizes},
     },
-    window::words::{drive_name, folder_name, has_tools},
+    window::words::{drive_name, folder_name, tools},
 };
 
 pub struct DrivesView {
@@ -34,8 +34,11 @@ pub struct DrivesView {
     folders: Vec<ItemPath>,
     /// `None` until Windows has named them.
     drives: Option<Vec<Drive>>,
+    /// Those that open as a folder on another drive. They have no letter, or one more way in.
+    mounted: Vec<Drive>,
     care: Vec<Care>,
     _drives: Task<()>,
+    _mounted: Task<()>,
     /// Dropping it ends the work.
     asking: Task<()>,
 }
@@ -54,8 +57,35 @@ impl DrivesView {
             // The engine logs it, and the page says that there are none.
             Err(_) => Task::ready(()),
         };
-        let folders = engine.places.my_folders();
-        Self { run, folders, drives: None, care: Vec::new(), _drives: drives, asking: Task::ready(()) }
+        let mounted = match engine.drives.in_folders() {
+            Ok(mounted) => cx.spawn(async move |view, cx| {
+                while let Some(mounted) = mounted.next().await {
+                    let shown = view.update(cx, |view, cx| {
+                        view.mounted = mounted;
+                        cx.notify();
+                    });
+                    if shown.is_err() {
+                        return;
+                    }
+                }
+            }),
+            // The engine logs it. The folders are still there, only not in this list.
+            Err(_) => Task::ready(()),
+        };
+        Self {
+            run,
+            folders: engine.places.my_folders(),
+            drives: None,
+            mounted: Vec::new(),
+            care: Vec::new(),
+            _drives: drives,
+            _mounted: mounted,
+            asking: Task::ready(()),
+        }
+    }
+
+    fn all(&self) -> impl Iterator<Item = &Drive> {
+        self.drives.iter().flatten().chain(&self.mounted)
     }
 
     fn show(&mut self, drives: Vec<Drive>, cx: &mut Context<Self>) {
@@ -114,14 +144,17 @@ impl DrivesView {
     }
 
     fn open_menu(&self, root: &ItemPath, at: Point<Pixels>, window: &mut Window, cx: &mut Context<Self>) {
-        let kind = self.drives.iter().flatten().find(|drive| drive.root == *root).map(|drive| drive.kind);
-        let can_eject = self.care.iter().any(|care| care.root == *root && care.can_eject);
+        let drive = self.all().find(|drive| drive.root == *root);
+        let kind = drive.map(|drive| drive.kind);
+        let care = self.care.iter().find(|care| care.root == *root);
+        let can_eject = care.is_some_and(|care| care.can_eject);
+        let tools = drive.map_or(Tools::None, |drive| tools(drive, care.and_then(|care| care.protection)));
         let leaves = match kind {
             Some(DriveKind::Network) => Leaves::Disconnects,
             _ if can_eject => Leaves::Ejects,
             _ => Leaves::Never,
         };
-        menus::open(menus::drive_menu(root, leaves, kind.is_some_and(has_tools)), at, self.run.clone(), window, cx);
+        menus::open(menus::drive_menu(root, leaves, tools), at, self.run.clone(), window, cx);
     }
 
     fn drive(&self, at: usize, drive: &Drive, cx: &mut Context<Self>) -> AnyElement {
@@ -207,6 +240,7 @@ fn facts(drive: &Drive) -> String {
         }
         DriveState::Waiting => "home.drive.waiting",
         DriveState::Unavailable(error) if error.code() == "drive_gone" => "home.drive.empty",
+        DriveState::Unavailable(error) if error.code() == "locked" => "home.drive.locked",
         DriveState::Unavailable(_) => "home.drive.closed",
         DriveState::NotAnswering => "home.drive.silent",
     };
@@ -236,8 +270,8 @@ impl Render for DrivesView {
     fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let folders: Vec<_> = self.folders.iter().enumerate().map(|(at, path)| self.folder(at, path, cx)).collect();
         let is_empty = self.drives.as_ref().is_some_and(Vec::is_empty);
-        let known = self.drives.iter().flatten().enumerate();
-        let drives: Vec<_> = known.map(|(at, drive)| self.drive(at, drive, cx)).collect();
+        let mut drives: Vec<_> = self.all().enumerate().map(|(at, drive)| self.drive(at, drive, cx)).collect();
+        let mounted = drives.split_off(drives.len() - self.mounted.len());
         let list = div()
             .pr(px(10.))
             .pb(px(20.))
@@ -246,6 +280,7 @@ impl Render for DrivesView {
             .child(heading("tools.drives.drives", cx))
             .children(drives)
             .when(self.drives.is_none(), |list| list.child(waiting(cx)))
+            .when(!mounted.is_empty(), |list| list.child(heading("tools.drives.mounted", cx)).children(mounted))
             .when(is_empty, |list| list.child(note(t("tools.drives.none"), cx)));
         arrows(page(Tool::ThisPc, Vec::new(), cx)).child(div().flex_1().min_h_0().child(list).overflow_y_scrollbar())
     }

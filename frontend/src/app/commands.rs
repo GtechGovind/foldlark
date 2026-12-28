@@ -44,6 +44,9 @@ pub enum Command {
     Eject(ItemPath),
     /// Show the inside of this disk image as a drive.
     Mount(ItemPath),
+    /// Let Windows ask for the password of a drive that BitLocker has locked, or lock it again.
+    UnlockDrive(ItemPath),
+    LockDrive(ItemPath),
     /// Open a tool of Windows for the drive with this top folder.
     DriveTool(ItemPath, DriveTool),
     /// Take the letter of this network drive away. `force` also when programs have files open on it.

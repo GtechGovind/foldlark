@@ -6,9 +6,12 @@ use backend_core::{
     actions::Needs,
     navigation::{Place, address_parts},
 };
-use backend_engine::drives::{Drive, DriveKind, DriveState};
+use backend_engine::{
+    bitlocker::Protection,
+    drives::{Drive, DriveKind, DriveState},
+};
 
-use crate::{tools, ui::text::t};
+use crate::{menus::Tools, tools, ui::text::t};
 
 /// The name of a place for tabs, titles and the address bar.
 pub fn place_name(place: &Place, drives: &[Drive]) -> String {
@@ -62,6 +65,17 @@ pub fn place_icon(place: &Place) -> Option<&'static str> {
 /// Whether the tools of Windows can do something with such a drive.
 pub fn has_tools(kind: DriveKind) -> bool {
     matches!(kind, DriveKind::Fixed | DriveKind::Removable)
+}
+
+/// What the menu of a drive offers. `protection` is what BitLocker says, when it was asked.
+pub fn tools(drive: &Drive, protection: Option<Protection>) -> Tools {
+    match &drive.state {
+        DriveState::Unavailable(error) if error.code() == "locked" && drive.root.parent().is_none() => Tools::Unlock,
+        // The tools know drives by their letter only.
+        _ if !has_tools(drive.kind) || drive.root.parent().is_some() => Tools::None,
+        _ if protection == Some(Protection::On) => Tools::AllAndLock,
+        _ => Tools::All,
+    }
 }
 
 /// Why an action cannot run now.

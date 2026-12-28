@@ -1,14 +1,22 @@
-//! Mounts disk images and opens the tools of Windows for a drive.
+//! Mounts disk images, locks and unlocks drives, and opens the tools of Windows for a drive.
 
 use backend_core::{items::ItemPath, navigation::Place};
 use backend_engine::{
     Running,
+    bitlocker::Locking,
     drive_tools::{DriveTool, Mounting},
 };
 use gpui::{Context, Window};
 
-use super::{MainWindow, going::Step, words::not_opened};
-use crate::app::Backend;
+use super::{
+    MainWindow,
+    going::Step,
+    words::{folder_name, not_opened},
+};
+use crate::{
+    app::Backend,
+    ui::text::{t, t_with},
+};
 
 impl MainWindow {
     /// Shows the inside of an image, also when files like it open with another program.
@@ -52,6 +60,42 @@ impl MainWindow {
     ) {
         let opened = Backend::engine(cx).drives.open_tool(root, tool);
         self.tell_failures(opened, |_| "window.tool_failed", window, cx);
+    }
+
+    pub(super) fn unlock_drive(&mut self, root: ItemPath, window: &mut Window, cx: &mut Context<Self>) {
+        self.follow_lock(Backend::engine(cx).drives.unlock(root.clone()), root, "window.unlock_failed", window, cx);
+    }
+
+    pub(super) fn lock_drive(&mut self, root: ItemPath, window: &mut Window, cx: &mut Context<Self>) {
+        self.follow_lock(Backend::engine(cx).lock_drive(root.clone()), root, "window.lock_failed", window, cx);
+    }
+
+    fn follow_lock(
+        &mut self,
+        running: std::io::Result<Running<Locking>>,
+        root: ItemPath,
+        failed: &'static str,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        let Ok(running) = running else { return self.tell("window.busy", window, cx) };
+        let name = folder_name(&root, &self.sidebar.drives);
+        cx.spawn_in(window, async move |this, cx| {
+            while let Some(news) = running.next().await {
+                let update = this.update_in(cx, |this, window, cx| match news {
+                    Locking::WaitsForWork => {
+                        this.say("window.lock_failed", t_with("window.eject.waits", &name), window, cx)
+                    }
+                    Locking::Failed(_) => this.say("window.lock_failed", t(failed), window, cx),
+                    // The list of drives shows it.
+                    Locking::Done | Locking::Cancelled => {}
+                });
+                if update.is_err() {
+                    return;
+                }
+            }
+        })
+        .detach();
     }
 }
 

@@ -108,6 +108,12 @@ answer you can try again. These lists are kept in memory only, until the app end
 The menu of a drive, and "More" on This PC, open the tools of Windows: clean up, optimise, check for errors and format.
 Each asks in its own window before it changes anything. For the check, choose the page "Tools" in the window that opens.
 
+A drive that BitLocker has locked says "Locked". "Unlock" in its menu, or on the page that opens, brings up the window of
+Windows that asks for the password. Foldlark never sees it. "Lock" closes the drive again, for which Windows wants an
+administrator. "Manage BitLocker" opens the page of Windows with everything else.
+
+Drives that open as a folder on another drive are in their own list on This PC, with their space.
+
 A disc image (ISO) or disk image (VHD, VHDX) opens as a drive, and Eject closes it again. Windows asks for an
 administrator for VHD and VHDX. When you open such files with another program, "Show as a drive" is in their menu.
 

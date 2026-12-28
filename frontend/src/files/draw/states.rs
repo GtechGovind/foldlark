@@ -100,6 +100,7 @@ impl FolderView {
             "network" => ("unplugged", "files.error.network"),
             "timeout" => ("unplugged", "files.error.timeout"),
             "sign_in" => ("lock", "files.error.sign_in"),
+            "locked" => ("lock", "files.error.locked"),
             "stopped" => ("folder", "files.error.stopped"),
             _ => ("link-off", "files.error.other"),
         };
@@ -116,6 +117,10 @@ impl FolderView {
             let sign_in = text_button("sign-in", t("files.sign_in"), true, cx);
             sign_in.on_click(cx.listener(|this, _, window, cx| this.sign_in(window, cx)))
         });
+        let unlock = (code == "locked").then(|| {
+            let unlock = text_button("unlock", t("files.unlock"), true, cx).debug_selector(|| "unlock".into());
+            unlock.on_click(cx.listener(|this, _, window, cx| this.unlock(window, cx)))
+        });
         let up = above.map(|above| {
             let up = text_button("above", t("files.go_above"), false, cx).icon(component_icon("up"));
             up.on_click(cx.listener(move |this, _, window, cx| {
@@ -127,7 +132,7 @@ impl FolderView {
         });
         card(sign, t(text), cx)
             .children(path)
-            .child(buttons(sign_in.into_iter().chain([retry]).chain(up)))
+            .child(buttons(sign_in.into_iter().chain(unlock).chain([retry]).chain(up)))
             .into_any_element()
     }
 

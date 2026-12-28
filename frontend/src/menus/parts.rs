@@ -110,8 +110,27 @@ pub enum Leaves {
     Disconnects,
 }
 
+/// What can be done with a drive besides opening it.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Tools {
+    None,
+    /// A drive of this PC that files can be written to.
+    All,
+    /// The same, and BitLocker protects it.
+    AllAndLock,
+    /// It is locked, and nothing else works before it is unlocked.
+    Unlock,
+}
+
 /// The tools of Windows for a drive with files. Each one asks in a window of its own before it changes anything.
-fn drive_tools(root: &ItemPath) -> Vec<Row> {
+fn drive_tools(root: &ItemPath, tools: Tools) -> Vec<Row> {
+    let unlock = || Row::ask("lock", "menus.drive.unlock", Command::UnlockDrive(root.clone()));
+    let manage = || Row::ask("shield", "menus.drive.bitlocker", Command::DriveTool(root.clone(), DriveTool::BitLocker));
+    match tools {
+        Tools::None => return Vec::new(),
+        Tools::Unlock => return vec![unlock(), manage()],
+        Tools::All | Tools::AllAndLock => {}
+    }
     let row = |tool, icon, label| Row::ask(icon, label, Command::DriveTool(root.clone(), tool));
     let letter = root.to_str().and_then(|root| root.chars().next());
     let mut rows = vec![
@@ -119,15 +138,19 @@ fn drive_tools(root: &ItemPath) -> Vec<Row> {
         row(DriveTool::Clean, "trash", "menus.drive.clean"),
         row(DriveTool::Optimise, "refresh", "menus.drive.optimise"),
         row(DriveTool::Check, "check-circle", "menus.drive.check"),
+        manage(),
     ];
     if can_format(root) {
+        // Never the drive Windows runs from, as with formatting.
+        if tools == Tools::AllAndLock {
+            rows.push(Row::ask("lock", "menus.drive.lock", Command::LockDrive(root.clone())));
+        }
         rows.push(row(DriveTool::Format, "warning", "menus.drive.format").danger());
     }
     rows
 }
 
-/// `has_tools` for a drive of this PC that files can be written to.
-pub fn drive_menu(root: &ItemPath, leaves: Leaves, has_tools: bool) -> Menu {
+pub fn drive_menu(root: &ItemPath, leaves: Leaves, tools: Tools) -> Menu {
     let leave = match leaves {
         Leaves::Never => None,
         Leaves::Ejects => Some(Row::ask("eject", "menus.eject", Command::Eject(root.clone()))),
@@ -136,7 +159,7 @@ pub fn drive_menu(root: &ItemPath, leaves: Leaves, has_tools: bool) -> Menu {
             Some(Row::ask("unplugged", "menus.disconnect", command))
         }
     };
-    let tools = if has_tools { drive_tools(root) } else { Vec::new() };
+    let tools = drive_tools(root, tools);
     let leave = leave.into_iter().collect();
     Menu::new(vec![going(root), terminals(root, None), leave, tools, vec![properties(root)]])
 }

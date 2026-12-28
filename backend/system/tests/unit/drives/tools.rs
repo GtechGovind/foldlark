@@ -9,6 +9,12 @@ fn the_drive_of_windows_is_never_formatted() {
     let other = if letter(&own) == Some(b'Q') { r"R:\" } else { r"Q:\" };
     assert!(can_format(Path::new(other)));
     assert!(!can_format(Path::new(r"\\server\share")));
+    // A drive that opens as a folder must never be taken for the one it is on.
+    let mounted = Path::new(r"Q:\Data\");
+    assert!(!can_format(mounted));
+    for tool in [DriveTool::Format, DriveTool::Clean, DriveTool::Check] {
+        assert_eq!(open_tool(mounted, tool), Err(ShellError::NotFound));
+    }
 }
 
 #[test]

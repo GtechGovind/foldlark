@@ -3,6 +3,9 @@
 use std::io;
 use windows::Win32::Foundation as win;
 
+/// What Windows says about a drive that BitLocker has locked.
+const LOCKED: win::WIN32_ERROR = win::WIN32_ERROR(0x8031_0000);
+
 /// The few reasons the user can do something about.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum FolderError {
@@ -15,6 +18,8 @@ pub enum FolderError {
     /// The drive was removed, or has no disc or card in it.
     DriveGone,
     Network,
+    /// BitLocker protects the drive, and nobody has unlocked it yet.
+    Locked,
     /// Another PC gave no answer for a set time.
     TimedOut,
     Other,
@@ -30,6 +35,7 @@ impl FolderError {
             Self::BadPath => "bad_path",
             Self::DriveGone => "drive_gone",
             Self::Network => "network",
+            Self::Locked => "locked",
             Self::TimedOut => "timeout",
             Self::Other => "other",
         }
@@ -45,6 +51,7 @@ impl FolderError {
             | win::ERROR_LOGON_TYPE_NOT_GRANTED
             | win::ERROR_NETWORK_ACCESS_DENIED => Self::AccessDenied,
             win::ERROR_FILE_NOT_FOUND | win::ERROR_PATH_NOT_FOUND | win::ERROR_DELETE_PENDING => Self::NotFound,
+            LOCKED => Self::Locked,
             win::ERROR_DIRECTORY => Self::NotAFolder,
             win::ERROR_INVALID_NAME | win::ERROR_BAD_PATHNAME | win::ERROR_FILENAME_EXCED_RANGE => Self::BadPath,
             win::ERROR_NOT_READY
@@ -80,6 +87,10 @@ impl From<win::WIN32_ERROR> for FolderError {
 
 impl From<windows::core::Error> for FolderError {
     fn from(error: windows::core::Error) -> Self {
+        // The one reason that has no number of the old kind.
+        if error.code().0.cast_unsigned() == LOCKED.0 {
+            return Self::Locked;
+        }
         win::WIN32_ERROR::from_error(&error).map_or(Self::Other, Self::from_windows)
     }
 }

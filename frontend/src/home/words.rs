@@ -129,6 +129,7 @@ pub fn drive(drive: &Drive) -> (SharedString, SharedString) {
         DriveState::Ready(volume) => t_with("home.drive.free", size(volume.space.free)).into(),
         // A card reader without a card, or a disc drive without a disc.
         DriveState::Unavailable(error) if error.code() == "drive_gone" => t("home.drive.empty").into(),
+        DriveState::Unavailable(error) if error.code() == "locked" => t("home.drive.locked").into(),
         DriveState::Unavailable(_) => t("home.drive.closed").into(),
         DriveState::NotAnswering => t("home.drive.silent").into(),
     };

@@ -10,7 +10,7 @@ use backend_core::{
 use backend_engine::shell::{App as OtherApp, Verb};
 
 use super::{
-    Dropped, Leaves, Shown, arrange_menu, drive_menu, drop_menu,
+    Dropped, Leaves, Shown, Tools, arrange_menu, drive_menu, drop_menu,
     items::{Apps, Kind, apps_menu, menu},
     new_menu, pin_menu, problem,
     rows::{Choice, Menu, Row},
@@ -78,10 +78,10 @@ fn each_kind_of_item_has_its_own_rows() {
     assert!(labels(&rows(&one, &folder, &split, Some(&file))).contains(&"move_to_other_pane"));
     assert_eq!(labels(&pins(0, 2)), words("open open_in_new_tab move_up move_down unpin"));
     assert_eq!(
-        labels(&drive_menu(&PathBuf::from(r"C:\"), Leaves::Never, false)),
+        labels(&drive_menu(&PathBuf::from(r"C:\"), Leaves::Never, Tools::None)),
         words("open open_in_new_tab open_terminal open_terminal_as_admin properties")
     );
-    assert!(labels(&drive_menu(&PathBuf::from(r"E:\"), Leaves::Ejects, true)).contains(&"eject"));
+    assert!(labels(&drive_menu(&PathBuf::from(r"E:\"), Leaves::Ejects, Tools::All)).contains(&"eject"));
 }
 
 #[test]
@@ -154,7 +154,7 @@ fn every_text_is_in_the_language_file() {
     let app = OtherApp { name: "Notes".into(), id: "none".into() };
     let mut menus = vec![
         pins(0, 1),
-        drive_menu(&item[0], Leaves::Disconnects, true),
+        drive_menu(&item[0], Leaves::Disconnects, Tools::None),
         new_menu(),
         tab_menu(true, Rc::new(|_, _, _| {})),
         tab_menu(false, Rc::new(|_, _, _| {})),
@@ -184,12 +184,18 @@ fn every_text_is_in_the_language_file() {
 
 #[test]
 fn only_drives_with_files_of_their_own_have_tools_and_that_of_windows_is_not_formatted() {
-    let tools = |root: &str, has_tools| {
-        let all = labels(&drive_menu(&PathBuf::from(root), Leaves::Never, has_tools));
+    let tools = |root: &str, tools| {
+        let all = labels(&drive_menu(&PathBuf::from(root), Leaves::Never, tools));
         all.into_iter().filter(|label| label.starts_with("drive.")).collect::<Vec<_>>()
     };
-    assert_eq!(tools(r"Q:\", true), ["drive.space", "drive.clean", "drive.optimise", "drive.check", "drive.format"]);
-    assert!(tools(r"Q:\", false).is_empty());
+    assert_eq!(
+        tools(r"Q:\", Tools::All),
+        ["drive.space", "drive.clean", "drive.optimise", "drive.check", "drive.bitlocker", "drive.format"]
+    );
+    assert!(tools(r"Q:\", Tools::AllAndLock).contains(&"drive.lock"));
+    assert_eq!(tools(r"Q:\", Tools::Unlock), ["drive.unlock", "drive.bitlocker"]);
+    assert!(tools(r"Q:\", Tools::None).is_empty());
     let own = format!(r"{}\", std::env::var("SystemDrive").unwrap());
-    assert!(!tools(&own, true).contains(&"drive.format"));
+    let own = tools(&own, Tools::AllAndLock);
+    assert!(!own.contains(&"drive.format") && !own.contains(&"drive.lock"));
 }
