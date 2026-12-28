@@ -304,7 +304,7 @@ impl SettingsView {
 /// The least room for a name beside a switch or a button.
 const NAME: f32 = 110.;
 /// So that all sliders of a column are equally long. The longest single word fits.
-const SLIDER_NAME: f32 = 126.;
+const SLIDER_NAME: f32 = 112.;
 
 /// A name with its control at the right. A long name goes to a second line beside it, and a wide control below it.
 pub fn row(name: impl IntoElement, control: impl IntoElement) -> Div {

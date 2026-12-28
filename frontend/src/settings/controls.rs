@@ -107,7 +107,7 @@ pub fn slider(view: &SettingsView, label: &'static str, range: &'static Range, c
         .justify_end()
         .gap(px(12.))
         .w(letters(284., cx))
-        .min_w(px(150.))
+        .min_w(px(140.))
         .child(div().debug_selector(|| format!("slider-{label}")).flex_1().h(px(touch::target(24.))).children(slider))
         .child(
             div()
