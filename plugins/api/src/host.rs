@@ -136,7 +136,8 @@ impl Plugin {
         Self { locked: Some(memory), ..self }
     }
 
-    /// Asks one question and waits for the whole answer. `on_part` gets what arrives before the end.
+    /// Asks one question and waits for the whole answer. `on_part` gets what arrives before the end,
+    /// also after a stop, because what was done by then is done.
     ///
     /// Fails when nothing arrives for `silence`, or soon after `is_stopped` says so. Many threads may ask at
     /// the same time, but never the window's.
@@ -363,7 +364,6 @@ impl Connection {
                 Ok(FromPlugin::Done { .. } | FromPlugin::Failed { .. }) if stopped.is_some() => {
                     return Err(Broken::Error(PluginError::Stopped));
                 }
-                Ok(FromPlugin::Part { .. }) if stopped.is_some() => {}
                 Ok(FromPlugin::Part { body, .. }) => {
                     heard = Instant::now();
                     on_part(serde_json::from_value(body).map_err(broken)?);

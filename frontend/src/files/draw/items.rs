@@ -6,6 +6,7 @@ use backend_core::{
     items::{ItemKind, SortBy},
     navigation::Place,
 };
+use backend_engine::git::State;
 use gpui::{
     AccessibleAction, AnyElement, Context, Div, FontWeight, InteractiveElement, IntoElement, ParentElement, Role,
     SharedString, Stateful, StatefulInteractiveElement, Styled, Window, div, prelude::FluentBuilder, px,
@@ -89,9 +90,11 @@ impl FolderView {
                 div()
                     .flex_1()
                     .min_w_0()
+                    .when(!self.is_renamed(position), |cell| cell.flex().items_center().gap(px(8.)))
                     .text_size(px(self.text + 0.5))
                     .font_weight(self.name_weight(position))
-                    .child(self.name(position, name, cx)),
+                    .child(self.name(position, name, cx))
+                    .children(self.git_mark(position, &frame.colors)),
             )
             .children(self.sum(position))
             .children(self.column_width(SortBy::Type).map(kind))
@@ -149,6 +152,7 @@ impl FolderView {
                     .font_weight(self.name_weight(position))
                     .child(self.name(position, name, cx)),
             )
+            .children(self.git_mark(position, &frame.colors).map(|mark| mark.absolute().top(px(8.)).right(px(8.))))
     }
 
     /// Selected, or being renamed.
@@ -168,7 +172,9 @@ impl FolderView {
         let is_target = self.is_drop_target(position);
         let is_strong = self.is_strong(position) || is_target;
         let is_cut = || self.path(position).is_some_and(|path| is_cut(&path, cx));
-        let is_pale = self.rows.items[position].hidden || (frame.has_cut && is_cut());
+        let is_pale = self.rows.items[position].hidden
+            || self.git_state(position) == Some(State::Ignored)
+            || (frame.has_cut && is_cut());
         let edge = if is_target {
             colors.accent.into()
         } else if has_keyboard && frame.is_keyboard_used && !self.is_renamed(position) {
@@ -178,8 +184,9 @@ impl FolderView {
         };
         div()
             .id(("item", position))
+            .relative()
             .role(Role::ListBoxOption)
-            .aria_label(name)
+            .aria_label(self.with_git_words(position, &name))
             .when_some(self.pretends(position), |item, text| item.aria_description(text))
             .aria_selected(self.selection.is_selected(position))
             .aria_position_in_set(row + 1)

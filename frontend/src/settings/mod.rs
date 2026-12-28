@@ -193,9 +193,9 @@ impl SettingsView {
         self.asks_reset = false;
         self.change(
             |settings| {
-                // Fields that this version does not know belong to another one.
-                let other = std::mem::take(&mut settings.other);
-                *settings = Settings { other, welcomed: settings.welcomed, ..Settings::default() };
+                // Fields that this version does not know belong to another one, and servers are no setting.
+                let (other, servers) = (std::mem::take(&mut settings.other), std::mem::take(&mut settings.servers));
+                *settings = Settings { other, servers, welcomed: settings.welcomed, ..Settings::default() };
             },
             cx,
         );

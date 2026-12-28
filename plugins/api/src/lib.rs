@@ -3,8 +3,10 @@
 mod admin;
 pub mod archives;
 pub mod dialogs;
+pub mod git;
 mod host;
 mod locked;
+pub mod remote;
 mod serve;
 pub mod sharing;
 pub mod shell;

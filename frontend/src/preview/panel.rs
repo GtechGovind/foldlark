@@ -12,6 +12,7 @@ use crate::ui::{
     controls::quiet,
     icons::icon,
     motion,
+    servers::server_problem,
     text::{t, t_with},
     theme::{colors, shadow, sizes},
 };
@@ -205,6 +206,6 @@ pub(super) fn problem_text(code: &str) -> &'static str {
         "needs_other_files" => "preview.needs_other_files",
         "viewer_missing" => "preview.viewer_missing",
         "folder" => "preview.folder",
-        _ => "preview.failed",
+        _ => return server_problem(code).unwrap_or_else(|| t("preview.failed")),
     })
 }

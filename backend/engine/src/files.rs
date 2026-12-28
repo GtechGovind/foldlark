@@ -22,7 +22,7 @@ use backend_core::{
         sort_items,
     },
     logs::{Job, events},
-    navigation::{Place, nearest_folder},
+    navigation::{Place, is_remote, nearest_folder},
 };
 use backend_system::{
     apps::start_of_today,
@@ -33,6 +33,7 @@ use backend_system::{
 use crate::{
     Cancel, Events, Running,
     archives::{Archives, CANCELLED, InArchive},
+    remote::places,
 };
 
 /// While a slow folder loads, its rows are sent again this often.
@@ -128,6 +129,8 @@ impl Files {
         let running = Running::start("folder", move |events, cancel| {
             let cost = Arc::new(AtomicU64::new(0));
             let is_watched = match &place {
+                // A server tells nobody about changes.
+                Place::Folder(folder) if is_remote(folder) => false,
                 Place::Folder(folder) => {
                     // An archive is a file, so the folder it is in tells when it changes.
                     let archive = archives.split(folder);
@@ -470,9 +473,9 @@ fn today() -> Today {
 
 fn above(place: &Place, code: &str, archives: &Archives) -> Option<ItemPath> {
     match place {
-        Place::Folder(folder) if code == "not_found" => {
-            nearest_folder(folder.parent()?, |folder| folder.is_dir() || archives.is_folder(folder, &|| false))
-        }
+        Place::Folder(folder) if code == "not_found" => nearest_folder(folder.parent()?, |folder| {
+            places::is_folder(folder) || archives.is_folder(folder, &|| false)
+        }),
         _ => None,
     }
 }
@@ -501,6 +504,23 @@ fn read(
                     Err(code)
                 }
             }
+        }
+        Place::Folder(folder) if is_remote(folder) => {
+            let job = Job::start(events::REMOTE_OPEN);
+            let mut count = 0;
+            let listed = places::list(folder, &stopped, &mut |entries| {
+                count += entries.len() as u64;
+                on_batch(entries.into_iter().map(places::item).collect(), Vec::new());
+            });
+            match listed {
+                Ok(()) => job.done(Some(count)),
+                Err(OperationError::Cancelled) => drop(job),
+                Err(error) => {
+                    job.failed(error.code());
+                    return Err(error.code());
+                }
+            }
+            Ok(None)
         }
         Place::Folder(folder) => list_folder(folder, &stopped, &mut |items| on_batch(items, Vec::new()))
             .map(|_| None)

@@ -2,6 +2,7 @@
 
 mod file;
 mod menus;
+mod servers;
 #[cfg(test)]
 #[path = "../../tests/unit/settings.rs"]
 mod tests;
@@ -11,6 +12,7 @@ use serde_json::{Map, Value};
 
 pub use file::{SettingsError, SettingsFile};
 pub use menus::{MenuEdit, can_shift};
+pub use servers::{Server, ServerKind};
 
 use crate::items::SortBy;
 
@@ -25,6 +27,8 @@ pub struct Settings {
     pub show_endings: bool,
     /// A column with the SHA-256 checksum of each file.
     pub show_checksums: bool,
+    /// The branch of a Git repository, and marks on what differs from its last commit.
+    pub show_git: bool,
     pub sort_by: SortBy,
     pub sort_descending: bool,
     /// Folders come before files, in both directions.
@@ -109,6 +113,8 @@ pub struct Settings {
     pub search_apps: bool,
     /// Pages of Windows' own settings among the results of Ctrl K.
     pub search_pages: bool,
+    /// Files that Git ignores among the results of Ctrl K.
+    pub search_ignored: bool,
 
     /// What other programs add to right-click menus.
     pub other_menus: bool,
@@ -125,6 +131,8 @@ pub struct Settings {
     pub text_index: bool,
     /// The folders whose files that index reads. No others.
     pub text_index_folders: Vec<String>,
+    /// Places on other computers, in the order of the sidebar.
+    pub servers: Vec<Server>,
     /// Stay ready without a window after the last one closes.
     pub keep_running: bool,
     pub start_with_windows: bool,
@@ -151,6 +159,7 @@ impl Default for Settings {
             show_protected: false,
             show_endings: true,
             show_checksums: false,
+            show_git: true,
             sort_by: SortBy::default(),
             sort_descending: false,
             folders_first: true,
@@ -200,10 +209,12 @@ impl Default for Settings {
             other_menus: true,
             add_ons: Vec::new(),
             menus: Vec::new(),
+            search_ignored: true,
             index: true,
             index_skips: Vec::new(),
             text_index: false,
             text_index_folders: Vec::new(),
+            servers: Vec::new(),
             keep_running: true,
             start_with_windows: false,
             dialog_folders: false,

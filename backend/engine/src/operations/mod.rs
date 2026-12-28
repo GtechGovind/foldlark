@@ -23,7 +23,12 @@ mod log_tests;
 mod look;
 mod packed;
 mod reading;
+mod remote;
+#[cfg(test)]
+#[path = "../../tests/unit/operations/remote.rs"]
+mod remote_tests;
 mod repack;
+mod seen;
 mod settle;
 #[cfg(test)]
 #[path = "../../tests/unit/operations/settle.rs"]
@@ -60,6 +65,7 @@ use std::{
 use backend_core::{
     items::{ItemKind, ItemPath},
     logs,
+    navigation::is_remote,
     operations::{
         conflicts::{Answer, Conflict},
         danger::Danger,
@@ -146,6 +152,8 @@ pub enum Task {
     Restore(Vec<ItemPath>),
     /// Of one drive, such as `C:\`, or of all.
     EmptyRecycleBin(Option<ItemPath>),
+    /// Files on servers. Programs on this PC get a copy that can only be read.
+    Open(Vec<ItemPath>),
     /// The given entry of the history, or the newest one.
     Undo(Option<OperationId>),
     Redo(Option<OperationId>),
@@ -354,12 +362,13 @@ impl Job {
 
 impl Operations {
     pub(crate) fn new(shared: &Shared, archives: &Archives) -> Self {
+        let has_bin = |path: &Path| !is_remote(path) && has_recycle_bin(path);
         Self {
             shared: shared.clone(),
             archives: archives.clone(),
             turns: Turns::default(),
             settled: Arc::default(),
-            has_bin: has_recycle_bin,
+            has_bin,
             helper: Arc::default(),
             rights_notes: None,
         }

@@ -5,8 +5,9 @@ use std::{fs, ops::Range, path::Path};
 use backend_core::{
     items::{ItemKind, ItemPath},
     logs::{Job, events},
+    navigation::is_remote,
     operations::{
-        OperationError as CoreError, Step, check_target,
+        OperationError as CoreError, Stamp, Step, check_target,
         journal::{self, Direction, OperationKind, StepId},
         names,
     },
@@ -21,6 +22,7 @@ use super::{
     Event, Failure, Fetched, Operations, Question, Reply, Summary, Task,
     journal::{Journal, Reverses},
     look,
+    seen::Seen,
     settle::name_beside,
     talk::Talk,
     transfer::{Mode, Transfers},
@@ -47,16 +49,23 @@ pub struct Worker<'a> {
     pub summary: Summary,
     /// The folder where an archive was unpacked, and how the user knows it.
     pub unpacked: Option<(ItemPath, ItemPath)>,
+    /// How servers were after the last batch.
+    seen: Seen,
 }
 
 impl<'a> Worker<'a> {
     pub fn new(operations: &'a Operations, talk: &'a Talk<'a>, turn: Turn) -> Self {
-        Self { operations, talk, turn, journal: None, summary: Summary::default(), unpacked: None }
+        let (summary, seen) = (Summary::default(), Seen::default());
+        Self { operations, talk, turn, journal: None, summary, unpacked: None, seen }
     }
 
     /// Does the whole task and always ends with [`Event::Finished`].
     pub fn run(mut self, task: Task) {
-        if self.wait_turn() {
+        if let Task::Open(files) = task {
+            // It changes nothing, so it need not wait for a long copy, and nothing waits for it.
+            self.turn.leave();
+            self.open(files);
+        } else if self.wait_turn() {
             match self.operations.settle() {
                 Ok(()) => self.work(task),
                 Err(code) => self.summary.problem = Some(code),
@@ -85,6 +94,7 @@ impl<'a> Worker<'a> {
             Task::Edit { items, changes, inside } => self.edit(items, &changes, inside),
             Task::Restore(items) => self.restore(&items),
             Task::EmptyRecycleBin(drive) => self.empty_bin(drive.as_deref()),
+            Task::Open(files) => self.open(files),
             Task::Undo(id) => self.reverse(Direction::Undo, id),
             Task::Redo(id) => self.reverse(Direction::Redo, id),
             Task::Extract { archives, to, layout } => self.extract(&archives, &to, layout),
@@ -100,10 +110,18 @@ impl<'a> Worker<'a> {
         if self.operations.archives.split(folder).is_some() {
             return self.add_to_archive(mode == Mode::Move, items, folder);
         }
-        let checked = match fs::canonicalize(folder) {
-            Ok(real) => check_target(&look::all_real(&items), &real).map_err(|error| error.code()),
-            Err(error) => Err(OperationError::from(error).code()),
+        let real = if is_remote(folder) {
+            match look::look(folder) {
+                Ok(Some(Stamp { kind: ItemKind::Folder, .. })) => Ok(folder.to_owned()),
+                Ok(_) => Err(OperationError::NotFound),
+                Err(reason) => Err(reason),
+            }
+        } else {
+            fs::canonicalize(folder).map_err(OperationError::from)
         };
+        let checked = real
+            .map_err(|reason| reason.code())
+            .and_then(|real| check_target(&look::all_real(&items), &real).map_err(|error| error.code()));
         if let Err(code) = checked {
             return self.refuse(code);
         }
@@ -243,6 +261,7 @@ impl<'a> Worker<'a> {
             self.forget(&given_up.iter().map(|at| ids[*at]).collect::<Vec<_>>());
             let batch: Vec<Step> = ready.iter().map(|at| steps[*at].clone()).collect();
             let outcomes = self.perform(&batch, phase > 0, heard);
+            self.seen = Seen::default();
             let mut not_done = Vec::new();
             for (at, outcome) in ready.into_iter().zip(outcomes) {
                 let last = phase + 1 == units[order[at].0].steps.len();
@@ -326,7 +345,7 @@ impl<'a> Worker<'a> {
         }
         // Undo only removes these when they still look like this.
         let removes = matches!(step, Step::Copy { .. } | Step::New { .. } | Step::Restore { .. } | Step::Unpack { .. });
-        let made = step.target().filter(|_| removes).and_then(|path| look::look_inside(path).ok()?);
+        let made = step.target().filter(|_| removes).and_then(|path| self.seen.look_inside(path).ok()?);
         let bin = now_at.filter(|_| matches!(step, Step::Recycle { .. }));
         let marked = self.store(|store| journal::mark_done(store, id, made, bin));
         self.note_history(marked);

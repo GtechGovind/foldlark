@@ -11,6 +11,7 @@ use std::{
 use backend_core::{
     items::{ItemKind, ItemPath},
     logs::{self, events},
+    navigation::is_remote,
     operations::{
         admin::{AdminWork, Carry, MOST_ITEMS, RightsNote, Seen, belongs_to_windows, must_stay},
         danger::{Danger, DeleteRequest, ProtectedPlaces, check_delete},
@@ -80,8 +81,8 @@ pub fn as_admin(task: &Task, failures: &[Failure]) -> Option<Task> {
     let refused: Vec<&Failure> = failures.iter().filter(|failure| failure.code == NEEDS_RIGHTS).collect();
     let first = refused.first()?;
     // The helper works with files on the disk. Going by the names is quick enough for the window.
-    let is_packed = |path: &Path| path.parent().is_some_and(may_be_inside);
-    if refused.iter().any(|failure| is_packed(&failure.path) || failure.to.as_deref().is_some_and(is_packed)) {
+    let is_elsewhere = |path: &Path| is_remote(path) || path.parent().is_some_and(may_be_inside);
+    if refused.iter().any(|failure| is_elsewhere(&failure.path) || failure.to.as_deref().is_some_and(is_elsewhere)) {
         return None;
     }
     let pairs = |moving| {

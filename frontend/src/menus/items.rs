@@ -3,7 +3,7 @@
 use backend_core::{
     actions::{ActionId, Shortcut, Situation},
     items::ItemPath,
-    navigation::Place,
+    navigation::{Place, is_remote},
 };
 use backend_engine::{
     archives::{is_archive, stem},
@@ -76,7 +76,7 @@ fn empty_space(folder: &ItemPath, now: &Situation, shown: Shown) -> Menu {
         if now.in_archive {
             vec![copy_folder_path(folder)]
         } else {
-            vec![copy_folder_path(folder), show_in_explorer(folder), properties(std::slice::from_ref(folder))]
+            [vec![copy_folder_path(folder)], about(std::slice::from_ref(folder))].concat()
         },
     ])
 }
@@ -138,9 +138,13 @@ fn in_folder(folder: &ItemPath, items: &[ItemPath], now: &Situation, kind: Optio
         packing.insert(0, extract(items, now));
         packing.push(Row::action(ActionId::TestArchive, "check-circle", "menus.test_archive", now));
     }
+    if now.on_server {
+        packing.clear();
+    }
     let copy_path = Row::action(ActionId::CopyPath, "link", "menus.copy_path", now);
     let share = Row::action(ActionId::Share, "share", "menus.share", now);
-    let more = [verbs(items, kind), vec![share, send_to(), copy_path]].concat();
+    let more =
+        if now.on_server { vec![copy_path] } else { [verbs(items, kind), vec![share, send_to(), copy_path]].concat() };
     // In a selected folder, otherwise in the open one like the shortcut.
     let terminal = match items {
         [inner] if is_folder(items, kind) => terminals(inner, None),
@@ -173,7 +177,11 @@ fn on_home(first: &ItemPath, items: &[ItemPath], kind: Option<&Kind>) -> Menu {
     let share = Row::ask("share", "menus.share", Command::Share(items.to_vec()));
     let paths = items.to_vec();
     let copy_path = Row::run("link", "menus.copy_path", move |_, cx| copy_paths(&paths, cx));
-    let more = [verbs(items, kind), vec![share, send_to(), copy_path]].concat();
+    let more = if is_remote(first) {
+        vec![copy_path]
+    } else {
+        [verbs(items, kind), vec![share, send_to(), copy_path]].concat()
+    };
     let terminal = if is_folder(items, kind) { terminals(first, None) } else { Vec::new() };
     Menu::new(vec![open, more, terminal, about(items)])
 }
@@ -206,18 +214,23 @@ pub fn apps_menu(apps: Apps, file: &ItemPath) -> Menu {
 /// Open, and what else opens one item: a tab for a folder, another app for a file.
 fn opening(items: &[ItemPath], kind: Option<&Kind>, open: Row, new_tab: impl Fn() -> Row) -> Vec<Row> {
     let mut rows = vec![open];
-    if is_folder(items, kind) || matches!(items, [one] if is_archive(one)) {
+    if is_folder(items, kind) || matches!(items, [one] if is_archive(one) && !is_remote(one)) {
         rows.push(new_tab());
     }
     if let [file] = items
         && !is_folder(items, kind)
+        && !is_remote(file)
     {
         rows.push(Row::new("grid", "menus.open_with", Choice::ChooseApp(file.clone())));
     }
     rows
 }
 
+/// Nothing for a folder on a server, which other programs cannot see.
 pub fn terminals(folder: &ItemPath, shortcut: Option<Shortcut<'static>>) -> Vec<Row> {
+    if is_remote(folder) {
+        return Vec::new();
+    }
     let open = |as_admin| Command::OpenTerminal { folder: folder.clone(), as_admin };
     vec![
         Row { shortcut, ..Row::ask("terminal", "menus.open_terminal", open(false)) },
@@ -256,6 +269,10 @@ fn is_folder(items: &[ItemPath], kind: Option<&Kind>) -> bool {
 }
 
 fn about(items: &[ItemPath]) -> Vec<Row> {
+    // Nothing of Windows and of other programs reaches a server.
+    if items.iter().any(|item| is_remote(item)) {
+        return Vec::new();
+    }
     let mut rows = Vec::new();
     if let [item] = items {
         rows.push(show_in_explorer(item));

@@ -2,7 +2,10 @@
 
 use std::{rc::Rc, sync::Arc, time::Duration};
 
-use backend_core::{items::ItemPath, navigation::Place};
+use backend_core::{
+    items::ItemPath,
+    navigation::{Place, is_remote},
+};
 use backend_engine::{
     Running,
     menus::{AddOn, Entry, Image, Place as SendPlace, Target},
@@ -30,7 +33,7 @@ const SEND_TO: &str = "menus.send_to";
 const OTHER: &str = "menus.other";
 const WAITING: &str = "menus.others.looking";
 
-/// What to ask other programs about. `None` for places that are not on a disk, such as an open archive.
+/// What to ask other programs about. `None` for places that are not on a disk, such as an open archive or a server.
 pub fn target(request: &Request) -> Option<Target> {
     if request.now.in_archive {
         return None;
@@ -41,6 +44,9 @@ pub fn target(request: &Request) -> Option<Target> {
         (Place::Folder(_) | Place::Home, [first, ..]) => first.parent().unwrap_or(first).to_path_buf(),
         _ => return None,
     };
+    if is_remote(&folder) {
+        return None;
+    }
     (request.items.len() <= MOST_ITEMS).then(|| Target { folder, items: request.items.clone(), is_drop: false })
 }
 

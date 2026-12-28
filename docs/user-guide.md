@@ -5,7 +5,7 @@ version 0.1.0.
 
 Contents: [Install](#install) · [The window](#the-window) · [Folders](#folders) · [Working with files](#working-with-files) ·
 [Undo](#undo-and-the-history) · [Search](#search-and-commands) · [Preview](#preview) · [Home](#home) ·
-[Tabs and two sides](#tabs-and-two-sides) · [Recycle Bin](#recycle-bin) · [In place of File Explorer](#in-place-of-file-explorer) ·
+[Tabs and two sides](#tabs-and-two-sides) · [Servers and Linux](#servers-and-linux) · [Recycle Bin](#recycle-bin) · [In place of File Explorer](#in-place-of-file-explorer) ·
 [Settings](#settings) · [Shortcuts](#shortcuts) · [Known limits](#known-limits)
 
 ## Install
@@ -36,7 +36,7 @@ Windows. **Skip** changes nothing. All of it is in Settings, too.
 - **Title bar.** The tabs, a button for a new tab, the search field, and the buttons of the window. Drag an empty
   part to move the window.
 - **Sidebar.** Home, Downloads, Recycle Bin, and three sections: **Pinned** (your pins), **Drives**, and
-  **Elsewhere** (network drives). Settings and the list of shortcuts are at the bottom. While files are copied, moved
+  **Elsewhere** (network drives, servers, and Linux systems on this PC). Settings and the list of shortcuts are at the bottom. While files are copied, moved
   or deleted, a card with the progress appears above them.
 - **Sheets.** The open folder is a sheet. The folders above it lie behind it as narrower sheets, so the way back
   stays in sight. Click a sheet behind to go there.
@@ -112,6 +112,22 @@ gone, the nearest folder above it that still exists is offered.
 
 The order, the groups and the view are the same for every folder. They are not remembered for each folder
 separately.
+
+### Git
+
+In a folder of a Git repository, the head shows the branch, and each item that differs from the last commit has a mark:
+
+| Mark | Meaning |
+|---|---|
+| Pencil | Changed since the last commit |
+| Plus | Not in Git yet |
+| Check mark | Ready for the next commit |
+| Warning sign | Two versions to join |
+| Pale name | Ignored by Git |
+
+A folder has the mark of what is inside it. The head also says how many files of the last commit are missing here. The
+marks follow every change by themselves. Foldlark only reads the repository, never changes it, and does not need Git.
+A switch in Settings, page "Files and folders", turns this off.
 
 ### Filter
 
@@ -399,6 +415,48 @@ Each side of a split tab has its own folder and its own history. Ctrl+Shift+P ag
 Open tabs are not restored when the app is started again. A new window opens where the last one was, with the same
 size.
 
+## Servers and Linux
+
+Folders on other computers open beside your own, in the same list. **Connect to a server** is in the section
+**Elsewhere** of the sidebar and in the search box (Ctrl+K).
+
+| Kind | Used for | Private on the way |
+|---|---|---|
+| SFTP | Linux and other servers that allow SSH | Always |
+| FTP | Old servers and some devices | Never |
+| WebDAV | Nextcloud, many network drives | Yes, unless "Without encryption" is on |
+| S3 | Storage of Amazon and of others with the same protocol | Yes, unless "Without encryption" is on |
+
+Give the server a name and an address. A whole address such as `https://me@files.example.com:8443/shared` can be
+pasted: its parts go to the right boxes. A connection that is not private says so in the form and in the sidebar.
+SFTP can use a key file, and needs "OpenSSH Client", an optional part of Windows that is usually there.
+
+**Password.** Windows keeps it in its Credential Manager, never the app. Without "Remember the password" it is
+forgotten when you sign out of Windows. When a server wants a password that is not there, the app asks.
+
+**The right server.** The first time, SFTP shows the key of the server and asks whether it is the right one. If a
+known server has another key later, nothing is sent, and the app warns you. Servers with encryption on the web must
+prove who they are with a valid certificate. There is no way to go on without one.
+
+**Change or remove.** Right-click the server in the sidebar, or press F2 or Delete on it. Removing it changes nothing
+on the server.
+
+What works there: open, copy and move in both directions, rename, delete, new folder and new file, two sides, tabs,
+undo and preview. A few things are different:
+
+- A lost connection is made again by itself, and a copy goes on where it stopped. Over WebDAV, a file that is sent to
+  the server starts again from its beginning.
+- Servers have no Recycle Bin. Deleting and replacing are for good, and the app asks first.
+- A file opens as a copy that can only be read. To change it, copy it to this PC and back.
+- The app cannot see changes that others make. F5 shows them.
+- Search does not look on servers. The filter (Ctrl+F) works.
+- Other programs cannot use these folders, so a terminal, File Explorer, Properties, and pasting or dragging into other
+  programs do not work there. Copy the files to this PC first.
+- Links to folders inside a copied folder are left out, and the end of the copy says so.
+
+**Linux.** Systems of the Windows Subsystem for Linux are in the same section. Opening one starts it. The details
+panel shows the rights and the owner of a file there, and a terminal opens inside the system.
+
 ## Recycle Bin
 
 The Recycle Bin in the sidebar lists your deleted items, with the folder each one came from.
@@ -466,6 +524,7 @@ Animations on, the app follows the animation setting of Windows.
 | Hidden files | On, Off | Off |
 | File name endings | On, Off | On |
 | Protected Windows files | On, Off | Off |
+| Git branch and changes | On, Off | On |
 | Sort by | Name, Changed, Type or Size, in either direction | Name, A to Z |
 | Group by | Nothing, Last change | Nothing |
 | Folders first | On, Off | On |
@@ -495,6 +554,7 @@ Animations on, the app follows the animation setting of Windows.
 | Look in | One switch for each drive | All on |
 | Apps | Show apps among the results | On |
 | Windows settings | Show pages of Windows Settings among the results | On |
+| Files that Git ignores | Show them among the results | On |
 | Starts in | Everywhere, The open folder | Everywhere |
 | Find files by name at once | The list of all file names: On, Off | On |
 
@@ -615,7 +675,7 @@ while you type in a text box.
 
 These actions are in menus and in the search box: Duplicate tab, Pin or unpin tab, Move tab to a new window, Recycle
 Bin, Larger icons, Smaller icons, Sort by name, date, type or size, Open with, Open terminal here as administrator,
-Open in File Explorer, Pin, New file, Restore, Empty Recycle Bin, Undo history.
+Open in File Explorer, Pin, New file, Restore, Empty Recycle Bin, Undo history, Connect to a server.
 
 ## Known limits
 
@@ -625,7 +685,7 @@ Open in File Explorer, Pin, New file, Restore, Empty Recycle Bin, Undo history.
 - Items that other programs add to the right-click menu of File Explorer are not shown.
 - A shortcut to a file cannot be made yet. Holding Alt while dragging, and "Make a shortcut here", only show a
   message.
-- Search finds names, not text inside files.
+- Search finds names, not text inside files, and nothing on servers.
 - The preview shows pictures and text. PDF, video, sound and office documents show their icon.
 - The zip version finds a new version but does not replace itself. It opens the page to download it from.
 - The undo history keeps every change and has no way to clear it in the app. Removing the app with its data, or

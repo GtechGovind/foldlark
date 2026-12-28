@@ -7,6 +7,7 @@ mod cut;
 mod draw;
 mod facts;
 mod filter;
+mod git;
 mod input;
 mod lines;
 mod rows;
@@ -22,6 +23,9 @@ mod tests_archives;
 #[cfg(test)]
 #[path = "../../tests/unit/files/change.rs"]
 mod tests_change;
+#[cfg(test)]
+#[path = "../../tests/unit/files/git.rs"]
+mod tests_git;
 #[cfg(test)]
 #[path = "../../tests/unit/files/groups.rs"]
 mod tests_groups;
@@ -47,11 +51,12 @@ pub use draw::icons::{file_icon, kind_icon};
 pub use facts::{FolderFacts, ShownAs};
 pub use input::drag::packed_files_ready;
 
+pub use git::Branch;
 use std::path::Path;
 
 use backend_core::{
     items::{ItemKind, ItemPath, Jump, SavedSelection, Selection},
-    navigation::{Place, Visit},
+    navigation::{Place, Visit, is_remote},
     settings::Settings,
 };
 use backend_engine::{
@@ -67,7 +72,7 @@ use crate::{
     app::{Backend, Command, Run},
     files::{
         draw::header::Columns, draw::pictures::Pictures, draw::states::State, draw::sums::Sums, filter::FilterBar,
-        input::mouse::Pointer, input::rename::Renaming, settings::Chosen, sizes::TEXT_LINE,
+        git::Git, input::mouse::Pointer, input::rename::Renaming, settings::Chosen, sizes::TEXT_LINE,
     },
     ui::theme::sizes,
 };
@@ -131,6 +136,7 @@ pub struct FolderView {
     columns: Columns,
     clock_offset: i64,
 
+    git: Git,
     pictures: Pictures,
     sums: Sums,
     filter: Option<FilterBar>,
@@ -182,6 +188,7 @@ impl FolderView {
             columns: Columns::default(),
             clock_offset: engine.files.clock_offset(),
             sums: Sums::default(),
+            git: Git::default(),
             pictures: Pictures::default(),
             filter: None,
             renaming: None,
@@ -282,8 +289,11 @@ impl FolderView {
         self.rows.items.get(item).is_some_and(|item| item.kind == ItemKind::Folder)
     }
 
-    /// A file that opens like a folder.
+    /// A file that opens like a folder. On a server it would have to come here first, so there it opens like others.
     fn is_archive(&self, item: usize) -> bool {
+        if matches!(&self.place, Place::Folder(folder) if is_remote(folder)) {
+            return false;
+        }
         let item = self.rows.items.get(item).filter(|item| item.kind == ItemKind::File);
         item.is_some_and(|item| is_archive(Path::new(&item.name)))
     }

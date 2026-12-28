@@ -22,6 +22,7 @@
   "action.go_home": "Home",
   "action.open_recycle_bin": "Recycle Bin",
   "action.edit_address": "Type a folder path",
+  "action.connect_to_server": "Connect to a server",
   "action.refresh": "Refresh",
   "action.view_details": "Show as list",
   "action.view_icons": "Show as icons",

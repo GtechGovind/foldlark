@@ -19,6 +19,7 @@ use crate::{
     search::{Answer, LIMIT, Send, State},
     session::find_drives,
     text_index::TextIndex,
+    unignored::Unignored,
 };
 
 /// The plugin says at least twice in a second that it goes on. One slow drive may hold it up for a while.
@@ -39,7 +40,15 @@ pub struct InsideFiles {
 }
 
 /// Sends what is found as it comes. The last answer is `Complete`.
-pub fn find(plugin: &Plugin, index: &TextIndex, words: &Words, scope: &Scope, events: Send, cancel: &Cancel) {
+pub fn find(
+    plugin: &Plugin,
+    index: &TextIndex,
+    words: &Words,
+    scope: &Scope,
+    unignored: &mut Unignored,
+    events: Send,
+    cancel: &Cancel,
+) {
     let state = State::ReadingFiles;
     let mut answer = Answer { found: Vec::new(), total: 0, state, inside: Some(InsideFiles::default()) };
     let has_text = words.inside().is_some_and(|inside| !Inside::is_empty(inside));
@@ -64,7 +73,14 @@ pub fn find(plugin: &Plugin, index: &TextIndex, words: &Words, scope: &Scope, ev
         match part {
             TextPart::Hits(hits) => {
                 let is_ours = |found: &Found| places.iter().any(|place| is_within(&found.path, place));
-                answer.add(hits.into_iter().filter_map(checked).filter(|(found, _)| is_ours(found)));
+                let hits = hits.into_iter().filter_map(checked).filter(|(found, _)| is_ours(found));
+                let (found, lines): (Vec<_>, Vec<_>) = hits.unzip();
+                let mut lines: HashMap<_, _> = found.iter().map(|found| found.path.clone()).zip(lines).collect();
+                let found = unignored.only(found);
+                answer.add(found.into_iter().filter_map(|found| {
+                    let line = lines.remove(&found.path)?;
+                    Some((found, line))
+                }));
             }
             TextPart::Progress(looked) => answer.looked(looked, false),
         }

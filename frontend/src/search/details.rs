@@ -174,6 +174,7 @@ fn sign_of(action: ActionId) -> &'static str {
         ActionId::OpenSettings => "gear",
         ActionId::ShowHelp => "help",
         ActionId::GoHome => "home",
+        ActionId::ConnectToServer => "network",
         ActionId::GoBack => "back",
         ActionId::GoForward => "forward",
         ActionId::GoUp => "up",

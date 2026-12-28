@@ -7,13 +7,16 @@ use windows::{
         Foundation::{ERROR_FILE_NOT_FOUND, WIN32_ERROR},
         System::Registry::{
             HKEY, HKEY_CLASSES_ROOT, HKEY_CURRENT_USER, HKEY_LOCAL_MACHINE, KEY_READ, KEY_WRITE, REG_DWORD,
-            REG_EXPAND_SZ, REG_OPTION_NON_VOLATILE, REG_SAM_FLAGS, REG_SZ, REG_VALUE_TYPE, RRF_RT_REG_SZ, RegCloseKey,
-            RegCreateKeyExW, RegDeleteKeyW, RegDeleteTreeW, RegDeleteValueW, RegEnumKeyExW, RegEnumValueW,
-            RegGetValueW, RegOpenKeyExW, RegQueryInfoKeyW, RegQueryValueExW, RegSetValueExW,
+            REG_EXPAND_SZ, REG_NOTIFY_CHANGE_LAST_SET, REG_NOTIFY_CHANGE_NAME, REG_OPTION_NON_VOLATILE, REG_SAM_FLAGS,
+            REG_SZ, REG_VALUE_TYPE, RRF_RT_REG_SZ, RegCloseKey, RegCreateKeyExW, RegDeleteKeyW, RegDeleteTreeW,
+            RegDeleteValueW, RegEnumKeyExW, RegEnumValueW, RegGetValueW, RegNotifyChangeKeyValue, RegOpenKeyExW,
+            RegQueryInfoKeyW, RegQueryValueExW, RegSetValueExW,
         },
     },
     core::{HSTRING, PWSTR, Result},
 };
+
+use crate::signal::Signal;
 
 /// An open key. Paths are below it.
 pub struct Key(HKEY);
@@ -63,6 +66,11 @@ impl Value {
 
     pub fn into_bytes(self) -> Vec<u8> {
         self.data
+    }
+
+    #[cfg(test)]
+    pub fn from_number(number: u32) -> Self {
+        Self { kind: REG_DWORD, data: number.to_le_bytes().into() }
     }
 }
 
@@ -171,6 +179,13 @@ impl Key {
         (0..).map_while(next).collect()
     }
 
+    /// Sets `changed` once, when something in this key or below it changes.
+    pub fn tell_changes(&self, changed: &Signal) -> Result<()> {
+        let what = REG_NOTIFY_CHANGE_NAME | REG_NOTIFY_CHANGE_LAST_SET;
+        // SAFETY: the key and the event are open. When either is closed Windows forgets the wish.
+        unsafe { RegNotifyChangeKeyValue(self.0, true, what, Some(changed.handle()), true) }.ok()
+    }
+
     /// Writes a value, or removes it for `None`.
     pub fn write(&self, path: &str, name: &str, value: Option<&Value>) -> Result<()> {
         let name = HSTRING::from(name);
@@ -260,4 +275,4 @@ pub(crate) fn registry_text(root: HKEY, path: &str) -> Option<String> {
 
 #[cfg(test)]
 #[path = "../../tests/unit/shell/registry.rs"]
-pub(super) mod tests;
+pub(crate) mod tests;

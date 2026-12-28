@@ -22,6 +22,7 @@ use std::{
     time::SystemTime,
 };
 
+use backend_core::navigation::is_remote;
 use backend_system::{
     folders::Rgb,
     media::{Pixels, ThumbnailCache, Wanted as SystemWanted},
@@ -29,8 +30,9 @@ use backend_system::{
 
 use plugin_api::Plugin;
 
-use crate::{Running, Shared, archives::Archives};
+use crate::{Running, Shared, archives::Archives, remote::copies::copy_of};
 use pictures::Slots;
+use preview::MAX_FAR_PICTURE;
 
 pub use facts::PictureFacts;
 pub use glance::Glance;
@@ -283,8 +285,11 @@ impl Media {
 }
 
 impl Parts {
-    /// The file itself, or for one in an archive the copy that the preview has taken out already.
+    /// The file itself, or for one in an archive or on a server the copy that the preview has made already.
     fn on_disk(&self, path: PathBuf, stopped: &dyn Fn() -> bool) -> Result<PathBuf, &'static str> {
+        if is_remote(&path) {
+            return copy_of(&path, MAX_FAR_PICTURE, stopped, &mut |_| ()).map_err(|error| error.code());
+        }
         if !self.archives.is_inside(&path) {
             return Ok(path);
         }

@@ -76,3 +76,9 @@ fn network_folders_get_a_letter_in_the_prompt() {
     assert_eq!(arguments(r"C:\a"), (0, 0));
     assert_eq!(arguments(r"\\server\share\a"), (1, 1));
 }
+
+#[test]
+fn a_folder_in_linux_opens_linux() {
+    assert_eq!(quoted(&for_linux("Ubuntu", "/home/a b")), r#""--distribution" "Ubuntu" "--cd" "/home/a b""#);
+    assert_eq!(quoted(&[r#"a" --exec "x"#, r"b\", r#"c\"d"#]), r#""a\" --exec \"x" "b\\" "c\\\"d""#);
+}

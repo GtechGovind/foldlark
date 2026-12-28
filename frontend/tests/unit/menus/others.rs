@@ -62,6 +62,7 @@ fn only_real_files_are_asked_about() {
         items,
         place,
         now: folder_with(1),
+        is_folder: false,
         shown: Default::default(),
         position: Default::default(),
         run: Rc::new(|_, _, _| {}),
@@ -71,6 +72,7 @@ fn only_real_files_are_asked_about() {
     assert_eq!(asked(request(folder(), vec![])), Some("C:/a".into()));
     assert_eq!(asked(request(folder(), vec!["C:/a/deep/b.txt".into()])), Some("C:/a/deep".into()));
     assert_eq!(asked(request(Place::Home, vec![r"D:\".into()])), Some(r"D:\".into()));
+    assert_eq!(asked(request(Place::Folder(r"\\.\@Office\a".into()), vec![])), None);
     assert_eq!(asked(request(Place::RecycleBin, vec!["C:/a/b".into()])), None);
     assert_eq!(asked(request(Place::Home, vec![])), None);
     assert_eq!(asked(request(folder(), vec!["C:/a/b".into(); MOST_ITEMS + 1])), None);

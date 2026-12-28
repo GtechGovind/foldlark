@@ -32,6 +32,8 @@ pub const FILE_OPEN: &str = "file.open";
 pub const FILTER_APPLY: &str = "filter.apply";
 pub const FOLDER_OPEN: &str = "folder.open";
 pub const FOLDER_WATCH: &str = "folder.watch";
+/// The states of a folder's files are known. Those of its folders may follow.
+pub const GIT_STATUS: &str = "git.status";
 pub const HOME_OPEN: &str = "home.open";
 pub const HOME_RANK: &str = "home.rank";
 pub const HOME_SAVE: &str = "home.save";
@@ -55,6 +57,8 @@ pub const PROPERTIES_OPEN: &str = "properties.open";
 pub const PROPERTIES_SAVE: &str = "properties.save";
 pub const RECYCLE_RESTORE: &str = "recycle.restore";
 pub const SEARCH_CONTENT: &str = "search.content";
+/// A folder on a server was opened, or the app signed in there.
+pub const REMOTE_OPEN: &str = "remote.open";
 pub const SEARCH_RUN: &str = "search.run";
 pub const SECURITY_READ: &str = "security.read";
 pub const SECURITY_SCAN: &str = "security.scan";

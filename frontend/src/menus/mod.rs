@@ -31,7 +31,8 @@ use crate::app::{Backend, Run};
 
 pub use layer::{MenuLayer, layer};
 pub use parts::{
-    Dropped, Heard, arrange_menu, drive_menu, drop_menu, new_menu, pin_menu, sort_menu, tab_menu, view_menu,
+    Dropped, Heard, arrange_menu, drive_menu, drop_menu, new_menu, pin_menu, server_menu, sort_menu, tab_menu,
+    view_menu,
 };
 pub use rows::{Choice, Menu, Row};
 pub use work::{choose_app, copy_paths, give, problem, show_windows_properties};
@@ -54,6 +55,8 @@ pub struct Shown {
 pub struct Request {
     /// Empty for the folder itself.
     pub items: Vec<ItemPath>,
+    /// Whether the only item is a folder, as the list shows it.
+    pub is_folder: bool,
     pub place: Place,
     pub now: Situation,
     pub shown: Shown,

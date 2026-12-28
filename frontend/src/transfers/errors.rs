@@ -1,6 +1,6 @@
 //! What the error codes of the engine mean, in plain words.
 
-use crate::ui::text::t;
+use crate::ui::{servers::server_problem, text::t};
 
 pub(super) const ERRORS: [&str; 63] = [
     "transfers.error.access_denied",
@@ -70,6 +70,9 @@ pub(super) const ERRORS: [&str; 63] = [
 
 /// What a code of the engine means.
 pub fn error(code: &str) -> &'static str {
+    if let Some(problem) = server_problem(code) {
+        return problem;
+    }
     let is_it = |key: &&&str| key.strip_prefix("transfers.error.") == Some(code);
     t(ERRORS.iter().find(is_it).copied().unwrap_or("transfers.error.failed"))
 }

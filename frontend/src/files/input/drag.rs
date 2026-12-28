@@ -5,7 +5,7 @@ use std::{path::Path, sync::Arc};
 use backend_core::{
     items::{ItemKind, ItemPath},
     logs::{Job, events},
-    navigation::Place,
+    navigation::{Place, address_parts},
     operations::check_target,
 };
 use backend_engine::{
@@ -284,7 +284,8 @@ impl FolderView {
 }
 
 fn name_of(folder: &Path) -> String {
-    folder.file_name().unwrap_or(folder.as_os_str()).to_string_lossy().into_owned()
+    let whole = || address_parts(folder).pop().map(|part| part.name).unwrap_or_default();
+    folder.file_name().map_or_else(whole, |name| name.to_string_lossy().into_owned())
 }
 
 /// Drags `files` until the user lets go. `packed` are their places in an archive.

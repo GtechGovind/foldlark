@@ -8,7 +8,7 @@ use std::{
 
 use backend_core::{
     items::{Item, ItemKind},
-    navigation::Place,
+    navigation::{Place, is_remote},
 };
 use gpui::{
     AnyElement, Context, FontWeight, InteractiveElement, IntoElement, ParentElement, Role, SharedString,
@@ -66,9 +66,11 @@ impl Sums {
 }
 
 impl FolderView {
-    /// `None` when it is off, or when names would get too little room.
+    /// `None` when it is off, when names would get too little room, and where files are not on this PC's disks.
     pub(in crate::files) fn sum_width(&self) -> Option<f32> {
-        let is_on = self.chosen.checksums && self.icons.is_none() && matches!(self.place, Place::Folder(_));
+        let is_on_disk =
+            matches!(&self.place, Place::Folder(folder) if !is_remote(folder)) && self.rows.archive.is_none();
+        let is_on = self.chosen.checksums && self.icons.is_none() && is_on_disk;
         (is_on && self.left_by_columns() - WIDTH - GAP >= NARROWEST_NAME).then_some(WIDTH)
     }
 

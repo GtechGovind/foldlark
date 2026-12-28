@@ -2,6 +2,7 @@
 
 use std::path::Path;
 
+use backend_core::navigation::{is_remote, split_remote};
 use gpui::{App, Context, FontWeight, IntoElement, Role, div, prelude::*, px};
 
 use super::{Content, Preview, Shown, panel::HEADER};
@@ -63,7 +64,7 @@ pub fn header(shown: &Shown, cx: &mut Context<Preview>) -> impl IntoElement + us
                 ),
         )
         .child(div().flex().children(buttons))
-        .when(can_open && !is_in_bin(&shown.path), |header| {
+        .when(can_open && !is_in_bin(&shown.path) && !is_remote(&shown.path), |header| {
             let share = icon_button("preview-share", "share", t("preview.share"));
             header.child(
                 share
@@ -102,6 +103,9 @@ fn facts(shown: &Shown, cx: &App) -> String {
 
 /// The computer that has the file, such as "nas.local" of `\\\\nas.local\\photos`.
 fn server(path: &Path) -> Option<String> {
+    if let Some((name, _)) = split_remote(path) {
+        return Some(name);
+    }
     let path = path.to_str()?.strip_prefix(r"\\")?;
     path.split('\\').next().map(str::to_owned).filter(|name| !name.is_empty())
 }

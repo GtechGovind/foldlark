@@ -40,6 +40,8 @@ pub enum OperationError {
     NotKept,
     /// This drive or this edition of Windows cannot do it.
     NotSupported,
+    /// A server said no, or could not be asked. The code says why.
+    Remote(&'static str),
     /// The job stopped before this item was finished.
     Cancelled,
     /// Windows gave a reason that has no code of ours.
@@ -68,6 +70,7 @@ impl OperationError {
             Self::SeveralNames => "several_names",
             Self::NotKept => "not_kept",
             Self::NotSupported => "not_supported",
+            Self::Remote(code) => code,
             Self::Cancelled => "cancelled",
             Self::Failed => "failed",
         }

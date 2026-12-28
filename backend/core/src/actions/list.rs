@@ -86,6 +86,7 @@ actions! {
     GoHome            "action.go_home"             Window alt("home"), [];
     OpenRecycleBin    "action.open_recycle_bin"    Window None, [];
     EditAddress       "action.edit_address"        Window alt("d"), [];
+    ConnectToServer   "action.connect_to_server"   Window None, [];
     Refresh           "action.refresh"             Window key("f5"), [];
 
     // How the folder looks.
@@ -113,10 +114,10 @@ actions! {
     // The selected items.
     Open              "action.open"                Files key("enter"), [Selection];
     OpenInNewTab      "action.open_in_new_tab"     Files ctrl("enter"), [Selection];
-    OpenWith          "action.open_with"           Files None, [Selection, Folder, OnDisk];
-    OpenTerminal      "action.open_terminal"       Files shift("f4"), [Folder, OnDisk];
-    OpenTerminalAsAdmin "action.open_terminal_as_admin" Files None, [Folder, OnDisk];
-    ShowInExplorer    "action.show_in_explorer"    Files None, [Folder, OnDisk];
+    OpenWith          "action.open_with"           Files None, [Selection, Folder, OnDisk, OnThisPc];
+    OpenTerminal      "action.open_terminal"       Files shift("f4"), [Folder, OnDisk, OnThisPc];
+    OpenTerminalAsAdmin "action.open_terminal_as_admin" Files None, [Folder, OnDisk, OnThisPc];
+    ShowInExplorer    "action.show_in_explorer"    Files None, [Folder, OnDisk, OnThisPc];
     Preview           "action.preview"             Files key("space"), [Selection];
     Pin               "action.pin"                 Files None, [Selection, OnDisk];
     Cut               "action.cut"                 Files ctrl("x"), [Selection, Folder, OnDisk];
@@ -127,9 +128,9 @@ actions! {
     Rename            "action.rename"              Files key("f2"), [OneItem, Folder, CanChange];
     Delete            "action.delete"              Files key("delete"), [Selection, Folder, CanChange];
     DeleteForever     "action.delete_forever"      Files shift("delete"), [Selection, CanChange];
-    CheckForViruses   "action.check_for_viruses"   Files None, [Folder, OnDisk];
-    OlderVersions     "action.older_versions"      Files None, [Folder, OnDisk];
-    ShowProperties    "action.show_properties"     Files alt("enter"), [Folder, OnDisk];
+    CheckForViruses   "action.check_for_viruses"   Files None, [Folder, OnDisk, OnThisPc];
+    OlderVersions     "action.older_versions"      Files None, [Folder, OnDisk, OnThisPc];
+    ShowProperties    "action.show_properties"     Files alt("enter"), [Folder, OnDisk, OnThisPc];
     NewFolder         "action.new_folder"          Files ctrl_shift("n"), [Folder, CanChange];
     NewFile           "action.new_file"            Files None, [Folder, CanChange];
     RestoreFromBin    "action.restore_from_bin"    Files None, [Selection, RecycleBin];
@@ -140,7 +141,7 @@ actions! {
     ExtractToFolder   "action.extract_to_folder"   Files None, [Folder, Archives];
     ExtractSmart      "action.extract_smart"       Files None, [Folder, Archives];
     ExtractTo         "action.extract_to"          Files None, [Folder, Packed];
-    MakeArchive       "action.make_archive"        Files None, [Selection, Folder, OnDisk];
+    MakeArchive       "action.make_archive"        Files None, [Selection, Folder, OnDisk, OnThisPc];
     TestArchive       "action.test_archive"        Files None, [Folder, Archives];
 
     // Undo.

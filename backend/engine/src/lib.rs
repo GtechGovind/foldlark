@@ -8,6 +8,7 @@ pub mod dialogs;
 pub mod drives;
 pub mod explorer;
 pub mod files;
+pub mod git;
 pub mod home;
 pub mod hotkey;
 mod index;
@@ -18,6 +19,7 @@ pub mod menus;
 pub mod operations;
 pub mod private;
 pub mod properties;
+pub mod remote;
 mod running;
 pub mod search;
 pub mod security;
@@ -28,6 +30,7 @@ pub mod sharing;
 pub mod shell;
 mod text_index;
 mod text_session;
+mod unignored;
 pub mod updates;
 pub mod versions;
 
@@ -43,12 +46,14 @@ pub struct Engine {
     pub dialogs: dialogs::Dialogs,
     pub drives: drives::Drives,
     pub files: files::Files,
+    pub git: git::Git,
     pub home: home::Home,
     pub inspect: inspect::Inspect,
     pub media: media::Media,
     pub menus: menus::Menus,
     pub operations: operations::Operations,
     pub properties: properties::Properties,
+    pub remote: remote::Remote,
     pub search: search::Search,
     pub security: security::Security,
     pub settings: settings::SettingsStore,
@@ -68,19 +73,22 @@ impl Engine {
 
     fn with(shared: &Shared) -> Self {
         let archives = archives::Archives::new(&shared.data);
+        let git = git::Git::new(&shared.data);
         let settings = settings::SettingsStore::new(shared);
         let home = home::Home::new(shared);
         Self {
             dialogs: dialogs::Dialogs::new(shared, &home),
             drives: drives::Drives::new(&archives),
             files: files::Files::new(&archives),
+            git: git.clone(),
             home,
             inspect: inspect::Inspect,
             media: media::Media::new(shared, &archives),
             menus: menus::Menus::new(shared, &settings),
             operations: operations::Operations::new(shared, &archives),
             properties: properties::Properties,
-            search: search::Search::new(shared),
+            remote: remote::Remote::new(shared, &settings),
+            search: search::Search::new(shared, git),
             security: security::Security,
             settings,
             sharing: sharing::Sharing::new(shared),

@@ -3,6 +3,7 @@
 use std::{
     cell::RefCell,
     fs,
+    io::ErrorKind,
     path::PathBuf,
     rc::Rc,
     sync::{
@@ -26,9 +27,15 @@ pub struct TestFolder(pub PathBuf);
 impl TestFolder {
     pub fn new(files: &[&str]) -> Self {
         static NEXT: AtomicU32 = AtomicU32::new(0);
-        let name = format!("files-view-{}-{}", std::process::id(), NEXT.fetch_add(1, Ordering::Relaxed));
-        let folder = Self(std::env::temp_dir().join(name));
-        fs::create_dir(&folder.0).unwrap();
+        // Windows gives process ids again, so a test program that was killed can have left one with this name.
+        let folder = loop {
+            let name = format!("files-view-{}-{}", std::process::id(), NEXT.fetch_add(1, Ordering::Relaxed));
+            let folder = std::env::temp_dir().join(name);
+            match fs::create_dir(&folder) {
+                Err(error) if error.kind() == ErrorKind::AlreadyExists => {}
+                made => break made.map(|()| Self(folder)).unwrap(),
+            }
+        };
         files.iter().for_each(|name| fs::write(folder.0.join(name), "test").unwrap());
         folder
     }

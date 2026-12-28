@@ -1,7 +1,8 @@
 //! Opens a terminal in a folder, as the user or as administrator.
 //!
 //! Unless the user chose one, Windows Terminal comes first, and Windows PowerShell when it is not installed.
-//! A folder's name is never part of a command that could run something.
+//! A folder's name is never part of a command that could run something. A folder of a Linux system opens in Linux
+//! itself.
 
 use std::{
     env,
@@ -24,7 +25,10 @@ use windows::{
 };
 
 use super::{ShellError, elevate::run_as_admin, registry::Key};
-use crate::operations::{on_com_thread, shell_path};
+use crate::{
+    drives::{linux_path, wsl},
+    operations::{on_com_thread, shell_path},
+};
 
 const POWERSHELL: &str = r"System32\WindowsPowerShell\v1.0\powershell.exe";
 const PROMPT: &str = r"System32\cmd.exe";
@@ -53,11 +57,20 @@ fn open(folder: &Path, as_admin: bool, which: Terminal) -> Result<(), ShellError
     if !folder.metadata()?.is_dir() {
         return Err(ShellError::NotFound);
     }
+    let terminal = windows_terminal().filter(|_| which == Terminal::Automatic);
+    if let Some((system, inside)) =
+        linux_path(folder).filter(|_| [Terminal::Automatic, Terminal::Linux].contains(&which))
+    {
+        if as_admin {
+            on_com_thread(|| run_as_admin(&wsl(), &quoted(&for_linux(&system, &inside))))??;
+            return Ok(());
+        }
+        return open_linux(&for_linux(&system, &inside), terminal);
+    }
     let folder = shell_path(folder)?;
     if which == Terminal::Linux && !has_linux(&Key::of_user()) {
         return Err(ShellError::NoApp);
     }
-    let terminal = windows_terminal().filter(|_| which == Terminal::Automatic);
     if as_admin {
         let (program, arguments) = for_admin(&with_share(folder), terminal, which)?;
         on_com_thread(|| run_as_admin(&program, &arguments))??;
@@ -91,6 +104,46 @@ fn command_prompt(folder: &Path) -> Result<Command, ShellError> {
 /// Whether the user has a Linux system to start.
 fn has_linux(user: &Key) -> bool {
     matches!(user.read(LINUX, "DefaultDistribution"), Ok(Some(_)))
+}
+
+fn for_linux<'a>(system: &'a str, inside: &'a str) -> [&'a str; 4] {
+    ["--distribution", system, "--cd", inside]
+}
+
+fn open_linux(arguments: &[&str], terminal: Option<PathBuf>) -> Result<(), ShellError> {
+    // For Windows Terminal a semicolon starts another command.
+    if let Some(terminal) = terminal
+        && !arguments.iter().any(|argument| argument.contains(';'))
+        && Command::new(terminal).arg(wsl()).args(arguments).spawn().is_ok()
+    {
+        return Ok(());
+    }
+    Command::new(wsl()).args(arguments).creation_flags(CREATE_NEW_CONSOLE.0).spawn()?;
+    Ok(())
+}
+
+/// One text that programs take apart again as Windows' own rule says.
+fn quoted(arguments: &[&str]) -> OsString {
+    let mut all = String::new();
+    for argument in arguments {
+        all.push_str(if all.is_empty() { "\"" } else { " \"" });
+        let mut slashes = 0;
+        for letter in argument.chars() {
+            match letter {
+                '\\' => slashes += 1,
+                // Before a quote each backslash counts half.
+                '"' => all.extend(std::iter::repeat_n('\\', slashes + 1)),
+                _ => slashes = 0,
+            }
+            if letter == '"' {
+                slashes = 0;
+            }
+            all.push(letter);
+        }
+        all.extend(std::iter::repeat_n('\\', slashes));
+        all.push('"');
+    }
+    all.into()
 }
 
 /// The program and its arguments. An elevated program may ignore where it was started, so the folder is named.

@@ -4442,6 +4442,27 @@ dependencies = [
 ]
 
 [[package]]
+name = "plugin-git"
+version = "0.1.0"
+dependencies = [
+ "backend-system",
+ "miniz_oxide 0.9.1",
+ "plugin-api",
+ "rayon",
+ "windows 0.62.2",
+]
+
+[[package]]
+name = "plugin-remote"
+version = "0.1.0"
+dependencies = [
+ "backend-core",
+ "backend-system",
+ "plugin-api",
+ "windows 0.62.2",
+]
+
+[[package]]
 name = "plugin-sharing"
 version = "0.1.0"
 dependencies = [

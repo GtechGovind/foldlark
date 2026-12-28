@@ -21,6 +21,12 @@ The first version.
 - **Copy, move, rename and delete with undo.** Undo still works after a restart, and each entry of the history can
   be taken back on its own. Nothing is replaced without asking, and a replaced file goes to the Recycle Bin.
 - **Recycle Bin** with restore, delete for good and empty.
+- **Git.** The head shows the branch, and marks show what is new, changed, ready for the next commit or in conflict.
+  Ignored files are pale, and the search can leave them out. Git itself is not needed, and a strange repository cannot
+  start anything.
+- **Folders on servers,** beside your own: SFTP, FTP, WebDAV and S3, with copying in both directions that goes on after
+  a lost connection. Windows keeps the passwords, and a server that is not the one it was stops with a warning.
+- **Linux systems on this PC** in the sidebar, with the rights and the owner of their files.
 - **Preview with Space** for pictures and for text of any size, and a details panel beside the files.
 - **Archives open like folders:** zip, 7z, rar, tar, zst, xz, cab and iso. Extract, make and test them, with
   passwords for zip files, and change zip, 7z and tar files in place.
@@ -55,8 +61,8 @@ The first version.
 
 ### Good to know
 
-- The app sends nothing and has no account. It looks for a new version only when you ask, or once a day if you turn
-  that on.
+- The app sends nothing by itself and has no account. It looks for a new version only when you ask, or once a day if
+  you turn that on.
   [docs/privacy.md](docs/privacy.md) lists what it stores.
 - The files are not signed yet, so Windows may warn before the first start. Compare the checksum first, as
   [SECURITY.md](SECURITY.md) shows.

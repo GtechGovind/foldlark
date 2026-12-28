@@ -5,7 +5,7 @@ use std::{
     path::{Path, PathBuf},
 };
 
-use backend_core::operations::names::check_name;
+use backend_core::{navigation::is_remote, operations::names::check_name};
 
 /// What opens like a folder. Others, such as `.docx`, are archives too, but belong to an app.
 const ENDINGS: [&str; 23] = [
@@ -47,8 +47,11 @@ const CODES: [&str; 31] = [
     "read_only_drive",
 ];
 
-/// Whether the name says that this is an archive. Looks at nothing on the disk.
+/// Whether the name says that this is an archive that opens here. On a server none does. Looks at nothing on the disk.
 pub fn is_archive(path: &Path) -> bool {
+    if is_remote(path) {
+        return false;
+    }
     let is_known = |name: &Path| {
         name.extension().is_some_and(|ending| ENDINGS.iter().any(|known| ending.eq_ignore_ascii_case(known)))
     };

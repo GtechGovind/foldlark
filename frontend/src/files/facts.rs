@@ -16,6 +16,11 @@ impl FolderView {
         self.rows.archive.as_ref()
     }
 
+    /// Changes in this folder do not show by themselves.
+    pub fn is_not_watched(&self) -> bool {
+        self.not_watched && self.folder.is_some()
+    }
+
     /// What the buttons above the files show as chosen.
     pub fn view(&self) -> ShownAs {
         ShownAs { icons: self.icons.is_some(), order: self.look.order, is_grouped: self.look.is_grouped }

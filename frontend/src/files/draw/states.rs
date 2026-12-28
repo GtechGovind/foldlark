@@ -1,6 +1,10 @@
 //! What is shown instead of rows: an empty folder and errors. And short notes below the rows.
 
-use backend_core::{actions::ActionId, items::ItemPath, navigation::Place};
+use backend_core::{
+    actions::ActionId,
+    items::ItemPath,
+    navigation::{Place, split_remote},
+};
 use backend_engine::archives::{is_archive, may_be_inside};
 use gpui::{
     AnyElement, App, Context, Div, FontWeight, InteractiveElement, IntoElement, ParentElement, Role, SharedString,
@@ -10,11 +14,12 @@ use gpui_component::button::Button;
 
 use crate::files::{FolderView, sizes::SIDE};
 use crate::{
-    app::Command,
+    app::{Arrive, Command},
     transfers::{error, is_about_archives},
     ui::{
         controls::{component_icon, text_button},
         icons::icon,
+        servers::server_problem,
         text::{t, t_with},
         theme::colors,
     },
@@ -108,10 +113,24 @@ impl FolderView {
         };
         let is_archive = is_about_archives(code);
         let (sign, text) = if is_archive { ("zip", error(code)) } else { (sign, t(text)) };
+        let text = server_problem(code).unwrap_or(text);
         let place = match &self.place {
             Place::Folder(folder) => Some(folder.display().to_string()),
             _ => None,
         };
+        let server = match &self.place {
+            Place::Folder(folder) => split_remote(folder).map(|(name, _)| (name, folder.clone())),
+            _ => None,
+        };
+        // Signing in may need an answer of the user, and then this folder is tried again.
+        let sign_in = server.filter(|_| server_problem(code).is_some()).map(|(name, folder)| {
+            let label = if code == "unknown_server" { "servers.add_again" } else { "servers.sign_in" };
+            let button = text_button("sign-in", t(label), true, cx).debug_selector(|| "sign-in".into());
+            button.icon(component_icon("network")).on_click(cx.listener(move |this, _, window, cx| {
+                let then = Arrive::At(folder.clone());
+                this.ask(Command::OpenServer { name: name.clone(), then }, window, cx);
+            }))
+        });
         let retry = text_button("retry", t("files.retry"), false, cx).icon(component_icon("refresh"));
         let retry = retry.on_click(cx.listener(|this, _, window, cx| {
             this.load(window, cx);
@@ -133,7 +152,7 @@ impl FolderView {
                 this.ask(Command::OpenWith(archive.clone()), window, cx);
             }))
         });
-        let all = [retry].into_iter().chain(other).chain(up);
+        let all = sign_in.into_iter().chain([retry]).chain(other).chain(up);
         card(sign, text, cx).children(path).child(buttons(all)).into_any_element()
     }
 
@@ -141,6 +160,13 @@ impl FolderView {
     pub(in crate::files) fn failed_archive(&self) -> Option<ItemPath> {
         let Place::Folder(folder) = &self.place else { return None };
         (is_archive(folder) && !folder.parent().is_some_and(may_be_inside)).then(|| folder.clone())
+    }
+
+    /// Reads a folder anew that could not be shown, now that something has changed about it.
+    pub fn try_again(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        if matches!(self.state, State::Failed { .. }) {
+            self.load(window, cx);
+        }
     }
 
     /// F5: a folder on screen is read again in place, and one that failed is tried anew.

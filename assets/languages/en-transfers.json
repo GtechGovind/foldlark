@@ -75,7 +75,7 @@
   "transfers.end.history": "The work is done, but undo may not know all of it. {}",
   "transfers.end.identical": "Items skipped because the same file was there already: {}.",
   "transfers.end.tested": "Files read and checked: {}.",
-  "transfers.error.access_denied": "Windows does not allow this. You may not have the rights.",
+  "transfers.error.access_denied": "This is not allowed. You may not have the rights.",
   "transfers.error.already_exists": "Something with this name is already there.",
   "transfers.error.archive_cannot_lock": "Only a zip archive can have a password.",
   "transfers.error.archive_damaged": "The archive is damaged here.",
@@ -228,5 +228,6 @@
   "transfers.error.not_local": "This works only on drives of this PC.",
   "transfers.error.rights_left": "Some items did not get their old rights back. Try to give it back again.",
   "transfers.error.too_many": "These are too many items at once.",
-  "transfers.error.windows_folder": "This belongs to Windows and has to stay as it is."
+  "transfers.error.windows_folder": "This belongs to Windows and has to stay as it is.",
+  "transfers.task.open": "Getting {} to open it"
 }

@@ -107,7 +107,11 @@ fn ask(
 }
 
 /// A question with its buttons at the right below it.
-pub fn body(head: impl IntoElement, extra: Option<impl IntoElement>, buttons: [Button; 2]) -> impl IntoElement {
+pub fn body<const N: usize>(
+    head: impl IntoElement,
+    extra: Option<impl IntoElement>,
+    buttons: [Button; N],
+) -> impl IntoElement {
     div()
         .flex()
         .flex_col()

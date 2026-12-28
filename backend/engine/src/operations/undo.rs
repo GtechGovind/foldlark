@@ -1,6 +1,6 @@
 //! Takes finished operations back, and does them again.
 
-use std::{collections::HashSet, fs, path::Path};
+use std::{collections::HashSet, path::Path};
 
 use backend_core::{
     items::ItemPath,
@@ -19,6 +19,7 @@ use super::{
     edit::is_edited_again,
     journal::{Journal, Reverses},
     look,
+    seen::Seen,
     transfer::{Mode, Transfers},
     work::{Unit, Worker},
 };
@@ -124,8 +125,7 @@ impl Worker<'_> {
                 Some(Reply::Yes) => {
                     folders_made = true;
                     for folder in asked.iter().filter_map(|step| step.step.target()?.parent()) {
-                        // When it fails, the step fails with the reason below.
-                        let _ = fs::create_dir_all(folder);
+                        self.make_folders(folder);
                     }
                 }
                 Some(_) => {
@@ -244,9 +244,9 @@ fn leave_out(left: &mut Vec<ReverseStep>, stuck: &mut HashSet<ItemPath>) {
 }
 
 fn sort(steps: &[ReverseStep], changed_is_fine: bool, folders_made: bool) -> Sorted {
-    let mut sorted = Sorted::default();
+    let (mut sorted, mut seen) = (Sorted::default(), Seen::default());
     for step in steps {
-        let list = match look::facts(&step.step).map(|facts| check(step, &facts)) {
+        let list = match look::facts(&step.step, &mut seen).map(|facts| check(step, &facts)) {
             Err(reason) => {
                 sorted.failed.push((step.clone(), reason));
                 continue;

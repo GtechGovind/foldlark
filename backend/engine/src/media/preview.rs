@@ -9,10 +9,13 @@ use std::{
 };
 
 use backend_core::items::ItemKind;
+use backend_core::navigation::is_remote;
 use backend_system::{
     apps::is_on_network,
     media::{MediaError, PreviewFile, Wanted, load_far_picture, load_picture, load_thumbnails, saved_thumbnail},
+    operations::OperationError,
 };
+use plugin_api::remote::Progress;
 
 use plugin_api::archives::Part;
 
@@ -22,6 +25,7 @@ use super::{
 use crate::{
     Cancel, Events,
     archives::{Contents, Fetch, is_archive},
+    remote::copies::copy_of,
 };
 
 /// A smaller picture file opens so fast that a small copy first would only flicker.
@@ -31,6 +35,9 @@ const FAR_FROM: u64 = 1 << 20;
 const PROGRESS_EVERY: Duration = Duration::from_millis(100);
 /// Files in archives are taken out for a preview up to this size.
 const MOST_TAKEN_OUT: u64 = 1 << 30;
+/// Files on servers are copied here first, so a large one is only copied when the user opens it.
+pub const MAX_FAR_PICTURE: u64 = 200 << 20;
+const MAX_FAR_FILE: u64 = 20 << 20;
 /// Drawings are read whole.
 const MAX_SVG: u64 = 16 << 20;
 
@@ -85,6 +92,21 @@ pub fn open(parts: &Parts, path: &Path, edge: u32, columns: usize, events: &Even
         }
         None => path,
     };
+    if !is_remote(path) {
+        return open_here(parts, path, edge, columns, events, cancel);
+    }
+    let most = if is_picture(path) { MAX_FAR_PICTURE } else { MAX_FAR_FILE };
+    let mut progress = |now: Progress| {
+        _ = events.send(Preview::Progress { done: now.bytes_done, total: now.bytes_total });
+    };
+    match copy_of(path, most, &|| cancel.is_stopped(), &mut progress) {
+        Ok(copy) => open_here(parts, &copy, edge, columns, events, cancel),
+        Err(OperationError::Cancelled) => {}
+        Err(error) => _ = events.send(Preview::Problem(error.code())),
+    }
+}
+
+fn open_here(parts: &Parts, path: &Path, edge: u32, columns: usize, events: &Events<Preview>, cancel: &Cancel) {
     let result = match fs::metadata(path) {
         Err(error) => Err(MediaError::from(error).code()),
         Ok(details) if details.is_dir() => Err("folder"),
@@ -144,6 +166,11 @@ pub fn first_look(
     columns: usize,
     cancel: &Cancel,
 ) -> Result<Preview, &'static str> {
+    if is_remote(path) {
+        let copy =
+            copy_of(path, MAX_FAR_PICTURE, &|| cancel.is_stopped(), &mut |_| ()).map_err(|error| error.code())?;
+        return first_look(parts, &copy, edge, columns, cancel);
+    }
     let taken_out = parts.archives.is_inside(path).then(|| take_out(parts, path, &mut |_, _| (), cancel));
     let taken_out = taken_out.transpose()?;
     let path = taken_out.as_deref().unwrap_or(path);

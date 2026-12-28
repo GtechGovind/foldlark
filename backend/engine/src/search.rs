@@ -37,11 +37,13 @@ pub use backend_system::{
 
 use crate::{
     Cancel, Events, Running, Shared,
+    git::Git,
     index::Indexing,
     inside,
     session::{Session, find_drives},
     settings::SettingsStore,
     text_index::TextIndex,
+    unignored::Unignored,
 };
 
 /// More than anyone reads. One more letter finds the rest.
@@ -62,6 +64,9 @@ struct Inner {
     /// Looks inside files, and keeps the index of text.
     plugin: Arc<Plugin>,
     text_index: TextIndex,
+    git: Git,
+    /// Files that Git ignores are found too.
+    finds_ignored: AtomicBool,
 }
 
 /// The installed apps, in order of name.
@@ -93,11 +98,11 @@ pub enum State {
 pub(crate) type Send<'a> = &'a Events<Result<Answer, &'static str>>;
 
 impl Search {
-    pub(crate) fn new(shared: &Shared) -> Self {
-        Self::with_plugin(shared, Plugin::new("text-index", &shared.data))
+    pub(crate) fn new(shared: &Shared, git: Git) -> Self {
+        Self::with_plugin(shared, git, Plugin::new("text-index", &shared.data))
     }
 
-    pub(crate) fn with_plugin(shared: &Shared, plugin: Plugin) -> Self {
+    pub(crate) fn with_plugin(shared: &Shared, git: Git, plugin: Plugin) -> Self {
         let plugin = Arc::new(plugin);
         Self(Arc::new(Inner {
             started: AtomicBool::new(false),
@@ -105,6 +110,8 @@ impl Search {
             apps: Mutex::default(),
             text_index: TextIndex::new(plugin.clone(), shared.data.clone()),
             plugin,
+            git,
+            finds_ignored: AtomicBool::new(true),
         }))
     }
 
@@ -124,10 +131,11 @@ impl Search {
         }
     }
 
-    /// Brings both indexes in line with the settings `index`, `index_skips`, `text_index` and `text_index_folders`.
-    /// Call it when they change.
-    /// Turning it off frees its memory and ends its threads. Returns at once. Does nothing before [`Self::start`].
+    /// Brings searching in line with the settings `index`, `index_skips`, `text_index`, `text_index_folders` and
+    /// `search_ignored`. Call it when they change.
+    /// Turning an index off frees its memory and ends its threads. Returns at once. Before [`Self::start`] nothing begins.
     pub fn follow(&self, settings: &SettingsStore) {
+        self.0.finds_ignored.store(settings.read(|settings| settings.search_ignored), Ordering::Relaxed);
         if !self.0.started.load(Ordering::Relaxed) {
             return;
         }
@@ -189,12 +197,16 @@ impl Search {
     /// Finds files and folders, by name or by what is inside when the words ask for that. Drop the job when the words change.
     pub fn files(&self, words: Words, scope: Scope) -> io::Result<Running<Result<Answer, &'static str>>> {
         let inner = self.0.clone();
-        Running::start("search", move |events, cancel| match inner.index_for(&scope) {
-            _ if words.needs_files() => {
-                inside::find(&inner.plugin, &inner.text_index, &words, &scope, events, cancel);
+        Running::start("search", move |events, cancel| {
+            let finds_ignored = inner.finds_ignored.load(Ordering::Relaxed);
+            let mut unignored = Unignored::new((!finds_ignored).then(|| inner.git.clone()), cancel);
+            match inner.index_for(&scope) {
+                _ if words.needs_files() => {
+                    inside::find(&inner.plugin, &inner.text_index, &words, &scope, &mut unignored, events, cancel);
+                }
+                Some(session) => search_index(&session, &words, &scope, &mut unignored, events, cancel),
+                None => search_live(&words, &scope, &mut unignored, events, cancel),
             }
-            Some(session) => search_index(&session, &words, &scope, events, cancel),
-            None => search_live(&words, &scope, events, cancel),
         })
     }
 
@@ -275,7 +287,14 @@ fn is_link(folder: &Path) -> bool {
     found.is_some_and(|found| found.file_type().is_symlink())
 }
 
-fn search_index(session: &Session, words: &Words, scope: &Scope, events: Send, cancel: &Cancel) {
+fn search_index(
+    session: &Session,
+    words: &Words,
+    scope: &Scope,
+    unignored: &mut Unignored,
+    events: Send,
+    cancel: &Cancel,
+) {
     let Ok(stop) = cancel.signal() else { return };
     let mut looks_again = true;
     loop {
@@ -285,7 +304,8 @@ fn search_index(session: &Session, words: &Words, scope: &Scope, events: Send, c
         let is_behind = looks_again && !reading && session.index.is_behind();
         looks_again &= !is_behind;
         let has_names = session.index.status().iter().any(|drive| drive.online);
-        let Some(results) = session.index.search(words, scope, LIMIT, &|| cancel.is_stopped()) else { return };
+        let search = |limit| session.index.search(words, scope, limit, &|| cancel.is_stopped());
+        let Some(results) = unignored.best(LIMIT, search) else { return };
         let state = if reading { State::ReadingDrives } else { State::Complete };
         let answer = Answer { found: results.found, total: results.total, state, inside: None };
         if !events.send(Ok(answer))
@@ -298,10 +318,14 @@ fn search_index(session: &Session, words: &Words, scope: &Scope, events: Send, c
 }
 
 /// Reads the folders themselves: with the index off, and on drives it does not cover.
-fn search_live(words: &Words, scope: &Scope, events: Send, cancel: &Cancel) {
+fn search_live(words: &Words, scope: &Scope, unignored: &mut Unignored, events: Send, cancel: &Cancel) {
     let stopped = || cancel.is_stopped();
     let mut answer = Answer { found: Vec::new(), total: 0, state: State::ReadingFolders, inside: None };
     let mut add = |batch: Vec<Found>| {
+        let batch = unignored.only(batch);
+        if batch.is_empty() {
+            return;
+        }
         answer.total += batch.len();
         answer.found.extend(batch);
         answer.found.sort_unstable_by_key(|found| Reverse(found.rank));

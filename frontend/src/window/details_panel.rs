@@ -6,6 +6,7 @@ use backend_core::{
     actions::ActionId,
     items::{Item, ItemKind, calendar, day_of},
 };
+use backend_engine::drives::Permissions;
 use gpui::{
     Animation, AnimationExt, AnyElement, Context, Div, FontWeight, IntoElement, ObjectFit, ParentElement, Role,
     SharedString, Stateful, Styled, StyledImage, Window, div, img, prelude::*, px, relative,
@@ -81,6 +82,7 @@ impl MainWindow {
         let offset = Backend::engine(cx).files.clock_offset();
         let now = SystemTime::now();
         let picture = self.details.picture;
+        let rights = self.details.rights.as_ref();
         let lines = vec![
             ("window.details.type", type_of(&item)),
             ("window.details.size", size_of(&item)),
@@ -91,6 +93,8 @@ impl MainWindow {
                     ("window.details.changed", item.modified.map(|date| when(date, now, offset)).unwrap_or_default())
                 }
             },
+            ("window.details.rights", rights.map(|rights| mode_words(rights.mode)).unwrap_or_default()),
+            ("window.details.owner", rights.map(owner_words).unwrap_or_default()),
         ];
         Some(
             panel
@@ -227,6 +231,17 @@ fn preview_button(cx: &Context<MainWindow>) -> impl IntoElement + use<> {
         .child(icons::icon("eye", px(18.)).text_color(colors.text))
         .child(label)
         .on_click(cx.listener(|this, _, window, cx| this.run_action(ActionId::Preview, window, cx)))
+}
+
+/// As every tool for Linux writes it, such as "rwxr-xr--": for the owner, the group and everybody else.
+fn mode_words(mode: u32) -> String {
+    let letter = |at: u32| if mode & (1 << (8 - at)) == 0 { '-' } else { ['r', 'w', 'x'][at as usize % 3] };
+    (0..9).map(letter).collect()
+}
+
+/// Such as "anna, users". Not every server says it.
+fn owner_words(rights: &Permissions) -> String {
+    [&rights.owner, &rights.group].into_iter().flatten().map(String::as_str).collect::<Vec<_>>().join(", ")
 }
 
 const MONTHS: [&str; 12] = [

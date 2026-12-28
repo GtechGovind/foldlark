@@ -1,5 +1,5 @@
 use super::*;
-use crate::{Engine, Shared, search::Search, settings::SettingsStore, text_index::TextIndexState};
+use crate::{Engine, Shared, git::Git, search::Search, settings::SettingsStore, text_index::TextIndexState};
 use std::{fs, path::Path, thread, time::Instant};
 
 /// Holds "files" with three texts, and "data" for the engine.
@@ -26,7 +26,7 @@ impl Test {
         }
         let shared = Shared::new(&folder.join("data"));
         let plugin = Plugin::at(program, vec![folder.join("data").into()]);
-        let search = Some(Search::with_plugin(&shared, plugin));
+        let search = Some(Search::with_plugin(&shared, Git::new(&shared.data), plugin));
         Some(Self { folder, settings: SettingsStore::new(&shared), search })
     }
 

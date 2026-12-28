@@ -14,7 +14,7 @@ use backend_core::{
 };
 use backend_system::operations::{self as system, OperationError};
 
-use super::{History, Operations, look};
+use super::{History, Operations, look, remote::is_on_server, seen::Seen};
 use crate::Cancel;
 
 #[derive(Default)]
@@ -56,6 +56,13 @@ impl Operations {
         let renamed: HashSet<&Path> = renames.flat_map(|cut| paths(&cut.step)).collect();
         let (mut unfinished, mut never_made) = (0, HashSet::new());
         for cut in &cut_off {
+            // Looking would sign in to a server only because the app was started. A copy that is not complete never
+            // has the real name there, so nothing broken stays behind.
+            if is_on_server(&cut.step) {
+                self.store(|store| journal::mark_not_done(store, &[cut.id]))?;
+                unfinished += 1;
+                continue;
+            }
             // A drive that is not there now is asked again at the next start.
             if !paths(&cut.step).all(look::drive_is_there) {
                 continue;
@@ -66,7 +73,7 @@ impl Operations {
             } else {
                 false
             };
-            let Ok(facts) = look::facts(&cut.step) else {
+            let Ok(facts) = look::facts(&cut.step, &mut Seen::default()) else {
                 unfinished += 1;
                 continue;
             };

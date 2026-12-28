@@ -5,16 +5,17 @@ use gpui::{
     AnyElement, ClickEvent, Context, InteractiveElement, IntoElement, ParentElement, Role, StatefulInteractiveElement,
     Styled, div, prelude::FluentBuilder, px,
 };
-use gpui_component::{Disableable, button::Button};
+use gpui_component::{Disableable, button::Button, tooltip::Tooltip};
 
 use super::{MainWindow, words};
 use crate::{
-    files::FolderFacts,
+    files::{Branch, FolderFacts},
     menus::{self, Menu, Row},
     ui::{
         controls::{component_icon, icon_button, pressable, text_button, with_shortcut},
+        icons::icon,
         text::{number, size, t, t_with},
-        theme::{colors, sizes},
+        theme::{Colors, colors, sizes},
     },
 };
 
@@ -100,6 +101,7 @@ impl MainWindow {
         let colors = colors(cx);
         let name = words::place_name(place, &self.sidebar.drives);
         let texts = folder_texts(self.active_pane().map(|pane| pane.facts(cx)).unwrap_or_default()).join(", ");
+        let branch = self.active_pane().and_then(|pane| pane.shown_folder()?.read(cx).branch());
         div()
             .flex_1()
             .min_w_0()
@@ -131,6 +133,7 @@ impl MainWindow {
                     .text_color(colors.muted)
                     .child(texts),
             )
+            .children(branch.map(|branch| branch_sign(branch, &colors)))
     }
 
     /// A button for one action. When it cannot run now, it is grey and says why.
@@ -189,6 +192,29 @@ impl MainWindow {
             Menu::new(vec![edit, view, vec![sort]])
         })
     }
+}
+
+/// The branch of the repository around the folder, and how many files it lacks.
+fn branch_sign(branch: Branch, colors: &Colors) -> impl IntoElement + use<> {
+    let Branch { name, words, gone } = branch;
+    let label = [Some(words.clone()), gone.clone()].into_iter().flatten().collect::<Vec<_>>().join(", ");
+    div()
+        .id("branch")
+        .debug_selector(|| "branch".into())
+        .role(Role::Status)
+        .aria_label(label)
+        .min_w_0()
+        .max_w(px(260.))
+        .pt(px(5.))
+        .pl(px(6.))
+        .flex()
+        .items_center()
+        .gap(px(5.))
+        .text_color(colors.muted)
+        .child(icon("git", px(14.)).text_color(colors.muted))
+        .child(div().min_w_0().truncate().child(name))
+        .children(gone.map(|gone| div().flex_none().whitespace_nowrap().child(format!("({gone})"))))
+        .tooltip(move |window, cx| Tooltip::new(words.clone()).build(window, cx))
 }
 
 /// Makes this a button that opens a menu.

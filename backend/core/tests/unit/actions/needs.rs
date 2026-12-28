@@ -48,6 +48,7 @@ fn every_action_can_run_somewhere() {
     let folder = Situation {
         selected: 1,
         in_folder: true,
+        on_server: false,
         in_recycle_bin: false,
         can_paste: true,
         can_go_back: true,
@@ -66,4 +67,9 @@ fn every_action_can_run_somewhere() {
         let blocked = action.blocked_by(&folder).and(action.blocked_by(&bin));
         assert_eq!(blocked, None, "{:?}", action.id);
     }
+    // Other programs cannot see what is on a server.
+    let server = Situation { on_server: true, ..folder };
+    let on_server = |id: ActionId| id.action().blocked_by(&server);
+    assert_eq!(on_server(ActionId::OpenTerminal), Some(Needs::OnThisPc));
+    assert_eq!(on_server(ActionId::NewFolder), None);
 }

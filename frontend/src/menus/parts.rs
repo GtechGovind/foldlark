@@ -15,7 +15,7 @@ use super::{
     items::terminals,
     rows::{Choice, Menu, Row},
 };
-use crate::app::Command;
+use crate::app::{Arrive, Command};
 
 /// Hears what was chosen in a menu.
 pub type Heard<T> = Rc<dyn Fn(T, &mut Window, &mut App)>;
@@ -109,6 +109,20 @@ pub fn drive_menu(root: &ItemPath) -> Menu {
     // Only Windows knows how to look after a whole drive.
     let about = Row::new("info", "menus.properties", Choice::Verb(root.clone(), Verb::Properties));
     Menu::new(vec![going(root), terminals(root, None), vec![about]])
+}
+
+pub fn server_menu(name: &str) -> Menu {
+    let open = |then| Command::OpenServer { name: name.to_owned(), then };
+    Menu::new(vec![
+        vec![
+            Row::ask("folder", "menus.open", open(Arrive::Here)),
+            Row::ask("tab", "menus.open_in_new_tab", open(Arrive::InNewTab)),
+        ],
+        vec![
+            Row::ask("edit", "menus.server.change", Command::EditServer(Some(name.to_owned()))),
+            Row::ask("close", "menus.server.remove", Command::RemoveServer(name.to_owned())),
+        ],
+    ])
 }
 
 /// `move_to` hears the new place of the pin that is at `at` now.

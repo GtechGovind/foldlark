@@ -8,7 +8,7 @@ use std::{
 use backend_core::{
     items::ItemPath,
     logs::{Job, events},
-    navigation::Place,
+    navigation::{Place, is_remote},
     settings::MenuEdit,
 };
 use backend_engine::{Running, shell::Offer};
@@ -91,6 +91,12 @@ impl MenuLayer {
             ([item], Place::Folder(_) | Place::Home) => Some(item.clone()),
             _ => None,
         };
+        if let Some(item) = one.as_ref().filter(|item| is_remote(item)) {
+            // Windows knows nothing about it, and the list does.
+            let kind = Kind { folder: request.is_folder, verbs: Vec::new() };
+            let menu = menu(std::slice::from_ref(item), &request.place, &request.now, request.shown, Some(&kind));
+            return self.open(menu, request.position, request.run, window, cx);
+        }
         // When no thread can start, the menu opens with what is known.
         let offers = one.and_then(|item| Some((Backend::engine(cx).shell.offers(item.clone()).ok()?, item)));
         let Some((offers, item)) = offers else {

@@ -119,7 +119,7 @@ impl<'a> Test<'a> {
 
     fn request(&self, items: Vec<PathBuf>, now: Situation, position: Point<Pixels>) -> Request {
         let place = Place::Folder(self.folder.0.clone());
-        Request { items, place, now, shown: Shown::default(), position, run: self.run() }
+        Request { items, is_folder: false, place, now, shown: Shown::default(), position, run: self.run() }
     }
 
     fn open(&mut self, menu: Menu, at: Point<Pixels>) {
@@ -319,7 +319,7 @@ fn a_right_click_beside_an_open_menu_opens_the_next_one(cx: &mut TestAppContext)
     let pressed: Pressed = Rc::new(move |at, window, cx| {
         let (items, place, run) = (vec![file.clone()], place.clone(), run.clone());
         let now = folder_with(1);
-        show(Request { items, place, now, shown: Shown::default(), position: at, run }, window, cx);
+        show(Request { items, is_folder: false, place, now, shown: Shown::default(), position: at, run }, window, cx);
     });
     test.host.update(test.cx, |host, cx| {
         host.pressed = Some(pressed);

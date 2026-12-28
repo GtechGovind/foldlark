@@ -25,7 +25,7 @@ use backend_engine::{
 use gpui::{App, Global, QuitMode, WindowingRequest};
 
 pub use background::window_closed;
-pub use commands::{Command, FileWork, Run};
+pub use commands::{Arrive, Command, FileWork, Run};
 pub use keys::action_for_key;
 pub use look::{apply_look, change_settings};
 pub use start::after_first_frame;
