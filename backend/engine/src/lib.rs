@@ -7,6 +7,7 @@ pub mod archives;
 pub mod dialogs;
 pub mod drives;
 pub mod explorer;
+pub mod extensions;
 pub mod files;
 pub mod git;
 pub mod home;
@@ -46,6 +47,7 @@ pub(crate) use shared::Shared;
 pub struct Engine {
     pub dialogs: dialogs::Dialogs,
     pub drives: drives::Drives,
+    pub extensions: extensions::Extensions,
     pub files: files::Files,
     pub git: git::Git,
     pub home: home::Home,
@@ -77,15 +79,17 @@ impl Engine {
         let archives = archives::Archives::new(&shared.data);
         let git = git::Git::new(&shared.data);
         let settings = settings::SettingsStore::new(shared);
+        let extensions = extensions::Extensions::new(shared, &archives, &settings);
         let home = home::Home::new(shared);
         Self {
             dialogs: dialogs::Dialogs::new(shared, &home),
             drives: drives::Drives::new(&archives),
+            extensions: extensions.clone(),
             files: files::Files::new(&archives),
             git: git.clone(),
             home,
             inspect: inspect::Inspect,
-            media: media::Media::new(shared, &archives),
+            media: media::Media::new(shared, &archives, &extensions),
             menus: menus::Menus::new(shared, &settings),
             operations: operations::Operations::new(shared, &archives),
             properties: properties::Properties,

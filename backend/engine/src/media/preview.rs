@@ -119,7 +119,10 @@ fn open_here(parts: &Parts, path: &Path, edge: u32, columns: usize, events: &Eve
         Ok(details) if is_picture(path) => picture(parts, path, &details, edge, events, cancel).map(Preview::Sharp),
         Ok(_) => match open::formatted(path) {
             Ok(Some(shown)) => Ok(shown),
-            Ok(None) => text(path, columns, cancel),
+            Ok(None) => match parts.extensions.view(path, edge, columns, cancel) {
+                Some(shown) => Ok(shown),
+                None => text(path, columns, cancel),
+            },
             Err(error) => Err(error.code()),
         },
     };
@@ -250,7 +253,7 @@ fn picture(
     result.map(Picture::from).map_err(|error| error.code())
 }
 
-fn text(path: &Path, columns: usize, cancel: &Cancel) -> Result<Preview, &'static str> {
+pub(crate) fn text(path: &Path, columns: usize, cancel: &Cancel) -> Result<Preview, &'static str> {
     let Some(text) = OpenText::open(path).map_err(|error| error.code())? else { return Err("no_preview") };
     let rows = text.first_rows(columns, cancel).map_err(|error| error.code())?;
     Ok(Preview::Text(text, rows))

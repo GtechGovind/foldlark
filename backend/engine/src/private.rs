@@ -71,6 +71,8 @@ impl Engine {
         engine.settings.try_out(|settings| {
             (settings.index, settings.text_index, settings.keep_running) = (false, false, false);
             settings.receive_nearby = false;
+            // They are in the folder of the usual copy, and could keep something about what is opened here.
+            settings.extensions.clear();
         });
         Ok(engine)
     }
