@@ -104,7 +104,7 @@ These are limits that the work is held to, not results. Measured numbers for one
 | Search results after a key | 30 ms | Results must keep up with typing, or the list lags behind the text. |
 | Right-click menu with our own rows | 50 ms | A menu that opens later than this feels detached from the click. |
 | Preview of a picture or text with Space | 80 ms | The preview replaces opening a program, so it has to be clearly faster than that. |
-| One frame while scrolling | 16 ms | One frame at 60 Hz. |
+| One frame while scrolling | 17 ms | One frame at 60 Hz. |
 | Processor use when nothing happens | 0% | A program that is open all day must not use the battery. |
 
 Some limits are checked by tests. They count only in a release build, because a debug build is many times slower:

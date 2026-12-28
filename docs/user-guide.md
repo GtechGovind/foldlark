@@ -1467,8 +1467,5 @@ None of this exists yet. Each line is an open issue, where you can follow it or 
 
 Known mistakes that are not corrected yet:
 
-- [A tag may be lost when a picture changes its kind](https://github.com/GtechGovind/foldlark/issues/15) with
-  "Change pictures".
 - [A second name of a file counts twice in folder sizes](https://github.com/GtechGovind/foldlark/issues/16) when it
   was made while the app runs, until the drive is read again.
-- [Small mistakes that are left](https://github.com/GtechGovind/foldlark/issues/30). None of them loses files.
