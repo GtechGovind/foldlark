@@ -213,16 +213,10 @@ impl Render for DuplicatesView {
             State::Ready(left_out) if !self.copies.is_empty() => Some(self.foot(&left_out, cx)),
             _ => None,
         };
-        div()
-            .size_full()
-            .flex()
-            .flex_col()
-            .text_color(colors(cx).text)
+        let head = pane_head(self.is_alone, t("tools.duplicates"), Some(about), buttons, cx);
+        page::sheet(head, self.body(cx), foot, cx)
             .on_key_down(cx.listener(Self::key))
             // Without the list the page itself has the keyboard, so that every shortcut still works.
             .when(!has_list, |page| page.track_focus(&self.rows.focus))
-            .child(pane_head(self.is_alone, t("tools.duplicates"), Some(about), buttons, cx))
-            .child(self.body(cx))
-            .children(foot)
     }
 }

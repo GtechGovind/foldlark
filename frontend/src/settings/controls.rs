@@ -106,19 +106,12 @@ pub fn slider(view: &SettingsView, label: &'static str, range: &'static Range, c
         .items_center()
         .justify_end()
         .gap(px(12.))
-        .flex_1()
+        .w(letters(284., cx))
         .min_w(px(150.))
+        .child(div().debug_selector(|| format!("slider-{label}")).flex_1().h(px(touch::target(24.))).children(slider))
         .child(
             div()
-                .debug_selector(|| format!("slider-{label}"))
-                .flex_1()
-                .max_w(px(210.))
-                .h(px(touch::target(24.)))
-                .children(slider),
-        )
-        .child(
-            div()
-                .w(px(62.))
+                .w(letters(62., cx))
                 .flex_none()
                 .text_right()
                 .whitespace_nowrap()

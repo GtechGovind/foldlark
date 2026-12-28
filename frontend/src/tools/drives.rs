@@ -278,7 +278,7 @@ impl Render for DrivesView {
             .child(div().flex().flex_wrap().gap(px(4.)).children(folders))
             .child(heading("tools.drives.drives", cx))
             .children(drives)
-            .when(self.drives.is_none(), |list| list.child(waiting(cx)))
+            .when(self.drives.is_none(), |list| list.child(waiting("tools.drives.looking", cx)))
             .when(!mounted.is_empty(), |list| list.child(heading("tools.drives.mounted", cx)).children(mounted))
             .when(is_empty, |list| list.child(note(t("tools.drives.none"), cx)));
         arrows(page(&Tool::ThisPc, self.is_alone, Vec::new(), cx))

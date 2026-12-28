@@ -16,13 +16,13 @@ use gpui::{
 };
 
 use super::{
-    page::{INSIDE, arrows, message, note, page, waiting},
+    page::{INSIDE, arrows, message, note, page, pick, to_settings, waiting, worded},
     space_lists::Line,
 };
 use crate::{
     app::{Backend, Command, Run},
     ui::{
-        controls::{choice, icon_button, pressable},
+        controls::{icon_button, pressable},
         icons::icon,
         text::{number, size, t, t_with},
         theme::colors,
@@ -40,6 +40,9 @@ pub(super) enum Show {
 
 const SHOWS: [(Show, &str); 3] =
     [(Show::Map, "tools.space.map"), (Show::CleanUp, "tools.space.clean"), (Show::Empty, "tools.space.empty")];
+
+/// The map or the list never gets lower. In a low pane the page scrolls.
+pub(super) const LEAST: f32 = 190.;
 
 pub struct SpaceView {
     pub(super) run: Run,
@@ -232,10 +235,16 @@ impl SpaceView {
         )
     }
 
+    /// Why there is nothing, with the way to the switch that helps.
+    pub(super) fn failed(&self, code: &str, cx: &App) -> AnyElement {
+        let help = (code == "index_is_off").then(|| to_settings(&self.run, cx));
+        message("storage", failure(code), help.into_iter().collect(), cx).into_any_element()
+    }
+
     fn map_page(&self, cx: &mut Context<Self>) -> AnyElement {
         let body = match &self.map {
-            None => return waiting(cx),
-            Some(Err(code)) => return message("storage", failure(code), Vec::new(), cx).into_any_element(),
+            None => return waiting("tools.space.adding", cx),
+            Some(Err(code)) => return self.failed(code, cx),
             Some(Ok(space)) => space,
         };
         let total = body.total;
@@ -244,7 +253,7 @@ impl SpaceView {
         let line = line.replacen("{files}", &number(total.files as usize), 1);
         div()
             .flex_1()
-            .min_h_0()
+            .min_h(px(LEAST))
             .flex()
             .flex_col()
             .children(self.way(line, cx))
@@ -254,7 +263,7 @@ impl SpaceView {
 }
 
 /// Why there is nothing to show.
-pub(super) fn failure(code: &str) -> &'static str {
+fn failure(code: &str) -> &'static str {
     t(match code {
         "index_is_off" => "tools.space.off",
         "not_in_index" => "tools.space.not_read",
@@ -269,7 +278,7 @@ impl Render for SpaceView {
             // The page may be closed by now.
             let _ = view.update(cx, |view, cx| view.choose(show, cx));
         };
-        let shows = choice("tools.space.show", self.show, SHOWS, choose, cx).into_any_element();
+        let shows = pick(self.is_alone, "tools.space.show", self.show, worded(&SHOWS), choose, &self.run, cx);
         let page = arrows(page(&Tool::Space(None), self.is_alone, vec![shows], cx));
         match self.show {
             Show::Map => page.child(self.places(cx)).child(self.map_page(cx)),

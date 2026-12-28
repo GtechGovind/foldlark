@@ -228,16 +228,10 @@ impl Render for SyncView {
         let plan = self.plan.as_ref().filter(|plan| matches!(self.state, State::Ready) && !plan.changes.is_empty());
         let has_list = plan.is_some();
         let foot = plan.map(|plan| self.foot(plan, cx));
-        div()
-            .size_full()
-            .flex()
-            .flex_col()
-            .text_color(colors(cx).text)
+        let head = pane_head(self.is_alone, t("tools.sync"), Some(page::both(&self.folders).into()), buttons, cx);
+        page::sheet(head, self.body(cx), foot, cx)
             .on_key_down(cx.listener(Self::key))
             // Without the list the page itself has the keyboard, so that every shortcut still works.
             .when(!has_list, |page| page.track_focus(&self.rows.focus))
-            .child(pane_head(self.is_alone, t("tools.sync"), Some(page::both(&self.folders).into()), buttons, cx))
-            .child(self.body(cx))
-            .children(foot)
     }
 }

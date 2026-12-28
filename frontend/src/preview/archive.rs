@@ -4,10 +4,11 @@ use backend_core::items::{ItemKind, SortOrder, sort_items};
 use backend_engine::archives::{Amount, Contents, contents::inside};
 use gpui::{
     App, Context, FontWeight, IntoElement, Pixels, Render, Role, SharedString, UniformListScrollHandle, Window, div,
-    point, prelude::*, px, text, uniform_list,
+    point, prelude::*, px, uniform_list,
 };
 use gpui_component::scroll::ScrollableElement;
 
+use super::panel::sign_and_words;
 use crate::{
     files::{kind_icon, words::Kind},
     transfers,
@@ -168,7 +169,7 @@ impl ArchiveView {
 impl Render for ArchiveView {
     fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         if self.count() == 0 {
-            return div().text_color(colors(cx).muted).child(text!(t("files.empty.archive"))).into_any_element();
+            return sign_and_words("archive", t("files.empty.archive"), cx).id("preview-empty").into_any_element();
         }
         let lines = cx.processor(|this, range: std::ops::Range<usize>, _, cx| {
             range.map(|at| this.draw_line(at, cx)).collect::<Vec<_>>()

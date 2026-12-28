@@ -11,7 +11,7 @@ use gpui_component::{Disableable, input::Input, live_region::LiveRegion, scroll:
 
 use super::{
     BatchRename,
-    page::{head, labelled, list_box, part_title, row_for, text_box},
+    page::{head, labelled, list_box, part_title, row_for},
     rename::State,
     rename_step::KINDS,
 };
@@ -20,7 +20,7 @@ use crate::{
     menus::{self, Menu, Row},
     transfers,
     ui::{
-        controls::{component_icon, icon_button, pressable, switch, text_button},
+        controls::{component_icon, field, icon_button, pressable, switch, text_button},
         icons::icon,
         text::{number, t, t_with},
         theme::{colors, letters, sizes},
@@ -169,7 +169,7 @@ impl BatchRename {
         let save = text_button("rename-save", t("tools.rename.presets.keep"), true, cx)
             .disabled(!self.has_name(cx))
             .on_click(cx.listener(|page, _, window, cx| page.save(window, cx)));
-        let input = text_box(Input::new(input).aria_label(t("tools.rename.presets.name")), cx);
+        let input = field(input, Input::new(input).aria_label(t("tools.rename.presets.name")), cx);
         Some(div().flex().flex_none().items_center().gap(px(8.)).child(input).child(save))
     }
 

@@ -15,6 +15,8 @@ use super::{theme_contrast, theme_file, touch};
 /// The largest text in the lists, and how much larger the texts of a fixed size get. More has no room in the window.
 const MOST_TEXT: f32 = 28.;
 const MOST_LARGER: f32 = 1.5;
+/// The text size for which all others are made.
+const USUAL_TEXT: f32 = 14.;
 /// The height of a row beside its text.
 const ROW: f32 = 1.9;
 
@@ -80,7 +82,7 @@ pub struct Sizes {
     pub corners: f32,
     /// How wide the sidebar is.
     pub sidebar: f32,
-    /// How much larger Windows wants texts of a fixed size.
+    /// How much larger than usual the texts are, as set here and in Windows.
     letters: f32,
     /// From 0 to 1.
     shadow: f32,
@@ -94,7 +96,7 @@ pub fn sizes(cx: &App) -> Sizes {
     *cx.global::<Sizes>()
 }
 
-/// A text size that belongs to one place, made larger as the user has set it in Windows.
+/// A size of a text, or of what must grow with it, at the usual text size. It follows what the user has set.
 pub fn letters(size: f32, cx: &App) -> Pixels {
     px(size * sizes(cx).letters)
 }
@@ -103,6 +105,11 @@ pub fn letters(size: f32, cx: &App) -> Pixels {
 pub fn shadow(high: bool, cx: &App) -> Vec<BoxShadow> {
     let (down, blur, solid) = if high { (24., 30., 0.52) } else { (10., 15., 0.28) };
     shade(down, blur, solid, solid * 1.8, cx)
+}
+
+/// Under a note or a few lines that lie above a sheet. The shadow of a sheet would be larger than they are.
+pub fn small_shadow(cx: &App) -> Vec<BoxShadow> {
+    shade(4., 12., 0.4, 0.8, cx)
 }
 
 /// Under a small thing that lies on a sheet, such as the chosen one of a few values.
@@ -183,7 +190,7 @@ pub fn apply(settings: &Settings, cx: &mut App) {
     cx.set_global(colors);
     let larger = ease.map_or(1., |ease| f32::from(ease.text) / 100.);
     let text = (f32::from(settings.text_size.clamp(12, 20)) * larger).min(MOST_TEXT);
-    let letters = larger.min(MOST_LARGER);
+    let letters = (text / USUAL_TEXT).min(MOST_LARGER);
     // The file may be edited by hand, so nothing in it may make the app unusable.
     cx.set_global(Sizes {
         text,

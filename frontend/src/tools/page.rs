@@ -2,23 +2,22 @@
 
 use std::rc::Rc;
 
-use backend_core::{items::ItemPath, navigation::Tool};
+use backend_core::{actions::ActionId, items::ItemPath, navigation::Tool};
 use gpui::{
     AnyElement, App, Div, FontWeight, KeyDownEvent, Pixels, Role, SharedString, Stateful, Window, div, prelude::*, px,
 };
-use gpui_component::{button::Button, input::Input, tooltip::Tooltip};
+use gpui_component::{button::Button, tooltip::Tooltip};
 
 use crate::{
-    app::Run,
+    app::{Command, Run},
     menus::{self, Choice, Menu, Row},
     transfers::parts::{bar, text},
     ui::{
-        controls::{choice_of, drop_button, quiet},
+        controls::{choice_of, component_icon, drop_button, quiet, text_button},
         icons::icon,
         motion,
         text::{t, t_with},
         theme::{colors, letters, sizes},
-        touch,
     },
 };
 
@@ -101,10 +100,20 @@ pub fn page(tool: &Tool, is_alone: bool, buttons: Vec<AnyElement>, cx: &App) -> 
         .size_full()
         .flex()
         .flex_col()
+        // A low pane has no room for all of it.
+        .overflow_y_scroll()
         .px(beside_lines(is_alone))
         .text_color(colors(cx).text)
         .text_size(px(sizes(cx).text))
         .when(has_head, |page| page.child(pane_head(is_alone, title, None, buttons, cx).px(px(INSIDE))))
+}
+
+/// A page in a pane with a long list. In a low pane the list keeps a few lines and the head scrolls away, while the
+/// buttons at the foot stay.
+pub fn sheet(head: impl IntoElement, body: impl IntoElement, foot: Option<AnyElement>, cx: &App) -> Div {
+    let upper = div().id("tool-sheet").flex_1().min_h_0().flex().flex_col().overflow_y_scroll();
+    let upper = upper.child(head).child(body);
+    div().size_full().flex().flex_col().text_color(colors(cx).text).child(upper).children(foot)
 }
 
 /// One of a few values for a page in a pane. In a split view, where there is little room, a button shows the chosen one
@@ -162,12 +171,12 @@ pub fn note(says: impl Into<SharedString>, cx: &App) -> Stateful<Div> {
     text("tool-note", says).role(Role::Status).flex_none().px(px(INSIDE)).py(px(10.)).text_color(colors(cx).muted)
 }
 
-/// Grey bars where rows will be.
-pub fn waiting(cx: &App) -> AnyElement {
+/// What is being looked for, and grey bars where it will be.
+pub fn waiting(says: &'static str, cx: &App) -> AnyElement {
     let bar = |at: usize| {
         motion::waiting(div().mx(px(INSIDE)).my(px(10.)).h(px(24.)).rounded(px(7.)).bg(quiet(cx)), ("tool-waiting", at))
     };
-    div().id("tool-waiting").children((0..6).map(bar)).into_any_element()
+    div().id("tool-waiting").child(note(t(says), cx)).children((0..6).map(bar)).into_any_element()
 }
 
 /// The names of the two things a page compares. The same name twice says nothing, so then it is where they are.
@@ -222,6 +231,15 @@ pub fn message(sign: &'static str, says: impl Into<SharedString>, buttons: Vec<B
         .when(!buttons.is_empty(), |message| {
             message.child(div().flex().flex_wrap().justify_center().gap(px(10.)).mt(px(8.)).children(buttons))
         })
+}
+
+/// What a page needs is switched off, and this leads to the switch.
+pub fn to_settings(run: &Run, cx: &App) -> Button {
+    let run = run.clone();
+    text_button("tool-settings", t("tools.open_settings"), false, cx)
+        .debug_selector(|| "tool-settings".into())
+        .icon(component_icon("gear"))
+        .on_click(move |_, window, cx| run(Command::Action(ActionId::OpenSettings), window, cx))
 }
 
 /// Work that runs. `part` is from 0 to 1, or `None` while nobody knows how much there is.
@@ -297,19 +315,6 @@ pub fn row_for(event: &KeyDownEvent, row: usize) -> Option<usize> {
         "end" => Some(usize::MAX),
         _ => None,
     }
-}
-
-/// The frame around a box to type in.
-pub fn text_box(input: Input, cx: &App) -> Div {
-    div()
-        .flex_1()
-        .h(px(touch::target(36.)))
-        .flex()
-        .items_center()
-        .px(px(12.))
-        .rounded(px(11.))
-        .bg(quiet(cx))
-        .child(input.appearance(false).px_0())
 }
 
 /// Something with its name at the left.

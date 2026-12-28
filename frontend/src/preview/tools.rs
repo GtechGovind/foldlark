@@ -15,7 +15,7 @@ use crate::ui::{
     icons::icon,
     motion,
     text::{size, t},
-    theme::{colors, low_shadow, shadow},
+    theme::{colors, low_shadow, small_shadow},
     touch,
 };
 
@@ -162,7 +162,7 @@ pub fn progress(shown: &Shown, cx: &Context<Preview>) -> Option<impl IntoElement
         .justify_between()
         .rounded(px(14.))
         .bg(colors.panel)
-        .shadow(shadow(true, cx))
+        .shadow(small_shadow(cx))
         .child(motion::spinner(18., cx))
         .child(div().font_weight(FontWeight(600.)).child(words))
         .child(cancel);

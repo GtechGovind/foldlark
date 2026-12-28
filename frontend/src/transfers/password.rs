@@ -3,7 +3,7 @@
 use std::path::Path;
 
 use backend_engine::{archives::Password, operations::Reply};
-use gpui::{App, AppContext, WeakEntity, Window, div, prelude::*, px};
+use gpui::{App, AppContext, WeakEntity, Window, prelude::*};
 use gpui_component::{
     WindowExt,
     dialog::DialogId,
@@ -17,7 +17,7 @@ use super::{
     words::name,
 };
 use crate::ui::{
-    controls::{quiet, text_button},
+    controls::{field, text_button},
     text::{t, t_with},
     theme::colors,
 };
@@ -74,10 +74,7 @@ pub fn open(
             (colors.accent_text, "transfers.ask.password.why")
         };
         let head = question("lock", color, title.clone(), t(why).into(), cx);
-        let field = div()
-            .rounded(px(11.))
-            .bg(quiet(cx))
-            .child(Input::new(&input).mask_toggle().aria_label(t("transfers.password")).appearance(false).h(px(40.)));
+        let field = field(&input, Input::new(&input).mask_toggle().aria_label(t("transfers.password")), cx);
         sheet(dialog, WIDTH, 24., title.clone(), body(head, Some(field), [no, yes]), cx)
             .centered()
             .overlay_closable(false)

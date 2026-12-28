@@ -12,12 +12,12 @@ use gpui_component::{Disableable, input::Input, live_region::LiveRegion, scroll:
 use super::{
     Checksums,
     checksums::{Match, State, Work, why},
-    page::{head, list_box, part_title, row_for, text_box},
+    page::{head, list_box, part_title, row_for},
 };
 use crate::{
     app::Command,
     ui::{
-        controls::{choice, component_icon, icon_button, text_button},
+        controls::{choice, component_icon, field, icon_button, text_button},
         icons::icon,
         text::{t, t_with},
         theme::{MONO, colors, letters, sizes},
@@ -113,7 +113,7 @@ impl Checksums {
             .items_center()
             .gap(px(14.))
             .child(choice("tools.sums.kind", self.kind, kinds, change, cx))
-            .child(text_box(compare, cx).min_w(px(260.)))
+            .child(div().flex().flex_1().min_w(px(260.)).child(field(&self.compare, compare, cx)))
     }
 
     fn list(&self, window: &Window, cx: &mut Context<Self>) -> impl IntoElement + use<> {

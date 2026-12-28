@@ -1,8 +1,8 @@
 //! The frame around the preview, and what to say when there is nothing to show.
 
 use gpui::{
-    AnyElement, App, Bounds, Context, FontWeight, IntoElement, MouseButton, Pixels, Render, Role, Window, div, point,
-    prelude::*, px, size,
+    AnyElement, App, Bounds, Context, Div, FontWeight, IntoElement, MouseButton, Pixels, Render, Role, Window, div,
+    point, prelude::*, px, size,
 };
 use gpui_component::{ActiveTheme, FocusTrapElement};
 
@@ -171,10 +171,15 @@ fn problem(code: &'static str, cx: &App) -> AnyElement {
         "no_preview" | "no_codec" | "no_media_codec" | "model_not_supported" => "file",
         _ => "alert",
     };
+    let words = problem_text(code);
+    sign_and_words(sign, words, cx).id("preview-problem").role(Role::Alert).aria_label(words).into_any_element()
+}
+
+/// In place of a file that has nothing to show.
+pub(super) fn sign_and_words(sign: &'static str, words: &'static str, cx: &App) -> Div {
     div()
-        .id("preview-problem")
-        .role(Role::Alert)
-        .aria_label(problem_text(code))
+        .size_full()
+        .justify_center()
         .flex()
         .flex_col()
         .items_center()
@@ -185,8 +190,7 @@ fn problem(code: &'static str, cx: &App) -> AnyElement {
         .text_size(letters(16., cx))
         .font_weight(FontWeight(640.))
         .child(icon(sign, px(40.)).text_color(colors(cx).muted))
-        .child(problem_text(code))
-        .into_any_element()
+        .child(words)
 }
 
 pub(super) fn problem_text(code: &str) -> &'static str {

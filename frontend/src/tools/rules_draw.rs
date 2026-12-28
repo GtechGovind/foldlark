@@ -17,14 +17,14 @@ use gpui_component::{
 
 use super::{
     RulesPage,
-    page::{head, labelled, list_box, part_title, row_for, text_box},
+    page::{head, labelled, list_box, part_title, row_for},
     rules::{Card, Found},
 };
 use crate::{
     app::Command,
     transfers,
     ui::{
-        controls::{component_icon, icon_button, switch, text_button},
+        controls::{component_icon, field, icon_button, switch, text_button},
         icons::icon,
         text::{number, t, t_with},
         theme::{colors, letters, sizes},
@@ -133,7 +133,8 @@ impl RulesPage {
     fn card(&self, at: usize, card: &Card, cx: &mut Context<Self>) -> AnyElement {
         let (id, rule) = (card.id, card.rule(cx));
         let problem = rule.problem().filter(|_| rule != SortRule::default());
-        let input = |input: &Entity<InputState>, label, cx: &App| text_box(Input::new(input).aria_label(t(label)), cx);
+        let input =
+            |input: &Entity<InputState>, label, cx: &App| field(input, Input::new(input).aria_label(t(label)), cx);
         let row = || div().flex().flex_none().items_center().gap(px(10.));
         let named = if rule.names.is_empty() { t("tools.rules.new").to_owned() } else { rule.names };
         let up = (at > 0).then(|| {

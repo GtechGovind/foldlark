@@ -4,19 +4,20 @@ use std::{cell::Cell, rc::Rc};
 
 use backend_core::actions::ActionId;
 use gpui::{
-    App, Div, ElementId, FontWeight, InteractiveElement, Pixels, Point, Rgba, Role, SharedString, Stateful, Styled,
-    Window, div, prelude::*, px,
+    App, Div, ElementId, Entity, FocusHandle, Focusable, FontWeight, InteractiveElement, Pixels, Point, Rgba, Role,
+    SharedString, Stateful, Styled, Window, div, prelude::*, px,
 };
 use gpui_component::{
     ElementExt, Icon, Sizable,
     button::{Button, ButtonVariants},
+    input::{Input, InputState},
 };
 
 use super::{
     icons::icon,
     keys,
     text::t,
-    theme::{colors, low_shadow},
+    theme::{colors, letters, low_shadow},
     touch,
 };
 use crate::menus;
@@ -120,6 +121,9 @@ pub fn switch<F: Fn(bool, &mut Window, &mut App) + 'static>(
     touch::roomy(format!("{name}-room").into(), switch, move |window, cx| near(!is_on, window, cx))
 }
 
+/// How bold the chosen one of a few values is.
+const CHOSEN: f32 = 640.;
+
 /// One of a few values, all in sight. Long words of a language go to a second line.
 pub fn choice<T: Copy + PartialEq + 'static>(
     name: &'static str,
@@ -154,9 +158,15 @@ pub fn choice_of<T: Copy + PartialEq + 'static>(
             .px(px(16.))
             .rounded(px(9.))
             .cursor_pointer()
-            .font_weight(FontWeight(if is_chosen { 640. } else { 480. }))
+            .font_weight(FontWeight(if is_chosen { CHOSEN } else { 480. }))
             .when(is_chosen, |one| one.bg(colors.panel).shadow(low_shadow(cx)))
-            .child(text)
+            // As wide as in bold, so nothing moves when another one is chosen.
+            .child(
+                div()
+                    .relative()
+                    .child(div().invisible().font_weight(FontWeight(CHOSEN)).child(text.clone()))
+                    .child(div().absolute().inset_0().text_center().child(text)),
+            )
             .on_click(move |_, window, cx| change(value, window, cx))
     };
     let track = Rgba { a: 1., ..colors.frame };
@@ -187,6 +197,36 @@ pub fn drop_button(
             drawn.set(gpui::point(left, bounds.bottom() + px(4.)));
         });
     (button, below)
+}
+
+/// A box to type in, with a frame while the keyboard is in it.
+#[derive(IntoElement)]
+pub struct Field {
+    focus: FocusHandle,
+    input: Input,
+}
+
+pub fn field(state: &Entity<InputState>, input: Input, cx: &App) -> Field {
+    Field { focus: state.read(cx).focus_handle(cx), input }
+}
+
+impl RenderOnce for Field {
+    fn render(self, window: &mut Window, cx: &mut App) -> impl IntoElement {
+        let line =
+            if self.focus.is_focused(window) { colors(cx).accent_text } else { gpui::transparent_black().into() };
+        div()
+            .flex_1()
+            .min_w_0()
+            .h(px(touch::target(letters(38., cx).into())))
+            .flex()
+            .items_center()
+            .px(px(10.))
+            .rounded(px(11.))
+            .border_2()
+            .border_color(line)
+            .bg(quiet(cx))
+            .child(self.input.appearance(false).px_0())
+    }
 }
 
 /// A quiet box that works like a button, with room for more than a word.

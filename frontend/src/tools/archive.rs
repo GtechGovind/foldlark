@@ -18,7 +18,7 @@ use gpui_component::{
 use crate::{
     app::{Command, FileWork, Run},
     ui::{
-        controls::{choice, quiet, text_button},
+        controls::{choice, field, text_button},
         text::{number, t, t_with},
         theme::{colors, letters},
     },
@@ -182,12 +182,11 @@ impl Render for Form {
                         .child(note)
                 }))
         };
-        let boxed = |input: Input| div().rounded(px(11.)).bg(quiet(cx)).child(input.appearance(false).h(px(40.)));
         let name = div()
             .flex()
             .items_center()
             .gap(px(10.))
-            .child(boxed(Input::new(&self.name).aria_label(t("tools.archive.name"))).flex_1().min_w_0())
+            .child(field(&self.name, Input::new(&self.name).aria_label(t("tools.archive.name")), cx))
             .child(div().flex_none().text_color(colors.muted).child(self.format.ending()));
         let change = cx.entity();
         let format = choice(
@@ -237,7 +236,8 @@ impl Render for Form {
             },
             cx,
         );
-        let password = boxed(Input::new(&self.password).mask_toggle().aria_label(t("tools.archive.password")));
+        let password = Input::new(&self.password).mask_toggle().aria_label(t("tools.archive.password"));
+        let password = field(&self.password, password, cx);
         let format_note = match self.format {
             Format::Zip => "tools.archive.format.zip.why",
             Format::SevenZip => "tools.archive.format.7z.why",

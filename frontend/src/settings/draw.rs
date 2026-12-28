@@ -139,7 +139,7 @@ impl SettingsView {
             .id("settings-pages")
             .role(Role::TabList)
             .aria_label(t("settings.sections"))
-            .w(px(if is_narrow { 66. } else { 226. }))
+            .w(if is_narrow { px(66.) } else { letters(226., cx) })
             .flex_none()
             .pt(px(4.))
             .pl(px(14.))
@@ -251,8 +251,12 @@ impl SettingsView {
             Control::Part(part) => return self.part(*part, label, cx),
         };
         let name = div().debug_selector(|| format!("name-{}", t(label))).child(t(label));
-        let is_wide = matches!(&setting.control, Control::Choice(_) | Control::Slider(_) | Control::Accent);
-        Some(if is_wide { wide_row(name, control) } else { row(name, control) }.into_any_element())
+        // A short name leaves more room for a wide control.
+        let least = (9. * t(label).chars().count() as f32).min(NAME);
+        let line = line(name, least, control);
+        // All sliders of a column are equally long, whatever their names are.
+        let is_slider = matches!(&setting.control, Control::Slider(_));
+        Some(line.when(is_slider, |line| line.flex_nowrap()).into_any_element())
     }
 
     fn part(&self, part: Part, label: &'static str, cx: &mut Context<Self>) -> Option<AnyElement> {
@@ -296,28 +300,23 @@ impl SettingsView {
 /// The least room for a name beside a switch or a button.
 const NAME: f32 = 110.;
 
-/// A name with its switch or button at the right. A long name goes to a second line beside it.
+/// A name with its control at the right. A long name goes to a second line beside it, and a wide control below it.
 pub fn row(name: impl IntoElement, control: impl IntoElement) -> Div {
-    line(div().flex_1().min_w(px(NAME)).child(name), control)
+    line(name, NAME, control)
 }
 
-/// A name with a wide control at the right, or below it when there is no room for both.
-pub fn wide_row(name: impl IntoElement, control: impl IntoElement) -> Div {
-    line(div().min_w_0().child(name), control)
-}
-
-fn line(name: Div, control: impl IntoElement) -> Div {
+fn line(name: impl IntoElement, least: f32, control: impl IntoElement) -> Div {
     div()
         .min_h(px(46.))
         .py(px(2.))
         .flex()
         .flex_wrap()
         .items_center()
-        .justify_between()
+        .justify_end()
         .gap_x(px(16.))
         .gap_y(px(4.))
         .font_weight(FontWeight(500.))
-        .child(name)
+        .child(div().flex_1().min_w(px(least)).child(name))
         .child(control)
 }
 
