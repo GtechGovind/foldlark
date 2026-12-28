@@ -27,6 +27,9 @@ The first version.
 - **Folders on servers,** beside your own: SFTP, FTP, WebDAV and S3, with copying in both directions that goes on after
   a lost connection. Windows keeps the passwords, and a server that is not the one it was stops with a warning.
 - **Linux systems on this PC** in the sidebar, with the rights and the owner of their files.
+- **Add-ons** from a zip file add rows to the right-click menu, columns and previews. Each runs shut in, without the
+  network and without your other files, and is switched off when it keeps failing.
+- **Your own PowerShell scripts** in the right-click menu.
 - **Preview with Space** for pictures and for text of any size, and a details panel beside the files.
 - **Archives open like folders:** zip, 7z, rar, tar, zst, xz, cab and iso. Extract, make and test them, with
   passwords for zip files, and change zip, 7z and tar files in place.

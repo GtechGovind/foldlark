@@ -594,6 +594,22 @@ The page also lists the most important shortcuts.
 
 With "Use the Recycle Bin" off, Delete removes items for good, and the app asks each time.
 
+### Add-ons
+
+An add-on is a small program of somebody else that adds rows to the right-click menu, columns to lists, or previews.
+"Choose…" installs one from a zip file, after it says what the add-on may do. Each runs shut in: it reaches no network,
+no other program, and no files but those it is asked about. New files that it makes are saved only after a question.
+
+A switch turns each add-on off, and "Remove" deletes it. One that is too slow or stops working three times in a row is
+switched off, and a message names it. Its columns are in lists with enough room, for the files they are made for, and not
+with two sides. [add-ons.md](add-ons.md) explains how to write one.
+
+**Scripts** are your own PowerShell files. "Open the folder" shows where they go. A file such as `Zip it.ps1` is then
+under Scripts in the right-click menu for files and folders, and gets their full paths as its arguments (`$args`). It
+runs without a window, and the menu shows "Stop" for it meanwhile. After an hour it is ended. A script may do everything
+you may do, so only put in what you trust. A script from the internet needs a signature, or has to be unblocked in its
+properties.
+
 ### Windows
 
 | Setting | What it does |
