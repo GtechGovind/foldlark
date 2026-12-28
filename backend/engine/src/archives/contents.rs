@@ -78,10 +78,20 @@ impl Contents {
 
     /// Archives need not name the folders their files are in, so those are made here.
     fn put(&mut self, name: &str, item: Item) {
-        let (folder, own) = split(name);
-        if !folder.is_empty() && !self.folders.contains_key(&key(folder)) {
-            self.put(folder, self::item(split(folder).1, ItemKind::Folder));
+        let mut missing = Vec::new();
+        let mut folder = split(name).0;
+        while !folder.is_empty() && !self.folders.contains_key(&key(folder)) {
+            missing.push(folder);
+            folder = split(folder).0;
         }
+        for folder in missing.into_iter().rev() {
+            self.put_one(folder, self::item(split(folder).1, ItemKind::Folder));
+        }
+        self.put_one(name, item);
+    }
+
+    fn put_one(&mut self, name: &str, item: Item) {
+        let (folder, own) = split(name);
         if item.kind == ItemKind::Folder {
             self.folders.entry(key(name)).or_default();
         }
