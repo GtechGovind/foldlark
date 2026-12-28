@@ -5,8 +5,6 @@ use std::{
     path::{Path, PathBuf},
 };
 
-use backend_core::logs::{Job, events};
-
 use crate::{Index, Space, Total, names, read};
 
 /// The index is off for this folder, still reads its drive, or it is gone.
@@ -18,7 +16,6 @@ impl Index {
     /// `None` when `stopped` said so. The names stay free for others between two folders.
     pub fn folder_sizes(&self, folder: &Path, stopped: &dyn Fn() -> bool) -> Option<Vec<(OsString, Total)>> {
         let Some((drive, below)) = self.drive_of(folder) else { return Some(Vec::new()) };
-        let job = Job::start(events::INDEX_SIZES);
         let inside: Vec<OsString> = {
             let names = read(&drive.names);
             let folders = names.find(&below).into_iter().flat_map(|id| names.children(id));
@@ -37,7 +34,6 @@ impl Index {
                 sizes.push((name, total));
             }
         }
-        job.done(Some(sizes.len() as u64));
         Some(sizes)
     }
 
