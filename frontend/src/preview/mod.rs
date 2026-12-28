@@ -1,10 +1,14 @@
 //! The large preview over the window, opened with Space.
 
+mod bytes;
+mod closer;
 mod cover;
+mod folder;
 mod panel;
 mod picture;
 mod pixels;
 mod scroll_bar;
+mod sheet;
 mod strip;
 #[cfg(test)]
 #[path = "../../tests/unit/preview.rs"]
@@ -31,6 +35,8 @@ use gpui::{
 };
 
 use crate::app::{Backend, Command, FileWork, Run};
+use closer::Closer;
+use folder::FolderLook;
 use panel::Kind;
 use picture::PictureView;
 use strip::Strip;
@@ -69,6 +75,7 @@ struct Shown {
     name: SharedString,
     content: Content,
     facts: Option<PictureFacts>,
+    closer: Closer,
     /// Until all of it is on screen. A small copy may show before that.
     is_loading: bool,
     is_slow: bool,
@@ -90,6 +97,7 @@ enum Content {
     Opening,
     Picture(Entity<PictureView>),
     Text(Entity<TextView>),
+    Folder(Entity<FolderLook>),
     Problem(&'static str),
 }
 
@@ -97,6 +105,8 @@ impl Shown {
     /// By its name until it is open, so that the panel does not change its size later.
     fn kind(&self) -> Kind {
         match self.content {
+            _ if self.closer.other.is_some() => Kind::Text,
+            Content::Folder(_) => Kind::Text,
             Content::Picture(_) => Kind::Picture,
             Content::Text(_) => Kind::Text,
             Content::Opening | Content::Problem(_) if is_shown_as_picture(&self.path) => Kind::Picture,
@@ -192,6 +202,7 @@ impl Preview {
             path,
             content: Content::Opening,
             facts: None,
+            closer: Closer::default(),
             is_loading: true,
             is_slow: false,
             started: Instant::now(),
@@ -277,6 +288,7 @@ impl Preview {
                 self.set(Content::Text(view), cx);
                 self.arrived();
             }
+            media::Preview::Problem("folder") => self.folder_look(window, cx),
             media::Preview::Problem(code) => self.fail(code, cx),
             // Drawn before it comes here.
             media::Preview::Drawing(_) => {}
@@ -346,9 +358,11 @@ impl Preview {
                 cx.emit(PreviewEvent::Next);
                 true
             }
+            name if self.closer_key(name, cx) => true,
             name => match self.shown.as_ref().map(|shown| &shown.content) {
                 Some(Content::Picture(view)) => view.update(cx, |view, cx| view.key(name, window, cx)),
                 Some(Content::Text(view)) => view.update(cx, |view, cx| view.key(name, cx)),
+                Some(Content::Folder(view)) => view.update(cx, |view, cx| view.key(name, cx)),
                 _ => false,
             },
         };

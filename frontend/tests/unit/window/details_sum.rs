@@ -8,6 +8,15 @@ use super::{
     *,
 };
 
+/// Goes on with the time, because news from the drive may start the adding once more.
+fn until_added(cx: &mut VisualTestContext, done: impl Fn(&mut VisualTestContext) -> bool) {
+    until(cx, |cx| {
+        cx.executor().advance_clock(REST * 2);
+        cx.run_until_parked();
+        done(cx)
+    });
+}
+
 fn says(text: &str, cx: &mut VisualTestContext) -> bool {
     spoken(cx).iter().any(|node| node["label"].as_str().is_some_and(|label| label.contains(text)))
 }
@@ -41,13 +50,10 @@ fn many_items_and_a_folder_are_added_up_but_not_behind_a_closed_panel(cx: &mut T
     view.read_with(cx, |view, _| assert!(view.together.of.is_none() && view.together._job.is_none()));
 
     cx.simulate_resize(area(px(1440.), px(900.)));
-    cx.run_until_parked();
-    cx.executor().advance_clock(REST * 2);
-    until(cx, |cx| says("2 selected, Size 3.0 KB", cx) && says("2 files, 2 folders", cx));
+    until_added(cx, |cx| says("2 selected, Size 3.0 KB", cx) && says("2 files, 2 folders", cx));
 
     let pane = view.read_with(cx, |view, _| view.active_pane().unwrap().shown_folder().unwrap().clone());
     pane.update(cx, |folder, cx| folder.select_name("deep".into(), false, cx));
     until(cx, |cx| selected(cx) == 1);
-    cx.executor().advance_clock(REST * 2);
-    until(cx, |cx| says("deep, Type", cx) && says("1 file, 1 folder", cx) || says("1 file, 2 folders", cx));
+    until_added(cx, |cx| says("deep, Type", cx) && says("1 file, 1 folder", cx) || says("1 file, 2 folders", cx));
 }

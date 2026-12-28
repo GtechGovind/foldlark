@@ -7,10 +7,10 @@ use windows::{
     Win32::{
         Foundation::{ERROR_FILE_NOT_FOUND, ERROR_NO_MORE_ITEMS, HANDLE, WIN32_ERROR},
         System::Registry::{
-            HKEY, HKEY_CURRENT_USER, KEY_READ, KEY_WRITE, REG_DWORD, REG_NOTIFY_CHANGE_LAST_SET,
-            REG_NOTIFY_CHANGE_NAME, REG_OPTION_NON_VOLATILE, REG_SAM_FLAGS, REG_SZ, REG_VALUE_TYPE, RegCloseKey,
-            RegCreateKeyExW, RegDeleteKeyW, RegDeleteTreeW, RegDeleteValueW, RegEnumKeyExW, RegNotifyChangeKeyValue,
-            RegOpenKeyExW, RegQueryInfoKeyW, RegQueryValueExW, RegSetValueExW,
+            HKEY, HKEY_CLASSES_ROOT, HKEY_CURRENT_USER, HKEY_LOCAL_MACHINE, KEY_READ, KEY_WRITE, REG_DWORD,
+            REG_EXPAND_SZ, REG_NOTIFY_CHANGE_LAST_SET, REG_NOTIFY_CHANGE_NAME, REG_OPTION_NON_VOLATILE, REG_SAM_FLAGS,
+            REG_SZ, REG_VALUE_TYPE, RegCloseKey, RegCreateKeyExW, RegDeleteKeyW, RegDeleteTreeW, RegDeleteValueW,
+            RegEnumKeyExW, RegNotifyChangeKeyValue, RegOpenKeyExW, RegQueryInfoKeyW, RegQueryValueExW, RegSetValueExW,
         },
     },
     core::{HSTRING, PWSTR, Result},
@@ -50,6 +50,13 @@ impl Value {
         (self.kind == REG_DWORD).then(|| Some(u32::from_le_bytes(*self.data.first_chunk()?))).flatten()
     }
 
+    /// `None` when it is not a text.
+    pub fn as_text(&self) -> Option<String> {
+        let units: Vec<u16> = self.data.as_chunks::<2>().0.iter().map(|unit| u16::from_le_bytes(*unit)).collect();
+        let end = units.iter().position(|unit| *unit == 0).unwrap_or(units.len());
+        [REG_SZ, REG_EXPAND_SZ].contains(&self.kind).then(|| String::from_utf16_lossy(&units[..end]))
+    }
+
     pub fn bytes(&self) -> &[u8] {
         &self.data
     }
@@ -70,6 +77,16 @@ impl Key {
     /// The settings of the signed-in user. Needs no admin rights.
     pub fn of_user() -> Self {
         Self(HKEY_CURRENT_USER)
+    }
+
+    /// The settings for all users. Only for reading.
+    pub fn of_pc() -> Self {
+        Self(HKEY_LOCAL_MACHINE)
+    }
+
+    /// Which programs know which kinds of files. Only for reading.
+    pub fn of_classes() -> Self {
+        Self(HKEY_CLASSES_ROOT)
     }
 
     /// `None` when there is no such key.

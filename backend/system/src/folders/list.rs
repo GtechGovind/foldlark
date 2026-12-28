@@ -135,7 +135,7 @@ fn new_item(name: OsString, attributes: u32, size: u64, modified: u64) -> Item {
 }
 
 /// `ticks` are tenths of a microsecond since 1601. Zero means the drive does not know the time.
-fn time_from_windows(ticks: u64) -> Option<SystemTime> {
+pub(super) fn time_from_windows(ticks: u64) -> Option<SystemTime> {
     if ticks == 0 {
         return None;
     }

@@ -7,7 +7,7 @@ use gpui::{
     AnyElement, App, Bounds, Context, FontWeight, IntoElement, MouseButton, Pixels, Render, Role, Window, div, point,
     prelude::*, px, size,
 };
-use gpui_component::{ActiveTheme, FocusTrapElement};
+use gpui_component::{ActiveTheme, FocusTrapElement, button::Button};
 
 use super::{Content, Preview, Shown, strip, tools};
 use crate::ui::{
@@ -75,6 +75,8 @@ impl Render for Preview {
         let (frame, body) = (frame(kind, window), body(kind, window).size);
         let pad = if kind == Kind::Text { TEXT_PAD } else { 0. };
         let inside = match &shown.content {
+            _ if shown.closer.other.is_some() => shown.closer.draw().unwrap_or_else(|| div().into_any_element()),
+            Content::Folder(view) => view.clone().into_any_element(),
             Content::Opening if shown.is_slow => tools::placeholder(kind, body, cx),
             Content::Opening => div().into_any_element(),
             Content::Picture(view) => view.clone().into_any_element(),
@@ -120,7 +122,7 @@ impl Render for Preview {
             .shadow(shadow(true, cx))
             // A click in the panel does not close it.
             .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
-            .child(header(shown, cx))
+            .child(header(shown, self.closer_buttons(cx), cx))
             .child(content)
             .when(has_strip && !self.strip.is_empty(), |sheet| sheet.child(self.strip.draw(&shown.path, cx)));
         let place = div().absolute().inset_0().child(
@@ -154,7 +156,7 @@ impl Render for Preview {
     }
 }
 
-fn header(shown: &Shown, cx: &mut Context<Preview>) -> impl IntoElement + use<> {
+fn header(shown: &Shown, closer: Vec<Button>, cx: &mut Context<Preview>) -> impl IntoElement + use<> {
     let muted = colors(cx).muted;
     // Only what works on a file that is here. Quick files never get here, so their buttons do not flash.
     let waits = shown.is_loading && shown.is_slow;
@@ -162,6 +164,7 @@ fn header(shown: &Shown, cx: &mut Context<Preview>) -> impl IntoElement + use<> 
     let can_open = !waits && !matches!(shown.content, Content::Problem("cloud_only" | "not_found"));
     let mut buttons = Vec::new();
     match &shown.content {
+        _ if shown.closer.other.is_some() => {}
         Content::Picture(view) if !waits => {
             let view = view.clone();
             let turn = icon_button("preview-rotate", "rotate", t("preview.rotate"))
@@ -219,7 +222,7 @@ fn header(shown: &Shown, cx: &mut Context<Preview>) -> impl IntoElement + use<> 
                         .child(facts(shown, cx)),
                 ),
         )
-        .child(div().flex().children(buttons))
+        .child(div().flex().children(buttons).children(closer))
         .when(can_open, |header| {
             let open =
                 text_button("preview-open", t("preview.open"), true, cx).debug_selector(|| "preview-open".into());
@@ -239,6 +242,12 @@ fn is_in_bin(path: &Path) -> bool {
 
 /// Such as "8.4 MB, 4032 x 2688" or "4 KB, 11 lines".
 fn facts(shown: &Shown, cx: &App) -> String {
+    if let Some(facts) = shown.closer.facts(cx) {
+        return facts;
+    }
+    if let Content::Folder(view) = &shown.content {
+        return view.read(cx).words();
+    }
     let mut parts = Vec::new();
     if let Content::Text(view) = &shown.content {
         let view = view.read(cx);

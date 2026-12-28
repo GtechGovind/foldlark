@@ -74,6 +74,9 @@ pub fn beside(frame: Bounds<Pixels>, cx: &Context<Preview>) -> [impl IntoElement
 
 /// The size of a picture, in the lower right corner of it.
 pub fn zoom(shown: &Shown, frame: Bounds<Pixels>, window: &Window, cx: &App) -> Option<impl IntoElement + use<>> {
+    if shown.closer.other.is_some() {
+        return None;
+    }
     let Content::Picture(view) = &shown.content else { return None };
     let percent = view.read(cx).percent();
     let is_zoomed = percent != 100;

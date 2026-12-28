@@ -146,7 +146,7 @@ fn size(bytes: u64) -> String {
     t_with(UNITS[unit], decimal(value, usize::from(value < 9.95)))
 }
 
-const MONTHS: [&str; 12] = [
+pub const MONTHS: [&str; 12] = [
     "files.month.1",
     "files.month.2",
     "files.month.3",
@@ -211,7 +211,7 @@ pub fn deleted(date: Option<SystemTime>, now: SystemTime, offset: i64) -> String
 }
 
 /// Such as "09:15".
-fn clock(date: SystemTime, offset: i64) -> String {
+pub fn clock(date: SystemTime, offset: i64) -> String {
     let seconds = match date.duration_since(UNIX_EPOCH) {
         Ok(since) => since.as_secs() as i64,
         Err(before) => -(before.duration().as_secs() as i64),

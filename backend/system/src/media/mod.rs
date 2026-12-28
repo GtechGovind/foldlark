@@ -13,10 +13,12 @@ mod picture;
 #[cfg(test)]
 #[path = "../../tests/unit/media/samples.rs"]
 mod samples;
+mod sheet;
 #[cfg(test)]
 #[path = "../../tests/unit/media.rs"]
 mod tests;
 mod thumbnails;
+mod words;
 
 pub use cache::ThumbnailCache;
 pub(crate) use com::use_com;
@@ -27,4 +29,6 @@ pub(crate) use icons::prepare_icons;
 pub use icons::{IconOf, load_icon};
 pub(crate) use picture::from_shell_bitmap;
 pub use picture::{Pixels, load_far_picture, load_picture};
+pub use sheet::read_sheet;
 pub use thumbnails::{Thumbnail, Wanted, load_thumbnails, saved_thumbnail};
+pub use words::{PictureText, picture_text};

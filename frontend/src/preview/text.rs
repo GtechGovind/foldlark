@@ -53,7 +53,7 @@ pub struct TextView {
 }
 
 /// How large the letters are, and how high a row is.
-fn letters(cx: &App) -> (Pixels, Pixels) {
+pub fn letters(cx: &App) -> (Pixels, Pixels) {
     let size = Backend::engine(cx).settings.read(|settings| settings.code_text_size).clamp(8, 40);
     (px(f32::from(size)), px((f32::from(size) * 1.8).round()))
 }

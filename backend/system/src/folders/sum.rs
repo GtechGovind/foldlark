@@ -5,6 +5,7 @@ use std::{
     mem::offset_of,
     os::windows::ffi::OsStringExt,
     path::{Path, PathBuf},
+    time::SystemTime,
 };
 
 use windows::{
@@ -17,6 +18,7 @@ use windows::{
 
 use super::{
     FolderError,
+    list::time_from_windows,
     path::{long_path, open_folder},
     records::{Buffer, fill, name_at, records, u32_at, u64_at},
 };
@@ -40,10 +42,38 @@ pub struct Sum {
     pub unread: u64,
 }
 
+/// A file that was just counted.
+pub struct Found<'a> {
+    pub folder: &'a Path,
+    pub name: OsString,
+    pub size: u64,
+    /// `None` when the drive does not know.
+    pub modified: Option<SystemTime>,
+}
+
+impl Found<'_> {
+    pub fn path(&self) -> PathBuf {
+        child(self.folder, self.name.clone())
+    }
+}
+
 /// Adds up `items` and calls `on_more` again and again. `None` when `stopped` ended it early.
 ///
 /// Links are counted, but what they lead to is not. Nothing is opened but folders.
 pub fn sum_up(items: &[PathBuf], stopped: &dyn Fn() -> bool, on_more: &mut dyn FnMut(&Sum)) -> Option<Sum> {
+    sum_up_and_see(items, stopped, &mut |sum, file| {
+        if file.is_none() {
+            on_more(sum);
+        }
+    })
+}
+
+/// Like [`sum_up`], and also gives every file inside the folders that is not hidden.
+pub fn sum_up_and_see(
+    items: &[PathBuf],
+    stopped: &dyn Fn() -> bool,
+    on_more: &mut dyn FnMut(&Sum, Option<Found>),
+) -> Option<Sum> {
     let mut sum = Sum::default();
     let mut waiting = Vec::new();
     for item in items {
@@ -57,17 +87,17 @@ pub fn sum_up(items: &[PathBuf], stopped: &dyn Fn() -> bool, on_more: &mut dyn F
             Err(FolderError::NotFound) => {}
             Err(_) => sum.unread += 1,
         }
-        on_more(&sum);
+        on_more(&sum, None);
     }
     let mut buffer = Buffer::new(READ_SIZE);
     while let Some(folder) = waiting.pop() {
-        if add_folder(&folder, &mut buffer, &mut sum, &mut waiting, stopped).is_err() {
+        if add_folder(&folder, &mut buffer, &mut sum, &mut waiting, stopped, on_more).is_err() {
             sum.unread += 1;
         }
         if stopped() {
             return None;
         }
-        on_more(&sum);
+        on_more(&sum, None);
     }
     Some(sum)
 }
@@ -112,6 +142,7 @@ fn add_folder(
     sum: &mut Sum,
     waiting: &mut Vec<PathBuf>,
     stopped: &dyn Fn() -> bool,
+    on_more: &mut dyn FnMut(&Sum, Option<Found>),
 ) -> Result<(), FolderError> {
     let file = open_folder(folder, FILE_FLAGS_AND_ATTRIBUTES(0))?;
     let mut is_first = true;
@@ -130,6 +161,9 @@ fn add_folder(
             let on_disk = || u64_at(record, offset_of!(FILE_FULL_DIR_INFO, AllocationSize));
             if add(attributes, tag, size, on_disk, sum) {
                 waiting.push(child(folder, name));
+            } else if attributes & (FILE_ATTRIBUTE_HIDDEN | FILE_ATTRIBUTE_SYSTEM | FILE_ATTRIBUTE_DIRECTORY).0 == 0 {
+                let changed = u64_at(record, offset_of!(FILE_FULL_DIR_INFO, LastWriteTime));
+                on_more(sum, Some(Found { folder, name, size, modified: time_from_windows(changed) }));
             }
         }
     }

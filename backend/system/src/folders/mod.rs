@@ -19,5 +19,5 @@ pub use error::FolderError;
 pub use list::list_folder;
 pub use notice::{Notice, Woken};
 pub use path::long_path;
-pub use sum::{Sum, sum_up};
+pub use sum::{Found, Sum, sum_up, sum_up_and_see};
 pub use watch::{Change, FolderWatch, Update};

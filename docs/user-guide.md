@@ -305,6 +305,15 @@ whole text. Turning changes only the view, not the file.
 A file that is only online is not downloaded for a preview. An animated picture shows its first frame. A picture
 with more than 250 million pixels is not shown.
 
+In the preview, three more ways to look at a file:
+
+- **Details** (I): what a photo, a song or a document says about itself, with its size and dates.
+- **Bytes** (B): any file as numbers and letters, at any size.
+- **Copy the text in the picture**: Windows' own reader looks for text on this PC, in the languages you have set in
+  Windows. When it cannot read one of them, the preview names it.
+
+A folder shows how many files and folders are inside, their size, and the newest files.
+
 ## Home
 
 Home shows what you may need next:
