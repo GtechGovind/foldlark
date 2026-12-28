@@ -44,7 +44,7 @@ impl Render for BatchRename {
             .flex()
             .flex_col()
             .text_color(colors(cx).text)
-            .child(head(self.title(), None, self.buttons(cx), cx))
+            .child(head(self.title(), self.buttons(cx), cx))
             .child(
                 div()
                     .flex_1()

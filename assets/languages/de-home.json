@@ -6,7 +6,6 @@
   "home.downloads": "Neue Downloads",
   "home.download.move": "Nach {} verschieben",
   "home.download.running": "Wird heruntergeladen, bisher {}",
-  "home.download.unknown": "Unbekannte Website",
   "home.drive.eject": "{} auswerfen",
   "home.drive.warning": "Windows meldet ein Problem. Dateien jetzt sichern",
   "home.drive.bad": "Dieser Datenträger geht kaputt. Dateien sofort kopieren",

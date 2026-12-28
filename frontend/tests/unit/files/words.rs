@@ -3,7 +3,7 @@ use std::time::{Duration, UNIX_EPOCH};
 
 #[test]
 fn sizes_are_short() {
-    let cases = [(0, "0 bytes"), (1023, "1023 bytes"), (1536, "1.5 KB"), (18 * 1024, "18 KB")];
+    let cases = [(0, "0 bytes"), (1, "1 byte"), (1023, "1023 bytes"), (1536, "1.5 KB"), (18 * 1024, "18 KB")];
     for (bytes, text) in cases {
         assert_eq!(size(bytes), text);
     }

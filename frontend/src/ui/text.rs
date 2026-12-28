@@ -31,8 +31,10 @@ pub fn number(number: usize) -> String {
 /// A size as Windows counts it, such as "1.4 MB".
 pub fn size(bytes: u64) -> String {
     const UNITS: [&str; 5] = ["window.size.kb", "window.size.mb", "window.size.gb", "window.size.tb", "window.size.pb"];
-    if bytes < 1024 {
-        return t_with("window.size.bytes", bytes);
+    match bytes {
+        1 => return t("window.size.byte").into(),
+        ..1024 => return t_with("window.size.bytes", bytes),
+        _ => {}
     }
     let mut value = bytes as f64 / 1024.;
     let mut unit = 0;

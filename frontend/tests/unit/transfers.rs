@@ -149,6 +149,21 @@ fn failed_items_are_named_and_can_be_tried_again(cx: &mut TestAppContext) {
 }
 
 #[gpui::test]
+fn a_file_that_was_there_already_is_told_for_a_moment(cx: &mut TestAppContext) {
+    let place = Folder::new();
+    let item = place.file("from/a.txt", "same");
+    place.file("to/a.txt", "same");
+    let mut test = Test::new(&place, cx);
+    test.start(FileWork::Copy { items: vec![item], to: place.folder("to") });
+    test.ended();
+    assert!(test.heard().contains("1 file was already there."));
+    assert!(!test.shows("transfers-card"));
+    test.cx.executor().advance_clock(MINOR);
+    test.cx.run_until_parked();
+    assert!(!test.shows("transfers-panel"));
+}
+
+#[gpui::test]
 fn a_refused_name_is_explained_without_a_useless_retry(cx: &mut TestAppContext) {
     let place = Folder::new();
     let item = place.file("a.txt", "a");

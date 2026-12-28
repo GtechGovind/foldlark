@@ -26,11 +26,22 @@ pub(super) enum Line {
     File(usize, usize),
 }
 
+/// What the button would do, and what the copies take now.
+#[derive(Default)]
+pub(super) struct Sum {
+    pub going: usize,
+    pub freed: u64,
+    pub wasted: u64,
+}
+
 pub struct DuplicatesView {
     pub(super) run: Run,
+    /// Without a split view. The pane says it when it draws the page.
+    pub(super) is_alone: bool,
     pub(super) folder: ItemPath,
     pub(super) state: State,
     pub(super) copies: Vec<Copies>,
+    pub(super) sum: Sum,
     pub(super) lines: Vec<Line>,
     pub(super) keep: Keep,
     pub(super) rows: Rows,
@@ -42,9 +53,11 @@ impl DuplicatesView {
     pub fn new(folder: ItemPath, run: Run, cx: &mut Context<Self>) -> Self {
         let mut this = Self {
             run,
+            is_alone: true,
             folder,
             state: State::Stopped,
             copies: Vec::new(),
+            sum: Sum::default(),
             lines: Vec::new(),
             keep: Keep::All,
             rows: Rows::new(cx),
@@ -94,6 +107,7 @@ impl DuplicatesView {
 
     pub(super) fn set_copies(&mut self, copies: Vec<Copies>) {
         self.copies = copies;
+        self.count();
         self.lines.clear();
         for (group, copies) in self.copies.iter().enumerate() {
             self.lines.push(Line::Title(group));
@@ -101,6 +115,14 @@ impl DuplicatesView {
         }
         let lines = &self.lines;
         self.rows.settle(lines.len(), |at| matches!(lines[at], Line::File(..)));
+    }
+
+    fn count(&mut self) {
+        self.sum = self.copies.iter().fold(Sum::default(), |sum, copies| Sum {
+            going: sum.going + copies.files().filter(|(_, goes)| *goes).count(),
+            freed: sum.freed + copies.freed(),
+            wasted: sum.wasted + copies.wasted(),
+        });
     }
 
     /// Leaves out what is gone after a delete, and looks again after Undo brought something back.
@@ -128,6 +150,7 @@ impl DuplicatesView {
     pub(super) fn choose(&mut self, keep: Keep, cx: &mut Context<Self>) {
         self.keep = keep;
         self.copies.iter_mut().for_each(|copies| copies.choose(keep));
+        self.count();
         cx.notify();
     }
 
@@ -139,6 +162,7 @@ impl DuplicatesView {
         if !self.copies[group].set(file, !goes) {
             (self.run)(Command::Tell("tools.duplicates.one_stays"), window, cx);
         }
+        self.count();
     }
 
     pub(super) fn key(&mut self, event: &KeyDownEvent, window: &mut Window, cx: &mut Context<Self>) {

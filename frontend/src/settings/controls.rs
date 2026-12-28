@@ -1,16 +1,16 @@
 //! The controls of the settings. Each has a name for screen readers and works with the keyboard.
 
-use std::{cell::Cell, rc::Rc};
+use std::rc::Rc;
 
 use backend_core::{
     actions::Keys,
     settings::{Accent, Settings},
 };
 use gpui::{
-    App, Context, Div, FontWeight, InteractiveElement, ParentElement, Pixels, Point, Role, SharedString, Stateful,
+    App, Context, Div, FontWeight, InteractiveElement, ParentElement, Role, SharedString, Stateful,
     StatefulInteractiveElement, Styled, Window, div, prelude::FluentBuilder, px,
 };
-use gpui_component::{ElementExt, slider::Slider};
+use gpui_component::slider::Slider;
 
 use super::{
     SettingsView,
@@ -19,7 +19,7 @@ use super::{
 use crate::{
     menus::{self, Choice, Menu, Row},
     ui::{
-        controls::{pressable, quiet},
+        controls::{box_button, drop_button, pressable, quiet},
         icons::icon,
         text::{press_parts, t},
         theme::{ON_STRONG_ACCENT, accent_color, colors, letters},
@@ -72,37 +72,6 @@ pub fn switch(
     touch::roomy(room, switch, move |window, cx| near(!is_on, window, cx))
 }
 
-/// Something from a short list that is all in sight.
-pub fn segments<T: Copy + PartialEq + 'static>(
-    label: &'static str,
-    now: Option<T>,
-    values: impl IntoIterator<Item = (T, &'static str)>,
-    choose: impl Fn(T, &mut Window, &mut App) + Clone + 'static,
-    cx: &App,
-) -> Div {
-    let colors = colors(cx);
-    let segment = |(value, name): (T, &'static str)| {
-        let (is_chosen, choose) = (now == Some(value), choose.clone());
-        pressable(SharedString::from(format!("{label}-{name}")), format!("{}, {}", t(label), t(name)), cx)
-            .debug_selector(|| format!("{label}-{name}"))
-            .role(Role::RadioButton)
-            .aria_toggled(is_chosen.into())
-            .min_h(px(32.))
-            .max_w_full()
-            .px(px(16.))
-            .rounded(px(9.))
-            .cursor_pointer()
-            .font_weight(FontWeight(if is_chosen { 640. } else { 480. }))
-            .when(is_chosen, |segment| segment.bg(colors.panel))
-            .child(t(name))
-            .on_click(move |_, window, cx| choose(value, window, cx))
-    };
-    let frame = gpui::Rgba { a: 1., ..colors.frame };
-    // Long words of a language go to a second line.
-    let segments = div().flex().flex_wrap().min_w_0().max_w_full().p(px(3.)).rounded(px(12.)).bg(frame);
-    segments.children(values.into_iter().map(segment))
-}
-
 /// The chosen value, which opens a menu with the others.
 pub fn list(
     label: &'static str,
@@ -125,27 +94,6 @@ pub fn list(
         let menu = Menu::new(vec![picks.iter().map(row).collect()]);
         menus::open(menu, below.get(), view.run.clone(), window, cx);
     }))
-}
-
-/// A button that shows the chosen value, and where the menu of the others opens, known once it is drawn.
-pub fn drop_button(
-    label: &'static str,
-    chosen: impl Into<SharedString>,
-    cx: &App,
-) -> (Stateful<Div>, Rc<Cell<Point<Pixels>>>) {
-    let chosen = chosen.into();
-    let below = Rc::new(Cell::new(Point::default()));
-    let drawn = below.clone();
-    let button = box_button(label, format!("{}, {chosen}", t(label)), cx)
-        .h(px(36.))
-        .pl(px(14.))
-        .pr(px(12.))
-        .gap(px(10.))
-        .font_weight(FontWeight(560.))
-        .child(div().max_w(px(240.)).truncate().child(chosen))
-        .child(icon("chevron-down", px(16.)).text_color(colors(cx).text))
-        .on_prepaint(move |bounds, _, _| drawn.set(bounds.bottom_left() + gpui::point(px(0.), px(4.))));
-    (button, below)
 }
 
 pub fn slider(view: &SettingsView, label: &'static str, range: &'static Range, cx: &App) -> Div {
@@ -212,19 +160,6 @@ pub fn button(
         .child(t(label))
 }
 
-fn box_button(label: &'static str, spoken: impl Into<SharedString>, cx: &App) -> Stateful<Div> {
-    let raised = colors(cx).selected;
-    let spoken = spoken.into();
-    pressable(SharedString::from(format!("{label}-{spoken}")), spoken, cx)
-        .debug_selector(|| label.into())
-        .flex_none()
-        .rounded(px(11.))
-        .bg(quiet(cx))
-        .hover(move |style| style.bg(raised))
-        .whitespace_nowrap()
-        .cursor_pointer()
-}
-
 /// One cap for each key of a shortcut, and some room between two presses.
 pub fn caps(keys: &Keys, cx: &App) -> Div {
     let presses = keys.presses().map(|press| key_caps(press_parts(press), cx));
@@ -234,14 +169,14 @@ pub fn caps(keys: &Keys, cx: &App) -> Div {
 pub fn key_caps(names: impl IntoIterator<Item = String>, cx: &App) -> Div {
     let cap = |name: String| {
         div()
-            .min_w(px(26.))
-            .px(px(8.))
-            .py(px(2.))
+            .min_w(px(28.))
+            .px(px(9.))
+            .py(px(3.))
             .flex()
             .justify_center()
-            .rounded(px(7.))
+            .rounded(px(8.))
             .bg(quiet(cx))
-            .text_size(letters(12.5, cx))
+            .text_size(letters(13., cx))
             .font_weight(FontWeight(560.))
             .child(name)
     };

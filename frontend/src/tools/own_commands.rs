@@ -221,7 +221,7 @@ impl Render for OwnCommands {
             .flex()
             .flex_col()
             .text_color(colors(cx).text)
-            .child(head(t("tools.own"), None, vec![save.into_any_element(), close.into_any_element()], cx))
+            .child(head(t("tools.own"), vec![save.into_any_element(), close.into_any_element()], cx))
             .child(
                 div()
                     .id("own-list")

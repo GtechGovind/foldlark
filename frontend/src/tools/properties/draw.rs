@@ -223,8 +223,10 @@ pub(super) fn note(key: &'static str, cx: &App) -> impl IntoElement + use<> {
 /// A fact to read. A screen reader gets it as one line.
 pub(super) fn fact(label: &'static str, value: impl Into<SharedString>, cx: &App) -> Stateful<Div> {
     let value = value.into();
+    // A sign without width, so that no line ends after the letter of a drive.
+    let shown = value.replacen(r":\", ":\u{2060}\\", 1);
     line(label, cx).role(Role::Label).aria_label(format!("{}: {value}", t(label))).child(
-        div().flex_1().min_w_0().py(px(8.)).line_height(relative(1.4)).font_weight(FontWeight(520.)).child(value),
+        div().flex_1().min_w_0().py(px(8.)).line_height(relative(1.4)).font_weight(FontWeight(520.)).child(shown),
     )
 }
 

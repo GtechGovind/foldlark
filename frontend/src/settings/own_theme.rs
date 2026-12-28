@@ -8,15 +8,12 @@ use gpui::{
     div, px,
 };
 
-use super::{
-    SettingsView,
-    controls::{button, drop_button},
-    draw::row,
-};
+use super::{SettingsView, controls::button, draw::row};
 use crate::{
     app::Backend,
     menus::{self, Choice, Menu, Row},
     ui::{
+        controls::drop_button,
         text::t,
         theme::{colors, letters},
         theme_file::{OwnTheme, from_colors},

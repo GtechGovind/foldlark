@@ -62,7 +62,7 @@ impl Render for RulesPage {
             .flex()
             .flex_col()
             .text_color(colors(cx).text)
-            .child(head(title, None, buttons, cx))
+            .child(head(title, buttons, cx))
             .child(
                 div()
                     .flex_1()

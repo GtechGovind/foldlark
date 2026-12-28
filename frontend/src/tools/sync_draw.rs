@@ -2,9 +2,12 @@
 
 use std::ops::Range;
 
-use backend_core::operations::{
-    compare::Side,
-    sync::{Action, Asks, Change, Way, sum},
+use backend_core::{
+    items::ItemKind,
+    operations::{
+        compare::Side,
+        sync::{Action, Asks, Change, Way},
+    },
 };
 use backend_engine::sync::Plan;
 use gpui::{
@@ -14,19 +17,17 @@ use gpui::{
 use gpui_component::Disableable;
 
 use super::{
-    compare_draw::about,
-    page::{self, foot, head, message, progress, reason},
+    compare_draw::{about, cells},
+    page::{self, foot, message, pane_head, pick, progress, reason},
     sync::{State, SyncView},
 };
-use crate::{
-    files::file_icon,
-    ui::{
-        controls::{choice, component_icon, icon_button, text_button},
-        icons,
-        text::{number, size, t, t_with},
-        theme::colors,
-    },
+use crate::ui::{
+    controls::{component_icon, icon_button, text_button},
+    text::{number, size, t, t_with},
+    theme::colors,
 };
+
+const WAYS: [(Way, &str); 2] = [(Way::ToRight, "tools.sync.one_way"), (Way::Both, "tools.sync.both_ways")];
 
 impl SyncView {
     fn draw_lines(&mut self, lines: Range<usize>, window: &mut Window, cx: &mut Context<Self>) -> Vec<AnyElement> {
@@ -38,28 +39,32 @@ impl SyncView {
         let colors = colors(cx);
         let name = change.path.to_string_lossy().into_owned();
         let what = t(action(change.action));
-        let is_folder =
-            change.left.or(change.right).is_some_and(|stamp| stamp.kind == backend_core::items::ItemKind::Folder);
-        let picture =
-            if is_folder { icons::folder(px(24.), cx).into_any_element() } else { file_icon(&change.path, 24., cx) };
-        let [left, right] = [change.left, change.right].map(|stamp| about(stamp, cx));
+        let is_folder = change.left.or(change.right).is_some_and(|stamp| stamp.kind == ItemKind::Folder);
+        let sides = [change.left, change.right];
+        let [left, right] = sides.map(|stamp| about(stamp, cx).join(", "));
         let follows = change.follows();
+        let deletes = matches!(change.action, Action::Delete(_));
         let button = |id: &'static str,
                       sign: &'static str,
                       label: &'static str,
                       side: Option<Side>,
                       is_on: bool,
                       cx: &mut Context<Self>| {
-            icon_button((id, at), sign, t(label))
-                .debug_selector(move || format!("{id}-{at}"))
-                .size(px(32.))
-                .when(is_on, |button| button.bg(colors.selected))
-                // The keys do the same, so Tab goes past them.
-                .tab_stop(false)
-                .on_click(cx.listener(move |this, _, window, cx| {
-                    this.rows.focus.focus(window, cx);
-                    this.choose(at, side, cx);
-                }))
+            icon_button(
+                (id, at),
+                if is_on && deletes { "trash" } else { sign },
+                t(if is_on { action(change.action) } else { label }),
+            )
+            .debug_selector(move || format!("{id}-{at}"))
+            .size(px(32.))
+            .when(is_on, |button| button.bg(colors.selected))
+            .when(is_on && deletes, |button| button.text_color(colors.danger))
+            // The keys do the same, so Tab goes past them.
+            .tab_stop(false)
+            .on_click(cx.listener(move |this, _, window, cx| {
+                this.rows.focus.focus(window, cx);
+                this.choose(at, side, cx);
+            }))
         };
         let buttons = [
             button("tool-left", "back", "tools.sync.to_left", Some(Side::Right), follows == Some(Side::Right), cx),
@@ -67,22 +72,25 @@ impl SyncView {
             button("tool-right", "forward", "tools.sync.to_right", Some(Side::Left), follows == Some(Side::Left), cx),
         ];
         let is_strong = matches!(change.action, Action::Ask(_));
+        // The cells give it their own colour, so it has one inside.
+        let says = div().child(
+            div()
+                .truncate()
+                .when(is_strong || deletes, |text| text.font_weight(FontWeight(640.)))
+                .when(is_strong, |text| text.text_color(colors.accent_text))
+                .when(deletes, |text| text.text_color(colors.danger))
+                .child(what),
+        );
         self.rows
             .line(at, format!("{name}, {what}, {left}, {right}"), false, window, cx)
-            .child(picture)
-            .child(div().flex_1().min_w_0().truncate().child(name))
-            .child(div().w(px(140.)).flex_none().truncate().text_right().text_color(colors.muted).child(left))
-            .child(div().flex_none().flex().children(buttons))
-            .child(div().w(px(140.)).flex_none().truncate().text_color(colors.muted).child(right))
-            .child(
-                div()
-                    .w(px(170.))
-                    .flex_none()
-                    .truncate()
-                    .font_weight(FontWeight(if is_strong { 640. } else { 500. }))
-                    .when(is_strong, |text| text.text_color(colors.accent_text))
-                    .child(what),
-            )
+            .children(cells(
+                &change.path,
+                is_folder,
+                says,
+                div().flex().children(buttons),
+                self.rows.are_wide().then_some(sides),
+                cx,
+            ))
             .into_any_element()
     }
 
@@ -120,7 +128,7 @@ impl SyncView {
             State::Ready => match &self.plan {
                 Some(plan) if !plan.changes.is_empty() => {
                     let list = self.rows.list(t("tools.sync"), plan.changes.len(), Self::draw_lines, cx);
-                    list.px(px(page::SIDE - 14.)).into_any_element()
+                    list.px(page::beside_lines(self.is_alone)).into_any_element()
                 }
                 _ => message("check", t("tools.sync.same"), vec![again()], cx).into_any_element(),
             },
@@ -128,8 +136,8 @@ impl SyncView {
     }
 
     /// What would happen, in words.
-    fn sum(&self, plan: &Plan, cx: &mut Context<Self>) -> AnyElement {
-        let sum = sum(&plan.changes);
+    fn foot(&self, plan: &Plan, cx: &mut Context<Self>) -> AnyElement {
+        let sum = self.sum;
         let parts = [
             (sum.copied, "tools.sync.copied"),
             (sum.replaced, "tools.sync.replaced"),
@@ -150,7 +158,7 @@ impl SyncView {
             .debug_selector(|| "tool-run".into())
             .disabled(!has_work)
             .on_click(cx.listener(|this, _, window, cx| this.start(window, cx)));
-        foot(says.join(" "), vec![start]).into_any_element()
+        foot(self.is_alone, says.join(" "), vec![start]).into_any_element()
     }
 }
 
@@ -188,16 +196,15 @@ impl Render for SyncView {
                 }
             });
         };
-        let ways = [(Way::ToRight, "tools.sync.one_way"), (Way::Both, "tools.sync.both_ways")];
         let buttons = vec![
-            choice("tools.sync.way", self.way, ways, change, cx).into_any_element(),
+            pick(self.is_alone, "tools.sync.way", self.way, &WAYS, change, &self.run, cx),
             icon_button("tool-refresh", "refresh", t("tools.look_again"))
                 .on_click(cx.listener(|this, _, _, cx| this.refresh(cx)))
                 .into_any_element(),
         ];
         let plan = self.plan.as_ref().filter(|plan| matches!(self.state, State::Ready) && !plan.changes.is_empty());
         let has_list = plan.is_some();
-        let sum = plan.map(|plan| self.sum(plan, cx));
+        let foot = plan.map(|plan| self.foot(plan, cx));
         div()
             .size_full()
             .flex()
@@ -206,8 +213,8 @@ impl Render for SyncView {
             .on_key_down(cx.listener(Self::key))
             // Without the list the page itself has the keyboard, so that every shortcut still works.
             .when(!has_list, |page| page.track_focus(&self.rows.focus))
-            .child(head(t("tools.sync"), Some(page::both(&self.folders).into()), buttons, cx))
+            .child(pane_head(self.is_alone, t("tools.sync"), Some(page::both(&self.folders).into()), buttons, cx))
             .child(self.body(cx))
-            .children(sum)
+            .children(foot)
     }
 }

@@ -14,7 +14,8 @@ fn times_are_short() {
     assert_eq!(ago(before(3 * DAY), now), "3 days ago");
     assert_eq!(changed(Some(before(3 * HOUR + 5 * MINUTE)), now), "Changed 3 h 5 min ago");
     assert_eq!(changed(Some(now), now), "Changed just now");
-    assert_eq!(changed(Some(before(12 * DAY + 4 * HOUR)), now), "Changed 12 days 4 h ago");
+    assert_eq!(changed(Some(before(12 * DAY + 4 * HOUR)), now), "Changed 12 days ago");
+    assert_eq!(ago(before(DAY), now), "1 day ago");
     // A clock that is behind must not make it crash.
     assert_eq!(ago(now + Duration::from_secs(DAY), now), "Just now");
     assert_eq!(left(Duration::from_secs(110)), "about 2 min left");

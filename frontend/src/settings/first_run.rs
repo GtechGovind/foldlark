@@ -11,13 +11,17 @@ use gpui::{
 use gpui_component::WindowExt;
 
 use super::{
-    controls::{segments, switch},
-    draw::row,
+    controls::switch,
+    draw::{row, wide_row},
 };
 use crate::{
     app::{self, Backend},
     transfers::sheet,
-    ui::{controls::text_button, text::t, theme::letters},
+    ui::{
+        controls::{choice, text_button},
+        text::t,
+        theme::letters,
+    },
     window,
 };
 
@@ -111,7 +115,7 @@ impl Render for FirstRun {
                     .font_weight(FontWeight(680.))
                     .child(t("first_run.title")),
             )
-            .child(row(t("settings.theme"), segments("settings.theme", Some(self.theme), THEMES, choose, cx)))
+            .child(wide_row(t("settings.theme"), choice("settings.theme", self.theme, THEMES, choose, cx)))
             .child(row(
                 t("settings.import"),
                 switch(t("settings.import"), self.from_explorer, set(|page, is_on| page.from_explorer = is_on), cx),

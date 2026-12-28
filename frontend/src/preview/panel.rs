@@ -85,6 +85,8 @@ impl Render for Preview {
             content => content.draw().unwrap_or_else(|| div().into_any_element()),
         };
         let paper = match (kind, colors.dark) {
+            // Else it would have a coloured edge at two sides.
+            (Kind::Picture, _) => gpui::transparent_black().into(),
             (Kind::Text, true) => colors.background,
             _ => quiet(cx),
         };

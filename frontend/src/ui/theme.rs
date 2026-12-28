@@ -101,6 +101,17 @@ pub fn letters(size: f32, cx: &App) -> Pixels {
 
 /// Under a sheet, or with `high` under something that lies above everything.
 pub fn shadow(high: bool, cx: &App) -> Vec<BoxShadow> {
+    let (down, blur, solid) = if high { (24., 30., 0.52) } else { (10., 15., 0.28) };
+    shade(down, blur, solid, solid * 1.8, cx)
+}
+
+/// Under a small thing that lies on a sheet, such as the chosen one of a few values.
+pub fn low_shadow(cx: &App) -> Vec<BoxShadow> {
+    shade(1., 3., 0.36, 0.8, cx)
+}
+
+/// `light` and `dark` are how solid it is in a light and in a dark theme at full strength.
+fn shade(down: f32, blur: f32, light: f32, dark: f32, cx: &App) -> Vec<BoxShadow> {
     if sizes(cx).has_edges {
         // In a contrast theme a line stands for the shadow.
         let (offset, blur_radius, spread_radius) = (point(px(0.), px(0.)), px(0.), px(1.5));
@@ -110,12 +121,9 @@ pub fn shadow(high: bool, cx: &App) -> Vec<BoxShadow> {
     if strength == 0. {
         return Vec::new();
     }
-    let dark = colors(cx).dark;
-    let (down, blur, solid) = if high { (24., 30., 0.52) } else { (10., 15., 0.28) };
-    let color = if dark { rgb(0x00_0000) } else { rgb(0x18_3050) };
-    let solid = strength * solid * if dark { 1.8 } else { 1. };
+    let (color, solid) = if colors(cx).dark { (rgb(0x00_0000), dark) } else { (rgb(0x18_3050), light) };
     vec![BoxShadow {
-        color: Hsla::from(Rgba { a: solid.min(1.), ..color }),
+        color: Hsla::from(Rgba { a: (strength * solid).min(1.), ..color }),
         offset: point(px(0.), px(down)),
         blur_radius: px(blur),
         spread_radius: px(0.),

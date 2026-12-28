@@ -4,17 +4,20 @@ use backend_core::{
     items::ItemPath,
     operations::{
         compare::Side,
-        sync::{Way, choose},
+        sync::{Action, Sum, Way, choose, sum},
     },
 };
 use backend_engine::{
     operations::Task as Work,
-    sync::{Plan, Planning},
+    sync::{KEPT, Plan, Planning},
 };
-use gpui::{Context, KeyDownEvent, Task, Window};
+use gpui::{App, Context, KeyDownEvent, Task, Window};
 
 use super::rows::Rows;
-use crate::app::{Backend, Command, FileWork, Run};
+use crate::{
+    app::{Backend, Command, FileWork, Run},
+    transfers::ask_sync_delete,
+};
 
 pub(super) enum State {
     Looking(u64),
@@ -27,10 +30,14 @@ pub(super) enum State {
 
 pub struct SyncView {
     pub(super) run: Run,
+    /// Without a split view. The pane says it when it draws the page.
+    pub(super) is_alone: bool,
     pub(super) folders: [ItemPath; 2],
     pub(super) way: Way,
     pub(super) state: State,
     pub(super) plan: Option<Plan>,
+    /// How much the plan does.
+    pub(super) sum: Sum,
     pub(super) rows: Rows,
     /// Dropping it stops the look.
     pub(super) _work: Task<()>,
@@ -40,10 +47,12 @@ impl SyncView {
     pub fn new(folders: [ItemPath; 2], run: Run, cx: &mut Context<Self>) -> Self {
         let mut this = Self {
             run,
+            is_alone: true,
             folders,
             way: Way::default(),
             state: State::Looking(0),
             plan: None,
+            sum: Sum::default(),
             rows: Rows::new(cx),
             _work: Task::ready(()),
         };
@@ -82,6 +91,7 @@ impl SyncView {
             Planning::Looking(items) => State::Looking(items),
             Planning::Ready(plan) => {
                 self.rows.settle(plan.changes.len(), |_| true);
+                self.sum = sum(&plan.changes);
                 self.plan = Some(plan);
                 State::Ready
             }
@@ -133,7 +143,28 @@ impl SyncView {
         }
     }
 
+    /// Asks first when something is deleted.
     pub(super) fn start(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        let Some(plan) = &self.plan else { return };
+        let mut deleted = plan.changes.iter().filter_map(|change| match change.action {
+            Action::Delete(side) => Some((side, &change.path)),
+            _ => None,
+        });
+        let Some((_, example)) = deleted.clone().next() else { return self.run_plan(window, cx) };
+        let kept = deleted.any(|(side, _)| !plan.has_bin[side as usize]).then_some(KEPT);
+        let (this, asked) = (cx.weak_entity(), plan.clone());
+        let yes = move |window: &mut Window, cx: &mut App| {
+            // The view may be gone, and the yes was for this plan only.
+            let _ = this.update(cx, |this, cx| {
+                if this.plan.as_ref() == Some(&asked) {
+                    this.run_plan(window, cx);
+                }
+            });
+        };
+        ask_sync_delete(example.clone(), self.sum.deleted, kept, yes, window, cx);
+    }
+
+    fn run_plan(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         if let Some(plan) = self.plan.take() {
             self.state = State::Running;
             cx.notify();
@@ -146,6 +177,7 @@ impl SyncView {
         self.rows.at = at;
         if let Some(plan) = &mut self.plan {
             choose(&mut plan.changes, at, side);
+            self.sum = sum(&plan.changes);
         }
         cx.notify();
     }

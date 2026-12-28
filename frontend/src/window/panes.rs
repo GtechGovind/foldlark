@@ -8,16 +8,13 @@ use gpui::{
 use gpui_component::{Sizable, tooltip::Tooltip};
 
 use super::{MainWindow, going::Step, words::place_icon};
-use crate::{
-    tools::PanePage,
-    ui::{
-        controls::icon_button,
-        icons::{folder, icon},
-        motion,
-        text::t,
-        theme::colors,
-        touch,
-    },
+use crate::ui::{
+    controls::icon_button,
+    icons::{folder, icon},
+    motion,
+    text::t,
+    theme::colors,
+    touch,
 };
 
 /// Around the panes and between them.
@@ -80,7 +77,9 @@ impl MainWindow {
             .child(motion::replace(
                 div().flex_1().min_h_0().overflow_hidden().map(|content| match pane.shown_folder() {
                     Some(folder) => content.child(folder.clone()),
-                    None if pane.shown_tool().is_some() => content.children(pane.shown_tool().map(PanePage::draw)),
+                    None if pane.shown_tool().is_some() => {
+                        content.children(pane.shown_tool().map(|tool| tool.draw(!split, cx)))
+                    }
                     None if pane.place == Place::Settings => content.children(pane.settings.clone()),
                     None => content.children(pane.home.clone()),
                 }),
