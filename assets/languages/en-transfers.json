@@ -318,5 +318,6 @@
   "transfers.error.in_archive": "This does not work in an archive. Extract it first.",
   "transfers.error.several_archives": "These items are in several archives. Rename them in one archive at a time.",
   "transfers.error.leaves_folder": "A new folder can only be made inside this folder.",
+  "transfers.error.link_stays": "It is a link to a folder and cannot go to another drive. It stays where it is.",
   "transfers.ask.empty_drive": "Empty the Recycle Bin of {}?"
 }

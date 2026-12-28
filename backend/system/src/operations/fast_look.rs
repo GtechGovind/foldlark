@@ -18,6 +18,7 @@ use windows::{
 
 use super::{
     OperationError, Progress, Signals, Transfer,
+    between::is_folder_link,
     fast::{Entry, Found, Inside, TICK, at},
     fast_file::drive_or,
     partial::Look,
@@ -91,6 +92,9 @@ impl Found<'_> {
     }
 
     fn add(&mut self, index: usize, inside: &Path, data: &fs::Metadata, progress: &mut Progress) {
+        if self.moving && is_folder_link(data) {
+            return self.fail_inside(index, inside, OperationError::LinkStays, progress);
+        }
         let entry = Entry { index, inside: inside.into(), look: Look::of(data), attributes: data.file_attributes() };
         let list = if entry.attributes & NOT_OURS != 0 {
             &mut self.for_windows
