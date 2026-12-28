@@ -75,7 +75,10 @@ while ($open.Count) {
 }
 
 $texts = @{}
-$libraries = $found | ForEach-Object { $packages[$_] } | Where-Object source | Sort-Object name, version
+$changed = [IO.Path]::GetFullPath("$root\vendor") + '\'
+$libraries = $found | ForEach-Object { $packages[$_] } |
+    Where-Object { $_.source -or [IO.Path]::GetFullPath($_.manifest_path).StartsWith($changed, 'OrdinalIgnoreCase') } |
+    Sort-Object name, version
 foreach ($package in $libraries) {
     foreach ($text in Get-Notice $package) {
         $same = $text -replace '\s+', ' '

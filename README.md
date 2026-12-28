@@ -65,7 +65,7 @@ app, a setting of Windows or a command. Copy something to the wrong place, and *
 **Make it yours**
 
 - Light and dark, accent colours, and a right-click menu that you can change.
-- A terminal below the files, the command `lark`, your own commands and scripts.
+- A terminal below the files, the command `foldlark`, your own commands and scripts.
 - Add-ons from other people, which run shut in, without the network and without your other files.
 - In place of File Explorer for folders and Win+E, if you want. One switch gives them back.
 
@@ -110,8 +110,8 @@ rest.
   happened.
 - **Risky work runs outside.** Archives, previews of PDF and video, code of other programs, servers and sharing
   each run in a program of their own. One that crashes is ended, and the app goes on.
-- **Nothing is drawn when nothing happens.** A still window only hears the beat of the screen, which costs one to
-  two hundredths of one processor core.
+- **Nothing is drawn when nothing happens.** A still window rests: 0.1 to 0.2 % of one core on our PC, mostly the file list
+  following what other programs change on your drives.
 
 [docs/architecture.md](docs/architecture.md) explains the parts and the rules between them.
 

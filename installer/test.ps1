@@ -12,7 +12,7 @@ if (-not $env:GITHUB_ACTIONS) { throw 'This changes the registry of the user. It
 
 $app = "$env:LOCALAPPDATA\Programs\Foldlark"
 $program = "$app\Foldlark.exe"
-$programs = & "$PSScriptRoot\..\tools\programs.ps1" | ForEach-Object File
+$programs = & "$PSScriptRoot\..\tools\programs.ps1" | ForEach-Object Name
 $data = "$env:LOCALAPPDATA\Foldlark"
 $classes = 'HKCU:\Software\Classes'
 $before = 'HKCU:\Software\Foldlark\Before'
@@ -32,7 +32,11 @@ function Set-Default([string] $key, [string] $value) {
 
 function Install-App([string[]] $more) {
     $words = @('/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART', '/LOG=setup.log') + $more | Where-Object { $_ }
-    $done = Start-Process $Setup $words -Wait -PassThru
+    # Not -Wait, which also waits for the app that Setup opens after an update.
+    $done = Start-Process $Setup $words -PassThru
+    # Without this, PowerShell forgets the exit code.
+    $null = $done.Handle
+    if (-not $done.WaitForExit(300000)) { throw 'Setup does not end.' }
     if ($done.ExitCode) { Get-Content setup.log | Write-Host }
     Assert ($done.ExitCode -eq 0) 'Setup ends without an error'
     foreach ($name in $programs) { Assert (Test-Path "$app\$name") "$name is in its place" }
@@ -89,11 +93,11 @@ function Start-Hidden {
 $foldersBefore = Get-Folders
 Install-App
 Assert-Command $true
-Assert ((& "$app\lark.exe" --version) -match '^lark \d') 'the command works'
+Assert ((& "$app\foldlark.com" --version) -match '^foldlark \d') 'the command works'
 Assert (Test-Path "$env:APPDATA\Microsoft\Windows\Start Menu\Programs\Foldlark.lnk") 'it is in the Start menu'
 $copy = Start-Hidden
 # A plugin that a later version does not have any more.
-Copy-Item "$app\lark.exe" "$app\foldlark-gone.exe"
+Copy-Item "$app\foldlark.com" "$app\foldlark-gone.exe"
 Install-App '/TASKS='
 Assert $copy.HasExited 'Setup ended the old copy'
 Assert (-not (Test-Path "$app\foldlark-gone.exe")) 'an old plugin is gone'

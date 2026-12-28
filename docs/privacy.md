@@ -221,7 +221,7 @@ The app itself never runs as administrator, and everything in this table is in y
 | A copy of the programs | Turning on "Open folders with this app" or "Start with Windows" from the zip version | `%LOCALAPPDATA%\Programs\Foldlark` |
 | Opening folders | Turning on "Open folders with this app" | `Software\Classes\Directory\shell`, `Software\Classes\Drive\shell`, and the Win+E entry under `Software\Classes\CLSID` |
 | The values that were there before | The same | `Software\Foldlark\Before` |
-| The command `lark` | Choosing it in the setup, or typing `lark --add-to-path` | The program folder at the end of `Path` under `Environment`. The uninstaller or `lark --remove-from-path` takes it out. |
+| The command `foldlark` | Choosing it in the setup, or typing `foldlark --add-to-path` | The program folder at the end of `Path` under `Environment`. The uninstaller or `foldlark --remove-from-path` takes it out. |
 | Start with Windows | Turning it on | One value, `Foldlark`, under `Software\Microsoft\Windows\CurrentVersion\Run` |
 | The choice in AutoPlay | Turning on "Offer import when a camera is plugged in" | `FoldlarkImport` under `Software\Microsoft\Windows\CurrentVersion\Explorer\AutoplayHandlers` |
 | The name of the app for Windows | Running the app | `Software\Classes\AppUserModelId\Foldlark`. The uninstaller removes it. |
@@ -255,7 +255,7 @@ in Foldlark first, or the entry in Credential Manager.
 
 1. In Settings, turn off "Open folders with this app" (page "Windows") and "Start with Windows" (page "Start and
    Home"). Or run `Foldlark.exe --give-back`.
-2. Choose "Quit completely". If you typed `lark --add-to-path`, type `lark --remove-from-path`.
+2. Choose "Quit completely". If you typed `foldlark --add-to-path`, type `foldlark --remove-from-path`.
 3. Delete the folder `%LOCALAPPDATA%\Foldlark`.
 4. Delete the folder `%LOCALAPPDATA%\Programs\Foldlark`, if it exists, and the folder you unpacked.
 

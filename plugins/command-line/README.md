@@ -1,18 +1,18 @@
 # plugins/command-line
 
-Opens and controls the app from a terminal. The command is `lark`:
+Opens and controls the app from a terminal. The command is `foldlark`:
 
 ```text
-lark .                                      this folder
-lark --pane "D:\My Photos"                  beside what the window shows now
-lark --select notes.txt --run copy_path     one item, and an action on it
-lark --actions                              the names of all actions
-lark --help                                 everything else
+foldlark .                                      this folder
+foldlark --pane "D:\My Photos"                  beside what the window shows now
+foldlark --select notes.txt --run copy_path     one item, and an action on it
+foldlark --actions                              the names of all actions
+foldlark --help                                 everything else
 ```
 
-`fl` is taken in PowerShell and `fold` in Git Bash, so it is the bird. The installer asks whether it should
-be found from every folder. With the zip, type `.\lark --add-to-path` once in its folder. `lark --remove-from-path`
-undoes both.
+The program is `foldlark.com`, beside `Foldlark.exe`. PowerShell and the Command Prompt take `.com` first. In Git Bash,
+type `foldlark.com`. The installer asks whether it should be found from every folder. With the zip, type
+`.\foldlark --add-to-path` once in its folder. `foldlark --remove-from-path` undoes both.
 
 **When it starts:** when somebody types it or a script runs it. It ends at once. It is the only plugin that the app
 does not start, so it does not use `plugins/api`.

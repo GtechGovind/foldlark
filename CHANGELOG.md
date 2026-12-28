@@ -93,7 +93,7 @@ The first version.
   script, or removing the app gives them back exactly as they were.
 - **Ready in the background.** After the last window closes, the app stays in memory without drawing, so that the
   next window opens at once. This can be turned off.
-- **The command `lark`** opens and controls the app from a terminal. The installer asks whether to add it.
+- **The command `foldlark`** opens and controls the app from a terminal. The installer asks whether to add it.
 - **Terminal in the open folder,** also as administrator.
 - **Keyboard and screen readers.** Actions have shortcuts or are in the Ctrl+K box, and controls have names for
   screen readers. F1 shows the most important keys.

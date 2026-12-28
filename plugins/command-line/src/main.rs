@@ -1,4 +1,4 @@
-//! `lark`: opens and controls the app from a terminal. A person starts it, not the app.
+//! `foldlark`: opens and controls the app from a terminal. A person starts it, not the app.
 
 mod app;
 mod texts;
@@ -41,7 +41,7 @@ fn main() -> ExitCode {
     };
     match wish {
         Wish::Help => say(t("command.help")),
-        Wish::Version => say(&format!("lark {}", env!("CARGO_PKG_VERSION"))),
+        Wish::Version => say(&format!("foldlark {}", env!("CARGO_PKG_VERSION"))),
         Wish::Actions => say(&actions()),
         Wish::Everywhere(on) => return be_found_everywhere(on),
         Wish::Special(place) => return show_special(&place),
@@ -142,7 +142,7 @@ impl Trouble {
     }
 }
 
-/// Whoever reads may have stopped, as in `lark --actions | more`. Then nothing is lost.
+/// Whoever reads may have stopped, as in `foldlark --actions | more`. Then nothing is lost.
 fn say(text: &str) {
     let _ = writeln!(io::stdout(), "{text}");
 }

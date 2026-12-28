@@ -56,11 +56,11 @@ update removes plugins that the new version does not have any more.
 
 ## The command in a terminal
 
-The installer asks whether to open folders from a terminal with `lark`. Yes is chosen at first, and an update keeps
-the answer. It then runs `lark --add-to-path`, which adds the program folder at the end of the user's own list of
+The installer asks whether to open folders from a terminal with `foldlark`. Yes is chosen at first, and an update keeps
+the answer. It then runs `foldlark --add-to-path`, which adds the program folder at the end of the user's own list of
 folders (`Path` in `HKCU\Environment`). Nothing else in the list changes, and no admin rights are needed.
 Terminals that are already open must be opened again. The uninstaller takes the folder out with
-`lark --remove-from-path`. For a silent installation without it, use `/TASKS=""`.
+`foldlark --remove-from-path`. For a silent installation without it, use `/TASKS=""`.
 
 With the zip, type the first command once in the unpacked folder, and the second before deleting that folder.
 

@@ -8,7 +8,7 @@ files](#working-with-files) · [Undo](#undo-and-the-history) · [Search](#search
 collections](#tags-and-collections) · [Preview](#preview) · [Archives](#archives) · [Duplicates, compare and
 sync](#duplicates-compare-and-sync) · [Sharing](#sharing-with-devices-nearby) · [Home](#home) · [Tabs and two
 sides](#tabs-and-two-sides) · [Workspaces](#workspaces) · [Terminal](#terminal) · [The command
-lark](#the-command-lark) · [Servers and Linux](#servers-and-linux) · [Recycle Bin](#recycle-bin) · [Photos](#photos) ·
+foldlark](#the-command-foldlark) · [Servers and Linux](#servers-and-linux) · [Recycle Bin](#recycle-bin) · [Photos](#photos) ·
 [Ejecting a drive](#ejecting-a-drive) · [In place of File Explorer](#in-place-of-file-explorer) ·
 [Settings](#settings) · [Keyboard shortcuts](#keyboard-shortcuts) · [New and little tried](#new-and-little-tried) · [Coming
 soon](#coming-soon) · [Known limits](#known-limits)
@@ -19,10 +19,10 @@ The first release is being prepared. Each release will have two files:
 
 - **`Foldlark-<version>-x64-setup.exe`** installs the app for the signed-in user. It needs no administrator rights
   and installs to `%LOCALAPPDATA%\Programs\Foldlark`. Windows 10 version 1809 or newer is required. It asks
-  whether to open folders from a terminal with the command `lark`.
+  whether to open folders from a terminal with the command `foldlark`.
 - **`Foldlark-<version>-x64.zip`** needs no installation. Unpack it and start `Foldlark.exe`. Keep all files
-  together. For the command, type `.\lark --add-to-path` once in that folder, and `lark --remove-from-path` before
-  you delete it.
+  together. For the command, type `.\foldlark --add-to-path` once in that folder, and `foldlark --remove-from-path`
+  before you delete it.
 
 Both normally keep their data in `%LOCALAPPDATA%\Foldlark`. [privacy.md](privacy.md) lists what is stored there.
 
@@ -975,22 +975,22 @@ that run in it.
 Shift+F4 still opens a terminal in a window of its own. In an archive and on a server, where no other program can work,
 the terminal stays in the folder where it was.
 
-## The command lark
+## The command foldlark
 
-`lark` opens and controls Foldlark from a terminal. The installer asks whether terminals should find it from every
-folder. With the zip version, see [Install](#install).
+`foldlark` opens and controls Foldlark from a terminal. The installer asks whether terminals should find it from every
+folder. With the zip version, see [Install](#install). In Git Bash, type `foldlark.com`.
 
 ```text
-lark .                                     opens this folder
-lark --tab D:\Photos                       in a new tab (--window, --pane: a new window, beside what is shown)
-lark --select notes.txt                    shows the file selected in its folder
-lark --select notes.txt --run copy_path    runs an action on that item
-lark --actions                             lists all actions
-lark --help                                everything else
+foldlark .                                     opens this folder
+foldlark --tab D:\Photos                       in a new tab (--window, --pane: a new window, beside what is shown)
+foldlark --select notes.txt                    shows the file selected in its folder
+foldlark --select notes.txt --run copy_path    runs an action on that item
+foldlark --actions                             lists all actions
+foldlark --help                                everything else
 ```
 
 The words of File Explorer work too, such as `/select,C:\a.txt`. An action runs in the window used last and asks
-the same questions as a click. `lark` ends with 0 when it worked, 1 when Foldlark did not start or answer, 2 for a
+the same questions as a click. `foldlark` ends with 0 when it worked, 1 when Foldlark did not start or answer, 2 for a
 wrong option or action, 3 when nothing is at the path, and 4 when the action is not possible now.
 
 ## Servers and Linux
@@ -1112,7 +1112,7 @@ Ctrl+, opens Settings in a tab. "Find a setting" searches all pages. Every chang
 
 | Setting | Choices | Default |
 |---|---|---|
-| Language | Automatic (as Windows), English, Deutsch. The command `lark` follows it too | Automatic |
+| Language | Automatic (as Windows), English, Deutsch. The command `foldlark` follows it too | Automatic |
 | Theme | Automatic (as Windows), Light, Dark | Automatic |
 | Own theme | None, your theme files, New theme | None |
 | Accent | Blue, Teal, Green, Orange, Red, Purple | Blue |
@@ -1386,7 +1386,7 @@ while you type in a text box.
 
 ### Without a shortcut
 
-Many actions have no keys at first. They are in menus and in the search box, and `lark --actions` lists them all.
+Many actions have no keys at first. They are in menus and in the search box, and `foldlark --actions` lists them all.
 Among them: New private window, the workspaces, Recycle Bin, Photos, Import photos, This PC, Network, Connect a
 network drive, Libraries, Control Panel, What changed, Where the space went, Connect to a server, Copy to and Move to
 a folder, the views and groups, Open with, Open terminal here as administrator, Open in File Explorer, Pin to Home,
