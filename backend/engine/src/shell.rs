@@ -3,7 +3,7 @@
 //! An error code that arrives from a job is ready for the language file. When the user says no
 //! to a question from Windows, that is not an error and nothing arrives.
 
-use std::{io, path::PathBuf, sync::mpsc, thread, time::Duration};
+use std::{io, path::PathBuf, time::Duration};
 
 use backend_core::{
     logs::{Job, events},
@@ -22,7 +22,7 @@ pub use backend_system::{
     shell::{App, Template, TemplateContent, Verb},
 };
 
-use crate::{Cancel, Events, Running};
+use crate::{Cancel, Events, Running, far::within};
 
 /// An app that copied files may answer a paste slowly. The window waits no longer than this.
 const CLIPBOARD_LIMIT: Duration = Duration::from_millis(100);
@@ -154,13 +154,7 @@ impl Shell {
 
     /// Files on the clipboard, and whether they were cut.
     pub fn from_clipboard(&self) -> Option<(Vec<PathBuf>, bool)> {
-        let (sender, files) = mpsc::channel();
-        let read = move || {
-            // When it took too long, nobody waits for the answer any more.
-            let _ = sender.send(input::files_on_clipboard());
-        };
-        thread::Builder::new().name("clipboard".into()).spawn(read).ok()?;
-        files.recv_timeout(CLIPBOARD_LIMIT).ok()?
+        within(CLIPBOARD_LIMIT, input::files_on_clipboard)?
     }
 
     /// Whether there are files to paste. Quick enough to ask before every menu.

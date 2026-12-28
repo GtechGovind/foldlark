@@ -19,21 +19,19 @@ use std::{
 use windows::{
     Win32::{
         Foundation::{ERROR_NO_DATA, ERROR_PIPE_CONNECTED},
-        System::{
-            Pipes::{ConnectNamedPipe, DisconnectNamedPipe, PeekNamedPipe},
-            Registry::{HKEY_LOCAL_MACHINE, RRF_RT_REG_SZ, RegGetValueW},
-        },
+        System::Pipes::{ConnectNamedPipe, DisconnectNamedPipe, PeekNamedPipe},
         UI::WindowsAndMessaging::{
             MB_ICONWARNING, MB_OK, MessageBoxW, SPI_GETCLIENTAREAANIMATION, SYSTEM_PARAMETERS_INFO_UPDATE_FLAGS,
             SystemParametersInfoW,
         },
     },
-    core::{BOOL, Error, HSTRING, w},
+    core::{BOOL, Error, HSTRING},
 };
 
 use super::{
     handover::{create_pipe, handle, send},
     message::{Answer, MAX_MESSAGE, from_message, to_message},
+    registry::Key,
     user::User,
 };
 
@@ -173,22 +171,8 @@ pub fn show_message(title: &str, text: &str) {
 
 /// Whether Windows can draw Mica behind a window. When the user turned it off, Windows itself draws a plain colour.
 pub fn can_draw_mica() -> bool {
-    let mut text = [0_u16; 16];
-    let mut size = u32::try_from(size_of_val(&text)).unwrap_or_default();
-    // SAFETY: Windows writes at most `size` bytes to `text`, and both outlive the call.
-    let read = unsafe {
-        RegGetValueW(
-            HKEY_LOCAL_MACHINE,
-            w!(r"SOFTWARE\Microsoft\Windows NT\CurrentVersion"),
-            w!("CurrentBuildNumber"),
-            RRF_RT_REG_SZ,
-            None,
-            Some(text.as_mut_ptr().cast()),
-            Some(&mut size),
-        )
-    };
-    let number = String::from_utf16_lossy(text.split(|unit| *unit == 0).next().unwrap_or_default());
-    read.is_ok() && number.parse().is_ok_and(|build: u32| build >= MICA_BUILD)
+    let build = Key::of_machine().text(r"SOFTWARE\Microsoft\Windows NT\CurrentVersion", "CurrentBuildNumber");
+    build.and_then(|build| build.parse().ok()).is_some_and(|build: u32| build >= MICA_BUILD)
 }
 
 /// The first copy's side of the pipe.

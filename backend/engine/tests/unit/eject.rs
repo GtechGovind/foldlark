@@ -32,4 +32,17 @@ fn it_waits_for_a_copy_to_that_drive_and_for_no_other() {
     drop(using);
     assert_eq!(busy.next_blocking(), Some(Ejecting::Failed(EjectError::BuiltIn)));
     assert!(!engine.operations.uses(Path::new(r"R:\")));
+
+    // A stop ends the wait while the drive is still in use.
+    let _using = engine.operations.use_drives(&task(r"R:\Backup"));
+    let cancel = crate::Cancel::default();
+    let (told, waits) = std::sync::mpsc::channel();
+    let wait = || engine.operations.wait_until_free(Path::new(r"R:\"), &cancel, || told.send(()).unwrap());
+    let waited = std::thread::scope(|scope| {
+        let waiting = scope.spawn(wait);
+        waits.recv().unwrap();
+        cancel.stop();
+        waiting.join().unwrap()
+    });
+    assert!(!waited);
 }

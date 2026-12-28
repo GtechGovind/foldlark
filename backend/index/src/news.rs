@@ -11,19 +11,43 @@ use crate::lock;
 
 /// Where one says that something changed, and others wait for it.
 #[derive(Default)]
-pub struct News(Mutex<Vec<Weak<Signal>>>);
+pub struct News {
+    changed: Waiting,
+    /// Those who also want to know at once that the index fell behind.
+    early: Waiting,
+}
+
+type Waiting = Mutex<Vec<Weak<Signal>>>;
 
 impl News {
     /// Is set at the next change after this call.
     pub fn next(&self) -> io::Result<Arc<Signal>> {
-        let signal = Arc::new(Signal::new()?);
-        lock(&self.0).push(Arc::downgrade(&signal));
-        Ok(signal)
+        wait_in(&self.changed)
+    }
+
+    /// Like [`Self::next`], and is also set when [`crate::Index::is_behind`] turns true.
+    pub fn next_early(&self) -> io::Result<Arc<Signal>> {
+        wait_in(&self.early)
     }
 
     pub(crate) fn tell(&self) {
-        for signal in lock(&self.0).drain(..).filter_map(|signal| signal.upgrade()) {
-            signal.set();
-        }
+        wake(&self.changed);
+        wake(&self.early);
+    }
+
+    pub(crate) fn fell_behind(&self) {
+        wake(&self.early);
+    }
+}
+
+fn wait_in(waiting: &Waiting) -> io::Result<Arc<Signal>> {
+    let signal = Arc::new(Signal::new()?);
+    lock(waiting).push(Arc::downgrade(&signal));
+    Ok(signal)
+}
+
+fn wake(waiting: &Waiting) {
+    for signal in lock(waiting).drain(..).filter_map(|signal| signal.upgrade()) {
+        signal.set();
     }
 }

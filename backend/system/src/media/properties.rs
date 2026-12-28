@@ -1,6 +1,9 @@
 //! What Windows can say about files in a list: the names of all its details, and their texts for many files.
 
-use std::path::{Path, PathBuf};
+use std::{
+    os::windows::fs::MetadataExt,
+    path::{Path, PathBuf},
+};
 
 use windows::{
     Win32::UI::Shell::PropertiesSystem::{
@@ -13,9 +16,11 @@ use windows::{
 use super::{
     MediaError,
     details::{has_safe_handler, open_store, plain_text, read},
-    is_only_in_cloud,
 };
-use crate::{folders::long_path, operations::on_com_thread};
+use crate::{
+    folders::{is_only_in_cloud, long_path},
+    operations::on_com_thread,
+};
 
 /// A detail that a list can show.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -72,7 +77,7 @@ pub fn read_properties(
 fn texts(path: &Path, names: &[&str]) -> Result<Vec<String>, MediaError> {
     // The long form of the path only for our own look at it. The shell cannot read that form.
     let data = long_path(path).unwrap_or_else(|_| path.into()).symlink_metadata()?;
-    if is_only_in_cloud(&data) {
+    if is_only_in_cloud(data.file_attributes()) {
         return Err(MediaError::CloudOnly);
     }
     let is_safe = data.is_file() && has_safe_handler(path);

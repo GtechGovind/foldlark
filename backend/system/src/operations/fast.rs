@@ -182,7 +182,7 @@ impl Found<'_> {
                     .name("copy".into())
                     .spawn_scoped(scope, move || {
                         let _quiet = Quiet::new(quiet);
-                        work(messages);
+                        gate.work(|| work(messages));
                     })
                     .is_ok()
             });
@@ -194,12 +194,15 @@ impl Found<'_> {
             let before = progress.items_done;
             let mut next_report = Instant::now() + TICK;
             loop {
+                // Asked before the inbox, so that nothing is left in it when it is found empty.
+                let mut is_still = gate.is_still();
                 let ended = match inbox.recv_timeout(next_report.saturating_duration_since(Instant::now())) {
                     Ok(message) => {
                         if let Message::Failed(at, reason) = &message {
                             progress.failures.push((files[*at].index, *reason));
                         }
                         heard.push(message);
+                        is_still = false;
                         false
                     }
                     Err(RecvTimeoutError::Timeout) => false,
@@ -210,6 +213,10 @@ impl Found<'_> {
                     progress.items_done = before + done.load(Ordering::Relaxed);
                     progress.bytes_done = copier.bytes_done();
                     report(Progress { failures: std::mem::take(&mut progress.failures), ..*progress });
+                    if is_still {
+                        (signals.rest)();
+                        gate.follow(signals);
+                    }
                     next_report = Instant::now() + TICK;
                 }
                 if ended {

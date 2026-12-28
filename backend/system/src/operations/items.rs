@@ -9,12 +9,13 @@ use std::{
 use windows::{
     Win32::{
         Foundation::ERROR_INVALID_NAME,
-        Storage::FileSystem::GetLongPathNameW,
         System::Com::CoTaskMemFree,
         UI::Shell::{IShellItem, SHCreateItemFromParsingName, SHCreateItemFromRelativeName, SIGDN_FILESYSPATH},
     },
     core::{HSTRING, PWSTR, Result},
 };
+
+use crate::folders::long_names;
 
 /// The Windows item at `path`. Fails when nothing is there.
 pub(crate) fn item_at(path: &Path) -> Result<IShellItem> {
@@ -68,16 +69,8 @@ pub(super) fn path_of(item: &IShellItem) -> Option<PathBuf> {
     // SAFETY: the item is alive, and the text goes to `take_text`, which frees it.
     let path = unsafe { item.GetDisplayName(SIGDN_FILESYSPATH) }.ok().map(take_text)?;
     // The shell uses short names such as `LONGNA~1` when a path has more than 260 letters.
-    let long = if path.as_encoded_bytes().contains(&b'~') { long_path(&path) } else { None };
-    Some(PathBuf::from(long.unwrap_or(path)))
-}
-
-fn long_path(path: &OsStr) -> Option<OsString> {
-    let mut long = vec![0_u16; 32_768];
-    // SAFETY: the text lives through the call, and Windows gets the size of `long`.
-    let length = unsafe { GetLongPathNameW(&HSTRING::from(path), Some(&mut long)) } as usize;
-    // Zero means that it failed. More than the size cannot happen: no path is longer.
-    long.get(..length).filter(|text| !text.is_empty()).map(OsString::from_wide)
+    let long = if path.as_encoded_bytes().contains(&b'~') { long_names(path.as_ref()) } else { None };
+    Some(long.unwrap_or_else(|| path.into()))
 }
 
 /// Copies text that Windows allocated, and frees the original.

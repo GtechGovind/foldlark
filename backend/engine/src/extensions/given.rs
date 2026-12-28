@@ -2,7 +2,6 @@
 
 use std::{
     fs::{self, File},
-    os::windows::fs::MetadataExt,
     path::Path,
     time::UNIX_EPOCH,
 };
@@ -12,9 +11,7 @@ use backend_system::folders::long_path;
 use plugin_api::extensions::Item;
 
 use super::code;
-
-/// `FILE_ATTRIBUTE_OFFLINE`, `_RECALL_ON_OPEN` and `_RECALL_ON_DATA_ACCESS`: the file is only in the cloud.
-const ONLINE: u32 = 0x1000 | 0x4_0000 | 0x40_0000;
+use crate::operations::is_cloud_only;
 
 /// An item as the add-on gets it, with only what it wants.
 pub(super) struct Given {
@@ -36,7 +33,7 @@ impl Given {
         let mut file = None;
         if manifest.wants(Want::Read) && data.is_file() {
             // Reading it would bring all of it here.
-            if data.file_attributes() & ONLINE != 0 {
+            if is_cloud_only(&data) {
                 return Err("addon_online");
             }
             file = Some(File::open(&exact).map_err(code)?);

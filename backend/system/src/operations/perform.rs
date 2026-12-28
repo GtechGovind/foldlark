@@ -125,11 +125,13 @@ impl<'a> Runner<'a> {
             let (to_do, is_quiet) = (batches.clone(), self.care.quiet);
             start_com_thread(scope, move || {
                 let _quiet = Quiet::new(is_quiet);
-                worker.perform(to_do);
+                worker.gate.work(|| worker.perform(to_do));
             })?;
             let mut next_report = Instant::now() + TICK;
             while batches.len() > 0 {
                 gate.follow(self.signals);
+                // Asked before the inbox, so that nothing is left in it when it is found empty.
+                let is_still = gate.is_still();
                 match inbox.recv_timeout(next_report.saturating_duration_since(Instant::now())) {
                     Ok(Message::Ended(result)) => {
                         let batch = batches.next().unwrap_or_default();
@@ -138,6 +140,9 @@ impl<'a> Runner<'a> {
                     Ok(message) => self.take(message),
                     Err(RecvTimeoutError::Timeout) => {
                         self.send_report();
+                        if is_still {
+                            (self.signals.rest)();
+                        }
                         next_report = Instant::now() + TICK;
                     }
                     Err(RecvTimeoutError::Disconnected) => return Err(OperationError::Failed),

@@ -3,16 +3,12 @@
 use std::{
     io,
     path::{Path, PathBuf},
-    time::Duration,
 };
 
 pub use backend_system::drives::{Condition, EjectError};
 use backend_system::drives::{Protection, can_eject, conditions, eject, protection};
 
 use crate::{Engine, Running, drives::Drives};
-
-/// How often we look whether the copy that uses the drive has ended.
-const CHECK: Duration = Duration::from_millis(200);
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Ejecting {
@@ -28,14 +24,8 @@ impl Engine {
     pub fn eject(&self, root: PathBuf) -> io::Result<Running<Ejecting>> {
         let (operations, search) = (self.operations.clone(), self.search.clone());
         Running::start("eject", move |events, cancel| {
-            let Ok(stop) = cancel.signal() else { return };
-            if operations.uses(&root) {
-                events.send(Ejecting::WaitsForWork);
-                while operations.uses(&root) {
-                    if stop.wait(CHECK) {
-                        return;
-                    }
-                }
+            if !operations.wait_until_free(&root, cancel, || _ = events.send(Ejecting::WaitsForWork)) {
+                return;
             }
             if can_eject(&root) {
                 search.let_go(&root);

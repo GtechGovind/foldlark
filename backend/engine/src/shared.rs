@@ -1,13 +1,14 @@
 //! What several areas need: the app's data folder and its one database.
 
 use std::{
-    fs::{self, File},
-    io::{self, Write},
     path::{Path, PathBuf},
-    sync::{Arc, Mutex, MutexGuard, PoisonError},
+    sync::{Arc, Mutex},
 };
 
-use backend_core::store::{Store, StoreError};
+use backend_core::{
+    locks::lock,
+    store::{Store, StoreError},
+};
 
 use crate::{organise::Memory, present::Present};
 
@@ -105,21 +106,4 @@ fn with<T>(place: &Mutex<Opened>, data: &Path, work: impl FnOnce(&mut Store) -> 
         *opened = Opened { store: Some(store), damaged_copy };
     }
     opened.store.as_mut().map(work).ok_or(StoreError::Failed)
-}
-
-/// A panic in another worker does not make the database itself wrong, so carry on.
-fn lock(place: &Mutex<Opened>) -> MutexGuard<'_, Opened> {
-    place.lock().unwrap_or_else(PoisonError::into_inner)
-}
-
-/// Writes a file of the app so that a power cut leaves either the old or the new one.
-pub fn replace_file(folder: &Path, name: &str, text: &[u8]) -> io::Result<()> {
-    fs::create_dir_all(folder)?;
-    let new = folder.join(format!("{name}.new"));
-    let mut made = File::create(&new)?;
-    made.write_all(text)?;
-    // Without this, a power cut could leave the new name with empty content.
-    made.sync_all()?;
-    drop(made);
-    fs::rename(&new, folder.join(name))
 }

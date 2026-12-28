@@ -17,6 +17,7 @@ use std::{
 use serde::{Deserialize, Serialize};
 
 use super::{Job, events};
+use crate::files::error_code;
 
 const FILE: &str = "connections.jsonl";
 /// The lines before those in [`FILE`].
@@ -169,11 +170,7 @@ impl Ledger {
         let job = Job::start(events::LEDGER_WRITE);
         match self.append(line) {
             Ok(()) => job.done(None),
-            Err(error) => job.failed(match error.kind() {
-                io::ErrorKind::PermissionDenied => "access_denied",
-                io::ErrorKind::StorageFull => "disk_full",
-                _ => "failed",
-            }),
+            Err(error) => job.failed(error_code(&error)),
         }
     }
 

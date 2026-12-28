@@ -4,7 +4,7 @@ use backend_core::{operations::conflicts::Answer, store::sync::Folders};
 
 use super::{
     super::{
-        Event, Question,
+        Event, Job, Question,
         test_place::{Place, all},
     },
     *,
@@ -54,6 +54,41 @@ fn two_jobs_on_one_file_run_one_after_the_other() {
     while renaming.next_blocking().is_some() {}
     assert!(!from.exists() && place.path("new.bin").exists());
     assert!(fs::read(place.path("to/from.bin")).unwrap() == content);
+}
+
+#[test]
+fn a_paused_copy_and_those_that_wait_behind_it_can_be_stopped_and_dropped() {
+    let place = Place::new();
+    let from = place.path("from.bin");
+    fs::write(&from, vec![7_u8; 300 << 20]).unwrap();
+    place.folder("to");
+    let ends_cancelled = |job: &Job| {
+        std::iter::from_fn(|| job.next_blocking())
+            .any(|event| matches!(event, Event::Finished(summary) if summary.cancelled))
+    };
+    for dropped in [false, true] {
+        let copying = place.operations.start(Task::Copy { items: vec![from.clone()], to: place.path("to") }).unwrap();
+        while !matches!(copying.next_blocking(), Some(Event::Progress(now)) if now.bytes_done > 0) {}
+        copying.pause(true);
+        let rename = || place.operations.start(Task::Rename { item: from.clone(), name: "from.bin".into() }).unwrap();
+        let waiting = [rename(), rename(), rename()];
+        assert!(waiting.iter().all(|job| matches!(job.next_blocking(), Some(Event::Waiting))));
+        // Long enough that every thread stands still.
+        std::thread::sleep(std::time::Duration::from_millis(400));
+        let [first, second, third] = waiting;
+        second.stop();
+        assert!(ends_cancelled(&second));
+        if dropped {
+            drop((third, copying));
+        } else {
+            third.stop();
+            copying.stop();
+            assert!(ends_cancelled(&third) && ends_cancelled(&copying));
+        }
+        // It gets its turn only when the others have really ended.
+        while first.next_blocking().is_some() {}
+        assert!(from.exists() && !place.path("to/from.bin").exists());
+    }
 }
 
 #[test]

@@ -14,15 +14,13 @@ use std::{
 };
 
 use backend_core::{
+    locks::lock,
     logs::{Job, events},
     search::{Touched, WaitsFor, is_within},
 };
 use plugin_api::Plugin;
 
-use crate::{
-    index::{join, lock},
-    text_session::TextSession,
-};
+use crate::{index::join, text_session::TextSession};
 
 /// A search may still have the file open when it is to be deleted. It is tried this often.
 const TRIES: u32 = 50;

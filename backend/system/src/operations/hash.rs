@@ -4,7 +4,10 @@
 use std::{
     fs::{File, OpenOptions},
     io::{self, Read, Seek, SeekFrom},
-    os::windows::{fs::OpenOptionsExt, io::AsRawHandle},
+    os::windows::{
+        fs::{MetadataExt, OpenOptionsExt},
+        io::AsRawHandle,
+    },
     path::Path,
 };
 
@@ -19,8 +22,8 @@ use windows::Win32::{
 
 use super::OperationError;
 use crate::{
-    folders::long_path,
-    media::{MediaError, is_only_in_cloud, open_shared},
+    folders::{is_only_in_cloud, long_path},
+    media::{MediaError, open_shared},
     security::hash,
 };
 
@@ -107,7 +110,7 @@ pub fn hold(path: &Path) -> Result<File, OperationError> {
 fn check_local(how: &mut OpenOptions, path: &Path) -> Result<File, OperationError> {
     let path = long_path(path).map_err(|_| OperationError::BadName)?;
     let file = how.custom_flags(FILE_FLAG_OPEN_NO_RECALL.0).open(path)?;
-    if is_only_in_cloud(&file.metadata()?) { Err(OperationError::CloudUnavailable) } else { Ok(file) }
+    if is_only_in_cloud(file.metadata()?.file_attributes()) { Err(OperationError::CloudUnavailable) } else { Ok(file) }
 }
 
 /// Of the first and the last part of a file. Files that differ here differ. Others need [`fingerprint`].

@@ -13,11 +13,13 @@ use std::{
 };
 
 use backend_core::{
+    files::{error_code, replace_file},
+    locks::lock,
     logs::{Job, events},
     navigation::SavedSession,
 };
 
-use crate::{Shared, shared::replace_file};
+use crate::Shared;
 
 const FILE: &str = "session.json";
 /// The name of the file while its session is brought back.
@@ -127,7 +129,7 @@ impl LastSession {
 
     /// Writes what is not written yet. Waits for the disk, so only for the end of the app.
     pub fn finish(&self) {
-        let _one = self.writing.lock().unwrap_or_else(PoisonError::into_inner);
+        let _one = lock(&self.writing);
         let Some(session) = self.memory().waiting.take() else { return };
         let job = Job::start(events::SESSION_SAVE);
         match write(&self.folder, &session) {
@@ -136,12 +138,12 @@ impl LastSession {
                 self.memory().written = Some(session);
             }
             // The next change tries again. Until then the older session stays on the disk.
-            Err(error) => job.failed(code(&error)),
+            Err(error) => job.failed(error_code(&error)),
         }
     }
 
     fn memory(&self) -> MutexGuard<'_, Memory> {
-        self.memory.0.lock().unwrap_or_else(PoisonError::into_inner)
+        lock(&self.memory.0)
     }
 }
 
@@ -152,13 +154,13 @@ fn read(folder: &Path) -> LastTime {
         Ok(()) => false,
         Err(error) if error.kind() == io::ErrorKind::NotFound => true,
         // Such as a folder that is read-only. Nothing is marked then, but the tabs come back.
-        Err(_) => return read_file(&file).unwrap_or_else(|error| LastTime::Broken(code(&error))),
+        Err(_) => return read_file(&file).unwrap_or_else(|error| LastTime::Broken(error_code(&error))),
     };
     match read_file(&in_use) {
         Ok(LastTime::Session(session)) if crashed => LastTime::Crashed(session),
         Ok(last) => last,
         Err(error) if error.kind() == io::ErrorKind::NotFound => LastTime::Nothing,
-        Err(error) => LastTime::Broken(code(&error)),
+        Err(error) => LastTime::Broken(error_code(&error)),
     }
 }
 
@@ -171,19 +173,11 @@ fn read_file(file: &Path) -> io::Result<LastTime> {
 
 fn write(folder: &Path, session: &SavedSession) -> io::Result<()> {
     let text = session.write().ok_or(io::ErrorKind::InvalidData)?;
-    replace_file(folder, FILE, &text)?;
+    fs::create_dir_all(folder)?;
+    replace_file(&folder.join(FILE), &text)?;
     // It came back well. When this fails, the newer file is read first anyway.
     let _ = fs::remove_file(folder.join(IN_USE));
     Ok(())
-}
-
-/// A short fixed reason, for the log.
-fn code(error: &io::Error) -> &'static str {
-    match error.kind() {
-        io::ErrorKind::PermissionDenied => "access_denied",
-        io::ErrorKind::StorageFull => "disk_full",
-        _ => "failed",
-    }
 }
 
 #[cfg(test)]

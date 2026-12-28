@@ -5,14 +5,16 @@ use std::{
     fs, io,
     path::{Path, PathBuf},
     sync::{
-        Arc, Mutex, PoisonError,
+        Arc, Mutex,
         atomic::{AtomicBool, Ordering},
     },
     thread,
+    time::{Duration, Instant},
 };
 
 use backend_core::{
     items::{ItemKind, ItemPath},
+    locks::lock,
     search::Words,
     settings::SearchWith,
 };
@@ -20,7 +22,7 @@ use backend_index::{Results, search_folder};
 use backend_system::{
     apps::{list_apps, load_app_icon},
     folders::long_path,
-    signal::Signal,
+    signal::{Signal, wait_any},
 };
 use plugin_api::Plugin;
 
@@ -51,6 +53,10 @@ use crate::{
 
 /// More than anyone reads. One more letter finds the rest.
 pub(crate) const LIMIT: usize = 200;
+/// Lists that follow the index look at it at most this often...
+const REST: Duration = Duration::from_secs(2);
+/// ...and for a large drive less often, so that it never takes more than one part in this many of the time.
+const SHARE: u32 = 100;
 /// Folders to choose from in a small list, and how many names they are looked for among.
 const FOLDERS: usize = 40;
 const AMONG: usize = 5_000;
@@ -207,6 +213,29 @@ impl Search {
         self.0.index.news.next()
     }
 
+    /// Like [`Self::news`], and is also set as soon as something changed that the index does not know yet.
+    pub(crate) fn early_news(&self) -> io::Result<Arc<Signal>> {
+        self.0.index.news.next_early()
+    }
+
+    /// Calls `look` now, and again whenever the index has news, until it gives false or `cancel` stops. Sleeps while
+    /// nothing changes, and rests between two looks.
+    pub(crate) fn follow_news(&self, cancel: &Cancel, look: &mut dyn FnMut() -> bool) {
+        let Ok(stop) = cancel.signal() else { return };
+        loop {
+            // Before the look, so that nothing falls between the two.
+            let Ok(next) = self.news() else { return };
+            let started = Instant::now();
+            if !look() {
+                return;
+            }
+            let rest = (started.elapsed() * SHARE).max(REST);
+            if wait_any(&[stop.handle(), next.handle()], None) == Some(0) || stop.wait(rest) {
+                return;
+            }
+        }
+    }
+
     /// Ends all work of the index on a drive that is to be ejected. Its names are saved.
     pub(crate) fn let_go(&self, root: &std::path::Path) {
         if let Some(session) = self.session() {
@@ -359,7 +388,7 @@ impl Search {
 
     /// The apps known so far.
     pub fn apps(&self) -> Apps {
-        self.0.apps.lock().unwrap_or_else(PoisonError::into_inner).clone()
+        lock(&self.0.apps).clone()
     }
 
     /// Lists the apps again, so that new ones come and removed ones go.
@@ -439,7 +468,7 @@ impl Inner {
         }
         apps.sort_by_cached_key(|app| app.name.to_lowercase());
         let apps: Apps = apps.into();
-        *self.apps.lock().unwrap_or_else(PoisonError::into_inner) = apps.clone();
+        *lock(&self.apps) = apps.clone();
         Ok(Some(apps))
     }
 }

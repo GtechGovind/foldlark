@@ -4,7 +4,6 @@ use std::{
     env,
     fs::{self, Metadata},
     io,
-    os::windows::fs::MetadataExt,
     path::{Path, PathBuf},
     time::{Duration, SystemTime},
 };
@@ -15,7 +14,7 @@ use backend_system::{
     folders::long_path,
 };
 
-use crate::{Running, drives::Drives};
+use crate::{Running, drives::Drives, operations::is_cloud_only};
 
 const DAY: Duration = Duration::from_secs(24 * 60 * 60);
 /// A program may still need a temporary file that is younger.
@@ -34,7 +33,6 @@ const CACHES: [&str; 8] = [
     "D3DSCache",
     "npm-cache",
 ];
-const CLOUD_ONLY: u32 = 0x0040_0000;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Kind {
@@ -135,7 +133,7 @@ fn weigh(path: &Path, data: &Metadata, stopped: &dyn Fn() -> bool) -> Option<Wei
     let mut weight = Weight { bytes: 0, newest: SystemTime::UNIX_EPOCH };
     let mut waiting = vec![(path.to_owned(), data.clone())];
     while let Some((path, data)) = waiting.pop() {
-        if stopped() || data.file_attributes() & CLOUD_ONLY != 0 {
+        if stopped() || is_cloud_only(&data) {
             return None;
         }
         let created = data.created().unwrap_or(SystemTime::UNIX_EPOCH);

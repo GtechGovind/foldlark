@@ -8,7 +8,7 @@ use std::{
     io::{self, Read, Write},
     path::{Path, PathBuf},
     sync::{
-        Arc, Mutex, MutexGuard, PoisonError,
+        Arc, Mutex, MutexGuard,
         atomic::{AtomicBool, Ordering},
         mpsc::{self, Receiver, Sender},
     },
@@ -16,7 +16,10 @@ use std::{
     time::Duration,
 };
 
-use backend_core::logs::{Job, events};
+use backend_core::{
+    locks::lock,
+    logs::{Job, events},
+};
 use backend_system::{
     shell::{Console, Pipes, ShellError, quoted},
     signal::wait_any,
@@ -219,7 +222,7 @@ impl Terminal {
     }
 
     fn state(&self) -> MutexGuard<'_, State> {
-        self.shared.state.lock().unwrap_or_else(PoisonError::into_inner)
+        lock(&self.shared.state)
     }
 }
 

@@ -2,7 +2,7 @@
 
 use std::{io, path::PathBuf, sync::Mutex};
 
-use backend_core::operations::names::clean_name;
+use backend_core::{locks::lock, operations::names::clean_name};
 use backend_system::{
     drives::{DriveKind, DriveState, OpenPhone, has_camera_folder, list_drives, list_phones, watch_devices},
     operations::OperationError,
@@ -91,7 +91,7 @@ fn sources(cancel: &Cancel) -> Vec<Source> {
     let _ = list_drives(&|| cancel.is_stopped(), &mut |drive| {
         let can_be = matches!(drive.kind, DriveKind::Removable | DriveKind::Fixed);
         if can_be && matches!(drive.state, DriveState::Ready(_)) && has_camera_folder(&drive.root) {
-            cards.lock().unwrap_or_else(std::sync::PoisonError::into_inner).push(drive.root);
+            lock(&cards).push(drive.root);
         }
     });
     let mut cards = cards.into_inner().unwrap_or_else(std::sync::PoisonError::into_inner);

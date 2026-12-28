@@ -6,7 +6,7 @@ use std::{
     ops::Range,
     path::{Path, PathBuf},
     sync::{
-        Arc, Mutex, MutexGuard, PoisonError, RwLockReadGuard,
+        Arc, Mutex, MutexGuard, RwLockReadGuard,
         atomic::{AtomicUsize, Ordering},
     },
     time::SystemTime,
@@ -14,6 +14,7 @@ use std::{
 
 use backend_core::{
     items::Item,
+    locks::lock,
     logs::{Job, events},
     search::{Words, is_of_system, rank},
 };
@@ -62,7 +63,7 @@ pub struct Previous(Mutex<Option<Matches>>);
 
 impl Previous {
     fn lock(&self) -> MutexGuard<'_, Option<Matches>> {
-        self.0.lock().unwrap_or_else(PoisonError::into_inner)
+        lock(&self.0)
     }
 }
 
