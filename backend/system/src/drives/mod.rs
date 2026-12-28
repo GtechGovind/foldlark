@@ -2,10 +2,14 @@
 //!
 //! Each drive is asked on its own thread, so a sleeping or dead one never makes the others wait.
 
+mod condition;
+mod device;
+mod health;
 mod linux;
 mod versions;
 mod watch;
 
+pub use condition::{Condition, DiskReport, disk_report};
 pub use linux::{Permissions, linux_path, linux_permissions, linux_root, linux_systems, watch_linux_systems, wsl};
 pub use versions::{Version, versions};
 pub use watch::watch_drives;
@@ -201,7 +205,8 @@ fn kind(root: &Path) -> DriveKind {
     }
 }
 
-fn volume(root: &Path) -> Result<Volume, FolderError> {
+/// What the drive at `root` holds. May wait for a sleeping drive.
+pub fn volume(root: &Path) -> Result<Volume, FolderError> {
     // The longest name Windows returns here, and its closing zero.
     let mut name = [0; 261];
     let mut file_system = [0; 261];

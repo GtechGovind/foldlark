@@ -244,6 +244,10 @@ values" for the rest.
   everything as it was.
 - **Windows properties** opens the window of Windows, with the pages that other programs add to it.
 
+For a drive (right-click it in the sidebar), the window shows its space, how much of its expected life is used, its
+temperature and its **Health** in plain words. Foldlark only repeats what the drive and Windows report. Many USB
+drives report nothing, and then it says "Not reported". A drive that sleeps is not woken to ask.
+
 New details are written into a copy of the file, which takes the place of the file only when it is complete.
 
 ### Same name

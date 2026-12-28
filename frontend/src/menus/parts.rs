@@ -7,7 +7,6 @@ use backend_core::{
     items::{ItemPath, SortBy},
     navigation::Place,
 };
-use backend_engine::shell::Verb;
 use gpui::{App, Window};
 
 use super::{
@@ -106,8 +105,8 @@ pub fn tab_menu(is_pinned: bool, run: Heard<ActionId>) -> Menu {
 }
 
 pub fn drive_menu(root: &ItemPath) -> Menu {
-    // Only Windows knows how to look after a whole drive.
-    let about = Row::new("info", "menus.properties", Choice::Verb(root.clone(), Verb::Properties));
+    // Without its shortcut, which is for what is selected in the files.
+    let about = Row::ask("info", "menus.properties", Command::ShowProperties(vec![root.clone()]));
     Menu::new(vec![going(root), terminals(root, None), vec![about]])
 }
 
