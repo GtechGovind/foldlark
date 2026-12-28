@@ -3,13 +3,17 @@
 mod facts;
 mod glance;
 mod looks;
+mod open;
+mod output;
 mod page;
 mod pictures;
+mod player;
 mod preview;
 #[cfg(test)]
 #[path = "../../tests/unit/media/samples.rs"]
 mod samples;
 mod text;
+mod viewer;
 
 use std::{
     io,
@@ -31,8 +35,14 @@ use pictures::Slots;
 pub use facts::PictureFacts;
 pub use glance::Glance;
 pub use looks::{Badge, Look, LookWanted};
+pub use open::{FIRST_VIEW, Model, OpenMedia, Pages, is_viewed};
+pub use player::{PlayEvent, Player};
 pub use preview::Preview;
 pub use text::{OpenText, Row, Rows, RowsWanted};
+pub use viewer::Playable;
+
+pub use backend_core::preview::{JsonLine, JsonValue, Table};
+pub use plugin_api::viewer::{Found, Line, View};
 
 /// Longest side of the saved small pictures. Lists that ask for this size share them with the preview.
 pub const THUMBNAIL_EDGE: u32 = 256;
@@ -98,6 +108,7 @@ struct Parts {
     others: looks::Others,
     /// Draws pages, which takes long. The one for icons does not wait for it.
     pages: Plugin,
+    viewer: Arc<viewer::Viewer>,
 }
 
 impl Media {
@@ -110,6 +121,7 @@ impl Media {
             icon_slots: Slots::new(ICON_WORKERS),
             others: looks::Others::new(shared),
             pages: Plugin::new("shell-host", &shared.data),
+            viewer: Arc::new(viewer::Viewer::new(shared)),
         }))
     }
 
@@ -148,7 +160,12 @@ impl Media {
 
     /// What the preview program of another installed app, such as Office, draws for a file. It comes again each time
     /// more of it is finished. Ask after [`Self::preview`] said `no_preview`. An error is a short fixed reason.
-    pub fn page(&self, path: PathBuf, width: u32, height: u32) -> io::Result<Running<Result<Picture, &'static str>>> {
+    pub fn page_by_others(
+        &self,
+        path: PathBuf,
+        width: u32,
+        height: u32,
+    ) -> io::Result<Running<Result<Picture, &'static str>>> {
         let parts = self.0.clone();
         Running::start("preview page", move |events, cancel| match parts.on_disk(path, &|| cancel.is_stopped()) {
             Ok(file) => page::open(&parts.pages, file, (width, height), events, cancel),
@@ -179,6 +196,69 @@ impl Media {
 
     fn icon_store(&self) -> PathBuf {
         self.0.shared.icons.to_path_buf()
+    }
+
+    /// Opens a file that is protected with a password. The password is only kept in memory, and only as long as
+    /// the file is shown.
+    pub fn unlock(&self, path: PathBuf, password: String) -> io::Result<Running<Preview>> {
+        let parts = self.0.clone();
+        Running::start("preview unlock", move |events, cancel| {
+            let shown = parts.on_disk(path, &|| cancel.is_stopped());
+            let shown =
+                shown.and_then(|path| open::viewed(&parts, &path, Some(password), cancel).unwrap_or(Err("no_preview")));
+            events.send(shown.unwrap_or_else(Preview::Problem));
+        })
+    }
+
+    /// The first thing to see of a file, for a small place: a picture, a drawing or text.
+    pub fn first_look(&self, path: PathBuf, edge: u32, columns: usize) -> io::Result<Running<Preview>> {
+        let parts = self.0.clone();
+        Running::start("first look", move |events, cancel| {
+            events.send(preview::first_look(&parts, &path, edge, columns, cancel).unwrap_or_else(Preview::Problem));
+        })
+    }
+
+    /// Draws a page, `width` pixels wide. An error is a short fixed reason.
+    pub fn page(&self, of: &Pages, page: usize, width: u32) -> io::Result<Running<Result<Picture, &'static str>>> {
+        let (file, shape) = (of.file.clone(), of.sizes.get(page).map_or(1., |(width, height)| height / width));
+        Running::start("preview page", move |events, cancel| {
+            events.send(file.page(page as u32, width, shape, cancel));
+        })
+    }
+
+    /// The letters of a page and where they are, for selecting them. A page that is only a picture has none.
+    pub fn letters(&self, of: &Pages, page: usize) -> io::Result<Running<Vec<Line>>> {
+        let file = of.file.clone();
+        Running::start("preview letters", move |events, cancel| {
+            events.send(file.letters(page as u32, cancel).unwrap_or_default());
+        })
+    }
+
+    /// Each page that has `words`, in order. Large and small letters are the same.
+    pub fn find(&self, of: &Pages, words: String) -> io::Result<Running<Found>> {
+        let file = of.file.clone();
+        Running::start("preview find", move |events, cancel| {
+            // Without an answer there is nothing more to find.
+            let _ = file.find(&words, &mut |found| _ = events.send(found), cancel);
+        })
+    }
+
+    /// Draws a model as it is seen from `view`. An error is a short fixed reason.
+    pub fn model(
+        &self,
+        of: &Model,
+        view: View,
+        size: (u32, u32),
+    ) -> io::Result<Running<Result<Picture, &'static str>>> {
+        let file = of.file.clone();
+        Running::start("preview model", move |events, cancel| {
+            events.send(file.model(view, size, cancel));
+        })
+    }
+
+    /// Gets a sound or a video ready, paused at its beginning. Pictures fit `size` pixels.
+    pub fn play(&self, media: &OpenMedia, size: (u32, u32), volume: f32) -> io::Result<(Player, Running<PlayEvent>)> {
+        player::start(media, size, volume)
     }
 
     /// A picture again with more pixels, for zooming in. An error is a short fixed reason.

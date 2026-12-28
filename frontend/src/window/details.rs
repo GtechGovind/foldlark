@@ -158,7 +158,7 @@ async fn look_inside(media: &Media, file: Wanted, kind: Kind) -> Option<Found> {
     {
         return Some(Found::Picture(picture));
     }
-    match media.preview(path, EDGE, COLUMNS).ok()?.next().await? {
+    match media.first_look(path, EDGE, COLUMNS).ok()?.next().await? {
         Preview::Small(picture) | Preview::Sharp(picture) => Some(Found::Picture(picture)),
         Preview::Drawing(svg) => Some(Found::Drawing(svg)),
         Preview::Text(_, rows) if !rows.rows.is_empty() => Some(Found::Text(rows.rows)),

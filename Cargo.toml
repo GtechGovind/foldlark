@@ -15,6 +15,7 @@ members = [
     "plugins/shell-host",
     "plugins/text-index",
     "plugins/updater",
+    "plugins/viewer-host",
     "tests",
     "tools/logcheck",
 ]

@@ -83,6 +83,12 @@ fn is_control(code: u32) -> bool {
     matches!(code, 0..=8 | 0x0E..=0x1A | 0x1C..=0x1F)
 }
 
+/// The text of a file, or of its beginning when it is not `whole`. `None` when it is no text.
+pub fn read_text(bytes: &[u8], whole: bool) -> Option<String> {
+    let (encoding, mark) = detect(bytes, whole)?;
+    Some(encoding.decode(&bytes[mark..]))
+}
+
 fn utf16_units(bytes: &[u8], encoding: Encoding) -> impl Iterator<Item = u16> {
     bytes.as_chunks().0.iter().map(move |pair| match encoding {
         Encoding::Utf16Be => u16::from_be_bytes(*pair),

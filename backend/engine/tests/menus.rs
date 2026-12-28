@@ -196,7 +196,7 @@ fn checks(folder: &Path) {
     assert!(started.elapsed() < Duration::from_secs(4));
 
     let pages = |name: &str| {
-        let pages = all(engine.media.page(Path::new("C:/").join(name), 30, 20));
+        let pages = all(engine.media.page_by_others(Path::new("C:/").join(name), 30, 20));
         pages.into_iter().map(|page| page.map(|page| (page.width, page.height))).collect::<Vec<_>>()
     };
     assert_eq!(pages("a.doc"), [Ok((30, 20)); 2]);

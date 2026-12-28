@@ -50,7 +50,6 @@ pub const OPERATION_RUN: &str = "operation.run";
 pub const PALETTE_OPEN: &str = "palette.open";
 pub const PANE_SPLIT: &str = "pane.split";
 pub const PLUGIN_CALL: &str = "plugin.call";
-pub const VIEWER_OPEN: &str = "viewer.open";
 pub const PREVIEW_OPEN: &str = "preview.open";
 pub const PROPERTIES_OPEN: &str = "properties.open";
 pub const PROPERTIES_SAVE: &str = "properties.save";
@@ -76,6 +75,8 @@ pub const UPDATE_FETCH: &str = "update.fetch";
 /// Done when the setup has started. It ends the app.
 pub const UPDATE_INSTALL: &str = "update.install";
 pub const VERSIONS_LIST: &str = "versions.list";
+/// A file went to a program of its own to be shown: ours without any rights, or one of another app.
+pub const VIEWER_OPEN: &str = "viewer.open";
 
 // Single moments.
 pub const OPERATION_CONFLICT_ANSWERED: &str = "operation.conflict.answered";

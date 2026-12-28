@@ -2,7 +2,10 @@ use super::MediaError;
 use std::{
     fs::{File, Metadata, OpenOptions},
     io,
-    os::windows::fs::{FileExt, MetadataExt, OpenOptionsExt},
+    os::windows::{
+        fs::{FileExt, MetadataExt, OpenOptionsExt},
+        io::{AsHandle, BorrowedHandle},
+    },
     path::Path,
 };
 use windows::Win32::Storage::FileSystem::{
@@ -40,6 +43,13 @@ impl PreviewFile {
             }
         }
         Ok(filled)
+    }
+}
+
+/// To hand the open file to another program.
+impl AsHandle for PreviewFile {
+    fn as_handle(&self) -> BorrowedHandle<'_> {
+        self.file.as_handle()
     }
 }
 

@@ -12,13 +12,22 @@ serde.workspace = true
 serde_json.workspace = true
 windows = { workspace = true, features = [
     "Win32_Security",
+    "Win32_Security_Isolation",
+    "Win32_System_IO",
     "Win32_System_JobObjects",
+    "Win32_System_Pipes",
+    "Win32_System_SystemServices",
     "Win32_System_Threading",
+    "Win32_System_WindowsProgramming",
 ] }
 
 [[test]]
 name = "calls"
 # This test starts itself again as the plugin, so it needs its own main function.
+harness = false
+
+[[test]]
+name = "locked"
 harness = false
 
 [lints]

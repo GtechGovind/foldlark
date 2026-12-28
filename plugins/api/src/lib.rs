@@ -4,10 +4,12 @@ mod admin;
 pub mod archives;
 pub mod dialogs;
 mod host;
+mod locked;
 mod serve;
 pub mod sharing;
 pub mod shell;
 pub mod updates;
+pub mod viewer;
 
 use std::io::{self, Read, Write};
 
