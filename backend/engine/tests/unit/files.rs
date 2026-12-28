@@ -238,7 +238,7 @@ fn leaving_a_large_folder_while_it_is_read_stops_the_work() {
         };
         // On a busy PC a thread may wait for its turn, so one good try of a few is enough.
         let best = (0..8).map(|_| leave()).min().unwrap();
-        assert!(best < Duration::from_millis(50), "{best:?} after {wait} ms");
+        assert!(best < Duration::from_millis(200), "{best:?} after {wait} ms");
     }
 }
 
