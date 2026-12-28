@@ -229,5 +229,6 @@
   "transfers.error.rights_left": "Some items did not get their old rights back. Try to give it back again.",
   "transfers.error.too_many": "These are too many items at once.",
   "transfers.error.windows_folder": "This belongs to Windows and has to stay as it is.",
-  "transfers.task.open": "Getting {} to open it"
+  "transfers.task.open": "Getting {} to open it",
+  "transfers.ask.empty_drive": "Empty the Recycle Bin of {}?"
 }

@@ -237,7 +237,8 @@ pub enum Question {
         for_good: bool,
     },
     Delete(DeleteQuestion),
-    EmptyRecycleBin,
+    /// Of one drive, or of all.
+    EmptyRecycleBin(Option<ItemPath>),
     Admin(Box<AdminQuestion>),
     /// `Changed` or `FolderMissing`, for `count` items such as `example`.
     Undo {

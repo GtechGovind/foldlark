@@ -130,7 +130,8 @@ pub enum FileWork {
     },
     /// Items of the Recycle Bin, by their file inside the bin.
     Restore(Vec<ItemPath>),
-    EmptyRecycleBin,
+    /// Of one drive, or of all.
+    EmptyRecycleBin(Option<ItemPath>),
     /// Unpacks each archive into the folder `to`.
     Extract {
         archives: Vec<ItemPath>,

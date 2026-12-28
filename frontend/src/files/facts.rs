@@ -40,6 +40,14 @@ impl FolderView {
         }
     }
 
+    /// The drives whose deleted items are in the open Recycle Bin.
+    pub fn bin_drives(&self) -> Vec<ItemPath> {
+        let mut roots: Vec<&Path> = self.rows.bin.iter().filter_map(|item| item.path.ancestors().last()).collect();
+        roots.sort_unstable();
+        roots.dedup();
+        roots.into_iter().map(Path::to_owned).collect()
+    }
+
     /// The one selected item, for the panel beside the files.
     pub fn only_selected(&self) -> Option<(ItemPath, Item)> {
         let mut selected = self.selection.selected(&self.rows.visible);

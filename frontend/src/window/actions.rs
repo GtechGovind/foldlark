@@ -225,7 +225,7 @@ impl MainWindow {
             (NewFolder, Some(inside)) => self.work(FileWork::NewFolder { inside }, window, cx),
             (NewFile, Some(inside)) => self.work(FileWork::NewFile { inside }, window, cx),
             (RestoreFromBin, _) => self.work(FileWork::Restore(items(self, cx)), window, cx),
-            (EmptyRecycleBin, _) => self.work(FileWork::EmptyRecycleBin, window, cx),
+            (EmptyRecycleBin, _) => self.work(FileWork::EmptyRecycleBin(None), window, cx),
             (Undo, _) => self.work(FileWork::Undo, window, cx),
             (Redo, _) => self.work(FileWork::Redo, window, cx),
             (CopyToOtherPane | MoveToOtherPane, _) => self.send_across(id == MoveToOtherPane, window, cx),
@@ -308,12 +308,15 @@ impl MainWindow {
 
     /// How the active folder is shown, for the check marks of the menus.
     pub(super) fn shown(&self, cx: &Context<Self>) -> menus::Shown {
-        let view = self.active_pane().and_then(|pane| pane.shown_folder()).map(|folder| folder.read(cx).view());
-        let (hidden, checksums, details) = Backend::engine(cx)
-            .settings
-            .read(|settings| (settings.show_hidden, settings.show_checksums, settings.show_details));
+        let view = self.active_pane().and_then(|pane| pane.shown_folder()).map(|folder| folder.read(cx).view(cx));
+        let (hidden, details) =
+            Backend::engine(cx).settings.read(|settings| (settings.show_hidden, settings.show_details));
+        let bin_drives = self.active_pane().and_then(|pane| pane.shown_folder()).map(|bin| bin.read(cx).bin_drives());
+        let named = |root: ItemPath| (words::folder_name(&root, &self.sidebar.drives).into(), root);
+        let bin_drives = bin_drives.unwrap_or_default().into_iter().map(named).collect();
         view.map_or_else(Default::default, |view| menus::Shown {
             view_as: view.view_as,
+            bin_drives,
             is_flat: view.is_flat,
             order: view.order,
             group: view.group,

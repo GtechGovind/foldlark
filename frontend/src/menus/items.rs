@@ -43,7 +43,7 @@ pub fn menu(items: &[ItemPath], place: &Place, now: &Situation, shown: &Shown, k
                 Row::action(ActionId::SelectAll, "check", "menus.select_all", now),
                 Row::action(ActionId::Refresh, "refresh", "menus.refresh", now),
             ],
-            vec![Row::action(ActionId::EmptyRecycleBin, "trash", "menus.empty_recycle_bin", now).danger()],
+            empty_bin(now, shown),
         ]),
         (Place::RecycleBin, _) => Menu::new(vec![
             vec![Row::action(ActionId::RestoreFromBin, "undo", "menus.restore", now)],
@@ -52,6 +52,18 @@ pub fn menu(items: &[ItemPath], place: &Place, now: &Situation, shown: &Shown, k
         (Place::Settings, _) | (Place::Home, []) => Menu::default(),
         (Place::Home, [first, ..]) => on_home(first, items, kind),
     }
+}
+
+/// For all drives, and for each one when there are several.
+fn empty_bin(now: &Situation, shown: &Shown) -> Vec<Row> {
+    let one = |(name, root): &(SharedString, ItemPath)| Row {
+        id: Some(format!("menus.empty_drive {}", root.display()).into()),
+        name: Some(t_with("menus.empty_drive", name).into()),
+        ..Row::ask("trash", "menus.empty_drive", Command::Work(FileWork::EmptyRecycleBin(Some(root.clone())))).danger()
+    };
+    let drives = Some(&shown.bin_drives).filter(|drives| drives.len() > 1);
+    let all = Row::action(ActionId::EmptyRecycleBin, "trash", "menus.empty_recycle_bin", now).danger();
+    drives.into_iter().flatten().map(one).chain([all]).collect()
 }
 
 fn empty_space(folder: &ItemPath, now: &Situation, shown: &Shown) -> Menu {

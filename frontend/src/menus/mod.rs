@@ -61,8 +61,10 @@ pub struct Shown {
     pub content: Option<Kind>,
     /// Hidden files are shown.
     pub hidden: bool,
-    /// The column with checksums is there.
-    pub checksums: bool,
+    /// The columns beside the names, also the hidden ones.
+    pub columns: Vec<ShownColumn>,
+    /// The names and roots of the drives that have something in the open Recycle Bin.
+    pub bin_drives: Vec<(SharedString, ItemPath)>,
     /// The details panel is open.
     pub details: bool,
 }

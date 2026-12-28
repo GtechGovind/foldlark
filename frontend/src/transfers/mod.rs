@@ -128,7 +128,7 @@ impl Transfers {
             FileWork::Edit { items, changes, inside } => Task::Edit { items, changes, inside },
             FileWork::RestoreVersion { version, to } => Task::Again { items: vec![(version, to)], moving: false },
             FileWork::Restore(items) => Task::Restore(items),
-            FileWork::EmptyRecycleBin => Task::EmptyRecycleBin(None),
+            FileWork::EmptyRecycleBin(drive) => Task::EmptyRecycleBin(drive),
             FileWork::Extract { archives, to, layout } => Task::Extract { archives, to, layout },
             FileWork::Pack { items, to, how } => Task::Pack { items, to, how },
             FileWork::Test(archives) => Task::Test(archives),

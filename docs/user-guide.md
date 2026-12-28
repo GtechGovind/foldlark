@@ -491,7 +491,8 @@ The Recycle Bin in the sidebar lists your deleted items, with the folder each on
 
 - **Restore** puts the selected items back. An item has to be restored before it can be opened.
 - **Delete forever** removes the selected items for good, after a question.
-- **Empty Recycle Bin** removes everything in it, after a question.
+- **Empty Recycle Bin** removes everything in it, after a question. With deleted items of more than one drive, the
+  right-click menu can also empty the bin of only one of them.
 
 ## In place of File Explorer
 
