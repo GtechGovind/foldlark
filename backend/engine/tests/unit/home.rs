@@ -279,6 +279,7 @@ fn hides_agrees_with_the_ranking() {
                 pins: &[],
                 apps: &[],
                 never: &never,
+                fits: None,
                 now,
                 today_started: now,
             };
@@ -286,6 +287,26 @@ fn hides_agrees_with_the_ranking() {
             assert_eq!(hides(&rule, Path::new(path), ItemKind::File), !is_ranked, "{rule:?} {path}");
         }
     }
+}
+
+#[test]
+fn a_plugged_in_drive_shows_its_newest_files_and_what_was_used_together_is_offered() {
+    let folder = TestFolder::new();
+    let (one, two) = (folder.file("work/one.txt"), folder.file("work/two.txt"));
+    folder.file("card/DCIM/photo.jpg");
+    folder.file("card/hidden/secret.txt");
+    let (home, card) = (folder.home(), folder.0.join("card"));
+    remember(&home, &[opened(&one, 9), opened(&two, 5), opened(&card.join("DCIM/photo.jpg"), 60 * 24 * 9)]);
+    assert_eq!(home.never_suggest(Never::Folder(card.join("hidden"))).unwrap().next_blocking(), None);
+    home.plugged_in(vec![card.clone()]);
+    let page = pages(&home).remove(1);
+    let group = page.together.iter().find(|group| group.project.is_some()).unwrap();
+    assert_eq!((group.project.as_deref(), &group.files), (one.parent(), &vec![two, one.clone()]));
+    let photo = page.files.iter().find(|file| file.path.ends_with("photo.jpg")).unwrap();
+    assert_eq!(photo.reason, Reason::OnThisDevice(card.clone()));
+    // What the user hid is not shown, however new it is.
+    let newest = home.newest_on(card).unwrap().next_blocking().unwrap();
+    assert_eq!(newest.iter().map(|file| file.path.file_name().unwrap()).collect::<Vec<_>>(), ["photo.jpg"]);
 }
 
 #[test]

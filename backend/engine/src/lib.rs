@@ -11,6 +11,7 @@ pub mod files;
 pub mod home;
 mod index;
 pub mod media;
+mod newest;
 pub mod operations;
 pub mod organise;
 mod running;

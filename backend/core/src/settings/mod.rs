@@ -62,6 +62,10 @@ pub struct Settings {
     pub home_continue: bool,
     pub home_apps: bool,
     pub home_recent: bool,
+    /// Files and apps to open together again.
+    pub home_together: bool,
+    /// The newest files of a drive that is plugged in.
+    pub home_devices: bool,
     /// How many recent files Home lists.
     pub recent_files: u16,
 
@@ -148,6 +152,8 @@ impl Default for Settings {
             home_continue: true,
             home_apps: true,
             home_recent: true,
+            home_together: true,
+            home_devices: true,
             recent_files: 8,
             new_tab: NewTab::default(),
             from_outside: OpensIn::default(),

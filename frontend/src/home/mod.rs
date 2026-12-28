@@ -6,6 +6,7 @@ mod choices;
 mod draw;
 mod menu;
 mod message;
+mod moment;
 mod parts;
 #[cfg(test)]
 #[path = "../../tests/unit/home.rs"]
@@ -26,6 +27,8 @@ use backend_core::{
 };
 use backend_engine::home::{Drive, DriveKind, DriveState, Home, HomeEvent, Page, SuggestedItem};
 use gpui::{Context, Entity, Image, SharedString, Task, Window, prelude::*};
+
+use moment::{Device, Group};
 
 use crate::{
     app::{Backend, Run},
@@ -59,6 +62,10 @@ pub struct HomeView {
     recent: Vec<Rc<Item>>,
     /// What the cards and the list were made for.
     parts: Parts,
+    /// What one click opens together again.
+    groups: Vec<Rc<Group>>,
+    /// Connected drives with their newest files.
+    devices: Vec<Device>,
     pins: Vec<ItemPath>,
     /// Only read while there is nothing else to show.
     drives: Vec<DriveRow>,
@@ -87,6 +94,8 @@ struct Parts {
     cards: bool,
     apps: bool,
     recent: bool,
+    together: bool,
+    devices: bool,
     /// Lines in the list.
     most: usize,
 }
@@ -162,6 +171,8 @@ impl HomeView {
             icons: HashMap::new(),
             cards: Vec::new(),
             recent: Vec::new(),
+            groups: Vec::new(),
+            devices: Vec::new(),
             pins: Vec::new(),
             drives: Vec::new(),
             hidden: Rc::default(),
@@ -183,6 +194,7 @@ impl HomeView {
     /// Reads the suggestions again, such as when Home is shown or a pin changed.
     pub fn refresh(&mut self, cx: &mut Context<Self>) {
         self.opening = Some(Job::start(events::HOME_OPEN));
+        self.look_at_devices(cx);
         self.load_page(cx);
     }
 
@@ -233,6 +245,7 @@ impl HomeView {
         };
         self.files = items(page.files, ItemKind::File);
         self.folders = items(page.folders, ItemKind::Folder);
+        self.groups = page.together.into_iter().map(|group| Rc::new(Group::new(group, now, offset))).collect();
         let app = |app: backend_engine::home::SuggestedApp| {
             Rc::new(AppCard {
                 letter: app
@@ -366,6 +379,8 @@ impl Parts {
             cards: now.home_continue,
             apps: now.home_apps,
             recent: now.home_recent,
+            together: now.home_together,
+            devices: now.home_devices,
             most: usize::from(now.recent_files.clamp(4, 20)),
         })
     }

@@ -10,7 +10,7 @@ use std::{
 use backend_core::{home::When, navigation::Place};
 use backend_engine::{
     Engine,
-    home::{Pin, PinState, SuggestedApp},
+    home::{Drive, DriveKind, DriveState, Pin, PinState, SuggestedApp, SuggestedGroup, Volume},
 };
 use gpui::{AppContext, Entity, KeyUpEvent, Keystroke, Modifiers, TestAppContext, VisualTestContext, point, px};
 use gpui_component::Root;
@@ -131,6 +131,12 @@ fn page() -> Page {
             },
         ],
         apps: vec![SuggestedApp { id: "App.One".into(), name: "one".into(), reason: Reason::Opened(When::Today) }],
+        together: vec![SuggestedGroup {
+            project: Some(r"C:\private".into()),
+            files: vec![r"C:\private\notes.txt".into(), r"C:\private\list.txt".into()],
+            apps: vec![("App.One".into(), "one".into())],
+            used: SystemTime::now(),
+        }],
         is_complete: true,
     }
 }
@@ -432,4 +438,60 @@ fn every_text_used_here_is_in_the_language_file() {
     for key in keys {
         assert_ne!(t(key), key, "{key} has no text");
     }
+}
+
+#[gpui::test]
+fn one_click_opens_all_that_was_used_together(cx: &mut TestAppContext) {
+    let folder = TestFolder::new();
+    let (view, commands, cx) = home(&folder, cx);
+    show(&view, page(), cx);
+    let group = cx.debug_bounds("home-group-0").unwrap();
+    cx.simulate_click(group.center(), Default::default());
+    cx.run_until_parked();
+    {
+        let sent = commands.borrow();
+        assert!(matches!(&sent[0], Command::Open(files) if files.len() == 2));
+        assert!(matches!(&sent[1], Command::StartApp(app) if app == "App.One"));
+    }
+    // It goes with a folder that is hidden, and with its switch.
+    let change = |on: bool, cx: &mut VisualTestContext| {
+        cx.update(|_, cx| Backend::engine(cx).settings.change(|now| now.home_together = on)).unwrap();
+        view.update(cx, |_, cx| cx.notify());
+        cx.run_until_parked();
+        cx.debug_bounds("home-group-0").is_some()
+    };
+    assert!(!change(false, cx));
+    assert!(change(true, cx));
+    view.update(cx, |view, cx| {
+        view.never_suggest(Never::App("App.One".into()), "one".into(), cx);
+        assert!(view.groups.is_empty());
+    });
+    close(&view, &folder, cx);
+}
+
+#[gpui::test]
+fn a_plugged_in_drive_shows_what_is_new_on_it_until_it_is_gone(cx: &mut TestAppContext) {
+    let folder = TestFolder::new();
+    let (view, commands, cx) = home(&folder, cx);
+    let root = folder.0.join("card");
+    std::fs::create_dir(&root).unwrap();
+    std::fs::write(root.join("photo.jpg"), "x").unwrap();
+    let drive = |kind| Drive {
+        root: root.clone(),
+        kind,
+        state: DriveState::Ready(Volume { name: "Card".into(), file_system: String::new(), space: Default::default() }),
+    };
+    // A drive that is built in is not news.
+    view.update(cx, |view, cx| view.drives_changed(&[drive(DriveKind::Fixed)], cx));
+    assert!(view.read_with(cx, |view, _| view.devices.is_empty()));
+    view.update(cx, |view, cx| view.drives_changed(&[drive(DriveKind::Removable)], cx));
+    wait(cx, |cx| cx.debug_bounds("home-device-0").is_some());
+    let row = cx.debug_bounds("home-device-0").unwrap();
+    cx.simulate_click(row.center(), Default::default());
+    cx.run_until_parked();
+    assert!(matches!(&commands.borrow()[0], Command::Open(files) if files[0].ends_with("photo.jpg")));
+    view.update(cx, |view, cx| view.drives_changed(&[], cx));
+    cx.run_until_parked();
+    assert!(cx.debug_bounds("home-device-0").is_none());
+    close(&view, &folder, cx);
 }

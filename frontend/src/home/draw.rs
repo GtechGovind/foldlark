@@ -4,8 +4,8 @@ use std::path::Path;
 
 use backend_core::{items::ItemKind, navigation::Place};
 use gpui::{
-    ClickEvent, Context, Div, FontWeight, IntoElement, MouseButton, ParentElement, Render, Role, Stateful, Styled,
-    Window, div, prelude::*, px, relative,
+    ClickEvent, Context, Div, FontWeight, IntoElement, MouseButton, ParentElement, Render, Role, SharedString,
+    Stateful, Styled, Window, div, prelude::*, px, relative,
 };
 use gpui_component::scroll::ScrollableElement;
 
@@ -73,7 +73,8 @@ impl HomeView {
     }
 
     fn draw_recent(&self, cx: &Context<Self>) -> impl IntoElement + use<> {
-        section("home.recent").children(self.recent.iter().enumerate().map(|(place, item)| draw_row(item, place, cx)))
+        section("home.recent")
+            .children(self.recent.iter().enumerate().map(|(place, item)| draw_row("home-recent", item, place, cx)))
     }
 
     fn draw_first_day(&self, cx: &Context<Self>) -> impl IntoElement + use<> {
@@ -158,7 +159,9 @@ impl Render for HomeView {
             .flex_col()
             .gap(px(30.))
             .when(!self.cards.is_empty(), |page| page.child(self.draw_cards(cx)))
+            .when(self.parts.devices && self.has_devices(), |page| page.child(self.draw_devices(cx)))
             .when(apps, |page| page.child(self.draw_apps(cx)))
+            .when(self.parts.together && !self.groups.is_empty(), |page| page.child(self.draw_groups(cx)))
             .when(!self.recent.is_empty(), |page| page.child(self.draw_recent(cx)))
             .when(self.is_first_day(), |page| page.child(self.draw_first_day(cx)))
             .when(self.is_unreadable, |page| page.child(self.draw_problem(cx)))
@@ -183,22 +186,27 @@ impl Render for HomeView {
 
 /// A titled part of the page.
 fn section(title: &'static str) -> Stateful<Div> {
-    div().id(title).role(Role::Region).aria_label(t(title)).flex().flex_col().child(
+    titled(t(title))
+}
+
+pub(super) fn titled(title: impl Into<SharedString>) -> Stateful<Div> {
+    let title = title.into();
+    div().id(title.clone()).role(Role::Region).aria_label(title.clone()).flex().flex_col().child(
         div()
             .id("title")
             .role(Role::Heading)
-            .aria_label(t(title))
+            .aria_label(title.clone())
             .h(px(30.))
             .flex()
             .items_center()
             .text_size(px(17.))
             .font_weight(FontWeight(660.))
-            .child(t(title)),
+            .child(title),
     )
 }
 
 /// Things of the same width beside each other: `most` of them, or as many as are at least `least` wide.
-fn line_of<E: IntoElement>(gap: f32, things: impl Iterator<Item = E>, most: usize, least: f32) -> Div {
+pub(super) fn line_of<E: IntoElement>(gap: f32, things: impl Iterator<Item = E>, most: usize, least: f32) -> Div {
     // A little less than their share, so that the gaps have room too. They grow into what is left.
     let share = relative(0.9 / most as f32);
     let room = move || div().flex_grow(1.).flex_basis(share).min_w(px(least));

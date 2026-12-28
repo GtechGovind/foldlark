@@ -42,6 +42,14 @@ pub const PAGE: Page = Page {
                         control: Switch(|now| now.home_continue, |new, is_on| new.home_continue = is_on),
                     },
                     Setting {
+                        label: "settings.home_together",
+                        control: Switch(|now| now.home_together, |new, is_on| new.home_together = is_on),
+                    },
+                    Setting {
+                        label: "settings.home_devices",
+                        control: Switch(|now| now.home_devices, |new, is_on| new.home_devices = is_on),
+                    },
+                    Setting {
                         label: "settings.home_apps",
                         control: Switch(|now| now.home_apps, |new, is_on| new.home_apps = is_on),
                     },

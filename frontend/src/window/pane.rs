@@ -5,7 +5,7 @@ use backend_core::{
     items::SavedSelection,
     navigation::{Place, Side, TabId},
 };
-use backend_engine::operations::Task as Work;
+use backend_engine::{drives::Drive, operations::Task as Work};
 use gpui::{
     AnyElement, App, AppContext, Context, Entity, FocusHandle, InteractiveElement, IntoElement, ParentElement, Role,
     StatefulInteractiveElement, Styled, Subscription, Task, Window, div, prelude::FluentBuilder, px,
@@ -64,6 +64,13 @@ impl Pane {
     /// The page of a tool on screen.
     pub fn shown_tool(&self) -> Option<&ToolView> {
         self.tool.as_ref().filter(|_| matches!(self.place, Place::Tool(_)))
+    }
+
+    /// Home shows what is new on a drive that was plugged in.
+    pub fn drives_changed(&self, drives: &[Drive], cx: &mut App) {
+        if let Some(home) = &self.home {
+            home.update(cx, |home, cx| home.drives_changed(drives, cx));
+        }
     }
 
     /// Also one that is not on screen: going back must not show what is gone.
@@ -126,7 +133,13 @@ impl MainWindow {
         } else if pane.place == Place::Home {
             match &pane.home {
                 Some(home) => home.update(cx, HomeView::refresh),
-                None => pane.home = Some(cx.new(|cx| HomeView::new(run, window, cx))),
+                None => {
+                    pane.home = Some(cx.new(|cx| {
+                        let mut home = HomeView::new(run, window, cx);
+                        home.drives_changed(&self.sidebar.drives, cx);
+                        home
+                    }));
+                }
             }
         } else if let Some(folder) = &pane.folder {
             folder.update(cx, |folder, cx| folder.open(&visit, window, cx));

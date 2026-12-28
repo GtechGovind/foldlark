@@ -51,7 +51,16 @@ pub(super) fn never(rule: Never) -> NeverSuggest {
 
 /// What we know when there is only a history.
 pub(super) fn known<'a>(history: &'a [Use], never: &'a NeverSuggest) -> Known<'a> {
-    Known { history, windows_recent: &[], pins: &[], apps: &[], never, now: now(), today_started: midnight() }
+    Known {
+        history,
+        windows_recent: &[],
+        pins: &[],
+        apps: &[],
+        never,
+        fits: None,
+        now: now(),
+        today_started: midnight(),
+    }
 }
 
 pub(super) fn rank_all(known: &Known) -> Suggestions {
@@ -260,7 +269,7 @@ fn twenty_thousand_uses_rank_in_time() {
     rules.add(Never::Folder(r"C:\Users\someone\Documents\Project 7".into()));
     let apps: Vec<_> = (0..300).map(|number| app(&format!("App {number}"), Some(ago(number, 9)))).collect();
     let pins = [PathBuf::from(r"C:\Users\someone\Documents\Project 9")];
-    let known = Known { apps: &apps, pins: &pins, ..known(&history, &rules) };
+    let known = Known { apps: &apps, pins: &pins, fits: Some(Fits::default()), ..known(&history, &rules) };
     // Other programs can slow down one run, so the best of five counts.
     let times: Vec<_> = (0..5)
         .map(|_| {

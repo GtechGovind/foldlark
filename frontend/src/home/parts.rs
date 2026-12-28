@@ -25,7 +25,7 @@ use crate::{
 };
 
 /// The part of the page that opens something, with its menu on a right-click or Shift+F10.
-fn press(
+pub(super) fn press(
     id: impl Into<ElementId>,
     label: String,
     target: Target,
@@ -124,7 +124,12 @@ pub(super) fn draw_app(
     })
 }
 
-pub(super) fn draw_row(item: &Rc<Item>, place: usize, cx: &Context<HomeView>) -> impl IntoElement + use<> {
+pub(super) fn draw_row(
+    id: &'static str,
+    item: &Rc<Item>,
+    place: usize,
+    cx: &Context<HomeView>,
+) -> impl IntoElement + use<> {
     let colors = colors(cx);
     let (path, kind) = (item.path.clone(), item.kind);
     let sign = match kind {
@@ -133,7 +138,7 @@ pub(super) fn draw_row(item: &Rc<Item>, place: usize, cx: &Context<HomeView>) ->
     };
     let label = format!("{}, {}, {}, {}", item.name, item.reason, item.place, item.when);
     let muted = |text: &SharedString| div().text_color(colors.muted).child(text.clone());
-    press(("home-recent", place), label, Target::Item(item.clone()), cx, |row| {
+    press((id, place), label, Target::Item(item.clone()), cx, |row| {
         row.h(px(44.))
             .w_full()
             .gap(px(14.))

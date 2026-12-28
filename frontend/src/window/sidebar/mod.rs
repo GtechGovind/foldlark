@@ -55,6 +55,7 @@ impl Sidebar {
             Ok(drives) => cx.spawn(async move |this, cx| {
                 while let Some(drives) = drives.next().await {
                     let update = this.update(cx, |this, cx| {
+                        this.panes.values().for_each(|pane| pane.drives_changed(&drives, cx));
                         this.sidebar.drives = drives;
                         cx.notify();
                     });

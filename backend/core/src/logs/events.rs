@@ -27,6 +27,8 @@ pub const FILE_OPEN: &str = "file.open";
 pub const FILTER_APPLY: &str = "filter.apply";
 pub const FOLDER_OPEN: &str = "folder.open";
 pub const FOLDER_WATCH: &str = "folder.watch";
+/// The newest files on a drive that was plugged in.
+pub const HOME_DEVICE: &str = "home.device";
 pub const HOME_OPEN: &str = "home.open";
 pub const HOME_RANK: &str = "home.rank";
 pub const HOME_SAVE: &str = "home.save";

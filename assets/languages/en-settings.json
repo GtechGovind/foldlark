@@ -79,6 +79,8 @@
   "settings.keep_running": "Keep ready in the background",
   "settings.home_continue": "Continue",
   "settings.home_apps": "Apps",
+  "settings.home_together": "Open together again",
+  "settings.home_devices": "New on USB drives",
   "settings.home_recent": "Recent files",
   "settings.recent_files": "Files shown",
   "settings.tabs": "Tabs",
