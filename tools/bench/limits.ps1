@@ -21,7 +21,8 @@ $limits = @(
 # Adds the times that our app logged while it was measured.
 function Add-OwnTimes($program) {
     foreach ($file in Get-ChildItem "$($program.Data)\logs" -File -ErrorAction Ignore) {
-        foreach ($text in [IO.File]::ReadAllLines($file.FullName)) {
+        # Unlike ReadAllLines, this can read a log that our app still writes to.
+        foreach ($text in Get-Content -LiteralPath $file.FullName -Encoding utf8) {
             # The last line is cut off when the app was ended.
             $line = try { $text | ConvertFrom-Json } catch { continue }
             foreach ($limit in $limits | Where-Object { $_.Event -and $_.Event -eq $line.event }) {
