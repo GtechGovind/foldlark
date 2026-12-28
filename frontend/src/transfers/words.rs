@@ -102,6 +102,7 @@ pub fn task_title(task: &Task) -> String {
         Task::New { name, .. } => t_with("transfers.task.new", name),
         Task::Delete { items, forever: true, .. } => t_with("transfers.task.delete", some(items)),
         Task::Delete { items, forever: false, .. } => t_with("transfers.task.recycle", some(items)),
+        Task::Edit { items, .. } => t_with("transfers.task.edit", some(items)),
         // Files in the bin have names that mean nothing to people.
         Task::Restore(items) if items.len() == 1 => t("transfers.task.restore_one").into(),
         Task::Restore(items) => t_with("transfers.task.restore", items.len()),
@@ -120,7 +121,7 @@ pub fn task_icon(task: &Task) -> &'static str {
     match task {
         Task::Copy { .. } | Task::Again { moving: false, .. } => "copy",
         Task::Move { .. } | Task::Again { moving: true, .. } => "move",
-        Task::Rename { .. } => "edit",
+        Task::Rename { .. } | Task::Edit { .. } => "edit",
         Task::New { .. } => "plus",
         Task::Delete { .. } | Task::EmptyRecycleBin(_) => "trash",
         Task::Restore(_) | Task::Undo(_) => "undo",
@@ -233,6 +234,7 @@ pub fn entry_title(entry: &HistoryEntry) -> String {
         OperationKind::Rename => t_with("transfers.done.rename", what),
         OperationKind::New => t_with("transfers.done.new", what),
         OperationKind::Delete => t_with("transfers.done.delete", what),
+        OperationKind::Edit => t_with("transfers.done.edit", what),
         OperationKind::Restore => t_with("transfers.done.restore", what),
         OperationKind::Extract => t_with("transfers.done.extract", what),
         OperationKind::Pack => t_with("transfers.done.new", what),
@@ -245,7 +247,7 @@ pub fn entry_icon(kind: OperationKind) -> &'static str {
     match kind {
         OperationKind::Copy => "copy",
         OperationKind::Move => "move",
-        OperationKind::Rename => "edit",
+        OperationKind::Rename | OperationKind::Edit => "edit",
         OperationKind::New => "plus",
         OperationKind::Delete => "trash",
         OperationKind::Restore => "undo",

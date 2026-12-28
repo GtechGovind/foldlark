@@ -8,7 +8,7 @@
 
 use super::{
     OperationError, Stamp, Step,
-    rows::{from_nanos, read_path, read_stamp, read_step, step_name, to_bytes, to_nanos},
+    rows::{from_nanos, read_path, read_stamp, read_step, step_name, target_bytes, to_bytes, to_nanos},
     undo::{Plan, ReverseStep, reverse},
 };
 use crate::{
@@ -41,9 +41,10 @@ pub enum OperationKind {
     Pack,
     /// Change what is in an archive.
     ChangeArchive,
+    Edit,
 }
 
-const KINDS: [(OperationKind, &str); 9] = [
+const KINDS: [(OperationKind, &str); 10] = [
     (OperationKind::Copy, "copy"),
     (OperationKind::Move, "move"),
     (OperationKind::Rename, "rename"),
@@ -53,6 +54,7 @@ const KINDS: [(OperationKind, &str); 9] = [
     (OperationKind::Extract, "extract"),
     (OperationKind::Pack, "pack"),
     (OperationKind::ChangeArchive, "change_archive"),
+    (OperationKind::Edit, "edit"),
 ];
 
 /// Whether steps take an operation back or do it again.
@@ -265,7 +267,7 @@ impl NextStep<'_> {
         backward: bool,
     ) -> rusqlite::Result<StepId> {
         let id = StepId(self.id);
-        let (source, target) = (step.source().map(to_bytes), step.target().map(to_bytes));
+        let (source, target) = (step.source().map(to_bytes), target_bytes(step)?);
         let origin = origin.unwrap_or(id);
         self.insert.execute(params![id.0, operation.0, origin.0, backward, step_name(step), source, target])?;
         self.id += 1;

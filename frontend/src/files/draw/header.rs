@@ -14,7 +14,7 @@ use crate::ui::{icons::icon, text::t, theme::colors};
 
 const HEIGHT: f32 = 28.;
 /// Less than this and names cannot be told apart, so other columns make room. The icon is in it.
-const NARROWEST_NAME: f32 = 200.;
+pub const NARROWEST_NAME: f32 = 200.;
 const NARROWEST: f32 = 56.;
 const WIDEST: f32 = 480.;
 /// One press of Shift and an arrow key on a column name.
@@ -83,6 +83,7 @@ impl FolderView {
             .font_weight(FontWeight(560.))
             .text_color(colors(cx).muted)
             .child(self.column(SortBy::Name, "files.column.name", None, cx).flex_1().pl(px(ROW_ICON + GAP)))
+            .children(self.sum_title())
             .children(columns)
     }
 
@@ -187,6 +188,11 @@ impl FolderView {
 
     /// What the other columns leave for the icon and the name.
     pub(in crate::files) fn name_width(&self) -> f32 {
+        self.left_by_columns() - self.sum_width().map_or(0., |width| width + GAP)
+    }
+
+    /// The same without the checksums, which only get room that is left.
+    pub(super) fn left_by_columns(&self) -> f32 {
         let others = [SortBy::Date, SortBy::Size, SortBy::Type].into_iter().filter_map(|by| self.column_width(by));
         self.width - 2. * (self.edge() + SIDE) - others.map(|width| width + GAP).sum::<f32>()
     }

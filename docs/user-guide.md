@@ -179,12 +179,56 @@ to get a menu when you let go.
 of Windows. The menu also has what Windows offers for the file type: Edit, Print, Play, Set as desktop background.
 
 **Terminal.** Opens Windows Terminal in the folder, or Windows PowerShell when Windows Terminal is not installed.
+Settings, page "Files and folders", can choose PowerShell, the command prompt or Linux instead.
 "Terminal as administrator" in the menu asks Windows for administrator rights for the terminal only. Foldlark itself
 never runs as administrator.
+
+**Check for viruses** lets Microsoft Defender look at the selected files and folders, and shows what it says. Nothing
+is removed: a button leads to Windows Security for that. With another antivirus, use the one you have.
+
+**Older versions.** Right-click a file or folder and choose "Older versions". The list shows the copies that Windows
+kept with restore points, backups and File History. **Look** shows a file or opens a folder. **Restore** puts the
+copy next to the current one, with its date in the name. When Windows keeps none, the list is empty.
+
+**Private window.** "New private window" in the search box opens a window that remembers nothing after it closes: no
+history, nothing on Home, no pins, no changed settings. Undo works until it closes. What you do to files stays done.
+
+**Checksums.** Menu "View" > "Checksums" adds a column with the start of the SHA-256 checksum of each file. It fills
+in by itself, first for the files on screen. Hold the pointer over one to see all of it. Files that are only online
+are not read.
+
+**Names that pretend.** A warning sign stands before a program whose name looks like another kind of file, such as
+`photo.jpg.exe`, and before a name with hidden signs that turn its letters around. Such a name is always shown in
+full and in its real order.
 
 **Pin.** "Pin" in the right-click menu adds a file or folder to **Pinned** in the sidebar.
 
 **Open in File Explorer** in the right-click menu shows the folder or item there.
+
+### Properties
+
+Alt+Enter, or **Properties** in the right-click menu, opens a window with everything about the selected items: kind,
+folder, size, what is inside, dates, and where a link leads. With many items it shows what they share, and "Different
+values" for the rest.
+
+- **Read-only**, **Hidden**, **Keep it smaller** (Windows' compression) and **Only for this account** (Windows'
+  encryption, not part of Windows Home) are switches. For a folder they can also go for everything inside.
+- **Downloaded from** shows where a file from the internet came from. Turn off **Blocked by Windows** and save, and
+  Windows opens the file without its warning.
+- **Look** gives a folder a colour or an icon, for File Explorer and every other program too.
+- The parts of a **shortcut** and the folders of a **library** are changed in the same window.
+- **On the drive** says when a file is kept in a special way: smaller, with empty parts, under several names, with
+  hidden data, or only in the cloud.
+- **Details** has the title, artist, stars, tags and more of photos, music, videos and documents.
+- **Safety** says who made a program and whether it is still as they made it, and who can do what with the item.
+  **Change in Windows** opens the window of Windows for that.
+- **Hidden parts** lists what else belongs to the item: data that programs hid behind a file, its other names, and
+  where a link leads. It can also work out the checksum of a file.
+- Nothing changes until you press **Save**. A saved change is one line in the undo history. **Cancel** or Esc leaves
+  everything as it was.
+- **Windows properties** opens the window of Windows, with the pages that other programs add to it.
+
+New details are written into a copy of the file, which takes the place of the file only when it is complete.
 
 ### Same name
 
@@ -227,7 +271,8 @@ started them.
 
 ## Undo and the history
 
-Ctrl+Z takes back the last change to files: a copy, move, rename, new item, restore, or delete to the Recycle Bin.
+Ctrl+Z takes back the last change to files: a copy, move, rename, new item, restore, change in the properties window,
+or delete to the Recycle Bin.
 Ctrl+Y does it again. Undo still works after the app or the PC was restarted.
 
 "Undo history" (in Ctrl+K) lists the last 200 changes by day. Each line can be undone on its own.

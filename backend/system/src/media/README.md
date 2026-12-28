@@ -1,9 +1,10 @@
 # backend/system/src/media
 
-Pictures, thumbnails, icons and file contents for preview. Properties come with a later story.
+Pictures, thumbnails, icons and file contents for preview.
 
 - `file.rs`: opens a file for reading without locking it, and refuses files that are only in the cloud.
 - `picture.rs`: any picture Windows has a codec for, as pixels. SVG has none, so it gives `no_codec`.
 - `thumbnails.rs`: many small pictures, with the `thumbs.load` log.
 - `cache.rs`: the saved copies on disk. Names are hashes and the folder has a size limit.
+- `details.rs`: title, artist, stars and other details, through the parts of Windows that read each kind of file.
 - `icons.rs`: the icon of a folder, a file type or a program.

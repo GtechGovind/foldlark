@@ -34,6 +34,7 @@ pub const HOME_OPEN: &str = "home.open";
 pub const HOME_RANK: &str = "home.rank";
 pub const HOME_SAVE: &str = "home.save";
 pub const HOME_WINDOWS: &str = "home.windows";
+pub const INSPECT_OPEN: &str = "inspect.open";
 pub const INDEX_LOAD: &str = "index.load";
 pub const INDEX_RESCAN: &str = "index.rescan";
 pub const INDEX_SCAN: &str = "index.scan";
@@ -47,9 +48,13 @@ pub const PANE_SPLIT: &str = "pane.split";
 pub const PLUGIN_CALL: &str = "plugin.call";
 pub const VIEWER_OPEN: &str = "viewer.open";
 pub const PREVIEW_OPEN: &str = "preview.open";
+pub const PROPERTIES_OPEN: &str = "properties.open";
+pub const PROPERTIES_SAVE: &str = "properties.save";
 pub const RECYCLE_RESTORE: &str = "recycle.restore";
 pub const SEARCH_CONTENT: &str = "search.content";
 pub const SEARCH_RUN: &str = "search.run";
+pub const SECURITY_READ: &str = "security.read";
+pub const SECURITY_SCAN: &str = "security.scan";
 pub const SELECTION_CHANGE: &str = "selection.change";
 pub const STORE_OPEN: &str = "store.open";
 pub const STORE_UPGRADE: &str = "store.upgrade";
@@ -63,6 +68,7 @@ pub const UPDATE_CHECK: &str = "update.check";
 pub const UPDATE_FETCH: &str = "update.fetch";
 /// Done when the setup has started. It ends the app.
 pub const UPDATE_INSTALL: &str = "update.install";
+pub const VERSIONS_LIST: &str = "versions.list";
 
 // Single moments.
 pub const OPERATION_CONFLICT_ANSWERED: &str = "operation.conflict.answered";

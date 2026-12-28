@@ -16,6 +16,7 @@ use backend_system::operations::OperationError;
 
 use super::{
     Question, Reply,
+    edit::is_edited_again,
     journal::{Journal, Reverses},
     look,
     transfer::{Mode, Transfers},
@@ -250,6 +251,8 @@ fn sort(steps: &[ReverseStep], changed_is_fine: bool, folders_made: bool) -> Sor
                 sorted.failed.push((step.clone(), reason));
                 continue;
             }
+            // Someone else changed the same value since.
+            Ok(None) if !changed_is_fine && is_edited_again(&step.step) => &mut sorted.changed,
             Ok(None) => &mut sorted.ready,
             Ok(Some(UndoProblem::Changed)) if changed_is_fine => &mut sorted.ready,
             Ok(Some(UndoProblem::Changed)) => &mut sorted.changed,

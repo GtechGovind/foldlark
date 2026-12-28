@@ -48,7 +48,8 @@ pub fn step(cx: &App) -> UpdateStep {
 /// Once a window shows. Says when an update did not install, and looks for a new one if it is time.
 pub fn window_opened(cx: &mut App) {
     let engine = Backend::engine(cx);
-    if !engine.updates.are_possible() {
+    // A private copy asks nobody anything.
+    if engine.is_private || !engine.updates.are_possible() {
         return;
     }
     if !std::mem::replace(&mut cx.default_global::<Updates>().has_started, true) {

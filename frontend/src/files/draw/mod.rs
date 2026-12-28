@@ -7,4 +7,5 @@ mod list;
 mod others;
 pub(in crate::files) mod pictures;
 pub(in crate::files) mod states;
+pub(in crate::files) mod sums;
 mod waiting;

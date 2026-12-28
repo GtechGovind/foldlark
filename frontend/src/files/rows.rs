@@ -26,6 +26,7 @@ impl FolderView {
         self.not_watched = false;
         self.look_changed = false;
         self.pictures.clear(Some(window), cx);
+        self.sums.clear();
         self.scroll_to(0.);
         self.state = State::Loading { waited: None };
         self.waiter = Task::ready(());
@@ -168,6 +169,7 @@ impl FolderView {
     pub(super) fn replace_rows(&mut self, rows: Rows, cx: &mut Context<Self>) {
         let old = mem::replace(&mut self.rows, rows);
         self.pictures.rows_changed();
+        self.sums.rows_changed();
         // Rows under the pointer are other items now. The next move of the mouse looks again.
         self.pointer.over = None;
         if let Some(press) = &mut self.pointer.press {

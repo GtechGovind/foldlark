@@ -7,9 +7,9 @@ use windows::{
         Foundation::{ERROR_FILE_NOT_FOUND, WIN32_ERROR},
         System::Registry::{
             HKEY, HKEY_CLASSES_ROOT, HKEY_CURRENT_USER, HKEY_LOCAL_MACHINE, KEY_READ, KEY_WRITE, REG_DWORD,
-            REG_EXPAND_SZ, REG_OPTION_NON_VOLATILE, REG_SAM_FLAGS, REG_SZ, REG_VALUE_TYPE, RegCloseKey,
+            REG_EXPAND_SZ, REG_OPTION_NON_VOLATILE, REG_SAM_FLAGS, REG_SZ, REG_VALUE_TYPE, RRF_RT_REG_SZ, RegCloseKey,
             RegCreateKeyExW, RegDeleteKeyW, RegDeleteTreeW, RegDeleteValueW, RegEnumKeyExW, RegEnumValueW,
-            RegOpenKeyExW, RegQueryInfoKeyW, RegQueryValueExW, RegSetValueExW,
+            RegGetValueW, RegOpenKeyExW, RegQueryInfoKeyW, RegQueryValueExW, RegSetValueExW,
         },
     },
     core::{HSTRING, PWSTR, Result},
@@ -226,6 +226,26 @@ fn found(result: WIN32_ERROR) -> Result<bool> {
     }
     result.ok()?;
     Ok(true)
+}
+
+/// The text that a key has without a name, with its variables such as `%SystemRoot%` filled in.
+pub(crate) fn registry_text(root: HKEY, path: &str) -> Option<String> {
+    let mut text = [0_u16; 1024];
+    let mut size = u32::try_from(size_of_val(&text)).ok()?;
+    // SAFETY: Windows writes at most `size` bytes to `text`, and both outlive the call.
+    let read = unsafe {
+        RegGetValueW(
+            root,
+            &HSTRING::from(path),
+            None,
+            RRF_RT_REG_SZ,
+            None,
+            Some(text.as_mut_ptr().cast()),
+            Some(&mut size),
+        )
+    };
+    let text = String::from_utf16(text.split(|unit| *unit == 0).next()?).ok()?;
+    (read.is_ok() && !text.is_empty()).then_some(text)
 }
 
 #[cfg(test)]

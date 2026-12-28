@@ -2,7 +2,7 @@
 
 use std::rc::Rc;
 
-use backend_core::{actions::ActionId, items::ItemPath, navigation::Place};
+use backend_core::{actions::ActionId, items::ItemPath, navigation::Place, operations::edits::Field};
 use backend_engine::{
     archives::How,
     operations::{Fetched, Layout},
@@ -28,6 +28,12 @@ pub enum Command {
     OpenWith(ItemPath),
     /// The large preview of this item, which need not be in the open folder.
     Preview(ItemPath),
+    /// Everything about these items, with what can be changed.
+    ShowProperties(Vec<ItemPath>),
+    /// Let the antivirus look at these items.
+    CheckForViruses(Vec<ItemPath>),
+    /// Older copies of this item that Windows kept.
+    ShowVersions(ItemPath),
     /// Its path as text on the clipboard.
     CopyPath(ItemPath),
     /// A terminal in this folder.
@@ -81,6 +87,17 @@ pub enum FileWork {
     Delete {
         items: Vec<ItemPath>,
         forever: bool,
+    },
+    /// Gives all items the same new values, on everything in folders too when `inside`.
+    Edit {
+        items: Vec<ItemPath>,
+        changes: Vec<(Field, Option<String>)>,
+        inside: bool,
+    },
+    /// Copies an older version to a new full path.
+    RestoreVersion {
+        version: ItemPath,
+        to: ItemPath,
     },
     /// Items of the Recycle Bin, by their file inside the bin.
     Restore(Vec<ItemPath>),

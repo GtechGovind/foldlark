@@ -12,11 +12,15 @@ pub mod home;
 pub mod hotkey;
 mod index;
 mod inside;
+pub mod inspect;
 pub mod media;
 pub mod menus;
 pub mod operations;
+pub mod private;
+pub mod properties;
 mod running;
 pub mod search;
+pub mod security;
 mod session;
 pub mod settings;
 mod shared;
@@ -24,6 +28,7 @@ pub mod shell;
 mod text_index;
 mod text_session;
 pub mod updates;
+pub mod versions;
 
 use std::path::Path;
 
@@ -38,34 +43,48 @@ pub struct Engine {
     pub drives: drives::Drives,
     pub files: files::Files,
     pub home: home::Home,
+    pub inspect: inspect::Inspect,
     pub media: media::Media,
     pub menus: menus::Menus,
     pub operations: operations::Operations,
+    pub properties: properties::Properties,
     pub search: search::Search,
+    pub security: security::Security,
     pub settings: settings::SettingsStore,
     pub shell: shell::Shell,
     pub updates: updates::Updates,
+    pub versions: versions::Versions,
+    /// This copy of the app remembers nothing after it ends.
+    pub is_private: bool,
 }
 
 impl Engine {
     /// `data` is the app's own folder. Nothing slow happens here: files open when first needed.
     pub fn new(data: &Path) -> Self {
-        let shared = Shared::new(data);
-        let archives = archives::Archives::new(data);
-        let settings = settings::SettingsStore::new(&shared);
-        let home = home::Home::new(&shared);
+        Self::with(&Shared::new(data))
+    }
+
+    fn with(shared: &Shared) -> Self {
+        let archives = archives::Archives::new(&shared.data);
+        let settings = settings::SettingsStore::new(shared);
+        let home = home::Home::new(shared);
         Self {
-            dialogs: dialogs::Dialogs::new(&shared, &home),
+            dialogs: dialogs::Dialogs::new(shared, &home),
             drives: drives::Drives::new(&archives),
             files: files::Files::new(&archives),
             home,
-            media: media::Media::new(&shared, &archives),
-            menus: menus::Menus::new(&shared, &settings),
-            operations: operations::Operations::new(&shared, &archives),
-            search: search::Search::new(&shared),
+            inspect: inspect::Inspect,
+            media: media::Media::new(shared, &archives),
+            menus: menus::Menus::new(shared, &settings),
+            operations: operations::Operations::new(shared, &archives),
+            properties: properties::Properties,
+            search: search::Search::new(shared),
+            security: security::Security,
             settings,
             shell: shell::Shell,
-            updates: updates::Updates::new(&shared),
+            updates: updates::Updates::new(shared),
+            versions: versions::Versions,
+            is_private: false,
         }
     }
 }

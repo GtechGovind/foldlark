@@ -1,5 +1,9 @@
 {
   "files.bin": "Recycle Bin",
+  "files.checksum.failed": "Not readable",
+  "files.checksum.online": "Only online",
+  "files.checksum.waiting": "\u2026",
+  "files.column.checksum": "Checksum",
   "files.column.date": "Changed",
   "files.column.name": "Name",
   "files.column.size": "Size",

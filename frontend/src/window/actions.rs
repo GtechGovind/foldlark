@@ -18,7 +18,9 @@ use crate::{
     app::{self, Backend, Command, FileWork},
     menus,
     preview::{self, is_shown_as_picture},
-    settings, transfers,
+    settings,
+    tools::{properties, scan, versions},
+    transfers,
     ui::text::t,
 };
 
@@ -45,6 +47,13 @@ impl MainWindow {
             Command::Open(items) => self.open_items(items, false, window, cx),
             Command::OpenWith(item) => self.choose_app(item, window, cx),
             Command::Preview(item) => self.show_preview(item, window, cx),
+            Command::ShowProperties(items) => self.show_properties(items, window, cx),
+            Command::CheckForViruses(items) => {
+                scan::show(items, self.run.clone(), window, cx);
+            }
+            Command::ShowVersions(item) => {
+                versions::show(item, self.run.clone(), window, cx);
+            }
             Command::CopyPath(item) => menus::copy_paths(&[item], cx),
             Command::OpenTerminal { folder, as_admin } => self.open_terminal(folder, as_admin, window, cx),
             Command::StartApp(id) => {
@@ -94,6 +103,7 @@ impl MainWindow {
             ShowHelp => settings::show_help(window, cx),
             ShowDetails => app::change_settings(|settings| settings.show_details = !settings.show_details, cx),
             NewWindow => opening::open_tabs(Tabs::new(opening::start_place(cx)), None, None, cx),
+            NewPrivateWindow => open_private(cx),
             NewTab => {
                 let same = Backend::engine(cx).settings.read(|settings| settings.new_tab) == NewTabShows::SameFolder;
                 let here = self.current().map(|(_, place)| place).filter(|place| same && *place != Place::Settings);
@@ -156,8 +166,22 @@ impl MainWindow {
             (Cut | Copy, _) => self.put_on_clipboard(id == Cut, window, cx),
             (CopyPath, _) => menus::copy_paths(&items(self, cx), cx),
             (ShowProperties, Some(folder)) => {
+                let mut chosen = items(self, cx);
+                if chosen.is_empty() {
+                    chosen.push(folder);
+                }
+                self.show_properties(chosen, window, cx);
+            }
+            (CheckForViruses, Some(folder)) => {
+                let mut chosen = items(self, cx);
+                if chosen.is_empty() {
+                    chosen.push(folder);
+                }
+                scan::show(chosen, self.run.clone(), window, cx);
+            }
+            (OlderVersions, Some(folder)) => {
                 let item = items(self, cx).into_iter().next().unwrap_or(folder);
-                menus::show_properties(item, self.run.clone(), window, cx);
+                versions::show(item, self.run.clone(), window, cx);
             }
             (Paste, Some(to)) => self.paste(to, window, cx),
             (Delete | DeleteForever, _) => {
@@ -175,6 +199,10 @@ impl MainWindow {
             _ => return false,
         }
         true
+    }
+
+    fn show_properties(&mut self, items: Vec<ItemPath>, window: &mut Window, cx: &mut Context<Self>) {
+        properties::show(items, self.run.clone(), window, cx);
     }
 
     pub(super) fn send_across(&mut self, moving: bool, window: &mut Window, cx: &mut Context<Self>) {
@@ -244,13 +272,15 @@ impl MainWindow {
     /// How the active folder is shown, for the check marks of the menus.
     pub(super) fn shown(&self, cx: &Context<Self>) -> menus::Shown {
         let view = self.active_pane().and_then(|pane| pane.shown_folder()).map(|folder| folder.read(cx).view());
-        let (hidden, details) =
-            Backend::engine(cx).settings.read(|settings| (settings.show_hidden, settings.show_details));
+        let (hidden, checksums, details) = Backend::engine(cx)
+            .settings
+            .read(|settings| (settings.show_hidden, settings.show_checksums, settings.show_details));
         view.map_or_else(Default::default, |view| menus::Shown {
             icons: view.icons,
             order: view.order,
             is_grouped: view.is_grouped,
             hidden,
+            checksums,
             details,
         })
     }
@@ -303,4 +333,19 @@ impl MainWindow {
         let message = Notification::new().id1::<Message>(key).message(t(key)).placement(Anchor::BottomCenter);
         window.push_notification(message, cx);
     }
+}
+
+/// A private window belongs to a copy of the app of its own.
+fn open_private(cx: &mut gpui::App) {
+    let started = Backend::engine(cx).open_private();
+    cx.spawn(async move |cx| {
+        let is_open = match started {
+            Ok(started) => started.next().await == Some(true),
+            Err(_) => false,
+        };
+        if !is_open {
+            cx.update(|cx| super::tell("window.private_failed", cx));
+        }
+    })
+    .detach();
 }

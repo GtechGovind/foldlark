@@ -1,6 +1,9 @@
 //! The page "Files and folders": what a folder shows, and how.
 
-use backend_core::{items::SortBy, settings::Settings};
+use backend_core::{
+    items::SortBy,
+    settings::{Settings, Terminal},
+};
 
 use super::options::{Control::*, Group, Page, Pick, Range, Setting, Words};
 
@@ -23,6 +26,10 @@ pub const PAGE: Page = Page {
                     Setting {
                         label: "settings.show_endings",
                         control: Switch(|now| now.show_endings, |new, is_on| new.show_endings = is_on),
+                    },
+                    Setting {
+                        label: "settings.show_checksums",
+                        control: Switch(|now| now.show_checksums, |new, is_on| new.show_checksums = is_on),
                     },
                     Setting {
                         label: "settings.show_protected",
@@ -150,6 +157,34 @@ pub const PAGE: Page = Page {
                     },
                     Setting { label: "settings.add_ons", control: Part(super::options::Part::AddOns) },
                 ],
+            },
+            Group {
+                title: "settings.terminals",
+                rows: &[Setting {
+                    label: "settings.terminal",
+                    control: List(&[
+                        Pick {
+                            label: "settings.terminal.automatic",
+                            is_chosen: |now| now.terminal == Terminal::Automatic,
+                            choose: |new| new.terminal = Terminal::Automatic,
+                        },
+                        Pick {
+                            label: "settings.terminal.powershell",
+                            is_chosen: |now| now.terminal == Terminal::PowerShell,
+                            choose: |new| new.terminal = Terminal::PowerShell,
+                        },
+                        Pick {
+                            label: "settings.terminal.prompt",
+                            is_chosen: |now| now.terminal == Terminal::CommandPrompt,
+                            choose: |new| new.terminal = Terminal::CommandPrompt,
+                        },
+                        Pick {
+                            label: "settings.terminal.linux",
+                            is_chosen: |now| now.terminal == Terminal::Linux,
+                            choose: |new| new.terminal = Terminal::Linux,
+                        },
+                    ]),
+                }],
             },
         ],
     ],

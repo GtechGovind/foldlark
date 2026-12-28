@@ -62,6 +62,7 @@ actions! {
     ShowCommands      "action.show_commands"       Window ctrl("k"), [];
     OpenSettings      "action.open_settings"       Window ctrl(","), [];
     NewWindow         "action.new_window"          Window ctrl("n"), [];
+    NewPrivateWindow  "action.new_private_window"  Window None, [];
     NewTab            "action.new_tab"             Window ctrl("t"), [];
     CloseTab          "action.close_tab"           Window ctrl("w"), [];
     NextTab           "action.next_tab"            Window ctrl("tab"), [];
@@ -102,6 +103,7 @@ actions! {
     ShowHidden        "action.show_hidden"         Window ctrl("h"), [];
     ShowSystem        "action.show_system"         Window ctrl_shift("h"), [];
     ShowEndings       "action.show_endings"        Window ctrl_shift("e"), [];
+    ShowChecksums     "action.show_checksums"      Window None, [Folder];
 
     // Selecting.
     SelectAll         "action.select_all"          Files ctrl("a"), [];
@@ -124,6 +126,8 @@ actions! {
     Rename            "action.rename"              Files key("f2"), [OneItem, Folder, CanChange];
     Delete            "action.delete"              Files key("delete"), [Selection, Folder, CanChange];
     DeleteForever     "action.delete_forever"      Files shift("delete"), [Selection, CanChange];
+    CheckForViruses   "action.check_for_viruses"   Files None, [Folder, OnDisk];
+    OlderVersions     "action.older_versions"      Files None, [Folder, OnDisk];
     ShowProperties    "action.show_properties"     Files alt("enter"), [Folder, OnDisk];
     NewFolder         "action.new_folder"          Files ctrl_shift("n"), [Folder, CanChange];
     NewFile           "action.new_file"            Files None, [Folder, CanChange];

@@ -1,5 +1,6 @@
 {
   "menus.title": "Actions",
+  "menus.older_versions": "Older versions",
   "menus.open": "Open",
   "menus.open_in_new_tab": "Open in new tab",
   "menus.open_with": "Open with",
@@ -48,6 +49,7 @@
   "menus.problem.no_plugin": "A part of Foldlark is missing. Please install it again.",
   "menus.problem.other_program": "The other program stopped working.",
   "menus.problem.failed": "Windows could not do this. Please try again.",
+  "menus.check_for_viruses": "Check for viruses",
   "menus.open_terminal": "Terminal here",
   "menus.open_terminal_as_admin": "Terminal as administrator",
   "menus.group_by_date": "Group by last change",
@@ -93,6 +95,7 @@
   "menus.view.icons": "Icons",
   "menus.view.larger": "Larger",
   "menus.view.smaller": "Smaller",
+  "menus.view.checksums": "Checksums",
   "menus.view.details": "Details panel",
   "menus.new.folder": "Folder",
   "menus.new.file": "File",

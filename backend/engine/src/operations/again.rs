@@ -29,6 +29,9 @@ pub fn retry(task: &Task, failures: &[Failure]) -> Option<Task> {
             }
             Some(Task::Extract { archives: again, to: to.clone(), layout: *layout })
         }
+        Task::Edit { changes, inside, .. } => {
+            Some(Task::Edit { items: paths()?, changes: changes.clone(), inside: *inside })
+        }
         Task::Restore(_) => Some(Task::Restore(paths()?)),
         other => Some(other.clone()),
     }

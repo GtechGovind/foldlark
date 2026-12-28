@@ -34,6 +34,9 @@ impl Worker<'_> {
         if let [Step::Rename { from, to }] = steps {
             return vec![one_by_one(system::rename(from, to.file_name().unwrap_or_default()))];
         }
+        if let Step::Edit { .. } = steps[0] {
+            return self.edit_group(steps, &stopped, heard);
+        }
         if let Step::New { .. } = steps[0] {
             let make = |step: &Step| match step {
                 Step::New { path, kind } => one_by_one(system::create(path, *kind)),
@@ -71,7 +74,9 @@ impl Worker<'_> {
                 system::run(Work::Move(&transfers()), &stopped, &mut report)
             }
             Step::Recycle { .. } => system::run(Work::Recycle(&paths()), &stopped, &mut report),
-            Step::Delete { .. } | Step::New { .. } => system::run(Work::Delete(&paths()), &stopped, &mut report),
+            Step::Delete { .. } | Step::New { .. } | Step::Edit { .. } => {
+                system::run(Work::Delete(&paths()), &stopped, &mut report)
+            }
             Step::Restore { .. } => {
                 let item = |step: &Step| match step {
                     Step::Restore { bin, to } => Some(Restore { in_bin: bin.clone(), to: to.clone() }),

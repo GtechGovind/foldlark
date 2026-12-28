@@ -243,3 +243,19 @@ fn the_first_window_opens_on_the_screen_in_use(cx: &mut TestAppContext) {
         assert_eq!(remember::corner_on(display.id().into(), cx), None, "it opens there anyway");
     });
 }
+
+#[gpui::test]
+fn only_a_private_window_says_that_it_is_one(cx: &mut TestAppContext) {
+    let (_folder, _view, cx) = start(cx, |_| Place::Home);
+    let is_marked = |cx: &mut gpui::VisualTestContext| {
+        cx.update(|window, _| window.refresh());
+        cx.run_until_parked();
+        cx.debug_bounds("private").is_some()
+    };
+    assert!(!is_marked(cx));
+    cx.update(|_, cx| {
+        let engine = backend_engine::Engine { is_private: true, ..Backend::engine(cx) };
+        Backend::install(engine, cx);
+    });
+    assert!(is_marked(cx));
+}

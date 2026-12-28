@@ -28,6 +28,13 @@ The first version.
   that crashes or hangs is left out and the app goes on. The right-click menus can be changed to your taste.
 - **The command `lark`** opens folders, shows files and runs actions from a terminal. Keys of your choice show or
   hide the app.
+- **Properties** of one or many files, with title, artist, stars and other details to change and undo.
+- **Folders in colours,** or with an icon of your choice. Shortcuts and libraries are edited in the same window.
+- **Older versions.** Look at copies that Windows kept, and restore them next to the current file.
+- **Private window.** Remembers nothing after it closes.
+- **Hidden parts.** Hidden data and other names of a file, where a link leads, and checksums, also as a column.
+- **Safe files.** Where a download came from, with Unblock, and a check for viruses with Microsoft Defender. Who can
+  use a file, who signed a program, and a warning before names that pretend to be another kind of file.
 - **Home** shows the files, folders and apps you may need next, and says why. Anything can be hidden from it for
   good.
 - **Pins and drives in the sidebar,** with free space.

@@ -8,6 +8,10 @@ mod again;
 mod ask;
 mod bin;
 mod delete;
+mod edit;
+#[cfg(test)]
+#[path = "../../tests/unit/operations/edit.rs"]
+mod edit_tests;
 mod journal;
 #[cfg(test)]
 #[path = "../../tests/unit/operations/kill.rs"]
@@ -26,7 +30,7 @@ mod settle_tests;
 mod talk;
 #[cfg(test)]
 #[path = "../../tests/unit/operations/test_place.rs"]
-mod test_place;
+pub(crate) mod test_place;
 #[cfg(test)]
 #[path = "../../tests/unit/operations.rs"]
 mod tests;
@@ -58,6 +62,7 @@ use backend_core::{
     operations::{
         conflicts::{Answer, Conflict},
         danger::Danger,
+        edits::Field,
         journal::{HistoryEntry, OperationId},
         undo::UndoProblem,
     },
@@ -117,6 +122,13 @@ pub enum Task {
         forever: bool,
         /// Ask also when it only goes to the Recycle Bin.
         ask: bool,
+    },
+    /// Gives every item the same new values. An item that has one already keeps it.
+    Edit {
+        items: Vec<ItemPath>,
+        changes: Vec<(Field, Option<String>)>,
+        /// Also everything inside folders.
+        inside: bool,
     },
     /// Items of the Recycle Bin, by their file inside the bin.
     Restore(Vec<ItemPath>),

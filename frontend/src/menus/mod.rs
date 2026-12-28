@@ -34,7 +34,7 @@ pub use parts::{
     Dropped, Heard, arrange_menu, drive_menu, drop_menu, new_menu, pin_menu, sort_menu, tab_menu, view_menu,
 };
 pub use rows::{Choice, Menu, Row};
-pub use work::{choose_app, copy_paths, give, problem, show_properties};
+pub use work::{choose_app, copy_paths, give, problem, show_windows_properties};
 
 /// How the folder is shown now, for the check marks.
 #[derive(Clone, Copy, Debug, Default)]
@@ -44,6 +44,8 @@ pub struct Shown {
     pub is_grouped: bool,
     /// Hidden files are shown.
     pub hidden: bool,
+    /// The column with checksums is there.
+    pub checksums: bool,
     /// The details panel is open.
     pub details: bool,
 }

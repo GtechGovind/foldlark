@@ -52,21 +52,21 @@ fn each_kind_of_item_has_its_own_rows() {
         labels(&rows(&one, &folder, &now, Some(&file))),
         words(
             "cut copy rename delete open open_with preview make_archive verb.edit verb.print send_to copy_path open_terminal
-            open_terminal_as_admin show_in_explorer
-            properties"
+            open_terminal_as_admin show_in_explorer older_versions check_for_viruses properties"
         )
     );
     assert_eq!(
         labels(&rows(&one, &folder, &now, Some(&inner))),
         words(
             "cut copy rename delete open open_in_new_tab preview pin make_archive send_to copy_path open_terminal
-            open_terminal_as_admin show_in_explorer properties"
+            open_terminal_as_admin show_in_explorer older_versions check_for_viruses properties"
         )
     );
     assert_eq!(
         labels(&rows(&two, &folder, &folder_with(2), None)),
         words(
-            "cut copy rename delete open preview make_archive send_to copy_path open_terminal open_terminal_as_admin"
+            "cut copy rename delete open preview make_archive send_to copy_path open_terminal open_terminal_as_admin
+            check_for_viruses properties"
         )
     );
     assert_eq!(
@@ -128,7 +128,12 @@ fn the_recycle_bin_and_home_have_no_rows_that_make_no_sense() {
     assert!(in_bin.all().all(|row| row.blocked.is_none()));
     assert_eq!(labels(&rows(&[], &Place::RecycleBin, &bin, None)), ["select_all", "refresh", "empty_recycle_bin"]);
     let on_home = rows(&item, &Place::Home, &Situation::default(), None);
-    assert_eq!(labels(&on_home), words("open open_with show_in_folder send_to copy_path show_in_explorer properties"));
+    assert_eq!(
+        labels(&on_home),
+        words(
+            "open open_with show_in_folder send_to copy_path show_in_explorer older_versions check_for_viruses properties"
+        )
+    );
     assert!(on_home.all().all(|row| row.blocked.is_none()));
     assert!(rows(&[], &Place::Home, &Situation::default(), None).is_empty());
 }
@@ -136,7 +141,7 @@ fn the_recycle_bin_and_home_have_no_rows_that_make_no_sense() {
 #[test]
 fn check_marks_show_how_the_folder_is_shown() {
     let order = SortOrder { by: SortBy::Date, descending: true, folders_first: true };
-    let shown = Shown { icons: true, order, is_grouped: true, hidden: true, details: false };
+    let shown = Shown { icons: true, order, is_grouped: true, hidden: true, checksums: false, details: false };
     let checked = |menu: &Menu| -> Vec<_> {
         menu.all().filter(|row| row.checked == Some(true)).map(|row| row.label.trim_start_matches("menus.")).collect()
     };

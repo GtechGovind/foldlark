@@ -1,6 +1,6 @@
 //! Turns finished steps around, and checks that doing so loses nothing.
 
-use super::{Stamp, Step, journal::StepId, paths};
+use super::{Stamp, Step, edits::Edit, journal::StepId, paths};
 use crate::items::ItemPath;
 
 /// One step of an undo or redo, ready to run.
@@ -68,6 +68,7 @@ pub fn reverse(step: Step, bin: Option<ItemPath>) -> Option<Step> {
         Step::Move { from, to, .. } => Step::Move { from: to, to: from, replace: false },
         Step::Rename { from, to } => Step::Rename { from: to, to: from },
         Step::Recycle { path } => Step::Restore { bin: bin?, to: path },
+        Step::Edit { path, edits } => Step::Edit { path, edits: edits.into_iter().rev().map(Edit::reversed).collect() },
         Step::Delete { .. } => return None,
     })
 }
@@ -77,6 +78,10 @@ pub fn check(reverse: &ReverseStep, now: &Facts) -> Option<UndoProblem> {
     let Some(source) = now.source else {
         return Some(UndoProblem::Missing);
     };
+    // It puts back single values, and leaves everything else in the file as it is now.
+    if matches!(reverse.step, Step::Edit { .. }) {
+        return None;
+    }
     let Some(target) = reverse.step.target() else {
         // Only steps that remove the item can lose newer work. A move takes the changes with it.
         return (reverse.made != Some(source)).then_some(UndoProblem::Changed);

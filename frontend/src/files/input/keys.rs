@@ -28,7 +28,11 @@ impl FolderView {
             ActionId::SortByType => self.sort_by(SortBy::Type, cx),
             ActionId::SortBySize => self.sort_by(SortBy::Size, cx),
             ActionId::FilterFolder => self.open_filter(window, cx),
-            ActionId::ShowHidden | ActionId::ShowSystem | ActionId::ShowEndings | ActionId::GroupByDate => {
+            ActionId::ShowHidden
+            | ActionId::ShowSystem
+            | ActionId::ShowEndings
+            | ActionId::ShowChecksums
+            | ActionId::GroupByDate => {
                 self.toggle(action, cx);
             }
             ActionId::Refresh => self.refresh(window, cx),

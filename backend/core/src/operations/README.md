@@ -10,6 +10,7 @@ The rules for changing files. Nothing here touches a file: `backend/system/src/o
 | `danger.rs` | Which deletes need a question, or two |
 | `journal.rs`, `rows.rs` | The undo history in the database |
 | `undo.rs` | How to take a step back, and whether that is safe now |
+| `edits.rs` | What can be changed about a file besides its name, place and content |
 | `paths.rs` | Comparing paths as Windows does |
 
 ## The order that keeps files safe

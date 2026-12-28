@@ -7,11 +7,12 @@ use backend_core::{
     items::{ItemPath, SortBy},
     navigation::Place,
 };
+use backend_engine::shell::Verb;
 use gpui::{App, Window};
 
 use super::{
     Shown,
-    items::{properties, terminals},
+    items::terminals,
     rows::{Choice, Menu, Row},
 };
 use crate::app::Command;
@@ -66,7 +67,10 @@ pub fn view_menu(shown: Shown) -> Menu {
             act(ActionId::LargerIcons, "zoom-in", "menus.view.larger"),
             act(ActionId::SmallerIcons, "zoom-out", "menus.view.smaller"),
         ],
-        vec![act(ActionId::ShowDetails, "panel", "menus.view.details").checked(shown.details)],
+        vec![
+            act(ActionId::ShowChecksums, "tag", "menus.view.checksums").checked(shown.checksums),
+            act(ActionId::ShowDetails, "panel", "menus.view.details").checked(shown.details),
+        ],
     ])
 }
 
@@ -102,7 +106,9 @@ pub fn tab_menu(is_pinned: bool, run: Heard<ActionId>) -> Menu {
 }
 
 pub fn drive_menu(root: &ItemPath) -> Menu {
-    Menu::new(vec![going(root), terminals(root, None), vec![properties(root)]])
+    // Only Windows knows how to look after a whole drive.
+    let about = Row::new("info", "menus.properties", Choice::Verb(root.clone(), Verb::Properties));
+    Menu::new(vec![going(root), terminals(root, None), vec![about]])
 }
 
 /// `move_to` hears the new place of the pin that is at `at` now.

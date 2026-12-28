@@ -2,7 +2,7 @@
 
 use std::ffi::OsString;
 
-use backend_engine::{explorer::explorer_words, instance::Ask};
+use backend_engine::{explorer::explorer_words, instance::Ask, private::ARGUMENT};
 
 #[derive(Debug, PartialEq, Eq)]
 pub enum Wish {
@@ -10,6 +10,8 @@ pub enum Wish {
     App(Ask),
     /// Only File Explorer can show this place.
     Special(OsString),
+    /// A window that remembers nothing, in a copy of its own.
+    Private,
     /// Let folders open in File Explorer again, and end.
     GiveBack,
 }
@@ -19,6 +21,7 @@ pub fn read(arguments: impl Iterator<Item = OsString>) -> Wish {
     let arguments: Vec<OsString> = arguments.collect();
     match arguments.first().and_then(|first| first.to_str()) {
         Some("--background") => return Wish::App(Ask::Ready),
+        Some(ARGUMENT) => return Wish::Private,
         Some("--give-back") => return Wish::GiveBack,
         _ => {}
     }

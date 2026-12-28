@@ -10,12 +10,17 @@ mod start;
 mod summon;
 pub mod updates;
 
-use std::time::Duration;
+use std::{
+    path::Path,
+    sync::{Arc, Mutex, PoisonError},
+    time::Duration,
+};
 
 use backend_core::logs::{self, events};
 use backend_engine::{
     Engine, explorer,
-    instance::{self, Ask, NAME, Start},
+    instance::{self, Ask, Listener, NAME, Start},
+    private::PrivateFolder,
 };
 use gpui::{App, Global, QuitMode, WindowingRequest};
 
@@ -52,6 +57,7 @@ impl Backend {
 pub fn run() {
     let ask = match command_line::read(std::env::args_os().skip(1)) {
         Wish::App(ask) => ask,
+        Wish::Private => return run_private(),
         // Nobody is there to read an error of these two. Windows itself says what is wrong with a place.
         Wish::Special(place) => {
             let _ = explorer::show_special(&place);
@@ -67,8 +73,25 @@ pub fn run() {
         Start::NoAnswer => None,
         Start::HandedOver => return,
     };
+    run_with(Engine::new(&data), &data, ask, listener, None);
+}
+
+/// Next to the copy that runs already. All it keeps is in a folder that is gone at the end.
+fn run_private() {
+    let (data, _) = instance::data_folder();
+    let folder = match PrivateFolder::new(&std::env::temp_dir()) {
+        Ok(folder) => folder,
+        // Without a folder of its own it could leave traces. Nobody is there to read why.
+        Err(_) => std::process::exit(1),
+    };
+    let Ok(engine) = Engine::private(&data, &folder) else { std::process::exit(1) };
+    let own = folder.path.clone();
+    run_with(engine, &own, Ask::Window, None, Some(folder));
+}
+
+fn run_with(engine: Engine, data: &Path, ask: Ask, listener: Option<Listener>, private: Option<PrivateFolder>) {
     let start = start::start_logs(data.join("logs"));
-    let engine = Engine::new(&data);
+    let private = Arc::new(Mutex::new(private));
     let mut app = gpui_platform::application().with_assets(ui::icons::Icons).with_quit_mode(QuitMode::Explicit);
     if ask == Ask::Ready {
         app = app.with_windowing(WindowingRequest::Headless);
@@ -81,7 +104,8 @@ pub fn run() {
         look::apply_look(cx);
         cx.set_global(start::LaterStarts(listener));
         cx.on_window_closed(|cx, _| background::window_closed(cx)).detach();
-        cx.on_app_quit(|cx| {
+        cx.on_app_quit(move |cx| {
+            let private = private.clone();
             let (search, settings) = (Backend::engine(cx).search, Backend::engine(cx).settings);
             cx.background_executor().spawn(async move {
                 // Such as where the window was. Without a disk to write to, nothing more can be done.
@@ -89,6 +113,8 @@ pub fn run() {
                 search.close();
                 logs::note(events::APP_STOP);
                 logs::flush(Duration::from_millis(500));
+                // Last, so that nothing is written after it.
+                drop(private.lock().unwrap_or_else(PoisonError::into_inner).take());
             })
         })
         .detach();

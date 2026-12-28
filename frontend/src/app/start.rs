@@ -15,9 +15,10 @@ use backend_engine::{
     Running, explorer,
     hotkey::Screen,
     instance::{self, Ask, Listener, Request},
+    private,
     settings::SettingsNews,
 };
-use gpui::{App, Global, Task};
+use gpui::{App, AppContext, Global, Task};
 
 use super::{Backend, background, dialogs, summon, updates};
 use crate::{settings, transfers, window};
@@ -79,10 +80,12 @@ pub fn start_work(cx: &mut App) {
     let engine = Backend::engine(cx);
     cx.set_global(Working { problem: engine.settings.problem() });
     engine.search.start(&engine.settings);
-    // A copy for a test must not replace the program of the user.
-    if std::env::var_os(instance::DATA).is_none() {
+    // A copy for a test or a private one must not replace the program of the user.
+    if std::env::var_os(instance::DATA).is_none() && !engine.is_private {
         explorer::refresh_program();
     }
+    // Another thread deletes, and without one the next start does.
+    cx.background_spawn(async { private::clean_up(&std::env::temp_dir()) }).detach();
     if let Some(listener) = listener {
         follow_later_starts(listener, cx);
     }

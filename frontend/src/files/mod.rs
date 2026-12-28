@@ -66,8 +66,8 @@ use gpui::{
 use crate::{
     app::{Backend, Command, Run},
     files::{
-        draw::header::Columns, draw::pictures::Pictures, draw::states::State, filter::FilterBar, input::mouse::Pointer,
-        input::rename::Renaming, settings::Chosen, sizes::TEXT_LINE,
+        draw::header::Columns, draw::pictures::Pictures, draw::states::State, draw::sums::Sums, filter::FilterBar,
+        input::mouse::Pointer, input::rename::Renaming, settings::Chosen, sizes::TEXT_LINE,
     },
     ui::theme::sizes,
 };
@@ -132,6 +132,7 @@ pub struct FolderView {
     clock_offset: i64,
 
     pictures: Pictures,
+    sums: Sums,
     filter: Option<FilterBar>,
     renaming: Option<Renaming>,
     pointer: Pointer,
@@ -180,6 +181,7 @@ impl FolderView {
             saver: None,
             columns: Columns::default(),
             clock_offset: engine.files.clock_offset(),
+            sums: Sums::default(),
             pictures: Pictures::default(),
             filter: None,
             renaming: None,

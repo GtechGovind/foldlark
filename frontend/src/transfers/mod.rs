@@ -44,6 +44,7 @@ pub use errors::{error, is_about_archives};
 use history::HistoryList;
 pub use keep::{is_working, quit, window_closed};
 pub use parts::sheet;
+pub use words::name;
 use work::Work;
 
 /// Work that ends sooner is not shown, because it would only flash.
@@ -122,6 +123,8 @@ impl Transfers {
                     .read(|settings| (settings.use_recycle_bin, settings.ask_before_delete));
                 Task::Delete { items, forever: forever || !use_bin, ask }
             }
+            FileWork::Edit { items, changes, inside } => Task::Edit { items, changes, inside },
+            FileWork::RestoreVersion { version, to } => Task::Again { items: vec![(version, to)], moving: false },
             FileWork::Restore(items) => Task::Restore(items),
             FileWork::EmptyRecycleBin => Task::EmptyRecycleBin(None),
             FileWork::Extract { archives, to, layout } => Task::Extract { archives, to, layout },

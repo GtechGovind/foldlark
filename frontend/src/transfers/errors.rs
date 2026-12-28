@@ -2,7 +2,7 @@
 
 use crate::ui::text::t;
 
-pub(super) const ERRORS: [&str; 53] = [
+pub(super) const ERRORS: [&str; 57] = [
     "transfers.error.access_denied",
     "transfers.error.already_exists",
     "transfers.error.archive_cannot_lock",
@@ -46,15 +46,19 @@ pub(super) const ERRORS: [&str; 53] = [
     "transfers.error.name_too_long",
     "transfers.error.no_recycle_bin",
     "transfers.error.not_found",
+    "transfers.error.not_kept",
     "transfers.error.not_settled",
+    "transfers.error.not_supported",
     "transfers.error.path_too_long",
     "transfers.error.plugin_broken",
     "transfers.error.plugin_gave_up",
     "transfers.error.plugin_missing",
     "transfers.error.plugin_other_version",
     "transfers.error.plugin_too_slow",
+    "transfers.error.read_only",
     "transfers.error.read_only_drive",
     "transfers.error.reserved_name",
+    "transfers.error.several_names",
     "transfers.error.too_new",
 ];
 

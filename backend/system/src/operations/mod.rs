@@ -5,12 +5,15 @@
 //! `backend/core/src/operations`.
 
 mod com;
+mod edits;
 mod error;
+mod hash;
 mod items;
 mod listener;
 mod perform;
 mod prepare;
 mod recycle_bin;
+mod safely;
 #[cfg(test)]
 #[path = "../../tests/unit/operations.rs"]
 mod tests;
@@ -18,12 +21,15 @@ mod tests;
 #[path = "../../tests/unit/operations/safety.rs"]
 mod tests_safety;
 
+pub use edits::{apply_edits, clean_up_edits, has_edits, read_field};
 pub use error::OperationError;
+pub use hash::checksum;
 pub use recycle_bin::{BinItem, empty_recycle_bin, has_recycle_bin, list_recycle_bin};
 
 pub(crate) use com::on_com_thread;
 pub(crate) use items::item_at;
 pub use items::{shell_path, take_text};
+pub(crate) use safely::change_safely;
 
 use std::{ffi::OsStr, path::Path};
 

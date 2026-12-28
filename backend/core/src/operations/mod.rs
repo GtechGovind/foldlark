@@ -4,6 +4,7 @@
 
 pub mod conflicts;
 pub mod danger;
+pub mod edits;
 pub mod journal;
 #[cfg(test)]
 #[path = "../../tests/unit/operations/journal.rs"]
@@ -20,6 +21,7 @@ use crate::{
     items::{ItemKind, ItemPath},
     store::StoreError,
 };
+use edits::Edit;
 use std::{path::Path, time::SystemTime};
 
 /// One change to the disk. Everything the app does to files is a list of these.
@@ -63,6 +65,11 @@ pub enum Step {
     Delete {
         path: ItemPath,
     },
+    /// Change what is known about an item. All of the edits are done, or none.
+    Edit {
+        path: ItemPath,
+        edits: Vec<Edit>,
+    },
 }
 
 impl Step {
@@ -78,7 +85,7 @@ impl Step {
             | Self::Move { from, .. }
             | Self::Rename { from, .. }
             | Self::Unpack { from, .. } => Some(from),
-            Self::Recycle { path } | Self::Delete { path } => Some(path),
+            Self::Recycle { path } | Self::Delete { path } | Self::Edit { path, .. } => Some(path),
             Self::Restore { bin, .. } => Some(bin),
             Self::New { .. } => None,
         }
@@ -93,7 +100,7 @@ impl Step {
             | Self::Restore { to, .. }
             | Self::Unpack { to, .. } => Some(to),
             Self::New { path, .. } => Some(path),
-            Self::Recycle { .. } | Self::Delete { .. } => None,
+            Self::Recycle { .. } | Self::Delete { .. } | Self::Edit { .. } => None,
         }
     }
 }

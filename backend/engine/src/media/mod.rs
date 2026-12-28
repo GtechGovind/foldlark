@@ -18,7 +18,10 @@ use std::{
     time::SystemTime,
 };
 
-use backend_system::media::{Pixels, ThumbnailCache, Wanted as SystemWanted};
+use backend_system::{
+    folders::Rgb,
+    media::{Pixels, ThumbnailCache, Wanted as SystemWanted},
+};
 
 use plugin_api::Plugin;
 
@@ -151,6 +154,31 @@ impl Media {
             Ok(file) => page::open(&parts.pages, file, (width, height), events, cancel),
             Err(code) => _ = events.send(Err(code)),
         })
+    }
+
+    /// The icons of folders that got one of their own. The others are left out.
+    pub fn folder_icons(&self, wanted: Vec<(usize, PathBuf)>, edge: u32) -> io::Result<Running<(usize, Picture)>> {
+        let parts = self.0.clone();
+        Running::start("folder icons", move |events, cancel| {
+            pictures::folder_icons(&parts.icon_slots, &wanted, edge, events, cancel);
+        })
+    }
+
+    /// Where the icon for a folder in these colours is kept.
+    pub fn colored_folder_file(&self, back: Rgb, front: Rgb) -> PathBuf {
+        backend_system::folders::colored_folder_file(&self.icon_store(), back, front)
+    }
+
+    /// Makes that icon, if it is not there yet. Sends where it is, or `None` when it cannot be saved.
+    pub fn colored_folder(&self, back: Rgb, front: Rgb) -> io::Result<Running<Option<PathBuf>>> {
+        let store = self.icon_store();
+        Running::start("folder colour", move |events, _| {
+            events.send(backend_system::folders::colored_folder(&store, back, front).ok());
+        })
+    }
+
+    fn icon_store(&self) -> PathBuf {
+        self.0.shared.icons.to_path_buf()
     }
 
     /// A picture again with more pixels, for zooming in. An error is a short fixed reason.

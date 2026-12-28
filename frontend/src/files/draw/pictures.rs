@@ -157,6 +157,7 @@ impl FolderView {
         self.ask_others(rows.start.min(count)..near.end, edge, window, cx);
 
         let (mut thumbnails, mut icons, mut shared) = (Vec::new(), Vec::new(), Vec::new());
+        let mut folders = Vec::new();
         // What is on screen comes first, then what comes next when scrolling on.
         for row in rows.start.min(count)..near.end {
             let item = self.rows.visible[row];
@@ -181,6 +182,8 @@ impl FolderView {
             let wanted = Loaded { found: Found::Coming, size: item.size, modified: item.modified, edge };
             if matches!(kind, Kind::Other | Kind::App) {
                 icons.push((path, name.to_owned(), wanted));
+            } else if kind == Kind::Folder {
+                folders.push((path, name.to_owned(), wanted));
             } else if self.chosen.thumbnails && kind.is_picture() && self.rows.archive.is_none() {
                 // In an archive each one would have to be unpacked first.
                 thumbnails.push((path, name.to_owned(), wanted));
@@ -201,6 +204,10 @@ impl FolderView {
         if !icons.is_empty() {
             let wanted = icons.iter().enumerate().map(|(id, (path, ..))| (id, path.clone()));
             asked.push((media.icons(wanted.collect(), edge), icons));
+        }
+        if !folders.is_empty() {
+            let wanted = folders.iter().enumerate().map(|(id, (path, ..))| (id, path.clone()));
+            asked.push((media.folder_icons(wanted.collect(), edge), folders));
         }
         let mut asked_any = false;
         for (running, items) in asked {

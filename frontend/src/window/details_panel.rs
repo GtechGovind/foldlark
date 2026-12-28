@@ -245,7 +245,7 @@ const MONTHS: [&str; 12] = [
 ];
 
 /// Such as "Today, 18:22" or "2 Dec, 09:15". `offset` is what the user's clock adds to world time, in seconds.
-fn when(date: SystemTime, now: SystemTime, offset: i64) -> String {
+pub fn when(date: SystemTime, now: SystemTime, offset: i64) -> String {
     let (day, today) = (day_of(date, offset), day_of(now, offset));
     let ((year, month, of_month), (this_year, ..)) = (calendar(day), calendar(today));
     let name = match today - day {

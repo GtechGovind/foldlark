@@ -33,8 +33,8 @@ pub fn copy_paths(items: &[ItemPath], cx: &mut App) {
     cx.write_to_clipboard(ClipboardItem::new_string(lines.join("\r\n")));
 }
 
-/// Shows Windows' own page about one item.
-pub fn show_properties(item: ItemPath, run: Run, window: &mut Window, cx: &mut App) {
+/// Shows Windows' own pages about one item, with those of other programs.
+pub fn show_windows_properties(item: ItemPath, run: Run, window: &mut Window, cx: &mut App) {
     follow(Backend::engine(cx).menus.run_verb(item, Verb::Properties), run, window, cx);
 }
 

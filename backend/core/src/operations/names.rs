@@ -36,23 +36,32 @@ pub fn split_ending(name: &str, kind: ItemKind) -> (&str, &str) {
     }
 }
 
-/// A free name for "keep both", such as "photo (2).jpg". `taken` says whether a name is in use.
-pub fn keep_both_name(name: &str, kind: ItemKind, taken: &dyn Fn(&str) -> bool) -> String {
-    // An ending longer than half a name is not a real one, and would leave no room for the number.
-    let (start, ending) = match split_ending(name, kind) {
+/// The name for an older copy, such as "letter (2026-12-01 10.00).txt". `when` must fit into a name.
+pub fn version_name(name: &str, kind: ItemKind, when: &str) -> String {
+    with_note(name, kind, when)
+}
+
+/// Puts `note` in brackets before the ending. A long name gets shorter for it.
+fn with_note(name: &str, kind: ItemKind, note: &str) -> String {
+    // An ending longer than half a name is not a real one, and would leave no room for the note.
+    let (mut start, ending) = match split_ending(name, kind) {
         (_, ending) if length(ending) > MAX_LENGTH / 2 => (name, ""),
         parts => parts,
     };
+    let tail = format!(" ({note}){ending}");
+    while length(start) + length(&tail) > MAX_LENGTH && !start.is_empty() {
+        let mut letters = start.chars();
+        letters.next_back();
+        start = letters.as_str();
+    }
+    format!("{start}{tail}")
+}
+
+/// A free name for "keep both", such as "photo (2).jpg". `taken` says whether a name is in use.
+pub fn keep_both_name(name: &str, kind: ItemKind, taken: &dyn Fn(&str) -> bool) -> String {
     let mut number: u64 = 2;
     loop {
-        let tail = format!(" ({number}){ending}");
-        let mut start = start;
-        while length(start) + length(&tail) > MAX_LENGTH && !start.is_empty() {
-            let mut letters = start.chars();
-            letters.next_back();
-            start = letters.as_str();
-        }
-        let free = format!("{start}{tail}");
+        let free = with_note(name, kind, &number.to_string());
         if !taken(&free) {
             return free;
         }

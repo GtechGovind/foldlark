@@ -2,7 +2,7 @@
 
 use std::time::{SystemTime, UNIX_EPOCH};
 
-use backend_core::items::{Age, Item, ItemKind, calendar, day_of};
+use backend_core::items::{Age, Disguise, Item, ItemKind, calendar, day_of, disguise};
 use gpui::{Rgba, SharedString};
 
 use crate::ui::{
@@ -113,8 +113,12 @@ impl Kind {
 
 /// Such as "Picture" or "JSON file".
 pub fn type_of(item: &Item) -> String {
-    let ending = item.ending();
-    t(match Kind::of(item) {
+    type_name(item.kind == ItemKind::Folder, item.ending())
+}
+
+/// The same for a file that is not in a list.
+pub fn type_name(is_folder: bool, ending: &str) -> String {
+    t(match if is_folder { Kind::Folder } else { Kind::of_ending(ending) } {
         Kind::Folder => "files.type.folder",
         Kind::Document if ending.to_ascii_lowercase().starts_with("doc") => "files.type.word",
         Kind::Text => "files.type.text",
@@ -215,6 +219,18 @@ pub fn deleted(date: Option<SystemTime>, now: SystemTime, offset: i64) -> String
     if is_today { format!("{} {text}", t("files.group.today")) } else { text }
 }
 
+/// Such as "2 Dec 2025, 09:15".
+pub fn moment(date: SystemTime, offset: i64) -> String {
+    let (year, month, day) = calendar(day_of(date, offset));
+    format!("{day} {} {year}, {}", t(MONTHS[month - 1]), clock(date, offset))
+}
+
+/// The same for names of files, such as "2025-12-02 09.15", which sort by date.
+pub fn moment_in_names(date: SystemTime, offset: i64) -> String {
+    let (year, month, day) = calendar(day_of(date, offset));
+    format!("{year}-{month:02}-{day:02} {}", clock(date, offset).replace(':', "."))
+}
+
 /// Such as "09:15".
 fn clock(date: SystemTime, offset: i64) -> String {
     let seconds = match date.duration_since(UNIX_EPOCH) {
@@ -248,6 +264,14 @@ pub fn age(age: Age) -> SharedString {
         Age::Unknown => "files.group.unknown",
     };
     SharedString::new_static(t(key))
+}
+
+/// What to say about a file whose name pretends to be another kind.
+pub fn pretends(name: &str) -> Option<&'static str> {
+    Some(t(match disguise(name)? {
+        Disguise::Program => "properties.pretends.program",
+        Disguise::TurnedLetters => "properties.pretends.turned",
+    }))
 }
 
 const LONG_MONTHS: [&str; 12] = [
