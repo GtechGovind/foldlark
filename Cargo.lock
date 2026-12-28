@@ -445,6 +445,7 @@ dependencies = [
  "backend-core",
  "backend-index",
  "backend-system",
+ "plugin-admin-helper",
  "plugin-api",
  "plugin-updater",
  "serde",
@@ -4389,10 +4390,21 @@ dependencies = [
 ]
 
 [[package]]
+name = "plugin-admin-helper"
+version = "0.1.0"
+dependencies = [
+ "backend-core",
+ "backend-system",
+ "plugin-api",
+ "serde_json",
+]
+
+[[package]]
 name = "plugin-api"
 version = "0.1.0"
 dependencies = [
  "backend-core",
+ "backend-system",
  "serde",
  "serde_json",
  "windows 0.62.2",

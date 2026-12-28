@@ -6,6 +6,7 @@ members = [
     "backend/index",
     "backend/system",
     "frontend",
+    "plugins/admin-helper",
     "plugins/api",
     "plugins/archives",
     "plugins/command-line",

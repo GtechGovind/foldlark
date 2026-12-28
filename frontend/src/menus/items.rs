@@ -240,6 +240,8 @@ fn verb_row(item: &ItemPath, verb: Verb) -> Row {
         Verb::Play => (Some("play"), "menus.verb.play"),
         Verb::SetAsWallpaper => (Some("image"), "menus.verb.wallpaper"),
         Verb::PinToHome => (Some("pin"), "menus.verb.pin_to_home"),
+        Verb::RunAsAdmin => (Some("shield"), "menus.verb.run_as_admin"),
+        Verb::RunAsUser => (None, "menus.verb.run_as_user"),
         Verb::Properties => (Some("info"), "menus.properties"),
     };
     Row { icon, ..Row::new("", label, Choice::Verb(item.clone(), verb)) }

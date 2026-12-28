@@ -12,6 +12,8 @@ pub const APP_STOP: &str = "app.stop";
 // Jobs.
 pub const APP: &str = "app";
 pub const A11Y_CHECK: &str = "a11y.check";
+/// One job with admin rights.
+pub const ADMIN_RUN: &str = "admin.run";
 pub const ACTION_RUN: &str = "action.run";
 pub const ARCHIVE_CHANGE: &str = "archive.change";
 pub const ARCHIVE_CREATE: &str = "archive.create";
@@ -35,6 +37,8 @@ pub const HOME_RANK: &str = "home.rank";
 pub const HOME_SAVE: &str = "home.save";
 pub const HOME_WINDOWS: &str = "home.windows";
 pub const INSPECT_OPEN: &str = "inspect.open";
+/// What changed while the app was closed was looked up, without reading the whole drive.
+pub const INDEX_CATCH_UP: &str = "index.catch_up";
 pub const INDEX_LOAD: &str = "index.load";
 pub const INDEX_RESCAN: &str = "index.rescan";
 pub const INDEX_SCAN: &str = "index.scan";

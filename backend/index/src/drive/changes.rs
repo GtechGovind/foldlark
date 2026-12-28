@@ -54,6 +54,11 @@ impl Worker<'_> {
             }
         }
         self.look_at_written(&mut folders, written);
+        self.look_again(folders);
+    }
+
+    /// Brings all these folders up to date.
+    pub(super) fn look_again(&self, folders: Folders) {
         let mut done = HashSet::new();
         for (folder, everything) in folders {
             if self.drive.is_stopping() {
@@ -162,7 +167,7 @@ impl Worker<'_> {
 
 /// Folders to look at again, and for each whether to go into the folders it already has.
 /// In order, so a folder comes before those inside it.
-type Folders = BTreeMap<PathBuf, bool>;
+pub(super) type Folders = BTreeMap<PathBuf, bool>;
 
 fn add_parent(folders: &mut Folders, path: &Path) {
     if let Some(parent) = path.parent() {

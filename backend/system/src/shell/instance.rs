@@ -28,8 +28,8 @@ use windows::{
 };
 
 use super::{
+    handover::{create_pipe, handle, send},
     message::{Answer, MAX_MESSAGE, from_message, to_message},
-    pipe::{create_pipe, handle, send},
     user::User,
 };
 

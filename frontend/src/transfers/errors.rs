@@ -2,7 +2,7 @@
 
 use crate::ui::text::t;
 
-pub(super) const ERRORS: [&str; 57] = [
+pub(super) const ERRORS: [&str; 63] = [
     "transfers.error.access_denied",
     "transfers.error.already_exists",
     "transfers.error.archive_cannot_lock",
@@ -38,6 +38,8 @@ pub(super) const ERRORS: [&str; 57] = [
     "transfers.error.file_too_large",
     "transfers.error.folder_missing",
     "transfers.error.forbidden_character",
+    "transfers.error.has_links",
+    "transfers.error.has_other_names",
     "transfers.error.in_use",
     "transfers.error.into_itself",
     "transfers.error.kept_both",
@@ -47,6 +49,7 @@ pub(super) const ERRORS: [&str; 57] = [
     "transfers.error.no_recycle_bin",
     "transfers.error.not_found",
     "transfers.error.not_kept",
+    "transfers.error.not_local",
     "transfers.error.not_settled",
     "transfers.error.not_supported",
     "transfers.error.path_too_long",
@@ -58,8 +61,11 @@ pub(super) const ERRORS: [&str; 57] = [
     "transfers.error.read_only",
     "transfers.error.read_only_drive",
     "transfers.error.reserved_name",
+    "transfers.error.rights_left",
     "transfers.error.several_names",
+    "transfers.error.too_many",
     "transfers.error.too_new",
+    "transfers.error.windows_folder",
 ];
 
 /// What a code of the engine means.

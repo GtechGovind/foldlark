@@ -2,6 +2,7 @@
 //!
 //! No file is touched here. Work is described as [`Step`]s, which `backend/system` carries out.
 
+pub mod admin;
 pub mod conflicts;
 pub mod danger;
 pub mod edits;

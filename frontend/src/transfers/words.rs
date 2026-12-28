@@ -12,7 +12,7 @@ use backend_core::{
 };
 use backend_engine::operations::{Failure, Task};
 
-use super::{Work, errors::error};
+use super::{Work, admin, errors::error};
 use crate::{
     files::words::date,
     ui::text::{number, size, t, t_with},
@@ -78,7 +78,7 @@ fn left(time: Duration) -> String {
 }
 
 /// One item by its name, more of them by their number.
-fn some(items: &[ItemPath]) -> String {
+pub fn some(items: &[ItemPath]) -> String {
     match items {
         [one] => name(one),
         many => t_with("transfers.items", many.len()),
@@ -99,7 +99,7 @@ pub fn task_title(task: &Task) -> String {
             fill(key, &[&what, &items.first().map(|(_, to)| folder(to)).unwrap_or_default()])
         }
         Task::Rename { item, .. } => t_with("transfers.task.rename", name(item)),
-        Task::New { name, .. } => t_with("transfers.task.new", name),
+        Task::New { name, .. } | Task::NewFrom { name, .. } => t_with("transfers.task.new", name),
         Task::Delete { items, forever: true, .. } => t_with("transfers.task.delete", some(items)),
         Task::Delete { items, forever: false, .. } => t_with("transfers.task.recycle", some(items)),
         Task::Edit { items, .. } => t_with("transfers.task.edit", some(items)),
@@ -113,6 +113,7 @@ pub fn task_title(task: &Task) -> String {
         Task::Pack { to, .. } => t_with("transfers.task.new", name(to)),
         Task::Test(archives) => t_with("transfers.task.test", some(archives)),
         Task::Fetch { items, .. } => t_with("transfers.task.fetch", some(items)),
+        Task::Admin(task) => admin::title(task),
     }
 }
 
@@ -122,12 +123,13 @@ pub fn task_icon(task: &Task) -> &'static str {
         Task::Copy { .. } | Task::Again { moving: false, .. } => "copy",
         Task::Move { .. } | Task::Again { moving: true, .. } => "move",
         Task::Rename { .. } | Task::Edit { .. } => "edit",
-        Task::New { .. } => "plus",
+        Task::New { .. } | Task::NewFrom { .. } => "plus",
         Task::Delete { .. } | Task::EmptyRecycleBin(_) => "trash",
         Task::Restore(_) | Task::Undo(_) => "undo",
         Task::Redo(_) => "refresh",
         Task::Extract { .. } | Task::Pack { .. } | Task::Fetch { .. } => "zip",
         Task::Test(_) => "search",
+        Task::Admin(_) => "shield",
     }
 }
 
@@ -201,7 +203,9 @@ pub(super) fn detail(work: &Work) -> String {
     let end = &work.summary;
     let mut lines = Vec::new();
     if end.cancelled {
-        lines.push(t_with("transfers.end.cancelled", end.done));
+        // Undo does not know what was done with admin rights.
+        let key = if matches!(work.task, Task::Admin(_)) { "transfers.end.stopped" } else { "transfers.end.cancelled" };
+        lines.push(t_with(key, end.done));
     }
     lines.extend(end.problem.map(|code| error(code).to_string()));
     let counts = [

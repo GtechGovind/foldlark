@@ -5,6 +5,7 @@
 use super::AppsError;
 use crate::{
     drives::{has_letter, hide_no_disk_window},
+    folders::known_folder,
     folders::long_path,
     media::use_com,
 };
@@ -26,12 +27,10 @@ use windows::{
             FILE_ATTRIBUTE_DIRECTORY, FileTimeToLocalFileTime, GetDriveTypeW, LocalFileTimeToFileTime, WIN32_FIND_DATAW,
         },
         System::{
-            Com::{CLSCTX_INPROC_SERVER, CoCreateInstance, CoTaskMemFree, IPersistFile, STGM_READ},
+            Com::{CLSCTX_INPROC_SERVER, CoCreateInstance, IPersistFile, STGM_READ},
             Registry::{HKEY, HKEY_CURRENT_USER, KEY_READ, RegCloseKey, RegEnumValueW, RegOpenKeyExW},
         },
-        UI::Shell::{
-            FOLDERID_Downloads, FOLDERID_Recent, IShellLinkW, KF_FLAG_DEFAULT, SHGetKnownFolderPath, ShellLink,
-        },
+        UI::Shell::{FOLDERID_Downloads, FOLDERID_Recent, IShellLinkW, ShellLink},
     },
     core::{HSTRING, Interface, PWSTR},
 };
@@ -67,16 +66,6 @@ pub fn recent_items(stopped: &dyn Fn() -> bool) -> Result<Vec<RecentItem>, AppsE
 /// Where Windows keeps downloads, also when the user moved that folder.
 pub fn downloads_folder() -> Option<PathBuf> {
     known_folder(&FOLDERID_Downloads).ok()
-}
-
-fn known_folder(id: &windows::core::GUID) -> windows::core::Result<PathBuf> {
-    // SAFETY: Windows gives text that ends with a zero, and we free it after copying.
-    unsafe {
-        let text: PWSTR = SHGetKnownFolderPath(id, KF_FLAG_DEFAULT, None)?;
-        let folder = PathBuf::from(OsString::from_wide(text.as_wide()));
-        CoTaskMemFree(Some(text.0.cast()));
-        Ok(folder)
-    }
 }
 
 fn read_shortcuts(folder: &Path, stopped: &dyn Fn() -> bool) -> Result<Vec<RecentItem>, AppsError> {

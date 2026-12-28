@@ -13,12 +13,13 @@ use backend_core::search::Words;
 use crate::{
     Index,
     drive::Message,
+    drive::journal::Position,
     drive::list::{CLOSED, FOLDER, ListError, list_folder},
     drive::refresh::Refresh,
     drive::watch::Heard,
     forget,
     live::search_folder,
-    names::snapshot::{self, SnapshotError},
+    names::snapshot::{self, Known, SnapshotError},
     names::{Names, ROOT},
     saved_size,
 };
@@ -248,8 +249,12 @@ fn a_saved_copy_comes_back_and_damage_is_noticed() {
     scan(&folder.0, &names);
     let names = names.into_inner().unwrap();
     let saved = folder.0.join("saved.names");
-    snapshot::save(&names, &saved).unwrap();
-    let loaded = snapshot::load(&saved).unwrap_or_else(|error| panic!("{error:?}"));
+    let known = Known { until: Position { list: 7, next: 1 << 40 }, scanned: 5 };
+    snapshot::save(&names, None, &saved).unwrap();
+    assert_eq!(snapshot::load(&saved).unwrap_or_else(|error| panic!("{error:?}")).1, None);
+    snapshot::save(&names, Some(known), &saved).unwrap();
+    let (loaded, loaded_known) = snapshot::load(&saved).unwrap_or_else(|error| panic!("{error:?}"));
+    assert_eq!(loaded_known, Some(known));
     assert_eq!(paths(&loaded), paths(&names));
 
     let good = fs::read(&saved).unwrap();

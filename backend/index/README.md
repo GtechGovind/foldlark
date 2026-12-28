@@ -15,6 +15,9 @@ Must never use: everything else.
 - `drive/watch.rs`, `drive/follow.rs` and `drive/changes.rs`: hear about changes, collect them for half a second (ten or more while nobody
   searches), then look again: at the file alone when it was only written to, else at its folder. After too many
   changes the drive is read again, but for at most a tenth of the time.
+- `drive/journal.rs`: what changed while the app was closed, from the list of changes that Windows keeps for each fixed
+  NTFS or ReFS drive. Every user may read it. When it does not reach back far enough, was begun again, or the last full
+  scan is a week old, the whole drive is read.
 - `names/snapshot.rs`: the saved copy for the next start, with a version and a checksum. Written after the first scan,
   every six hours while there are changes, and at the end.
 - `names/search.rs`: the best results from memory. `live.rs`: the same search on the disk, when the index is off.

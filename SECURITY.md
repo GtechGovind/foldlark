@@ -45,8 +45,9 @@ Not a security problem, but welcome as a normal issue:
 
 These are the properties we defend. A way around one of them is a vulnerability.
 
-- **No administrator rights.** The app never runs as administrator and never asks for it. Only "Terminal as
-  administrator" asks Windows, and only for the terminal.
+- **No administrator rights.** The app never runs as administrator. When Windows refuses a job, the user can let a
+  small program do this one job as administrator, after our question and the one of Windows. It does only jobs from a
+  fixed list, and it ends with the job. [Its README](plugins/admin-helper/README.md) says who could attack it.
 - **Only your own account.** Changes to the registry are under `HKEY_CURRENT_USER`. The program and its data are in
   your profile.
 - **Nothing is sent.** No account and no telemetry. The app looks for updates only when the user wants it. See

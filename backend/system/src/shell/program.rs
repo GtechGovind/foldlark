@@ -10,15 +10,10 @@ use std::{
     process::Command,
 };
 
-use windows::{
-    Win32::{
-        System::Com::CoTaskMemFree,
-        UI::Shell::{FOLDERID_UserProgramFiles, KF_FLAG_DEFAULT, SHGetKnownFolderPath},
-    },
-    core::Result,
-};
+use windows::{Win32::UI::Shell::FOLDERID_UserProgramFiles, core::Result};
 
 use super::registry::{Key, Value};
+use crate::folders::known_folder;
 
 const RUN: &str = r"Software\Microsoft\Windows\CurrentVersion\Run";
 const NAME: &str = "Foldlark";
@@ -36,14 +31,7 @@ const WAY_BACK_SCRIPT: &str = include_str!("../../../../installer/give-back.cmd"
 
 /// Where the copy belongs: `%LOCALAPPDATA%\Programs\Foldlark\Foldlark.exe`.
 pub fn installed_program() -> Result<PathBuf> {
-    // SAFETY: Windows allocates the text. It is copied and then freed once.
-    let programs = unsafe {
-        let text = SHGetKnownFolderPath(&FOLDERID_UserProgramFiles, KF_FLAG_DEFAULT, None)?;
-        let programs = text.to_string();
-        CoTaskMemFree(Some(text.0.cast_const().cast()));
-        programs.map_err(windows::core::Error::from)?
-    };
-    Ok(Path::new(&programs).join(NAME).join(FILE))
+    Ok(known_folder(&FOLDERID_UserProgramFiles)?.join(NAME).join(FILE))
 }
 
 /// Copies `from` to `to`, also while `to` runs, and the plugins beside it. Does nothing when `to` is the

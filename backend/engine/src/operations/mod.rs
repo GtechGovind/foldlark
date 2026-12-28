@@ -4,6 +4,7 @@
 //! the same way: save it in the journal, do it, mark how it ended.
 
 mod adding;
+mod admin;
 mod again;
 mod ask;
 mod bin;
@@ -67,12 +68,14 @@ use backend_core::{
         undo::UndoProblem,
     },
 };
-use backend_system::operations::has_recycle_bin;
+use backend_system::{operations::has_recycle_bin, shell::Template};
+use plugin_api::AdminHelper;
 
 use crate::{
     Cancel, Running, Shared,
     archives::{Archives, How, Password},
 };
+pub use admin::{AdminQuestion, AdminTask, TakenRights, as_admin};
 pub use again::{delete_for_good, retry};
 use settle::Settled;
 use talk::Talk;
@@ -89,6 +92,9 @@ pub struct Operations {
     settled: Arc<Mutex<Settled>>,
     /// Tests turn this off to work as on a USB drive.
     has_bin: fn(&Path) -> bool,
+    helper: Arc<AdminHelper>,
+    /// Tests keep the notes about rights in their own folder.
+    rights_notes: Option<PathBuf>,
 }
 
 /// One thing to do.
@@ -116,6 +122,12 @@ pub enum Task {
         inside: ItemPath,
         name: String,
         kind: ItemKind,
+    },
+    /// Makes a file from one of [`crate::Shell::templates`]. `name` is without the ending.
+    NewFrom {
+        inside: ItemPath,
+        name: String,
+        template: Template,
     },
     Delete {
         items: Vec<ItemPath>,
@@ -156,6 +168,8 @@ pub enum Task {
         items: Vec<ItemPath>,
         reason: Fetched,
     },
+    /// With admin rights. It always asks first.
+    Admin(AdminTask),
 }
 
 /// What items are taken out of an archive for.
@@ -216,6 +230,7 @@ pub enum Question {
     },
     Delete(DeleteQuestion),
     EmptyRecycleBin,
+    Admin(Box<AdminQuestion>),
     /// `Changed` or `FolderMissing`, for `count` items such as `example`.
     Undo {
         problem: UndoProblem,
@@ -345,6 +360,8 @@ impl Operations {
             turns: Turns::default(),
             settled: Arc::default(),
             has_bin: has_recycle_bin,
+            helper: Arc::default(),
+            rights_notes: None,
         }
     }
 

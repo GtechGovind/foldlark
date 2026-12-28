@@ -60,6 +60,10 @@ impl Value {
         let units: Vec<u16> = self.data.as_chunks().0.iter().map(|unit| u16::from_le_bytes(*unit)).collect();
         String::from_utf16(units.split(|unit| *unit == 0).next()?).ok()
     }
+
+    pub fn into_bytes(self) -> Vec<u8> {
+        self.data
+    }
 }
 
 impl Key {
