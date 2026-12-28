@@ -2,7 +2,7 @@
 
 use std::{path::PathBuf, time::SystemTime};
 
-use backend_engine::media::Sheet;
+use backend_engine::{files::clock_offset_at, media::Sheet};
 use gpui::{
     AnyElement, Context, FontWeight, IntoElement, Pixels, Render, Role, ScrollHandle, SharedString, Task, Window, div,
     point, prelude::*, px,
@@ -102,7 +102,7 @@ impl SheetView {
             // An error means that the preview has closed.
             let _ = this.update(cx, |this: &mut Self, cx| {
                 match sheet {
-                    Ok(sheet) => this.parts = parts(&path, &sheet, engine.files.clock_offset()),
+                    Ok(sheet) => this.parts = parts(&path, &sheet, &clock_offset_at),
                     Err(code) => this.problem = Some(code),
                 }
                 cx.notify();
@@ -143,8 +143,8 @@ pub fn scroll_by_key(scroll: &ScrollHandle, key: &str) -> bool {
     true
 }
 
-fn parts(path: &std::path::Path, sheet: &Sheet, offset: i64) -> Vec<Part> {
-    let date = |date: Option<SystemTime>| date.map(|date| exact(date, offset)).unwrap_or_default();
+fn parts(path: &std::path::Path, sheet: &Sheet, offset: &dyn Fn(SystemTime) -> i64) -> Vec<Part> {
+    let date = |date: Option<SystemTime>| date.map(|date| exact(date, offset(date))).unwrap_or_default();
     let folder = path.parent().map(|folder| folder.to_string_lossy().into_owned()).unwrap_or_default();
     let file = [
         ("preview.sheet.size", size(sheet.size)),

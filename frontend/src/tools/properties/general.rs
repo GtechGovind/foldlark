@@ -3,7 +3,10 @@
 use std::time::SystemTime;
 
 use backend_core::operations::edits::{Field, ON};
-use backend_engine::properties::{About, LinkKind, Value};
+use backend_engine::{
+    files::clock_offset_at,
+    properties::{About, LinkKind, Value},
+};
 use gpui::{Context, IntoElement, div, prelude::*, px};
 
 use super::{
@@ -12,7 +15,6 @@ use super::{
     safety::warning,
 };
 use crate::{
-    app::Backend,
     files::words::type_name,
     ui::{
         controls::switch,
@@ -59,7 +61,7 @@ impl Properties {
             lines.extend(address.map(|address| (label, address)));
         }
         if let Some(about) = &about {
-            lines.extend(facts_of(about, Backend::engine(cx).files.clock_offset()));
+            lines.extend(facts_of(about));
         }
         lines.extend(self.storage());
         let lines = lines.into_iter().enumerate();
@@ -181,7 +183,7 @@ impl Properties {
     }
 }
 
-fn facts_of(about: &About, offset: i64) -> Vec<(&'static str, String)> {
+fn facts_of(about: &About) -> Vec<(&'static str, String)> {
     let now = SystemTime::now();
     let dates =
         [("properties.made", about.made), ("properties.changed", about.changed), ("properties.opened", about.opened)];
@@ -189,6 +191,6 @@ fn facts_of(about: &About, offset: i64) -> Vec<(&'static str, String)> {
     if !about.is_folder && about.link.is_none() {
         lines.push(("properties.on_disk", size(about.on_disk)));
     }
-    lines.extend(dates.into_iter().filter_map(|(label, date)| Some((label, when(date?, now, offset)))));
+    lines.extend(dates.into_iter().filter_map(|(label, date)| Some((label, when(date?, now, clock_offset_at(date?))))));
     lines
 }

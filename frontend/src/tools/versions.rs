@@ -6,7 +6,7 @@ use backend_core::{
     navigation::Place,
     operations::names::version_name,
 };
-use backend_engine::versions::Version;
+use backend_engine::{files::clock_offset_at, versions::Version};
 use gpui::{App, AppContext, Context, Div, Entity, FontWeight, Role, Stateful, Task, Window, div, prelude::*, px};
 use gpui_component::{WindowExt, dialog::DialogId, scroll::ScrollableElement};
 
@@ -30,7 +30,6 @@ pub struct VersionsWindow {
     run: Run,
     /// `None` while Windows is asked.
     found: Option<Result<Vec<Version>, &'static str>>,
-    clock_offset: i64,
     dialog: Option<DialogId>,
     /// Dropping it stops the search.
     reader: Task<()>,
@@ -55,7 +54,7 @@ impl VersionsWindow {
                 cx.notify();
             });
         });
-        Self { item, run, found: None, clock_offset: engine.files.clock_offset(), dialog: None, reader }
+        Self { item, run, found: None, dialog: None, reader }
     }
 
     fn open(&mut self, window: &mut Window, cx: &mut Context<Self>) {
@@ -115,7 +114,8 @@ impl VersionsWindow {
 
     fn line(&self, at: usize, version: &Version, cx: &mut Context<Self>) -> Stateful<Div> {
         // The date of the file says more than the date of the backup, which comes only when it has none.
-        let when = moment(version.modified.unwrap_or(version.kept), self.clock_offset);
+        let date = version.modified.unwrap_or(version.kept);
+        let when = moment(date, clock_offset_at(date));
         let size = (!version.is_folder).then(|| size(version.size));
         let label = size.iter().fold(when.clone(), |label, size| format!("{label}, {size}"));
         let button =
@@ -158,7 +158,8 @@ impl VersionsWindow {
     fn restore(&mut self, at: usize, window: &mut Window, cx: &mut Context<Self>) {
         let Some(version) = self.version(at) else { return };
         self.close(window, cx);
-        let when = moment_in_names(version.modified.unwrap_or(version.kept), self.clock_offset);
+        let date = version.modified.unwrap_or(version.kept);
+        let when = moment_in_names(date, clock_offset_at(date));
         let kind = if version.is_folder { ItemKind::Folder } else { ItemKind::File };
         let to = self.item.with_file_name(version_name(&transfers::name(&self.item), kind, &when));
         let work = FileWork::RestoreVersion { version: version.path, to };
