@@ -4,9 +4,10 @@ What changed for people who use the app, newest first. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow
 [Semantic Versioning](https://semver.org). Before 1.0.0, a new middle number may change how things work.
 
-## 0.1.0 (not published yet)
+## 0.1.0 (beta, 2026-12-28)
 
-The first version.
+The first version, as a beta for trying it out. Everything below is in it, but expect mistakes, and keep a backup
+of important files.
 
 ### Added
 
@@ -106,7 +107,8 @@ The first version.
   script, or removing the app gives them back exactly as they were.
 - **Ready in the background.** After the last window closes, the app stays in memory without drawing, so that the
   next window opens at once. This can be turned off.
-- **The command `foldlark`** opens and controls the app from a terminal. The installer asks whether to add it.
+- **The command `foldlark`** opens and controls the app from a terminal. With the zip, type
+  `.\foldlark --add-to-path` once in its folder.
 - **Terminal in the open folder,** also as administrator.
 - **Keyboard and screen readers.** Actions have shortcuts or are in the Ctrl+K box, and controls have names for
   screen readers. F1 shows the most important keys.
@@ -125,18 +127,25 @@ The first version.
   button, never while files are being copied. The zip version shows where to download the new one.
 - **Recent folders in Open and Save windows** of other apps, if you turn that on.
 - **A pen** shows what is in a file when it rests above it, and its button opens the menu.
-- **An installer for one user** that needs no administrator rights, and a zip that needs no installation.
+- **A zip that needs no installation.** Unpack the whole folder and start `Foldlark.exe`.
 
 ### Good to know
 
+- This beta is only a zip file, `Foldlark-0.1.0-x64.zip`, with `SHA256SUMS.txt` beside it on its
+  [release page](https://github.com/GtechGovind/foldlark/releases/tag/v0.1.0). It has no installer. The installer
+  for one user comes with a later version.
+- The app does not find this beta when it looks for a newer version, and does not offer it. Later versions will
+  have a higher number.
 - The app sends nothing by itself and has no account. It looks for a new version only when you ask, or once a day if
   you turn that on. [docs/privacy.md](docs/privacy.md) lists what it stores.
 - The files have no Windows certificate yet, so Windows may warn before the first start. Compare the checksum first,
-  as [SECURITY.md](SECURITY.md) shows.
+  as [SECURITY.md](SECURITY.md) shows. This beta was built on the PC of the owner of the project and not by GitHub,
+  so `gh attestation verify` does not work for it.
 - Only for PCs with an Intel or AMD processor.
 - The desktop, the taskbar and the Control Panel stay with File Explorer. Phones and cameras do not open like a
   folder yet.
-- Sharing, touch, work as administrator, and drives and discs are new and were tried on few devices. The
+- Sharing, touch, work as administrator, and drives and discs are new and were tried on few devices. Not tried
+  yet: sharing with many phones, work as administrator on many PCs, and the speed beside File Explorer. The
   [user guide](docs/user-guide.md#new-and-little-tried) says where to report what you find.
 - Known mistakes are listed under [Known limits](docs/user-guide.md#known-limits).
 - [docs/user-guide.md](docs/user-guide.md) describes everything in this version and its known limits.

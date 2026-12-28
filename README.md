@@ -6,7 +6,8 @@
 so undo still works after you close the app or restart the PC.
 
 Free and open source. No account, no telemetry, and nothing leaves your PC unless you ask. Written in Rust, drawn
-with [GPUI](https://www.gpui.rs). The first release is being prepared.
+with [GPUI](https://www.gpui.rs). Version 0.1.0 is out as a
+[beta](https://github.com/GtechGovind/foldlark/releases/tag/v0.1.0).
 
 [User guide](docs/user-guide.md) · [Privacy](docs/privacy.md) · [How it is built](docs/architecture.md) ·
 [Contributing](CONTRIBUTING.md) · [Changelog](CHANGELOG.md)
@@ -77,22 +78,33 @@ The [user guide](docs/user-guide.md) has every screen, shortcut and setting.
 
 ## Honest about the first version
 
-Sharing, touch screens, work as administrator, and drives and discs are new. They were tried on few devices so far.
+Version 0.1.0 is a beta. Sharing, touch screens, work as administrator, and drives and discs are new. They were
+tried on few devices so far. Not tried yet: sharing with many phones, work as administrator on many PCs, and the
+speed beside File Explorer.
 The issues with the label ["needs testing"](https://github.com/GtechGovind/foldlark/labels/needs%20testing) say
 what is still open, and the user guide lists the [known limits](docs/user-guide.md#known-limits).
 
 ## Install
 
-The first release is being prepared. It will have an installer for one user, which needs no administrator rights,
-and a zip file that runs from any folder, also from a USB stick. Both are for Windows 10 (version 1809 or newer) and
-Windows 11, on PCs with an Intel or AMD processor.
+Version 0.1.0 is a beta for trying it out. Everything in the [changelog](CHANGELOG.md) is in it, but expect
+mistakes, and keep a backup of important files.
 
-The files will not be signed with a Windows certificate at first, so Windows may warn before the first start.
-[SECURITY.md](SECURITY.md) shows how to check a download. The only official place for downloads will be the
-releases page of this repository.
+Its [release page](https://github.com/GtechGovind/foldlark/releases/tag/v0.1.0) has two files:
+`Foldlark-0.1.0-x64.zip` and `SHA256SUMS.txt`. The zip needs no installation. Unpack the whole folder, to any
+place, also a USB stick, and start `Foldlark.exe`. It is for Windows 10 (version 1809 or newer) and Windows 11, on
+PCs with an Intel or AMD processor.
 
-The installed app can look for a newer version, when you press the button or once a day if you turn that on. It
-installs only an update that the owner of the project signed.
+This beta has no installer. An installer for one user, which needs no administrator rights, comes with a later
+version.
+
+The files are not signed with a Windows certificate yet, so Windows may warn before the first start.
+[SECURITY.md](SECURITY.md) shows how to check a download. The only official place for downloads is the releases
+page of this repository.
+
+The app can look for a newer version, when you press the button or once a day if you turn that on. It does not
+find this beta or offer it. Later versions will have a higher number. The zip version does not replace itself: it
+shows where to download the new one. An installed app installs only an update that the owner of the project
+signed.
 
 ## Build from source
 

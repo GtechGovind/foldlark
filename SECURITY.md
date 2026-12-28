@@ -93,22 +93,25 @@ These are the properties we defend. A way around one of them is a vulnerability.
 
 ## Check what you downloaded
 
-The first release is being prepared. Its files will not be signed with a Windows certificate yet, so Windows may
-warn before the first start. Check the file before you run it.
+Version 0.1.0 is a beta. Its files are not signed with a Windows certificate yet, so Windows may warn before the
+first start. Check the file before you run it.
 
-Each release will have the file `SHA256SUMS.txt`. In PowerShell:
+Each release has the file `SHA256SUMS.txt`. In PowerShell:
 
 ```text
-Get-FileHash Foldlark-0.1.0-x64-setup.exe -Algorithm SHA256
+Get-FileHash Foldlark-0.1.0-x64.zip -Algorithm SHA256
 ```
 
 The result must be the same as the line for that file in `SHA256SUMS.txt`.
 
-With the [GitHub command line](https://cli.github.com) you can also prove that GitHub built the file from this
-code:
+The beta 0.1.0 was built on the PC of the owner of the project and not by GitHub. So `gh attestation verify` does
+not work for it, and the checksum is the only check. This beta is only a zip file and has no installer.
+
+For a later version that GitHub builds, the [GitHub command line](https://cli.github.com) can also prove that
+GitHub built the file from this code:
 
 ```text
-gh attestation verify Foldlark-0.1.0-x64-setup.exe --repo GtechGovind/foldlark
+gh attestation verify Foldlark-<version>-x64-setup.exe --repo GtechGovind/foldlark
 ```
 
 Download the app only from the releases page of this project on GitHub, `github.com/GtechGovind/foldlark/releases`.

@@ -16,23 +16,29 @@ shortcuts](#keyboard-shortcuts) · [New and little tried](#new-and-little-tried)
 
 ## Install
 
-The first release is being prepared, so there is nothing to download yet. Each release will have two files:
+Version 0.1.0 is a beta for trying it out. Everything in the [changelog](../CHANGELOG.md) is in it, but expect
+mistakes, and keep a backup of important files. Its
+[release page](https://github.com/GtechGovind/foldlark/releases/tag/v0.1.0) has `Foldlark-0.1.0-x64.zip` and
+`SHA256SUMS.txt`. This beta has no installer. From a later version on, each release has two files:
 
 - **`Foldlark-<version>-x64-setup.exe`** installs the app for the signed-in user. It needs no administrator rights
-  and installs to `%LOCALAPPDATA%\Programs\Foldlark`. Windows 10 version 1809 or newer is required. It asks
-  whether to open folders from a terminal with the command `foldlark`.
+  and installs to `%LOCALAPPDATA%\Programs\Foldlark`. It asks whether to open folders from a terminal with the
+  command `foldlark`. It is not in the beta 0.1.0.
 - **`Foldlark-<version>-x64.zip`** needs no installation. Unpack it and start `Foldlark.exe`. Keep all files
   together. For the command, type `.\foldlark --add-to-path` once in that folder, and `foldlark --remove-from-path`
   before you delete it.
 
-Both are for PCs with an Intel or AMD processor, and both normally keep their data in `%LOCALAPPDATA%\Foldlark`.
+Both are for Windows 10 (version 1809 or newer) and Windows 11, on PCs with an Intel or AMD processor, and both
+normally keep their data in `%LOCALAPPDATA%\Foldlark`.
 [privacy.md](privacy.md) lists what is stored there.
 
 The files have no Windows certificate yet, so Windows may warn before the first start.
 [SECURITY.md](../SECURITY.md) shows how to check a download. Download the app only from the releases page of the
 project on GitHub.
 
-To remove the app, use "Installed apps" in Windows Settings. The uninstaller first lets folders open in File
+The zip version has no uninstaller. [privacy.md](privacy.md#remove-everything) says how to remove it by hand.
+
+To remove an installed app, use "Installed apps" in Windows Settings. The uninstaller first lets folders open in File
 Explorer again, then removes the program, and then asks whether your settings, the undo history, the list of file
 names, your tags, notes, collections, workspaces, scripts and add-ons go too. Your own files are never touched.
 
@@ -978,7 +984,8 @@ the terminal stays in the folder where it was.
 ## The command foldlark
 
 `foldlark` opens and controls Foldlark from a terminal. The installer asks whether terminals should find it from every
-folder. With the zip version, see [Install](#install). In Git Bash, type `foldlark.com`.
+folder. With the zip version, which is all that the beta 0.1.0 has, see [Install](#install). In Git Bash, type
+`foldlark.com`.
 
 ```text
 foldlark .                                     opens this folder
@@ -1322,7 +1329,9 @@ button beside **Version** looks when you press it.
 - Each update is signed by the owner of the project. The app checks this after the download and again right before
   the setup starts, and installs nothing else.
 - If the setup does not work, the old version runs on and says so at the next start.
-- The zip version does not replace itself. **What is new** shows where to download the new one.
+- The zip version does not replace itself. **What is new** shows where to download the new one. The beta 0.1.0 is
+  only a zip, so it never downloads or runs a setup.
+- The app does not find the beta 0.1.0 or offer it. Later versions will have a higher number.
 - A private window does not look once a day.
 
 ## Keyboard shortcuts
@@ -1415,9 +1424,10 @@ Compare, Sync folders, the actions for archives, Restore, Empty Recycle Bin and 
 
 ## New and little tried
 
-Version 0.1.0 is the first one. The code has automatic tests, but some parts depend on devices and on Windows
-itself, and were tried on few PCs so far. Expect rough edges there, and please tell us what you find. Each line is
-an open issue with what still has to be tried:
+Version 0.1.0 is the first one, and a beta. The code has automatic tests, but some parts depend on devices and on
+Windows itself, and were tried on few PCs so far. Expect rough edges there, keep a backup of important files, and
+please tell us what you find. Not tried yet: sharing with many phones, work as administrator on many PCs, and the
+speed beside File Explorer. Each line is an open issue with what still has to be tried:
 
 - [Sharing with real phones and PCs](https://github.com/GtechGovind/foldlark/issues/8)
 - [Work with administrator rights](https://github.com/GtechGovind/foldlark/issues/9)
@@ -1464,6 +1474,7 @@ None of this exists yet. Each line is an open issue, where you can follow it or 
 - Add-ons cannot add places to the sidebar, and their columns show only in the list.
 - The zip version finds a new version but does not replace itself. It opens the page to download it from.
 - The release files have no Windows certificate yet, so Windows may warn before the first start.
+- The beta 0.1.0 is only a zip file. The installer comes with a later version.
 
 Known mistakes that are not corrected yet:
 

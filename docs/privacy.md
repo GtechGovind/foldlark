@@ -246,7 +246,8 @@ with its last window.
 
 ## Remove everything
 
-**With the uninstaller.** Remove Foldlark in "Installed apps". The uninstaller gives folders back to File Explorer,
+**With the uninstaller.** The beta 0.1.0 is only a zip file and has none, so use the steps by hand below. With an
+installed app, remove Foldlark in "Installed apps". The uninstaller gives folders back to File Explorer,
 removes the start with Windows, ends running copies and removes the program. Then it asks whether to remove your
 settings, the undo history, the list of file names, your tags, notes, collections, workspaces, scripts and add-ons.
 Answer **Yes** to delete all of `%LOCALAPPDATA%\Foldlark`. Passwords of servers stay in Windows until you remove the
