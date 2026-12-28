@@ -114,6 +114,7 @@ impl FolderView {
         }
         let is_ruled_anew =
             (settings.remember_views, &settings.view_rules) != (self.seen.remember_views, &self.seen.view_rules);
+        let has_other_photos = self.is_gallery() && settings.photo_folders != self.seen.photo_folders;
         self.seen = settings;
         self.added.rows_changed();
         self.go_on_with_git(cx);
@@ -129,6 +130,13 @@ impl FolderView {
         }
         if is_ruled_anew {
             self.find_view_again();
+        }
+        if has_other_photos {
+            let (this, window) = (cx.weak_entity(), self.window);
+            cx.defer(move |cx| {
+                // The window or the pane may be closing.
+                let _ = window.update(cx, |_, window, cx| this.update(cx, |this, cx| this.load(window, cx)));
+            });
         }
         cx.notify();
     }

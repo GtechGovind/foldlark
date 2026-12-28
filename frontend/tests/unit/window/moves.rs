@@ -10,16 +10,19 @@ use backend_core::{
     actions::ActionId,
     logs::{Job, events},
     navigation::Place,
-    settings::Settings,
+    settings::{SameName, Settings},
 };
 use gpui::{Entity, Modifiers, TestAppContext, VisualTestContext, point, px, size};
 
 use super::{
     MainWindow,
     sidebar::sections::Section,
-    tests::{go, messages, place, run, spoken, start, until, windows},
+    tests::{go, messages, place, run, selected, spoken, start, until, windows},
 };
-use crate::app::{Backend, Command, FileWork};
+use crate::{
+    app::{Backend, Command, FileWork, change_settings},
+    menus,
+};
 
 /// Selects "b.txt" in the active pane, once the folder is loaded.
 fn select_b(view: &Entity<MainWindow>, cx: &mut VisualTestContext) {
@@ -310,4 +313,42 @@ fn what_was_pasted_is_selected_unless_the_user_went_on(cx: &mut TestAppContext) 
         cx.run_until_parked();
     }
     view.update(cx, |view, cx| assert_eq!(selected(view, cx), ["b.txt"]));
+}
+
+#[gpui::test]
+fn a_renamed_file_stays_selected_when_its_name_was_taken(cx: &mut TestAppContext) {
+    let (folder, view, cx) = start(cx, |folder| Place::Folder(with_files(folder.make("one"))));
+    select_b(&view, cx);
+    cx.update(|_, cx| change_settings(|settings| settings.same_name = SameName::KeepBoth, cx));
+    let one = folder.make("one");
+    // Of two equal files, nothing would be done.
+    fs::write(one.join("a.txt"), "another").unwrap();
+    run(&view, Command::Work(FileWork::Rename { item: one.join("b.txt"), name: "a.txt".into() }), cx);
+    until(cx, |cx| selected(&view, cx) == [one.join("a (2).txt")]);
+}
+
+#[gpui::test]
+fn work_that_ends_leaves_another_selection_alone(cx: &mut TestAppContext) {
+    let (folder, view, cx) = start(cx, |folder| Place::Folder(with_files(folder.make("one"))));
+    select_b(&view, cx);
+    let one = folder.make("one");
+    let split = || Command::Work(FileWork::Split { item: one.join("c.txt"), size: 1 });
+    let is_idle =
+        |view: &Entity<MainWindow>, cx: &mut VisualTestContext| view.read_with(cx, |view, _| view.began.is_empty());
+    // The user goes on to another file.
+    cx.update(|window, cx| view.update(cx, |view, cx| view.run(split(), window, cx)));
+    cx.simulate_keystrokes("home");
+    until(cx, |cx| is_idle(&view, cx));
+    assert_eq!(selected(&view, cx), [one.join("a.txt")]);
+    for part in fs::read_dir(&one).unwrap().map(|part| part.unwrap().path()) {
+        if !part.extension().is_some_and(|kind| kind == "txt") {
+            fs::remove_file(part).unwrap();
+        }
+    }
+    // The menu of a file is open.
+    cx.simulate_keystrokes("shift-f10");
+    until(cx, |cx| cx.update(|window, cx| menus::is_open(window, cx)));
+    cx.update(|window, cx| view.update(cx, |view, cx| view.run(split(), window, cx)));
+    until(cx, |cx| is_idle(&view, cx));
+    assert_eq!(selected(&view, cx), [one.join("a.txt")]);
 }

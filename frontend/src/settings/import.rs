@@ -1,7 +1,7 @@
 //! Bringing pins and options over from File Explorer.
 
 use backend_engine::explorer_import::{Imported, import};
-use gpui::{AnyElement, Context, IntoElement, ParentElement, StatefulInteractiveElement, Styled, Task, div, px};
+use gpui::{AnyElement, Context, IntoElement, ParentElement, StatefulInteractiveElement, Styled, div, px};
 
 use super::{SettingsView, controls::button, draw::row};
 use crate::{
@@ -17,9 +17,7 @@ use crate::{
 pub enum FromExplorer {
     #[default]
     Quiet,
-    Reading {
-        _work: Task<()>,
-    },
+    Reading,
     Done(Result<Imported, &'static str>),
 }
 
@@ -28,7 +26,7 @@ impl SettingsView {
         let colors = colors(cx);
         let (words, color) = match &self.from_explorer {
             FromExplorer::Quiet => (String::new(), colors.muted),
-            FromExplorer::Reading { .. } => (t("settings.import.reading").into(), colors.muted),
+            FromExplorer::Reading => (t("settings.import.reading").into(), colors.muted),
             FromExplorer::Done(Ok(imported)) => (summary(imported), colors.success),
             FromExplorer::Done(Err(_)) => (t("settings.import.failed").into(), colors.danger),
         };
@@ -47,7 +45,7 @@ impl SettingsView {
 
     fn take_from_explorer(&mut self, cx: &mut Context<Self>) {
         // One after the other.
-        if matches!(self.from_explorer, FromExplorer::Reading { .. }) {
+        if matches!(self.from_explorer, FromExplorer::Reading) {
             return;
         }
         let engine = Backend::engine(cx);
@@ -55,16 +53,17 @@ impl SettingsView {
             self.from_explorer = FromExplorer::Done(Err("failed"));
             return cx.notify();
         };
-        let work = cx.spawn(async move |view, cx| {
+        // It goes on when the page is closed, because the windows must follow the new settings.
+        cx.spawn(async move |view, cx| {
             let done = work.next().await.unwrap_or(Err("failed"));
-            // Also when the page is closed by now, because the settings have changed.
             cx.update(app::follow_changes);
             let _ = view.update(cx, |view, cx| {
                 view.from_explorer = FromExplorer::Done(done);
                 cx.notify();
             });
-        });
-        self.from_explorer = FromExplorer::Reading { _work: work };
+        })
+        .detach();
+        self.from_explorer = FromExplorer::Reading;
         cx.notify();
     }
 }

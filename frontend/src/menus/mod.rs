@@ -52,7 +52,7 @@ use crate::{
 pub(crate) use levels::Levels;
 
 pub use drive::{Leaves, Tools, drive_menu};
-pub use layer::{MenuLayer, layer};
+pub use layer::{MenuLayer, is_open, layer};
 pub use parts::{
     Dropped, Grouping, Heard, arrange_menu, column_menu, drop_menu, groups, new_menu, pin_group_menu, pin_menu,
     server_menu, sort_menu, tab_menu, view_menu, workspace_menu,

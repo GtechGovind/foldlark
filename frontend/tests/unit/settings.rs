@@ -333,11 +333,25 @@ fn the_search_shows_settings_of_all_pages(cx: &mut TestAppContext) {
     assert!(test.sees("settings.theme-settings.dark").is_some());
 }
 
+/// Two parts with the same id end a test, once something like a screen reader listens.
+#[gpui::test]
+fn each_part_of_a_search_has_a_place_of_its_own(cx: &mut TestAppContext) {
+    let mut test = Test::new(cx);
+    test.cx.simulate_accessibility_activation();
+    for letter in 'a'..='z' {
+        test.click("settings-find");
+        test.cx.simulate_keystrokes("ctrl-a");
+        test.cx.simulate_input(&letter.to_string());
+        test.draw();
+    }
+}
+
 #[gpui::test]
 fn reset_asks_first_and_keeps_what_it_does_not_know(cx: &mut TestAppContext) {
     let mut test = Test::new(cx);
     let change = |settings: &mut Settings| {
         settings.corners = 4;
+        settings.shared_folder = "X:\\shared".into();
         settings.other.insert("of_a_newer_version".into(), true.into());
     };
     test.cx.update(|_, cx| app::change_settings(change, cx));
@@ -349,6 +363,7 @@ fn reset_asks_first_and_keeps_what_it_does_not_know(cx: &mut TestAppContext) {
     test.click("settings.reset");
     test.click("settings.reset");
     test.until("reset", |saved| saved.corners == 20 && saved.other.contains_key("of_a_newer_version"));
+    assert_eq!(test.saved().shared_folder, "X:\\shared");
 }
 
 #[gpui::test]

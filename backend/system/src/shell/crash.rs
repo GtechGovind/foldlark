@@ -1,6 +1,7 @@
 //! Writes a short report when the app crashes. Nothing in it comes from the user.
 
 use std::{
+    cell::Cell,
     ffi::c_void,
     fmt::Write as _,
     mem::size_of,
@@ -69,7 +70,15 @@ fn program() -> std::ops::Range<usize> {
     if read.is_ok() { start..start + info.SizeOfImage as usize } else { 0..0 }
 }
 
+thread_local! {
+    /// A panic that cannot leave its function brings a second one, which knows nothing of the reason.
+    static HAS_REPORT: Cell<bool> = const { Cell::new(false) };
+}
+
 fn write_panic(panic: &PanicHookInfo) {
+    if HAS_REPORT.replace(true) {
+        return;
+    }
     let payload = panic.payload();
     let message = match (payload.downcast_ref::<&'static str>(), payload.downcast_ref::<String>()) {
         (Some(message), _) => fixed(message),

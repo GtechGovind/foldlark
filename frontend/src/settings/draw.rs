@@ -203,7 +203,8 @@ impl SettingsView {
                 .collect();
             if !rows.is_empty() {
                 let rows = rows.into_iter().filter_map(|row| self.setting(row, cx)).collect();
-                found.push(titled(t(page.title), rows, cx));
+                // Rows of two pages may have the same words, and their ids are made of these.
+                found.push(div().id(page.title).child(titled(t(page.title), rows, cx)).into_any_element());
             }
         }
         if found.is_empty() {
