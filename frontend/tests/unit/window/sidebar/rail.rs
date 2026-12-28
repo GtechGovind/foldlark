@@ -85,7 +85,7 @@ fn free_space_is_shown_when_wanted_and_always_spoken(cx: &mut TestAppContext) {
     // The progress of a copy has its place above Settings.
     cx.update(|_, cx| {
         view.update(cx, |view, cx| {
-            let _ = view.sidebar(Some(div().into_any_element()), cx);
+            let _ = view.sidebar(vec![div().into_any_element()], cx);
         });
     });
 }

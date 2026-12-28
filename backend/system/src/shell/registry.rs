@@ -26,6 +26,12 @@ pub struct Value {
 }
 
 impl Value {
+    /// `None` for a value that is not a number of 32 bits.
+    pub fn number(&self) -> Option<u32> {
+        let bytes = self.data.as_slice().try_into().ok().filter(|_| self.kind == REG_DWORD)?;
+        Some(u32::from_le_bytes(bytes))
+    }
+
     pub fn text(text: &str) -> Self {
         Self { kind: REG_SZ, data: text.encode_utf16().chain([0]).flat_map(u16::to_le_bytes).collect() }
     }

@@ -6,7 +6,7 @@ mod errors;
 mod history;
 mod keep;
 mod panel;
-mod parts;
+pub(crate) mod parts;
 mod password;
 mod stopped;
 #[cfg(test)]

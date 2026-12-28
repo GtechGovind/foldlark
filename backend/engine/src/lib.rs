@@ -24,6 +24,7 @@ pub mod security;
 mod session;
 pub mod settings;
 mod shared;
+pub mod sharing;
 pub mod shell;
 mod text_index;
 mod text_session;
@@ -51,6 +52,7 @@ pub struct Engine {
     pub search: search::Search,
     pub security: security::Security,
     pub settings: settings::SettingsStore,
+    pub sharing: sharing::Sharing,
     pub shell: shell::Shell,
     pub updates: updates::Updates,
     pub versions: versions::Versions,
@@ -81,6 +83,7 @@ impl Engine {
             search: search::Search::new(shared),
             security: security::Security,
             settings,
+            sharing: sharing::Sharing::new(shared),
             shell: shell::Shell,
             updates: updates::Updates::new(shared),
             versions: versions::Versions,

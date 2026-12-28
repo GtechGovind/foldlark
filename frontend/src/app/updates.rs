@@ -9,7 +9,7 @@ use backend_engine::{
 use gpui::{App, Global, Task};
 
 use super::Backend;
-use crate::{transfers, window};
+use crate::{sharing, transfers, window};
 
 /// How far it is. The settings show it.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
@@ -141,7 +141,7 @@ pub fn stop(cx: &mut App) {
 
 /// Starts the setup and ends the app. It never stops work with files: then it only says so.
 pub fn install(update: Update, cx: &mut App) {
-    if transfers::is_working(cx) {
+    if transfers::is_working(cx) || sharing::is_working(cx) {
         return window::tell("updates.files_first", cx);
     }
     let engine = Backend::engine(cx);

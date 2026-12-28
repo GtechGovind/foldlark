@@ -14,7 +14,7 @@ use gpui::{
 use gpui_component::{Root, TitleBar};
 
 use super::{MainWindow, remember, sidebar::sections::Sections};
-use crate::{app::Backend, files::FolderView, transfers};
+use crate::{app::Backend, files::FolderView, sharing, transfers};
 
 /// All windows, the one used last at the end.
 #[derive(Default)]
@@ -92,7 +92,7 @@ pub(super) fn open_with(
         let failed = opened.await.is_err();
         cx.update(|cx| {
             cx.default_global::<OpenWindows>().coming -= 1;
-            if failed && cx.windows().is_empty() && !transfers::is_working(cx) {
+            if failed && cx.windows().is_empty() && !transfers::is_working(cx) && !sharing::is_working(cx) {
                 cx.quit();
             }
         });
@@ -136,6 +136,7 @@ pub fn in_front(work: impl FnOnce(&mut Window, &mut App), cx: &mut App) {
 pub fn settings_changed(cx: &mut App) {
     let engine = Backend::engine(cx);
     engine.search.follow(&engine.settings);
+    sharing::follow(cx);
     let (sections, material) =
         Backend::engine(cx).settings.read(|settings| (Sections::read(settings), material(settings)));
     show_sections(&sections, cx);

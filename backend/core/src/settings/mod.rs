@@ -134,6 +134,8 @@ pub struct Settings {
     pub look_for_updates: bool,
     /// The screen of the first start was shown.
     pub welcomed: bool,
+    /// Phones and PCs near by see this PC while a window is open, and can ask to send files.
+    pub receive_nearby: bool,
     /// Where the last window was, for the next one.
     pub window: Option<WindowPlace>,
     /// Fields we do not know, such as those of a newer version. Kept as they are.
@@ -207,6 +209,7 @@ impl Default for Settings {
             dialog_folders: false,
             look_for_updates: false,
             welcomed: false,
+            receive_nearby: false,
             window: None,
             other: Map::new(),
         }

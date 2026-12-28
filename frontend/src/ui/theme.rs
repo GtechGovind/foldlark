@@ -9,6 +9,8 @@ use backend_core::{
 use gpui::{App, BoxShadow, Global, Hsla, Rgba, WindowAppearance, point, px, rgb};
 use gpui_component::theme::{Theme, ThemeMode};
 
+/// Dark and light of a QR code. Cameras need them like this, also in the dark theme.
+pub const QR: [u32; 2] = [0x000000, 0xffffff];
 pub const FONT: &str = "Segoe UI Variable Text";
 pub const MONO: &str = "Cascadia Mono";
 

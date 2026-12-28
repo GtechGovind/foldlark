@@ -156,7 +156,7 @@
   "transfers.progress_items": "{} of {} items",
   "transfers.quit": "Stop the work and quit?",
   "transfers.quit.no": "Go on working",
-  "transfers.quit.why": "Files are still being copied, moved or deleted. What is done stays done.",
+  "transfers.quit.why": "Files are still being copied, moved, deleted or shared. What is done stays done.",
   "transfers.quit.yes": "Stop and quit",
   "transfers.redo": "Redo",
   "transfers.retry": "Retry",

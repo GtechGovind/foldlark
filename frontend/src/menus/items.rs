@@ -139,7 +139,8 @@ fn in_folder(folder: &ItemPath, items: &[ItemPath], now: &Situation, kind: Optio
         packing.push(Row::action(ActionId::TestArchive, "check-circle", "menus.test_archive", now));
     }
     let copy_path = Row::action(ActionId::CopyPath, "link", "menus.copy_path", now);
-    let more = [verbs(items, kind), vec![send_to(), copy_path]].concat();
+    let share = Row::action(ActionId::Share, "share", "menus.share", now);
+    let more = [verbs(items, kind), vec![share, send_to(), copy_path]].concat();
     // In a selected folder, otherwise in the open one like the shortcut.
     let terminal = match items {
         [inner] if is_folder(items, kind) => terminals(inner, None),
@@ -169,9 +170,10 @@ fn on_home(first: &ItemPath, items: &[ItemPath], kind: Option<&Kind>) -> Menu {
     if items.len() == 1 {
         open.push(Row::ask("up", "menus.show_in_folder", Command::Reveal(first.clone())));
     }
+    let share = Row::ask("share", "menus.share", Command::Share(items.to_vec()));
     let paths = items.to_vec();
     let copy_path = Row::run("link", "menus.copy_path", move |_, cx| copy_paths(&paths, cx));
-    let more = [verbs(items, kind), vec![send_to(), copy_path]].concat();
+    let more = [verbs(items, kind), vec![share, send_to(), copy_path]].concat();
     let terminal = if is_folder(items, kind) { terminals(first, None) } else { Vec::new() };
     Menu::new(vec![open, more, terminal, about(items)])
 }

@@ -12,7 +12,7 @@ use gpui_component::{button::Button, scroll::ScrollableElement};
 
 use super::{
     Panel, Transfers, Work,
-    parts::{bar, part, text, word},
+    parts::{bar, part, row, small_button, text, word},
     words,
 };
 use crate::ui::{
@@ -27,9 +27,6 @@ const WIDTH: f32 = 540.;
 /// To the right of the sidebar, and above the lower edge of the window.
 const LEFT: f32 = 24.;
 const BOTTOM: f32 = 26.;
-/// The card of a small window, beside the narrow sidebar.
-const SMALL_LEFT: f32 = 64.;
-const CARD: f32 = 210.;
 /// Failed items shown at once. The others are reached by scrolling.
 const FAILURES: usize = 4;
 const FAILURE_HEIGHT: f32 = 24.;
@@ -164,13 +161,10 @@ impl Transfers {
         Some(card.into_any_element())
     }
 
-    /// The card for a small window, where the sidebar is too narrow for it.
+    /// The card for a small window, which lies over the files.
     pub fn floating_card(&self, cx: &App) -> Option<AnyElement> {
         // The panel says the same.
-        let card = self.card(cx).filter(|_| self.panel == Panel::Closed)?;
-        let floating = div().absolute().left(px(SMALL_LEFT)).bottom(px(BOTTOM)).w(px(CARD));
-        let sheet = div().occlude().rounded(px(12.)).bg(colors(cx).panel).shadow(shadow(true, cx)).child(card);
-        Some(floating.child(sheet).into_any_element())
+        self.card(cx).filter(|_| self.panel == Panel::Closed)
     }
 
     fn draw_notice(&self, at: usize, cx: &Context<Self>) -> impl IntoElement + use<> {
@@ -301,22 +295,4 @@ impl Transfers {
             )
             .child(undo)
     }
-}
-
-fn row(sign: impl IntoElement, behind: Option<Rgba>) -> gpui::Div {
-    div()
-        .flex()
-        .flex_none()
-        .items_center()
-        .gap(px(13.))
-        .py(px(11.))
-        .pl(px(12.))
-        .pr(px(8.))
-        .rounded(px(12.))
-        .when_some(behind, |row, color| row.bg(color))
-        .child(sign)
-}
-
-fn small_button(id: impl Into<gpui::ElementId>, icon: &str, label: impl Into<gpui::SharedString>) -> Button {
-    icon_button(id, icon, label).size(px(34.)).flex_none()
 }

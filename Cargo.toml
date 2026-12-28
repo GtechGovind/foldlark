@@ -10,6 +10,7 @@ members = [
     "plugins/archives",
     "plugins/command-line",
     "plugins/dialog-helper",
+    "plugins/sharing",
     "plugins/shell-host",
     "plugins/text-index",
     "plugins/updater",
@@ -45,6 +46,8 @@ regex = { version = "1", default-features = false, features = ["std", "perf", "u
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 windows = "0.62"
+# Lists for `windows`. It is a part of it, and always the same version that `windows` uses.
+windows-collections = "0.3"
 
 # The database. SQLite is compiled in, because the library cannot use the copy inside Windows.
 rusqlite = { version = "0.44", default-features = false, features = ["bundled"] }

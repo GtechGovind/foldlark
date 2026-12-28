@@ -67,8 +67,10 @@ impl Engine {
         let shared = Shared::in_memory(&folder.path, data).map_err(|error| io::Error::other(error.code()))?;
         let engine = Self { is_private: true, ..Self::with(&shared) };
         // Its own lists of files and their text would take long to make. Searching reads the folders instead.
+        // And other devices see only the usual copy.
         engine.settings.try_out(|settings| {
             (settings.index, settings.text_index, settings.keep_running) = (false, false, false);
+            settings.receive_nearby = false;
         });
         Ok(engine)
     }

@@ -9,6 +9,11 @@ publish.workspace = true
 backend-core.workspace = true
 windows = { workspace = true, features = [
     "Wdk_Storage_FileSystem",
+    "ApplicationModel_DataTransfer",
+    "Foundation_Collections",
+    "Storage",
+    "Storage_Search",
+    "Storage_Streams",
     "Win32_Graphics_Gdi",
     "Win32_Graphics_Imaging",
     "Win32_Security",
@@ -46,6 +51,7 @@ windows = { workspace = true, features = [
 ] }
 # `implement` of the library above names it. It is a part of it and brings nothing new.
 windows-core = "0.62"
+windows-collections.workspace = true
 
 [lints]
 workspace = true

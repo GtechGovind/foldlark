@@ -21,7 +21,7 @@ use backend_engine::{
 use gpui::{App, AppContext, Global, Task};
 
 use super::{Backend, background, dialogs, summon, updates};
-use crate::{settings, transfers, window};
+use crate::{settings, sharing, transfers, window};
 
 /// The window waits no longer than this for the log file. The app also works without logs.
 const LOG_LIMIT: Duration = Duration::from_millis(50);
@@ -66,6 +66,7 @@ pub fn after_first_frame(cx: &mut App) {
         return;
     }
     background::follow(cx);
+    sharing::follow(cx);
     if let Some(code) = std::mem::take(&mut cx.global_mut::<Working>().problem) {
         window::tell(window::settings_problem(code), cx);
     }
@@ -137,7 +138,7 @@ fn follow_later_starts(listener: Listener, cx: &mut App) {
 
 /// Answers first: opening a window can take longer than the other copy waits.
 fn started_again(request: Request, cx: &mut App) {
-    if request.newer && cx.windows().is_empty() && !transfers::is_working(cx) {
+    if request.newer && cx.windows().is_empty() && !transfers::is_working(cx) && !sharing::is_working(cx) {
         request.leave();
         return cx.quit();
     }

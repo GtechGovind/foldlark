@@ -4,6 +4,7 @@ pub mod archives;
 pub mod dialogs;
 mod host;
 mod serve;
+pub mod sharing;
 pub mod shell;
 pub mod updates;
 

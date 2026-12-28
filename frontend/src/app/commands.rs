@@ -34,6 +34,8 @@ pub enum Command {
     CheckForViruses(Vec<ItemPath>),
     /// Older copies of this item that Windows kept.
     ShowVersions(ItemPath),
+    /// Send these to a phone or PC near by. The user chooses which.
+    Share(Vec<ItemPath>),
     /// Its path as text on the clipboard.
     CopyPath(ItemPath),
     /// A terminal in this folder.

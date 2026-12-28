@@ -18,7 +18,7 @@ use crate::{
     app::{self, Backend, Command, FileWork},
     menus,
     preview::{self, is_shown_as_picture},
-    settings,
+    settings, sharing,
     tools::{properties, scan, versions},
     transfers,
     ui::text::t,
@@ -54,6 +54,7 @@ impl MainWindow {
             Command::ShowVersions(item) => {
                 versions::show(item, self.run.clone(), window, cx);
             }
+            Command::Share(items) => sharing::share(items, window, cx),
             Command::CopyPath(item) => menus::copy_paths(&[item], cx),
             Command::OpenTerminal { folder, as_admin } => self.open_terminal(folder, as_admin, window, cx),
             Command::StartApp(id) => {
@@ -156,6 +157,12 @@ impl MainWindow {
             (ShowInExplorer, Some(folder)) => {
                 let place = items(self, cx).into_iter().next().unwrap_or(folder);
                 self.show_in_explorer(place, window, cx);
+            }
+            (Share, _) => {
+                // What is in the Recycle Bin has another name there.
+                let in_bin = self.current().is_some_and(|(_, place)| place == Place::RecycleBin);
+                let items = if in_bin { Vec::new() } else { items(self, cx) };
+                sharing::share(items, window, cx);
             }
             (Preview, _) => self.toggle_preview(window, cx),
             (Pin, _) => {

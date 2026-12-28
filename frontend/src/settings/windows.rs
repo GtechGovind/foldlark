@@ -21,6 +21,13 @@ pub const PAGE: Page = Page {
                 rows: &[Setting { label: "settings.takeover", control: Part(Part::Takeover) }],
             },
             Group {
+                title: "settings.sharing",
+                rows: &[Setting {
+                    label: "settings.receive_nearby",
+                    control: Switch(|now| now.receive_nearby, |new, is_on| new.receive_nearby = is_on),
+                }],
+            },
+            Group {
                 title: "settings.background",
                 rows: &[
                     KEEP_RUNNING,

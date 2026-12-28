@@ -51,21 +51,21 @@ fn each_kind_of_item_has_its_own_rows() {
     assert_eq!(
         labels(&rows(&one, &folder, &now, Some(&file))),
         words(
-            "cut copy rename delete open open_with preview make_archive verb.edit verb.print send_to copy_path open_terminal
+            "cut copy rename delete open open_with preview make_archive verb.edit verb.print share send_to copy_path open_terminal
             open_terminal_as_admin show_in_explorer older_versions check_for_viruses properties"
         )
     );
     assert_eq!(
         labels(&rows(&one, &folder, &now, Some(&inner))),
         words(
-            "cut copy rename delete open open_in_new_tab preview pin make_archive send_to copy_path open_terminal
+            "cut copy rename delete open open_in_new_tab preview pin make_archive share send_to copy_path open_terminal
             open_terminal_as_admin show_in_explorer older_versions check_for_viruses properties"
         )
     );
     assert_eq!(
         labels(&rows(&two, &folder, &folder_with(2), None)),
         words(
-            "cut copy rename delete open preview make_archive send_to copy_path open_terminal open_terminal_as_admin
+            "cut copy rename delete open preview make_archive share send_to copy_path open_terminal open_terminal_as_admin
             check_for_viruses properties"
         )
     );
@@ -131,7 +131,7 @@ fn the_recycle_bin_and_home_have_no_rows_that_make_no_sense() {
     assert_eq!(
         labels(&on_home),
         words(
-            "open open_with show_in_folder send_to copy_path show_in_explorer older_versions check_for_viruses properties"
+            "open open_with show_in_folder share send_to copy_path show_in_explorer older_versions check_for_viruses properties"
         )
     );
     assert!(on_home.all().all(|row| row.blocked.is_none()));

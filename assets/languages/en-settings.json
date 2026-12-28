@@ -206,6 +206,8 @@
   "settings.takeover.repair": "Repair",
   "settings.takeover.back": "Back to File Explorer",
   "settings.takeover.failed": "Windows did not allow this. Nothing was changed.",
+  "settings.sharing": "Sharing",
+  "settings.receive_nearby": "Receive from nearby devices while a window is open",
   "settings.background": "In the background",
   "settings.quit": "Quit completely",
   "settings.quit.do": "Quit",
