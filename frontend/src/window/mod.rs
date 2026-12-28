@@ -129,7 +129,8 @@ use gestures::Gesture;
 use going::{Going, Missing};
 use pane::Pane;
 use sidebar::Sidebar;
-use stack::{Fan, Layout, TOP};
+pub use stack::TOP;
+use stack::{Fan, Layout};
 
 pub struct MainWindow {
     /// The job of opening it, until the first frame.
@@ -176,6 +177,8 @@ pub struct MainWindow {
     /// Opens what files are held over.
     spring: spring::Spring,
     cover: Option<cover::OpenCover>,
+    /// The last page of each tab that renames many items, until they have their new names. So no step is lost.
+    renames: Vec<(TabId, Entity<tools::BatchRename>)>,
     shelf: shelf::Shelf,
     terminal: terminal::TerminalPanel,
     _remembered: [Subscription; 3],
@@ -261,6 +264,7 @@ impl MainWindow {
             pasted: None,
             spring: spring::Spring::default(),
             cover: None,
+            renames: Vec::new(),
             shelf: shelf::Shelf::new(cx),
             terminal: terminal::TerminalPanel::default(),
             preview,

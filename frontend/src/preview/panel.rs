@@ -16,6 +16,7 @@ use crate::ui::{
     text::{t, t_with},
     theme::{colors, letters, shadow, sizes},
 };
+use crate::window::TOP;
 
 pub const HEADER: f32 = 70.;
 /// Around the file, inside the panel.
@@ -48,8 +49,10 @@ pub fn frame(kind: Kind, window: &Window) -> Bounds<Pixels> {
         Kind::Text => ((900., 610.), (540., 290.), 110. / 290.),
     };
     let fit = |room: f32, usual: f32, free: f32| (room - free).max(usual.min(room - 2. * EDGE)).max(1.);
-    let (width, height) = (fit(room_x, usual.0, free.0), fit(room_y, usual.1, free.1));
-    let top = ((room_y - height) * above).max(EDGE);
+    let (width, height) =
+        (fit(room_x, usual.0, free.0), fit(room_y, usual.1, free.1).min((room_y - TOP - EDGE).max(1.)));
+    // The buttons of the window stay in sight.
+    let top = ((room_y - height) * above).max(TOP);
     Bounds::new(point(px((room_x - width) / 2.), px(top)), size(px(width), px(height)))
 }
 
