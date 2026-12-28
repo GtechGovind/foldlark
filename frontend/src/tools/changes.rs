@@ -70,7 +70,8 @@ impl ChangesView {
         view
     }
 
-    fn read(&mut self, cx: &mut Context<Self>) {
+    /// Also for F5.
+    pub(super) fn read(&mut self, cx: &mut Context<Self>) {
         let since = since(self.back, SystemTime::now(), self.clock_offset);
         let Ok(changes) = Backend::engine(cx).search.changes(since) else {
             self.list = List::Failed("tools.failed");

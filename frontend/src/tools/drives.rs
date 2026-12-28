@@ -75,6 +75,14 @@ impl DrivesView {
         }
     }
 
+    /// F5. The old drives stay in sight until the new ones come.
+    pub(super) fn look(&mut self, cx: &mut Context<Self>) {
+        let mut new = Self::new(self.run.clone(), cx);
+        (new.is_alone, new.drives) = (self.is_alone, self.drives.take());
+        *self = new;
+        cx.notify();
+    }
+
     fn all(&self) -> impl Iterator<Item = &Drive> {
         self.drives.iter().flatten().chain(&self.mounted)
     }

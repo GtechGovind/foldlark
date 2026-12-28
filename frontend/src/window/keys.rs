@@ -81,6 +81,8 @@ impl MainWindow {
             {
                 return false;
             }
+            // A key that is held down deletes once.
+            Found::Action(ActionId::Delete | ActionId::DeleteForever) if event.is_held => {}
             Found::Action(action) => self.run_action(action, window, cx),
             Found::Waits => self.begun = app::press_of(event).map(|press| Begun { press, _forget: forget(cx) }),
             Found::Nothing => return false,

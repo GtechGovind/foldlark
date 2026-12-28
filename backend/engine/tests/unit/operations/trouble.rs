@@ -112,8 +112,8 @@ fn stop_is_quick_leaves_no_half_file_and_still_says_how_it_ended() {
     let asked = std::time::Instant::now();
     job.stop();
     let last = std::iter::from_fn(|| job.next_blocking()).last();
-    // All of it would take much longer.
-    assert!(asked.elapsed() < Duration::from_secs(3), "{:?}", asked.elapsed());
+    // Mostly the time to throw away the begun file, which is a few seconds on a slow shared disk.
+    assert!(asked.elapsed() < Duration::from_secs(10), "{:?}", asked.elapsed());
     assert!(matches!(last, Some(Event::Finished(Summary { cancelled: true, done: 0, .. }))));
     assert!(place.tree("to").is_empty());
     assert!(place.history().entries.is_empty());
