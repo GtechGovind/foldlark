@@ -8,6 +8,7 @@ pub(crate) mod explore;
 pub(crate) mod journal;
 pub(crate) mod search;
 pub(crate) mod snapshot;
+pub(crate) mod space;
 pub(crate) mod totals;
 
 use std::{
@@ -185,6 +186,20 @@ impl Names {
         let mut path = root.to_path_buf();
         path.extend(names.iter().rev());
         path
+    }
+
+    /// What a file takes on this PC. One that is only in the cloud takes nothing.
+    pub fn size_here(&self, id: u32) -> u64 {
+        if self.flags[id as usize] & CLOUD_ONLY != 0 { 0 } else { self.size(id) }
+    }
+
+    pub fn is_alive(&self, id: u32) -> bool {
+        self.flags[id as usize] & REMOVED == 0
+    }
+
+    /// A folder whose inside is not in this list, because it is a link or only in the cloud.
+    pub fn is_closed(&self, id: u32) -> bool {
+        self.flags[id as usize] & CLOSED != 0
     }
 
     /// The entry as the rest of the app shows it.

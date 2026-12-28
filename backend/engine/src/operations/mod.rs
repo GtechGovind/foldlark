@@ -14,7 +14,7 @@ mod kill_tests;
 #[cfg(test)]
 #[path = "../../tests/unit/operations/log.rs"]
 mod log_tests;
-mod look;
+pub(crate) mod look;
 mod settle;
 #[cfg(test)]
 #[path = "../../tests/unit/operations/settle.rs"]

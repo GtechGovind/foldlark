@@ -5,6 +5,7 @@
 
 mod background;
 mod drive;
+mod folders;
 mod live;
 mod names;
 mod news;
@@ -16,7 +17,6 @@ mod speed;
 mod tests;
 
 use std::{
-    ffi::OsString,
     fs, io,
     path::{Path, PathBuf},
     sync::{
@@ -26,19 +26,18 @@ use std::{
     time::{Duration, SystemTime},
 };
 
-use backend_core::{
-    logs::{Job, events},
-    search::Words,
-};
+use backend_core::search::Words;
 use backend_system::signal::Signal;
 
 use crate::{background::Workers, drive::Drive, names::Names, names::snapshot};
 
 pub use drive::list::ListError;
+pub use folders::Unknown;
 pub use live::search_folder;
 pub use names::explore::{Explore, Explored, KindShare};
 pub use names::journal::{Changed, Note, What};
 pub use names::search::{Found, Results, Scope};
+pub use names::space::{Part, Space};
 pub use names::totals::Total;
 pub use news::News;
 
@@ -201,33 +200,6 @@ impl Index {
     /// The first `limit` rows of a list about all drives, or `None` when `stopped` said so.
     pub fn explore(&self, view: Explore, limit: usize, stopped: &dyn Fn() -> bool) -> Option<Explored> {
         names::explore::explore(&read(&self.drives).clone(), view, limit, stopped)
-    }
-
-    /// What each folder directly inside `folder` holds in all. Empty when the index does not know `folder`.
-    /// `None` when `stopped` said so. The names stay free for others between two folders.
-    pub fn folder_sizes(&self, folder: &Path, stopped: &dyn Fn() -> bool) -> Option<Vec<(OsString, Total)>> {
-        let Some((drive, below)) = self.drive_of(folder) else { return Some(Vec::new()) };
-        let job = Job::start(events::INDEX_SIZES);
-        let inside: Vec<OsString> = {
-            let names = read(&drive.names);
-            let folders = names.find(&below).into_iter().flat_map(|id| names.children(id));
-            // What a link leads to is counted where it really is.
-            folders.filter(|id| names.is_folder(*id) && !names.is_link(*id)).map(|id| names.block.exact(id)).collect()
-        };
-        let mut sizes = Vec::with_capacity(inside.len());
-        for name in inside {
-            if stopped() {
-                return None;
-            }
-            let names = read(&drive.names);
-            if let Some(id) = names.find(&below.join(&name)) {
-                let total = names::totals::total(&names, id, false, stopped)?;
-                drop(names);
-                sizes.push((name, total));
-            }
-        }
-        job.done(Some(sizes.len() as u64));
-        Some(sizes)
     }
 
     /// The newest `limit` changes from `since` on, below `folder` or everywhere.

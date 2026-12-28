@@ -23,6 +23,17 @@ pub struct Total {
 /// Adds up everything below `folder`. `None` when `stopped` said so.
 /// With `on_disk`, files that are only in the cloud take no room.
 pub fn total(names: &Names, folder: u32, on_disk: bool, stopped: &dyn Fn() -> bool) -> Option<Total> {
+    walk(names, folder, on_disk, stopped, &mut |_, _| {})
+}
+
+/// Like [`total`], and shows each file that counts to `on_file` with its size.
+pub fn walk(
+    names: &Names,
+    folder: u32,
+    on_disk: bool,
+    stopped: &dyn Fn() -> bool,
+    on_file: &mut dyn FnMut(u32, u64),
+) -> Option<Total> {
     let mut total = Total { is_partial: is_partial(names, folder), ..Total::default() };
     let mut seen = HashSet::new();
     let (mut waiting, mut steps) = (vec![folder], 0_u32);
@@ -37,11 +48,13 @@ pub fn total(names: &Names, folder: u32, on_disk: bool, stopped: &dyn Fn() -> bo
                 waiting.push(id);
                 continue;
             }
-            let flags = names.flags[id as usize];
-            let is_again = flags & LINKED != 0 && names.links.get(&id).is_some_and(|file| !seen.insert(*file));
+            let is_again =
+                names.flags[id as usize] & LINKED != 0 && names.links.get(&id).is_some_and(|file| !seen.insert(*file));
             if !is_again {
+                let bytes = if on_disk { names.size_here(id) } else { names.size(id) };
                 total.files += 1;
-                total.bytes += if on_disk && flags & CLOUD_ONLY != 0 { 0 } else { names.size(id) };
+                total.bytes += bytes;
+                on_file(id, bytes);
             }
         }
     }

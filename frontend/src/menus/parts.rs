@@ -5,7 +5,7 @@ use std::rc::Rc;
 use backend_core::{
     actions::{ActionId, Situation},
     items::{ItemPath, SortBy},
-    navigation::Place,
+    navigation::{Place, Tool},
 };
 use backend_engine::drive_tools::{DriveTool, can_format};
 use gpui::{App, Window};
@@ -113,7 +113,9 @@ pub enum Leaves {
 /// The tools of Windows for a drive with files. Each one asks in a window of its own before it changes anything.
 fn drive_tools(root: &ItemPath) -> Vec<Row> {
     let row = |tool, icon, label| Row::ask(icon, label, Command::DriveTool(root.clone(), tool));
+    let letter = root.to_str().and_then(|root| root.chars().next());
     let mut rows = vec![
+        Row::ask("storage", "menus.drive.space", Command::Go(Place::Tool(Tool::Space(letter)))),
         row(DriveTool::Clean, "trash", "menus.drive.clean"),
         row(DriveTool::Optimise, "refresh", "menus.drive.optimise"),
         row(DriveTool::Check, "check-circle", "menus.drive.check"),

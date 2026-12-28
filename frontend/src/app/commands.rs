@@ -94,6 +94,8 @@ pub enum FileWork {
         items: Vec<ItemPath>,
         forever: bool,
     },
+    /// To the Recycle Bin when the user has it on. Always asks first.
+    DeleteAsking(Vec<ItemPath>),
     /// Items of the Recycle Bin, by their file inside the bin.
     Restore(Vec<ItemPath>),
     EmptyRecycleBin,

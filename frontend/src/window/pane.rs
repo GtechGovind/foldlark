@@ -28,7 +28,7 @@ pub struct Pane {
     home: Option<Entity<HomeView>>,
     settings: Option<Entity<SettingsView>>,
     /// Made anew each time, so that it shows how things are now.
-    tool: Option<AnyView>,
+    pub(super) tool: Option<AnyView>,
     /// Which of them is on screen.
     place: Place,
     /// Looks whether the folder exists. Dropping it cancels the look.

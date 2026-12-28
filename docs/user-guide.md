@@ -304,6 +304,20 @@ or 30 days, or as far back as the app has watched. A click shows the item in its
 was closed is found at the next start and marked "While Foldlark was closed", because its time is not known. The list
 keeps the newest 10,000 changes of each drive.
 
+### Where the space went
+
+"Where the space went" in the search box, or in the menu of a drive, shows a map of the drive. Each folder and file is
+a box, as large as the room it takes. A click looks into a folder, and beside the map are the largest files.
+
+- Windows can show other numbers. Files that are compressed count with their full size here, files that are only online
+  count as nothing, and a file with several names counts once.
+- **Clean up** lists temporary files that nobody touched for 7 days, the caches of a few well-known programs, and
+  downloads older than 90 days.
+- **Empty folders** lists folders without any file, at any depth. A folder with only a hidden file is not empty. Folders
+  of Windows and of programs are left out.
+
+Nothing is deleted without a tick and a yes. Deleted files go to the Recycle Bin, so the room is free when it is emptied.
+
 ### The list of file names
 
 Search is fast on every drive because Foldlark keeps a list of all file names in memory. It reads your drives in the
@@ -609,7 +623,7 @@ while you type in a text box.
 ### Without a shortcut
 
 These actions are in menus and in the search box: Duplicate tab, Pin or unpin tab, Move tab to a new window, Recycle
-Bin, This PC, Network, Libraries, Control Panel, What changed, Larger icons, Smaller icons, Sort by name, date, type or size, Open with, Open terminal here as administrator,
+Bin, This PC, Network, Libraries, Control Panel, What changed, Where the space went, Larger icons, Smaller icons, Sort by name, date, type or size, Open with, Open terminal here as administrator,
 Open in File Explorer, Pin, New file, Restore, Empty Recycle Bin, Undo history.
 
 ## Known limits

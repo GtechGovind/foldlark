@@ -188,7 +188,7 @@ fn only_drives_with_files_of_their_own_have_tools_and_that_of_windows_is_not_for
         let all = labels(&drive_menu(&PathBuf::from(root), Leaves::Never, has_tools));
         all.into_iter().filter(|label| label.starts_with("drive.")).collect::<Vec<_>>()
     };
-    assert_eq!(tools(r"Q:\", true), ["drive.clean", "drive.optimise", "drive.check", "drive.format"]);
+    assert_eq!(tools(r"Q:\", true), ["drive.space", "drive.clean", "drive.optimise", "drive.check", "drive.format"]);
     assert!(tools(r"Q:\", false).is_empty());
     let own = format!(r"{}\", std::env::var("SystemDrive").unwrap());
     assert!(!tools(&own, true).contains(&"drive.format"));

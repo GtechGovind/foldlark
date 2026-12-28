@@ -116,6 +116,10 @@ impl Transfers {
                     .read(|settings| (settings.use_recycle_bin, settings.ask_before_delete));
                 Task::Delete { items, forever: forever || !use_bin, ask }
             }
+            FileWork::DeleteAsking(items) => {
+                let use_bin = Backend::engine(cx).settings.read(|settings| settings.use_recycle_bin);
+                Task::Delete { items, forever: !use_bin, ask: true }
+            }
             FileWork::Restore(items) => Task::Restore(items),
             FileWork::EmptyRecycleBin => Task::EmptyRecycleBin(None),
             FileWork::Undo => Task::Undo(None),

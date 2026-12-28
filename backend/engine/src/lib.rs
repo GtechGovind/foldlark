@@ -12,6 +12,7 @@ mod far;
 pub mod files;
 pub mod home;
 mod index;
+pub mod leftovers;
 pub mod media;
 pub mod network;
 pub mod operations;
@@ -24,6 +25,7 @@ mod shared;
 pub mod shelf;
 pub mod shell;
 pub mod sizes;
+pub mod space;
 
 use std::path::Path;
 

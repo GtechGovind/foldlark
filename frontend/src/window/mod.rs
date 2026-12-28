@@ -57,6 +57,7 @@ use crate::{
     menus,
     preview::{Preview, PreviewEvent},
     search::Palette,
+    tools,
     transfers::{Ended, Transfers},
     ui::{
         motion::Slide,
@@ -204,6 +205,8 @@ impl MainWindow {
             }
             _ => {}
         }
+        let tools: Vec<_> = self.panes.values().filter_map(|pane| pane.tool.clone()).collect();
+        tools.iter().for_each(|tool| tools::work_ended(tool, cx));
         // Windows does not tell when something in the Recycle Bin changes.
         let bins: Vec<_> = self
             .panes

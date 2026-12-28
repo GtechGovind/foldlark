@@ -25,6 +25,8 @@ pub enum Tool {
     ControlPanel,
     /// Files and folders that came, went or got a new name.
     Changes,
+    /// What fills a drive, by its letter. Without one, the drive Windows runs from.
+    Space(Option<char>),
 }
 
 /// A visited place and how the user left it.

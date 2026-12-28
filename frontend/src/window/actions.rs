@@ -129,6 +129,7 @@ impl MainWindow {
             ShowLibraries => self.go_to(Step::To(Place::Tool(Tool::Libraries)), window, cx),
             ShowControlPanel => self.go_to(Step::To(Place::Tool(Tool::ControlPanel)), window, cx),
             ShowChanges => self.go_to(Step::To(Place::Tool(Tool::Changes)), window, cx),
+            ShowSpace => self.go_to(Step::To(Place::Tool(Tool::Space(None))), window, cx),
             EditAddress => self.edit_address(window, cx),
             ShowUndoHistory => self.transfers.update(cx, |transfers, cx| transfers.show_history(window, cx)),
             _ => return false,

@@ -90,6 +90,7 @@ actions! {
     ShowLibraries     "action.show_libraries"      Window None, [];
     ShowControlPanel  "action.show_control_panel"  Window None, [];
     ShowChanges       "action.show_changes"        Window None, [];
+    ShowSpace         "action.show_space"          Window None, [];
     EditAddress       "action.edit_address"        Window alt("d"), [];
     Refresh           "action.refresh"             Window key("f5"), [];
 
