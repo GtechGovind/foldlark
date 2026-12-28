@@ -47,6 +47,10 @@ pub const PAGE: Page = Page {
                         control: Switch(|now| now.side_buttons, |new, is_on| new.side_buttons = is_on),
                     },
                     Setting {
+                        label: "settings.empty_goes_up",
+                        control: Switch(|now| now.empty_goes_up, |new, is_on| new.empty_goes_up = is_on),
+                    },
+                    Setting {
                         label: "settings.stack_scroll",
                         control: Switch(|now| now.stack_scroll, |new, is_on| new.stack_scroll = is_on),
                     },

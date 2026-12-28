@@ -1,18 +1,11 @@
 use super::*;
 
-struct Root(PathBuf);
+struct Root(crate::free_folder::FreeFolder);
 
 impl Root {
     fn new(name: &str) -> Self {
-        let root = std::env::temp_dir().join(format!("foldlark-staging-{name}-{}", process::id()));
-        fs::create_dir(&root).unwrap();
+        let root = crate::free_folder::free_folder(&format!("foldlark-staging-{name}"));
         Self(root)
-    }
-}
-
-impl Drop for Root {
-    fn drop(&mut self) {
-        let _ = fs::remove_dir_all(&self.0);
     }
 }
 

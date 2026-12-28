@@ -8,6 +8,7 @@ mod diagnostics;
 mod draw;
 mod editor;
 mod explore;
+mod extensions;
 mod files;
 mod first_run;
 mod help;
@@ -16,11 +17,13 @@ mod import;
 mod index;
 mod keys;
 mod look;
+mod network;
 mod never;
 mod options;
 mod own_theme;
 mod photos;
 mod preview;
+mod repair;
 mod sample;
 mod search;
 mod shortcuts;
@@ -35,7 +38,7 @@ use std::collections::HashMap;
 
 use backend_core::settings::Settings;
 use backend_engine::themes::Listed;
-use gpui::{AppContext, Context, Entity, Subscription, Window};
+use gpui::{AppContext, Context, Entity, Subscription, Task, Window};
 use gpui_component::{
     input::{InputEvent, InputState},
     slider::{SliderEvent, SliderState, SliderValue, ValueMapping},
@@ -46,6 +49,7 @@ use self::{
     editor::Editors,
     import::FromExplorer,
     index::IndexPage,
+    network::ConnectionList,
     never::NeverList,
     options::{Control, Page, Range},
     photos::AutoPlay,
@@ -59,9 +63,10 @@ use crate::{
 
 pub use first_run::show_first_run;
 pub use help::show_help;
+pub use repair::check_takeover;
 
 /// In the order of the list at the left.
-static PAGES: [&Page; 9] = [
+static PAGES: [&Page; 11] = [
     &look::PAGE,
     &files::PAGE,
     &home::PAGE,
@@ -70,6 +75,8 @@ static PAGES: [&Page; 9] = [
     &keys::PAGE,
     &shortcuts::PAGE,
     &preview::PAGE,
+    &network::PAGE,
+    &extensions::PAGE,
     &windows::PAGE,
 ];
 
@@ -97,6 +104,9 @@ pub struct SettingsView {
     themes: Vec<Listed>,
     /// The keys of an action are being changed.
     new_keys: Option<NewKeys>,
+    connections: ConnectionList,
+    /// Checks, installs or removes an add-on.
+    extension_work: Option<Task<()>>,
     /// The user pressed "Reset" and is asked once more.
     asks_reset: bool,
     room: draw::Room,
@@ -141,6 +151,8 @@ impl SettingsView {
             editors: Editors::default(),
             themes: Vec::new(),
             new_keys: None,
+            connections: ConnectionList::default(),
+            extension_work: None,
             asks_reset: false,
             room: draw::Room::of(window.viewport_size().width),
             _subscriptions: subscriptions,
@@ -171,6 +183,7 @@ impl SettingsView {
             }
             "settings.home" => self.read_never(cx),
             "settings.search" => self.open_index(cx),
+            "settings.network" => self.read_connections(cx),
             "settings.windows" => {
                 self.read_main_app(cx);
                 self.read_autoplay(cx);
@@ -241,9 +254,11 @@ impl SettingsView {
         self.asks_reset = false;
         self.change(
             |settings| {
-                // Fields that this version does not know belong to another one, and servers are no setting.
+                // Fields that this version does not know belong to another one, and servers and add-ons are no setting.
                 let (other, servers) = (std::mem::take(&mut settings.other), std::mem::take(&mut settings.servers));
-                *settings = Settings { other, servers, welcomed: settings.welcomed, ..Settings::default() };
+                let extensions = std::mem::take(&mut settings.extensions);
+                let welcomed = settings.welcomed;
+                *settings = Settings { other, servers, extensions, welcomed, ..Settings::default() };
             },
             cx,
         );

@@ -170,7 +170,7 @@ impl Worker<'_> {
             return Ok(());
         }
         for shot in &new {
-            if self.talk.stopped() {
+            if !self.hold(false).may_go_on() {
                 break;
             }
             let folder = folder_of(import, shot);
@@ -205,6 +205,7 @@ impl Worker<'_> {
         fs::create_dir_all(long(folder)?)?;
         let mut file = Arriving::new(folder)?;
         let (mut failed, mut told) = (None, Instant::now());
+        let hold = self.hold(false);
         let read = camera.read(shot, &mut |part| {
             if let Err(reason) = file.write(part) {
                 failed = Some(reason);
@@ -214,8 +215,9 @@ impl Worker<'_> {
                 told = Instant::now();
                 self.talk.progress(progress);
             }
-            failed.is_none() && !self.talk.stopped()
+            failed.is_none() && hold.may_go_on()
         });
+        drop(hold);
         if let Some(reason) = failed {
             return Err(reason);
         }

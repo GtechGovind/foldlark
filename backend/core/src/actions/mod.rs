@@ -6,6 +6,7 @@ mod key_sets;
 mod keys;
 mod list;
 mod needs;
+pub mod own;
 
 pub use key_sets::KeySet;
 pub use keys::{Found, KeyMap, Keys, Press, UserKeys};

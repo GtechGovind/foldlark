@@ -2,13 +2,26 @@
 //!
 //! Each drive is asked on its own thread, so a sleeping or dead one never makes the others wait.
 
+mod burner;
+mod condition;
+mod device;
+mod health;
 mod linux;
+mod network;
 mod phone;
+mod speed;
 mod versions;
 mod watch;
 
-pub use linux::{Permissions, linux_path, linux_permissions, linux_root, linux_systems, watch_linux_systems, wsl};
+pub use burner::{burn_folder, can_burn, open_burner};
+pub use condition::{Condition, DiskReport, disk_report};
+pub use linux::{
+    Permissions, default_linux_folder, linux_path, linux_permissions, linux_root, linux_systems, watch_linux_systems,
+    wsl,
+};
+pub use network::on_network;
 pub use phone::{OpenPhone, Phone, PhoneItem, has_camera_folder, list_phones};
+pub use speed::{Speed, WorkDrive, work_drive};
 pub use versions::{Version, versions};
 pub use watch::{watch_devices, watch_drives};
 
@@ -203,7 +216,8 @@ fn kind(root: &Path) -> DriveKind {
     }
 }
 
-fn volume(root: &Path) -> Result<Volume, FolderError> {
+/// What the drive at `root` holds. May wait for a sleeping drive.
+pub fn volume(root: &Path) -> Result<Volume, FolderError> {
     // The longest name Windows returns here, and its closing zero.
     let mut name = [0; 261];
     let mut file_system = [0; 261];

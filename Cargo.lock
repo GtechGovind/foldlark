@@ -1632,6 +1632,7 @@ dependencies = [
  "gpui_platform",
  "image",
  "plugin-api",
+ "raw-window-handle",
  "serde_json",
 ]
 
@@ -4442,6 +4443,17 @@ dependencies = [
 ]
 
 [[package]]
+name = "plugin-extensions"
+version = "0.1.0"
+dependencies = [
+ "backend-core",
+ "backend-engine",
+ "plugin-api",
+ "plugin-archives",
+ "serde_json",
+]
+
+[[package]]
 name = "plugin-git"
 version = "0.1.0"
 dependencies = [
@@ -4505,6 +4517,7 @@ dependencies = [
 name = "plugin-updater"
 version = "0.1.0"
 dependencies = [
+ "backend-core",
  "plugin-api",
  "windows 0.62.2",
 ]

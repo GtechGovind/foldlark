@@ -8,7 +8,7 @@ fn folders_are_used_once_and_only_when_they_are_whole_paths() {
 
 #[test]
 fn without_a_folder_it_stays_off_and_old_words_go() {
-    let data = std::env::temp_dir().join(format!("engine-text-index-{}", std::process::id()));
+    let data = crate::free_folder::free_folder("text-index");
     fs::create_dir_all(data.join("text-index")).unwrap();
     fs::write(data.join("text-index/words.db"), "12345").unwrap();
     let index = TextIndex::new(Arc::new(Plugin::at(PathBuf::new(), Vec::new())), data.as_path().into());
@@ -21,5 +21,4 @@ fn without_a_folder_it_stays_off_and_old_words_go() {
     assert_eq!((index.info().state, index.info().disk), (TextIndexState::Off, 0));
     assert!(!data.join("text-index").exists());
     assert_eq!(index.known(), Default::default());
-    let _ = fs::remove_dir_all(data);
 }

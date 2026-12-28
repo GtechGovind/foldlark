@@ -7,7 +7,7 @@ use super::*;
 
 #[gpui::test]
 fn only_the_copy_that_others_reach_holds_the_keys(cx: &mut TestAppContext) {
-    let folder = std::env::temp_dir().join(format!("summon-test-{}", std::process::id()));
+    let folder = crate::free_folder::free_folder("summon");
     cx.update(|cx| {
         Backend::install(Engine::new(&folder), cx);
         Backend::engine(cx).settings.try_out(|settings| settings.summon = SummonKeys::CtrlShiftF12);
@@ -19,7 +19,7 @@ fn only_the_copy_that_others_reach_holds_the_keys(cx: &mut TestAppContext) {
 
 #[gpui::test]
 fn keys_of_another_app_are_told_once_there_is_a_window(cx: &mut TestAppContext) {
-    let folder = std::env::temp_dir().join(format!("summon-taken-test-{}", std::process::id()));
+    let folder = crate::free_folder::free_folder("summon-taken");
     cx.update(|cx| {
         Backend::install(Engine::new(&folder), cx);
         cx.default_global::<Summon>().keys = SummonKeys::CtrlShiftF12;

@@ -21,7 +21,6 @@ fn an_editor_is_found_where_it_is_installed() {
     std::fs::write(&program, "").unwrap();
     assert_eq!(find(), Some(program.clone()));
     assert_eq!(program_in(&KNOWN[0], &|_| None), None);
-    std::fs::remove_dir_all(&folder).unwrap();
 }
 
 #[test]

@@ -19,7 +19,6 @@ fn a_file_without_a_date_has_none_and_a_missing_one_is_an_error() {
     assert_eq!(taken_by_start(&folder.join("b.png"), &mut start), Ok(TakenBy::Windows));
     assert_eq!(photo_taken(&folder.join("b.png"), &mut start), Ok(None));
     assert!(photo_taken(&folder.join("gone.jpg"), &mut start).is_err());
-    fs::remove_dir_all(&folder).unwrap();
 }
 
 #[test]

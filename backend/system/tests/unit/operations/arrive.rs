@@ -2,7 +2,7 @@ use std::time::{Duration, UNIX_EPOCH};
 
 use super::*;
 
-fn folder(name: &str) -> PathBuf {
+fn folder(name: &str) -> crate::free_folder::FreeFolder {
     crate::free_folder::free_folder(&format!("arrive-{name}"))
 }
 
@@ -26,7 +26,6 @@ fn a_file_has_its_name_only_when_it_is_complete() {
     assert_eq!(names(&folder), ["a.jpg"]);
     assert_eq!(fs::read(folder.join("a.jpg")).unwrap(), b"one two");
     assert_eq!(fs::metadata(folder.join("a.jpg")).unwrap().modified().unwrap(), modified);
-    fs::remove_dir_all(&folder).unwrap();
 }
 
 #[test]
@@ -40,7 +39,6 @@ fn it_never_replaces_and_leaves_nothing_behind() {
     drop(Arriving::new(&folder).unwrap());
     assert_eq!(names(&folder), ["a (2).jpg", "a.jpg"]);
     assert_eq!(fs::read(folder.join("a.jpg")).unwrap(), b"old");
-    fs::remove_dir_all(&folder).unwrap();
 }
 
 #[test]

@@ -1,7 +1,9 @@
 use super::{
     conflicts::{Answer, Conflict, Conflicts, Decision},
     danger::{Danger, DeleteRequest, ProtectedPlaces, check_delete},
-    names::{check_name, clean_name, keep_both_name, rename_step, split_ending, version_name, without_number},
+    names::{
+        check_name, clean_name, is_same_name, keep_both_name, rename_step, split_ending, version_name, without_number,
+    },
     *,
 };
 use std::time::{Duration, UNIX_EPOCH};
@@ -308,6 +310,40 @@ fn a_number_comes_off_again() {
     assert_eq!(without_number(&numbered), "a.jpg");
     for name in ["a.jpg", "a (b).jpg", "a ().jpg", "a(2).jpg", "(2).jpg"] {
         assert_eq!(without_number(name), name);
+    }
+}
+
+#[test]
+fn names_are_compared_as_windows_does() {
+    for (a, b) in [("Photo.JPG", "photo.jpg"), ("ÜBER.txt", "über.TXT"), ("a", "a")] {
+        assert!(is_same_name(a, b), "{a} {b}");
+    }
+    for (a, b) in [("straße", "STRASSE"), ("a", "ä"), ("a.txt", "a")] {
+        assert!(!is_same_name(a, b), "{a} {b}");
+    }
+}
+
+#[test]
+fn a_new_folder_can_be_several_but_only_inside_the_open_one() {
+    use OperationError::*;
+    let names = |name: &str| super::names::nested_names(name);
+    assert_eq!(names(r"a\b c/d\"), Ok(vec!["a".into(), "b c".into(), "d".into()]));
+    assert_eq!(names("one"), Ok(vec!["one".into()]));
+    for (name, reason) in [
+        (r"..\a", LeavesFolder),
+        (r"a\..\b", LeavesFolder),
+        (r"a\.", LeavesFolder),
+        (r"C:\a", LeavesFolder),
+        ("d:", LeavesFolder),
+        (r"\a", LeavesFolder),
+        (r"\\server\share", LeavesFolder),
+        (r"a\\b", EmptyName),
+        ("", EmptyName),
+        (r"a\nul", ReservedName),
+        (r"a\b.", EndsWithDotOrSpace),
+        (r"a\b?", ForbiddenCharacter('?')),
+    ] {
+        assert_eq!(names(name), Err(reason), "{name}");
     }
 }
 

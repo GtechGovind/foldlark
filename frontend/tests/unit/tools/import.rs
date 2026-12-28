@@ -18,7 +18,7 @@ use gpui::{Entity, KeyDownEvent, KeyUpEvent, Keystroke, Modifiers, TestAppContex
 use super::*;
 use crate::ui::theme;
 
-struct Folder(PathBuf);
+struct Folder(crate::free_folder::FreeFolder);
 
 impl Folder {
     fn new() -> Self {
@@ -33,12 +33,6 @@ impl Folder {
 
     fn card(&self) -> Source {
         Source::Card(self.0.join("card"))
-    }
-}
-
-impl Drop for Folder {
-    fn drop(&mut self) {
-        let _ = fs::remove_dir_all(&self.0);
     }
 }
 

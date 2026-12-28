@@ -1,0 +1,18 @@
+{
+  "interface": 1,
+  "id": "example.line-count",
+  "name": "Line count",
+  "version": "1.0.0",
+  "program": "line-count.exe",
+  "wants": ["names", "read", "write"],
+  "actions": [
+    { "id": "count", "name": "Count lines", "endings": ["txt", "md", "csv", "log", "ini"] },
+    { "id": "list", "name": "Save a list of line counts", "endings": ["txt", "md", "csv", "log", "ini"] }
+  ],
+  "columns": [
+    { "id": "lines", "name": "Lines", "endings": ["txt", "md", "csv", "log", "ini"] }
+  ],
+  "viewers": [
+    { "id": "ini", "endings": ["ini"] }
+  ]
+}

@@ -1,7 +1,7 @@
-//! Makes a menu the way the user wants it: entries hidden, renamed, pinned to the top or moved.
+//! Makes a menu the way the user wants it: entries hidden, renamed, pinned to the top, moved, or put on the other level.
 //!
-//! What other programs add comes after the menu has opened. For an entry with a place of its own among the others, a
-//! grey row waits there, so that nothing moves when it arrives.
+//! What other programs add comes after the menu has opened. For an entry that the user put on the first level, a grey
+//! row waits there, so that nothing moves when it arrives.
 
 use backend_core::{
     items::ItemPath,
@@ -11,24 +11,18 @@ use backend_core::{
 
 use super::{
     items::Kind,
-    rows::{Choice, Menu, Row},
+    levels::Levels,
+    others::OTHER,
+    rows::{Menu, Row},
+    scripts::SCRIPTS,
 };
+use crate::ui::text::t;
 
-/// The label of rows of other programs that are not below ours.
-const PLACED: &str = "menus.other.placed";
 /// Between the program and its entry. Our own labels never have it.
 const OF_PROGRAM: char = '/';
 
 /// With more files than this, the menu counts as one for several types.
 const MOST_LOOKED_AT: usize = 1000;
-
-/// A menu before the user's changes.
-#[derive(Default)]
-pub struct Plain {
-    /// Changes are kept for each of these, such as ".txt".
-    pub kind: String,
-    pub menu: Menu,
-}
 
 /// What the changes of a menu are remembered by.
 pub fn kind_of(items: &[ItemPath], place: &Place, kind: Option<&Kind>) -> String {
@@ -55,43 +49,61 @@ pub fn id_of_other(add_on: &str, label: &str) -> String {
     format!("{add_on}{OF_PROGRAM}{label}")
 }
 
-/// The menu with the user's changes. `is_awaited` says whether an entry of another program may still come.
-/// For the editor, hidden entries stay in.
-pub fn edited(plain: &Menu, edit: &MenuEdit, with_hidden: bool, is_awaited: &dyn Fn(&str) -> bool) -> Menu {
-    let is_shown = |id: &str| with_hidden || !edit.is_hidden(id);
-    let mut menu = plain.clone();
-    for row in menu.all_mut() {
-        rename(row, edit);
-    }
-    menu.tiles.retain(|row| is_shown(row.id()));
-    menu.groups.iter_mut().for_each(|group| group.retain(|row| is_shown(row.id())));
-    let take = |id: &String, menu: &mut Menu| {
-        let row = take(menu, id);
-        row.or_else(|| (id.contains(OF_PROGRAM) && is_shown(id) && is_awaited(id)).then(|| awaited(id, edit)))
-    };
-    let pinned: Vec<Row> = edit.pinned.iter().filter_map(|id| take(id, &mut menu)).collect();
-    if let [tiles, parts @ ..] = &edit.parts[..] {
-        menu.tiles.sort_by_key(|row| tiles.iter().position(|id| id == row.id()).unwrap_or(usize::MAX));
-        let placed = parts.iter().map(|part| part.iter().filter_map(|id| take(id, &mut menu)).collect()).collect();
-        let rest = std::mem::replace(&mut menu.groups, placed);
-        add_rest(&mut menu.groups, rest, plain);
-    }
-    menu.groups.insert(0, pinned);
-    Menu { tiles: menu.tiles, ..Menu::new(menu.groups) }
+pub fn is_other(id: &str) -> bool {
+    id.contains(OF_PROGRAM)
 }
 
-fn take(menu: &mut Menu, id: &str) -> Option<Row> {
-    menu.groups.iter_mut().find_map(|group| Some(group.remove(group.iter().position(|row| row.id() == id)?)))
+/// Whether an entry comes only after the menu has opened: one of another program, or the scripts.
+pub fn comes_later(id: &str) -> bool {
+    id == SCRIPTS || is_other(id)
+}
+
+/// The menu with the user's changes. `is_awaited` says whether an entry that comes later has a place of its own.
+/// The others stay below "More" and "Other apps", so that nothing moves. For the editor, hidden entries stay in.
+pub fn edited(plain: &Levels, edit: &MenuEdit, with_hidden: bool, is_awaited: &dyn Fn(&str) -> bool) -> Levels {
+    let is_shown = |id: &str| with_hidden || !edit.is_hidden(id);
+    let mut now = plain.clone();
+    now.all_mut().for_each(|row| rename(row, edit));
+    now.first.tiles.retain(|row| is_shown(row.id()));
+    let Levels { first, more, others } = &mut now;
+    let rows = first.groups.iter_mut().chain(more.iter_mut()).chain(others.iter_mut());
+    rows.for_each(|group| group.retain(|row| is_shown(row.id())));
+
+    let lowered = edit.more.iter().filter_map(|id| take(&mut first.groups, id)).collect();
+    more.insert(0, lowered);
+    let mut raise = |id: &String| {
+        if comes_later(id) && !is_awaited(id) {
+            return None;
+        }
+        let row = take(&mut first.groups, id).or_else(|| take(more, id));
+        let row = row.or_else(|| take(others.as_mut_slice(), id));
+        row.or_else(|| (comes_later(id) && is_shown(id)).then(|| awaited(id, edit)))
+    };
+    let pinned: Vec<Row> = edit.pinned.iter().filter_map(&mut raise).collect();
+    let mut raised: Vec<Row> = edit.first.iter().filter_map(&mut raise).collect();
+    if let [tiles, parts @ ..] = &edit.parts[..] {
+        first.tiles.sort_by_key(|row| tiles.iter().position(|id| id == row.id()).unwrap_or(usize::MAX));
+        let mut rest = std::mem::take(&mut first.groups);
+        rest.push(raised);
+        first.groups = parts.iter().map(|part| part.iter().filter_map(|id| take(&mut rest, id)).collect()).collect();
+        raised = rest.pop().unwrap_or_default();
+        add_rest(&mut first.groups, rest, &plain.first);
+    }
+    // Above the last group, which is the terminal and the properties.
+    first.groups.retain(|group| !group.is_empty());
+    first.groups.insert(first.groups.len().saturating_sub(1), raised);
+    first.groups.insert(0, pinned);
+    first.groups.retain(|group| !group.is_empty());
+    now
+}
+
+fn take(groups: &mut [Vec<Row>], id: &str) -> Option<Row> {
+    groups.iter_mut().find_map(|group| Some(group.remove(group.iter().position(|row| row.id() == id)?)))
 }
 
 /// Rows that the user's order does not name, such as those of a newer version, go below the one they were below.
 fn add_rest(groups: &mut Vec<Vec<Row>>, rest: Vec<Vec<Row>>, plain: &Menu) {
-    let mut others = Vec::new();
     for row in rest.into_iter().flatten() {
-        if row.id.is_some() {
-            others.push(row);
-            continue;
-        }
         let above: Vec<&str> = plain.groups.iter().flatten().map(Row::id).take_while(|id| *id != row.id()).collect();
         let place = above.iter().rev().find_map(|id| {
             let at = |group: &Vec<Row>| group.iter().position(|row| row.id() == *id);
@@ -103,7 +115,6 @@ fn add_rest(groups: &mut Vec<Vec<Row>>, rest: Vec<Vec<Row>>, plain: &Menu) {
             (None, None) => groups.push(vec![row]),
         }
     }
-    groups.push(others);
 }
 
 fn rename(row: &mut Row, edit: &MenuEdit) {
@@ -112,33 +123,14 @@ fn rename(row: &mut Row, edit: &MenuEdit) {
     }
 }
 
-/// A row for an entry whose program has not answered yet.
+/// A row for an entry that has not come yet.
 fn awaited(id: &str, edit: &MenuEdit) -> Row {
-    let own = id.split_once(OF_PROGRAM).map_or(id, |(_, label)| label);
+    let own = id.split_once(OF_PROGRAM).map_or_else(|| t(SCRIPTS), |(_, label)| label);
     let name = edit.names.get(id).map_or(own, String::as_str).to_owned();
-    Row { id: Some(id.to_owned().into()), name: Some(name.into()), ..Row::note(PLACED) }
+    Row { id: Some(id.to_owned().into()), name: Some(name.into()), ..Row::note(OTHER) }
 }
 
-/// Puts what a program answered where the user wants it. Returns the rows without a place of their own.
-pub fn arrive(menu: &mut Menu, rows: Vec<Row>, edit: &MenuEdit) -> Vec<Row> {
-    let mut rest = Vec::new();
-    for mut row in rows.into_iter().filter(|row| !edit.is_hidden(row.id())) {
-        rename(&mut row, edit);
-        let waits = |old: &&mut Row| is_waiting(old) && old.id() == row.id();
-        match menu.groups.iter_mut().flatten().find(waits) {
-            Some(old) => *old = Row { label: PLACED, ..row },
-            None => rest.push(row),
-        }
-    }
-    rest
-}
-
-/// Whether the program of this row has not answered.
-pub fn is_waiting(row: &Row) -> bool {
-    row.label == PLACED && matches!(row.choice, Choice::Nothing) && row.sub.is_none()
-}
-
-/// The order of the menu as it is kept: the tiles first, and without what is pinned.
+/// The order of the first level as it is kept: the tiles first, and without what is pinned.
 pub fn parts(menu: &Menu, edit: &MenuEdit) -> Vec<Vec<String>> {
     let ids = |rows: &Vec<Row>| rows.iter().map(|row| row.id().to_owned()).collect();
     let groups = menu.groups.iter().filter(|group| !group.iter().any(|row| edit.is_pinned(row.id())));

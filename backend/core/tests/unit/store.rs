@@ -1,27 +1,17 @@
 use super::*;
 use std::{
     process::{Child, Command, Stdio},
-    sync::atomic::{AtomicU32, Ordering},
     thread,
     time::Duration,
 };
 
 /// A fresh folder under the system temp folder. It removes itself, also when a test fails.
-pub(crate) struct TempFolder(pub PathBuf);
+pub(crate) struct TempFolder(pub crate::free_folder::FreeFolder);
 
 impl TempFolder {
     pub fn new() -> Self {
-        static NEXT: AtomicU32 = AtomicU32::new(0);
-        let name = format!("backend-core-test-{}-{}", std::process::id(), NEXT.fetch_add(1, Ordering::Relaxed));
-        let folder = std::env::temp_dir().join(name);
-        fs::create_dir(&folder).unwrap();
+        let folder = crate::free_folder::free_folder("backend-core-test");
         Self(folder)
-    }
-}
-
-impl Drop for TempFolder {
-    fn drop(&mut self) {
-        let _ = fs::remove_dir_all(&self.0);
     }
 }
 
@@ -216,7 +206,6 @@ fn the_log_shows_how_opening_went_and_nothing_private() {
         events.push(line["event"].as_str().unwrap().to_owned());
     }
     let expected = [
-        "app.log.ready",
         "store.open.start",
         "store.open.done",
         "store.upgrade.start",

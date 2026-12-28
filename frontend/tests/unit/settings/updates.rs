@@ -83,8 +83,8 @@ fn the_page_shows_it_only_when_updates_are_possible(cx: &mut TestAppContext) {
     assert!(cx.update(|_, cx| Backend::engine(cx).settings.read(|settings| settings.look_for_updates)));
 
     // Without a key there is no button and no switch.
+    let data = crate::free_folder::free_folder("updates-none");
     cx.update(|_, cx| {
-        let data = std::env::temp_dir().join(format!("updates-view-none-{}", std::process::id()));
         Backend::install(backend_engine::Engine::new(&data), cx);
     });
     draw(cx);

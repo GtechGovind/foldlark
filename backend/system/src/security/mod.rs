@@ -1,4 +1,8 @@
-//! Who may use a file, where it came from, whether it can be trusted, and checksums.
+//! Who may use a file, and who is using it now.
+
+mod holders;
+
+pub use holders::{Holder, close, end, holders};
 
 pub mod hash;
 mod origin;

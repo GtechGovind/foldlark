@@ -42,7 +42,13 @@ pub const ALL: &[&str] = &[
     CREATE TABLE home_never (kind TEXT NOT NULL, what BLOB NOT NULL) STRICT;",
     // 3: how each folder was left, as JSON. The folder is written in one form, so it is found again.
     "CREATE TABLE folder_views (id INTEGER PRIMARY KEY, folder TEXT NOT NULL UNIQUE, view TEXT NOT NULL) STRICT;",
-    // 4: when photos were taken, in seconds on the camera's clock. Size and date of change tell whether it still holds.
+    // 4: pins in groups. Without a name a pin is in none.
+    "ALTER TABLE home_pins ADD COLUMN in_group TEXT;",
+    // 5 to 7: kept free for tables of tags and of drives.
+    "",
+    "",
+    "",
+    // 8: when photos were taken, in seconds on the camera's clock. Size and date of change tell whether it still holds.
     "CREATE TABLE photo_dates (
         path BLOB PRIMARY KEY,
         size INTEGER NOT NULL,

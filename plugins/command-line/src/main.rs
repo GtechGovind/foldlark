@@ -51,10 +51,10 @@ fn main() -> ExitCode {
 }
 
 fn carry_out(task: Task) -> ExitCode {
-    let (data, name) = instance::data_folder();
+    let data = instance::data_folder();
     // Without a place to write to, it works without logs.
-    let _ = logs::start_logging(&data.join("logs"), "command-line");
-    let done = App::new(name).and_then(|app| open_and_run(&app, task));
+    let _ = logs::start_logging(&data.path.join("logs"), "command-line");
+    let done = App::new(data.name).and_then(|app| open_and_run(&app, task));
     logs::flush(Duration::from_millis(200));
     match done {
         Ok(()) => ExitCode::SUCCESS,
@@ -95,6 +95,11 @@ fn logged<T>(event: &'static str, work: impl FnOnce() -> Result<T, Trouble>) -> 
 
 /// Lets terminals find this copy of the command from every folder, or no longer. The setup program asks for this too.
 fn be_found_everywhere(on: bool) -> ExitCode {
+    // A copy that runs from a folder leaves Windows as it is.
+    if on && instance::data_folder().is_portable {
+        complain(t("command.path_portable"));
+        return FAILED.into();
+    }
     let changed = std::env::current_exe().map_err(windows::core::Error::from).and_then(|program| {
         let folder = program.parent().unwrap_or(&program);
         let root = Key::of_user();

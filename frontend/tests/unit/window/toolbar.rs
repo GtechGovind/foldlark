@@ -9,7 +9,7 @@ fn usual() -> Vec<Tool> {
 #[test]
 fn everything_shows_where_there_is_room() {
     assert_eq!(divide(usual(), 1000.), (usual(), Vec::new()));
-    assert_eq!(divide(usual(), 760.).1, []);
+    assert_eq!(divide(usual(), 800.).1, []);
 }
 
 #[test]

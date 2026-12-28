@@ -135,6 +135,39 @@ impl MainWindow {
         }
     }
 
+    /// Copied files become links, and a picture or a text becomes a file.
+    pub(super) fn paste_special(&mut self, to: ItemPath, window: &mut Window, cx: &mut Context<Self>) {
+        let shell = &Backend::engine(cx).shell;
+        if let Some((items, _)) = shell.from_clipboard() {
+            return self.choose_link(items, to, window, cx);
+        }
+        let Ok(reading) = shell.content() else { return self.tell("window.busy", window, cx) };
+        cx.spawn_in(window, async move |this, cx| {
+            let content = reading.next().await.unwrap_or(Err("failed"));
+            // The window may be closed by now.
+            let _ = this.update_in(cx, |this, window, cx| match content {
+                Ok(content) => this.work(FileWork::Paste { inside: to, content }, window, cx),
+                Err(_) => this.tell("window.clipboard_failed", window, cx),
+            });
+        })
+        .detach();
+    }
+
+    /// Asks for the kind of link, then makes one to each item in the folder `to`.
+    pub(super) fn choose_link(
+        &mut self,
+        items: Vec<ItemPath>,
+        to: ItemPath,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        if self.open_archive(cx).is_some() || is_remote(&to) || items.iter().any(|item| is_remote(item)) {
+            return self.tell("window.no_link", window, cx);
+        }
+        self.remember_paste(&FileWork::Link { items: items.clone(), to: to.clone() }, cx);
+        self.transfers.update(cx, |transfers, cx| transfers.choose_link(items, to, window, cx));
+    }
+
     pub(super) fn pin(&mut self, item: &ItemPath, window: &mut Window, cx: &mut Context<Self>) {
         let pinned = Backend::engine(cx).home.pin(item);
         self.tell_failures(pinned, |_| "window.pins_not_saved", window, cx);

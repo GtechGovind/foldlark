@@ -26,5 +26,4 @@ fn a_memory_card_of_a_camera_is_known_by_its_folder() {
     assert!(!has_camera_folder(&root));
     std::fs::create_dir_all(root.join("DCIM")).unwrap();
     assert!(has_camera_folder(&root));
-    std::fs::remove_dir_all(&root).unwrap();
 }

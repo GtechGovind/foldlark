@@ -1,7 +1,6 @@
 {
   "preview.bytes": "Als Bytes zeigen",
   "preview.copy_words": "Text im Bild kopieren",
-  "preview.words": "{} Wörter",
   "preview.words.reading": "Der Text wird gelesen …",
   "preview.words.none": "In diesem Bild ist kein Text.",
   "preview.words.copied_one": "1 Zeile kopiert.",
@@ -112,6 +111,7 @@
   "preview.controls": "Wiedergabe",
   "preview.video": "Video",
   "preview.sound": "Ton",
+  "preview.words": "{} Wörter",
   "preview.one_word": "1 Wort",
   "preview.no_link": "Dieser Link führt an einen Ort, der von hier aus nicht geöffnet wird.",
   "preview.table": "Tabelle",

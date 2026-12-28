@@ -7,11 +7,11 @@ use std::{
 };
 
 /// Two folders stand for the drives, so no drive of this PC is read.
-struct Place(PathBuf);
+struct Place(crate::free_folder::FreeFolder);
 
 impl Place {
     fn new(name: &str) -> (Self, Indexing) {
-        let place = Self(std::env::temp_dir().join(format!("engine-index-{name}-{}", std::process::id())));
+        let place = Self(crate::free_folder::free_folder(&format!("engine-index-{name}")));
         for (drive, files) in [("one", 3), ("two", 2)] {
             fs::create_dir_all(place.0.join(drive)).unwrap();
             (0..files).for_each(|number| fs::write(place.0.join(drive).join(format!("{number}.txt")), "text").unwrap());
@@ -24,12 +24,6 @@ impl Place {
 
     fn text(&self, drive: &str) -> String {
         self.0.join(drive).display().to_string()
-    }
-}
-
-impl Drop for Place {
-    fn drop(&mut self) {
-        let _ = fs::remove_dir_all(&self.0);
     }
 }
 

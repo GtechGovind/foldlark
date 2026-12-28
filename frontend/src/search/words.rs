@@ -30,9 +30,10 @@ pub fn page_name(code: &'static str) -> &'static str {
 #[rustfmt::skip]
 pub fn reason_key(needs: Needs) -> &'static str {
     key_for!(needs.code(), "blocked",
-        "nothing_selected" "not_one_selected" "not_in_folder" "not_in_recycle_bin" "nothing_to_paste" "nothing_behind"
-        "nothing_ahead" "at_the_top" "not_split" "not_a_folder" "nothing_to_undo" "nothing_to_redo" "in_archive" "on_a_server"
-        "read_only_archive" "no_archive")
+        "nothing_selected" "not_one_selected" "not_in_folder" "not_in_recycle_bin" "nothing_to_paste" "nothing_copied" "nothing_behind"
+        "nothing_ahead" "at_the_top" "not_split" "not_a_folder" "nothing_to_undo" "nothing_to_redo"
+        "no_closed_tab" "nothing_to_bring_back" "no_such_pin" "no_workspace" "in_archive" "on_a_server"
+        "read_only_archive" "no_archive" "private_window")
 }
 
 /// Such as "changed 2 hours ago".

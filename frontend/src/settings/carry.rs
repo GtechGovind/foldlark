@@ -103,7 +103,7 @@ fn tell_end<T: Send + 'static>(
     cx.spawn(async move |cx| {
         let end = started.next().await;
         cx.update(|cx| {
-            app::settings_changed(cx);
+            app::follow_changes(cx);
             let words = match end {
                 Some(Ok(end)) => done(end),
                 Some(Err(_)) | None => Some(failed),

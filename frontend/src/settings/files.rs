@@ -2,7 +2,7 @@
 
 use backend_core::{
     items::SortBy,
-    settings::{Settings, Terminal, ViewAs},
+    settings::{ColumnId, Settings, Terminal, ViewAs},
 };
 
 use super::options::{Control::*, Group, Page, Part, Pick, Range, Setting, Words};
@@ -29,7 +29,10 @@ pub const PAGE: Page = Page {
                     },
                     Setting {
                         label: "settings.show_checksums",
-                        control: Switch(|now| now.show_checksums, |new, is_on| new.show_checksums = is_on),
+                        control: Switch(
+                            |now| now.shows_column(&ColumnId::Checksum),
+                            |new, is_on| new.show_column(&ColumnId::Checksum, is_on),
+                        ),
                     },
                     Setting {
                         label: "settings.show_protected",

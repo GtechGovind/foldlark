@@ -10,7 +10,7 @@ mod table;
 mod taken;
 mod written;
 
-pub use encoding::{Encoding, detect, read_text};
+pub use encoding::{Encoding, detect, read_text, to_text};
 pub use hex::{hex_letters, hex_place, hex_row};
 pub use json::{JsonLine, JsonValue, read_json, write_json};
 pub use lines::{Line, Page, TextFile};

@@ -1,9 +1,11 @@
 //! Installed apps and Settings pages.
 
+mod clock;
 mod editors;
 mod recent;
 mod settings_pages;
 
+pub use clock::clock_offset_at;
 pub(crate) use editors::editor_for;
 pub use editors::{Editor, editors};
 pub use recent::{

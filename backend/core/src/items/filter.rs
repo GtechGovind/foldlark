@@ -119,6 +119,11 @@ impl Filter {
         text.split_whitespace().map(Rule::word).collect::<Result<_, _>>().map(Self)
     }
 
+    /// Whether a name fits every rule.
+    pub fn fits(&self, name: &str) -> bool {
+        self.0.iter().all(|rule| rule.fits(name))
+    }
+
     /// Goes through `sorted` and keeps the rows to draw. `None` when stopped.
     pub fn apply(&self, items: &[Item], sorted: &[usize], show: Show, stopped: &dyn Fn() -> bool) -> Option<Filtered> {
         let job = Job::start(events::FILTER_APPLY);
@@ -133,7 +138,7 @@ impl Filter {
                 if !show.allows(item) {
                     continue;
                 }
-                if self.0.iter().all(|rule| rule.fits(&item.name)) {
+                if self.fits(&item.name) {
                     visible.push(position);
                 } else {
                     filtered_out += 1;

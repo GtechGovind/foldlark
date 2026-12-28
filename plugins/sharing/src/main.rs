@@ -11,7 +11,7 @@ use plugin_sharing::{
     desk::Desk,
     files::{Code, look},
     nearby::{Around, Book},
-    network::{address, pc_name},
+    network::{address, door, pc_name},
     page::{self, Order},
     quick::{self, Me},
 };
@@ -37,7 +37,7 @@ fn answer(question: Question, reply: &Reply, desk: &Desk, book: &Book) -> Result
             quick::send(to, &Me::new(&pc_name())?, &files, &stopped, &|step: Step| _ = reply.part(&step))
         }
         Question::Page { items, into } => {
-            page::serve(&page::listen(address()?)?, Order { items, into, desk, tell: &tell, stopped: &stopped })
+            page::serve(&door::open(address()?)?, Order { items, into, desk, tell: &tell, stopped: &stopped })
         }
         Question::Answer { request, accept } => {
             desk.answer(request, accept);

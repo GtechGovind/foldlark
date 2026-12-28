@@ -21,6 +21,9 @@ windows = { workspace = true, features = [
     "Win32_System_WindowsProgramming",
 ] }
 
+[dev-dependencies]
+windows = { workspace = true, features = ["Win32_System_LibraryLoader"] }
+
 [[test]]
 name = "calls"
 # This test starts itself again as the plugin, so it needs its own main function.

@@ -68,6 +68,7 @@ impl Properties {
             (Some(code), _) => self.problem(code, cx).into_any_element(),
             (None, None) => note("properties.reading", cx).into_any_element(),
             (None, Some(_)) => match self.page {
+                Page::General if self.is_drive() => self.drive_page(cx).into_any_element(),
                 Page::General => self.general(cx).into_any_element(),
                 Page::Details => self.details_page(cx).into_any_element(),
                 Page::Safety => self.safety_page(cx),
@@ -87,11 +88,19 @@ impl Properties {
             .child(self.foot(cx))
     }
 
-    fn head(&self, cx: &Context<Self>) -> Div {
-        let kind = match self.items.as_slice() {
+    fn head_kind(&self) -> Kind {
+        match self.items.as_slice() {
             _ if self.facts.as_ref().is_some_and(|facts| facts.folders > 0 && facts.files == 0) => Kind::Folder,
             [one, ..] => Kind::of_ending(&one.extension().unwrap_or_default().to_string_lossy()),
             [] => Kind::Other,
+        }
+    }
+
+    fn head(&self, cx: &Context<Self>) -> Div {
+        let picture = if self.is_drive() {
+            icon("drive", px(30.)).text_color(colors(cx).text).into_any_element()
+        } else {
+            kind_icon(self.head_kind(), 34., cx).into_any_element()
         };
         div()
             .flex()
@@ -101,7 +110,7 @@ impl Properties {
             .h(px(76.))
             .pl(px(26.))
             .pr(px(14.))
-            .child(kind_icon(kind, 34., cx))
+            .child(picture)
             .child(
                 div()
                     .flex_1()

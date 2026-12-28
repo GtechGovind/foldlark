@@ -3,7 +3,7 @@ use std::fs;
 use super::*;
 use crate::Engine;
 
-struct Folder(PathBuf);
+struct Folder(crate::free_folder::FreeFolder);
 
 impl Folder {
     fn new(name: &str) -> Self {
@@ -14,12 +14,6 @@ impl Folder {
 
     fn write(&self, name: &str, text: &str) {
         fs::write(self.0.join("logs").join(name), text).unwrap();
-    }
-}
-
-impl Drop for Folder {
-    fn drop(&mut self) {
-        let _ = fs::remove_dir_all(&self.0);
     }
 }
 

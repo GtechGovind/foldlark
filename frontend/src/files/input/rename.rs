@@ -1,10 +1,11 @@
 //! Renaming in place: a text box where the name was.
 
 use backend_core::{
-    navigation::Place,
+    items::ItemKind,
+    navigation::{Place, is_remote},
     operations::{
         OperationError,
-        names::{check_name, split_ending},
+        names::{self, check_name, is_same_name, split_ending},
     },
 };
 use gpui::{
@@ -28,6 +29,8 @@ pub struct Renaming {
     pub item: usize,
     input: Entity<InputState>,
     problem: Option<Problem>,
+    /// A folder that was just made. Its name can be several folders, such as `a\b`.
+    is_new: bool,
     _events: [Subscription; 2],
 }
 
@@ -79,9 +82,20 @@ impl FolderView {
             // The pane may be closing.
             let _ = this.update(cx, |this, cx| this.leave_rename(step, window, cx));
         });
-        self.renaming = Some(Renaming { item, input, problem: None, _events: [events, keys] });
+        self.renaming = Some(Renaming { item, input, problem: None, is_new: false, _events: [events, keys] });
         self.reveal(row);
         cx.notify();
+    }
+
+    /// The item being renamed was just made, for this.
+    pub(in crate::files) fn name_new(&mut self) {
+        // Several folders at once are only made on the disk.
+        let on_disk = self.rows.archive.is_none();
+        let Some(item) = self.renaming.as_ref().map(|renaming| renaming.item) else { return };
+        let on_disk = on_disk && self.path(item).is_some_and(|path| !is_remote(&path));
+        if let Some(renaming) = &mut self.renaming {
+            renaming.is_new = on_disk && self.rows.items[item].kind == ItemKind::Folder;
+        }
     }
 
     /// `None` gives up. A step saves and renames the item that many rows further down.
@@ -111,10 +125,14 @@ impl FolderView {
             return false;
         }
         let name = renaming.input.read(cx).value().to_string();
-        let item = renaming.item;
+        let (item, is_nested) = (renaming.item, renaming.is_new && is_nested(&name));
         self.renaming = None;
         if let Some(path) = self.path(item).filter(|_| self.rows.items[item].name != name) {
-            self.ask(Command::Work(FileWork::Rename { item: path, name }), window, cx);
+            let work = match names::nested_names(&name) {
+                Ok(names) if is_nested => FileWork::Nest { folder: path, names },
+                _ => FileWork::Rename { item: path, name },
+            };
+            self.ask(Command::Work(work), window, cx);
         }
         cx.notify();
         true
@@ -133,10 +151,14 @@ impl FolderView {
         let name = renaming.input.read(cx).value();
         let is_taken = |(position, item): (usize, &backend_core::items::Item)| {
             position != renaming.item
-                && item.name.eq_ignore_ascii_case(&name)
+                && is_same_name(&item.name, &name)
                 && self.rows.below.folder(position) == self.rows.below.folder(renaming.item)
         };
-        renaming.problem = match check_name(&name) {
+        let checked = match renaming.is_new && is_nested(&name) {
+            true => names::nested_names(&name).map(|_| ()),
+            false => check_name(&name),
+        };
+        renaming.problem = match checked {
             Err(error) => Some(Problem { text: explain(&error), is_final: true }),
             Ok(()) if self.rows.items.iter().enumerate().any(is_taken) => {
                 Some(Problem { text: t("files.name.taken").into(), is_final: false })
@@ -210,6 +232,11 @@ impl FolderView {
     }
 }
 
+/// Whether the name is a path of several folders.
+fn is_nested(name: &str) -> bool {
+    name.contains(['\\', '/'])
+}
+
 fn explain(error: &OperationError) -> String {
     match error {
         OperationError::EmptyName => t("files.name.empty").into(),
@@ -217,6 +244,7 @@ fn explain(error: &OperationError) -> String {
         OperationError::ForbiddenCharacter(letter) => t_with("files.name.forbidden", letter),
         OperationError::ReservedName => t("files.name.reserved").into(),
         OperationError::EndsWithDotOrSpace => t("files.name.dot_or_space").into(),
+        OperationError::LeavesFolder => t("files.name.leaves_folder").into(),
         OperationError::NameTooLong => t("files.name.too_long").into(),
         _ => t("files.name.refused").into(),
     }

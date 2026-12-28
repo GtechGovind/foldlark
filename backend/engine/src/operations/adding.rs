@@ -13,7 +13,9 @@ use backend_core::{
 use plugin_api::archives::{Added, Changes, Source};
 
 use super::{
-    Question, Reply, look,
+    Question, Reply,
+    check::{Trouble, unreadable_in},
+    look,
     work::{Unit, Worker},
 };
 use crate::archives::{Contents, Place, Staging, contents, names};
@@ -76,6 +78,9 @@ impl Worker<'_> {
             real = self.unpack_for_adding(items, &beside)?;
             staging = Some(beside);
         } else {
+            if !self.accepts(Trouble { room: None, items: unreadable_in(items, self.talk) }) {
+                return Ok(());
+            }
             real = items.to_vec();
             staging = None;
         }

@@ -11,7 +11,7 @@ use gpui::{
 
 use super::tests::{Test, item, many, named, rows};
 use super::*;
-use backend_core::items::SortBy;
+use backend_core::settings::ColumnId;
 
 /// The rows after everything that was there is gone and `names` came.
 fn instead(old: usize, names: &[&str]) -> FolderEvent {
@@ -165,7 +165,7 @@ fn a_narrow_pane_still_shows_names(cx: &mut TestAppContext) {
         assert!(name >= 140., "{name} of {width}");
     }
     // Nor can another column push them out.
-    test.view.update(test.cx, |view, cx| view.set_column(SortBy::Date, 480., cx));
+    test.view.update(test.cx, |view, cx| view.set_column(&ColumnId::Date, 480., cx));
     assert!(test.view.read_with(test.cx, |view, _| view.name_width()) >= 140.);
-    assert!(test.view.read_with(test.cx, |view, _| view.column_width(SortBy::Type).is_some()));
+    assert!(test.view.read_with(test.cx, |view, _| view.column_width(&ColumnId::Type).is_some()));
 }

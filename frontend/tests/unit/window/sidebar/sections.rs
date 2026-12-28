@@ -1,7 +1,7 @@
 use super::*;
-use Section::{Drives, Elsewhere, Pinned};
+use Section::{Drives, Elsewhere, Folders, Pinned};
 
-fn order(sections: &Sections) -> [Section; 3] {
+fn order(sections: &Sections) -> [Section; 4] {
     sections.0.map(|shown| shown.section)
 }
 
@@ -9,16 +9,18 @@ fn order(sections: &Sections) -> [Section; 3] {
 fn changes_survive_a_restart() {
     let mut settings = Settings::default();
     let mut sections = Sections::read(&settings);
-    assert_eq!(order(&sections), [Pinned, Drives, Elsewhere]);
+    assert_eq!(order(&sections), [Pinned, Drives, Elsewhere, Folders]);
+    // The tree reads the disk, so nobody gets it unasked.
+    assert!(sections.0.iter().all(|shown| shown.is_folded == (shown.section == Folders)));
     sections.move_to(Elsewhere, Pinned);
     sections.change(Drives, |shown| shown.is_folded = true);
     sections.change(Pinned, |shown| shown.is_hidden = true);
-    assert_eq!(order(&sections), [Elsewhere, Pinned, Drives]);
+    assert_eq!(order(&sections), [Elsewhere, Pinned, Drives, Folders]);
     sections.write(&mut settings);
     assert_eq!(Sections::read(&settings), sections);
     // The keyboard jumps over what is hidden.
     assert_eq!(sections.neighbour(Drives, false), Some(Elsewhere));
-    assert_eq!(sections.neighbour(Drives, true), None);
+    assert_eq!(sections.neighbour(Folders, true), None);
 }
 
 #[test]
@@ -34,6 +36,6 @@ fn a_strange_file_never_loses_or_doubles_a_section() {
         for section in Section::ALL {
             assert_eq!(order(&sections).iter().filter(|other| **other == section).count(), 1);
         }
-        assert!(sections.0.iter().all(|shown| !shown.is_folded && !shown.is_hidden));
+        assert!(sections.0.iter().all(|shown| shown.is_folded == (shown.section == Folders) && !shown.is_hidden));
     }
 }

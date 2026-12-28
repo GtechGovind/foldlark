@@ -83,7 +83,7 @@ impl MainWindow {
     /// Columns always end with a preview.
     fn is_in_columns(&self, cx: &Context<Self>) -> bool {
         let folder = self.active_pane().and_then(|pane| pane.shown_folder());
-        folder.is_some_and(|folder| folder.read(cx).view().view_as == ViewAs::Columns)
+        folder.is_some_and(|folder| folder.read(cx).view(cx).view_as == ViewAs::Columns)
     }
 
     /// Looks into the file when another one is selected.

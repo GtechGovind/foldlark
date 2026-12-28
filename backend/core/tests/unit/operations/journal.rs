@@ -48,6 +48,7 @@ impl Desk {
             | Step::Rename { from, to }
             | Step::Unpack { from, to }
             | Step::Restore { bin: from, to } => fs::rename(from, to).unwrap(),
+            Step::Link { from, to, .. } => fs::hard_link(from, to).unwrap(),
             Step::New { path, kind: ItemKind::Folder } => fs::create_dir(path).unwrap(),
             Step::New { path, .. } => fs::write(path, "").unwrap(),
             Step::Recycle { path } => {
@@ -299,13 +300,49 @@ fn helper_stops_between_the_writes() {
     let store = Store::open(&folder.join("data.db")).unwrap().0;
     let steps = one_of_each(&folder.join("work"));
     // The owner of this folder is the parent process, so it must stay when this one ends.
-    let desk = std::mem::ManuallyDrop::new(Desk { folder: TempFolder(folder.clone()), store });
+    let desk =
+        std::mem::ManuallyDrop::new(Desk { folder: TempFolder(crate::free_folder::FreeFolder(folder.clone())), store });
     let operation = begin(&desk.store, OperationKind::Move).unwrap();
     let ids = plan(&desk.store, operation, &steps).unwrap();
     desk.finish(&ids[..3], &steps[..3]);
     desk.carry_out(&steps[3]);
     fs::write(folder.join("ready"), "").unwrap();
     std::thread::sleep(Duration::from_secs(60));
+}
+
+#[test]
+fn links_come_back_from_the_database_as_they_were() {
+    let mut desk = Desk::new();
+    fs::write(desk.path("a"), "a").unwrap();
+    let steps =
+        LinkKind::ALL.map(|kind| Step::Link { from: desk.path("a"), to: desk.path(&format!("{kind:?}")), kind });
+    let operation = desk.run(OperationKind::Link, &steps);
+    desk.restart();
+    assert_eq!(history(&desk.store, 9).unwrap()[0].kind, OperationKind::Link);
+    let plan = undo_plan(&desk.store, operation).unwrap();
+    assert_eq!(plan.steps.len(), 4);
+    assert!(plan.steps.iter().all(|step| matches!(step.step, Step::Recycle { .. })));
+    assert_eq!(desk.reverse(operation, Direction::Undo), 4);
+    assert!(desk.path("a").exists() && !desk.path("Hard").exists());
+}
+
+#[test]
+fn a_long_history_is_shortened_but_keeps_what_was_cut_off() {
+    let desk = Desk::new();
+    let make = |name: String| [Step::New { path: desk.path(&name), kind: ItemKind::File }];
+    // Cut off: planned, and nobody knows how it ended.
+    let cut = begin(&desk.store, OperationKind::New).unwrap();
+    plan(&desk.store, cut, &make("cut".into())).unwrap();
+    let ids: Vec<_> = (0..6).map(|number| desk.run(OperationKind::New, &make(number.to_string()))).collect();
+    assert_eq!(shorten(&desk.store, 2).unwrap(), 4);
+    let left: Vec<_> = history(&desk.store, 99).unwrap().iter().map(|entry| entry.id).collect();
+    assert!(left.starts_with(&[ids[5], ids[4]]) && left.len() <= 3, "{left:?}");
+    assert_eq!(cut_off(&desk.store).unwrap().len(), 1);
+    assert_eq!(shorten(&desk.store, 2).unwrap(), 0);
+    // The newest can still be undone, and clearing touches no file.
+    assert_eq!(desk.reverse(ids[5], Direction::Undo), 1);
+    assert_eq!(shorten(&desk.store, 0).unwrap(), 2);
+    assert!(desk.path("4").exists());
 }
 
 #[test]

@@ -1,13 +1,17 @@
 //! Makes the settings visible: colours, glass and motion, in every window.
 
-use backend_core::settings::{Motion, Settings};
+use backend_core::{
+    logs::{Job, events},
+    settings::{Motion, Settings, Touch},
+};
 use gpui::App;
 
-use super::{Backend, dialogs, own_theme, summon, taskbar};
+use super::{Backend, dialogs, own_theme, rules::follow_rules, summon, taskbar};
 use crate::{
     ui::{
         keys, language, motion,
         theme::{self, WindowsEase},
+        touch,
     },
     window,
 };
@@ -26,14 +30,34 @@ pub(super) fn show_look(cx: &mut App) {
     cx.set_reduce_motion(settings.motion == Motion::Off || !has_animations);
     keys::set(&settings, cx);
     motion::set(&settings, cx);
+    match settings.touch {
+        Touch::Automatic => {}
+        now => set_touch_mode(now == Touch::On, cx),
+    }
     theme::apply(&settings, cx);
 }
 
-/// Shows changed settings in every window.
-pub fn settings_changed(cx: &mut App) {
+/// Makes everything large enough for fingers, or as it was.
+pub fn set_touch_mode(is_on: bool, cx: &mut App) {
+    if touch::is_on() == is_on {
+        return;
+    }
+    let job = Job::start(events::TOUCH_MODE);
+    touch::set(is_on);
+    // Later, because the window that asks is busy with this right now.
+    cx.defer(move |cx| {
+        apply_look(cx);
+        window::settings_changed(cx);
+        job.done(Some(u64::from(is_on)));
+    });
+}
+
+/// Shows changed settings everywhere, whoever changed them. All that depends on a setting is here.
+pub fn follow_changes(cx: &mut App) {
     apply_look(cx);
     window::settings_changed(cx);
     taskbar::settings_changed(cx);
+    follow_rules(cx);
     summon::follow(cx);
     dialogs::follow(cx);
 }
@@ -42,7 +66,7 @@ pub fn settings_changed(cx: &mut App) {
 pub fn change_settings(change: impl FnOnce(&mut Settings), cx: &mut App) {
     let saved = Backend::engine(cx).settings.change_later(change);
     // Later, because the window that asks is busy with this right now.
-    cx.defer(settings_changed);
+    cx.defer(follow_changes);
     let Ok(saved) = saved else { return window::tell("window.busy", cx) };
     cx.spawn(async move |cx| {
         if let Some(code) = saved.next().await {

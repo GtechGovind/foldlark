@@ -10,3 +10,4 @@ pub mod servers;
 pub mod text;
 pub mod theme;
 pub mod theme_file;
+pub mod touch;

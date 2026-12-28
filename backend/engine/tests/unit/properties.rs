@@ -1,19 +1,12 @@
-use std::{
-    fs,
-    path::PathBuf,
-    sync::atomic::{AtomicU32, Ordering},
-};
+use std::{fs, path::PathBuf};
 
 use super::*;
 
-struct Folder(PathBuf);
+struct Folder(crate::free_folder::FreeFolder);
 
 impl Folder {
     fn new() -> Self {
-        static NEXT: AtomicU32 = AtomicU32::new(0);
-        let name = format!("engine-properties-{}-{}", std::process::id(), NEXT.fetch_add(1, Ordering::Relaxed));
-        let path = std::env::temp_dir().join(name);
-        fs::create_dir(&path).unwrap();
+        let path = crate::free_folder::free_folder("engine-properties");
         Self(path)
     }
 
@@ -22,12 +15,6 @@ impl Folder {
         fs::create_dir_all(path.parent().unwrap()).unwrap();
         fs::write(&path, text).unwrap();
         path
-    }
-}
-
-impl Drop for Folder {
-    fn drop(&mut self) {
-        let _ = fs::remove_dir_all(&self.0);
     }
 }
 
@@ -132,4 +119,38 @@ fn folders_and_libraries_have_more_to_change() {
     // What only has the ending is a file like any other.
     let (facts, ..) = read(vec![folder.file("a.lnk", "text")]);
     assert!(!facts.fields.iter().any(|(field, _)| *field == Field::ShortcutTarget));
+}
+
+/// Only reads. Which health the disk of this PC has is not for a test to say.
+#[test]
+fn a_whole_drive_tells_its_space_and_health_and_is_not_counted() {
+    let drive = PathBuf::from(std::env::var("SystemDrive").unwrap() + "\\");
+    let job = Properties.open(vec![drive], NAMES).unwrap();
+    let events: Vec<_> = std::iter::from_fn(|| job.next_blocking()).collect();
+    let [Event::Facts(facts), Event::Details(details), Event::Drive(volume), Event::Disk(Some(disk))] = &events[..]
+    else {
+        panic!("{events:?}")
+    };
+    assert!(facts.is_drive && details.is_empty() && volume.space.total > volume.space.free);
+    assert_ne!(disk.condition, Condition::Asleep);
+}
+
+#[test]
+fn a_drive_that_is_gone_still_opens() {
+    // A letter that nobody has, or else there is nothing to test.
+    let gone =
+        (b'B'..=b'Z').map(|letter| PathBuf::from(format!("{}:\\", char::from(letter)))).find(|root| !root.exists());
+    let Some(gone) = gone else { return };
+    let job = Properties.open(vec![gone], NAMES).unwrap();
+    assert!(matches!(job.next_blocking(), Some(Event::Facts(facts)) if facts.is_drive && facts.about.is_none()));
+    let last = std::iter::from_fn(|| job.next_blocking()).last();
+    assert!(matches!(last, Some(Event::Disk(None))), "{last:?}");
+}
+
+#[test]
+fn only_the_top_of_a_drive_is_a_drive() {
+    let is = |path: &str| whole_drive(&[path.into()]).is_some();
+    assert!(is(r"C:\") && is(r"d:\"));
+    assert!(!is(r"C:\a") && !is(r"\\server\share\") && !is(r"\\.\@Office\"));
+    assert_eq!(whole_drive(&[r"C:\".into(), r"D:\".into()]), None);
 }

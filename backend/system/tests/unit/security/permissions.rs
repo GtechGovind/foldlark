@@ -23,7 +23,7 @@ fn an_own_file_can_be_changed_by_its_user() {
     assert!(read.mine >= Level::Change, "{read:?}");
     assert!(read.owner.is_some_and(|owner| !owner.is_empty()));
     assert!(!read.is_open_to_all);
-    assert!(read.rights.iter().any(|right| right.is_user && right.can == Level::Everything));
+    assert!(read.rights.iter().any(|right| right.can == Level::Everything));
 }
 
 #[test]

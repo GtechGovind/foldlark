@@ -31,5 +31,4 @@ fn pins_and_recent_folders_are_there_once() {
     list.has_recent = false;
     assert!(groups(&home, &list)[1].folders.is_empty());
     drop(home);
-    let _ = fs::remove_dir_all(&folder);
 }

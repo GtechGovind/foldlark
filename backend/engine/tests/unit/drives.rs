@@ -1,19 +1,12 @@
-use super::*;
+use super::{folders::MOST_FOLDERS, *};
 
 /// A folder of its own under the system temp folder, removed at the end.
-struct Folder(PathBuf);
+struct Folder(crate::free_folder::FreeFolder);
 
 impl Folder {
     fn new(test: &str) -> Self {
-        let path = std::env::temp_dir().join(format!("drives-test-{test}-{}", std::process::id()));
-        fs::create_dir(&path).unwrap();
+        let path = crate::free_folder::free_folder(&format!("drives-test-{test}"));
         Self(path)
-    }
-}
-
-impl Drop for Folder {
-    fn drop(&mut self) {
-        let _ = fs::remove_dir_all(&self.0);
     }
 }
 
@@ -53,10 +46,11 @@ fn a_long_list_of_folders_is_cut() {
     for number in 0..=MOST_FOLDERS {
         fs::create_dir(folder.0.join(number.to_string())).unwrap();
     }
-    let inside = folders_in(&folder.0, false, &Cancel::default()).unwrap().unwrap();
+    let Drives(archives) = drives();
+    let inside = first_folders_in(&folder.0, false, &archives, &Cancel::default()).unwrap().unwrap();
     assert_eq!((inside.folders.len(), inside.has_more), (MOST_FOLDERS, true));
     assert_eq!(
-        folders_in(&folder.0, false, &{
+        first_folders_in(&folder.0, false, &archives, &{
             let cancel = Cancel::default();
             cancel.stop();
             cancel

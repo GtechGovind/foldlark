@@ -13,6 +13,7 @@
   "command.not_started": "Windows konnte Foldlark nicht starten.",
   "command.path_added": "Neu geöffnete Terminals finden lark ab jetzt aus jedem Ordner.",
   "command.path_removed": "Neu geöffnete Terminals finden lark ab jetzt nicht mehr.",
+  "command.path_portable": "Diese Kopie läuft aus einem Ordner und lässt Windows, wie es ist. Bitte mit dem ganzen Pfad starten.",
   "command.path_failed": "Windows hat die Liste der Ordner nicht geändert. Sie ist wie vorher.",
   "command.not_now": "Das geht gerade nicht ({}).",
   "command.not_now.no_window": "Es ist kein Fenster offen. Bitte erst einen Ordner öffnen.",

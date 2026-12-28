@@ -47,7 +47,6 @@ fn windows_reads_a_word_or_says_which_language_is_missing() {
     fs::write(&path, picture_of("THE HILL FILE TITLE".replace(' ', "").as_str())).unwrap();
     let found = picture_text(&path, &|| false);
     let stopped = picture_text(&path, &|| true);
-    fs::remove_dir_all(&folder).unwrap();
     let found = found.unwrap();
     // A PC without any reader names the languages.
     if OcrEngine::TryCreateFromUserProfileLanguages().is_ok() {

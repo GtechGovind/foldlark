@@ -8,7 +8,8 @@ use gpui::{
 
 use super::{
     layer::MenuLayer,
-    place::{LINE, PADDING, ROW, TILE, TILE_GAP},
+    open::USUAL,
+    place::{LINE, PADDING, TILE, TILE_GAP, row as row_height},
     rows::{Choice, Menu, Row},
 };
 use crate::ui::{
@@ -31,8 +32,9 @@ struct Part<'a> {
 
 impl Render for MenuLayer {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
-        let Some(open) = &self.open else { return div().children(self.naming_box(cx)) };
-        let (area, area_beside) = open.areas(window);
+        let usual = self.usual_others.unwrap_or(USUAL);
+        let Some(open) = &mut self.open else { return div().children(self.naming_box(cx)) };
+        let (area, area_beside) = open.areas(usual, window);
         let in_first = open.beside.as_ref().is_none_or(|beside| !beside.has_keyboard);
         let first = Part {
             menu: &open.menu,
@@ -169,7 +171,7 @@ fn line_of(row: &Row, at: usize, part: Part, cx: &mut Context<MenuLayer>) -> imp
     let has_icons = part.menu.all().any(|row| row.icon.is_some() || row.picture.is_some());
     let hint = hint(row, cx);
     part_of(row, at, part, cx)
-        .h(ROW)
+        .h(row_height())
         .gap(px(13.))
         .px(px(12.))
         .rounded(px(10.))

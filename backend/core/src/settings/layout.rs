@@ -79,7 +79,7 @@ pub fn home_parts(names: &[String]) -> Vec<HomePart> {
 pub(super) fn toolbar() -> Vec<String> {
     use ActionId::*;
     let edit = [Cut, Copy, Paste, Rename, Delete].map(Tool::Action);
-    let view = [ViewDetails, ViewIcons, SplitPanes, OpenTerminal].map(Tool::Action);
+    let view = [ViewDetails, ViewIcons, SplitPanes, SplitDown, OpenTerminal].map(Tool::Action);
     let tools = edit.into_iter().chain([Tool::Gap, Tool::Arrange]).chain(view).chain([Tool::Gap, Tool::New]);
     tools.map(|tool| tool.name().into()).collect()
 }

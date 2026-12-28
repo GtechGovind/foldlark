@@ -1,6 +1,6 @@
-//! The shortcuts that matter most, on one page. All others are shown next to their action in Ctrl K.
+//! Every action with a shortcut, on one page. The ones that matter most come first.
 
-use backend_core::actions::{ActionId, Keys};
+use backend_core::actions::{ACTIONS, ActionId, Area, Keys};
 use gpui::{
     AnyElement, App, Context, Div, FontWeight, InteractiveElement, IntoElement, ParentElement, Role,
     StatefulInteractiveElement, Styled, Window, div, px,
@@ -14,11 +14,12 @@ use super::{
 };
 use crate::{
     app::Backend,
+    transfers::sheet,
     ui::{
         controls::icon_button,
         keys::keys,
         text::t,
-        theme::{colors, letters, shadow},
+        theme::{colors, letters},
     },
 };
 
@@ -75,19 +76,11 @@ pub fn show_help(window: &mut Window, cx: &mut App) {
             .gap(px(48.))
             .px(px(28.))
             .pb(px(26.))
-            .child(column("settings.help.files", FILES.iter().map(|(name, id)| line(name, *id, cx)).collect(), cx))
+            .child(column("settings.help.files", file_lines(cx), cx))
             .child(column("settings.help.window", window_lines(cx), cx));
-        dialog
-            .close_button(false)
+        let inside = div().child(head(cx)).child(div().max_h(tallest).child(columns).overflow_y_scrollbar());
+        sheet(dialog, WIDTH, 0., t("settings.help.title"), inside, cx)
             .margin_top(if whole.height > px(TOP * 2. + 640.) { px(TOP) } else { top })
-            .w(px(WIDTH))
-            .p_0()
-            .rounded(px(22.))
-            .border_0()
-            .bg(colors(cx).panel)
-            .shadow(shadow(true, cx))
-            .child(head(cx))
-            .child(div().max_h(tallest).child(columns).overflow_y_scrollbar())
     });
 }
 
@@ -124,6 +117,25 @@ fn column(title: &'static str, lines: Vec<AnyElement>, cx: &App) -> Div {
     div().flex_1().min_w_0().child(title).children(lines)
 }
 
+fn file_lines(cx: &App) -> Vec<AnyElement> {
+    FILES.into_iter().chain(others(Area::Files, cx)).map(|(name, id)| line(name, id, cx)).collect()
+}
+
+/// Every line that stands for an action.
+#[cfg(test)]
+pub(super) fn all(cx: &App) -> Vec<(&'static str, ActionId)> {
+    let named = FILES.into_iter().chain(PLACES).chain(REST);
+    named.chain(others(Area::Files, cx)).chain(others(Area::Window, cx)).collect()
+}
+
+/// The actions with a shortcut that have no short name above, in the order of the one list.
+fn others(area: Area, cx: &App) -> impl Iterator<Item = (&'static str, ActionId)> {
+    let is_named = |id| FILES.iter().chain(&PLACES).chain(&REST).any(|(_, named)| *named == id);
+    let has_shortcut = |id| keys(cx).of(id).next().is_some();
+    let others = ACTIONS.iter().filter(move |it| it.area == area && has_shortcut(it.id) && !is_named(it.id));
+    others.map(|action| (action.name, action.id))
+}
+
 fn window_lines(cx: &App) -> Vec<AnyElement> {
     let (scroll, swipe) = Backend::engine(cx).settings.read(|settings| (settings.stack_scroll, settings.swipe));
     let mut lines: Vec<_> = PLACES.iter().map(|(name, id)| line(name, *id, cx)).collect();
@@ -135,7 +147,7 @@ fn window_lines(cx: &App) -> Vec<AnyElement> {
     if swipe {
         lines.push(with_caps("settings.help.swipe", key_caps([t("settings.help.key.swipe").to_string()], cx), cx));
     }
-    lines.extend(REST.iter().map(|(name, id)| line(name, *id, cx)));
+    lines.extend(REST.into_iter().chain(others(Area::Window, cx)).map(|(name, id)| line(name, id, cx)));
     lines
 }
 

@@ -1,9 +1,6 @@
 use std::{
     cell::RefCell,
-    fs,
-    path::PathBuf,
-    sync::atomic::{AtomicU32, Ordering},
-    thread,
+    fs, thread,
     time::{Duration, Instant},
 };
 
@@ -23,27 +20,12 @@ use crate::{
 };
 
 /// A fresh folder under the system temp folder that removes itself.
-struct TestFolder(PathBuf);
+struct TestFolder(crate::free_folder::FreeFolder);
 
 impl TestFolder {
     fn new() -> Self {
-        static NEXT: AtomicU32 = AtomicU32::new(0);
-        let name = format!("home-view-test-{}-{}", std::process::id(), NEXT.fetch_add(1, Ordering::Relaxed));
-        let folder = std::env::temp_dir().join(name);
-        fs::create_dir(&folder).unwrap();
+        let folder = crate::free_folder::free_folder("home-view-test");
         Self(folder)
-    }
-}
-
-impl Drop for TestFolder {
-    fn drop(&mut self) {
-        // A worker may hold the database for another moment.
-        for _ in 0..200 {
-            if fs::remove_dir_all(&self.0).is_ok() {
-                break;
-            }
-            thread::sleep(Duration::from_millis(10));
-        }
     }
 }
 
@@ -141,7 +123,7 @@ fn show(view: &Entity<HomeView>, page: Page, cx: &mut VisualTestContext) {
 }
 
 fn pin(path: &str, state: PinState) -> Pin {
-    Pin { path: path.into(), kind: ItemKind::Folder, state }
+    Pin { path: path.into(), kind: ItemKind::Folder, state, group: None }
 }
 
 fn names(list: &[Rc<Item>]) -> Vec<&str> {

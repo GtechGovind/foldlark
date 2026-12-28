@@ -30,11 +30,11 @@ impl Palette {
     pub fn details(&self, cx: &Context<Self>) -> Option<impl IntoElement + use<>> {
         let (choice, colors) = (self.selected()?, colors(cx));
         let about = match choice {
-            Choice::Command(_, Some(needs)) => t(reason_key(*needs)).into(),
+            Choice::Command(_, Some(needs)) | Choice::Own(_, Some(needs)) => t(reason_key(*needs)).into(),
             Choice::File(found) => about_file(found),
             _ => choice.kind_name().into(),
         };
-        let is_command = matches!(choice, Choice::Command(..));
+        let is_command = matches!(choice, Choice::Command(..) | Choice::Own(..));
         let open = t(if is_command { "search.run" } else { "search.open" });
         let look = match (choice, &self.cover) {
             (Choice::File(_), Some(cover)) => cover.clone().into_any_element(),
@@ -129,7 +129,9 @@ impl Palette {
             Choice::Command(action, needs) => {
                 line(sign_of(action.id), if needs.is_some() { colors.muted } else { colors.text })
             }
+            Choice::Own(_, needs) => line("code", if needs.is_some() { colors.muted } else { colors.text }),
             Choice::Page(_) => line("gear", colors.text),
+            Choice::Workspace(_) => line("tab", colors.text),
             Choice::Words(_) => line("history", colors.text),
             Choice::App(app) => match self.icons.get(&app.launch_id) {
                 Some(Some(icon)) => img(icon.clone()).size(size).flex_none().into_any_element(),
@@ -178,10 +180,13 @@ pub fn sign_of(action: ActionId) -> &'static str {
         ActionId::GoBack => "back",
         ActionId::GoForward => "forward",
         ActionId::GoUp => "up",
+        ActionId::OpenStack => "down",
         ActionId::Refresh => "refresh",
         ActionId::NewWindow => "window",
         ActionId::NewPrivateWindow => "lock",
         ActionId::NewTab => "plus",
+        ActionId::ReopenTab | ActionId::BringBackSession => "history",
+        ActionId::FindVisited => "clock",
         ActionId::NextTab | ActionId::MoveTabRight | ActionId::Redo => "forward",
         ActionId::PreviousTab | ActionId::MoveTabLeft => "back",
         ActionId::MoveTabToWindow | ActionId::OpenInNewTab => "window",
@@ -190,6 +195,9 @@ pub fn sign_of(action: ActionId) -> &'static str {
         ActionId::SplitPanes => "split",
         ActionId::OpenPhotos => "image",
         ActionId::ImportPhotos => "download",
+        ActionId::SplitDown => "split-down",
+        ActionId::ShowTerminal => "terminal",
+        ActionId::SaveWorkspace | ActionId::RenameWorkspace | ActionId::RemoveWorkspace => "tab",
         ActionId::OpenRecycleBin | ActionId::EmptyRecycleBin | ActionId::Delete => "trash",
         ActionId::DeleteForever => "shredder",
         ActionId::ViewDetails | ActionId::ViewBelow => "list",
@@ -222,8 +230,10 @@ pub fn sign_of(action: ActionId) -> &'static str {
         ActionId::Preview | ActionId::ShowHidden | ActionId::ShowSystem => "eye",
         ActionId::Pin | ActionId::PinTab => "pin",
         ActionId::Cut => "cut",
-        ActionId::Copy | ActionId::CopyToOtherPane | ActionId::DuplicateTab => "copy",
-        ActionId::MoveToOtherPane => "move",
+        ActionId::PasteSpecial | ActionId::MakeLink => "link",
+        ActionId::FolderFromSelection => "folder-plus",
+        ActionId::Copy | ActionId::CopyTo | ActionId::CopyToOtherPane | ActionId::DuplicateTab => "copy",
+        ActionId::MoveTo | ActionId::MoveToOtherPane => "move",
         ActionId::Paste => "paste",
         ActionId::Rename | ActionId::EditAddress => "edit",
         ActionId::NewFolder => "folder-plus",
@@ -233,6 +243,33 @@ pub fn sign_of(action: ActionId) -> &'static str {
         ActionId::ShowCommands => "search",
         ActionId::OpenWith => "grid",
         ActionId::OpenInEditor => "code",
+        ActionId::PutOnShelf | ActionId::ShowShelf => "shelf",
+        ActionId::SwapPanes => "replace",
+        ActionId::OpenPin1
+        | ActionId::OpenPin2
+        | ActionId::OpenPin3
+        | ActionId::OpenPin4
+        | ActionId::OpenPin5
+        | ActionId::OpenPin6
+        | ActionId::OpenPin7
+        | ActionId::OpenPin8
+        | ActionId::OpenPin9 => "pin",
+        ActionId::SelectMatching | ActionId::SelectNext | ActionId::SelectPrevious => "check",
+        ActionId::SelectFirst => "up",
+        ActionId::SelectLast => "down",
+        ActionId::CopyName
+        | ActionId::CopyPathQuoted
+        | ActionId::CopyPathRelative
+        | ActionId::CopyPathNetwork
+        | ActionId::CopyPathLinux
+        | ActionId::CopyPathWeb => "link",
+        ActionId::Checksums => "shield",
+        ActionId::ChangePictures => "image",
+        ActionId::SplitInto10Mb | ActionId::SplitInto100Mb | ActionId::SplitInto1Gb | ActionId::SplitInto4Gb => "cut",
+        ActionId::JoinParts => "file-plus",
+        ActionId::FolderRules => "filter",
+        ActionId::EditCommands => "gear",
+        ActionId::SaveListAsText | ActionId::SaveListAsCsv | ActionId::SaveListAsJson | ActionId::PrintList => "list",
         _ => "terminal",
     }
 }

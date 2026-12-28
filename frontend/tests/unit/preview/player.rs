@@ -46,7 +46,8 @@ fn a_video_plays_jumps_and_waits_for_the_window(cx: &mut TestAppContext) {
 
     // A hidden window needs no pictures.
     cx.simulate_keystrokes("home k");
-    wait(&preview, cx, is(|view| view.is_playing && view.at > 0.1));
+    // A picture from before the jump may still arrive.
+    wait(&preview, cx, is(|view| view.is_playing && (0.1..3.).contains(&view.at)));
     let window = cx.update(|window, _| window.window_handle());
     cx.simulate_window_visibility_change(window, WindowVisibility::Hidden);
     cx.run_until_parked();

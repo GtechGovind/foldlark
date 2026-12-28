@@ -47,6 +47,7 @@ The installer is only needed for a release. It is described in [installer/README
 | [docs/architecture.md](docs/architecture.md) | The parts, which part may use which, and how the main jobs work |
 | [docs/code-guide.md](docs/code-guide.md) | How code is written here, and the limits for speed |
 | [docs/plugins.md](docs/plugins.md) | Writing a plugin |
+| [docs/add-ons.md](docs/add-ons.md) | Writing an add-on, a program of somebody else |
 | [docs/user-guide.md](docs/user-guide.md) | What the app does, screen by screen |
 | [docs/privacy.md](docs/privacy.md) | What the app stores |
 

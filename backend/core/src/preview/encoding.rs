@@ -52,6 +52,12 @@ pub fn detect(head: &[u8], whole: bool) -> Option<(Encoding, usize)> {
     Some((encoding, 0))
 }
 
+/// A whole small file as text, in whatever encoding it is. `None` when it is not text.
+pub fn to_text(file: &[u8]) -> Option<String> {
+    let (encoding, mark) = detect(file, true)?;
+    Some(encoding.decode(&file[mark..]))
+}
+
 /// Decides for text with wrong bytes. One bad byte must not spoil a whole UTF-8 file, and
 /// Windows-1252 text almost never has letters that are right in UTF-8.
 fn mostly_utf8(text: &[u8]) -> Encoding {

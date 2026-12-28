@@ -81,6 +81,7 @@ pub fn blocked(needs: Needs) -> &'static str {
         Needs::OnThisPc => "window.blocked.on_a_server",
         Needs::RecycleBin => "window.blocked.not_in_recycle_bin",
         Needs::Clipboard => "window.blocked.nothing_to_paste",
+        Needs::Content => "window.blocked.nothing_copied",
         Needs::Back => "window.blocked.nothing_behind",
         Needs::Forward => "window.blocked.nothing_ahead",
         Needs::Up => "window.blocked.at_the_top",
@@ -88,9 +89,14 @@ pub fn blocked(needs: Needs) -> &'static str {
         Needs::OtherFolder => "window.blocked.not_a_folder",
         Needs::Undo => "window.blocked.nothing_to_undo",
         Needs::Redo => "window.blocked.nothing_to_redo",
+        Needs::Pin(_) => "window.blocked.no_such_pin",
+        Needs::ClosedTab => "window.blocked.no_closed_tab",
+        Needs::LastSession => "window.blocked.nothing_to_bring_back",
+        Needs::Workspace => "window.blocked.no_workspace",
         Needs::OnDisk => "window.blocked.in_archive",
         Needs::CanChange => "window.blocked.read_only_archive",
         Needs::Archives | Needs::Packed => "window.blocked.no_archive",
+        Needs::Kept => "window.blocked.private_window",
     }
 }
 

@@ -3,20 +3,16 @@
 use std::{
     fs,
     path::{Path, PathBuf},
-    sync::atomic::{AtomicU32, Ordering},
 };
 
 use crate::Engine;
 
 /// A new folder under the system's temp folder, removed at the end of the test.
-pub struct TestFolder(PathBuf);
+pub struct TestFolder(crate::free_folder::FreeFolder);
 
 impl TestFolder {
     pub fn new() -> Self {
-        static NEXT: AtomicU32 = AtomicU32::new(0);
-        let name = format!("engine-media-test-{}-{}", std::process::id(), NEXT.fetch_add(1, Ordering::Relaxed));
-        let folder = std::env::temp_dir().join(name);
-        fs::create_dir(&folder).unwrap();
+        let folder = crate::free_folder::free_folder("engine-media-test");
         Self(folder)
     }
 
@@ -32,18 +28,6 @@ impl TestFolder {
     /// An engine with its own data folder inside this one.
     pub fn engine(&self) -> Engine {
         Engine::new(Path::new(&self.path("data")))
-    }
-}
-
-impl Drop for TestFolder {
-    fn drop(&mut self) {
-        // A cancelled worker may still finish its last file for a moment.
-        for _ in 0..50 {
-            if fs::remove_dir_all(&self.0).is_ok() {
-                return;
-            }
-            std::thread::sleep(std::time::Duration::from_millis(50));
-        }
     }
 }
 

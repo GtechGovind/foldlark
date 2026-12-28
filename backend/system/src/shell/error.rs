@@ -16,6 +16,10 @@ pub enum ShellError {
     Cancelled,
     /// No app is set for this kind of file, or the chosen app is gone.
     NoApp,
+    /// The program only runs as administrator.
+    NeedsAdmin,
+    /// A batch file could read this name as a command.
+    UnsafeName,
     /// Windows gave a reason that has no code of ours.
     Failed,
 }
@@ -28,6 +32,8 @@ impl ShellError {
             Self::AccessDenied => "access_denied",
             Self::Cancelled => "cancelled",
             Self::NoApp => "no_app",
+            Self::NeedsAdmin => "needs_admin",
+            Self::UnsafeName => "unsafe_name",
             Self::Failed => "failed",
         }
     }

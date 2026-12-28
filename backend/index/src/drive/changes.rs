@@ -115,6 +115,9 @@ impl Worker<'_> {
             if let Some(id) = id
                 && self.refresh(id, self.drive.root.join(path), everything && path == folder) != Err(ListError::Missing)
             {
+                // Its own date changes with what is inside, and Windows does not always tell: when a program that opened
+                // the folder by its number closes it, the new date gets into the list above without a message.
+                self.look_at(path);
                 done.insert(path.into());
                 return;
             }

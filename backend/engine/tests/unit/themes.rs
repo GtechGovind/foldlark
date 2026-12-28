@@ -1,7 +1,7 @@
 use super::*;
 use crate::Engine;
 
-struct Test(PathBuf, Themes);
+struct Test(crate::free_folder::FreeFolder, Themes);
 
 impl Test {
     fn new(name: &str) -> Self {
@@ -13,12 +13,6 @@ impl Test {
     fn save(&self, name: &str) -> String {
         let theme = ThemeFile { name: name.into(), ..ThemeFile::default() };
         self.1.save_new(theme).unwrap().next_blocking().unwrap().unwrap()
-    }
-}
-
-impl Drop for Test {
-    fn drop(&mut self) {
-        let _ = fs::remove_dir_all(&self.0);
     }
 }
 

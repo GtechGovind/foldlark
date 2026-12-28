@@ -3,19 +3,13 @@ use std::fs::File;
 use super::*;
 use crate::Engine;
 
-struct Folder(PathBuf, Media);
+struct Folder(crate::free_folder::FreeFolder, Media);
 
 impl Folder {
     fn new(name: &str) -> Self {
         let folder = crate::free_folder::free_folder(&format!("closer-{name}"));
         let media = Engine::new(&folder.join("data")).media;
         Self(folder, media)
-    }
-}
-
-impl Drop for Folder {
-    fn drop(&mut self) {
-        let _ = fs::remove_dir_all(&self.0);
     }
 }
 

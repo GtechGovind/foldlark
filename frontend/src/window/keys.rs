@@ -37,6 +37,9 @@ impl MainWindow {
                 return cx.stop_propagation();
             }
         }
+        if self.escapes_fan(&event.keystroke.key, focus, cx) {
+            return cx.stop_propagation();
+        }
         if focus == Focus::Files && !self.press(event, None, Focus::Other, window, cx) {
             let held = event.keystroke.modifiers;
             // Only what types. Enter and the like may be for something inside the list, such as a column name.

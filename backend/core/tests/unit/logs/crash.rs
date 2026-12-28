@@ -58,5 +58,4 @@ fn a_new_report_gets_its_date_and_only_the_newest_stay() {
     assert_eq!(reports.len(), KEEP);
     assert_eq!(fs::read_to_string(reports.last().unwrap()).unwrap(), "newest");
     assert!(folder.join("app.log").exists() && !folder.join(NEW).exists());
-    fs::remove_dir_all(&folder).unwrap();
 }

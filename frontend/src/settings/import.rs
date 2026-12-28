@@ -58,7 +58,7 @@ impl SettingsView {
         let work = cx.spawn(async move |view, cx| {
             let done = work.next().await.unwrap_or(Err("failed"));
             // Also when the page is closed by now, because the settings have changed.
-            cx.update(app::settings_changed);
+            cx.update(app::follow_changes);
             let _ = view.update(cx, |view, cx| {
                 view.from_explorer = FromExplorer::Done(done);
                 cx.notify();

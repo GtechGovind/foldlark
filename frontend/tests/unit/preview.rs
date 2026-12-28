@@ -3,10 +3,7 @@ use std::{
     fs,
     path::{Path, PathBuf},
     rc::Rc,
-    sync::{
-        Arc, Once,
-        atomic::{AtomicU32, Ordering},
-    },
+    sync::{Arc, Once},
     time::{Duration, Instant},
 };
 
@@ -21,14 +18,11 @@ use super::{picture::PictureView, text::TextView, *};
 use crate::ui::theme;
 
 /// A new folder under the system's temp folder, removed at the end of the test.
-pub struct TestFolder(PathBuf);
+pub struct TestFolder(crate::free_folder::FreeFolder);
 
 impl TestFolder {
     pub fn new() -> Self {
-        static NEXT: AtomicU32 = AtomicU32::new(0);
-        let name = format!("preview-test-{}-{}", std::process::id(), NEXT.fetch_add(1, Ordering::Relaxed));
-        let folder = std::env::temp_dir().join(name);
-        fs::create_dir(&folder).unwrap();
+        let folder = crate::free_folder::free_folder("preview-test");
         Self(folder)
     }
 
@@ -36,18 +30,6 @@ impl TestFolder {
         let path = self.0.join(name);
         fs::write(&path, bytes).unwrap();
         path
-    }
-}
-
-impl Drop for TestFolder {
-    fn drop(&mut self) {
-        // A cancelled worker may still finish its last file for a moment.
-        for _ in 0..50 {
-            if fs::remove_dir_all(&self.0).is_ok() {
-                return;
-            }
-            std::thread::sleep(Duration::from_millis(50));
-        }
     }
 }
 
@@ -166,6 +148,12 @@ fn a_picture_zooms_moves_and_rotates(cx: &mut TestAppContext) {
         });
     }
     wait(&preview, cx, |preview, cx| state(preview, cx).is_some_and(|state| state.pixels == (3000, 1500)));
+
+    let zoom = |cx: &mut VisualTestContext| preview.read_with(cx, |preview, cx| state(preview, cx).unwrap().zoom);
+    let before = zoom(cx);
+    let modifiers = Modifiers::none();
+    cx.simulate_event(gpui::PinchEvent { position: middle, delta: 0.1, modifiers, phase: gpui::TouchPhase::Moved });
+    assert!((zoom(cx) - before * 1.1).abs() < 0.01);
 
     cx.simulate_mouse_down(middle, MouseButton::Left, Modifiers::default());
     cx.simulate_mouse_move(middle + point(px(40.), px(0.)), MouseButton::Left, Modifiers::default());

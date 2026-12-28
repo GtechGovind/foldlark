@@ -3,6 +3,7 @@
 mod address;
 pub mod beacon;
 pub mod dns;
+pub mod door;
 pub mod presence;
 
 pub use address::address;

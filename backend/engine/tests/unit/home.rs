@@ -1,20 +1,14 @@
 //! Tests for `home.rs`.
 
 use super::*;
-use std::{
-    fs,
-    sync::atomic::{AtomicU32, Ordering},
-};
+use std::fs;
 
 /// A fresh folder under the system temp folder that removes itself.
-struct TestFolder(PathBuf);
+struct TestFolder(crate::free_folder::FreeFolder);
 
 impl TestFolder {
     fn new() -> Self {
-        static NEXT: AtomicU32 = AtomicU32::new(0);
-        let name = format!("engine-home-test-{}-{}", std::process::id(), NEXT.fetch_add(1, Ordering::Relaxed));
-        let folder = std::env::temp_dir().join(name);
-        fs::create_dir(&folder).unwrap();
+        let folder = crate::free_folder::free_folder("engine-home-test");
         Self(folder)
     }
 
@@ -27,18 +21,6 @@ impl TestFolder {
         fs::create_dir_all(path.parent().unwrap()).unwrap();
         fs::write(&path, "test").unwrap();
         path
-    }
-}
-
-impl Drop for TestFolder {
-    fn drop(&mut self) {
-        // A worker may hold the database for another moment.
-        for _ in 0..200 {
-            if fs::remove_dir_all(&self.0).is_ok() {
-                break;
-            }
-            thread::sleep(Duration::from_millis(10));
-        }
     }
 }
 
@@ -296,6 +278,36 @@ fn the_real_windows_lists_make_a_page_and_stopping_works() {
     let count = std::iter::from_fn(|| running.next_blocking()).count();
     assert_eq!(count, 2);
     drop(folder.home().page().unwrap());
+}
+
+#[test]
+fn pins_stay_together_in_their_groups() {
+    let folder = TestFolder::new();
+    let paths = ["a", "b", "c", "d"].map(|name| folder.file(name));
+    let home = folder.home();
+    for path in &paths {
+        finish(home.pin(path));
+    }
+    let shown = |home: &Home| -> Vec<String> {
+        let name = |pin: &Pin| pin.path.file_name().unwrap().to_string_lossy().into_owned();
+        home.pins().iter().map(|pin| format!("{}{}", pin.group.as_deref().unwrap_or(""), name(pin))).collect()
+    };
+    finish(home.group_pin(&paths[0], Some("W-".into())));
+    finish(home.group_pin(&paths[2], Some("W-".into())));
+    assert_eq!(shown(&home), ["b", "d", "W-a", "W-c"]);
+    // A pin joins the group it is dropped in, and leaves it the same way.
+    finish(home.move_pin(&paths[1], 3));
+    assert_eq!(shown(&home), ["d", "W-a", "W-c", "W-b"]);
+    finish(home.move_pin(&paths[0], 0));
+    assert_eq!(shown(&home), ["a", "d", "W-c", "W-b"]);
+    finish(home.rename_group("W-", Some("X-".into())));
+    // It survives a restart.
+    let again = folder.home();
+    again.watch_pins().recv_blocking().unwrap();
+    assert_eq!(shown(&again), ["a", "d", "X-c", "X-b"]);
+    finish(again.rename_group("X-", None));
+    finish(again.group_pin(&paths[0], Some("  ".into())));
+    assert_eq!(shown(&again), ["d", "c", "b", "a"]);
 }
 
 #[test]

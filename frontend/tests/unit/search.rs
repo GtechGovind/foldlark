@@ -15,11 +15,11 @@ use super::*;
 use crate::ui::{text::t_with, theme};
 
 /// A folder of our own with a few files, and one more for the engine's data.
-struct TestFolder(PathBuf);
+struct TestFolder(crate::free_folder::FreeFolder);
 
 impl TestFolder {
     fn new(name: &str) -> Self {
-        let folder = std::env::temp_dir().join(format!("palette-{name}-{}", std::process::id()));
+        let folder = crate::free_folder::free_folder(&format!("palette-{name}"));
         fs::create_dir_all(folder.join("disk/inner")).unwrap();
         fs::create_dir_all(folder.join("data")).unwrap();
         for file in ["zqreport.txt", "old zqreport.txt", "zqzebra.png", "inner/zqreport 2.txt"] {
@@ -30,12 +30,6 @@ impl TestFolder {
 
     fn disk(&self) -> PathBuf {
         self.0.join("disk")
-    }
-}
-
-impl Drop for TestFolder {
-    fn drop(&mut self) {
-        let _ = fs::remove_dir_all(&self.0);
     }
 }
 
@@ -318,7 +312,7 @@ fn commands_run_or_say_why_not(cx: &mut TestAppContext) {
     test.type_and_wait(t(ActionId::Rename.action().name));
     test.cx.simulate_keystrokes("enter");
     test.cx.run_until_parked();
-    assert_eq!(test.read(|this| this.message), Some("search.blocked.not_one_selected"));
+    assert_eq!(test.read(|this| this.message), Some("search.blocked.nothing_selected"));
     assert!(test.read(Palette::is_open) && test.asked.borrow().is_empty());
 
     test.cx.simulate_keystrokes("ctrl-a");

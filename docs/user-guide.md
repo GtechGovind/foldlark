@@ -5,9 +5,10 @@ version 0.1.0.
 
 Contents: [Install](#install) · [The window](#the-window) · [Folders](#folders) · [Working with
 files](#working-with-files) · [Undo](#undo-and-the-history) · [Search](#search-and-commands) · [Preview](#preview) ·
-[Home](#home) · [Tabs and two sides](#tabs-and-two-sides) · [Servers and Linux](#servers-and-linux) · [Recycle
-Bin](#recycle-bin) · [In place of File Explorer](#in-place-of-file-explorer) · [Settings](#settings) ·
-[Shortcuts](#shortcuts) · [Known limits](#known-limits)
+[Home](#home) · [Tabs and two sides](#tabs-and-two-sides) · [Workspaces](#workspaces) · [Terminal](#terminal) ·
+[Servers and Linux](#servers-and-linux) · [Recycle Bin](#recycle-bin) ·
+[In place of File Explorer](#in-place-of-file-explorer) · [Settings](#settings) · [Shortcuts](#shortcuts) ·
+[Known limits](#known-limits)
 
 ## Install
 
@@ -20,7 +21,7 @@ Each release has two files:
   together. For the command, type `.\lark --add-to-path` once in that folder, and `lark --remove-from-path` before
   you delete it.
 
-Both keep their data in `%LOCALAPPDATA%\Foldlark`. [privacy.md](privacy.md) lists what is stored there.
+Both normally keep their data in `%LOCALAPPDATA%\Foldlark`. [privacy.md](privacy.md) lists what is stored there.
 
 The files are not signed yet, so Windows may warn before the first start. [SECURITY.md](../SECURITY.md) shows how to
 check a download.
@@ -29,6 +30,18 @@ To remove the app, use "Installed apps" in Windows Settings. The uninstaller fir
 Explorer again, then removes the program, and then asks whether your settings, the undo history and the list of file
 names go too. Your own files are never touched.
 
+### Run it from a folder
+
+Foldlark can run from a USB stick, or from any folder, without leaving anything on the PC. Unpack the zip version and
+make a folder named `Foldlark data` beside `Foldlark.exe`. From the next start everything is kept in there: settings,
+workspaces, tabs, pins, the undo history, the list of file names and the logs.
+
+Such a copy writes nothing to Windows' registry. It cannot open folders in place of File Explorer or start with
+Windows, so Settings does not offer that, and it always ends with its last window. When its folder is read-only, it
+says so and runs without saving anything.
+
+### The first start
+
 At the first start, one screen asks for the theme, whether folders open in Foldlark, whether your pins and options of
 File Explorer come over, and whether it starts with Windows. **Skip** changes nothing. All of it is in Settings, too.
 
@@ -36,9 +49,9 @@ File Explorer come over, and whether it starts with Windows. **Skip** changes no
 
 - **Title bar.** The tabs, a button for a new tab, the search field, and the buttons of the window. Drag an empty
   part to move the window.
-- **Sidebar.** Home, Downloads, Recycle Bin, and three sections: **Pinned** (your pins), **Drives**, and
-  **Elsewhere** (network drives, servers, and Linux systems on this PC). Settings and the list of shortcuts are at
-  the bottom. While files are copied, moved or deleted, a card with the progress appears above them.
+- **Sidebar.** Home, Downloads, Recycle Bin, and four sections: **Pinned** (your pins), **Drives**, **Elsewhere**
+  (network drives, servers, and Linux systems on this PC) and **Folders** (the folder tree). Settings and the list of
+  shortcuts are at the bottom. While files are copied, moved or deleted, a card with the progress appears above them.
 - **Sheets.** The open folder is a sheet. The folders above it lie behind it as narrower sheets, so the way back
   stays in sight. Click a sheet behind to go there.
 - **Head.** At the top of the open sheet: the name of the folder, how many items it has, and the tools used most.
@@ -58,7 +71,11 @@ the three dots.
 - Click a place to open it. A click with the middle button opens it in a new tab or a new window, as chosen in
   Settings.
 - Drag a pin to another position, or right-click it to move it up or down or to unpin it. A pin whose drive is not
-  connected says "Offline". One that was moved or deleted says "Missing".
+  connected says "Offline". One that was moved or deleted says "Missing". Alt+1 to Alt+9 open the first nine.
+- "Group" in a pin's menu puts it in a group with a name. A pin that is dropped in a group joins it. Right-click the
+  name of a group to change it or to take the pins out.
+- Unfold **Folders** to see the folder tree. It follows the open folder. With the keyboard, the arrows move, open and
+  close folders, and Enter goes to one.
 - Click the title of a section to fold it. Drag a title to change the order, or right-click it to move or hide the
   section. Right-click the sidebar to bring a hidden section back.
 - Each drive shows its free space. This can be turned off in Settings.
@@ -67,6 +84,7 @@ the three dots.
 
 - Scroll up over the sheets behind to slide them apart. Each then shows its folders, and a click opens one. Scroll
   down to close them. Alt with the wheel does the same anywhere in the window.
+- Alt+Down opens and closes them too, and Escape closes them. A sheet that cannot be read says why.
 - Each sheet behind shows its path as a line of names. Click a name to go to that folder.
 - Click the arrow in front of a name to see the folders beside it.
 - A long path shows its first folder and its last two. The three dots open a menu with the folders between.
@@ -75,9 +93,21 @@ Both the scrolling and the Alt key can be turned off with "Scrolling on the stac
 
 ### Typing a path
 
-Press Alt+D, Ctrl+L or F4, or click the name in the head. Type a full path, such as `D:\Photos`. While you type, up
-to eight folders that fit are offered: the arrow keys choose one, Tab writes it into the box, Enter goes there, and
-Esc ends typing. If nothing is at the path, the box stays open so that you can correct it.
+Press Alt+D, Ctrl+L or F4, or click the name in the head. Type a path, such as `D:\Photos`. While you type, up to
+eight names that fit are offered: the arrow keys choose one, Tab writes it into the box, Enter goes there, and Esc
+ends typing. If nothing is at the path, the box stays open so that you can correct it.
+
+The box also knows:
+
+- A name in the open folder, without a path.
+- Names of Windows, such as `%APPDATA%` and `shell:Startup`. Places without a folder, such as the Control Panel, open
+  in File Explorer.
+- PCs in the network, such as `\\nas`, with their shared folders, and Linux paths, such as `/home`.
+- `cmd`, `powershell`, `wt` and `wsl`, which open that terminal in the open folder. A file with the same name is
+  offered below it.
+
+Press Ctrl+G to find a folder you visited by pieces of its name: `wor pho` finds `D:\Work\Photos`. The most used
+folders come first. Folders hidden from Home are left out here too.
 
 When you have copied a path as text elsewhere, it is offered as soon as the box opens, and Enter goes there. Typing
 anything else takes the offer away. Paths on other PCs are not offered.
@@ -91,11 +121,15 @@ anything else takes the offer away. Paths on other PCs are not offered.
 | Open a folder or file | Enter, or a double-click |
 | Open a folder in a new tab | Ctrl+Enter, or a click with the middle button |
 | Back, forward | Alt+Left, Alt+Right, the side buttons of the mouse, or two fingers sideways on a touchpad |
+| Several places back or forward | Right-click the arrow in the title bar |
 | Up one folder | Alt+Up |
 | Home | Alt+Home |
 | Refresh | F5 |
 
-Backspace goes back. A setting changes it to go up. A folder remembers its scroll position and selection when you
+Drag the icon beside the name of the folder to take the folder itself to the other side or to another app.
+
+Backspace goes back. A setting changes it to go up. Another setting goes up when you double-click the empty part of a
+folder. A folder remembers its scroll position and selection when you
 come back to it.
 
 A folder updates by itself when its content changes. If Windows cannot watch a place, a note says "Press F5 to see
@@ -111,8 +145,11 @@ gone, the nearest folder above it that still exists is offered.
   to turn the order around. Shift+click another column name, or press Shift+Enter on it, to sort equal items by that
   one too. Drag the edge of a column name to change its width, or double-click the edge to fit the longest text. With
   the keyboard, move to a column name and press Shift+Left or Shift+Right.
-- **Icons** (Ctrl+2) shows tiles. Pictures show a small copy of themselves. Ctrl with the mouse wheel changes the
-  size. A long name takes up to three lines.
+  - Right-click a column name, or press the Menu key on it, to show or hide a column. "More columns…" lists every
+    detail that Windows knows, such as artist or date taken.
+  - Drag a column name to another place, or press Ctrl+Left or Ctrl+Right on it. The name of the items stays first.
+- **Icons** (Ctrl+2) shows tiles. Pictures show a small copy of themselves. Ctrl with the mouse wheel, or pinching
+  on a touchpad, changes the size. A long name takes up to three lines.
 - **Only names** (Ctrl+3) shows many columns of names, which scroll sideways.
 - **Tiles** (Ctrl+4) show a small picture and beside it the name, the type, the size and the date.
 - **Columns** (Ctrl+5) show the folders above the open one in columns to its left. The Right key or a double click
@@ -125,8 +162,8 @@ gone, the nearest folder above it that still exists is offered.
   reads, and a button stops a long search. Links to other folders are not followed, and the list ends at 500,000
   items. It counts for the open folder until you leave it.
 - **Sort and group** in the head sorts by name, date, type or size, and can divide the folder by any of them: by the
-  last change (Today, Yesterday, Earlier this week, then by month), by type, by size, or by first letter. Ctrl+G turns
-  the groups by date on and off. **Folders first** can be turned off, so that files and folders are sorted together. A
+  last change (Today, Yesterday, Earlier this week, then by month), by type, by size, or by first letter. Ctrl+Shift+G
+  turns the groups by date on and off. **Folders first** can be turned off, so that files and folders are sorted together. A
   click on the title of a group folds it, and **Fold or unfold all** does it for all.
 - A name that is too long loses its middle, never its ending. The pointer shows it whole.
 - In the settings under **Files and folders** you can have dates in full, as Windows writes them. You can also mark
@@ -193,6 +230,24 @@ The Menu key or Shift+F10 opens the right-click menu for the selection.
 Hold the pen still just above a file, and a card shows its picture or its first lines. Touch the file with the button
 of the pen pressed to open its menu.
 
+### With fingers
+
+| To do | On a touch screen |
+| --- | --- |
+| Select | Tap |
+| Open | Tap twice, or once if one click opens |
+| Open the menu | Hold still, then lift |
+| Move or copy items | Hold still, then drag them to a folder. A menu asks what to do |
+| Scroll | Swipe. The list glides on |
+| Back, forward | Swipe sideways |
+| Larger or smaller icons, and zoom in the preview | Two fingers apart or together |
+| Show the sheets behind, and close them | Two fingers down, and up |
+
+A moment after the first touch, buttons and rows become large enough for fingers, and a bar at the bottom of the sheet
+holds what is done most with files. **Select several** in that bar lets each tap add an item or take it away. Moving the
+mouse brings the usual sizes back. In Settings, page "Look", **Large targets for fingers** is always on, always off, or
+automatic.
+
 ## Working with files
 
 Everything here can also be reached from the right-click menu and from the search box (Ctrl+K).
@@ -201,8 +256,10 @@ Everything here can also be reached from the right-click menu and from the searc
 |---|---|
 | Cut, copy, paste | Ctrl+X, Ctrl+C, Ctrl+V |
 | Copy the path as text | Ctrl+Shift+C |
-| Rename | F2 |
+| Copy only the name, or the path in quotation marks, as a relative, network or Linux path or as a web address | **Copy as** in the right-click menu |
+| Rename one item or many | F2 |
 | New folder | Ctrl+Shift+N |
+| Several folders, each inside the one before | Type a name such as `2026\May\Trip` for the new folder |
 | New file | **New** in the head, or the right-click menu |
 | Delete to the Recycle Bin | Delete |
 | Delete for good | Shift+Delete |
@@ -210,17 +267,67 @@ Everything here can also be reached from the right-click menu and from the searc
 | Terminal in this folder | Shift+F4 |
 | Undo, redo | Ctrl+Z, Ctrl+Y |
 
+**The right-click menu** shows what most people use daily. **More** has the rest: copy and move to, checksums, older
+versions, the other ways to copy a path, your commands, add-ons and scripts. **Other apps** has what your other programs
+add. A letter goes to the next row that starts with it. **Change this menu**, at the end of More, hides, renames, moves
+or pins rows. "Put on the first level" brings a row up from More or Other apps, and the same command takes it back.
+Folders, the empty space and each type of file have a menu of their own.
+
 **Rename.** The name becomes a text box with the name selected, without its ending. Enter saves and Esc gives up. Tab
 saves and renames the next item, Shift+Tab the one before. A name that Windows does not allow is explained below the
 box.
 
+With several items selected, F2 opens a page that renames them all. Add steps at the left: replace text or a regular
+expression, add text, numbers, dates or details of a photo, and change capitals. The new names show at the right while
+you type. A name that is taken or not allowed is marked, and nothing starts until all names work. Files may also swap
+names. **Saved steps** keeps a set of steps for the next time. **Edit as text** shows the names as lines of text to edit
+freely. Nothing starts until there is one line for each item. One undo brings all old names back.
+
+**Select by name, type or date** with `Ctrl+Shift+L`: type a name, a pattern such as `*.jpg` or a regex such as
+`/^IMG_\d+/`, choose a type and a date, and press Enter. What was selected before stays selected.
+
+**The shelf** keeps files from many folders for a while. Put the selected files on it with `Ctrl+Shift+B`, or drop files
+on the button that appears at the lower right while you drag. `Ctrl+B` opens it. **Copy here** and **Move here** put
+everything into the open folder, and you can also drag files out of it. A file that was moved or deleted meanwhile is
+marked and skipped. The shelf is empty again after Foldlark has ended.
+
+**Checksums.** "Checksums" in the right-click menu shows the SHA-256, BLAKE3 or MD5 of the selected files. Paste a
+checksum from elsewhere to see at once whether a file matches. **Save the list** puts a file such as `photo.jpg.sha256`
+beside them, which other programs can read too. Choose "Checksums" on such a list to check its files. A file that
+changes while it is read gets no checksum, and the page says so.
+
+**Change pictures.** "Change pictures" in the right-click menu makes the selected pictures smaller, turns them, saves
+them as JPEG, PNG or TIFF, or removes the place, the camera and other details. The new pictures lie beside the old
+ones. With **Replace the originals** the old ones go to the Recycle Bin, and on a drive without one nothing is
+replaced. Another file type keeps only the date, camera, title, author, copyright and keywords. Animations and scans
+with several pages are left as they are.
+
+**Your commands.** "Your commands" in the right-click menu starts programs of your choice, and Ctrl K finds them too.
+"Edit commands" opens the page to add them: a name, a program and its arguments. `{items}` stands for all selected
+items, `{item}` starts the program once for each of them, and `{folder}` is the open folder. Put quotation marks around
+an argument with spaces. File names are always handed over whole. Programs such as `cmd`, which would read a name as a
+command, get none: write a script file and start that.
+
+**Split and join.** "Split into parts" in the right-click menu writes parts of a large file beside it, such as
+`film.mp4.001`, and a small file with its checksum. Choose "Join the parts" on the first part to get the whole file
+again. The checksum is compared, and a file that is not the same as before is not kept.
+
+**Rules for a folder.** "Rules for this folder" in the right-click menu of the empty space moves files to other folders.
+Say which files a rule is for, such as `*.pdf`, and where they go. The first rule that fits decides. The list shows what
+would happen before anything moves. "Sort new files as they arrive" works while Foldlark runs, waits until a file is
+complete, and leaves the files that are there already. Undo brings sorted files back.
+
+**List of files.** The right-click menu saves the names, sizes and dates of the selected files, or of all that are
+shown, as text, CSV or JSON in the open folder, or prints them.
+
 **Cut and copy** use the Windows clipboard, so files can be pasted into other programs and from them. Cut files look
 paler until they are pasted.
 
-**Drag and drop.** Drag files onto a folder in the list, into the other side, or into another program. Within one
-drive a drag moves, and to another drive it copies. Hold Ctrl to copy or Shift to move. A label at the pointer says
-what will happen. Files dragged in from another program are copied unless you hold Shift. Drag with the right button
-to get a menu when you let go.
+**Drag and drop.** Hold files still over a folder, a tab or a part of the path to open it. If they leave the window
+without being dropped, it goes back. Drag files onto a folder in the list, into the other side, or into another
+program. Within one drive a drag moves, and to another drive it copies. Hold Ctrl to copy or Shift to move. A label at
+the pointer says what will happen. Files dragged in from another program are copied unless you hold Shift. Drag with
+the right button to get a menu when you let go.
 
 **Open with.** The right-click menu of a file lists the apps that can open it, and **Another app** opens the chooser
 of Windows. The menu also has what Windows offers for the file type: Edit, Print, Play, Set as desktop background.
@@ -275,7 +382,17 @@ values" for the rest.
   everything as it was.
 - **Windows properties** opens the window of Windows, with the pages that other programs add to it.
 
+For a drive (right-click it in the sidebar), the window shows its space, how much of its expected life is used, its
+temperature and its **Health** in plain words. Foldlark only repeats what the drive and Windows report. Many USB
+drives report nothing, and then it says "Not reported". A drive that sleeps is not woken to ask.
+
 New details are written into a copy of the file, which takes the place of the file only when it is complete.
+
+### Burning a disc
+
+With a disc in a burner, **Send to** in the right-click menu has **Burn to disc**. Foldlark collects a copy of the
+items in the folder where Windows keeps files for a disc, and then the window of Windows opens and writes them. When
+files from earlier still wait there, Foldlark asks before they go on the disc too. **Show them** opens that folder.
 
 ### Same name
 
@@ -438,11 +555,14 @@ open in Foldlark. [privacy.md](privacy.md) has the details.
 |---|---|
 | New tab | Ctrl+T |
 | Close tab | Ctrl+W, or a click with the middle button |
+| Reopen the tab closed last | Ctrl+Shift+T |
 | Next, previous tab | Ctrl+Tab, Ctrl+Shift+Tab |
 | Move the tab left, right | Ctrl+Shift+Page Up, Ctrl+Shift+Page Down |
 | New window | Ctrl+N |
 | Two sides | Ctrl+Shift+P |
-| Go to the other side | F6 |
+| One below the other | Ctrl+Shift+D |
+| Go to the next side | F6 |
+| Swap with the other side | Ctrl+U |
 | Copy the selection to the other side | Shift+F5 |
 | Move the selection to the other side | Shift+F6 |
 
@@ -450,10 +570,49 @@ Right-click a tab to duplicate it, pin it, move it to a new window or close it. 
 middle click or a double-click. Drag a tab to change its position, onto another window to move it there, or out of
 the title bar to give it its own window.
 
-Each side of a split tab has its own folder and its own history. Ctrl+Shift+P again keeps only the active side.
+Each side of a split tab has its own folder and its own history. Ctrl+Shift+P again keeps only the active side. Both
+sides can be divided once more with Ctrl+Shift+D, so a tab shows up to four folders. With three or four, copying and
+moving go to the one you were in before. It has a small sign in its title.
 
-Open tabs are not restored when the app is started again. A new window opens where the last one was, with the same
-size.
+The next start brings back your windows and tabs, with both sides, the way back, scroll position and selection. A tab
+whose folder is gone opens at the nearest folder that still exists. Settings, page "Start and Home", can start with
+Home or Downloads instead. "Bring back the tabs of last time" in the search box then still opens them.
+
+If the app closes unexpectedly while it brings tabs back, the next start opens Home and offers them with a button.
+Ctrl+Shift+T opens up to 25 closed tabs again, the newest first.
+
+## Workspaces
+
+A workspace is a set of tabs with a name, such as "Taxes" or "Photos". Open what belongs together, press Ctrl+K and
+choose "Save these tabs as a workspace". The name then stands beside the tabs.
+
+Ctrl+K lists all workspaces. Choosing one shows its tabs in this window, with both sides of split tabs and the
+folders you were in. The workspace you leave remembers how you left it. If you leave tabs that belong to no
+workspace, Ctrl+Shift+T brings them back.
+
+Click the name beside the tabs to rename or remove the workspace. Removing it keeps the tabs open, and no file is
+touched. A workspace is open in one window at a time.
+
+## Terminal
+
+Ctrl+J shows a terminal below the files. It runs PowerShell 7 when that is installed, and else Windows PowerShell.
+When you go to another folder, the terminal goes there too. It never does so while a program runs in it or while a
+command is half typed. Then it follows as soon as the next command can be typed.
+
+| Do this | With |
+|---|---|
+| Show the terminal, or put the keyboard in it | Ctrl+J |
+| Hide it. What runs in it goes on. | Ctrl+J in the terminal |
+| Copy what is selected, or stop what runs | Ctrl+C |
+| Paste | Ctrl+V |
+| Scroll | The mouse wheel, Shift+Page Up, Shift+Page Down |
+
+A double-click selects a word and a triple click a line. All other keys go to PowerShell, apart from those with
+Ctrl+Shift and Ctrl+Tab. The cross in the corner ends the terminal and everything that runs in it, and so does closing
+the window. Settings, page "Look", has the height.
+
+Shift+F4 still opens a terminal in a window of its own. In an archive and on a server, where no other program can work,
+the terminal stays in the folder where it was.
 
 ## Servers and Linux
 
@@ -489,6 +648,7 @@ undo and preview. A few things are different:
 - Servers have no Recycle Bin. Deleting and replacing are for good, and the app asks first.
 - A file opens as a copy that can only be read. To change it, copy it to this PC and back.
 - The app cannot see changes that others make. F5 shows them.
+- Tabs of last time that lead to a server connect when you go to them, and not before.
 - Search does not look on servers. The filter (Ctrl+F) works.
 - Other programs cannot use these folders, so a terminal, File Explorer, Properties, and pasting or dragging into
   other programs do not work there. Copy the files to this PC first.
@@ -503,7 +663,8 @@ The Recycle Bin in the sidebar lists your deleted items, with the folder each on
 
 - **Restore** puts the selected items back. An item has to be restored before it can be opened.
 - **Delete forever** removes the selected items for good, after a question.
-- **Empty Recycle Bin** removes everything in it, after a question.
+- **Empty Recycle Bin** removes everything in it, after a question. With deleted items of more than one drive, the
+  right-click menu can also empty the bin of only one of them.
 
 ## Photos
 
@@ -555,7 +716,7 @@ Ways back:
 4. Removing the app. The uninstaller gives folders back first.
 
 If the page says "Needs a repair", only a part of the change is in place. **Repair** completes it, and **Back to File
-Explorer** takes it back.
+Explorer** takes it back. The app looks for this when it starts, and asks you then.
 
 ## Settings
 
@@ -565,7 +726,7 @@ Ctrl+, opens Settings in a tab. "Find a setting" searches all pages. Every chang
 
 | Setting | Choices | Default |
 |---|---|---|
-| Language | Automatic (as Windows), English, Deutsch | Automatic |
+| Language | Automatic (as Windows), English, Deutsch. The command `lark` follows it too | Automatic |
 | Theme | Automatic (as Windows), Light, Dark | Automatic |
 | Own theme | None, your theme files, New theme | None |
 | Accent | Blue, Teal, Green, Orange, Red, Purple | Blue |
@@ -578,6 +739,7 @@ Ctrl+, opens Settings in a tab. "Find a setting" searches all pages. Every chang
 | Movement | 0 to 100% | 50% |
 | Text size | 12 to 20 px | 14 px |
 | Row height | 28 to 60 px | 40 px |
+| Large targets for fingers | Automatic, On, Off | Automatic |
 | Corners | 0 to 28 px | 20 px |
 | Sidebar width | 180 to 360 px | 220 px |
 
@@ -616,7 +778,7 @@ opens in it.
 
 | Setting | Choices | Default |
 |---|---|---|
-| Open with | Home, Downloads | Home |
+| Open with | Last tabs, Home, Downloads | Last tabs |
 | Start with Windows | On, Off | Off |
 | Offer import when a camera is plugged in | Adds Foldlark to the choices of AutoPlay. See [Photos](#photos). Off by default. |
 | Keep ready in the background | On, Off | On |
@@ -650,6 +812,7 @@ most room, the largest files and the newest.
 | Open with | One click, Two clicks | Two clicks |
 | Middle click a folder | New tab, New window | New tab |
 | Back and forward buttons | On, Off | On |
+| Double-click empty space to go up | On, Off | Off |
 | Scrolling on the stack opens it | On, Off | On |
 | Two fingers sideways go back | On, Off | On |
 | Swipe distance | Shortest to Longest | Short |
@@ -693,6 +856,28 @@ In a text box, letters and the keys for editing text always write and edit.
 
 With "Use the Recycle Bin" off, Delete removes items for good, and the app asks each time.
 
+### Network
+
+**Connections** lists every connection that the app or one of its plugins made: with which computer, what for, when, and
+how much was sent and received. The list stays on this PC. **Clear list** removes it.
+
+### Add-ons
+
+An add-on is a small program of somebody else that adds rows to the right-click menu, columns to lists, or previews.
+"Choose…" installs one from a zip file, after it says what the add-on may do. Each runs shut in: it reaches no network,
+no other program, and no files but those it is asked about. New files that it makes are saved only after a question.
+
+A switch turns each add-on off, and "Remove" deletes it. One that is too slow or stops working three times in a row is
+switched off, and a message names it. Its columns are in lists with enough room, for the files they are made for, and not
+with two sides. In archives and on servers there are no add-ons and scripts. [add-ons.md](add-ons.md) explains how to
+write one.
+
+**Scripts** are your own PowerShell files. "Open the folder" shows where they go. A file such as `Zip it.ps1` is then
+under Scripts, in More of the right-click menu, for files and folders, and gets their full paths as its arguments
+(`$args`). It runs without a window, and the menu shows "Stop" for it meanwhile. After an hour it is ended. A script may
+do everything you may do, so only put in what you trust. A script from the internet needs a signature, or has to be
+unblocked in its properties.
+
 ### Windows
 
 | Setting | What it does |
@@ -730,20 +915,27 @@ below show the usual keys. All of them can be changed in Settings, page "Shortcu
 | Ctrl+N | New window |
 | Ctrl+T | New tab |
 | Ctrl+W | Close tab |
+| Ctrl+Shift+T | Reopen the tab closed last |
 | Ctrl+Tab, Ctrl+Shift+Tab | Next, previous tab |
 | Ctrl+Shift+Page Up, Ctrl+Shift+Page Down | Move tab left, right |
+| Ctrl+J | Show or hide the terminal |
 | Ctrl+Shift+P | Two sides |
-| F6 | Go to the other side |
+| Ctrl+Shift+D | One below the other |
+| F6 | Go to the next side |
+| Ctrl+U | Swap with the other side |
 | Alt+Left, Alt+Right | Back, forward |
 | Backspace | Back, or up if set so |
 | Alt+Up | Up one folder |
+| Alt+Down | Show the folders above |
 | Alt+Home | Home |
 | Alt+D, Ctrl+L, F4 | Type a folder path |
+| Ctrl+G | Go to a visited folder |
+| Alt+1 to Alt+9 | Open the first nine pins |
 | F5 | Refresh |
 | Ctrl+1, Ctrl+2, Ctrl+3, Ctrl+4, Ctrl+5 | Show as list, as icons, only names, as tiles, in columns |
 | Right, Left | Open or close a folder in place in the list, or go to the next or last column |
 | Ctrl+F | Filter this folder |
-| Ctrl+G | Group by last change |
+| Ctrl+Shift+G | Group by last change |
 | Alt+P | Show or hide details |
 | Ctrl+H | Show or hide hidden files |
 | Ctrl+Shift+H | Show or hide protected Windows files |
@@ -779,10 +971,10 @@ while you type in a text box.
 
 ### Without a shortcut
 
-These actions are in menus and in the search box: Duplicate tab, Pin or unpin tab, Move tab to a new window, Recycle
-Bin, Photos, Import photos, Larger icons, Smaller icons, Sort by name, date, type or size, Open with, Open terminal
-here as administrator, Open in File Explorer, Pin, New file, Restore, Empty Recycle Bin, Undo history, Connect to a
-server.
+These actions are in menus and in the search box: Bring back the tabs of last time, Duplicate tab, Pin or unpin tab,
+Move tab to a new window, Recycle Bin, Photos, Import photos, Larger icons, Smaller icons, Sort by name, date, type or
+size, Open with, Open terminal here as administrator, Open in File Explorer, Pin, New file, Restore, Empty Recycle Bin,
+Undo history, Connect to a server.
 
 ## Known limits
 
@@ -791,7 +983,6 @@ server.
 - Zip files and other archives open in File Explorer or in their own app. Foldlark does not look into them.
 - On phones and cameras, files can be looked through and copied from, but not changed. The Control Panel and libraries
   are shown by File Explorer.
-- Items that other programs add to the right-click menu of File Explorer are not shown.
 - A shortcut to a file cannot be made yet. Holding Alt while dragging, and "Make a shortcut here", only show a
   message.
 - Search finds names, not text inside files, and nothing on servers.

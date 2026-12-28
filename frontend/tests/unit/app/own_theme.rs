@@ -1,4 +1,4 @@
-use std::{fs, path::PathBuf, time::Duration};
+use std::{fs, time::Duration};
 
 use backend_core::settings::Settings;
 use backend_engine::Engine;
@@ -6,13 +6,7 @@ use gpui::{TestAppContext, rgb};
 
 use super::*;
 
-struct Folder(PathBuf);
-
-impl Drop for Folder {
-    fn drop(&mut self) {
-        let _ = fs::remove_dir_all(&self.0);
-    }
-}
+struct Folder(crate::free_folder::FreeFolder);
 
 /// The file is read on another thread, so it takes a moment.
 fn wait(cx: &mut TestAppContext, is_done: impl Fn(&App) -> bool) {

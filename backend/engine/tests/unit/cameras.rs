@@ -29,7 +29,6 @@ fn a_look_counts_what_is_new_and_what_is_here() {
 
     let gone = Import { from: Source::Card(root.join("gone")), ..import };
     assert_eq!(Cameras.look(gone).unwrap().next_blocking(), Some(Err("drive_gone")));
-    fs::remove_dir_all(&root).unwrap();
 }
 
 /// Only asks Windows, so it works with and without a camera.

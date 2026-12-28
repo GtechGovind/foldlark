@@ -1,12 +1,12 @@
 use super::*;
 use crate::Engine;
 
-struct TestFolder(PathBuf);
+struct TestFolder(crate::free_folder::FreeFolder);
 
 impl TestFolder {
     /// Holds "disk" with three files, one of them in a folder, and "data" for the engine.
     fn new(name: &str) -> (Self, Engine) {
-        let folder = std::env::temp_dir().join(format!("engine-search-{name}-{}", std::process::id()));
+        let folder = crate::free_folder::free_folder(&format!("engine-search-{name}"));
         fs::create_dir_all(folder.join("disk/inner")).unwrap();
         fs::create_dir_all(folder.join("data")).unwrap();
         for file in ["report.txt", "old report.txt", "inner/report 2.txt"] {
@@ -18,12 +18,6 @@ impl TestFolder {
 
     fn disk(&self) -> PathBuf {
         self.0.join("disk")
-    }
-}
-
-impl Drop for TestFolder {
-    fn drop(&mut self) {
-        let _ = fs::remove_dir_all(&self.0);
     }
 }
 
@@ -120,4 +114,19 @@ fn a_removed_app_leaves_the_list() {
     assert!(!apps.is_empty() && !apps.contains(&gone));
     assert!(apps.is_sorted_by_key(|app| app.name.to_lowercase()));
     assert_eq!(engine.search.apps().len(), apps.len());
+}
+
+#[test]
+fn folders_are_found_by_a_few_letters_without_the_files() {
+    let (folder, engine) = TestFolder::new("folders");
+    fs::create_dir(folder.disk().join("Report folder")).unwrap();
+    let session = Session::new(&folder.0.join("data/index"), Vec::new(), Arc::new(find_drives)).unwrap();
+    let session = engine.search.0.index.use_for_test(session);
+    session.index.add_drive(&folder.disk()).unwrap();
+    let found = || -> Vec<ItemPath> {
+        let job = engine.search.folders(Words::parse("repo").unwrap()).unwrap();
+        std::iter::from_fn(|| job.next_blocking()).last().unwrap_or_default()
+    };
+    wait_until(|| found() == [folder.disk().join("Report folder")]);
+    session.index.close();
 }

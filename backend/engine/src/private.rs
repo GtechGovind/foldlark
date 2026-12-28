@@ -14,7 +14,7 @@ use std::{
     time::{SystemTime, UNIX_EPOCH},
 };
 
-use crate::{Engine, Running, Shared};
+use crate::{Engine, Running, Shared, last_session::LastSession};
 
 /// The argument that starts such a copy.
 pub const ARGUMENT: &str = "--private";
@@ -67,7 +67,7 @@ impl Engine {
         // Copies, so that the look is the same and a change to one stays here.
         copy_files(&data.join("themes"), &folder.path.join("themes"))?;
         let shared = Shared::in_memory(&folder.path, data).map_err(|error| io::Error::other(error.code()))?;
-        let engine = Self { is_private: true, ..Self::with(&shared) };
+        let engine = Self { is_private: true, last_session: LastSession::none(&shared), ..Self::with(&shared) };
         // Its own lists of files and their text would take long to make. Searching reads the folders instead.
         // And other devices see only the usual copy.
         engine.settings.try_out(|settings| {
@@ -75,6 +75,8 @@ impl Engine {
             settings.receive_nearby = false;
             // What is changed here must not reach the user's other PCs.
             settings.shared_folder.clear();
+            // They are in the folder of the usual copy, and could keep something about what is opened here.
+            settings.extensions.clear();
         });
         Ok(engine)
     }

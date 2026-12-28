@@ -1,15 +1,11 @@
-//! One or two panes, each with a folder or Home.
+//! What the panes of a tab show, each a folder, Home or the settings.
 
 use backend_core::{
     actions::ActionId,
     items::SavedSelection,
-    navigation::{Place, Side, TabId},
+    navigation::{Moves, Panes, Place, Side, TabId},
 };
-use gpui::{
-    AnyElement, App, AppContext, Context, Entity, FocusHandle, InteractiveElement, IntoElement, ParentElement, Role,
-    StatefulInteractiveElement, Styled, Subscription, Task, Window, div, prelude::FluentBuilder, px,
-};
-use gpui_component::Sizable;
+use gpui::{App, AppContext, Context, Entity, FocusHandle, Subscription, Task, Window};
 
 use super::{MainWindow, words::place_name};
 use crate::{
@@ -17,7 +13,6 @@ use crate::{
     home::HomeView,
     settings::SettingsView,
     tools::ImportView,
-    ui::{controls::icon_button, motion, text::t, theme::colors},
 };
 
 /// What one side of a tab shows. The views are made when first needed and then kept.
@@ -25,18 +20,18 @@ pub struct Pane {
     /// Around the view, so we can tell which pane has the keyboard.
     pub focus: FocusHandle,
     pub folder: Option<Entity<FolderView>>,
-    home: Option<Entity<HomeView>>,
-    settings: Option<Entity<SettingsView>>,
+    pub(super) home: Option<Entity<HomeView>>,
+    pub(super) settings: Option<Entity<SettingsView>>,
     /// Only while it is on screen, because it watches for cameras.
-    pub import: Option<Entity<ImportView>>,
+    pub(super) import: Option<Entity<ImportView>>,
     /// Which of them is on screen.
-    place: Place,
+    pub(super) place: Place,
     /// Looks whether the folder exists. Dropping it cancels the look.
     pub check: Option<Task<()>>,
     /// Counts the places shown, so that each one comes in once.
-    shown: usize,
+    pub(super) shown: usize,
     /// Whether the last step led into a folder of the one before, and not up or back.
-    is_deeper: bool,
+    pub(super) is_deeper: bool,
     observed: Option<Subscription>,
 }
 
@@ -81,15 +76,16 @@ impl MainWindow {
     /// Shows the active tab, also when it was never on screen, and gives it the keyboard.
     pub(super) fn show_tab(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         let Some(tab) = self.tabs.active() else { return };
-        let (id, is_split) = (tab.id(), tab.panes.is_split());
+        let (id, sides) = (tab.id(), tab.panes.sides().collect::<Vec<_>>());
         if let Some(at) = self.tabs.all().iter().position(|tab| tab.id() == id) {
             self.tab_strip.scroll_to_item(at);
         }
-        for side in [Side::Left, Side::Right].into_iter().take(1 + usize::from(is_split)) {
+        for side in sides {
             if !self.panes.contains_key(&(id, side)) {
                 self.show_place((id, side), window, cx);
             }
         }
+        self.check_restored(window, cx);
         self.pane_changed(window, cx);
         self.focus_pane(window, cx);
     }
@@ -136,8 +132,9 @@ impl MainWindow {
     /// The active pane shows something else, or another pane is active.
     fn pane_changed(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         self.address.stop();
-        if let Some((id, is_split)) = self.tabs.active().map(|tab| (tab.id(), tab.panes.is_split())) {
-            for side in [Side::Left, Side::Right] {
+        if let Some(tab) = self.tabs.active() {
+            let (id, is_split) = (tab.id(), tab.panes.is_split());
+            for side in tab.panes.sides() {
                 if let Some(folder) = self.panes.get(&(id, side)).and_then(|pane| pane.folder.as_ref()) {
                     folder.update(cx, |folder, cx| folder.set_split(is_split, cx));
                 }
@@ -154,12 +151,16 @@ impl MainWindow {
         // The sheets behind are others now. Their folders are read again when they are opened.
         self.close_fan(cx);
         self.details_follow(window, cx);
+        self.follow_tree(cx);
+        self.follow_in_terminal(cx);
         cx.notify();
     }
 
     fn folder_changed(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         self.end_going(cx);
         self.details_follow(window, cx);
+        // Now it is known whether this is an archive.
+        self.follow_in_terminal(cx);
         // The preview follows the selection.
         if self.preview.read(cx).is_open()
             && let Some(folder) = self.active_pane().and_then(Pane::shown_folder)
@@ -174,6 +175,9 @@ impl MainWindow {
 
     /// Puts the keyboard in the active pane.
     pub(super) fn focus_pane(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        if let Some(tool) = self.tool().cloned() {
+            return tool.focus(window, cx);
+        }
         let Some(pane) = self.active_pane() else { return };
         pane.focus.focus(window, cx);
         if let Some(folder) = pane.shown_folder().cloned() {
@@ -181,7 +185,7 @@ impl MainWindow {
         }
     }
 
-    fn activate_side(&mut self, side: Side, window: &mut Window, cx: &mut Context<Self>) {
+    pub(super) fn activate_side(&mut self, side: Side, window: &mut Window, cx: &mut Context<Self>) {
         // A click outside the address ends typing in it.
         self.address.stop();
         cx.notify();
@@ -200,118 +204,43 @@ impl MainWindow {
         self.focus_pane(window, cx);
     }
 
-    /// Splits the tab, or keeps only the active pane.
+    /// The active pane and the other one change places, and everything about them goes along.
+    pub(super) fn swap_sides(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        self.change_grid(Panes::swap, window, cx);
+    }
+
+    /// Opens a pane beside the first, or keeps only the active side.
     pub(super) fn toggle_split(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        self.change_grid(Panes::toggle_split, window, cx);
+    }
+
+    /// Opens a pane below the active one, or keeps only the active one of these two.
+    pub(super) fn toggle_split_down(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        self.change_grid(Panes::toggle_split_down, window, cx);
+    }
+
+    /// Changes which panes the active tab has, and where. Their views go with them.
+    pub(super) fn change_grid(
+        &mut self,
+        change: impl FnOnce(&mut Panes) -> Moves,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
         let Some(tab) = self.tabs.active_mut() else { return };
-        let (id, active) = (tab.id(), tab.panes.active_side());
-        tab.panes.toggle_split();
-        if !tab.panes.is_split()
-            && let Some(right) = self.panes.remove(&(id, Side::Right))
-            && active == Side::Right
-        {
-            self.panes.insert((id, Side::Left), right);
+        let (id, before) = (tab.id(), tab.panes.sides().collect::<Vec<_>>());
+        let moves = change(&mut tab.panes);
+        if moves.is_empty() {
+            return;
         }
+        let mut old: Vec<_> =
+            before.into_iter().filter_map(|side| Some((side, self.panes.remove(&(id, side))?))).collect();
+        for (from, to) in &moves {
+            if let Some(at) = old.iter().position(|(side, _)| side == from) {
+                self.panes.insert((id, *to), old.remove(at).1);
+            }
+        }
+        self.move_going(id, &moves);
         self.show_tab(window, cx);
-    }
-
-    fn close_side(&mut self, side: Side, window: &mut Window, cx: &mut Context<Self>) {
-        if let Some(tab) = self.tabs.active_mut() {
-            tab.panes.activate(match side {
-                Side::Left => Side::Right,
-                Side::Right => Side::Left,
-            });
-        }
-        self.toggle_split(window, cx);
-    }
-
-    pub(super) fn panes(&self, cx: &mut Context<Self>) -> impl IntoElement {
-        let split = self.active_panes().is_some_and(|panes| panes.is_split());
-        let sides = [Side::Left, Side::Right].into_iter().take(1 + usize::from(split));
-        let panes: Vec<AnyElement> = sides.filter_map(|side| self.pane(side, split, cx)).collect();
-        div()
-            .id("panes")
-            .role(Role::Main)
-            .flex_1()
-            .min_w_0()
-            .min_h_0()
-            .flex()
-            .when(split, |panes| panes.gap(px(12.)).px(px(12.)).pb(px(10.)))
-            .children(panes)
-    }
-
-    fn pane(&self, side: Side, split: bool, cx: &mut Context<Self>) -> Option<AnyElement> {
-        let tab = self.tabs.active()?;
-        let pane = self.panes.get(&(tab.id(), side))?;
-        let is_active = tab.panes.active_side() == side;
-        let label = match (side, is_active && split) {
-            (Side::Left, false) => "window.pane.left",
-            (Side::Left, true) => "window.pane.left_active",
-            (Side::Right, false) => "window.pane.right",
-            (Side::Right, true) => "window.pane.right_active",
-        };
-        let activate = cx.listener(move |this, _: &gpui::MouseDownEvent, window, cx| {
-            this.activate_side(side, window, cx);
-        });
-        let element = div()
-            .id(("pane", side as usize))
-            .role(Role::Group)
-            .aria_label(t(label))
-            .track_focus(&pane.focus)
-            .capture_any_mouse_down(activate)
-            .flex_1()
-            .min_w_0()
-            .flex()
-            .flex_col()
-            .when(split, |element| element.child(self.pane_title(side, is_active, cx)))
-            .child(motion::replace(
-                div().flex_1().min_h_0().map(|content| match pane.shown_folder() {
-                    Some(folder) => content.child(folder.clone()),
-                    None if pane.place == Place::Settings => content.children(pane.settings.clone()),
-                    None if pane.place == Place::Import => content.children(pane.import.clone()),
-                    None => content.children(pane.home.clone()),
-                }),
-                ("shown", pane.shown),
-                pane.is_deeper,
-                cx,
-            ));
-        Some(element.into_any_element())
-    }
-
-    /// Which folder a side shows, and which one is active.
-    fn pane_title(&self, side: Side, is_active: bool, cx: &mut Context<Self>) -> impl IntoElement + use<> {
-        let colors = colors(cx);
-        let place = self.tabs.active().and_then(|tab| tab.panes.side(side)).map(|history| &history.current().place);
-        let name = place.map(|place| place_name(place, &self.sidebar.drives)).unwrap_or_default();
-        let path = match place {
-            Some(Place::Folder(folder)) => folder.to_string_lossy().into_owned(),
-            _ => String::new(),
-        };
-        div()
-            .h(px(40.))
-            .mb(px(4.))
-            .flex_none()
-            .flex()
-            .items_center()
-            .gap(px(8.))
-            .pl(px(14.))
-            .pr(px(5.))
-            .rounded(px(11.))
-            .bg(if is_active { colors.selected } else { colors.behind[1] })
-            .child(
-                div()
-                    .flex_none()
-                    .max_w(gpui::relative(0.6))
-                    .truncate()
-                    .font_weight(gpui::FontWeight(if is_active { 660. } else { 520. }))
-                    .child(name),
-            )
-            .child(div().flex_1().min_w_0().truncate().text_color(colors.muted).child(path))
-            .child(
-                icon_button(("close-pane", side as usize), "close", t("window.pane.close"))
-                    .with_size(px(20.))
-                    .size(px(30.))
-                    .on_click(cx.listener(move |this, _, window, cx| this.close_side(side, window, cx))),
-            )
     }
 
     /// Sends an action to the folder of the active pane. False when it has no use for it.
@@ -332,3 +261,7 @@ impl MainWindow {
 fn is_above(place: &Place, from: &Place) -> bool {
     matches!((place, from), (Place::Folder(place), Place::Folder(from)) if from != place && from.starts_with(place))
 }
+
+#[cfg(test)]
+#[path = "../../tests/unit/window/pane.rs"]
+mod tests;

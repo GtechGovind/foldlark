@@ -5,10 +5,15 @@ pub(crate) mod confirm;
 mod conflict;
 mod errors;
 mod history;
+mod holders;
 mod keep;
+mod links;
+mod notice;
 mod panel;
 pub(crate) mod parts;
 mod password;
+mod picker;
+mod queue;
 mod stopped;
 mod taskbar;
 #[cfg(test)]
@@ -21,8 +26,20 @@ mod tests;
 #[path = "../../tests/unit/transfers/ask.rs"]
 mod tests_ask;
 #[cfg(test)]
+#[path = "../../tests/unit/transfers/holders.rs"]
+mod tests_holders;
+#[cfg(test)]
 #[path = "../../tests/unit/transfers/keep.rs"]
 mod tests_keep;
+#[cfg(test)]
+#[path = "../../tests/unit/transfers/notice.rs"]
+mod tests_notice;
+#[cfg(test)]
+#[path = "../../tests/unit/transfers/picker.rs"]
+mod tests_picker;
+#[cfg(test)]
+#[path = "../../tests/unit/transfers/queue.rs"]
+mod tests_queue;
 mod words;
 mod work;
 
@@ -30,22 +47,26 @@ use std::{path::Path, rc::Rc, time::Duration};
 
 use backend_core::{
     items::{ItemKind, ItemPath},
-    operations::conflicts::Answer,
+    operations::{LinkKind, conflicts::Answer},
     settings::SameName,
 };
-use backend_engine::operations::{Event, Progress, Question, Reply, Summary, Task};
+use backend_engine::{
+    operations::{Care, Event, Question, Reply, Summary, Task},
+    shell::Content,
+};
 use gpui::{AnyWindowHandle, Context, EventEmitter, SharedString, WeakEntity, Window};
 use gpui_component::WindowExt;
 
 use crate::{
-    app::{Backend, Command, FileWork, Run},
+    app::{Backend, FileWork, Run},
     ui::text::{t, t_with},
 };
+pub use confirm::{WIDTH, body};
 use conflict::Asked;
 pub use errors::{error, is_about_archives};
 use history::HistoryList;
-pub use keep::{is_working, quit, window_closed};
-pub use parts::sheet;
+pub use keep::{history_changed, is_working, stop, window_closed};
+pub use parts::{question, sheet};
 pub use taskbar::progress;
 pub use words::name;
 use work::Work;
@@ -79,10 +100,16 @@ pub struct Transfers {
 
 /// Work has ended, and the window may have to follow it.
 pub struct Ended {
+    /// Parts were joined, and nothing was there to compare them with.
+    pub unchecked: bool,
     pub task: Task,
     /// The new file or folder.
     pub made: Option<ItemPath>,
+    /// What came into the folder of a copy or move.
+    pub placed: Vec<ItemPath>,
     pub all_done: bool,
+    /// Why the whole job ended early or never began.
+    pub problem: Option<&'static str>,
     /// Where the items of [`Task::Fetch`] are now.
     pub fetched: Vec<ItemPath>,
 }
@@ -108,20 +135,35 @@ impl Transfers {
     }
 
     /// Asks what must be asked, then does the work and shows its progress.
-    pub fn start(&mut self, work: FileWork, window: &mut Window, cx: &mut Context<Self>) {
+    pub fn start(&mut self, work: FileWork, _: &mut Window, cx: &mut Context<Self>) {
         let task = match work {
             FileWork::Import(import) => Task::Import(import),
             FileWork::Open(items) => Task::Open(items),
             FileWork::Copy { items, to } => Task::Copy { items, to },
             FileWork::Move { items, to } => Task::Move { items, to },
-            FileWork::Link { .. } => return (self.run)(Command::Tell("transfers.no_links"), window, cx),
+            FileWork::Link { items, to } => Task::Link { items, to, kind: LinkKind::Shortcut },
             FileWork::Rename { item, name } => Task::Rename { item, name },
+            FileWork::RenameMany(items) => Task::RenameMany(items),
+            FileWork::Nest { folder, names } => Task::Nest { folder, names },
             FileWork::NewFolder { inside } => {
                 Task::New { inside, name: t("transfers.new_folder").into(), kind: ItemKind::Folder }
             }
             FileWork::NewFile { inside } => {
                 Task::New { inside, name: t("transfers.new_file").into(), kind: ItemKind::File }
             }
+            FileWork::Paste { inside, content } => {
+                let (name, content) = match content {
+                    Content::Picture(content) => ("transfers.new_picture", content),
+                    Content::Text(content) => ("transfers.new_text", content),
+                };
+                Task::Save { inside, name: t(name).into(), content: content.into() }
+            }
+            FileWork::Gather(items) => Task::Gather { items, name: t("transfers.new_folder").into() },
+            FileWork::Save { inside, name, content } => Task::Save { inside, name, content: content.into() },
+            FileWork::Split { item, size } => Task::Split { item, size },
+            FileWork::Sort(files) => Task::Sort(files),
+            FileWork::Join(first) => Task::Join(first),
+            FileWork::Pictures { items, change, replace } => Task::Pictures { items, change, replace },
             FileWork::Delete { items, forever } => {
                 let (use_bin, ask) = Backend::engine(cx)
                     .settings
@@ -131,9 +173,10 @@ impl Transfers {
             FileWork::Edit { items, changes, inside } => Task::Edit { items, changes, inside },
             FileWork::RestoreVersion { version, to } => Task::Again { items: vec![(version, to)], moving: false },
             FileWork::Restore(items) => Task::Restore(items),
-            FileWork::EmptyRecycleBin => Task::EmptyRecycleBin(None),
+            FileWork::EmptyRecycleBin(drive) => Task::EmptyRecycleBin(drive),
             FileWork::Extract { archives, to, layout } => Task::Extract { archives, to, layout },
             FileWork::Pack { items, to, how } => Task::Pack { items, to, how },
+            FileWork::Burn(items) => Task::Burn(items),
             FileWork::Test(archives) => Task::Test(archives),
             FileWork::Fetch { items, reason } => Task::Fetch { items, reason },
             FileWork::Undo => Task::Undo(None),
@@ -145,25 +188,14 @@ impl Transfers {
     fn begin(&mut self, task: Task, cx: &mut Context<Self>) {
         let id = self.next_id;
         self.next_id += 1;
-        let job = Backend::engine(cx).operations.start(task.clone()).map(Rc::new).ok();
-        let mut work = Work {
-            id,
-            task,
-            job: job.clone(),
-            shown: false,
-            waiting: false,
-            stopping: false,
-            progress: Progress::default(),
-            question: None,
-            conflict: None,
-            dialog: None,
-            failures: Vec::new(),
-            summary: Summary::default(),
-            again: None,
-            for_good: None,
-            as_admin: None,
-            _readers: [gpui::Task::ready(()), gpui::Task::ready(())],
-        };
+        let engine = Backend::engine(cx);
+        let care = engine.settings.read(|settings| Care {
+            verify: settings.verify_copies,
+            exact: settings.exact_copies,
+            quiet: settings.quiet_copies,
+        });
+        let job = engine.operations.start_with(task.clone(), care).map(Rc::new).ok();
+        let mut work = Work::new(id, task, job.clone());
         if let Some(job) = job {
             let reader = keep::listen(id, job, cx);
             let timer = cx.spawn(async move |this, cx| {
@@ -242,13 +274,22 @@ impl Transfers {
     fn finished(&mut self, id: usize, summary: Summary, window: Option<&mut Window>, cx: &mut Context<Self>) {
         let Some(work) = self.work(id) else { return };
         work.question = None;
-        let all_done = summary.done > 0
+        // What was collected for the disc before needs no second copy.
+        let collected = if matches!(work.task, Task::Burn(_)) { summary.identical } else { 0 };
+        let all_done = summary.done + collected > 0
             && summary.failed == 0
             && summary.skipped == 0
             && summary.problem.is_none()
             && !summary.cancelled;
-        let ended =
-            Ended { task: work.task.clone(), made: summary.made.clone(), all_done, fetched: summary.fetched.clone() };
+        let ended = Ended {
+            task: work.task.clone(),
+            made: summary.made.clone(),
+            placed: summary.placed.clone(),
+            all_done,
+            problem: summary.problem,
+            unchecked: summary.unchecked,
+            fetched: summary.fetched.clone(),
+        };
         work.job = None;
         // Trying again later must not take back something newer.
         if let (Task::Undo(id) | Task::Redo(id), Some(reversed)) = (&mut work.task, summary.reversed) {
@@ -258,6 +299,7 @@ impl Transfers {
         work.find_ways_out();
         let has_news = work.has_news();
         cx.emit(ended);
+        self.tell_end(id, cx);
         if let Some(window) = window {
             self.close_question(id, window, cx);
             if let Some(work) = self.work(id).filter(|work| stopped::needs_dialog(work)) {
@@ -266,6 +308,7 @@ impl Transfers {
         }
         if has_news {
             self.panel = self.panel.told();
+            self.find_holders(id, cx);
         } else {
             self.works.retain(|work| work.id != id);
             self.close_empty_panel();
@@ -305,6 +348,7 @@ impl Transfers {
             work.stopping = true;
             self.close_question(id, window, cx);
         } else {
+            work.give_up();
             self.works.retain(|work| work.id != id);
             self.close_empty_panel();
         }

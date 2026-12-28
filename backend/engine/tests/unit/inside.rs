@@ -89,15 +89,13 @@ fn text_inside_files_is_found_with_its_line() {
 
 #[test]
 fn without_the_program_only_this_search_fails() {
-    let folder = std::env::temp_dir().join(format!("engine-inside-missing-{}", std::process::id()));
+    let folder = crate::free_folder::free_folder("inside-missing");
     fs::create_dir_all(folder.join("files")).unwrap();
     fs::write(folder.join("files/budget.txt"), "budget").unwrap();
     let engine = Engine::new(&folder.join("data"));
     let scope = || Scope::Below(folder.join("files"));
     assert_eq!(last(&engine.search, "text:budget", scope()).err(), Some("plugin_missing"));
     assert_eq!(last(&engine.search, "budget", scope()).unwrap().total, 1);
-    drop(engine);
-    let _ = fs::remove_dir_all(folder);
 }
 
 #[test]

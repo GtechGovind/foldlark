@@ -16,6 +16,7 @@ use crate::{
         icons::icon,
         text::{number, size, t, t_with},
         theme::{Colors, colors, sizes},
+        touch,
     },
 };
 
@@ -26,7 +27,7 @@ impl MainWindow {
     pub(super) fn head(&self, width: f32, cx: &mut Context<Self>) -> Option<AnyElement> {
         let panes = self.active_panes()?;
         let place = &panes.active().current().place;
-        let shown = self.active_pane()?.shown_folder().map(|folder| folder.read(cx).view());
+        let shown = self.active_pane()?.shown_folder().map(|folder| folder.read(cx).view(cx));
         let bar = div()
             .id("head")
             .role(Role::Toolbar)
@@ -42,14 +43,14 @@ impl MainWindow {
         let shown = shown?;
         let bar = bar.pl(px(20.)).pr(px(14.)).child(self.title(place, cx));
         let bar = if *place == Place::RecycleBin {
-            bar.child(self.tool(Tool::Arrange, shown.view_as, cx))
-                .child(self.tool(Tool::Gap, shown.view_as, cx))
+            bar.child(self.tool_button(Tool::Arrange, shown.view_as, cx))
+                .child(self.tool_button(Tool::Gap, shown.view_as, cx))
                 .child(self.labelled("undo", "window.tool.restore", ActionId::RestoreFromBin, true, cx))
                 .child(div().w(px(8.)).flex_none())
                 .child(self.labelled("trash", "window.tool.empty", ActionId::EmptyRecycleBin, false, cx))
         } else if *place == Place::Photos {
-            bar.child(self.tool(Tool::Arrange, shown.view_as, cx))
-                .child(self.tool(Tool::Gap, shown.view_as, cx))
+            bar.child(self.tool_button(Tool::Arrange, shown.view_as, cx))
+                .child(self.tool_button(Tool::Gap, shown.view_as, cx))
                 .child(self.labelled("download", "window.tool.import", ActionId::ImportPhotos, true, cx))
         } else {
             bar.children(self.tools(width, shown.view_as, cx))
@@ -61,6 +62,7 @@ impl MainWindow {
     fn title(&self, place: &Place, cx: &mut Context<Self>) -> impl IntoElement + use<> {
         let colors = colors(cx);
         let name = words::place_name(place, &self.sidebar.drives);
+        let folder = if let Place::Folder(folder) = place { Some(folder) } else { None };
         let texts = folder_texts(self.active_pane().map(|pane| pane.facts(cx)).unwrap_or_default()).join(", ");
         let branch = self.active_pane().and_then(|pane| pane.shown_folder()?.read(cx).branch());
         div()
@@ -69,10 +71,11 @@ impl MainWindow {
             .flex()
             .items_center()
             .gap(px(8.))
+            .children(folder.map(|folder| self.folder_sign(folder, cx)))
             .child(
                 pressable("name", with_shortcut(t("window.address.type"), ActionId::EditAddress, cx), cx)
                     .debug_selector(|| "name".into())
-                    .min_w_0()
+                    .min_w(px(touch::target(0.)))
                     .px(px(4.))
                     .rounded(px(8.))
                     .cursor_text()

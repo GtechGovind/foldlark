@@ -4,24 +4,17 @@ use std::{
     fs::{self, File},
     os::windows::fs::{MetadataExt, OpenOptionsExt},
     path::PathBuf,
-    sync::atomic::{AtomicU32, Ordering},
     time::{Duration, SystemTime},
 };
 
 use super::*;
 
 /// A folder of its own for one test. It is removed at the end, also when the test fails.
-pub(super) struct Temp(pub PathBuf);
+pub(super) struct Temp(pub crate::free_folder::FreeFolder);
 
 impl Temp {
     pub fn new() -> Self {
-        static NEXT: AtomicU32 = AtomicU32::new(0);
-        let name = format!("explorer-operations-{}-{}", std::process::id(), NEXT.fetch_add(1, Ordering::Relaxed));
-        let folder = std::env::temp_dir().join(name);
-        fs::create_dir(&folder).unwrap();
-        // The temporary folder may be written in the short 8.3 form.
-        let long = fs::canonicalize(&folder).unwrap();
-        Self(PathBuf::from(long.to_str().unwrap().trim_start_matches(r"\\?\")))
+        Self(crate::free_folder::free_folder("explorer-operations"))
     }
 
     pub fn path(&self, name: &str) -> PathBuf {
@@ -36,18 +29,17 @@ impl Temp {
     }
 }
 
-impl Drop for Temp {
-    fn drop(&mut self) {
-        let _ = fs::remove_dir_all(&self.0);
-    }
-}
-
 pub(super) fn to(from: &Path, to: &Path, replace: bool) -> Transfer {
     Transfer { from: from.into(), to: to.into(), replace }
 }
 
 pub(super) fn run_all(work: Work<'_>) -> Vec<Outcome> {
     run(work, &|| false, &mut |_| {}).unwrap()
+}
+
+/// A copy by Windows' own engine, which takes over what ours does not know.
+pub(super) fn copy_by_windows(list: &[Transfer], stopped: &dyn Fn() -> bool) -> Vec<Outcome> {
+    super::run_all(list, Step::Copy, Care::default(), Signals { stopped, paused: &|| false }, &mut |_| {}).unwrap()
 }
 
 pub(super) fn done(path: &Path) -> Outcome {

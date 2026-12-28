@@ -1,12 +1,6 @@
 //! What the headless tests share: the panel with the real engine, and a fresh folder with real files.
 
-use std::{
-    cell::RefCell,
-    fs,
-    path::PathBuf,
-    sync::atomic::{AtomicU32, Ordering},
-    time::Instant,
-};
+use std::{cell::RefCell, fs, path::PathBuf, time::Instant};
 
 use backend_engine::Engine;
 use gpui::{
@@ -15,20 +9,13 @@ use gpui::{
 use gpui_component::Root;
 
 use super::*;
-use crate::ui;
+use crate::{app::Command, ui};
 
-pub struct Folder(pub PathBuf);
+pub struct Folder(pub crate::free_folder::FreeFolder);
 
 impl Folder {
     pub fn new() -> Self {
-        static NEXT: AtomicU32 = AtomicU32::new(0);
-        let name = format!("transfers-view-{}-{}", std::process::id(), NEXT.fetch_add(1, Ordering::Relaxed));
-        let root = std::env::temp_dir().join(name);
-        // Left by an earlier run with the same process id, whose database was still open.
-        let _ = fs::remove_dir_all(&root);
-        fs::create_dir(&root).unwrap();
-        let long = fs::canonicalize(&root).unwrap();
-        Self(PathBuf::from(long.to_str().unwrap().trim_start_matches(r"\\?\")))
+        Self(crate::free_folder::free_folder("transfers-view"))
     }
 
     pub fn file(&self, name: &str, text: &str) -> PathBuf {
@@ -47,18 +34,6 @@ impl Folder {
         match fs::read_to_string(self.0.join(name)) {
             Err(error) if error.kind() == std::io::ErrorKind::NotFound => "nothing".into(),
             text => text.unwrap_or_else(|error| format!("cannot read it: {error}")),
-        }
-    }
-}
-
-impl Drop for Folder {
-    fn drop(&mut self) {
-        // The engine may still close its database.
-        for _ in 0..100 {
-            if fs::remove_dir_all(&self.0).is_ok() || !self.0.exists() {
-                return;
-            }
-            std::thread::sleep(Duration::from_millis(20));
         }
     }
 }
@@ -173,6 +148,14 @@ impl<'a> Test<'a> {
         });
         self.cx.simulate_event(KeyUpEvent { keystroke });
         self.draw();
+    }
+
+    /// The names of all elements with one of these roles.
+    pub fn names_of(&mut self, roles: &[&str]) -> Vec<String> {
+        let tree: serde_json::Value = serde_json::from_str(&self.heard()).unwrap();
+        let nodes = tree["nodes"].as_object().unwrap().values().map(|node| &node["aria"]);
+        let named = nodes.filter(|node| roles.contains(&node["role"].as_str().unwrap_or_default()));
+        named.filter_map(|node| node["label"].as_str()).map(str::to_owned).collect()
     }
 
     /// Everything a screen reader hears.

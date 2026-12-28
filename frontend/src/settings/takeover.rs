@@ -22,7 +22,8 @@ use crate::{
     window,
 };
 
-type Work = io::Result<Running<Result<(), &'static str>>>;
+/// A change of what Windows starts.
+pub(super) type Work = io::Result<Running<Result<(), &'static str>>>;
 
 /// Whether folders open here. `None` while we ask Windows.
 #[derive(Default)]
@@ -107,6 +108,10 @@ impl SettingsView {
 
     /// Tells Windows about the setting. When it says no, the setting goes back as well.
     pub(super) fn start_with_windows(&mut self, is_on: bool, cx: &mut Context<Self>) {
+        // Such as after all settings were set back.
+        if crate::app::is_portable(cx) {
+            return;
+        }
         let asked = explorer::start_with_windows(is_on);
         cx.spawn(async move |view, cx| {
             let done = match asked {

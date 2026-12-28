@@ -1,10 +1,12 @@
 //! Keeping a selection while its folder is not on screen.
 
 use super::{Item, Selection};
+use serde::{Deserialize, Serialize};
 use std::collections::HashSet;
 
 /// A selection by name, to find it again after the folder was listed anew.
-#[derive(Clone, Debug, Default, PartialEq, Eq)]
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(default)]
 pub struct SavedSelection {
     pub names: Vec<String>,
     pub focused: Option<String>,

@@ -78,6 +78,8 @@ pub enum Part {
     Explore,
     Never,
     AddOns,
+    Extensions,
+    Scripts,
     Shortcuts,
     /// The keys of all actions that work there.
     Keys(Area),
@@ -89,6 +91,7 @@ pub enum Part {
     Carry,
     SharedFolder,
     FromExplorer,
+    Connections,
     Summon,
     Takeover,
     AutoPlay,
@@ -113,6 +116,12 @@ impl Setting {
                 Control::Part(Part::HomeParts) => HomePart::ALL.iter().any(|part| has(home_name(*part))),
                 _ => false,
             }
+    }
+
+    /// An app that runs from a folder changes nothing in Windows, and ends with its last window.
+    pub fn is_offered(&self, is_portable: bool) -> bool {
+        const OF_WINDOWS: [&str; 3] = ["settings.takeover", "settings.start_with_windows", "settings.keep_running"];
+        !OF_WINDOWS.contains(&self.label) || !is_portable
     }
 }
 

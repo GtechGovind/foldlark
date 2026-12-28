@@ -5,7 +5,7 @@ use std::{
     fs, io,
     os::windows::fs::MetadataExt,
     path::{Path, PathBuf},
-    sync::atomic::{AtomicBool, Ordering},
+    sync::atomic::{AtomicUsize, Ordering},
 };
 
 use backend_core::items::ItemKind;
@@ -28,6 +28,7 @@ use super::{
     listener::{ItemListener, Replacement},
     perform::Step,
     recycle_bin::bin_capacity,
+    signals::Gate,
 };
 
 /// Looking up a folder by path takes Windows 7 ms, and an item inside a known folder 0.1 ms. So
@@ -36,14 +37,14 @@ type LastFolder = Option<(PathBuf, IShellItem)>;
 
 /// Fills batches for one job.
 pub(super) struct Prepare<'a> {
-    stop: &'a AtomicBool,
+    gate: &'a Gate,
     source: LastFolder,
     target: LastFolder,
 }
 
 impl<'a> Prepare<'a> {
-    pub fn new(stop: &'a AtomicBool) -> Self {
-        Self { stop, source: None, target: None }
+    pub fn new(gate: &'a Gate) -> Self {
+        Self { gate, source: None, target: None }
     }
 
     /// Checks one step and gives it to `engine`. False when it is done already.
@@ -57,12 +58,12 @@ impl<'a> Prepare<'a> {
         // and the engine counts the ones it keeps.
         match step {
             Step::Copy(transfer) => {
-                let name = check_transfer(transfer, None, &mut listener)?;
+                let name = name_for(transfer, None, &mut listener)?;
                 let (item, folder) = (self.source(&transfer.from)?, self.target(&transfer.to)?);
                 unsafe { engine.CopyItem(&item, &folder, &name, &listener.into_sink())? };
             }
             Step::Move(transfer) => {
-                let name = check_transfer(transfer, Some(&transfer.from), &mut listener)?;
+                let name = name_for(transfer, Some(&transfer.from), &mut listener)?;
                 if !transfer.replace && move_on_drive(&transfer.from, &transfer.to) {
                     listener.moved(&transfer.to);
                     return Ok(false);
@@ -125,7 +126,7 @@ impl<'a> Prepare<'a> {
         let mut folders = if info.is_dir() { vec![item.to_path_buf()] } else { Vec::new() };
         while let Some(folder) = folders.pop() {
             for entry in fs::read_dir(folder)? {
-                if self.stop.load(Ordering::Relaxed) {
+                if self.gate.is_stopped() {
                     return Err(OperationError::Cancelled);
                 }
                 let entry = entry?;
@@ -168,16 +169,28 @@ fn move_on_drive(from: &Path, to: &Path) -> bool {
     unsafe { MoveFileExW(&HSTRING::from(from.as_path()), &HSTRING::from(to.as_path()), MOVE_FILE_FLAGS(0)) }.is_ok()
 }
 
-/// Refuses what would lose data, and gives the name Windows should write to.
+/// Gives the name Windows should write to.
 ///
 /// A file that replaces another gets a temporary name first. Windows would remove the old file
 /// at the start, and it would be gone after a cancel or on a full disk.
-fn check_transfer(
-    Transfer { from, to, replace }: &Transfer,
+fn name_for(
+    transfer: &Transfer,
     give_back: Option<&Path>,
     listener: &mut ItemListener,
 ) -> Result<HSTRING, OperationError> {
-    let name = new_name(to)?;
+    /// Jobs run side by side, so the place in the list alone could be the same twice.
+    static NEXT: AtomicUsize = AtomicUsize::new(0);
+    if !check_transfer(transfer)? {
+        return new_name(&transfer.to);
+    }
+    listener.replaces = Some(Replacement { to: transfer.to.clone(), give_back: give_back.map(Path::to_path_buf) });
+    // When a killed job left one behind, Windows picks another name and tells us.
+    Ok(HSTRING::from(format!("~{}-{}.tmp", std::process::id(), NEXT.fetch_add(1, Ordering::Relaxed))))
+}
+
+/// Refuses what would lose data. True when a file there will be replaced.
+pub(super) fn check_transfer(Transfer { from, to, replace }: &Transfer) -> Result<bool, OperationError> {
+    new_name(to)?;
     let source = fs::symlink_metadata(from)?;
     let folder = to.parent().ok_or(OperationError::BadName)?;
     // Links are only a name, so they cannot contain their target.
@@ -186,20 +199,17 @@ fn check_transfer(
     }
     if !replace || source.is_dir() {
         check_free(to)?;
-        return Ok(name);
+        return Ok(false);
     }
     if same_place(from, to) {
         return Err(OperationError::IntoItself);
     }
     match fs::symlink_metadata(to) {
-        Err(error) if error.kind() == io::ErrorKind::NotFound => return Ok(name),
-        Ok(old) if !old.is_dir() => {}
-        Ok(_) => return Err(OperationError::AlreadyExists),
-        Err(error) => return Err(error.into()),
+        Err(error) if error.kind() == io::ErrorKind::NotFound => Ok(false),
+        Ok(old) if !old.is_dir() => Ok(true),
+        Ok(_) => Err(OperationError::AlreadyExists),
+        Err(error) => Err(error.into()),
     }
-    listener.replaces = Some(Replacement { to: to.clone(), give_back: give_back.map(Path::to_path_buf) });
-    // When a killed job left one behind, Windows picks another name and tells us.
-    Ok(HSTRING::from(format!("~{}-{}.tmp", std::process::id(), listener.index)))
 }
 
 /// The folder `path` is in.

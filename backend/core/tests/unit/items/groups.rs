@@ -31,6 +31,14 @@ fn every_date_has_one_age() {
 }
 
 #[test]
+fn the_last_days_count_today_with_them() {
+    let within = |days| [0, 1, 6, 7].map(|ago_days| today().is_within(days, ago(ago_days)));
+    assert_eq!(within(1), [true, false, false, false]);
+    assert_eq!(within(7), [true, true, true, false]);
+    assert!(!today().is_within(7, None));
+}
+
+#[test]
 fn a_newer_date_never_has_an_older_group() {
     let ranks: Vec<i64> = (0..2000).map(|days| today().age(ago(days)).rank()).collect();
     assert!(ranks.is_sorted());

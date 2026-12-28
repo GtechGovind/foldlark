@@ -5,12 +5,15 @@
 //! filter leaves of `sorted`). Both row lists hold positions in `items`, so sorting
 //! and filtering never move an item, and the selection stays on the same files.
 
+mod basket;
 mod disguise;
+mod export;
 mod filter;
 mod groups;
 mod jump;
 mod kinds;
 mod names;
+mod path_text;
 mod photos;
 mod removal;
 mod saved;
@@ -20,11 +23,14 @@ mod sort;
 #[path = "../../tests/unit/items/speed.rs"]
 mod speed;
 
+pub use basket::{Basket, Held};
 pub use disguise::{Disguise, disguise};
+pub use export::{Heads, ListForm, ListRow, write_items};
 pub use filter::{Filter, FilterError, Filtered, Show};
 pub use groups::{Age, Common, Group, SizeStep, Today, calendar, day_of, fold, group_items, groups};
 pub use jump::Jump;
 pub use kinds::Kind;
+pub use path_text::{PathStyle, path_text};
 pub use photos::{Taken, day_folders, is_photo, taken_at, taken_in_name};
 pub use removal::{move_rows, remove_items};
 pub use saved::SavedSelection;

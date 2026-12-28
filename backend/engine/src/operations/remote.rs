@@ -18,7 +18,7 @@ use super::{look, work::Worker};
 use crate::remote::{
     Remote, Server,
     copies::copy_of,
-    places::{Spot, ask, reason, spot},
+    places::{Spot, ask_resting, reason, spot},
 };
 
 /// Steps in one question. Millions of paths would not fit in one message.
@@ -71,8 +71,8 @@ impl Servers {
             // Servers have none.
             Step::Recycle { .. } => return Err(OperationError::NoRecycleBin),
             Step::Restore { .. } => return Err(OperationError::Failed),
-            // An archive is unpacked and a value is changed only on this PC.
-            Step::Unpack { .. } | Step::Edit { .. } => return Err(OperationError::NotSupported),
+            // An archive is unpacked, a link made and a value changed only on this PC.
+            Step::Unpack { .. } | Step::Link { .. } | Step::Edit { .. } => return Err(OperationError::NotSupported),
         })
     }
 
@@ -132,9 +132,9 @@ impl Worker<'_> {
             heard();
         };
         // What completes something half done goes on, and the plugin itself ends when the server is lost.
-        let stopped = || !finish && self.talk.stopped();
+        let hold = self.hold(finish);
         let question = Question::Work { servers: servers.list, steps: asked };
-        let answer = ask(&remote, &question, &stopped, &mut take);
+        let answer = ask_resting(&remote, &question, &|| hold.wish(), &mut take);
         self.talk.batch_ended(&last);
         if let Err(reason) = answer
             && reason != OperationError::Cancelled
@@ -168,10 +168,12 @@ impl Worker<'_> {
                 return;
             }
             let mut last = Progress::default();
-            let copy = copy_of(&file, u64::MAX, &|| self.talk.stopped(), &mut |now| {
+            let hold = self.hold(false);
+            let copy = copy_of(&file, u64::MAX, &|| hold.wish(), &mut |now| {
                 last = progress(now);
                 self.talk.progress(&last);
             });
+            drop(hold);
             self.talk.batch_ended(&last);
             let opened = match copy {
                 Ok(copy) => shell::open(&copy).map_err(|error| error.code()),

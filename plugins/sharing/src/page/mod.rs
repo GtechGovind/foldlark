@@ -10,7 +10,7 @@ mod take;
 
 use std::{
     collections::HashMap,
-    net::{IpAddr, SocketAddrV4, TcpListener, TcpStream},
+    net::{IpAddr, TcpListener, TcpStream},
     path::PathBuf,
     sync::{
         Mutex, PoisonError,
@@ -27,7 +27,7 @@ use crate::{
     crypto::{random, text},
     desk::{Desk, Tell},
     files::{Code, all_in_one, look},
-    network::hang_up,
+    network::{door, hang_up},
 };
 use gate::{Gate, Guest};
 use give::Give;
@@ -103,6 +103,8 @@ fn welcome(listener: &TcpListener, shop: &Shop, stopped: &(dyn Fn() -> bool + Sy
     let guests: Mutex<HashMap<u64, (IpAddr, TcpStream)>> = Mutex::default();
     let guests = || guests.lock().unwrap_or_else(PoisonError::into_inner);
     let broken = AtomicBool::new(false);
+    // One line for each device, because a browser connects again and again.
+    let mut lines = HashMap::new();
     thread::scope(|threads| {
         let mut next = 0;
         while !stopped() && !broken.load(Ordering::Relaxed) {
@@ -120,12 +122,14 @@ fn welcome(listener: &TcpListener, shop: &Shop, stopped: &(dyn Fn() -> bool + Sy
                 continue;
             }
             let (Ok(()), Ok(copy)) = (stream.set_nonblocking(false), stream.try_clone()) else { continue };
+            let line = lines.entry(from.ip()).or_insert_with(|| door::came(from.ip())).clone();
             next += 1;
             inside.insert(next, (from.ip(), copy));
             drop(inside);
             let number = next;
             let guests = &guests;
             let visit = move || {
+                let _counted = door::Counted::new(&stream, line);
                 if let Some(talk) = Talk::read(stream) {
                     shop.serve(talk, from.ip());
                 }
@@ -241,11 +245,6 @@ fn device(agent: &str) -> (&'static str, Kind) {
     ];
     let found = known.into_iter().find(|(sign, ..)| agent.contains(sign));
     found.map_or(("", Kind::Other), |(_, name, kind)| (name, kind))
-}
-
-/// Where the page can be reached from the phone.
-pub fn listen(address: std::net::Ipv4Addr) -> Result<TcpListener, Code> {
-    TcpListener::bind(SocketAddrV4::new(address, 0)).map_err(|_| "no_network")
 }
 
 #[cfg(test)]

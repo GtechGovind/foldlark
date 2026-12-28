@@ -2,13 +2,14 @@
 
 use std::{fs, time::Instant};
 
-use backend_engine::operations::Failure;
+use backend_engine::operations::{Failure, Progress};
 use gpui::{TestAppContext, px};
 
 use super::{
     test_place::{Folder, Test},
     *,
 };
+use crate::app::Command;
 
 #[gpui::test]
 fn quick_work_shows_nothing_and_can_be_undone_from_the_history(cx: &mut TestAppContext) {
@@ -99,6 +100,19 @@ fn running_work_shows_how_far_it_is_and_can_be_cancelled(cx: &mut TestAppContext
     assert!(heard.contains("Copying a.txt to to. 6.0 GB of 10 GB, about 2 min left"), "{heard}");
     assert!(heard.contains("Copying to to, 60%"), "{heard}");
     assert!(heard.contains("112 MB/s") && heard.contains("Cancel: Copying a.txt to to"), "{heard}");
+    // More progress changes what is there. It adds nothing that would be read again.
+    let named = |test: &mut Test| {
+        let names = test.names_of(&["Group", "Status", "Alert", "Label"]);
+        names.into_iter().filter(|name| name.contains("Copying")).collect::<Vec<_>>()
+    };
+    let once = named(&mut test);
+    assert_eq!(once.len(), 1, "{once:?}");
+    for items_done in [4, 5] {
+        let progress = Progress { items_done, bytes_done: items_done << 31, ..progress };
+        test.view.update_in(test.cx, |view, window, cx| view.heard(0, Event::Progress(progress), Some(window), cx));
+        let now = named(&mut test);
+        assert!(now.len() == 1 && now != once, "{now:?}");
+    }
     let cancel = test.cx.debug_bounds("transfers-close").unwrap();
     assert!(cancel.size.width >= px(28.) && cancel.size.height >= px(28.));
 
@@ -124,6 +138,8 @@ fn failed_items_are_named_and_can_be_tried_again(cx: &mut TestAppContext) {
         "{heard}"
     );
     assert_eq!(place.read("to/a.txt"), "a");
+    let said = test.names_of(&["Group", "Status", "Alert", "ListItem", "Label"]);
+    assert_eq!(said.iter().filter(|name| name.contains("b.txt")).count(), 1, "an error is said once: {said:?}");
 
     place.file("from/b.txt", "b");
     test.click("transfers-retry");
@@ -194,12 +210,43 @@ fn a_damaged_history_is_told_once(cx: &mut TestAppContext) {
 }
 
 #[gpui::test]
-fn links_are_refused_with_a_message(cx: &mut TestAppContext) {
+fn a_drop_with_alt_makes_a_shortcut(cx: &mut TestAppContext) {
     let place = Folder::new();
     let mut test = Test::new(&place, cx);
     test.start(FileWork::Link { items: vec![place.file("a.txt", "a")], to: place.folder("to") });
-    assert!(matches!(test.asked.borrow().as_slice(), [Command::Tell("transfers.no_links")]));
-    assert_eq!(test.view.read_with(test.cx, |view, _| view.running()), 0);
+    test.ended();
+    assert!(place.0.join("to/a.txt.lnk").exists());
+    assert_eq!(place.read("a.txt"), "a");
+}
+
+#[gpui::test]
+fn copied_content_becomes_a_file_with_a_name_in_the_language(cx: &mut TestAppContext) {
+    let place = Folder::new();
+    let mut test = Test::new(&place, cx);
+    test.start(FileWork::Paste { inside: place.0.clone(), content: Content::Text(b"words".into()) });
+    test.ended();
+    assert_eq!(place.read("New text.txt"), "words");
+}
+
+#[gpui::test]
+fn the_history_is_cleared_after_a_yes(cx: &mut TestAppContext) {
+    let place = Folder::new();
+    let mut test = Test::new(&place, cx);
+    test.start(FileWork::Gather(vec![place.file("a.txt", "a"), place.file("b.txt", "b")]));
+    test.until("undo is possible", |view| view.can_undo());
+    assert_eq!(place.read("New folder/a.txt"), "a");
+    test.view.update_in(test.cx, |view, window, cx| view.show_history(window, cx));
+    test.draw();
+    assert!(test.heard().contains("into a new folder"));
+    for answer in ["transfers-no", "transfers-yes"] {
+        assert!(test.view.read_with(test.cx, |view, _| view.can_undo()));
+        test.click("transfers-history-clear");
+        test.click(answer);
+        assert!(test.shows("transfers-history"));
+    }
+    test.until("the history is empty", |view| !view.can_undo());
+    assert!(!test.shows("transfers-history-clear"));
+    assert_eq!(place.read("New folder/b.txt"), "b");
 }
 
 #[gpui::test]

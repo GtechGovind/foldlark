@@ -8,7 +8,7 @@ use backend_core::{
 use gpui::{AnyElement, Context, IntoElement, Styled, div, prelude::FluentBuilder, px};
 use gpui_component::button::Button;
 
-use super::{MainWindow, head::opens};
+use super::{MainWindow, head::opens, touch_bar};
 use crate::{
     app::Backend,
     menus::{self, Menu, Row},
@@ -17,11 +17,12 @@ use crate::{
         controls::{component_icon, icon_button, text_button},
         text::t,
         theme::colors,
+        touch,
     },
 };
 
 /// Below this width only what is done most stays outside the menu.
-const ROOM: f32 = 760.;
+const ROOM: f32 = 800.;
 /// For the name of the folder and the counts.
 const NAME: f32 = 260.;
 const BUTTON: f32 = 38.;
@@ -30,19 +31,23 @@ const NEW: f32 = 96.;
 
 impl MainWindow {
     pub(super) fn tools(&self, width: f32, view_as: ViewAs, cx: &mut Context<Self>) -> Vec<AnyElement> {
-        let all = tools(&Backend::engine(cx).settings.read(|settings| settings.toolbar.clone()));
+        let mut all = tools(&Backend::engine(cx).settings.read(|settings| settings.toolbar.clone()));
+        // For fingers these are in the bar at the bottom.
+        if touch::is_on() {
+            all.retain(|tool| !matches!(tool, Tool::Action(id) if touch_bar::EDIT.contains(id)));
+        }
         let (shown, rest) = divide(all, width);
         let more = (!rest.is_empty()).then(|| self.more_button(rest, cx).into_any_element());
         // In front of New, or at the end when there is no New.
         let at = shown.iter().position(|tool| *tool == Tool::New).unwrap_or(shown.len());
-        let mut buttons: Vec<_> = shown.into_iter().map(|tool| self.tool(tool, view_as, cx)).collect();
+        let mut buttons: Vec<_> = shown.into_iter().map(|tool| self.tool_button(tool, view_as, cx)).collect();
         if let Some(more) = more {
             buttons.insert(at, more);
         }
         buttons
     }
 
-    pub(super) fn tool(&self, tool: Tool, view_as: ViewAs, cx: &mut Context<Self>) -> AnyElement {
+    pub(super) fn tool_button(&self, tool: Tool, view_as: ViewAs, cx: &mut Context<Self>) -> AnyElement {
         match tool {
             Tool::Gap => div().w(px(GAP)).flex_none().into_any_element(),
             Tool::Arrange => {
@@ -70,7 +75,8 @@ impl MainWindow {
         match id {
             ActionId::ViewDetails => Some(view_as == ViewAs::Rows),
             ActionId::ViewIcons => Some(view_as == ViewAs::Icons),
-            ActionId::SplitPanes => Some(self.active_panes()?.is_split()),
+            ActionId::SplitPanes => Some(self.active_panes()?.has_two_columns()),
+            ActionId::SplitDown => Some(self.active_panes()?.is_split_down()),
             ActionId::ShowDetails => Some(settings.read(|settings| settings.show_details)),
             ActionId::ShowHidden => Some(settings.read(|settings| settings.show_hidden)),
             ActionId::ShowSystem => Some(settings.read(|settings| settings.show_protected)),
@@ -105,7 +111,7 @@ fn divide(all: Vec<Tool>, width: f32) -> (Vec<Tool>, Vec<Tool>) {
     let size = |tool: &Tool| match tool {
         Tool::Gap => GAP,
         Tool::New => NEW,
-        _ => BUTTON,
+        _ => touch::target(BUTTON),
     };
     let room = width - NAME;
     if width >= ROOM && all.iter().map(size).sum::<f32>() <= room {
@@ -119,7 +125,7 @@ fn divide(all: Vec<Tool>, width: f32) -> (Vec<Tool>, Vec<Tool>) {
         return (shown, without_loose_gaps(rest));
     }
     let new = if all.contains(&Tool::New) { NEW } else { 0. };
-    let mut left = room - BUTTON - new;
+    let mut left = room - touch::target(BUTTON) - new;
     let (mut shown, mut rest) = (Vec::new(), Vec::new());
     for tool in all {
         if tool != Tool::New {

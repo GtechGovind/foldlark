@@ -30,9 +30,7 @@ fn crash(how: &str) -> String {
     let folder = free_folder(&format!("crash-{how}"));
     let mut child = Command::new(env::current_exe().unwrap());
     child.args(["--exact", "child", "--test-threads=1"]).env(HOW, how).env(WHERE, &folder).output().unwrap();
-    let report = fs::read_to_string(folder.join("crash.new")).unwrap();
-    fs::remove_dir_all(&folder).unwrap();
-    report
+    fs::read_to_string(folder.join("crash.new")).unwrap()
 }
 
 #[test]

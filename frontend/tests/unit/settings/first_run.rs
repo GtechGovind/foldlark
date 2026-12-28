@@ -1,7 +1,5 @@
 //! Never with the switches on that change Windows: this PC belongs to somebody.
 
-use std::path::PathBuf;
-
 use backend_engine::Engine;
 use gpui::{KeyDownEvent, KeyUpEvent, Keystroke, Modifiers, TestAppContext, VisualTestContext, size};
 use gpui_component::Root;
@@ -17,9 +15,8 @@ impl Render for Empty {
     }
 }
 
-fn start<'a>(name: &str, cx: &'a mut TestAppContext) -> (PathBuf, &'a mut VisualTestContext) {
-    let data = std::env::temp_dir().join(format!("first-run-{name}-{}", std::process::id()));
-    let _ = std::fs::remove_dir_all(&data);
+fn start<'a>(name: &str, cx: &'a mut TestAppContext) -> (crate::free_folder::FreeFolder, &'a mut VisualTestContext) {
+    let data = crate::free_folder::free_folder(&format!("first-run-{name}"));
     cx.executor().allow_parking();
     cx.update(|cx| {
         gpui_component::init(cx);
@@ -94,6 +91,17 @@ fn the_keyboard_is_enough(cx: &mut TestAppContext) {
     press("enter", cx);
     assert!(cx.debug_bounds("first-run-title").is_none());
     assert_eq!(now(cx), Settings::default());
+}
+
+#[gpui::test]
+fn an_app_in_a_folder_does_not_offer_to_change_windows(cx: &mut TestAppContext) {
+    let (_, cx) = start("portable", cx);
+    let labels = ["switch-Open folders with this app", "switch-Start with Windows"];
+    assert!(labels.iter().all(|label| cx.debug_bounds(label).is_some()));
+    cx.update(|_, cx| app::portable::install(false, cx));
+    draw(cx);
+    assert!(labels.iter().all(|label| cx.debug_bounds(label).is_none()));
+    assert!(cx.debug_bounds("settings.theme-settings.dark").is_some());
 }
 
 #[gpui::test]

@@ -2,21 +2,14 @@
 
 use super::*;
 use backend_core::items::{ItemKind, Kind, SortBy};
-use std::{
-    fs,
-    path::PathBuf,
-    sync::atomic::{AtomicU32, Ordering},
-};
+use std::fs;
 
 /// A folder of its own for each test, removed afterwards.
-pub(super) struct TestFolder(pub PathBuf);
+pub(super) struct TestFolder(pub crate::free_folder::FreeFolder);
 
 impl TestFolder {
     pub fn new(files: &[&str]) -> Self {
-        static NEXT: AtomicU32 = AtomicU32::new(0);
-        let name = format!("engine-files-{}-{}", std::process::id(), NEXT.fetch_add(1, Ordering::Relaxed));
-        let folder = Self(std::env::temp_dir().join(name));
-        fs::create_dir(&folder.0).unwrap();
+        let folder = Self(crate::free_folder::free_folder("engine-files"));
         files.iter().for_each(|name| folder.file(name));
         folder
     }
@@ -27,13 +20,6 @@ impl TestFolder {
 
     fn open(&self, look: Look) -> (Running<FolderEvent>, OpenFolder) {
         Files::new(&Archives::new(&self.0)).open(&Place::Folder(self.0.clone()), look, None).unwrap()
-    }
-}
-
-impl Drop for TestFolder {
-    fn drop(&mut self) {
-        // One test removes the folder itself.
-        let _ = fs::remove_dir_all(&self.0);
     }
 }
 
@@ -93,6 +79,25 @@ fn changes_elsewhere_appear_and_say_where_items_went() {
     folder.file("added.txt");
     let after = rows_when(&running, |rows| rows.items.len() == 3);
     assert_eq!(names(&after), ["added.txt", "keep.txt", "new.txt"]);
+}
+
+#[test]
+fn another_file_under_the_same_name_is_a_new_item() {
+    let folder = TestFolder::new(&["same.txt", "saved.txt", "other.txt"]);
+    let (running, _open) = folder.open(Look::default());
+    let before = rows_when(&running, |rows| !rows.is_loading);
+    let place = |rows: &Rows, name: &str| rows.items.iter().position(|item| item.name == name).unwrap();
+
+    // Written to, it is still the same file.
+    fs::write(folder.0.join("saved.txt"), "longer than before").unwrap();
+    let written = rows_when(&running, |rows| rows.items[place(rows, "saved.txt")].size > 4);
+    assert_eq!(written.places.as_ref().unwrap()[place(&before, "saved.txt")], Some(place(&written, "saved.txt")));
+
+    fs::rename(folder.0.join("same.txt"), folder.0.join("other.txt")).unwrap();
+    folder.file("same.txt");
+    let after = rows_when(&running, |rows| rows.items.len() == 3 && rows.places.is_some());
+    let old = after.places.as_ref().unwrap()[place(&written, "same.txt")];
+    assert_ne!(old, Some(place(&after, "same.txt")));
 }
 
 #[test]
@@ -171,6 +176,29 @@ fn closing_the_folder_ends_its_thread() {
     let started = Instant::now();
     assert!(running.next_blocking().is_none());
     assert!(started.elapsed() < Duration::from_millis(50));
+}
+
+#[test]
+fn leaving_a_large_folder_while_it_is_read_stops_the_work() {
+    let names: Vec<_> = (0..4000).map(|number| format!("{number}.txt")).collect();
+    let folder = TestFolder::new(&names.iter().map(String::as_str).collect::<Vec<_>>());
+    // At the start, soon after it, and with the first rows on the screen.
+    for wait in [0, 2, 10] {
+        let leave = || {
+            let (running, open) = folder.open(Look::default());
+            std::thread::sleep(Duration::from_millis(wait));
+            let started = Instant::now();
+            drop(running);
+            // Its end of this goes away with the thread.
+            while open.0.send(Message::StopReading).is_ok() {
+                std::thread::sleep(Duration::from_millis(1));
+            }
+            started.elapsed()
+        };
+        // On a busy PC a thread may wait for its turn, so one good try of a few is enough.
+        let best = (0..8).map(|_| leave()).min().unwrap();
+        assert!(best < Duration::from_millis(50), "{best:?} after {wait} ms");
+    }
 }
 
 #[test]

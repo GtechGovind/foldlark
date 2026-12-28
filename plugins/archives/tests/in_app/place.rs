@@ -94,7 +94,20 @@ impl Place {
         self.run_with(task, |question| panic!("nobody expected {question:?}"))
     }
 
-    pub fn run_with(&self, task: Task, mut answer: impl FnMut(&Question) -> Reply) -> Ran {
+    pub fn run_with(&self, task: Task, answer: impl FnMut(&Question) -> Reply) -> Ran {
+        let ran = self.wait(task, answer);
+        assert_eq!(ran.summary.problem, None);
+        ran
+    }
+
+    /// For work that never begins. Why, and what each item had to do with it.
+    pub fn refused(&self, task: Task) -> (Option<&'static str>, Vec<&'static str>) {
+        let ran = self.wait(task, |question| panic!("nobody expected {question:?}"));
+        assert_eq!(ran.summary.done, 0);
+        (ran.summary.problem, ran.failures.iter().map(|failure| failure.code).collect())
+    }
+
+    fn wait(&self, task: Task, mut answer: impl FnMut(&Question) -> Reply) -> Ran {
         let job = self.engine().operations.start(task).unwrap();
         let mut ran = Ran { summary: Summary::default(), failures: Vec::new(), questions: Vec::new() };
         while let Some(event) = job.next_blocking() {
@@ -109,7 +122,6 @@ impl Place {
             }
         }
         assert_eq!(ran.summary.failed, ran.failures.len());
-        assert_eq!(ran.summary.problem, None);
         self.has_no_leftovers();
         ran
     }

@@ -11,8 +11,9 @@ use backend_core::{
 };
 
 struct Test {
-    root: PathBuf,
     photos: Photos,
+    /// Last, because the photos keep a file in it open.
+    root: crate::free_folder::FreeFolder,
 }
 
 impl Test {
@@ -35,18 +36,6 @@ impl Test {
         let look = Look { order, group: Some(SortBy::Date), ..Look::default() };
         let folders = ["one", "two", r"one\inside"].map(|name| self.root.join(name));
         self.photos.open(folders.into(), look).unwrap()
-    }
-}
-
-impl Drop for Test {
-    fn drop(&mut self) {
-        // A thread that just ended may hold the database a moment longer.
-        for _ in 0..100 {
-            if fs::remove_dir_all(&self.root).is_ok() || !self.root.exists() {
-                return;
-            }
-            thread::sleep(Duration::from_millis(20));
-        }
     }
 }
 

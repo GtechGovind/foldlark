@@ -1,6 +1,6 @@
 //! The page "Look": colours, glass, movement and sizes.
 
-use backend_core::settings::{Blur, Language, Motion, Theme};
+use backend_core::settings::{Blur, Language, Motion, Theme, Touch};
 
 use super::options::{Control::*, Group, Page, Part, Pick, Range, Setting, Words};
 
@@ -184,6 +184,26 @@ pub const PAGE: Page = Page {
                         }),
                     },
                     Setting {
+                        label: "settings.touch",
+                        control: Choice(&[
+                            Pick {
+                                label: "settings.automatic",
+                                is_chosen: |now| now.touch == Touch::Automatic,
+                                choose: |new| new.touch = Touch::Automatic,
+                            },
+                            Pick {
+                                label: "settings.on",
+                                is_chosen: |now| now.touch == Touch::On,
+                                choose: |new| new.touch = Touch::On,
+                            },
+                            Pick {
+                                label: "settings.off",
+                                is_chosen: |now| now.touch == Touch::Off,
+                                choose: |new| new.touch = Touch::Off,
+                            },
+                        ]),
+                    },
+                    Setting {
                         label: "settings.corners",
                         control: Slider(Range {
                             least: 0,
@@ -204,6 +224,18 @@ pub const PAGE: Page = Page {
                             is_doubling: false,
                             read: |now| now.sidebar_width,
                             write: |new, value| new.sidebar_width = value,
+                            words: Words::Pixels,
+                        }),
+                    },
+                    Setting {
+                        label: "settings.terminal_height",
+                        control: Slider(Range {
+                            least: 120,
+                            most: 600,
+                            step: 20,
+                            is_doubling: false,
+                            read: |now| now.terminal_height,
+                            write: |new, value| new.terminal_height = value,
                             words: Words::Pixels,
                         }),
                     },

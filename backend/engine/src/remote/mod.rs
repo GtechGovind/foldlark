@@ -8,7 +8,7 @@ pub(crate) mod places;
 #[path = "../../tests/unit/remote/small_server.rs"]
 pub(crate) mod small_server;
 
-use std::{io, sync::Arc};
+use std::{io, ops::Deref, sync::Arc};
 
 use backend_core::{
     items::ItemPath,
@@ -44,12 +44,15 @@ use copies::Copies;
 
 use crate::{Events, Running, Shared, settings::SettingsStore};
 
-/// Asks the plugin `remote`.
+/// Asks the plugin `remote`. Cheap to clone.
 #[derive(Clone)]
-pub struct Remote {
-    plugin: Arc<Plugin>,
+pub struct Remote(Arc<Inner>);
+
+/// What all clones share.
+pub struct Inner {
+    plugin: Plugin,
     settings: SettingsStore,
-    copies: Arc<Copies>,
+    copies: Copies,
 }
 
 /// How signing in went. Always one.
@@ -78,14 +81,22 @@ pub struct NewServer {
     pub is_kept: bool,
 }
 
+impl Deref for Remote {
+    type Target = Inner;
+
+    fn deref(&self) -> &Inner {
+        &self.0
+    }
+}
+
 impl Remote {
     pub(crate) fn new(shared: &Shared, settings: &SettingsStore) -> Self {
         Self::with_plugin(shared, settings, Plugin::new("remote", &shared.data))
     }
 
     pub(crate) fn with_plugin(shared: &Shared, settings: &SettingsStore, plugin: Plugin) -> Self {
-        let copies = Arc::new(Copies::new(shared.data.join("opened")));
-        let remote = Self { plugin: Arc::new(plugin), settings: settings.clone(), copies };
+        let copies = Copies::new(shared.data.join("opened"));
+        let remote = Self(Arc::new(Inner { plugin, settings: settings.clone(), copies }));
         places::register(&remote);
         remote
     }

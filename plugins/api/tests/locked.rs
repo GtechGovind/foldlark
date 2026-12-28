@@ -13,7 +13,18 @@ use std::{
     time::Duration,
 };
 
-use plugin_api::{Plugin, PluginError, Reply, serve};
+use plugin_api::{Lock, Plugin, PluginError, Reply, serve};
+use windows::{
+    Win32::{
+        Foundation::{CloseHandle, HANDLE},
+        Security::{GetTokenInformation, TOKEN_APPCONTAINER_INFORMATION, TOKEN_QUERY, TokenAppContainerSid},
+        System::{
+            LibraryLoader::{GetProcAddress, LoadLibraryW},
+            Threading::{GetCurrentProcess, OpenProcess, OpenProcessToken, PROCESS_QUERY_LIMITED_INFORMATION},
+        },
+    },
+    core::{s, w},
+};
 
 const LONG: Duration = Duration::from_secs(20);
 const MEMORY: usize = 256 << 20;
@@ -22,12 +33,16 @@ fn main() {
     if std::env::args().nth(2).as_deref() == Some("plugin") {
         return serve("test", answer).unwrap();
     }
-    let checks: [(&str, fn()); 5] = [
+    let checks: [(&str, fn()); 9] = [
         ("reaches nothing but what it is given", reaches_nothing),
         ("does not see who the user is", knows_nobody),
         ("memory has an end", memory_ends),
         ("bad files never use up its starts", starts_again),
         ("a handed over file is only for reading", only_reads),
+        ("one that needs no windows gets none", has_no_windows),
+        ("two with different names cannot meet", never_meet),
+        ("an endless answer has an end", endless_ends),
+        ("rubbish is no answer", rubbish_ends),
     ];
     for (name, check) in checks {
         check();
@@ -66,8 +81,74 @@ fn answer(question: (String, String), _: &Reply) -> Result<u64, &'static str> {
             }
         }
         "crash" => std::process::abort(),
+        "window" => worked(touches_the_screen()),
+        "who" => Ok(own_container()),
+        "own number" => Ok(std::process::id().into()),
+        "see" => {
+            let id = with.parse().map_err(|_| "unknown")?;
+            // SAFETY: the new handle is closed once.
+            let found = unsafe { OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, false, id) };
+            // SAFETY: as above.
+            worked(found.map(|found| unsafe { CloseHandle(found) }).is_ok())
+        }
+        "loop" => loop {
+            std::hint::black_box(());
+        },
+        "rubbish" => {
+            use std::io::Write;
+            let bytes: &[u8] = match with.as_str() {
+                "text" => b"\x04\0\0\0oops",
+                // It says that 4 GB follow.
+                "size" => b"\xff\xff\xff\xffoops",
+                _ => &[0; 64],
+            };
+            let _ = std::io::stdout().write_all(bytes);
+            let _ = std::io::stdout().flush();
+            std::thread::sleep(LONG);
+            Ok(1)
+        }
+        "deep" => {
+            use std::io::Write;
+            let body = "[".repeat(1_000_000);
+            let mut out = std::io::stdout().lock();
+            let _ = out.write_all(&(body.len() as u32).to_le_bytes());
+            let _ = out.write_all(body.as_bytes());
+            let _ = out.flush();
+            std::thread::sleep(LONG);
+            Ok(1)
+        }
         _ => Err("unknown"),
     }
+}
+
+/// Asks for the screen as every program with a window does.
+fn touches_the_screen() -> bool {
+    type GetScreen = unsafe extern "system" fn(*const std::ffi::c_void) -> *const std::ffi::c_void;
+    // SAFETY: both names end with a zero, and `GetDC` has this type.
+    unsafe {
+        let Ok(library) = LoadLibraryW(w!("user32.dll")) else { return false };
+        let Some(get) = GetProcAddress(library, s!("GetDC")) else { return false };
+        !std::mem::transmute::<unsafe extern "system" fn() -> isize, GetScreen>(get)(std::ptr::null()).is_null()
+    }
+}
+
+/// A number made of the name of the AppContainer. 0 outside of one.
+fn own_container() -> u64 {
+    let mut token = HANDLE::default();
+    let mut found = [0_u64; 32];
+    let mut size = 0;
+    // SAFETY: the pointers are to locals with the sizes we say, and the id is inside `found`.
+    unsafe {
+        OpenProcessToken(GetCurrentProcess(), TOKEN_QUERY, &mut token).unwrap();
+        let room = size_of_val(&found) as u32;
+        GetTokenInformation(token, TokenAppContainerSid, Some(found.as_mut_ptr().cast()), room, &mut size).unwrap();
+        CloseHandle(token).unwrap();
+        if (*found.as_ptr().cast::<TOKEN_APPCONTAINER_INFORMATION>()).TokenAppContainer.is_invalid() {
+            return 0;
+        }
+    }
+    let id = size_of::<TOKEN_APPCONTAINER_INFORMATION>() / 8;
+    found[id..].iter().fold(1, |sum: u64, part| sum.wrapping_mul(31).wrapping_add(*part))
 }
 
 fn taken(handle: &str) -> File {
@@ -82,7 +163,11 @@ fn free() -> Plugin {
 }
 
 fn locked() -> Plugin {
-    free().locked(MEMORY)
+    named("Foldlark.Test", true)
+}
+
+fn named(name: &str, draws: bool) -> Plugin {
+    free().locked(Lock { name: name.into(), memory: MEMORY, draws })
 }
 
 fn ask(plugin: &Plugin, what: &str, with: &str) -> Result<u64, PluginError> {
@@ -131,11 +216,13 @@ fn reaches_nothing() {
         ("start", &command),
     ]
     .map(|(what, with)| (what, with.to_owned()));
-    let (free, locked) = (free(), locked());
+    let (free, locked, stricter) = (free(), locked(), named("Foldlark.Test", false));
     for (what, with) in &tricks {
         assert_eq!(ask(&free, what, with), Ok(1), "{what} does not even work without a lock");
         let _ = fs::remove_file(folder.0.join("new.txt"));
-        assert_eq!(ask(&locked, what, with), Ok(0), "{what} {with}");
+        for locked in [&locked, &stricter] {
+            assert_eq!(ask(locked, what, with), Ok(0), "{what} {with}");
+        }
     }
     assert!(!folder.0.join("new.txt").exists());
 
@@ -143,12 +230,14 @@ fn reaches_nothing() {
     let receiver = UdpSocket::bind("127.0.0.1:0").unwrap();
     receiver.set_read_timeout(Some(Duration::from_millis(500))).unwrap();
     let address = receiver.local_addr().unwrap().to_string();
-    for (plugin, arrives) in [(&free, true), (&locked, false)] {
+    for (plugin, arrives) in [(&free, true), (&locked, false), (&stricter, false)] {
         ask(plugin, "send", &address).unwrap();
         assert_eq!(receiver.recv(&mut [0; 8]).is_ok(), arrives);
     }
     // The one file that it is given works all the same.
-    assert_eq!(hand_over(&locked, "file", &File::open(&secret).unwrap()), Ok(6));
+    for locked in [&locked, &stricter] {
+        assert_eq!(hand_over(locked, "file", &File::open(&secret).unwrap()), Ok(6));
+    }
 }
 
 fn knows_nobody() {
@@ -178,4 +267,43 @@ fn only_reads() {
     let plugin = locked();
     assert_eq!(hand_over(&plugin, "change", &File::open(&path).unwrap()), Ok(0));
     assert_eq!(fs::read_to_string(&path).unwrap(), "as it was");
+}
+
+fn has_no_windows() {
+    assert_eq!(ask(&named("Foldlark.Test", true), "window", ""), Ok(1), "the trick does not even work");
+    let without = named("Foldlark.Test", false);
+    assert!(ask(&without, "window", "") != Ok(1));
+    assert_eq!(ask(&without, "read", "nothing"), Ok(0));
+}
+
+fn never_meet() {
+    let (one, other, same) = (named("Foldlark.One", false), named("Foldlark.Two", false), named("Foldlark.One", false));
+    let who = |plugin| ask(plugin, "who", "").unwrap();
+    assert_eq!(ask(&free(), "who", ""), Ok(0));
+    assert_eq!(who(&one), who(&same));
+    assert_ne!(who(&one), who(&other));
+    let number = ask(&one, "own number", "").unwrap().to_string();
+    assert_eq!(ask(&free(), "see", &number), Ok(1), "the trick does not even work");
+    assert_eq!(ask(&other, "see", &number), Ok(0));
+    let app = std::process::id().to_string();
+    assert_eq!(ask(&other, "see", &app), Ok(0));
+}
+
+fn endless_ends() {
+    let plugin = named("Foldlark.Test", false);
+    let short = Duration::from_millis(300);
+    let begun = std::time::Instant::now();
+    let answer: Result<u64, _> = plugin.call(&("loop", ""), short, &|| false, &mut |_: u32| ());
+    assert_eq!(answer, Err(PluginError::TooSlow));
+    assert!(begun.elapsed() < Duration::from_secs(10));
+    assert!(!plugin.is_running());
+    assert_eq!(ask(&plugin, "read", "nothing"), Ok(0));
+}
+
+fn rubbish_ends() {
+    let plugin = named("Foldlark.Test", false);
+    for (what, with) in [("rubbish", "text"), ("rubbish", "size"), ("rubbish", "zeros"), ("deep", "")] {
+        assert_eq!(ask(&plugin, what, with), Err(PluginError::Broken), "{what} {with}");
+    }
+    assert_eq!(ask(&plugin, "read", "nothing"), Ok(0));
 }

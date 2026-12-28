@@ -157,7 +157,7 @@ fn run_fake(place: &Place, camera: &Fake) -> Summary {
     let (_replies, inbox) = channel();
     let running = Running::start("fake", move |events, cancel| {
         let talk = Talk::new(events, cancel, Cancel::default(), inbox);
-        let mut worker = Worker::new(&operations, &talk, operations.turns.join());
+        let mut worker = Worker::new(&operations, &talk, operations.turns.join(), Care::default());
         if let Err(reason) = worker.import_from(&camera, &import) {
             worker.summary.problem = Some(reason.code());
         }

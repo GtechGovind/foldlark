@@ -6,7 +6,7 @@ use super::*;
 use crate::{Engine, settings::SettingsNews};
 
 /// Several PCs with one folder between them.
-struct Test(PathBuf);
+struct Test(crate::free_folder::FreeFolder);
 
 impl Test {
     fn new(name: &str) -> Self {
@@ -26,12 +26,6 @@ impl Test {
     fn copies(&self) -> usize {
         let names = fs::read_dir(self.0.join("cloud")).unwrap().map(|entry| entry.unwrap().file_name());
         names.filter(|name| name.to_string_lossy().contains("copy")).count()
-    }
-}
-
-impl Drop for Test {
-    fn drop(&mut self) {
-        let _ = fs::remove_dir_all(&self.0);
     }
 }
 

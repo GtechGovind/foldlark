@@ -19,10 +19,11 @@ use std::{
 use backend_core::{
     items::Item,
     logs::{Job, events},
+    navigation::is_remote,
 };
 use backend_system::{folders::long_path, operations::OperationError};
 use plugin_api::{
-    Plugin, PluginError,
+    Plugin, PluginError, Wish,
     archives::{Done, Part, Question},
 };
 
@@ -131,6 +132,14 @@ impl Archives {
         self.split(path).is_some_and(|place| !place.inside.is_empty())
     }
 
+    /// Why other programs cannot open `path`: it is on a server or in an archive.
+    pub(crate) fn why_closed(&self, path: &Path) -> Option<&'static str> {
+        if is_remote(path) {
+            return Some("not_local");
+        }
+        self.is_inside(path).then_some("in_archive")
+    }
+
     /// Like [`Self::split`], but goes on into archives that are in archives. With `enter`, also when `path` is one.
     pub fn locate(&self, path: &Path, enter: bool, stopped: &dyn Fn() -> bool) -> Result<Place, &'static str> {
         let mut place = self.split(path).ok_or("not_found")?;
@@ -179,7 +188,7 @@ impl Archives {
         let mut problem = Ok(());
         let done = self.logged(events::ARCHIVE_LIST, |archives| {
             let question = Question::List { archive: file.into() };
-            archives.call(&question, &|| stopped(), &mut |part| {
+            archives.call(&question, &|| Wish::stop_if(stopped()), &mut |part| {
                 if let Part::Entries(entries) = part {
                     problem = problem.and_then(|()| contents.add(entries));
                 }
@@ -199,11 +208,11 @@ impl Archives {
     pub fn call(
         &self,
         question: &Question,
-        stopped: &dyn Fn() -> bool,
+        wish: &dyn Fn() -> Wish,
         on_part: &mut dyn FnMut(Part),
     ) -> Result<Done, &'static str> {
-        self.0.plugin.call(question, SILENCE, stopped, on_part).map_err(|error| match error {
-            _ if stopped() => CANCELLED,
+        self.0.plugin.call_resting(question, SILENCE, wish, on_part).map_err(|error| match error {
+            _ if wish() == Wish::Stop => CANCELLED,
             PluginError::Failed(code) => names::known_code(&code),
             other => other.code(),
         })

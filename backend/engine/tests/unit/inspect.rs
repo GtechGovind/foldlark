@@ -2,19 +2,12 @@ use std::fs;
 
 use super::*;
 
-struct Folder(PathBuf);
+struct Folder(crate::free_folder::FreeFolder);
 
 impl Folder {
     fn new(name: &str) -> Self {
-        let path = std::env::temp_dir().join(format!("engine-inspect-{name}-{}", std::process::id()));
-        fs::create_dir(&path).unwrap();
+        let path = crate::free_folder::free_folder(&format!("engine-inspect-{name}"));
         Self(path)
-    }
-}
-
-impl Drop for Folder {
-    fn drop(&mut self) {
-        let _ = fs::remove_dir_all(&self.0);
     }
 }
 

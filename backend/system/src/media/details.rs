@@ -95,7 +95,7 @@ fn fill(path: &Path, details: &[(&str, Option<&str>)]) -> Result<(), OperationEr
     if details.iter().all(is_kept) { Ok(()) } else { Err(OperationError::NotKept) }
 }
 
-fn open_store(path: &Path, flags: GETPROPERTYSTOREFLAGS) -> windows::core::Result<IPropertyStore> {
+pub(super) fn open_store(path: &Path, flags: GETPROPERTYSTOREFLAGS) -> windows::core::Result<IPropertyStore> {
     let path = HSTRING::from(shell_path(path)?.as_path());
     // SAFETY: the text lives through the call, and COM is ready on this thread.
     unsafe { SHGetPropertyStoreFromParsingName(&path, None, flags) }
@@ -108,7 +108,7 @@ fn key_of(name: &str) -> Option<PROPERTYKEY> {
     Some(key)
 }
 
-fn read(store: &IPropertyStore, can: Option<&IPropertyStoreCapabilities>, name: &str) -> Option<Detail> {
+pub(super) fn read(store: &IPropertyStore, can: Option<&IPropertyStoreCapabilities>, name: &str) -> Option<Detail> {
     let key = key_of(name)?;
     // SAFETY: only reads, and `key` lives through the calls.
     let (value, can_change) =
@@ -124,7 +124,7 @@ fn read(store: &IPropertyStore, can: Option<&IPropertyStoreCapabilities>, name: 
 }
 
 /// Windows adds signs that turn the direction of writing, which our own texts do not need.
-fn plain_text(text: PWSTR) -> String {
+pub(super) fn plain_text(text: PWSTR) -> String {
     let text = take_text(text).to_string_lossy().into_owned();
     text.replace(['\u{200e}', '\u{200f}', '\u{202a}', '\u{202c}'], "")
 }

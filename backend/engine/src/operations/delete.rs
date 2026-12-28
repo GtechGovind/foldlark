@@ -63,6 +63,10 @@ impl Worker<'_> {
         self.run_units(&units, &mut || {});
     }
 
+    pub fn has_bin(&self, item: &Path) -> bool {
+        (self.operations.has_bin)(item)
+    }
+
     /// Whether each item can go to a Recycle Bin. Windows is asked once for each folder.
     fn can_recycle(&self, items: &[ItemPath]) -> Vec<bool> {
         let mut last: Option<(&Path, bool)> = None;

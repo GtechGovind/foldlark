@@ -8,7 +8,7 @@ use gpui::{
 use gpui_component::input::{Input, InputState};
 
 use crate::{
-    app::{Arrive, Command},
+    app::{Arrive, Command, is_portable},
     transfers::parts::text,
     ui::{
         controls::{quiet, switch},
@@ -50,8 +50,12 @@ pub fn field(name: &'static str, input: &Entity<InputState>, is_secret: bool, cx
         )
 }
 
-/// Whether Windows keeps the password longer than until the user signs out.
-pub fn remember<T: 'static>(is_on: bool, change: fn(&mut T, bool), cx: &Context<T>) -> impl IntoElement + use<T> {
+/// Whether Windows keeps the password longer than until the user signs out. An app that runs from a folder does not
+/// ask, because nothing of it may stay.
+pub fn remember<T: 'static>(is_on: bool, change: fn(&mut T, bool), cx: &Context<T>) -> Option<Div> {
+    if is_portable(cx) {
+        return None;
+    }
     let this = cx.weak_entity();
     let switch = switch(
         "servers.form.remember",
@@ -65,18 +69,9 @@ pub fn remember<T: 'static>(is_on: bool, change: fn(&mut T, bool), cx: &Context<
         },
         cx,
     );
-    div()
-        .flex()
-        .items_center()
-        .gap(px(16.))
-        .child(
-            div()
-                .flex_1()
-                .min_w_0()
-                .child(div().font_weight(FontWeight(560.)).child(t("servers.form.remember")))
-                .child(muted("remember-why", t("servers.form.remember.why"), cx)),
-        )
-        .child(switch)
+    let why = muted("remember-why", t("servers.form.remember.why"), cx);
+    let about = div().flex_1().min_w_0().child(div().font_weight(FontWeight(560.)).child(t("servers.form.remember")));
+    Some(div().flex().items_center().gap(px(16.)).child(about.child(why)).child(switch))
 }
 
 pub fn muted(id: &'static str, words: impl Into<SharedString>, cx: &App) -> Stateful<Div> {

@@ -5,7 +5,7 @@ use super::*;
 
 #[gpui::test]
 fn the_helper_runs_only_when_wanted_and_only_for_one_copy(cx: &mut TestAppContext) {
-    let folder = std::env::temp_dir().join(format!("dialogs-test-{}", std::process::id()));
+    let folder = crate::free_folder::free_folder("dialogs");
     cx.executor().allow_parking();
     cx.update(|cx| {
         Backend::install(Engine::new(&folder), cx);

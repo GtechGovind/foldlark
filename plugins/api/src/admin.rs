@@ -6,6 +6,7 @@ use std::{
     fs::File,
     io,
     path::{Path, PathBuf},
+    thread,
     time::Duration,
 };
 
@@ -17,7 +18,7 @@ use backend_system::shell::{
 };
 use serde::{Deserialize, Serialize, de::DeserializeOwned};
 
-use crate::{PluginError, VERSION, read_message, write_message};
+use crate::{PluginError, VERSION, Wish, read_message, write_message};
 
 /// From the user's yes until the helper has come to the pipe.
 const START_LIMIT: Duration = Duration::from_secs(30);
@@ -25,6 +26,9 @@ const START_LIMIT: Duration = Duration::from_secs(30);
 const SILENCE: Duration = Duration::from_secs(120);
 /// How long the helper waits for the app. After that it stops, as if the user had stopped it.
 const APP_SILENCE: Duration = Duration::from_secs(20);
+
+/// How often a helper that stands still asks whether it may go on.
+const LOOK: Duration = Duration::from_millis(200);
 
 /// How far the job is. Both only grow.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
@@ -37,7 +41,7 @@ pub struct AdminProgress {
 enum FromHelper {
     /// Always the first message.
     Hello { version: u32 },
-    /// The app answers each one with [`FromApp::GoOn`] or [`FromApp::Stop`].
+    /// The app answers each one with [`FromApp::GoOn`], [`FromApp::Rest`] or [`FromApp::Stop`].
     Progress(AdminProgress),
     /// For each item of the job `None`, or a short code of what went wrong.
     Done(Vec<Option<String>>),
@@ -49,6 +53,8 @@ enum FromHelper {
 enum FromApp {
     Work(AdminWork),
     GoOn,
+    /// Ask again in a moment, and do nothing until then.
+    Rest,
     Stop,
 }
 
@@ -88,12 +94,12 @@ impl AdminHelper {
 
     /// Lets Windows ask the user and then waits until the job is done. [`PluginError::Stopped`] when the user said no.
     ///
-    /// `on_progress` is false when the job should stop. The answer has one entry for each item of the job.
+    /// `on_progress` says what the job should do next. The answer has one entry for each item of the job.
     /// Never call it from the window's thread.
     pub fn run(
         &self,
         work: AdminWork,
-        on_progress: &mut dyn FnMut(AdminProgress) -> bool,
+        on_progress: &mut dyn FnMut(AdminProgress) -> Wish,
     ) -> Result<Vec<Option<String>>, PluginError> {
         if !self.is_there() {
             return Err(PluginError::Missing);
@@ -117,7 +123,11 @@ impl AdminHelper {
         loop {
             match hear(&pipe, SILENCE).map_err(not_understood)? {
                 FromHelper::Progress(progress) => {
-                    let next = if on_progress(progress) { FromApp::GoOn } else { FromApp::Stop };
+                    let next = match on_progress(progress) {
+                        Wish::GoOn => FromApp::GoOn,
+                        Wish::Rest => FromApp::Rest,
+                        Wish::Stop => FromApp::Stop,
+                    };
                     say(&pipe, &next).map_err(not_understood)?;
                 }
                 FromHelper::Done(codes) => return Ok(codes),
@@ -143,13 +153,18 @@ pub struct App {
 }
 
 impl App {
-    /// Says how far the job is. False when it should stop, also when the app is gone.
+    /// Says how far the job is, and waits while the user wants it to stand still. False when it should stop, also
+    /// when the app is gone.
     pub fn progress(&mut self, progress: AdminProgress) -> bool {
-        if !self.stopped {
+        while !self.stopped {
             let answer = say(&self.pipe, &FromHelper::Progress(progress)).and_then(|()| hear(&self.pipe, APP_SILENCE));
-            self.stopped = !matches!(answer, Ok(FromApp::GoOn));
+            match answer {
+                Ok(FromApp::GoOn) => return true,
+                Ok(FromApp::Rest) => thread::sleep(LOOK),
+                _ => self.stopped = true,
+            }
         }
-        !self.stopped
+        false
     }
 }
 

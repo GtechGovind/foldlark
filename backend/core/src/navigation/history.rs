@@ -1,13 +1,18 @@
 //! Back, Forward and Up for one pane.
 
+use serde::{Deserialize, Serialize};
+
+use super::{SavedPane, saved};
 use crate::items::{ItemPath, SavedSelection};
 
 /// Something a pane can show.
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
 pub enum Place {
     Home,
     Settings,
     RecycleBin,
+    #[serde(serialize_with = "saved::write_path", deserialize_with = "saved::read_path")]
     Folder(ItemPath),
     /// All photos and videos of the user's photo folders, by date.
     Photos,
@@ -28,11 +33,13 @@ impl Place {
 }
 
 /// A visited place and how the user left it.
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct Visit {
     pub place: Place,
     /// How far down the list was, in pixels that do not depend on the screen.
+    #[serde(default)]
     pub scroll: f32,
+    #[serde(default)]
     pub selection: SavedSelection,
 }
 
@@ -56,6 +63,17 @@ impl History {
     /// A history that starts at `place`.
     pub fn new(place: Place) -> Self {
         Self { visits: vec![Visit::new(place)], current: 0 }
+    }
+
+    /// The history of a pane that was saved. `None` when nothing in it can be shown.
+    pub fn restore(saved: SavedPane) -> Option<Self> {
+        let last = saved.visits.len().checked_sub(1)?;
+        Some(Self { current: saved.current.min(last), visits: saved.visits })
+    }
+
+    /// The nearest places, to save them.
+    pub fn save(&self) -> SavedPane {
+        SavedPane::around(&self.visits, self.current)
     }
 
     /// The visit on screen, with the scroll and selection to restore.
@@ -118,13 +136,31 @@ impl History {
         }
     }
 
-    /// Whether Back does something.
     /// Where Back or Forward would lead.
     pub fn beside(&self, forward: bool) -> Option<&Place> {
         let at = if forward { self.current + 1 } else { self.current.checked_sub(1)? };
         self.visits.get(at).map(|visit| &visit.place)
     }
 
+    /// Up to `most` places before the current one, or after it, the nearest first.
+    pub fn places(&self, forward: bool, most: usize) -> Vec<&Place> {
+        let (before, rest) = self.visits.split_at(self.current);
+        if forward {
+            rest.iter().skip(1).take(most).map(|visit| &visit.place).collect()
+        } else {
+            before.iter().rev().take(most).map(|visit| &visit.place).collect()
+        }
+    }
+
+    /// Goes several steps back or forward at once. False when there are not that many.
+    pub fn jump(&mut self, forward: bool, steps: usize) -> bool {
+        let to = if forward { self.current.checked_add(steps) } else { self.current.checked_sub(steps) };
+        let to = to.filter(|to| steps > 0 && *to < self.visits.len());
+        self.current = to.unwrap_or(self.current);
+        to.is_some()
+    }
+
+    /// Whether Back does something.
     pub fn can_go_back(&self) -> bool {
         self.current > 0
     }

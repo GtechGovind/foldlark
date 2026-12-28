@@ -88,6 +88,17 @@ impl Render for FirstRun {
             );
             row(t("settings.look_for_updates"), look)
         });
+        // An app that runs from a folder changes nothing in Windows.
+        let of_windows = (!app::is_portable(cx)).then(|| {
+            let main_app = switch(t("settings.takeover"), self.main_app, set(|page, is_on| page.main_app = is_on), cx);
+            let starts = switch(
+                t("settings.start_with_windows"),
+                self.start_with_windows,
+                set(|page, is_on| page.start_with_windows = is_on),
+                cx,
+            );
+            div().child(row(t("settings.takeover"), main_app)).child(row(t("settings.start_with_windows"), starts))
+        });
         div()
             .child(
                 div()
@@ -102,22 +113,10 @@ impl Render for FirstRun {
             )
             .child(row(t("settings.theme"), segments("settings.theme", Some(self.theme), THEMES, choose, cx)))
             .child(row(
-                t("settings.takeover"),
-                switch(t("settings.takeover"), self.main_app, set(|page, is_on| page.main_app = is_on), cx),
-            ))
-            .child(row(
                 t("settings.import"),
                 switch(t("settings.import"), self.from_explorer, set(|page, is_on| page.from_explorer = is_on), cx),
             ))
-            .child(row(
-                t("settings.start_with_windows"),
-                switch(
-                    t("settings.start_with_windows"),
-                    self.start_with_windows,
-                    set(|page, is_on| page.start_with_windows = is_on),
-                    cx,
-                ),
-            ))
+            .children(of_windows)
             .children(updates)
             .child(
                 div()
@@ -186,7 +185,7 @@ fn bring_over(cx: &mut App) {
             Err(_) => false,
         };
         cx.update(|cx| {
-            app::settings_changed(cx);
+            app::follow_changes(cx);
             if !done {
                 window::tell("settings.import.failed", cx);
             }

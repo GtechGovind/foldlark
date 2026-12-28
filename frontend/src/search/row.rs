@@ -97,6 +97,9 @@ impl Palette {
                 needs.map(|needs| t(reason_key(needs)).into()).unwrap_or_default(),
                 keys::text_of(action.id, cx).unwrap_or_default().into(),
             ),
+            Choice::Own(_, needs) => {
+                (needs.map_or(choice.kind_name(), |needs| t(reason_key(needs))).into(), SharedString::default())
+            }
             Choice::File(found) => {
                 let offset = Backend::engine(cx).files.clock_offset();
                 let is_file = found.item.kind == backend_core::items::ItemKind::File;
@@ -110,7 +113,9 @@ impl Palette {
                         .unwrap_or_default(),
                 )
             }
-            Choice::App(_) | Choice::Page(_) => (choice.kind_name().into(), SharedString::default()),
+            Choice::App(_) | Choice::Page(_) | Choice::Workspace(_) => {
+                (choice.kind_name().into(), SharedString::default())
+            }
             Choice::Words(_) => Default::default(),
         };
         // The whole path is more than there is room for.

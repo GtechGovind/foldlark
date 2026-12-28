@@ -501,7 +501,14 @@ impl Folder<'_> {
         let own = (0..self.rows.items.len()).filter(top).map(|item| &self.rows.items[item]);
         let gone = own.filter(|item| !names.contains(item.name.as_str()));
         let mut changes: Vec<Change> = gone.map(|item| Change::Removed(item.name.clone())).collect();
-        changes.extend(items.into_iter().map(Change::Changed));
+        // Names repeat in the folders inside, so only this one's own items count.
+        let own = (0..self.rows.items.len()).filter(top).map(|item| &self.rows.items[item]);
+        let kinds: HashMap<&str, ItemKind> = own.map(|item| (item.name.as_str(), item.kind)).collect();
+        // A folder where a file was cannot be the same thing.
+        let is_same = |item: &Item| kinds.get(item.name.as_str()).is_none_or(|kind| *kind == item.kind);
+        changes.extend(
+            items.into_iter().map(|item| if is_same(&item) { Change::Changed(item) } else { Change::Replaced(item) }),
+        );
         self.change(in_top(changes));
         self.read_below_again();
         Ok(())
@@ -546,7 +553,9 @@ impl Folder<'_> {
         let mut asked = HashSet::new();
         for (folder, change) in &changes {
             match change {
-                Change::Added(item) | Change::Changed(item) => _ = asked.insert((*folder, item.name.as_str())),
+                Change::Added(item) | Change::Changed(item) | Change::Replaced(item) => {
+                    _ = asked.insert((*folder, item.name.as_str()));
+                }
                 Change::Renamed { from, to } => {
                     asked.extend([(*folder, from.as_str()), (*folder, to.name.as_str())]);
                 }
@@ -584,6 +593,12 @@ impl Folder<'_> {
                 Change::Added(item) | Change::Changed(item) => {
                     let position = found.get(&(folder, item.name.clone())).copied();
                     (item, position)
+                }
+                Change::Replaced(item) => {
+                    // Whatever is inside it now belongs to another folder.
+                    gone_folders.extend(path(folder, &item.name));
+                    gone.extend(found.remove(&(folder, item.name.clone())));
+                    (item, None)
                 }
                 // The row stays the same row, so it stays selected.
                 Change::Renamed { from, to } => {

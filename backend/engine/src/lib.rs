@@ -4,13 +4,17 @@
 //! and results arrive through the events of a [`Running`] job.
 
 pub mod archives;
+pub mod burning;
 pub mod cameras;
+pub mod checksums;
+pub mod connections;
 pub mod diagnostics;
 pub mod dialogs;
 pub mod drives;
 pub mod ease;
 pub mod explorer;
 pub mod explorer_import;
+pub mod extensions;
 pub mod files;
 pub mod git;
 pub mod home;
@@ -18,14 +22,21 @@ pub mod hotkey;
 mod index;
 mod inside;
 pub mod inspect;
+pub mod last_session;
 pub mod media;
 pub mod menus;
 pub mod operations;
+mod own;
+mod path_text;
 pub mod photos;
+pub mod places;
+pub mod portable;
 pub mod private;
 pub mod properties;
 pub mod remote;
+pub mod rules;
 mod running;
+pub mod scripts;
 pub mod search;
 pub mod security;
 mod session;
@@ -35,13 +46,16 @@ pub mod sharing;
 pub mod shell;
 pub mod sums;
 pub mod taskbar;
+pub mod terminal;
 mod text_index;
 mod text_session;
 pub mod themes;
+pub mod touch;
 mod unignored;
 pub mod updates;
 pub mod versions;
 pub mod views;
+pub mod workspaces;
 
 use std::{io, path::Path};
 
@@ -56,30 +70,38 @@ pub(crate) use shared::Shared;
 #[derive(Clone)]
 pub struct Engine {
     pub cameras: cameras::Cameras,
+    pub connections: connections::Connections,
     pub diagnostics: diagnostics::Diagnostics,
     pub dialogs: dialogs::Dialogs,
     pub drives: drives::Drives,
+    pub extensions: extensions::Extensions,
     pub files: files::Files,
     pub git: git::Git,
     pub home: home::Home,
     pub inspect: inspect::Inspect,
+    /// This copy of the app remembers nothing after it ends.
+    pub is_private: bool,
+    pub last_session: last_session::LastSession,
     pub media: media::Media,
     pub menus: menus::Menus,
     pub operations: operations::Operations,
     pub photos: photos::Photos,
+    pub places: places::Places,
     pub properties: properties::Properties,
     pub remote: remote::Remote,
+    pub rules: rules::Rules,
+    pub scripts: scripts::Scripts,
     pub search: search::Search,
     pub security: security::Security,
     pub settings: settings::SettingsStore,
+    shared: Shared,
     pub sharing: sharing::Sharing,
     pub shell: shell::Shell,
     pub themes: themes::Themes,
     pub updates: updates::Updates,
     pub versions: versions::Versions,
-    /// This copy of the app remembers nothing after it ends.
-    pub is_private: bool,
     pub views: views::Views,
+    pub workspaces: workspaces::Workspaces,
 }
 
 impl Engine {
@@ -92,32 +114,42 @@ impl Engine {
         let archives = archives::Archives::new(&shared.data);
         let git = git::Git::new(&shared.data);
         let settings = settings::SettingsStore::new(shared);
+        let extensions = extensions::Extensions::new(shared, &archives, &settings);
         let home = home::Home::new(shared);
         let files = files::Files::new(&archives);
+        let operations = operations::Operations::new(shared, &archives);
         Self {
             cameras: cameras::Cameras,
             diagnostics: diagnostics::Diagnostics::new(shared),
+            connections: connections::Connections::new(shared),
             dialogs: dialogs::Dialogs::new(shared, &home),
             drives: drives::Drives::new(&archives),
+            extensions: extensions.clone(),
             photos: photos::Photos::new(shared, &files),
             files,
             git: git.clone(),
             home,
             inspect: inspect::Inspect,
-            media: media::Media::new(shared, &archives),
+            last_session: last_session::LastSession::new(shared),
+            media: media::Media::new(shared, &archives, &extensions),
             menus: menus::Menus::new(shared, &settings),
-            operations: operations::Operations::new(shared, &archives),
+            rules: rules::Rules::new(&operations),
+            operations,
+            places: places::Places::new(shared, &archives),
             properties: properties::Properties,
             remote: remote::Remote::new(shared, &settings),
+            scripts: scripts::Scripts::new(shared, &archives),
             search: search::Search::new(shared, git),
             security: security::Security,
             sharing: sharing::Sharing::new(shared),
             shell: shell::Shell,
             themes: themes::Themes::new(shared),
+            shared: shared.clone(),
             updates: updates::Updates::new(shared),
             versions: versions::Versions,
             is_private: false,
             views: views::Views::new(shared, &settings),
+            workspaces: workspaces::Workspaces::new(shared),
             settings,
         }
     }
@@ -128,6 +160,11 @@ impl Engine {
             Place::Photos => self.photos.open(self.photos.folders(&self.settings), look),
             _ => self.files.open(place, look, Some(self.views.clone())),
         }
+    }
+
+    /// Lets go of the database, for the end of the app.
+    pub fn close(&self) {
+        self.shared.close();
     }
 }
 

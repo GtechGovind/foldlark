@@ -1,13 +1,13 @@
-//! `cargo run -p logcheck -- M1-05 <log file>` prints pass, or the first line that does not match.
+//! `cargo run -p logcheck -- <folder of stories> <log file> [M1-05 …]`
+//!
+//! Prints for each story pass, or the first line that does not match. Without names it checks all stories.
 
 use std::{env, fs, process::ExitCode};
 
 fn main() -> ExitCode {
     match run() {
-        Ok(story) => {
-            println!("{story}: pass");
-            ExitCode::SUCCESS
-        }
+        Ok(true) => ExitCode::SUCCESS,
+        Ok(false) => ExitCode::FAILURE,
         Err(problem) => {
             eprintln!("{problem}");
             ExitCode::FAILURE
@@ -15,19 +15,32 @@ fn main() -> ExitCode {
     }
 }
 
-fn run() -> Result<String, String> {
+/// Whether every story passes.
+fn run() -> Result<bool, String> {
     let mut words = env::args().skip(1);
-    let (Some(story), Some(log)) = (words.next(), words.next()) else {
-        return Err("usage: logcheck <story, such as M1-05> <log file>".into());
+    let (Some(stories), Some(log)) = (words.next(), words.next()) else {
+        return Err("usage: logcheck <folder of stories> <log file> [story, such as M1-05] …".into());
     };
+    let asked: Vec<String> = words.collect();
     let log = fs::read_to_string(&log).map_err(|error| format!("cannot read the log: {error}"))?;
-    let stories = concat!(env!("CARGO_MANIFEST_DIR"), "/../../.context/stories");
-    let files = fs::read_dir(stories).map_err(|error| format!("cannot read the stories: {error}"))?;
-    let proof = files
-        .flatten()
-        .filter_map(|entry| fs::read_to_string(entry.path()).ok())
-        .find_map(|file| logcheck::proof_of(&story, &file).map(str::to_owned))
-        .ok_or_else(|| format!("{story} has no log proof"))?;
-    logcheck::check(&proof, &log).map_err(|problem| format!("{story}: {problem}"))?;
-    Ok(story)
+    let files = fs::read_dir(&stories).map_err(|error| format!("cannot read the stories: {error}"))?;
+    let mut paths: Vec<_> = files.flatten().map(|entry| entry.path()).collect();
+    paths.sort();
+    let text: String = paths.iter().filter_map(|path| fs::read_to_string(path).ok()).collect::<Vec<_>>().join("\n");
+    let all = logcheck::stories_in(&text);
+    let chosen = if asked.is_empty() { all } else { asked.iter().map(String::as_str).collect() };
+    if chosen.is_empty() {
+        return Err("no story there promises log lines".into());
+    }
+    let mut passed = 0;
+    for story in &chosen {
+        let checked = match logcheck::proof_of(story, &text) {
+            Some(proof) => logcheck::check(proof, &log),
+            None => Err("no log lines promised".into()),
+        };
+        passed += usize::from(checked.is_ok());
+        println!("{story}: {}", checked.map_or_else(|problem| problem, |()| "pass".into()));
+    }
+    println!("{passed} of {} pass", chosen.len());
+    Ok(passed == chosen.len())
 }

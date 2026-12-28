@@ -4,7 +4,7 @@ use super::*;
 use crate::Engine;
 
 /// A folder that goes away again, with an engine that keeps its data there.
-struct Test(PathBuf, Engine);
+struct Test(crate::free_folder::FreeFolder, Engine);
 
 impl Test {
     fn new(name: &str) -> Self {
@@ -23,12 +23,6 @@ impl Test {
 
     fn pins(&self) -> Vec<PathBuf> {
         self.1.home.pins().into_iter().map(|pin| pin.path).collect()
-    }
-}
-
-impl Drop for Test {
-    fn drop(&mut self) {
-        let _ = fs::remove_dir_all(&self.0);
     }
 }
 
