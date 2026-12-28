@@ -5,8 +5,10 @@ use std::{
     net::{SocketAddr, TcpStream},
 };
 
+use backend_core::logs::ledger::Connection;
+
 use crate::{
-    net::{PATIENCE, SILENCE},
+    net::again,
     session::{GONE, Problem},
 };
 
@@ -17,6 +19,8 @@ pub struct Control {
     input: BufReader<TcpStream>,
     output: TcpStream,
     peer: SocketAddr,
+    /// In the list of connections. The contents count here too.
+    pub line: Connection,
     /// Older servers know only the older way to open a connection for contents.
     is_old: bool,
     /// Where in a file the next contents begin.
@@ -25,10 +29,10 @@ pub struct Control {
 }
 
 impl Control {
-    pub fn new(stream: TcpStream) -> Result<Self, Problem> {
+    pub fn new(stream: TcpStream, line: Connection) -> Result<Self, Problem> {
         let output = stream.try_clone().map_err(|_| GONE)?;
         let peer = stream.peer_addr().map_err(|_| GONE)?;
-        Ok(Self { input: BufReader::new(stream), output, peer, is_old: false, go_on_at: None, is_broken: false })
+        Ok(Self { input: BufReader::new(stream), output, peer, line, is_old: false, go_on_at: None, is_broken: false })
     }
 
     /// Sends a command and gives the first answer to it.
@@ -50,6 +54,7 @@ impl Control {
         }
         line.extend(b"\r\n");
         self.output.write_all(&line).map_err(|_| GONE)?;
+        self.line.sent(line.len() as u64);
         self.answer_raw()
     }
 
@@ -65,6 +70,7 @@ impl Control {
         loop {
             let mut line = Vec::new();
             (&mut self.input).take(LONGEST).read_until(b'\n', &mut line).map_err(|_| GONE)?;
+            self.line.received(line.len() as u64);
             if !line.ends_with(b"\n") || all.len() as u64 > LONGEST {
                 return Err(GONE);
             }
@@ -110,11 +116,6 @@ impl Control {
 
     /// Only ever to the server itself.
     pub fn connect(&self, port: u16) -> Result<TcpStream, Problem> {
-        let stream = TcpStream::connect_timeout(&SocketAddr::new(self.peer.ip(), port), PATIENCE).map_err(|_| GONE)?;
-        stream
-            .set_read_timeout(Some(SILENCE))
-            .and_then(|()| stream.set_write_timeout(Some(SILENCE)))
-            .map_err(|_| GONE)?;
-        Ok(stream)
+        again(SocketAddr::new(self.peer.ip(), port)).map_err(|_| GONE)
     }
 }

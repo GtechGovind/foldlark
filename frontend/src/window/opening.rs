@@ -8,13 +8,17 @@ use backend_core::{
 };
 use backend_engine::hotkey::Screen;
 use gpui::{
-    AnyWindowHandle, App, AppContext, Context, Global, Pixels, Point, Styled, WeakEntity, Window,
-    WindowBackgroundAppearance, WindowOptions, px, size,
+    AnyWindowHandle, App, AppContext, DisplayId, Global, Pixels, Point, Styled, Task, WeakEntity, Window,
+    WindowBackgroundAppearance, WindowBounds, WindowOptions, px, size,
 };
 use gpui_component::{Root, TitleBar};
 
-use super::{MainWindow, remember, sidebar::sections::Sections};
-use crate::{app::Backend, files::FolderView, sharing, transfers};
+use super::{MainWindow, remember, session, sidebar::sections::Sections};
+use crate::{
+    app::{self, Backend},
+    files::FolderView,
+    sharing,
+};
 
 /// All windows, the one used last at the end.
 #[derive(Default)]
@@ -27,8 +31,8 @@ struct OpenWindows {
 impl Global for OpenWindows {}
 
 /// Opens a window at `place`. `start` is the start-up job, ended by the first frame.
-pub fn open(place: Place, start: Job, cx: &mut App) {
-    open_tabs(Tabs::new(place), Some(start), None, cx);
+pub fn open(place: Place, start: Job, cx: &mut App) -> Task<bool> {
+    open_with(Tabs::new(place), Some(start), None, None, cx)
 }
 
 /// Whether a window was asked for that is not there yet.
@@ -53,9 +57,24 @@ pub fn start_place(cx: &App) -> Place {
     folder.map_or(Place::Home, Place::Folder)
 }
 
+/// A window that is to open.
+pub(super) struct New {
+    pub tabs: Tabs,
+    /// The start-up job, ended by the first frame.
+    pub start: Option<Job>,
+    /// Windows chooses the place without it.
+    pub bounds: Option<(WindowBounds, Option<DisplayId>)>,
+    /// To be selected in the folder on screen.
+    pub item: Option<ItemPath>,
+    /// Its folders were open the last time, so they may be gone.
+    pub is_restored: bool,
+    /// The workspace that the tabs belong to.
+    pub workspace: Option<String>,
+}
+
 /// Opens a window around `tabs`, with its corner at `at` on the screen.
 pub(super) fn open_tabs(tabs: Tabs, start: Option<Job>, at: Option<Point<Pixels>>, cx: &mut App) {
-    open_with(tabs, start, at, None, cx);
+    open_with(tabs, start, at, None, cx).detach();
 }
 
 /// Like [`open_tabs`], and selects `item`. The window comes later, so nobody else could do that yet.
@@ -65,8 +84,17 @@ pub(super) fn open_with(
     at: Option<Point<Pixels>>,
     item: Option<ItemPath>,
     cx: &mut App,
-) {
-    let place = remember::place(at, cx);
+) -> Task<bool> {
+    let bounds = remember::place(at, cx);
+    open_window(New { tabs, start, bounds, item, is_restored: false, workspace: None }, cx)
+}
+
+/// Opens a window. The task ends when it is there, with false when Windows did not give one.
+pub(super) fn open_window(mut new: New, cx: &mut App) -> Task<bool> {
+    if !new.is_restored {
+        session::opens_anew(cx);
+    }
+    let (place, item) = (new.bounds.take(), new.item.take());
     let options = WindowOptions {
         window_background: Backend::engine(cx).settings.read(material),
         window_bounds: place.map(|(bounds, _)| bounds),
@@ -75,7 +103,7 @@ pub(super) fn open_with(
         ..TitleBar::window_options()
     };
     let opened = cx.open_window(options, |window, cx| {
-        let view = cx.new(|cx| MainWindow::new(tabs, start, window, cx));
+        let view = cx.new(|cx| MainWindow::new(new, window, cx));
         let handle = window.window_handle();
         if let Some(item) = item {
             view.update(cx, |this, cx| this.reveal(&item, window, cx));
@@ -89,19 +117,19 @@ pub(super) fn open_with(
     cx.default_global::<OpenWindows>().coming += 1;
     cx.spawn(async move |cx| {
         // The start-up job was dropped, which logs it. Without a window there is nothing to tell the user in.
-        let failed = opened.await.is_err();
+        let is_open = opened.await.is_ok();
         cx.update(|cx| {
             cx.default_global::<OpenWindows>().coming -= 1;
-            if failed && cx.windows().is_empty() && !transfers::is_working(cx) && !sharing::is_working(cx) {
-                cx.quit();
+            if !is_open && cx.windows().is_empty() {
+                app::quit_if_idle(cx);
             }
         });
+        is_open
     })
-    .detach();
 }
 
 /// Remembers which window was used last.
-pub(super) fn came_to_front(window: &Window, cx: &mut Context<MainWindow>) {
+pub(super) fn came_to_front(window: &Window, cx: &mut App) {
     let handle = window.window_handle();
     let windows = &mut cx.default_global::<OpenWindows>().open;
     if let Some(at) = windows.iter().position(|(other, _)| *other == handle) {
@@ -169,6 +197,7 @@ pub(super) fn show_sections(sections: &Sections, cx: &mut App) {
     for (_, view) in windows(cx) {
         let _ = view.update(cx, |this, cx| {
             this.sidebar.sections = sections.clone();
+            this.follow_tree(cx);
             cx.notify();
         });
     }

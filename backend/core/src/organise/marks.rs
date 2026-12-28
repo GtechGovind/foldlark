@@ -64,7 +64,7 @@ pub fn check_note(typed: &str) -> Result<&str, NoteTooLong> {
 
 /// A path in the one form we compare: Windows sees `C:\A\` and `\\?\c:\a` as the same place.
 pub fn place_key(path: &Path) -> String {
-    operations::path_parts(path).join("\\")
+    operations::parts(path).join("\\")
 }
 
 impl Organised {

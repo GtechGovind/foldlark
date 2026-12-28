@@ -1,13 +1,20 @@
 # frontend/src/tools
 
-Pages and questions that work on chosen files.
+Work with chosen files.
+
+There are two kinds of pages. Both ask the window for the work with a `Command`.
+
+- A `CoverPage` (`cover.rs`) lies over the open folder and works on what is selected there, such as renaming many files.
+  The window shows one at a time and closes it when the user goes elsewhere.
+- A `PanePage` (`view.rs`) is a place of its own in a pane, such as two folders beside each other. Back and Forward know
+  it, a split view can show it, and it comes back after a restart.
 
 - `mod.rs`: keeps tags, notes and collections ready for every screen, and carries out what a screen asks for.
 - `tags.rs`: how tags look: their shapes, beside a name and in the details panel.
 - `menu.rs`: the rows for tags and collections in the right-click menus.
 - `list_dialog.rs`: asks for the name and the look of a tag or a collection.
 - `note_dialog.rs`: asks for a note.
-- `view.rs`: the page of a tool in a pane. `page.rs` and `rows.rs` are what all pages share.
+- `page.rs` and `rows.rs`: what all pages share.
 - `duplicates.rs`: finds files with the same content and deletes the copies.
 - `compare.rs`: two folders and what differs. `side.rs`: two texts or pictures beside each other.
 - `sync.rs`: keeps two folders the same, and shows every change before it happens.

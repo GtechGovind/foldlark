@@ -207,7 +207,7 @@ impl Render for DuplicatesView {
             .on_key_down(cx.listener(Self::key))
             // Without the list the page itself has the keyboard, so that every shortcut still works.
             .when(!has_list, |page| page.track_focus(&self.rows.focus))
-            .child(head(t("tools.duplicates"), about, buttons, cx))
+            .child(head(t("tools.duplicates"), Some(about), buttons, cx))
             .child(self.body(cx))
             .children(sum)
     }

@@ -100,12 +100,12 @@ fn others(test: &mut Test) -> Sender<Vec<Entry>> {
 #[gpui::test]
 fn nothing_moves_when_other_programs_answer(cx: &mut TestAppContext) {
     let mut test = Test::new(cx);
-    test.cx.simulate_resize(size(px(900.), px(800.)));
+    test.cx.simulate_resize(size(px(900.), px(920.)));
     // At the bottom of the window, where there is the least room.
-    test.show(Vec::new(), folder_with(0), point(px(40.), px(790.)));
+    test.show(Vec::new(), folder_with(0), point(px(40.), px(910.)));
     let answer = others(&mut test);
     let before = test.sees("menus.properties").unwrap();
-    assert!(before.bottom() + px(3. * 36.) < px(800.), "there is room for them: {before:?}");
+    assert!(before.bottom() + px(3. * 36.) < px(920.), "there is room for them: {before:?}");
 
     test.cx.executor().advance_clock(PATIENCE);
     test.cx.run_until_parked();
@@ -124,4 +124,19 @@ fn nothing_moves_when_other_programs_answer(cx: &mut TestAppContext) {
     test.cx.simulate_keystrokes("up enter");
     test.cx.run_until_parked();
     test.wait("the user is told", |test| !test.asked.borrow().is_empty());
+}
+
+#[test]
+fn the_burner_comes_below_the_places_and_gets_the_files() {
+    let files: Rc<[ItemPath]> = vec![ItemPath::from("C:/a.txt")].into();
+    let place = SendPlace { name: "Desktop".into(), icon: None, path: "C:/no-such-7f3a".into() };
+    for (places, before) in [(vec![place], vec!["Desktop"]), (Vec::new(), Vec::new())] {
+        let menu = with_burner(places_menu(places, &files), &files);
+        let all: Vec<_> = menu.groups.iter().flat_map(|group| names(group)).collect();
+        assert_eq!(all, [before, vec!["menus.burn"]].concat());
+        let Choice::Ask(Command::Work(FileWork::Burn(items))) = &menu.all().last().unwrap().choice else {
+            panic!("it burns nothing")
+        };
+        assert_eq!(items[..], files[..]);
+    }
 }

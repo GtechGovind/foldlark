@@ -32,7 +32,7 @@ struct Answer {
 /// Opens a page and runs `test` as the phone.
 fn with_page(items: Vec<PathBuf>, into: &Path, test: impl FnOnce(&mut Pc)) {
     let (desk, stop, (send, events)) = (Desk::default(), AtomicBool::new(false), channel());
-    let listener = listen(Ipv4Addr::LOCALHOST).unwrap();
+    let listener = door::open(Ipv4Addr::LOCALHOST).unwrap();
     let address = listener.local_addr().unwrap();
     thread::scope(|threads| {
         let (desk, stop) = (&desk, &stop);
@@ -359,7 +359,7 @@ fn an_upload_that_ends_early_leaves_nothing_and_both_sides_know() {
 fn the_page_closes_when_its_time_is_over() {
     let (desk, tell) = (Desk::default(), |_| {});
     let gate = Gate::new().unwrap();
-    let listener = listen(Ipv4Addr::LOCALHOST).unwrap();
+    let listener = door::open(Ipv4Addr::LOCALHOST).unwrap();
     listener.set_nonblocking(true).unwrap();
     let into = TestPlace::new("time");
     let side = Side::Take(Take::new(&desk, &tell, into.to_path_buf(), &gate.code));

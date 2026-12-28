@@ -7,9 +7,10 @@ use gpui::{AnyView, App, AppContext, Entity, Focusable, Window};
 use super::{compare::CompareView, duplicates::DuplicatesView, side::SideView, sync::SyncView};
 use crate::{app::Run, ui::text::t};
 
-/// A page with the tool it was made for.
+/// A page that is a place of its own in a pane, with Back and Forward, and the tool it was made for. A page that lies over
+/// an open folder is a `CoverPage`.
 #[derive(Clone)]
-pub struct ToolView {
+pub struct PanePage {
     tool: Tool,
     page: Page,
 }
@@ -22,7 +23,7 @@ enum Page {
     Sync(Entity<SyncView>),
 }
 
-impl ToolView {
+impl PanePage {
     pub fn new(tool: Tool, run: Run, _: &mut Window, cx: &mut App) -> Self {
         let page = match &tool {
             Tool::Duplicates(folder) => Page::Duplicates(cx.new(|cx| DuplicatesView::new(folder.clone(), run, cx))),

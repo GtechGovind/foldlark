@@ -206,7 +206,7 @@ impl Render for SyncView {
             .on_key_down(cx.listener(Self::key))
             // Without the list the page itself has the keyboard, so that every shortcut still works.
             .when(!has_list, |page| page.track_focus(&self.rows.focus))
-            .child(head(t("tools.sync"), page::both(&self.folders), buttons, cx))
+            .child(head(t("tools.sync"), Some(page::both(&self.folders).into()), buttons, cx))
             .child(self.body(cx))
             .children(sum)
     }

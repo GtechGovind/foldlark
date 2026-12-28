@@ -12,7 +12,9 @@ mod keys;
 mod layer;
 mod open;
 mod others;
+mod own;
 mod parts;
+mod paths;
 mod place;
 mod rows;
 #[cfg(test)]
@@ -39,9 +41,10 @@ use crate::app::{Backend, Run};
 
 pub use layer::{MenuLayer, layer};
 pub use parts::{
-    Dropped, Heard, arrange_menu, drive_menu, drop_menu, new_menu, pin_menu, server_menu, sort_menu, tab_menu,
-    view_menu,
+    Dropped, Grouping, Heard, arrange_menu, drive_menu, drop_menu, groups, new_menu, pin_group_menu, pin_menu,
+    server_menu, sort_menu, tab_menu, view_menu, workspace_menu,
 };
+pub use paths::{copy_paths_as, path_style};
 pub use rows::{Choice, Menu, Row};
 pub use work::{choose_app, copy_paths, give, problem, show_windows_properties};
 

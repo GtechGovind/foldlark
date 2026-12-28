@@ -21,6 +21,7 @@ use crate::ui::{
 };
 use crate::window::{
     MainWindow,
+    spring::{Spot, springs},
     stack::{Layout, TOP},
     words::place_icon,
 };
@@ -68,8 +69,7 @@ impl MainWindow {
                 .disabled(is_off)
                 .on_click(cx.listener(move |this, _, window, cx| this.run_action(action, window, cx)))
         };
-        let back = button("back", "window.back", ActionId::GoBack, cx);
-        let forward = button("forward", "window.forward", ActionId::GoForward, cx);
+        let (back, forward) = (self.step_button(false, cx), self.step_button(true, cx));
         let new_tab = button("plus", "window.new_tab", ActionId::NewTab, cx).size(px(34.));
         let maximize = if window.is_maximized() { "window.restore_size" } else { "window.maximize" };
         let width = px(if is_small { 40. } else { 44. });
@@ -109,6 +109,7 @@ impl MainWindow {
                     .children(tabs),
             )
             .child(div().ml(px(4.)).flex_none().child(new_tab))
+            .children(self.workspace_name(cx).filter(|_| !is_small))
             .children(Backend::engine(cx).is_private.then(|| private_mark(is_small, cx)))
             .child(drag_area().min_w(px(24.)))
             .child(if is_small {
@@ -187,7 +188,13 @@ impl MainWindow {
                             this.run_action(action, window, cx);
                         });
                     });
-                    menus::open(menus::tab_menu(pinned, heard), event.position, this.run.clone(), window, cx);
+                    menus::open(
+                        menus::tab_menu(pinned, &this.situation(false, cx), heard),
+                        event.position,
+                        this.run.clone(),
+                        window,
+                        cx,
+                    );
                 }),
             )
             .on_mouse_up(
@@ -209,7 +216,7 @@ impl MainWindow {
                 this.tabs.move_to(dragged.0, at);
                 cx.notify();
             }));
-        Some(element.into_any_element())
+        Some(springs(element, Spot::Tab(id), cx).into_any_element())
     }
 
     fn close_button(&self, tab: &Tab, at: usize, cx: &mut Context<Self>) -> impl IntoElement {

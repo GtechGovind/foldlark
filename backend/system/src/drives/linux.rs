@@ -78,6 +78,18 @@ pub fn linux_root(system: &str) -> PathBuf {
     PathBuf::from(format!(r"\\{SERVER}\{system}\"))
 }
 
+/// Where Windows shows a path such as `/home` of the system that is used by default.
+pub fn default_linux_folder(path: &str) -> Option<PathBuf> {
+    let id = Key::of_user().read(KEY, "DefaultDistribution").ok()??.as_text()?;
+    let name = Key::of_user().read(&format!(r"{KEY}\{id}"), "DistributionName").ok()??.as_text()?;
+    // Only a system that is ready, and whose name can be a part of a path.
+    linux_systems().contains(&name).then(|| folder_in(&name, path))
+}
+
+fn folder_in(system: &str, path: &str) -> PathBuf {
+    linux_root(system).join(path.trim_start_matches('/').replace('/', r"\"))
+}
+
 /// The system that a path belongs to, and the path inside as Linux knows it. `None` for all other paths.
 pub fn linux_path(path: &Path) -> Option<(String, String)> {
     let mut parts = path.components();

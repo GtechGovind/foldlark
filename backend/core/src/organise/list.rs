@@ -1,6 +1,8 @@
 //! Tags, collections and saved searches.
 
-use crate::items::ItemPath;
+use serde::{Deserialize, Serialize};
+
+use crate::{items::ItemPath, navigation::maybe_path};
 
 /// How many colours and shapes a tag can have. The frontend knows what each number looks like.
 pub const COLORS: u8 = 7;
@@ -9,7 +11,7 @@ pub const SHAPES: u8 = 5;
 pub const LONGEST_NAME: usize = 60;
 
 /// Names one list for as long as it exists.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord, Serialize, Deserialize)]
 pub struct ListId(pub i64);
 
 impl ListId {
@@ -46,15 +48,17 @@ pub struct TagLook {
 }
 
 /// What a saved search looks for.
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct LookFor {
     pub words: String,
     /// Only in here, at any depth. `None` looks everywhere.
+    #[serde(default, with = "maybe_path")]
     pub folder: Option<ItemPath>,
 }
 
 /// What a pane lists.
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
 pub enum Listed {
     /// A tag, a collection or a saved search.
     Saved(ListId),

@@ -6,7 +6,7 @@ use super::{Store, StoreError};
 use crate::{
     items::{ItemKind, ItemPath},
     operations::{
-        Stamp, path_parts,
+        Stamp, parts,
         rows::{from_nanos, read_path, to_bytes, to_nanos},
         sync::Known,
     },
@@ -23,7 +23,7 @@ pub struct Folders {
 impl Folders {
     /// Paths that Windows may treat as the same give the same text.
     fn place(&self) -> String {
-        [&self.left.0, &self.right.0].map(|path| path_parts(path).join("\\")).join("|")
+        [&self.left.0, &self.right.0].map(|path| parts(path).join("\\")).join("|")
     }
 
     fn numbers(&self) -> Vec<u8> {

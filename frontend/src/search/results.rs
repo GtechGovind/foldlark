@@ -3,7 +3,7 @@
 use std::cmp::Reverse;
 
 use backend_core::{
-    actions::{ACTIONS, Action, ActionId, Needs, Situation},
+    actions::{ACTIONS, Action, ActionId, Needs, Situation, own::OwnCommand},
     items::ItemKind,
     organise::List,
     search::{Place, Wanted, Words, small_letter},
@@ -30,6 +30,7 @@ pub enum Kind {
     Commands,
     Pages,
     Lists,
+    Workspaces,
     /// Before anything is typed: what was searched before, and what is used a lot.
     Recent,
     Often,
@@ -47,6 +48,7 @@ impl Kind {
             Self::Commands => "search.group.commands",
             Self::Pages => "search.group.pages",
             Self::Lists => "search.group.lists",
+            Self::Workspaces => "search.group.workspaces",
             Self::Recent => "search.group.recent",
             Self::Often => "search.group.often",
         })
@@ -80,7 +82,7 @@ impl Kind {
             Self::Folders => Some("folder"),
             Self::Apps => Some("app"),
             Self::Pages => Some("setting"),
-            Self::Commands | Self::Lists | Self::Recent | Self::Often => None,
+            Self::Commands | Self::Lists | Self::Workspaces | Self::Recent | Self::Often => None,
         }
     }
 
@@ -95,11 +97,14 @@ impl Kind {
 pub enum Choice {
     /// A command, and what is missing before it can run.
     Command(&'static Action, Option<Needs>),
+    /// One that the user added, and what is missing before it can run.
+    Own(OwnCommand, Option<Needs>),
     App(App),
     Page(&'static SettingsPage),
     File(Found),
     /// A tag, a collection or a saved search.
     List(List),
+    Workspace(SharedString),
     /// Words that were searched before.
     Words(SharedString),
 }
@@ -108,38 +113,42 @@ impl Choice {
     pub fn name(&self) -> &str {
         match self {
             Self::Command(action, _) => t(action.name),
+            Self::Own(command, _) => &command.name,
             Self::App(app) => &app.name,
             Self::Page(page) => page_name(page.code),
             Self::File(found) => &found.item.name,
             Self::List(list) => &list.name,
-            Self::Words(words) => words,
+            Self::Words(words) | Self::Workspace(words) => words,
         }
     }
 
     pub fn kind_name(&self) -> &'static str {
         t(match self {
-            Self::Command(..) => "search.kind.command",
+            Self::Command(..) | Self::Own(..) => "search.kind.command",
             Self::App(_) => "search.kind.app",
             Self::Page(_) => "search.kind.page",
             Self::File(found) if found.item.kind == ItemKind::Folder => "search.kind.folder",
             Self::File(_) => "search.kind.file",
             Self::List(list) => tools::kind_name(list.kind),
+            Self::Workspace(_) => "search.kind.workspace",
             Self::Words(_) => "search.group.recent",
         })
     }
 
     pub fn is_blocked(&self) -> bool {
-        matches!(self, Self::Command(_, Some(_)))
+        matches!(self, Self::Command(_, Some(_)) | Self::Own(_, Some(_)))
     }
 
     /// The same text for the same thing, also when its place in the list, size or date is new.
     pub fn key(&self) -> String {
         match self {
             Self::Command(action, _) => format!("command {}", action.name),
+            Self::Own(OwnCommand { name, program, arguments }, _) => format!("own {name} {program} {arguments}"),
             Self::App(app) => format!("app {}", app.launch_id),
             Self::Page(page) => format!("page {}", page.code),
             Self::File(found) => format!("file {}", found.path.display()),
             Self::List(list) => format!("list {}", list.id.0),
+            Self::Workspace(name) => format!("workspace {name}"),
             Self::Words(words) => format!("words {words}"),
         }
     }
@@ -168,6 +177,8 @@ impl Row {
 pub struct From<'a> {
     pub words: Option<&'a Words>,
     pub now: &'a Situation,
+    /// Commands of the user.
+    pub own: &'a [OwnCommand],
     /// What the user wants to find.
     pub has_apps: bool,
     pub has_pages: bool,
@@ -178,6 +189,7 @@ pub struct From<'a> {
     pub lists: &'a [List],
     pub recent: &'a [SharedString],
     pub often: &'a [Choice],
+    pub workspaces: &'a [SharedString],
     /// More files may come, and it takes a while.
     pub is_waiting: bool,
 }
@@ -228,12 +240,25 @@ pub fn rows(from: &From) -> Vec<Row> {
         let found = from.lists.iter().enumerate().filter_map(|(at, list)| Some((place(&list.name)?, false, at)));
         add(Kind::Lists, found.collect(), &|at| Choice::List(from.lists[at].clone()), few(FEW));
     }
+    if wanted(Kind::Workspaces) {
+        let found = from.workspaces.iter().enumerate().filter_map(|(at, name)| Some((place(name)?, false, at)));
+        add(Kind::Workspaces, found.collect(), &|at| Choice::Workspace(from.workspaces[at].clone()), few(FEW));
+    }
     if wanted(Kind::Commands) {
+        let own = from.own.iter().enumerate().filter_map(|(at, command)| {
+            Some((place(&command.name)?, own_blocked(command, from.now).is_some(), ACTIONS.len() + at))
+        });
         let commands = ACTIONS.iter().enumerate().filter(|(_, action)| action.id != ActionId::ShowCommands);
         let found = commands
             .filter_map(|(at, action)| Some((place(t(action.name))?, action.blocked_by(from.now).is_some(), at)));
-        let choice = |at: usize| Choice::Command(&ACTIONS[at], ACTIONS[at].blocked_by(from.now));
-        add(Kind::Commands, found.collect(), &choice, few(FEW));
+        let choice = |at: usize| match ACTIONS.get(at) {
+            Some(action) => Choice::Command(action, action.blocked_by(from.now)),
+            None => {
+                let command = &from.own[at - ACTIONS.len()];
+                Choice::Own(command.clone(), own_blocked(command, from.now))
+            }
+        };
+        add(Kind::Commands, own.chain(found).collect(), &choice, few(FEW));
     }
     if is_asked && from.has_pages && wanted(Kind::Pages) {
         let pages = SETTINGS_PAGES.iter().enumerate();
@@ -249,6 +274,14 @@ pub fn rows(from: &From) -> Vec<Row> {
     }
     rows.extend(groups.into_iter().flat_map(|(_, rows)| rows));
     rows
+}
+
+fn own_blocked(command: &OwnCommand, now: &Situation) -> Option<Needs> {
+    match now {
+        now if !now.in_folder => Some(Needs::Folder),
+        now if command.needs_items() && now.selected == 0 => Some(Needs::Selection),
+        _ => None,
+    }
 }
 
 /// A title and what belongs to it, or nothing at all.

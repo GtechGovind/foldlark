@@ -9,6 +9,6 @@ fn main() -> io::Result<()> {
         return answered;
     }
     plugin_api::serve("remote", |question, reply| {
-        plugin_remote::answer(&question, &|part| reply.part(&part), &|| reply.is_cancelled())
+        plugin_remote::answer(&question, &|part| reply.part(&part), &|| reply.wish())
     })
 }

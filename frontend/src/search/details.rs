@@ -31,11 +31,11 @@ impl Palette {
     pub fn details(&self, cx: &Context<Self>) -> Option<impl IntoElement + use<>> {
         let (choice, colors) = (self.selected()?, colors(cx));
         let about = match choice {
-            Choice::Command(_, Some(needs)) => t(reason_key(*needs)).into(),
+            Choice::Command(_, Some(needs)) | Choice::Own(_, Some(needs)) => t(reason_key(*needs)).into(),
             Choice::File(found) => about_file(found),
             _ => choice.kind_name().into(),
         };
-        let is_command = matches!(choice, Choice::Command(..));
+        let is_command = matches!(choice, Choice::Command(..) | Choice::Own(..));
         let open = t(if is_command { "search.run" } else { "search.open" });
         let look = match (choice, &self.cover) {
             (Choice::File(_), Some(cover)) => cover.clone().into_any_element(),
@@ -130,6 +130,7 @@ impl Palette {
             Choice::Command(action, needs) => {
                 line(sign_of(action.id), if needs.is_some() { colors.muted } else { colors.text })
             }
+            Choice::Own(_, needs) => line("code", if needs.is_some() { colors.muted } else { colors.text }),
             Choice::Page(_) => line("gear", colors.text),
             Choice::List(list) => div()
                 .size(size)
@@ -139,6 +140,7 @@ impl Palette {
                 .justify_center()
                 .child(tools::sign(list, f32::from(size) * (22. / 28.), cx))
                 .into_any_element(),
+            Choice::Workspace(_) => line("tab", colors.text),
             Choice::Words(_) => line("history", colors.text),
             Choice::App(app) => match self.icons.get(&app.launch_id) {
                 Some(Some(icon)) => img(icon.clone()).size(size).flex_none().into_any_element(),
@@ -197,6 +199,9 @@ fn sign_of(action: ActionId) -> &'static str {
         ActionId::SwitchPane | ActionId::ShowDetails => "panel",
         ActionId::CloseTab => "close",
         ActionId::SplitPanes => "split",
+        ActionId::SplitDown => "split-down",
+        ActionId::ShowTerminal => "terminal",
+        ActionId::SaveWorkspace | ActionId::RenameWorkspace | ActionId::RemoveWorkspace => "tab",
         ActionId::OpenRecycleBin | ActionId::EmptyRecycleBin | ActionId::Delete => "trash",
         ActionId::DeleteForever => "shredder",
         ActionId::ViewDetails | ActionId::ViewBelow => "list",
@@ -229,8 +234,10 @@ fn sign_of(action: ActionId) -> &'static str {
         ActionId::Preview | ActionId::ShowHidden | ActionId::ShowSystem => "eye",
         ActionId::Pin | ActionId::PinTab => "pin",
         ActionId::Cut => "cut",
-        ActionId::Copy | ActionId::CopyToOtherPane | ActionId::DuplicateTab => "copy",
-        ActionId::MoveToOtherPane => "move",
+        ActionId::PasteSpecial | ActionId::MakeLink => "link",
+        ActionId::FolderFromSelection => "folder-plus",
+        ActionId::Copy | ActionId::CopyTo | ActionId::CopyToOtherPane | ActionId::DuplicateTab => "copy",
+        ActionId::MoveTo | ActionId::MoveToOtherPane => "move",
         ActionId::Paste => "paste",
         ActionId::Rename | ActionId::EditAddress => "edit",
         ActionId::NewFolder => "folder-plus",

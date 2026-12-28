@@ -19,6 +19,11 @@ pub const PAGE: Page = Page {
                         label: "settings.start_in",
                         control: List(&[
                             Pick {
+                                label: "settings.last_tabs",
+                                is_chosen: |now| now.start_in == StartIn::LastTime,
+                                choose: |new| new.start_in = StartIn::LastTime,
+                            },
+                            Pick {
                                 label: "settings.home_place",
                                 is_chosen: |now| now.start_in == StartIn::Home,
                                 choose: |new| new.start_in = StartIn::Home,

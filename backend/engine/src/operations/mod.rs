@@ -8,12 +8,19 @@ mod admin;
 mod again;
 mod ask;
 mod bin;
+mod burn;
+#[cfg(test)]
+#[path = "../../tests/unit/operations/burn.rs"]
+mod burn_tests;
+mod check;
+mod claims;
 mod copies;
 mod delete;
 mod edit;
 #[cfg(test)]
 #[path = "../../tests/unit/operations/edit.rs"]
 mod edit_tests;
+mod holders;
 mod journal;
 #[cfg(test)]
 #[path = "../../tests/unit/operations/kill.rs"]
@@ -22,18 +29,27 @@ mod kill_tests;
 #[path = "../../tests/unit/operations/log.rs"]
 mod log_tests;
 mod look;
+mod make;
+mod new_names;
 mod packed;
+mod pictures;
 mod reading;
 mod remote;
 #[cfg(test)]
 #[path = "../../tests/unit/operations/remote.rs"]
 mod remote_tests;
+mod rename_many;
+mod rename_packed;
 mod repack;
+mod rest;
+mod save;
 mod seen;
 mod settle;
 #[cfg(test)]
 #[path = "../../tests/unit/operations/settle.rs"]
 mod settle_tests;
+mod sort;
+mod split;
 mod sync;
 mod talk;
 #[cfg(test)]
@@ -69,15 +85,20 @@ use backend_core::{
     logs,
     navigation::is_remote,
     operations::{
+        LinkKind,
         conflicts::{Answer, Conflict},
         danger::Danger,
         edits::Field,
         journal::{HistoryEntry, OperationId},
+        pictures::PictureChange,
+        queue::Claims,
+        rename_many::NewName,
         sync::Change,
         undo::UndoProblem,
     },
     store::sync::Folders,
 };
+pub use backend_system::operations::Care;
 use backend_system::{operations::has_recycle_bin, shell::Template};
 use plugin_api::AdminHelper;
 
@@ -87,11 +108,15 @@ use crate::{
     organise::Organise,
 };
 pub use admin::{AdminQuestion, AdminTask, TakenRights, as_admin};
-pub use again::{delete_for_good, retry};
+pub use again::{delete_for_good, leave, retry};
+pub use check::Trouble;
+pub use holders::{Holder, LetGo};
 pub(crate) use look::{drive_is_there, is_cloud_only, is_gone, is_identical, protected_places, real};
+pub use new_names::{NewLine, NewNames, NewNamesEvent, RenameList, ToRename};
+pub use rename_many::NAMES_CLASH;
 use settle::Settled;
 use talk::Talk;
-use turns::Turns;
+use turns::{InLine, Turns};
 pub use undo::{next_redo, next_undo};
 use work::Worker;
 
@@ -102,11 +127,15 @@ pub struct Operations {
     archives: Archives,
     turns: Turns,
     settled: Arc<Mutex<Settled>>,
+    /// Held while cut off steps are looked at. No job begins before that is done.
+    settling: Arc<Mutex<()>>,
     /// Tests turn this off to work as on a USB drive.
     has_bin: fn(&Path) -> bool,
     helper: Arc<AdminHelper>,
     /// Tests keep the notes about rights in their own folder.
     rights_notes: Option<PathBuf>,
+    /// Tests collect files for a disc in their own folder.
+    burn_folder: Option<PathBuf>,
 }
 
 /// One thing to do.
@@ -129,11 +158,50 @@ pub enum Task {
         item: ItemPath,
         name: String,
     },
+    /// All or none: a name that cannot be given stops the others before anything has changed.
+    RenameMany(Vec<NewName>),
     /// Makes an empty item called `name`, or with a number when that is taken.
     New {
         inside: ItemPath,
         name: String,
         kind: ItemKind,
+    },
+    /// Makes a file with this content, such as a copied picture. When the name is taken, it gets a number.
+    Save {
+        inside: ItemPath,
+        name: String,
+        content: Arc<[u8]>,
+    },
+    /// Makes a link in the folder `to` for each item.
+    Link {
+        items: Vec<ItemPath>,
+        to: ItemPath,
+        kind: LinkKind,
+    },
+    /// Puts items of one folder into a new folder there.
+    Gather {
+        items: Vec<ItemPath>,
+        name: String,
+    },
+    /// New files beside the old ones, or in their place. The old ones go to the Recycle Bin then.
+    Pictures {
+        items: Vec<ItemPath>,
+        change: PictureChange,
+        replace: bool,
+    },
+    /// Writes parts of `size` bytes beside a file, with its checksum.
+    Split {
+        item: ItemPath,
+        size: u64,
+    },
+    /// Makes the whole file again, beside its first part.
+    Join(ItemPath),
+    /// Files with their full new paths, as rules want it. Missing folders are made.
+    Sort(Vec<(ItemPath, ItemPath)>),
+    /// Gives a folder that was just made its name, and makes the folders after the first inside it.
+    Nest {
+        folder: ItemPath,
+        names: Vec<String>,
     },
     /// Makes a file from one of [`crate::Shell::templates`]. `name` is without the ending.
     NewFrom {
@@ -173,6 +241,8 @@ pub enum Task {
     /// The given entry of the history, or the newest one.
     Undo(Option<OperationId>),
     Redo(Option<OperationId>),
+    /// Clears the undo history. No file is touched.
+    ForgetHistory,
     /// Unpacks each archive into the folder `to`.
     Extract {
         archives: Vec<ItemPath>,
@@ -185,6 +255,9 @@ pub enum Task {
         to: ItemPath,
         how: How,
     },
+    /// Copies items to the folder where Windows collects them for a disc. Those that are there already stay as they are.
+    /// [`crate::drives::Drives::burn`] goes on from there.
+    Burn(Vec<ItemPath>),
     /// Reads everything in archives, to find out whether it is complete.
     Test(Vec<ItemPath>),
     /// Takes items of an archive out for a while. [`Summary::fetched`] says where they are.
@@ -253,6 +326,8 @@ pub enum Question {
         for_good: bool,
     },
     Delete(DeleteQuestion),
+    /// Some of it will not work. Yes does the rest.
+    Trouble(Trouble),
     EmptyRecycleBin,
     Admin(Box<AdminQuestion>),
     /// `Changed` or `FolderMissing`, for `count` items such as `example`.
@@ -323,8 +398,12 @@ pub struct Summary {
     pub problem: Option<&'static str>,
     /// The work is done, but undo may not know all of it.
     pub history_problem: Option<&'static str>,
+    /// The parts were joined, but no checksum was there to compare with.
+    pub unchecked: bool,
     /// The new file or folder, to select it.
     pub made: Option<ItemPath>,
+    /// What came new into the folder of a copy, move or link, by where it is now.
+    pub placed: Vec<ItemPath>,
     /// The entry that Undo or Redo worked on. Trying again must not take another one.
     pub reversed: Option<OperationId>,
     /// Files in archives that were found to be complete.
@@ -342,6 +421,8 @@ pub struct History {
     pub damaged_copy: Option<PathBuf>,
     /// Items that were cut off when the app was closed last time. Said once.
     pub unfinished: usize,
+    /// Goes on with those of them that were copied or moved. Given up with [`leave`].
+    pub cut_off: Vec<Task>,
 }
 
 /// The window's side of one operation. Dropping it cancels the work.
@@ -349,6 +430,7 @@ pub struct Job {
     running: Running<Event>,
     replies: Sender<Reply>,
     stop: Cancel,
+    place: InLine,
 }
 
 impl Job {
@@ -368,6 +450,16 @@ impl Job {
         let _ = self.replies.send(reply);
     }
 
+    /// Lets the work stand still, or go on. The file it is at waits halfway, and other work gets its drive.
+    pub fn pause(&self, paused: bool) {
+        self.place.pause(paused);
+    }
+
+    /// Puts waiting work in front of the others, except those that need the same files.
+    pub fn go_first(&self) {
+        self.place.go_first();
+    }
+
     /// Stops the work, and still tells how it ended.
     pub fn stop(&self) {
         self.stop.stop();
@@ -384,35 +476,58 @@ impl Operations {
             archives: archives.clone(),
             turns: Turns::default(),
             settled: Arc::default(),
+            settling: Arc::default(),
             has_bin,
             helper: Arc::default(),
             rights_notes: None,
+            burn_folder: None,
         }
     }
 
-    /// Does `task` when all earlier ones are done.
+    /// Like [`Self::start_with`], for work that copies nothing or needs no more care than usual.
     pub fn start(&self, task: Task) -> io::Result<Job> {
+        self.start_with(task, Care::default())
+    }
+
+    /// Does `task` as soon as no earlier one needs the same files or the same slow drive.
+    pub fn start_with(&self, task: Task, care: Care) -> io::Result<Job> {
         let (replies, inbox) = channel();
         let stop = Cancel::default();
         let (this, worker_stop, turn) = (self.clone(), stop.clone(), self.turns.join());
+        let place = turn.place();
         let running = Running::start("operation", move |events, cancel| {
             let talk = Talk::new(events, cancel, worker_stop, inbox);
-            Worker::new(&this, &talk, turn).run(task);
+            Worker::new(&this, &talk, turn, care).run(task);
         })
         .inspect_err(|_| logs::Job::start(logs::events::OPERATION_RUN).failed("failed"))?;
-        Ok(Job { running, replies, stop })
+        Ok(Job { running, replies, stop, place })
     }
 
     /// A place behind all work that was started. Nothing that is started later begins before it is dropped.
     pub(crate) fn join_line(&self) -> turns::Turn {
-        self.turns.join()
+        let turn = self.turns.join();
+        turn.claim(Claims::everything());
+        turn
+    }
+
+    /// Items for a batch rename, on this PC, on a server or in an archive.
+    pub fn rename_list(&self, items: Vec<ToRename>) -> RenameList {
+        RenameList::new(&self.archives, items)
+    }
+
+    /// Why files in `folder` cannot be opened like others: it is on a server or in an archive.
+    pub(crate) fn why_not_on_disk(&self, folder: &Path) -> Option<&'static str> {
+        if is_remote(folder) {
+            return Some("not_local");
+        }
+        self.archives.split(folder).map(|_| "in_archive")
     }
 
     /// The newest `limit` entries, or the reason they cannot be read. Sends one answer.
     pub fn history(&self, limit: usize) -> io::Result<Running<Result<History, &'static str>>> {
         let this = self.clone();
-        Running::start("history", move |events, cancel| {
-            events.send(this.read_history(limit, cancel));
+        Running::start("history", move |events, _| {
+            events.send(this.read_history(limit));
         })
     }
 

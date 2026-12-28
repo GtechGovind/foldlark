@@ -86,6 +86,11 @@ pub fn facts(step: &Step, seen: &mut Seen) -> Result<Facts, OperationError> {
     })
 }
 
+/// True when reading the file would download it.
+pub fn is_cloud_only(data: &Metadata) -> bool {
+    data.file_attributes() & CLOUD_ONLY != 0
+}
+
 /// True when nothing is at `path`, and its drive is there to say so.
 pub fn is_gone(path: &Path) -> bool {
     matches!(look(path), Ok(None)) && drive_is_there(path)
@@ -172,6 +177,9 @@ pub fn is_same_place(one: &Path, other: &Path) -> bool {
 
 /// `path` with links and short names resolved. A link itself stays, because work is done on the link.
 pub fn real(path: &Path) -> ItemPath {
+    if is_remote(path) {
+        return path.to_owned();
+    }
     let is_link = fs::symlink_metadata(path).is_ok_and(|data| data.is_symlink());
     let resolved = match (is_link, path.parent(), path.file_name()) {
         (true, Some(folder), Some(name)) => fs::canonicalize(folder).map(|folder| folder.join(name)),
@@ -197,6 +205,9 @@ pub fn all_real(items: &[ItemPath]) -> Vec<ItemPath> {
 }
 
 fn real_folder(folder: &Path) -> ItemPath {
+    if is_remote(folder) {
+        return folder.to_owned();
+    }
     fs::canonicalize(folder).unwrap_or_else(|_| folder.to_owned())
 }
 
@@ -268,11 +279,6 @@ pub fn protected_places() -> ProtectedPlaces {
         programs: places(&["ProgramFiles", "ProgramFiles(x86)", "ProgramW6432", "ProgramData"]),
         user,
     }
-}
-
-/// Whether reading the file would download it.
-pub fn is_cloud_only(data: &Metadata) -> bool {
-    data.file_attributes() & CLOUD_ONLY != 0
 }
 
 fn metadata(path: &Path) -> Result<Option<Metadata>, OperationError> {

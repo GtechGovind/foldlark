@@ -24,7 +24,7 @@ pub struct OperationId(i64);
 
 /// One step in the journal.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
-pub struct StepId(i64);
+pub struct StepId(pub(super) i64);
 
 /// What the user did.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -37,6 +37,9 @@ pub enum OperationKind {
     Restore,
     /// Two folders were made the same.
     Sync,
+    /// Chosen items went into a new folder.
+    Gather,
+    Link,
     /// Take something out of an archive.
     Extract,
     /// Make an archive.
@@ -46,7 +49,7 @@ pub enum OperationKind {
     Edit,
 }
 
-const KINDS: [(OperationKind, &str); 11] = [
+const KINDS: [(OperationKind, &str); 13] = [
     (OperationKind::Copy, "copy"),
     (OperationKind::Move, "move"),
     (OperationKind::Rename, "rename"),
@@ -54,6 +57,8 @@ const KINDS: [(OperationKind, &str); 11] = [
     (OperationKind::Delete, "delete"),
     (OperationKind::Restore, "restore"),
     (OperationKind::Sync, "sync"),
+    (OperationKind::Gather, "gather"),
+    (OperationKind::Link, "link"),
     (OperationKind::Extract, "extract"),
     (OperationKind::Pack, "pack"),
     (OperationKind::ChangeArchive, "change_archive"),
@@ -81,6 +86,8 @@ pub struct HistoryEntry {
     pub can_undo: bool,
     /// At least one step can be done again now.
     pub can_redo: bool,
+    /// Which came later: of two entries that were undone, the one undone last has the higher number.
+    pub undone: i64,
 }
 
 /// A step that was cut off by a crash. Look at the disk, ask [`super::undo::was_done`], then mark it.
@@ -144,11 +151,14 @@ pub fn mark_done(store: &Store, step: StepId, made: Option<Stamp>, bin: Option<&
             params![step.0, made.map(|made| made.kind == ItemKind::Folder), size, modified, bin.map(to_bytes)],
         )?;
         // Tags and notes go with the item, in the same change to the database.
-        let happened = change
-            .query_row("SELECT kind, source, target FROM steps WHERE id = ?1", [step.0], |row| read_step(row, 0))
-            .optional()?;
+        let happened = saved_step(change, step)?;
         happened.map_or(Ok(()), |step| follow(change, &step))
     })?)
+}
+
+pub(super) fn saved_step(change: &Transaction, step: StepId) -> rusqlite::Result<Option<Step>> {
+    let mut read = change.prepare("SELECT kind, source, target FROM steps WHERE id = ?1")?;
+    read.query_row([step.0], |row| read_step(row, 0)).optional()
 }
 
 /// Forgets steps that failed, were skipped or were cancelled, so undo leaves them alone.
@@ -164,6 +174,24 @@ pub fn cut_off(store: &Store) -> Result<Vec<CutOffStep>, OperationError> {
     let mut read = prepare(store, "SELECT id, kind, source, target FROM steps WHERE state = 0 ORDER BY id")?;
     let rows = read.query_map([], |row| Ok(CutOffStep { id: StepId(row.get(0)?), step: read_step(row, 1)? }));
     Ok(rows.and_then(Iterator::collect).map_err(StoreError::from)?)
+}
+
+/// Forgets all but the newest `keep` entries. What was cut off and not looked at stays. Returns how many went.
+///
+/// Files are not touched. What lies in the Recycle Bin stays there.
+pub fn shorten(store: &Store, keep: usize) -> Result<usize, OperationError> {
+    Ok(store.write(|change| {
+        let old = "SELECT id FROM operations WHERE id <= coalesce((SELECT id FROM operations ORDER BY id DESC
+                       LIMIT 1 OFFSET ?1), 0)
+                   AND NOT EXISTS (SELECT 1 FROM steps WHERE operation = operations.id AND state = 0)";
+        let keep = i64::try_from(keep).unwrap_or(i64::MAX);
+        change.execute("CREATE TEMP TABLE forgotten (id INTEGER PRIMARY KEY)", [])?;
+        change.execute(&format!("INSERT INTO forgotten {old}"), [keep])?;
+        change.execute("DELETE FROM steps WHERE operation IN (SELECT id FROM forgotten)", [])?;
+        let count = change.execute("DELETE FROM operations WHERE id IN (SELECT id FROM forgotten)", [])?;
+        change.execute("DROP TABLE forgotten", [])?;
+        Ok(count)
+    })?)
 }
 
 /// The newest `limit` entries, newest first.
@@ -185,7 +213,8 @@ pub fn history(store: &Store, limit: usize) -> Result<Vec<HistoryEntry>, Operati
                  target, coalesce(source, target)) FROM steps
               WHERE operation = newest.id AND state <> 0
               -- The new archive first has another name. The old one, which goes to the bin, has the right one.
-              ORDER BY newest.kind = 'change_archive' AND kind <> 'recycle', origin, id LIMIT 1)
+              ORDER BY newest.kind = 'change_archive' AND kind <> 'recycle', origin, id LIMIT 1),
+             max(iif(can AND backward, looked.id, 0))
          FROM newest JOIN looked ON looked.operation = newest.id GROUP BY newest.id ORDER BY newest.id DESC",
     )?;
     let rows = read.query_map([i64::try_from(limit).unwrap_or(i64::MAX)], |row| {
@@ -199,6 +228,7 @@ pub fn history(store: &Store, limit: usize) -> Result<Vec<HistoryEntry>, Operati
             can_undo: row.get(4)?,
             can_redo: row.get(5)?,
             example: read_path(row, 6)?,
+            undone: row.get(7)?,
         })
     });
     Ok(rows.and_then(Iterator::collect).map_err(StoreError::from)?)

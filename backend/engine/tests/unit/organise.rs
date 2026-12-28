@@ -229,3 +229,35 @@ fn a_list_opens_like_a_folder_and_stays_current() {
         }
     }
 }
+
+#[test]
+fn tags_follow_a_batch_rename_rules_and_a_new_folder() {
+    let test = Test::new();
+    let (a, b, c) = (test.file("a.txt"), test.file("b.txt"), test.file("c.txt"));
+    test.tag("red", &[&a]);
+    test.tag("blue", &[&b]);
+    let run = |task| {
+        let mut left = 1;
+        let job = test.operations.start(task).unwrap();
+        while let Some(event) = job.next_blocking() {
+            if let Event::Finished(summary) = &event {
+                left = summary.failed + usize::from(summary.problem.is_some());
+            }
+        }
+        assert_eq!(left, 0);
+        (test.tags(&a), test.tags(&b), test.tags(&c))
+    };
+    let (red, blue, none) = (vec!["red".to_string()], vec!["blue".to_string()], Vec::new());
+    // Two files swap their names, which needs a third name for a moment.
+    let swap = [(a.clone(), "b.txt".to_owned()), (b.clone(), "a.txt".to_owned()), (c.clone(), "d.txt".to_owned())];
+    assert_eq!(run(Task::RenameMany(swap.to_vec())), (blue.clone(), red.clone(), none.clone()));
+    assert_eq!(run(Task::Undo(None)), (red.clone(), blue.clone(), none.clone()));
+
+    let sorted = test.root.join("sorted").join("a.txt");
+    assert_eq!(run(Task::Sort(vec![(a.clone(), sorted.clone())])).0, none);
+    assert_eq!(test.tags(&sorted), red);
+    run(Task::Undo(None));
+
+    run(Task::Gather { items: vec![a.clone(), b.clone()], name: "both".into() });
+    assert_eq!((test.tags(&test.root.join("both/a.txt")), test.tags(&test.root.join("both/b.txt"))), (red, blue));
+}

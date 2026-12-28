@@ -7,7 +7,10 @@ use std::{
     thread::{self, JoinHandle},
 };
 
-use backend_core::settings::Server;
+use backend_core::{
+    logs::ledger::{self, Connection, Purpose},
+    settings::Server,
+};
 use backend_system::shell::system_folder;
 use plugin_api::remote::codes::{NO_SSH, WRONG_PASSWORD};
 use windows::Win32::System::Threading::CREATE_NO_WINDOW;
@@ -54,7 +57,7 @@ const ALWAYS: [&str; 22] = [
     "LogLevel=DEBUG1",
 ];
 
-pub fn start(server: &Server, check: Check) -> Result<(Child, Told), Problem> {
+pub fn start(server: &Server, check: Check) -> Result<(Child, Told, Connection), Problem> {
     let program = system_folder().join(r"OpenSSH\ssh.exe");
     if !program.is_file() {
         return Err(NO_SSH);
@@ -90,10 +93,11 @@ pub fn start(server: &Server, check: Check) -> Result<(Child, Told), Problem> {
     }
     ssh.args(["-s", "--", &server.host, "sftp"]);
     ssh.stdin(Stdio::piped()).stdout(Stdio::piped()).stderr(Stdio::piped()).creation_flags(CREATE_NO_WINDOW.0);
+    let line = ledger::connect(&server.host, Purpose::RemoteFiles);
     let mut child = ssh.spawn().map_err(|_| NO_SSH)?;
     let words = child.stderr.take().ok_or(FAILED)?;
     let told = thread::Builder::new().name("ssh words".into()).spawn(move || Heard::read(words));
-    Ok((child, Told(told.map_err(|_| FAILED)?)))
+    Ok((child, Told(told.map_err(|_| FAILED)?), line))
 }
 
 /// What the program says until it ends.

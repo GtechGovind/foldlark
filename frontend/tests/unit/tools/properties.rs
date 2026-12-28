@@ -65,6 +65,12 @@ struct Test<'a> {
 
 impl<'a> Test<'a> {
     fn new(items: Vec<PathBuf>, cx: &'a mut TestAppContext) -> Self {
+        let mut test = Self::open(items, cx);
+        test.until("everything is read", |view| view.contents.is_done || view.failed.is_some());
+        test
+    }
+
+    fn open(items: Vec<PathBuf>, cx: &'a mut TestAppContext) -> Self {
         cx.executor().allow_parking();
         cx.update(|cx| {
             gpui_component::init(cx);
@@ -82,9 +88,7 @@ impl<'a> Test<'a> {
         let heard = asked.clone();
         let run: Run = Rc::new(move |command, _, _| heard.borrow_mut().push(command));
         let view = cx.update(|window, cx| show(items, run, window, cx));
-        let mut test = Self { view, asked, cx };
-        test.until("everything is read", |view| view.contents.is_done || view.failed.is_some());
-        test
+        Self { view, asked, cx }
     }
 
     fn until(&mut self, what: &str, is_so: impl Fn(&Properties) -> bool) {
@@ -396,4 +400,47 @@ fn hidden_parts_are_listed_and_opened(cx: &mut TestAppContext) {
     test.click("name-0");
     assert!(matches!(test.asked.borrow_mut().pop(), Some(Command::Reveal(place)) if place.ends_with("b.txt")));
     assert!(!test.shows("properties"));
+}
+
+/// Only reads the real drive. How it feels is made up afterwards.
+#[gpui::test]
+fn a_drive_tells_its_health_and_never_invents_it(cx: &mut TestAppContext) {
+    use backend_engine::properties::{Condition, DiskReport};
+    let drive = PathBuf::from(std::env::var("SystemDrive").unwrap() + "\\");
+    let mut test = Test::open(vec![drive], cx);
+    test.until("the disk has answered", |view| view.drive.disk.is_some());
+    let heard = test.heard();
+    for fact in ["Kind: Drive", "Space: ", "File system: ", "Health: "] {
+        assert!(heard.contains(fact), "{fact} is missing in {heard}");
+    }
+    // Counting a whole drive would take minutes.
+    assert!(!heard.contains("so far") && !heard.contains("Hidden:"), "{heard}");
+
+    let mut with = |disk: Option<Option<DiskReport>>| {
+        test.view.update(test.cx, |view, cx| {
+            view.drive.disk = disk;
+            cx.notify();
+        });
+        test.heard()
+    };
+    let report = |condition, used, warmth| Some(Some(DiskReport { condition, used, warmth }));
+    let silent = with(report(Condition::NotReported, None, None));
+    assert!(silent.contains("Health: Not reported") && !silent.contains("Good"), "{silent}");
+    assert!(!silent.contains("Life used") && !silent.contains("Temperature"), "{silent}");
+    let failing = with(report(Condition::Failing, Some(120), Some(41)));
+    for fact in ["Health: It is failing. Copy your files now.", "Life used: 120%", "Temperature: 41 °C"] {
+        assert!(failing.contains(fact), "{fact} is missing in {failing}");
+    }
+    assert!(with(None).contains("Health: Reading"));
+    // A network drive or a disc.
+    assert!(!with(Some(None)).contains("Health"));
+}
+
+#[test]
+fn every_condition_has_words() {
+    use backend_engine::properties::Condition::*;
+    for condition in [Good, TooHot, WornOut, Problem, Failing, Asleep, NotReported] {
+        let key = drive::words(condition);
+        assert_ne!(t(key), key);
+    }
 }

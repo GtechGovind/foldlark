@@ -15,6 +15,7 @@ use std::{
 
 use backend_core::{
     actions::ActionId,
+    items::PathStyle,
     logs::{Job, events::MENU_OPEN},
 };
 use backend_engine::{
@@ -192,8 +193,8 @@ fn a_folder_opens_in_a_tab_and_not_with_an_app(cx: &mut TestAppContext) {
 fn the_keyboard_skips_blocked_rows_and_escape_gives_focus_back(cx: &mut TestAppContext) {
     let mut test = Test::new(cx);
     test.show(Vec::new(), folder_with(0), point(px(40.), px(40.)));
-    // New folder, New file, then past Paste and Undo to Sort, View and Show hidden files.
-    test.cx.simulate_keystrokes("down down down down down enter");
+    // New folder, New file, then past Paste and Undo to Sort, View, Select and Show hidden files.
+    test.cx.simulate_keystrokes("down down down down down down enter");
     test.cx.run_until_parked();
     assert!(matches!(test.asked.borrow()[..], [Command::Action(ActionId::ShowHidden)]));
 
@@ -294,7 +295,7 @@ fn a_newer_menu_takes_the_place_of_one_that_still_looks(cx: &mut TestAppContext)
     let mut test = Test::new(cx);
     let file = test.folder.file("notes.txt");
     let request = test.request(vec![file], folder_with(1), point(px(40.), px(40.)));
-    let (pins, run) = (pin_menu(&r"C:\a".into(), 0, 1, Rc::new(|_, _, _| {})), test.run());
+    let (pins, run) = (pin_menu(&r"C:\a".into(), 0, 1, Rc::new(|_, _, _| {}), new_menu()), test.run());
     test.cx.update(|window, cx| {
         show(request, window, cx);
         open(pins, point(px(60.), px(60.)), run, window, cx);
@@ -439,8 +440,8 @@ fn the_tiles_are_above_the_rows_and_go_sideways(cx: &mut TestAppContext) {
     let (cut, delete) = (test.sees("menus.cut").unwrap(), test.sees("menus.delete").unwrap());
     assert_eq!((cut.top(), cut.size), (delete.top(), delete.size));
     assert!(cut.bottom() < test.sees("menus.open").unwrap().top());
-    // Up from Open is Cut, then Copy, then past Rename, which needs one item.
-    test.cx.simulate_keystrokes("down up right right enter");
+    // Up from Open is Cut, then Copy and Rename.
+    test.cx.simulate_keystrokes("down up right right right enter");
     assert!(matches!(test.asked.borrow()[..], [Command::Action(ActionId::Delete)]));
 }
 
@@ -455,14 +456,38 @@ fn copy_path_writes_one_path_in_each_line(cx: &mut TestAppContext) {
 }
 
 #[gpui::test]
+fn a_path_is_copied_in_another_way_or_the_user_hears_why_not(cx: &mut TestAppContext) {
+    let mut test = Test::new(cx);
+    let two = vec![PathBuf::from(r"C:\a\b c"), PathBuf::from(r"C:\a\d")];
+    let copy = |test: &mut Test, style| {
+        let (two, run) = (two.clone(), test.run());
+        test.cx.update(|window, cx| copy_paths_as(two, style, Some(r"C:\x".into()), run, window, cx));
+    };
+    let text = |test: &mut Test| test.cx.read_from_clipboard().and_then(|item| item.text());
+    copy(&mut test, PathStyle::Relative);
+    test.wait("the paths", |test| text(test).as_deref() == Some("..\\a\\b c\r\n..\\a\\d"));
+    // What is on the clipboard stays when there is nothing better.
+    copy(&mut test, PathStyle::Network);
+    test.wait("the reason", |test| !test.asked.borrow().is_empty());
+    assert!(matches!(test.asked.borrow()[..], [Command::Tell("menus.problem.no_network_path")]));
+    assert!(text(&mut test).is_some_and(|text| text.starts_with("..")));
+}
+
+#[gpui::test]
 fn a_tab_a_pin_and_a_drop_run_their_own_work(cx: &mut TestAppContext) {
     let mut test = Test::new(cx);
     let heard = Rc::new(RefCell::new(Vec::<String>::new()));
     let say = |heard: &Rc<RefCell<Vec<String>>>, text: String| heard.borrow_mut().push(text);
     let (one, two, three) = (heard.clone(), heard.clone(), heard.clone());
     let menus = [
-        (tab_menu(false, Rc::new(move |id, _, _| say(&one, format!("{id:?}")))), "menus.tab.to_window"),
-        (pin_menu(&r"C:\a".into(), 1, 3, Rc::new(move |to, _, _| say(&two, to.to_string()))), "menus.move_down"),
+        (
+            tab_menu(false, &Situation::default(), Rc::new(move |id, _, _| say(&one, format!("{id:?}")))),
+            "menus.tab.to_window",
+        ),
+        (
+            pin_menu(&r"C:\a".into(), 1, 3, Rc::new(move |to, _, _| say(&two, to.to_string())), new_menu()),
+            "menus.move_down",
+        ),
         (drop_menu(Rc::new(move |how, _, _| say(&three, format!("{how:?}"))), true, true), "menus.drop.move"),
     ];
     for (menu, row) in menus {

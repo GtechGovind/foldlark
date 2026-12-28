@@ -70,6 +70,9 @@ pub fn seen(pixels: &Pixels) -> String {
         .collect()
 }
 
+/// Who took the pictures that are not upright.
+pub const CAMERA: &str = "Pocket 7";
+
 /// Writes a picture. `orientation` is the camera's rotation, `method` picks HEIC (2) or AVIF (3).
 pub fn encode(path: &Path, container: GUID, pixels: &Pixels, orientation: u16, method: u8) -> Result<()> {
     let imaging = picture::imaging().unwrap();
@@ -93,6 +96,8 @@ pub fn encode(path: &Path, container: GUID, pixels: &Pixels, orientation: u16, m
         if orientation != 1 {
             let writer = frame.GetMetadataQueryWriter()?;
             writer.SetMetadataByName(w!("System.Photo.Orientation"), &PROPVARIANT::from(orientation))?;
+            // HEIC and AVIF take only the first of them.
+            let _ = writer.SetMetadataByName(w!("System.Photo.CameraModel"), &PROPVARIANT::from(CAMERA));
         }
         let (width, rgba) = (pixels.width, &GUID_WICPixelFormat32bppRGBA);
         let source = imaging.CreateBitmapFromMemory(width, pixels.height, rgba, width * 4, &pixels.rgba)?;

@@ -8,7 +8,7 @@ use std::{
 };
 
 use super::{
-    tests::{Temp, done, reasons, run_all, to},
+    tests::{Temp, copy_by_windows, done, reasons, run_all, to},
     *,
 };
 
@@ -18,8 +18,8 @@ fn cancel_is_quick_and_leaves_no_half_written_file() {
     let big = temp.path("big.bin");
     File::create(&big).unwrap().set_len(3 << 30).unwrap();
     let (first, copy) = (temp.file("small.txt", "small"), temp.path("copy.bin"));
-    let (small_copy, never) = (temp.path("small copy.txt"), temp.path("never.txt"));
-    let list = [to(&first, &small_copy, false), to(&big, &copy, false), to(&first, &never, false)];
+    let (small_copy, other) = (temp.path("small copy.txt"), temp.path("other.txt"));
+    let list = [to(&first, &small_copy, false), to(&big, &copy, false), to(&first, &other, false)];
 
     let asked = std::cell::Cell::new(None);
     let outcomes = run(Work::Copy(&list), &|| asked.get().is_some(), &mut |progress| {
@@ -33,8 +33,10 @@ fn cancel_is_quick_and_leaves_no_half_written_file() {
     assert!(waited < Duration::from_secs(1), "{waited:?}");
     assert_eq!(outcomes[0], done(&small_copy));
     assert_eq!(outcomes[1].failed, Some(OperationError::Cancelled));
-    assert_eq!(outcomes[2].failed, Some(OperationError::Cancelled));
-    assert!(!copy.exists() && !never.exists() && big.exists());
+    // Several files are copied at once, so this one may have been quicker than the stop.
+    assert_eq!(outcomes[2].failed.is_none(), other.exists());
+    assert_eq!(fs::read_dir(&temp.0).unwrap().count(), 3 + usize::from(other.exists()));
+    assert!(!copy.exists() && big.exists());
 }
 
 #[test]
@@ -87,16 +89,17 @@ fn a_folder_that_was_cut_off_is_never_called_done() {
     for number in 0..60 {
         temp.file(&format!("from/{}/{number}.txt", number % 3), "x");
     }
+    let transfer = |copy: &Path| [to(&from, copy, false)];
     let mut cut_off = 0;
     for moment in (60..300).step_by(12) {
         let copy = temp.path(&format!("copy {moment}"));
         let asked = std::cell::Cell::new(0);
         let stopped = || asked.replace(asked.get() + 1) >= moment;
-        let copied = run(Work::Copy(&[to(&from, &copy, false)]), &stopped, &mut |_| {}).unwrap();
+        let copied = copy_by_windows(&transfer(&copy), &stopped);
         let there = (0..60).filter(|number| copy.join(format!("{}/{number}.txt", number % 3)).exists()).count();
         assert!(copied[0].failed.is_some() || there == 60, "only {there} files at {moment}");
 
-        run_all(Work::Copy(&[to(&from, &temp.path("again"), false)]));
+        run_all(Work::Copy(&transfer(&temp.path("again"))));
         asked.set(0);
         let deleted = run(Work::Delete(&[temp.path("again")]), &stopped, &mut |_| {}).unwrap();
         let gone = !temp.path("again").exists();

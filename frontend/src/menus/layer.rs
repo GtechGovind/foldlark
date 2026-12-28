@@ -23,7 +23,9 @@ use super::{
     editor::{Editing, Naming, ending},
     items::{Apps, Kind, apps_menu, menu},
     open::{Beside, Open},
-    others, place,
+    others,
+    own::add_rows,
+    place,
     rows::Menu,
     work::carry_out,
 };
@@ -84,6 +86,16 @@ pub fn with(
     if let Some(layer) = layer {
         layer.update(cx, |layer, cx| work(layer, window, cx));
     }
+}
+
+/// The menu with what the settings add to it.
+fn whole(request: &Request, kind: Option<&Kind>, cx: &App) -> Menu {
+    let mut menu = menu(&request.items, &request.place, &request.now, &request.shown, kind);
+    if matches!(request.place, Place::Folder(_)) {
+        let own = Backend::engine(cx).settings.read(|settings| settings.own_commands.clone());
+        add_rows(&mut menu, &request.items, &request.now, &own, kind.is_some_and(|kind| !kind.folder));
+    }
+    menu
 }
 
 impl MenuLayer {
@@ -168,7 +180,7 @@ impl MenuLayer {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
-        let mut menu = menu(&request.items, &request.place, &request.now, &request.shown, kind);
+        let mut menu = whole(request, kind, cx);
         if let [item] = &request.items[..] {
             menu.set_apps(apps_menu(Apps::Looking, item));
         }

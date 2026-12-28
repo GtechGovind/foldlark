@@ -9,7 +9,7 @@ use gpui_component::{WindowExt, button::Button, dialog::DialogId, input::InputSt
 
 use super::parts::{connect_after, field, muted, remember, warning};
 use crate::{
-    app::{Arrive, Backend, Command},
+    app::{Arrive, Backend, Command, is_portable},
     transfers::{
         confirm::{WIDTH, body},
         parts::{question, sheet, text},
@@ -192,7 +192,8 @@ pub fn password(this: This, name: String, then: Arrive, was_wrong: bool, window:
     let title = t_with("servers.password", &name);
     let input = cx.new(|cx| InputState::new(window, cx).masked(true));
     let first = input.clone();
-    let form = cx.new(|_| Password { this, server, then, was_wrong, input, is_kept: true });
+    let is_kept = !is_portable(cx);
+    let form = cx.new(|_| Password { this, server, then, was_wrong, input, is_kept });
     window.open_dialog(cx, move |dialog, _, cx| {
         let by_enter = form.clone();
         sheet(dialog, WIDTH, 24., title.clone(), form.clone(), cx).centered().overlay_closable(false).on_ok(
@@ -237,7 +238,7 @@ impl Render for Password {
             .child(div().font_weight(FontWeight(560.)).child(t(label)))
             .child(div().flex().child(field(label, &self.input, true, cx)))
             .children((!self.server.is_private()).then(|| warning("unsafe", t("servers.password.unsafe"), cx)))
-            .child(remember(self.is_kept, |form: &mut Self, is_kept| form.is_kept = is_kept, cx))
+            .children(remember(self.is_kept, |form: &mut Self, is_kept| form.is_kept = is_kept, cx))
             .child(muted("server-address", self.server.host.clone(), cx))
             .into_any_element();
         let no = button("servers-no", "servers.cancel", false, cx);

@@ -3,16 +3,17 @@
 use std::{rc::Rc, sync::Arc};
 
 use backend_core::{
-    actions::ActionId,
-    items::ItemPath,
+    actions::{ActionId, own::OwnCommand},
+    items::{ItemPath, PathStyle},
     navigation::Place,
-    operations::{edits::Field, sync::Change},
+    operations::{edits::Field, pictures::PictureChange, sync::Change},
     organise::{ListId, ListKind, LookFor},
     store::sync::Folders,
 };
 use backend_engine::{
     archives::How,
     operations::{Fetched, Layout},
+    shell::Content,
 };
 use gpui::{App, Pixels, Point, Window};
 
@@ -45,6 +46,8 @@ pub enum Command {
     Share(Vec<ItemPath>),
     /// Its path as text on the clipboard.
     CopyPath(ItemPath),
+    /// The same, written in another way.
+    CopyPathsAs(Vec<ItemPath>, PathStyle),
     /// A terminal in this folder.
     OpenTerminal {
         folder: ItemPath,
@@ -67,10 +70,16 @@ pub enum Command {
     Work(FileWork),
     /// Tags, notes and collections.
     Organise(Organising),
+    /// Runs a command that the user added, on what is selected.
+    RunOwn(OwnCommand),
+    /// Show the workspace with this name.
+    OpenWorkspace(String),
     Pin(ItemPath),
     Unpin(ItemPath),
     /// The right-click menu for what is selected in the active pane.
     ShowMenu(Point<Pixels>),
+    /// Takes the page of `tools` away that lies over the open folder.
+    CloseCover,
     /// Opens the settings file in a text editor.
     EditSettingsFile,
     /// Ends the app, also the part that stays ready without a window.
@@ -124,6 +133,7 @@ pub enum FileWork {
         items: Vec<ItemPath>,
         to: ItemPath,
     },
+    /// A shortcut to each item.
     Link {
         items: Vec<ItemPath>,
         to: ItemPath,
@@ -132,12 +142,47 @@ pub enum FileWork {
         item: ItemPath,
         name: String,
     },
+    /// All or none, each item with its new name.
+    RenameMany(Vec<(ItemPath, String)>),
+    /// The names for a folder that was just made, each inside the one before.
+    Nest {
+        folder: ItemPath,
+        names: Vec<String>,
+    },
     NewFolder {
         inside: ItemPath,
     },
     NewFile {
         inside: ItemPath,
     },
+    /// A file with what another app put on the clipboard.
+    Paste {
+        inside: ItemPath,
+        content: Content,
+    },
+    /// Puts items of one folder into a new folder there.
+    Gather(Vec<ItemPath>),
+    /// A new file with this content.
+    Save {
+        inside: ItemPath,
+        name: String,
+        content: Vec<u8>,
+    },
+    /// New pictures beside the old ones, or in their place.
+    Pictures {
+        items: Vec<ItemPath>,
+        change: PictureChange,
+        replace: bool,
+    },
+    /// Parts of `size` bytes beside a large file.
+    Split {
+        item: ItemPath,
+        size: u64,
+    },
+    /// Files with their full new paths, as the rules of a folder want it.
+    Sort(Vec<(ItemPath, ItemPath)>),
+    /// The whole file again, from its first part.
+    Join(ItemPath),
     /// To the Recycle Bin, or for good when `forever`.
     Delete {
         items: Vec<ItemPath>,
@@ -178,6 +223,8 @@ pub enum FileWork {
         to: ItemPath,
         how: How,
     },
+    /// Collects items for a disc. The window opens Windows' disc burner once they are there.
+    Burn(Vec<ItemPath>),
     /// Looks whether archives are complete.
     Test(Vec<ItemPath>),
     /// Takes items out of an open archive for a while. The window goes on once they are there.

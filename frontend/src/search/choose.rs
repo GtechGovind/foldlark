@@ -63,11 +63,13 @@ impl Palette {
             (self.selected, self.moved) = (at, true);
         }
         match choice {
-            Choice::Command(_, Some(needs)) => {
+            Choice::Command(_, Some(needs)) | Choice::Own(_, Some(needs)) => {
                 self.message = Some(words::reason_key(needs));
                 cx.notify();
             }
             Choice::Command(action, None) => self.finish(Command::Action(action.id), window, cx),
+            Choice::Own(command, None) => self.finish(Command::RunOwn(command), window, cx),
+            Choice::Workspace(name) => self.finish(Command::OpenWorkspace(name.into()), window, cx),
             Choice::App(app) => self.finish(Command::StartApp(app.launch_id), window, cx),
             Choice::Page(page) => self.finish(Command::OpenSettingsPage(page.address), window, cx),
             Choice::List(list) => self.finish(Command::Go(Place::List(Listed::Saved(list.id))), window, cx),

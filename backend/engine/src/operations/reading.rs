@@ -64,12 +64,13 @@ impl Worker<'_> {
         let names: Vec<_> = items.iter().map(|item| contents::inside(&place.inside, &own(item))).collect();
         let mut how = Fetch { read_only, allow_large: false };
         loop {
-            let archives = &self.operations.archives;
-            let result = archives.fetch(&place, &names, how, &|| self.talk.stopped(), &mut |part| {
+            let (archives, hold) = (&self.operations.archives, self.hold(false));
+            let result = archives.fetch(&place, &names, how, &|| hold.wish(), &mut |part| {
                 if let Part::Progress(now) = part {
                     self.tell_progress(now);
                 }
             });
+            drop(hold);
             match result {
                 Err(code) => self.clear_the_way(&place, code, &mut how.allow_large)?,
                 files => return files,

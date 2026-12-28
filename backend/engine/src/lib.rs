@@ -5,7 +5,10 @@
 
 mod answers;
 pub mod archives;
+pub mod burning;
+pub mod checksums;
 pub mod compare;
+pub mod connections;
 pub mod dialogs;
 pub mod drives;
 pub mod duplicates;
@@ -17,6 +20,7 @@ pub mod hotkey;
 mod index;
 mod inside;
 pub mod inspect;
+pub mod last_session;
 mod marked;
 pub mod media;
 pub mod menus;
@@ -24,9 +28,14 @@ mod names;
 mod newest;
 pub mod operations;
 pub mod organise;
+mod own;
+mod path_text;
+pub mod places;
+pub mod portable;
 pub mod private;
 pub mod properties;
 pub mod remote;
+pub mod rules;
 mod running;
 mod saved;
 pub mod search;
@@ -37,6 +46,7 @@ mod shared;
 pub mod sharing;
 pub mod shell;
 pub mod sync;
+pub mod terminal;
 mod text_index;
 mod text_session;
 mod trees;
@@ -44,6 +54,7 @@ mod unignored;
 pub mod updates;
 pub mod versions;
 pub mod views;
+pub mod workspaces;
 
 use std::{io, path::Path};
 
@@ -58,6 +69,7 @@ pub(crate) use shared::Shared;
 #[derive(Clone)]
 pub struct Engine {
     pub compare: compare::Compare,
+    pub connections: connections::Connections,
     pub dialogs: dialogs::Dialogs,
     pub drives: drives::Drives,
     pub duplicates: duplicates::Duplicates,
@@ -65,10 +77,13 @@ pub struct Engine {
     pub git: git::Git,
     pub home: home::Home,
     pub inspect: inspect::Inspect,
+    pub last_session: last_session::LastSession,
     pub media: media::Media,
     pub menus: menus::Menus,
     pub operations: operations::Operations,
     pub organise: organise::Organise,
+    pub rules: rules::Rules,
+    pub places: places::Places,
     pub properties: properties::Properties,
     pub remote: remote::Remote,
     pub search: search::Search,
@@ -77,11 +92,13 @@ pub struct Engine {
     pub sharing: sharing::Sharing,
     pub shell: shell::Shell,
     pub sync: sync::Sync,
+    shared: Shared,
     pub updates: updates::Updates,
     pub versions: versions::Versions,
     /// This copy of the app remembers nothing after it ends.
     pub is_private: bool,
     pub views: views::Views,
+    pub workspaces: workspaces::Workspaces,
 }
 
 impl Engine {
@@ -95,8 +112,10 @@ impl Engine {
         let git = git::Git::new(&shared.data);
         let settings = settings::SettingsStore::new(shared);
         let home = home::Home::new(shared);
+        let operations = operations::Operations::new(shared, &archives);
         Self {
             compare: compare::Compare,
+            connections: connections::Connections::new(shared),
             dialogs: dialogs::Dialogs::new(shared, &home),
             drives: drives::Drives::new(&archives),
             duplicates: duplicates::Duplicates,
@@ -104,10 +123,13 @@ impl Engine {
             git: git.clone(),
             home,
             inspect: inspect::Inspect,
+            last_session: last_session::LastSession::new(shared),
             media: media::Media::new(shared, &archives),
             menus: menus::Menus::new(shared, &settings),
-            operations: operations::Operations::new(shared, &archives),
+            rules: rules::Rules::new(&operations),
+            operations,
             organise: organise::Organise::new(shared),
+            places: places::Places::new(shared, &archives),
             properties: properties::Properties,
             remote: remote::Remote::new(shared, &settings),
             search: search::Search::new(shared, git),
@@ -115,10 +137,12 @@ impl Engine {
             sharing: sharing::Sharing::new(shared),
             sync: sync::Sync::new(shared),
             shell: shell::Shell,
+            shared: shared.clone(),
             updates: updates::Updates::new(shared),
             versions: versions::Versions,
             is_private: false,
             views: views::Views::new(shared, &settings),
+            workspaces: workspaces::Workspaces::new(shared),
             settings,
         }
     }
@@ -131,5 +155,10 @@ impl Engine {
             Place::List(list) => self.organise.open(list.clone(), look, views, &self.files, &self.search),
             _ => self.files.open(place, look, views),
         }
+    }
+
+    /// Lets go of the database, for the end of the app.
+    pub fn close(&self) {
+        self.shared.close();
     }
 }

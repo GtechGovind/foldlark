@@ -24,6 +24,14 @@ pub struct InnerDrag {
 
 impl Global for InnerDrag {}
 
+impl InnerDrag {
+    /// Whether files are dragged this way now, and over this window. `None` when they are not.
+    pub fn is_over(event: &MouseMoveEvent, window: &Window, cx: &App) -> Option<bool> {
+        let drag = cx.try_global::<Self>().filter(|drag| event.pressed_button == Some(drag.button))?;
+        Some(drag.button != MouseButton::Left || is_in_window(event.position, window, cx))
+    }
+}
+
 /// Whether the pointer is over our window, and not over another app.
 #[cfg(not(test))]
 fn is_in_window(_: Point<Pixels>, _: &Window, cx: &App) -> bool {

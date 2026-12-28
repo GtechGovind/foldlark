@@ -169,6 +169,12 @@ fn it_stops_at_once_and_ends_when_there_is_too_much() {
     assert!(stopped.get().unwrap().elapsed() < Duration::from_millis(500));
 }
 
+/// Whether Windows can read the text of files with this ending.
+fn has_filter(ending: &str) -> bool {
+    let key = format!(r"HKCR\{ending}\PersistentHandler");
+    std::process::Command::new("reg").args(["query", &key]).output().unwrap().status.success()
+}
+
 #[test]
 fn documents_are_read_by_the_filters_of_windows_and_a_damaged_one_is_passed_over() {
     let test = Test::new("documents");
@@ -180,12 +186,13 @@ fn documents_are_read_by_the_filters_of_windows_and_a_damaged_one_is_passed_over
     test.write("plain.txt", "zebra");
     let found = test.find("text:zebra");
     let names: Vec<&str> = found.iter().map(|(name, ..)| name.as_str()).collect();
-    // Not every Windows has the filter for PDF.
-    assert!(names.contains(&"letter.docx") && names.contains(&"plain.txt"), "{names:?}");
-    println!("PDF is read here: {}", names.contains(&"paper.pdf"));
-    assert!(!names.iter().any(|name| name.starts_with("broken")));
-    let (_, line, text) = found.iter().find(|(name, ..)| name == "letter.docx").unwrap();
-    assert!(line.is_none() && text.contains("the zebra budget"));
+    // Not every Windows has the filters: a server has none for Word, and some have none for PDF.
+    let expected = [("letter.docx", ".docx"), ("paper.pdf", ".pdf"), ("plain.txt", ".txt")];
+    let expected = expected.iter().filter(|(_, ending)| *ending == ".txt" || has_filter(ending)).map(|(name, _)| *name);
+    assert_eq!(names, expected.collect::<Vec<_>>());
+    if let Some((_, line, text)) = found.iter().find(|(name, ..)| name == "letter.docx") {
+        assert!(line.is_none() && text.contains("the zebra budget"));
+    }
 
     if test.build(None).is_some() {
         assert_eq!(test.find_indexed("text:zebra"), found, "the index kept the text of documents");

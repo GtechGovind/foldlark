@@ -5,7 +5,6 @@
 pub enum Needs {
     /// At least one selected item.
     Selection,
-    /// Exactly one selected item.
     OneItem,
     /// A real folder on screen, not Home or the Recycle Bin.
     Folder,
@@ -16,6 +15,8 @@ pub enum Needs {
     RecycleBin,
     /// Files on the clipboard.
     Clipboard,
+    /// Files, a picture or a text on the clipboard.
+    Content,
     Back,
     Forward,
     Up,
@@ -26,6 +27,14 @@ pub enum Needs {
     Two,
     Undo,
     Redo,
+    /// At least this many pins.
+    Pin(usize),
+    /// A tab that was closed.
+    ClosedTab,
+    /// Windows of the last time that did not come back by themselves.
+    LastSession,
+    /// The window shows a workspace.
+    Workspace,
     /// Not in an archive, because Windows and other apps cannot look in there.
     OnDisk,
     /// The open folder is not in an archive that can only be read.
@@ -34,6 +43,8 @@ pub enum Needs {
     Archives,
     /// Archives, or something in an open one.
     Packed,
+    /// Not a private window, which remembers nothing.
+    Kept,
 }
 
 /// What is true in the active pane right now.
@@ -46,6 +57,8 @@ pub struct Situation {
     pub on_server: bool,
     pub in_recycle_bin: bool,
     pub can_paste: bool,
+    /// Also when a picture or a text was copied.
+    pub can_paste_special: bool,
     pub can_go_back: bool,
     pub can_go_forward: bool,
     pub can_go_up: bool,
@@ -54,6 +67,10 @@ pub struct Situation {
     pub other_in_folder: bool,
     pub can_undo: bool,
     pub can_redo: bool,
+    pub can_reopen: bool,
+    pub pins: usize,
+    pub can_bring_back: bool,
+    pub in_workspace: bool,
     /// The open folder is an archive, or in one.
     pub in_archive: bool,
     /// That archive cannot be changed.
@@ -62,6 +79,8 @@ pub struct Situation {
     pub only_archives: bool,
     /// Two folders are selected.
     pub two_folders: bool,
+    /// The window is a private one.
+    pub is_private: bool,
 }
 
 impl Needs {
@@ -75,6 +94,7 @@ impl Needs {
             Self::OnThisPc => !now.on_server,
             Self::RecycleBin => now.in_recycle_bin,
             Self::Clipboard => now.can_paste,
+            Self::Content => now.can_paste_special,
             Self::Back => now.can_go_back,
             Self::Forward => now.can_go_forward,
             Self::Up => now.can_go_up,
@@ -83,11 +103,16 @@ impl Needs {
             Self::Two => now.selected == 2 || now.in_folder && now.other_in_folder,
             Self::Undo => now.can_undo,
             Self::Redo => now.can_redo,
+            Self::Pin(number) => now.pins >= number,
+            Self::ClosedTab => now.can_reopen,
+            Self::LastSession => now.can_bring_back,
+            Self::Workspace => now.in_workspace,
             Self::OnDisk => !now.in_archive,
             Self::CanChange => !now.is_read_only,
             Self::Archives if now.selected == 0 => now.in_archive,
             Self::Archives => now.only_archives,
             Self::Packed => now.in_archive || (now.selected > 0 && now.only_archives),
+            Self::Kept => !now.is_private,
         }
     }
 
@@ -100,6 +125,7 @@ impl Needs {
             Self::OnThisPc => "on_a_server",
             Self::RecycleBin => "not_in_recycle_bin",
             Self::Clipboard => "nothing_to_paste",
+            Self::Content => "nothing_copied",
             Self::Back => "nothing_behind",
             Self::Forward => "nothing_ahead",
             Self::Up => "at_the_top",
@@ -108,9 +134,14 @@ impl Needs {
             Self::Two => "not_two",
             Self::Undo => "nothing_to_undo",
             Self::Redo => "nothing_to_redo",
+            Self::Pin(_) => "no_such_pin",
+            Self::ClosedTab => "no_closed_tab",
+            Self::LastSession => "nothing_to_bring_back",
+            Self::Workspace => "no_workspace",
             Self::OnDisk => "in_archive",
             Self::CanChange => "read_only_archive",
             Self::Archives | Self::Packed => "no_archive",
+            Self::Kept => "private_window",
         }
     }
 }

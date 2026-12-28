@@ -14,6 +14,8 @@ pub enum MediaError {
     NoCodec,
     Damaged,
     TooLarge,
+    /// An animation or pages, where one picture was wanted.
+    ManyPictures,
     ReadFailed,
     /// Windows itself failed, not the file.
     Windows,
@@ -32,6 +34,7 @@ impl MediaError {
             Self::NoCodec => "no_codec",
             Self::Damaged => "damaged",
             Self::TooLarge => "too_large",
+            Self::ManyPictures => "many_pictures",
             Self::ReadFailed => "read_failed",
             Self::Windows => "windows_error",
             Self::Stopped => "stopped",

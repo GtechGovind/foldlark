@@ -7,7 +7,7 @@ use std::{
 
 use backend_core::{actions::ActionId, items::Item};
 use backend_engine::files::FolderEvent;
-use gpui::{Modifiers, ScrollDelta, ScrollEvent, TestAppContext, point};
+use gpui::{Modifiers, PinchEvent, ScrollDelta, ScrollEvent, TestAppContext, TouchPhase, point};
 
 use super::tests::{Test, TestFolder, item, many, named, names, rows};
 use super::*;
@@ -53,6 +53,16 @@ fn a_new_item_is_selected_when_it_appears(cx: &mut TestAppContext) {
     assert_eq!(test.selected(), ["New folder"]);
     let renaming = test.view.read_with(test.cx, |view, cx| view.rename_facts(cx)).unwrap();
     assert_eq!(renaming.1, "New folder");
+}
+
+#[gpui::test]
+fn new_items_are_selected_together_when_the_last_one_appears(cx: &mut TestAppContext) {
+    let mut test = Test::with(named(&["a.txt"]), cx);
+    test.view.update(test.cx, |view, cx| view.select_names(vec!["b.txt".into(), "c.txt".into()], cx));
+    test.send(FolderEvent::Rows(Rows { places: Some(vec![Some(0)]), ..named(&["a.txt", "b.txt"]) }));
+    assert!(test.selected().is_empty());
+    test.send(FolderEvent::Rows(Rows { places: Some(vec![Some(0), Some(1)]), ..named(&["a.txt", "b.txt", "c.txt"]) }));
+    assert_eq!(test.selected(), ["b.txt", "c.txt"]);
 }
 
 #[gpui::test]
@@ -112,6 +122,26 @@ fn the_filter_narrows_and_escape_ends_it(cx: &mut TestAppContext) {
 }
 
 #[gpui::test]
+fn the_selection_survives_sorting_filtering_and_a_refresh(cx: &mut TestAppContext) {
+    let folder = TestFolder::new(&["cat.jpg", "cat.txt", "dog.jpg"]);
+    let mut test = Test::at(Place::Folder(folder.0.clone()), cx);
+    test.until("rows", |view| view.state == State::Ready);
+    test.act(ActionId::SelectAll);
+    test.act(ActionId::FilterFolder);
+    test.cx.simulate_input("dog");
+    test.until("one row", |view| names(view) == ["dog.jpg"]);
+    // What the filter hides is safe from every action.
+    assert_eq!(test.selected(), ["dog.jpg"]);
+    test.act(ActionId::Refresh);
+    test.cx.simulate_keystrokes("escape");
+    test.until("all rows", |view| view.rows.visible.len() == 3);
+    assert_eq!(test.selected().len(), 3);
+    test.act(ActionId::SortByType);
+    test.until("another order", |view| view.look.order.by == backend_core::items::SortBy::Type);
+    assert_eq!(test.selected().len(), 3);
+}
+
+#[gpui::test]
 fn icons_zoom_smoothly_and_keep_the_first_item_in_view(cx: &mut TestAppContext) {
     let mut test = Test::with(many(1000), cx);
     test.act(ActionId::ViewIcons);
@@ -134,6 +164,32 @@ fn icons_zoom_smoothly_and_keep_the_first_item_in_view(cx: &mut TestAppContext) 
     assert_eq!(test.view.read_with(test.cx, |view, _| view.icons()), Some(256.));
     test.cx.simulate_event(wheel(-300.));
     assert_eq!(test.view.read_with(test.cx, |view, _| view.icons()), Some(48.));
+    // Two fingers that end twice as far apart make them twice as large.
+    let pinch = |delta: f32| PinchEvent {
+        position: point(px(300.), px(300.)),
+        delta,
+        modifiers: Modifiers::none(),
+        phase: TouchPhase::Moved,
+    };
+    test.cx.simulate_event(pinch(0.5));
+    test.cx.simulate_event(pinch(1. / 3.));
+    let size = test.view.read_with(test.cx, |view, _| view.icons()).unwrap();
+    assert!((size - 96.).abs() < 0.01, "{size}");
+}
+
+#[gpui::test]
+fn the_list_follows_two_fingers_exactly(cx: &mut TestAppContext) {
+    let test = Test::with(many(1000), cx);
+    for moved in [-3., -40.5, -0.5, 10.] {
+        let before = test.view.read_with(test.cx, |view, _| view.scrolled());
+        test.cx.simulate_event(ScrollEvent {
+            position: point(px(300.), px(300.)),
+            delta: ScrollDelta::Pixels(point(px(0.), px(moved))),
+            ..ScrollEvent::default()
+        });
+        let after = test.view.read_with(test.cx, |view, _| view.scrolled());
+        assert!((before - after - moved).abs() < 0.01, "{before} {after} {moved}");
+    }
 }
 
 #[gpui::test]

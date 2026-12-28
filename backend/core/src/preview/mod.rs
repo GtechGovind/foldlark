@@ -9,7 +9,7 @@ mod lines;
 mod table;
 
 pub use diff::{Beside, side_by_side};
-pub use encoding::{Encoding, detect, read_text};
+pub use encoding::{Encoding, detect, read_text, to_text};
 pub use json::{JsonLine, JsonValue, read_json, write_json};
 pub use lines::{Line, Page, TextFile};
 pub use table::Table;

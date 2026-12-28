@@ -57,6 +57,22 @@ fn unknown_fields_are_kept() {
 }
 
 #[test]
+fn what_a_newer_version_saved_costs_no_other_setting() {
+    let folder = TempFolder::new();
+    let path = folder.0.join("settings.json");
+    let newer = r#"{ "show_hidden": true, "rename_presets": [
+        { "name": "new", "rules": { "steps": [{ "do": "translate", "to": "de" }] } },
+        { "name": "old", "rules": { "steps": [{ "do": "capitals", "style": "small" }] } },
+        "not even a preset" ] }"#;
+    fs::write(&path, newer).unwrap();
+    let (file, problem) = SettingsFile::open(&path);
+    assert_eq!((problem, file.settings().show_hidden), (None, true));
+    // Without the step it does not know, a preset would make other names than the user wants.
+    let names: Vec<_> = file.settings().rename_presets.iter().map(|preset| preset.name.as_str()).collect();
+    assert_eq!(names, ["old"]);
+}
+
+#[test]
 fn choices_are_plain_words_in_the_file() {
     let folder = TempFolder::new();
     let path = folder.0.join("settings.json");

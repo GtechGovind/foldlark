@@ -8,7 +8,7 @@ use super::{Store, StoreError};
 use crate::{
     items::{ItemKind, ItemPath},
     operations::{
-        Step, path_parts,
+        Step, parts,
         rows::{read_path, to_bytes},
     },
     organise::{Identity, List, ListId, ListKind, LookFor, MarkId, Marked, Organised, TagLook, place_key},
@@ -123,6 +123,11 @@ impl Store {
     }
 }
 
+/// Whether anything has a tag, a note or a collection.
+pub(crate) fn has_marks(change: &Transaction) -> rusqlite::Result<bool> {
+    change.query_row("SELECT EXISTS (SELECT 1 FROM marked)", [], |row| row.get(0))
+}
+
 /// Keeps marks with their items after a finished step of our own.
 pub(crate) fn follow(change: &Transaction, step: &Step) -> rusqlite::Result<()> {
     match step {
@@ -135,7 +140,7 @@ pub(crate) fn follow(change: &Transaction, step: &Step) -> rusqlite::Result<()> 
         }
         Step::Recycle { path } | Step::Delete { path } => set_gone(change, path, true),
         Step::Restore { to, .. } => set_gone(change, to, false),
-        Step::Copy { .. } | Step::New { .. } | Step::Unpack { .. } | Step::Edit { .. } => Ok(()),
+        Step::Copy { .. } | Step::New { .. } | Step::Link { .. } | Step::Unpack { .. } | Step::Edit { .. } => Ok(()),
     }
 }
 
@@ -150,7 +155,7 @@ fn set_gone(change: &Transaction, path: &Path, is_gone: bool) -> rusqlite::Resul
 fn carry(change: &Transaction, from: &Path, to: &Path) -> rusqlite::Result<()> {
     let mut read = change.prepare(&format!("SELECT id, path FROM marked WHERE gone = 0 AND {AT_OR_BELOW}"))?;
     let rows = read.query_map([place_key(from)], |row| Ok((row.get::<_, i64>(0)?, read_path(row, 1)?)))?;
-    let depth = path_parts(from).len();
+    let depth = parts(from).len();
     for row in rows.collect::<Result<Vec<_>, _>>()? {
         let (id, old) = row;
         // The drive and its root are one part of ours and two of `components`.

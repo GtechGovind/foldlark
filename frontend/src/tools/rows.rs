@@ -8,12 +8,12 @@ use gpui::{
 };
 use gpui_component::scroll::Scrollbar;
 
+use super::page::row_for;
 use crate::ui::theme::colors;
 
 pub const LINE: Pixels = px(48.);
 /// A line of a text.
 pub const THIN: Pixels = px(24.);
-const PAGE: usize = 10;
 
 pub struct Rows {
     /// The line with the keyboard.
@@ -30,20 +30,10 @@ impl Rows {
     /// Moves with the arrow keys and their neighbours. False when the key means something else.
     /// `can_stop` is false for titles.
     pub fn key(&mut self, event: &KeyDownEvent, count: usize, can_stop: impl Fn(usize) -> bool) -> bool {
-        let keys = event.keystroke.modifiers;
-        if keys.control || keys.alt || keys.platform || count == 0 {
-            return false;
-        }
-        let last = count - 1;
-        let (to, is_down) = match event.keystroke.key.as_str() {
-            "up" => (self.at.saturating_sub(1), false),
-            "down" => ((self.at + 1).min(last), true),
-            "pageup" => (self.at.saturating_sub(PAGE), false),
-            "pagedown" => ((self.at + PAGE).min(last), true),
-            "home" => (0, true),
-            "end" => (last, false),
-            _ => return false,
-        };
+        let (Some(to), Some(last)) = (row_for(event, self.at), count.checked_sub(1)) else { return false };
+        // From both ends it looks inwards for a line where it can stop.
+        let is_down = to == 0 || to > self.at && to != usize::MAX;
+        let to = to.min(last);
         let further =
             if is_down { (to..count).find(|at| can_stop(*at)) } else { (0..=to).rev().find(|at| can_stop(*at)) };
         if let Some(to) = further {

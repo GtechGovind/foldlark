@@ -20,8 +20,12 @@ use backend_engine::{
 };
 use gpui::{App, AppContext, Global, Task};
 
-use super::{Backend, background, dialogs, summon, updates};
-use crate::{settings, sharing, transfers, window};
+use super::{
+    Backend, background, dialogs,
+    quit::{is_working, quit_if_idle},
+    summon, updates,
+};
+use crate::{settings, sharing, window};
 
 /// The window waits no longer than this for the log file. The app also works without logs.
 const LOG_LIMIT: Duration = Duration::from_millis(50);
@@ -66,10 +70,12 @@ pub fn after_first_frame(cx: &mut App) {
         return;
     }
     background::follow(cx);
+    window::open_waiting(cx);
     sharing::follow(cx);
     if let Some(code) = std::mem::take(&mut cx.global_mut::<Working>().problem) {
         window::tell(window::settings_problem(code), cx);
     }
+    super::portable::tell_read_only(cx);
     summon::say_if_taken(cx);
     updates::window_opened(cx);
     settings::show_first_run(cx);
@@ -81,8 +87,8 @@ pub fn start_work(cx: &mut App) {
     let engine = Backend::engine(cx);
     cx.set_global(Working { problem: engine.settings.problem() });
     engine.search.start(&engine.settings);
-    // A copy for a test or a private one must not replace the program of the user.
-    if std::env::var_os(instance::DATA).is_none() && !engine.is_private {
+    // A copy for a test, a private one or one in a folder must not replace the program of the user.
+    if std::env::var_os(instance::DATA).is_none() && !engine.is_private && !super::is_portable(cx) {
         explorer::refresh_program();
     }
     // Another thread deletes, and without one the next start does.
@@ -90,6 +96,7 @@ pub fn start_work(cx: &mut App) {
     if let Some(listener) = listener {
         follow_later_starts(listener, cx);
     }
+    super::rules::follow_rules(cx);
     logs::note(events::APP_READY);
 }
 
@@ -103,6 +110,7 @@ pub fn follow_settings(cx: &mut App) -> Task<()> {
                 SettingsNews::Changed => {
                     super::apply_look(cx);
                     window::settings_changed(cx);
+                    super::rules::follow_rules(cx);
                     summon::follow(cx);
                     dialogs::follow(cx);
                 }
@@ -138,9 +146,10 @@ fn follow_later_starts(listener: Listener, cx: &mut App) {
 
 /// Answers first: opening a window can take longer than the other copy waits.
 fn started_again(request: Request, cx: &mut App) {
-    if request.newer && cx.windows().is_empty() && !transfers::is_working(cx) && !sharing::is_working(cx) {
+    if request.newer && cx.windows().is_empty() && !is_working(cx) {
         request.leave();
-        return cx.quit();
+        quit_if_idle(cx);
+        return;
     }
     if let Ask::Run { action, on } = &request.ask {
         return run_action(&request, action_named(action), on.as_deref(), cx);
@@ -174,7 +183,8 @@ fn run_action(request: &Request, action: Option<&'static Action>, on: Option<&Pa
 pub fn open_window(ask: Ask, job: Job, cx: &mut App) {
     background::wake(cx);
     let (path, select, place) = match ask {
-        Ask::Window | Ask::Ready | Ask::Run { .. } => return window::open(window::start_place(cx), job, cx),
+        Ask::Window | Ask::Ready | Ask::Run { .. } if cx.windows().is_empty() => return window::open_first(job, cx),
+        Ask::Window | Ask::Ready | Ask::Run { .. } => return window::open(window::start_place(cx), job, cx).detach(),
         Ask::Folder(folder) => (folder, false, None),
         Ask::Select(item) => (item, true, None),
         Ask::OpenIn { path, select, place } => (path, select, Some(place)),

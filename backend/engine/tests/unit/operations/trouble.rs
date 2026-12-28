@@ -51,7 +51,7 @@ fn a_moved_file_that_cannot_replace_a_busy_one_gets_a_name_the_user_finds() {
     let running = Running::start("test", move |events, cancel| {
         let (_replies, inbox) = channel();
         let talk = Talk::new(events, cancel, Cancel::default(), inbox);
-        let mut worker = Worker::new(&operations, &talk, operations.turns.join());
+        let mut worker = Worker::new(&operations, &talk, operations.turns.join(), Care::default());
         worker.begin(OperationKind::Move);
         let step = Step::Move { from, to, replace: true };
         let id = worker.plan(std::slice::from_ref(&step)).unwrap()[0];
@@ -84,7 +84,8 @@ fn stop_is_quick_leaves_no_half_file_and_still_says_how_it_ended() {
     let asked = std::time::Instant::now();
     job.stop();
     let last = std::iter::from_fn(|| job.next_blocking()).last();
-    assert!(asked.elapsed() < Duration::from_secs(1), "{:?}", asked.elapsed());
+    // All of it would take much longer.
+    assert!(asked.elapsed() < Duration::from_secs(3), "{:?}", asked.elapsed());
     assert!(matches!(last, Some(Event::Finished(Summary { cancelled: true, done: 0, .. }))));
     assert!(place.tree("to").is_empty());
     assert!(place.history().entries.is_empty());

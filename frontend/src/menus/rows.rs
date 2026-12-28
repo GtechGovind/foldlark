@@ -172,16 +172,18 @@ impl Row {
     }
 }
 
-fn reason(need: Needs) -> &'static str {
+pub fn reason(need: Needs) -> &'static str {
     match need {
         Needs::Selection => "menus.why.nothing_selected",
         Needs::OneItem => "menus.why.not_one_selected",
         Needs::Folder | Needs::FilesHere => "menus.why.not_in_folder",
         Needs::OnThisPc => "menus.why.on_a_server",
         Needs::Clipboard => "menus.why.nothing_to_paste",
+        Needs::Content => "menus.why.nothing_copied",
         Needs::OtherPane | Needs::OtherFolder => "menus.why.other_pane",
         Needs::Two => "menus.why.not_two",
         Needs::Undo => "menus.why.nothing_to_undo",
+        Needs::ClosedTab => "menus.why.no_closed_tab",
         Needs::OnDisk => "menus.why.in_archive",
         Needs::CanChange => "menus.why.read_only",
         _ => "menus.why.not_here",

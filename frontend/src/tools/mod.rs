@@ -1,18 +1,51 @@
-//! Tags, notes and collections on screen, and the pages that work on many files at once.
+//! Tags, notes and collections on screen, and the pages that do one larger job with files.
+//!
+//! `cover` has the pages that lie over the open folder, `view` those that are a place of their own.
 
 mod archive;
+mod checksums;
+mod checksums_draw;
+#[cfg(test)]
+#[path = "../../tests/unit/tools/checksums.rs"]
+mod checksums_tests;
 mod compare;
 mod compare_draw;
+mod cover;
 mod duplicates;
 mod duplicates_draw;
 mod list_dialog;
 mod menu;
 mod note_dialog;
+mod own_commands;
+#[cfg(test)]
+#[path = "../../tests/unit/tools/own_commands.rs"]
+mod own_commands_tests;
 mod page;
+mod pictures;
+#[cfg(test)]
+#[path = "../../tests/unit/tools/pictures.rs"]
+mod pictures_tests;
+mod presets;
 pub mod properties;
+mod rename;
+mod rename_cards;
+mod rename_draw;
+mod rename_step;
+#[cfg(test)]
+#[path = "../../tests/unit/tools/rename.rs"]
+mod rename_tests;
+mod rename_text;
 mod rows;
+mod rules;
+mod rules_draw;
+#[cfg(test)]
+#[path = "../../tests/unit/tools/rules.rs"]
+mod rules_tests;
 pub mod scan;
 mod side;
+#[cfg(test)]
+#[path = "../../tests/unit/tools/split.rs"]
+mod split_tests;
 mod sync;
 mod sync_draw;
 mod tags;
@@ -30,9 +63,15 @@ use gpui::{App, Global, Task, Window, div, prelude::*};
 use gpui_component::WindowExt;
 
 pub use archive::make_archive;
+pub use checksums::Checksums;
+pub use cover::CoverPage;
 pub use menu::{add_to_menu, list_menu};
+pub use own_commands::OwnCommands;
+pub use pictures::Pictures;
+pub use rename::BatchRename;
+pub use rules::RulesPage;
 pub use tags::{about, sign, signs, spoken};
-pub use view::{ToolView, title, tool_icon};
+pub use view::{PanePage, title, tool_icon};
 
 use crate::{
     app::{Backend, Command, Organising, Run},

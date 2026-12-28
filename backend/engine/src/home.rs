@@ -18,7 +18,7 @@ use backend_core::{
     items::{ItemKind, ItemPath},
     logs::{Job, events},
     navigation::is_remote,
-    store::{Store, StoreError},
+    store::{SavedPin, Store, StoreError},
 };
 pub use backend_system::drives::{Drive, DriveKind, DriveState, Volume};
 use backend_system::{
@@ -72,6 +72,8 @@ pub struct Pin {
     pub path: ItemPath,
     pub kind: ItemKind,
     pub state: PinState,
+    /// The group it is in. Those without one come first, and each group stays together.
+    pub group: Option<String>,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -288,7 +290,7 @@ impl Home {
             };
             home.save(events, |memory| {
                 if !memory.pins.iter().any(|pin| is_same(&pin.path, &path)) {
-                    memory.pins.push(Pin { path, kind, state });
+                    memory.pins.push(Pin { path, kind, state, group: None });
                 }
             });
         })
@@ -299,14 +301,37 @@ impl Home {
         self.change(move |memory| memory.pins.retain(|pin| !is_same(&pin.path, &path)))
     }
 
-    /// Moves a pin so that it becomes number `place`, counted from 0.
+    /// Moves a pin so that it becomes number `place`, counted from 0. It joins the group of the one that was there.
     pub fn move_pin(&self, path: &Path, place: usize) -> io::Result<Running<&'static str>> {
         let path = path.to_owned();
         self.change(move |memory| {
             if let Some(old) = memory.pins.iter().position(|pin| is_same(&pin.path, &path)) {
+                let place = place.min(memory.pins.len() - 1);
+                let group = memory.pins[place].group.clone();
                 let pin = memory.pins.remove(old);
-                memory.pins.insert(place.min(memory.pins.len()), pin);
+                memory.pins.insert(place, Pin { group, ..pin });
             }
+        })
+    }
+
+    /// Puts a pin at the end of a group, which begins with its first pin. `None` takes it out of its group.
+    pub fn group_pin(&self, path: &Path, group: Option<String>) -> io::Result<Running<&'static str>> {
+        let path = path.to_owned();
+        self.change(move |memory| {
+            if let Some(old) = memory.pins.iter().position(|pin| is_same(&pin.path, &path)) {
+                let pin = memory.pins.remove(old);
+                memory.pins.push(Pin { group: group.filter(|name| !name.trim().is_empty()), ..pin });
+            }
+        })
+    }
+
+    /// Gives a group another name, or takes all its pins out of it for `None`.
+    pub fn rename_group(&self, group: &str, name: Option<String>) -> io::Result<Running<&'static str>> {
+        let group = group.to_owned();
+        self.change(move |memory| {
+            let name = name.filter(|name| !name.trim().is_empty());
+            let own = memory.pins.iter_mut().filter(|pin| pin.group.as_ref() == Some(&group));
+            own.for_each(|pin| pin.group.clone_from(&name));
         })
     }
 
@@ -360,7 +385,11 @@ impl Home {
             self.memory().apply(change);
             self.shared.with_store(|store| {
                 let memory = self.memory();
-                let pins: Vec<_> = memory.pins.iter().map(|pin| (pin.path.clone(), pin.kind)).collect();
+                let pins: Vec<_> = memory
+                    .pins
+                    .iter()
+                    .map(|pin| SavedPin { path: pin.path.clone(), kind: pin.kind, group: pin.group.clone() })
+                    .collect();
                 let never = memory.never.clone();
                 drop(memory);
                 store.save_home_choices(&pins, &never)
@@ -383,7 +412,7 @@ impl Home {
         let saved = self.shared.with_store(|store| store.home())??;
         let mut memory = self.memory();
         if !memory.is_loaded {
-            let pin = |(path, kind)| Pin { path, kind, state: PinState::Ready };
+            let pin = |SavedPin { path, kind, group }| Pin { path, kind, state: PinState::Ready, group };
             memory.pins = saved.pins.into_iter().map(pin).collect();
             memory.never = saved.never;
             memory.is_loaded = true;
@@ -612,9 +641,21 @@ impl Memory {
     fn apply(&mut self, change: impl FnOnce(&mut Self)) {
         let before = self.pins.clone();
         change(self);
+        self.keep_groups_together();
         if self.pins != before {
             self.tell();
         }
+    }
+
+    /// Pins without a group first, then each group where its first pin is.
+    fn keep_groups_together(&mut self) {
+        let mut groups: Vec<Option<String>> = vec![None];
+        for pin in &self.pins {
+            if !groups.contains(&pin.group) {
+                groups.push(pin.group.clone());
+            }
+        }
+        self.pins.sort_by_key(|pin| groups.iter().position(|group| *group == pin.group));
     }
 
     /// Sends the pins to everyone who still listens.

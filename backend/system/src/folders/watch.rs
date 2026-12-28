@@ -39,6 +39,8 @@ pub enum Update {
 pub enum Change {
     Added(Item),
     Changed(Item),
+    /// Another file has taken this name. It is a new row, so that nothing done to the old one touches it.
+    Replaced(Item),
     Renamed {
         from: String,
         to: Item,

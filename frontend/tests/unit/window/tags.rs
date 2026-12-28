@@ -6,6 +6,7 @@ use std::{
 };
 
 use backend_core::{
+    actions::ActionId,
     navigation::Place,
     organise::{ListId, ListKind, Listed},
 };
@@ -167,4 +168,33 @@ fn a_search_is_saved_from_the_box_and_opens_like_a_folder(cx: &mut TestAppContex
     run(&view, Command::Go(Place::List(Listed::Saved(list.id))), cx);
     until(cx, |cx| names(&view, cx) == 1);
     assert!(hears("report.txt", cx));
+}
+
+#[gpui::test]
+fn the_items_of_a_tag_can_be_renamed_together_and_get_checksums(cx: &mut TestAppContext) {
+    let (folder, view, cx) = start(cx, |_| Place::Home);
+    let files = ["one", "two"].map(|name| folder.make(name).join("a.txt"));
+    files.iter().for_each(|file| std::fs::write(file, "a").unwrap());
+    let tag = make(&view, ListKind::Tag, "Urgent", &[&files[0], &files[1]], cx);
+    go_to_list(&view, tag, cx);
+    // A page needs both, and Escape leads back to the list.
+    cx.simulate_keystrokes("ctrl-a f2");
+    assert!(view.read_with(cx, |view, _| view.batch_rename().is_some()));
+    cx.simulate_keystrokes("escape");
+    run(&view, Command::Action(ActionId::Checksums), cx);
+    assert!(view.read_with(cx, |view, _| view.checksums().is_some()));
+    until(cx, |cx| hears(r"one\\a.txt", cx) && hears(r"two\\a.txt", cx));
+    cx.simulate_keystrokes("escape");
+    assert!(view.read_with(cx, |view, _| view.cover().is_none()));
+
+    let names = files.iter().map(|file| (file.clone(), "b.txt".to_owned())).collect();
+    run(&view, Command::Work(FileWork::RenameMany(names)), cx);
+    until_done(cx, |cx| hears("b.txt, Urgent", cx));
+    assert!(files.iter().all(|file| file.with_file_name("b.txt").exists()));
+    assert_eq!(place(&view, cx), Place::List(Listed::Saved(tag)));
+}
+
+fn go_to_list(view: &Entity<MainWindow>, list: ListId, cx: &mut VisualTestContext) {
+    run(view, Command::Go(Place::List(Listed::Saved(list))), cx);
+    until(cx, |cx| names(view, cx) == 2);
 }

@@ -10,6 +10,8 @@ use super::{
     open::first_look,
     preview::{drawing, is_drawing},
 };
+use plugin_api::Wish;
+
 use crate::{Cancel, Running, remote::copies::copy_of};
 
 /// A larger file on a server is not copied for a quick look.
@@ -43,7 +45,7 @@ impl Media {
 
 fn look(parts: &Parts, path: &Path, edge: u32, columns: usize, rows: usize, cancel: &Cancel) -> Option<Glance> {
     if is_remote(path) {
-        let copy = copy_of(path, MOST_FAR, &|| cancel.is_stopped(), &mut |_| {}).ok()?;
+        let copy = copy_of(path, MOST_FAR, &|| Wish::stop_if(cancel.is_stopped()), &mut |_| {}).ok()?;
         return look(parts, &copy, edge, columns, rows, cancel);
     }
     if fs::metadata(path).ok()?.is_dir() {

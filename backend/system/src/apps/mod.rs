@@ -1,9 +1,11 @@
 //! Installed apps and Settings pages.
 
+mod clock;
 mod recent;
 mod settings_pages;
 mod windows_search;
 
+pub use clock::clock_offset_at;
 pub use recent::{Look, RecentItem, downloads_folder, is_on_network, last_starts, look, recent_items, start_of_today};
 pub use settings_pages::{SETTINGS_PAGES, SettingsPage};
 pub use windows_search::{Area, ask_windows_search};

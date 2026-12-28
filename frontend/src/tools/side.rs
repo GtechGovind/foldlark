@@ -258,7 +258,7 @@ impl Render for SideView {
             .on_key_down(cx.listener(Self::key))
             // Without the list the page itself has the keyboard, so that every shortcut still works.
             .when(!has_list, |page| page.track_focus(&self.rows.focus))
-            .child(head(t("tools.side"), page::both(&self.files), vec![refresh], cx))
+            .child(head(t("tools.side"), Some(page::both(&self.files).into()), vec![refresh], cx))
             .child(self.body(cx))
             .children(self.sum(cx))
     }

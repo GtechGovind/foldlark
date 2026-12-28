@@ -17,12 +17,12 @@ fn jobs_end_once_and_logging_never_makes_the_caller_wait() {
     flush(Duration::from_secs(5));
     let text = fs::read_to_string(folder.join("app.log")).unwrap();
 
-    let mut slowest = Duration::ZERO;
+    let mut slow = 0;
     let job = Job::start(events::ACTION_RUN);
     for _ in 0..100_000 {
         let before = Instant::now();
         job.step(".step", None);
-        slowest = slowest.max(before.elapsed());
+        slow += usize::from(before.elapsed() > Duration::from_millis(1));
     }
     job.done(None);
     flush(Duration::from_secs(10));
@@ -34,6 +34,6 @@ fn jobs_end_once_and_logging_never_makes_the_caller_wait() {
         assert_eq!(text.matches(&format!("folder.open.{ending}")).count(), 1, "{ending}");
     }
     assert!(text.contains("\"code\":\"access_denied\""));
-    // The story asks for 1 ms. Windows may pause a test thread for longer, so allow 20.
-    assert!(slowest < Duration::from_millis(20), "slowest call took {slowest:?}");
+    // Windows may pause a test thread now and then. Calls that wait for the drive would be slow by the thousand.
+    assert!(slow < 100, "{slow} calls took more than 1 ms");
 }

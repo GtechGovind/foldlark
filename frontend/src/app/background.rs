@@ -9,7 +9,7 @@ use backend_core::logs::{self, events};
 use backend_engine::explorer::trim_memory;
 use gpui::{App, AppContext, Global, GraphicalEnvironment, Task, WindowingRequest};
 
-use super::{Backend, start::follow_settings};
+use super::{Backend, quit::quit_if_idle, start::follow_settings};
 use crate::{sharing, transfers};
 
 /// People often open the next window soon after closing one. That one needs no new start of the graphics.
@@ -67,8 +67,11 @@ pub fn window_closed(cx: &mut App) {
     if !cx.windows().is_empty() {
         return;
     }
-    let stays = Backend::engine(cx).settings.read(|settings| settings.keep_running);
-    if works || stays && reachable { rest(cx) } else { cx.quit() }
+    // Without a window, nobody would know why the USB stick with the program cannot be taken out.
+    let stays = Backend::engine(cx).settings.read(|settings| settings.keep_running) && !super::is_portable(cx);
+    if works || stays && reachable || !quit_if_idle(cx) {
+        rest(cx);
+    }
 }
 
 /// Lets go of everything that only a window needs.
