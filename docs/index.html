@@ -302,7 +302,7 @@ footer.plane{--bg:var(--frame);--p1:#E0A526;--p2:#C68A12;padding-block:clamp(48p
         <h1 id="h-top">Files, in depth.</h1>
         <p class="lede">A file manager for Windows that shows folders as sheets lying behind each other. The way back stays in sight, and undo still works after a restart.</p>
         <div class="go">
-          <a class="btn main" href="#download"><svg class="ico" aria-hidden="true"><use href="#i-down"/></svg>Download <span class="tag">beta 0.1.2</span></a>
+          <a class="btn main" href="#download"><svg class="ico" aria-hidden="true"><use href="#i-down"/></svg>Download <span class="tag">beta 0.1.3</span></a>
           <a class="btn plain" href="#arrive" id="go"><svg class="ico" aria-hidden="true"><use href="#i-in"/></svg>Open the folder</a>
         </div>
         <p class="fine">Free and open source. Written in Rust, drawn with GPUI. For Windows 10 and 11.</p>
@@ -329,7 +329,7 @@ footer.plane{--bg:var(--frame);--p1:#E0A526;--p2:#C68A12;padding-block:clamp(48p
     <!-- DATA LIST 2: head to head with File Explorer, same PC, same test. One <li> is one test. --v is the length of a bar: the value divided by the largest value of the same unit (1.42 s). --d is the time the bar takes to fill: the measured time itself. The last <li>, the copy, is not beside File Explorer and has a scale of its own, which its <small> and the "how" line say: --v is the value divided by 31 s, and --d is a tenth of the measured time. -->
     <div class="duel" id="duel">
       <h3 id="h-duel">Faster than File Explorer in every speed test we ran.</h3>
-      <p>Twice as fast to open a folder. Ten times as fast to find a name. New in 0.1.2: many small files are copied twelve times as fast as by the copy engine of Windows.</p>
+      <p>Twice as fast to open a folder. Ten times as fast to find a name. Since 0.1.2: many small files are copied twelve times as fast as by the copy engine of Windows.</p>
       <ul aria-labelledby="h-duel">
         <li><h4>Open a folder with 20 files</h4>
           <dl><div class="us" style="--v:.261;--d:.37s"><dt>This app</dt><dd><b>0.37 s</b></dd></div><div style="--v:.514;--d:.73s"><dt>File Explorer</dt><dd><b>0.73 s</b></dd></div></dl></li>
@@ -339,10 +339,10 @@ footer.plane{--bg:var(--frame);--p1:#E0A526;--p2:#C68A12;padding-block:clamp(48p
           <dl><div class="us" style="--v:.275;--d:.39s"><dt>This app</dt><dd><b>0.39 s</b></dd></div><div style="--v:.669;--d:.95s"><dt>File Explorer</dt><dd><b>0.95 s</b></dd></div></dl></li>
         <li><h4>Find one name among 10,000 files</h4>
           <dl><div class="us" style="--v:.099;--d:.14s"><dt>This app</dt><dd><b>0.14 s</b></dd></div><div style="--v:1;--d:1.42s"><dt>File Explorer</dt><dd><b>1.42 s</b></dd></div></dl></li>
-        <li><h4>Copy 10,000 small files in 100 folders<small>New in 0.1.2, beside the copy engine of Windows, not File Explorer. These two bars have a scale of their own.</small></h4>
+        <li><h4>Copy 10,000 small files in 100 folders<small>Since 0.1.2, beside the copy engine of Windows, not File Explorer. These two bars have a scale of their own.</small></h4>
           <dl><div class="us" style="--v:.081;--d:.25s"><dt>This app</dt><dd><b>2.5 s</b></dd></div><div style="--v:1;--d:3.1s"><dt>Windows</dt><dd><b>31 s</b></dd></div></dl></li>
       </ul>
-      <p class="how"><span>Memory with one window open: 340 MB, File Explorer 125 MB, because our list of all file names stays in memory. Medians on one PC (Intel Core Ultra 9 285H, 31 GB, NVMe). Open, find, memory and the start are of version 0.1.0, measured beside the File Explorer of Windows 11 26H2, both already running: 11 runs each, and 46 starts. They were not measured again for 0.1.2. A folder is open when everything stands still. Our search uses its own list of names, File Explorer looks in the folder. The copy is of version 0.1.2: files of 0 to 10 KB, 3 runs inside the program, without a window, beside the copy engine of Windows. Its bars are drawn against 31 s and fill in a tenth of the time. Find, select and sort below are timed inside the program, without drawing. <a href="https://github.com/GtechGovind/undofold/tree/main/tools/bench">Measure yours.</a></span></p>
+      <p class="how"><span>Memory with one window open: 340 MB, File Explorer 125 MB, because our list of all file names stays in memory. Medians on one PC (Intel Core Ultra 9 285H, 31 GB, NVMe). Open, find, memory and the start are of version 0.1.0, measured beside the File Explorer of Windows 11 26H2, both already running: 11 runs each, and 46 starts. They were not measured again since. A folder is open when everything stands still. Our search uses its own list of names, File Explorer looks in the folder. The copy is of version 0.1.2: files of 0 to 10 KB, 3 runs inside the program, without a window, beside the copy engine of Windows. Its bars are drawn against 31 s and fill in a tenth of the time. Find, select and sort below are timed inside the program, without drawing. <a href="https://github.com/GtechGovind/undofold/tree/main/tools/bench">Measure yours.</a></span></p>
     </div>
 
     <!-- DATA LIST 1: our own numbers. One <li> is one number: <b>value<small>unit</small></b>, then <strong>what it is</strong> and how it was measured. -->
@@ -424,7 +424,7 @@ footer.plane{--bg:var(--frame);--p1:#E0A526;--p2:#C68A12;padding-block:clamp(48p
           <li><b>Servers</b>SFTP, FTP, WebDAV and S3. Copying goes on after a lost connection.</li>
           <li><b>Cloud folders</b>OneDrive, Dropbox, iCloud and others. Nothing is downloaded by accident.</li>
           <li><b>Network and Linux</b>Network PCs, and the Linux systems on your PC.</li>
-          <li><b>Share nearby</b>Send files to a phone or a PC, with nothing to install there.</li>
+          <li><b>Share nearby</b>Send files to a phone or a PC, with nothing to install there. New in 0.1.3: two PCs with Undofold can remember each other, and a transfer between them goes on after a lost connection.</li>
           <li><b>Git</b>The branch, and marks for what is new or changed. Git itself is not needed.</li>
           <li><b>Drives</b>Unlock a BitLocker drive, show a disc image as a drive, see the health of a drive.</li>
         </ul>
@@ -494,11 +494,11 @@ footer.plane{--bg:var(--frame);--p1:#E0A526;--p2:#C68A12;padding-block:clamp(48p
   <div class="wrap">
     <h2 id="h-download">Download</h2>
     <div class="go">
-      <a class="btn main" href="https://github.com/GtechGovind/undofold/releases/tag/v0.1.2"><svg class="ico" aria-hidden="true"><use href="#i-down"/></svg>Download for Windows <span class="tag">beta 0.1.2</span></a>
+      <a class="btn main" href="https://github.com/GtechGovind/undofold/releases/tag/v0.1.3"><svg class="ico" aria-hidden="true"><use href="#i-down"/></svg>Download for Windows <span class="tag">beta 0.1.3</span></a>
       <a class="btn plain" href="https://github.com/GtechGovind/undofold"><svg class="ico" aria-hidden="true"><use href="#i-code"/></svg>Read the code</a>
     </div>
-    <p class="needs">For Windows 10 (version 1809 or newer) and Windows 11, on an Intel or AMD processor. Undofold-0.1.2-x64-setup.exe installs without administrator rights, Undofold-0.1.2-x64.zip needs no installation.</p>
-    <p class="needs">Version 0.1.2 is a beta: keep a backup of important files. Windows may ask before the first start: <a href="https://github.com/GtechGovind/undofold/blob/main/SECURITY.md#check-what-you-downloaded">how to check the files</a>. <a href="https://github.com/GtechGovind/undofold/blob/main/docs/user-guide.md#known-limits">Known limits</a></p>
+    <p class="needs">For Windows 10 (version 1809 or newer) and Windows 11, on an Intel or AMD processor. Undofold-0.1.3-x64-setup.exe installs without administrator rights, Undofold-0.1.3-x64.zip needs no installation.</p>
+    <p class="needs">Version 0.1.3 is a beta: keep a backup of important files. Windows may ask before the first start: <a href="https://github.com/GtechGovind/undofold/blob/main/SECURITY.md#check-what-you-downloaded">how to check the files</a>. <a href="https://github.com/GtechGovind/undofold/blob/main/docs/user-guide.md#known-limits">Known limits</a></p>
   </div>
 </section>
 </main>

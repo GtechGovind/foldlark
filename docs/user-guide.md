@@ -1,7 +1,7 @@
 # User guide
 
 Undofold is a file manager for Windows 10 and 11. This guide describes every screen, shortcut and setting of
-version 0.1.2.
+version 0.1.3.
 
 > [!TIP]
 > In a hurry? Press Ctrl+K in the app and type what you want to do. Every action is there, with its shortcut, and
@@ -28,7 +28,7 @@ Undofold is for Windows 10 (version 1809 or newer) and Windows 11, on PCs with a
 it only from the [releases page](https://github.com/GtechGovind/undofold/releases) of the project on GitHub.
 
 > [!WARNING]
-> Version 0.1.2 is a beta for trying it out. Everything in the [changelog](../CHANGELOG.md) is in it, but expect
+> Version 0.1.3 is a beta for trying it out. Everything in the [changelog](../CHANGELOG.md) is in it, but expect
 > mistakes, and keep a backup of important files.
 >
 > The files have no Windows certificate yet, so Windows may warn before the first start.
@@ -931,8 +931,8 @@ only if both showed the same code.
   files into your Downloads. The bin beside it forgets the PC.
 - Up to 24 PCs are remembered. With one more, the oldest goes. A PC with the same name takes the place of the old
   one.
-- Phones cannot be remembered, because Quick Share gives no proof of who a phone is. A private window and a copy that
-  runs from a folder remember nobody.
+- Phones cannot be remembered, because Quick Share gives no proof of who a phone is. A private window and a copy
+  that runs from a folder remember nobody.
 - The list belongs to this PC. Settings that your PCs share do not carry it.
 
 **After a lost connection.** What happens depends on the other device:
@@ -948,8 +948,8 @@ Between two PCs, the unfinished file waits in Downloads under a name that ends w
 again, from the same place and unchanged, to go on. A changed file starts again. When nobody goes on within 7 days,
 the `.part` file is removed the next time the Share panel opens or receiving starts. It is also removed when the
 next try is cancelled, or fails for another reason than a lost connection. A `.part` file that was changed in
-between is left alone, and the file starts again. A private window and a copy that
-runs from a folder keep no `.part` file.
+between is left alone, and the file starts again. A private window and a copy that runs from a folder keep no
+`.part` file.
 
 ## Home
 
@@ -1398,7 +1398,7 @@ button beside **Version** looks when you press it.
   the setup starts, and installs nothing else.
 - If the setup does not work, the old version runs on and says so at the next start.
 - The zip version does not replace itself. **What is new** shows where to download the new one.
-- The app does not find the beta 0.1.2 or offer it. Download it from the releases page and install it over the
+- The app does not find the beta 0.1.3 or offer it. Download it from the releases page and install it over the
   old version. Your settings stay.
 - A private window does not look once a day.
 
@@ -1507,12 +1507,16 @@ Compare, Sync folders, the actions for archives, Restore, Empty Recycle Bin and 
 
 ## New and little tried
 
-Version 0.1.2 is the third beta. It can do the same as 0.1.0 and 0.1.1, with a faster copy of many small files and
-two fixes. The code has automatic tests, but some parts depend on devices and on Windows itself, and were tried on
-few PCs so far. Expect rough edges there, and please tell us what you find.
+Version 0.1.3 is the fourth beta. It can do the same as the three before it. New in it: two PCs with Undofold can
+remember each other for sharing, and a transfer between them that was cut off goes on from where it stopped.
+[Sharing with devices nearby](#sharing-with-devices-nearby) says how.
+
+The code has automatic tests, but some parts depend on devices and on Windows itself, and were tried on few PCs so
+far. Expect rough edges there, and please tell us what you find.
 
 - Tried since 0.1.0: sending files to one Android phone with Quick Share. It works.
 - Not tried yet: receiving from a phone, sharing with many phones, and work as administrator on many PCs.
+- Not tried yet on two real PCs: remembering a PC, and going on after a lost connection.
 - The speed beside File Explorer was measured on one PC, with version 0.1.0.
   [tools/bench](../tools/bench/README.md#what-we-measured) has the numbers and measures yours.
 

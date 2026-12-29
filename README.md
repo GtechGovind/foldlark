@@ -37,7 +37,7 @@ Written in Rust and drawn with [GPUI](https://www.gpui.rs).
 Medians of 11 runs on one PC, ours, with version 0.1.0 and both programs already running. The search is not the same
 work: Undofold looks in its own list of names, which it made before, and File Explorer looks in the folder.
 
-New in 0.1.2, on the same PC:
+Since 0.1.2, on the same PC:
 
 - **Many small files are copied in 2.5 s.** 10,000 files of 0 to 10 KB in 100 folders took 5.7 s before. The copy
   engine of Windows needs 31 s for them, about 12 times as long. Medians of 3 runs, inside the program, without a
@@ -55,13 +55,13 @@ names stays in memory.</sub>
 
 | | |
 |---|---|
-| **Download** | From the [release page of version 0.1.2](https://github.com/GtechGovind/undofold/releases/tag/v0.1.2), one of the two files below |
-| **Installer** | `Undofold-0.1.2-x64-setup.exe` installs the app for the signed-in user. It needs no administrator rights. |
-| **Zip** | `Undofold-0.1.2-x64.zip` needs no installation. Unpack the whole folder to any place, also a USB stick, and start `Undofold.exe`. |
+| **Download** | From the [release page of version 0.1.3](https://github.com/GtechGovind/undofold/releases/tag/v0.1.3), one of the two files below |
+| **Installer** | `Undofold-0.1.3-x64-setup.exe` installs the app for the signed-in user. It needs no administrator rights. |
+| **Zip** | `Undofold-0.1.3-x64.zip` needs no installation. Unpack the whole folder to any place, also a USB stick, and start `Undofold.exe`. |
 | **Needs** | Windows 10 (version 1809 or newer) or Windows 11, on a PC with an Intel or AMD processor |
 
 > [!WARNING]
-> Version 0.1.2 is a beta. Expect mistakes, and keep a backup of important files. The files are not signed with a
+> Version 0.1.3 is a beta. Expect mistakes, and keep a backup of important files. The files are not signed with a
 > Windows certificate yet, so Windows may warn before the first start:
 > [check the download](SECURITY.md#check-what-you-downloaded) first. Download only from the releases page of this
 > repository.
@@ -70,7 +70,7 @@ names stays in memory.</sub>
 [changelog](CHANGELOG.md#011-beta-2026-12-29) says how to move over.
 
 The app can look for a newer version, when you press the button or once a day if you turn that on. It does not find
-this beta or offer it: download 0.1.2 and install it over 0.1.1, and your settings stay. The zip version does not
+this beta or offer it: download 0.1.3 and install it over 0.1.2, and your settings stay. The zip version does not
 replace itself: it shows where to download the new one.
 
 ## A short tour
@@ -98,7 +98,7 @@ find a file on any drive, an app, a setting of Windows or a command. Copy someth
 | **Find things** | Search by name on every drive, with a list of names that is made and kept on your PC. Search inside files, also PDF and Office documents, and filter by kind, size, date and tag. Home shows the files, folders and apps you may need next, and says why. Tags, collections and notes follow a file when it moves. |
 | **Look before you open** | Preview pictures, text, Markdown, tables, PDF, fonts, 3D models, sound and video. Archives open like folders: zip, 7z, tar, rar and more. |
 | **Work with many files** | Tabs, up to four folders side by side in one tab, and workspaces that remember a set of tabs. Rename many files with steps, and see the new names while you type. Find duplicates, compare two folders, and sync them after you have seen the plan. A shelf collects files from many folders. |
-| **Reach other places** | Servers beside your own folders: SFTP, FTP, WebDAV and S3. Cloud folders, network PCs and the Linux systems on your PC. Send files to a phone or a PC nearby, with nothing to install there. |
+| **Reach other places** | Servers beside your own folders: SFTP, FTP, WebDAV and S3. Cloud folders, network PCs and the Linux systems on your PC. Send files to a phone or a PC nearby, with nothing to install there. Two PCs with Undofold can remember each other. |
 | **Make it yours** | Light and dark, accent colours, and a right-click menu that you can change. A terminal below the files, the command `undofold`, your own commands and scripts. Add-ons from other people run shut in, without the network and without your other files. |
 | **In place of File Explorer** | For folders and <kbd>Win</kbd>+<kbd>E</kbd>, if you want. One switch gives them back. |
 
@@ -111,11 +111,15 @@ everything that is in this version.
 
 ## Honest about this beta
 
-Version 0.1.2 can do the same as 0.1.0 and 0.1.1. It copies many small files faster and has two fixes. Sharing,
-touch screens, work as administrator, and drives and discs are new. They were tried on few devices so far.
+Version 0.1.3 can do the same as the three betas before it. Two things are new in it, both between two PCs with
+Undofold. They can remember each other for sharing, so no code is needed the next time. And a transfer that was cut
+off goes on from where it stopped, when the same files are sent again.
+
+Sharing, touch screens, work as administrator, and drives and discs are new. They were tried on few devices so far.
 
 - **Tried since 0.1.0:** sending files to one Android phone with Quick Share. It works.
 - **Not tried yet:** receiving from a phone, sharing with many phones, and work as administrator on many PCs.
+- **Not tried yet on two real PCs:** remembering a PC, and going on after a lost connection.
 - **The speed** was measured on one PC only. Yours may give other numbers. The table beside File Explorer is of
   version 0.1.0 and was not measured again.
 

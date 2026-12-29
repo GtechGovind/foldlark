@@ -4,15 +4,22 @@ What changed for people who use the app, newest first. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow
 [Semantic Versioning](https://semver.org). Before 1.0.0, a new middle number may change how things work.
 
-## Unreleased
+## 0.1.3 (beta, 2026-12-29)
+
+Two PCs with Undofold can remember each other for sharing, and a transfer that was cut off goes on from where it
+stopped. Still a beta. The [release page](https://github.com/GtechGovind/undofold/releases/tag/v0.1.3) has
+`Undofold-0.1.3-x64-setup.exe`, `Undofold-0.1.3-x64.zip` and `SHA256SUMS.txt`.
+
+The app does not find this beta by itself. Download it and install it over 0.1.2 by hand. With the zip, close the
+app and replace the old files with the new ones. Your settings stay.
 
 ### Added
 
 - **Remembered devices.** After a transfer between two PCs that both have Undofold, press **Remember** on both, if
   both showed the same code. Next time no code is needed, and the PC is marked "Remembered device". Settings, page
   "Network", lists them, with the switch "Save its files without asking", which is off at first, and a bin to forget
-  one. Up to 24 PCs are remembered. Phones cannot be, and a private window
-  and a copy that runs from a folder remember nobody.
+  one. Up to 24 PCs are remembered. Phones cannot be, and a private window and a copy that runs from a folder
+  remember nobody.
 - **Sharing goes on after a lost connection.** Between two PCs with Undofold, send the same files again and they go
   on from there. Files that had arrived whole are not sent twice. A folder starts again. A phone's browser that
   sends to the PC tries again by itself for about a minute. Quick Share with an Android phone starts again, as

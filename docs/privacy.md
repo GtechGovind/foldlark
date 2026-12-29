@@ -342,5 +342,5 @@ receives only what you choose to write in an issue or a pull request on GitHub.
 
 ## Changes to this page
 
-This page describes version 0.1.2. A version that stores something new, or that can send anything, must say so here
+This page describes version 0.1.3. A version that stores something new, or that can send anything, must say so here
 and in the [changelog](../CHANGELOG.md) before it is released.
