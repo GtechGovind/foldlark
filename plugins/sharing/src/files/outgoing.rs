@@ -1,14 +1,17 @@
 //! What is sent: files as they are, and each folder as one zip file.
 
 use std::{
+    fs,
     io::{self, Read},
+    os::windows::fs::MetadataExt,
     path::{Path, PathBuf},
     sync::Arc,
 };
 
 use backend_system::media::{MediaError, PreviewFile};
 
-use super::{Code, zip::Zip};
+use super::{Code, Token, zip::Zip};
+use crate::crypto::hmac;
 
 /// More would only fill the phone's screen. A folder with any number of files counts as one.
 const MOST: usize = 1000;
@@ -65,12 +68,23 @@ impl Outgoing {
         })
     }
 
+    /// The same for the same file and the same device, until the file is changed. `key` keeps others from guessing it.
+    /// A folder has none, because it cannot start in the middle.
+    pub fn token(&self, key: &[u8], device: &str) -> Option<Token> {
+        let What::File(path) = &self.what else { return None };
+        let changed = fs::metadata(path).ok()?.last_write_time();
+        // Zeros keep the two texts apart.
+        let start = [self.size.to_le_bytes(), changed.to_le_bytes()].concat();
+        let about = [&start, device.as_bytes(), &[0], path.as_os_str().as_encoded_bytes()].concat();
+        hmac(key, &about).ok()?.first_chunk().copied()
+    }
+
     /// Whether [`Self::open_at`] works.
     pub fn can_start_anywhere(&self) -> bool {
         matches!(self.what, What::File(_))
     }
 
-    /// The same from the middle, which a browser asks for after a break. A folder cannot do that.
+    /// The same from the middle, which the other side asks for after a break. A folder cannot do that.
     pub fn open_at(&self, start: u64) -> Option<Result<Box<dyn Read + Send>, Code>> {
         let What::File(path) = &self.what else { return None };
         Some(FileReader::open(path, start, self.size).map(|reader| Box::new(reader) as _))

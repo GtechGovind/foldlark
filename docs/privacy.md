@@ -54,7 +54,27 @@ Sharing stays in your own network and never uses the internet (`plugins/sharing`
 - A QR code opens a small web page on the PC for one phone, for ten minutes. Its address has a long secret. The page
   is not encrypted, so somebody who can listen to the Wi-Fi could read the files. The panel says so. Quick Share is
   encrypted between the two devices.
-- Nothing is saved before you accept. You see who sends, what and how much. Received files go to Downloads.
+- Nothing is saved before you accept. You see who sends, what and how much. Received files go to Downloads. The
+  one exception is a remembered PC for which you turned on "Save its files without asking".
+- **Remembered devices.** Two PCs with Undofold can remember each other, when you press **Remember** on both after
+  a transfer. Each then keeps the same key, which was made in that connection and never left the two PCs. Windows
+  keeps the key in its Credential Manager, as `Undofold:nearby://` and a number. `settings.json` keeps that number,
+  the name the other PC had, and the switch. At most 24 are kept, and the oldest goes first. Settings that your
+  PCs share do not carry them. Phones cannot be remembered. A private window and a copy that
+  runs from a folder remember nobody.
+- **What others in the network see of that.** A PC with Undofold adds a short text to its announcement. It always
+  has the same length: 24 places, one for each remembered PC and random numbers in the rest. It is made anew each
+  time the PC becomes visible or its network changes, and stays the same in between. A remembered PC finds its
+  place in it with the key. Everybody else in the network can see from the text that this PC runs Undofold, beside
+  its name, but not whom it remembered, nor how many. Somebody could copy an announcement and so stand in the
+  list as "Remembered device". Before anything is sent to it, and before its files are saved without asking, the
+  other side must prove inside the encrypted connection that it has the key. That proof counts for one connection
+  only.
+- **After a lost connection** between two PCs with Undofold, the unfinished file stays in Downloads under a name that
+  ends with `.part`, so that it can go on. `sharing.json` in the app's folder notes where it is. See [What is
+  stored](#what-is-stored). A private window and a copy that runs from a folder keep neither of them. The sending PC
+  names each file by a number made from its path, size and date with a key of its own. The other PC cannot read the
+  path from it.
 - Sending to a Windows PC is done by Windows' own sharing, under its rules.
 - The firewall of Windows is never changed.
 
@@ -107,7 +127,7 @@ crash the copy stays until the next start from a read-only folder.
 
 | File or folder | What it holds | Limit |
 |---|---|---|
-| `settings.json` | Your settings, the folders that have a rule for their view, the size and place of the last window, the order of the sidebar sections, and your servers: name, address, port, user name, first folder, place of the key file, and the key that proves who the server is. Never a password. Readable text. | One small file |
+| `settings.json` | Your settings, the folders that have a rule for their view, the size and place of the last window, the order of the sidebar sections, your servers: name, address, port, user name, first folder, place of the key file, and the key that proves who the server is, and the PCs you remembered for sharing: name and a number. Never a password or a key for sharing. Readable text. | One small file |
 | `session.json` | The open windows and tabs, with the folders of their way back and the names of selected files, and the last closed tabs. Readable text. | One small file |
 | `workspaces.json` | The same for the workspaces you made, with their names. Not there without one. | One small file |
 | `connections.jsonl`, `connections.1.jsonl` | The list of connections, with the names or addresses of the other computers. Not there while nothing has connected. | 4 MB, oldest removed first |
@@ -121,6 +141,7 @@ crash the copy stays until the next start from a read-only folder.
 | `scripts\*` | The scripts that you put there. | Yours |
 | `opened\*` | Copies of files that you opened or previewed on a server. | Emptied with the first file after the next start |
 | `archives\*` | Copies of files that you opened, previewed or dragged out of an archive, and notes about archive work that was cut off. The copies are not encrypted, also when the archive has a password. | Copies older than a day are removed at the next start. Those from an archive with a password go when the last window closes, or at the next start when another app still uses them |
+| `sharing.json` | There after the first time you send to a phone with Quick Share or to a PC with Undofold. A random key that names the files this PC sends. For a transfer from a PC with Undofold that was cut off: the full path of each file that arrived in Downloads, whole or as `.part`, its size, when, and the number the sender gave it. Readable text. | An entry goes when the transfer is finished or cancelled, or after 7 days, at the next time sharing starts. The newest 5,000 are kept. A `.part` file that goes with its entry is deleted, unless it was changed |
 | `running\*` | An empty file for each copy of the app that runs, so that two of them never take each other's work for their own. | Gone when the app ends |
 | `updates\*` | The newest version that was found, and a setup file that you downloaded. | A few small files and one setup |
 | `logs\*.log` | What the app and each of its programs did and how long it took, without names. See [Logs](#logs). | 5 files of 10 MB for each program |
@@ -186,6 +207,13 @@ read them. Removing a server removes its password. Without "Remember the passwor
 out. A copy that runs from a folder never asks, and always has them forgotten then. A password that you type in a
 private window is forgotten when that window closes. The app never writes a password into a file, a log or a command
 line.
+
+### Keys of remembered devices
+
+Each PC that you remembered for sharing has one entry there too, under a name that starts with
+`Undofold:nearby://`. It holds the key that the two PCs have in common. Windows keeps it until you forget the PC in
+Settings, page "Network", or until a newer one takes its place. Whoever has this key counts as that PC, so the app
+never writes it into a file or a log.
 
 ### The list of file names
 
@@ -272,7 +300,9 @@ Undofold in "Installed apps". The uninstaller gives folders back to File Explore
 ends running copies and removes the program. Then it asks whether to remove your
 settings, the undo history, the list of file names, your tags, notes, collections, workspaces, scripts and add-ons.
 Answer **Yes** to delete all of `%LOCALAPPDATA%\Undofold`. Passwords of servers stay in Windows until you remove the
-server in Undofold first, or the entry in Credential Manager.
+server in Undofold first, or the entry in Credential Manager. The same is true for the keys of remembered devices:
+forget each PC in Settings, page "Network", first. Unfinished files of sharing, with names that end with `.part`,
+stay in Downloads.
 
 **By hand,** for the zip version or to be sure:
 
@@ -294,6 +324,8 @@ asks the same question. By hand, the steps above are the same with the old name:
 | Thumbnails | Close the app and delete `%LOCALAPPDATA%\Undofold\thumbnails` |
 | The undo history, Home's memory, pins and rules | Close the app and delete `app.db`, `app.db-wal` and `app.db-shm` |
 | Servers and their passwords | Right-click the server in the sidebar and choose "Remove from the list". Do this before you remove the app, or remove the entries `Undofold:...` in the Credential Manager of Windows |
+| Remembered devices and their keys | Settings, page "Network": the bin beside each PC. Do this before you remove the app, or remove the entries `Undofold:nearby://...` in the Credential Manager of Windows |
+| Unfinished files of sharing | Delete the files in Downloads whose names end with `.part`. Close the app and delete `sharing.json` |
 | Copies of files from servers | Close the app and delete `%LOCALAPPDATA%\Undofold\opened` |
 | Logs | Close the app and delete `%LOCALAPPDATA%\Undofold\logs` |
 | The list for text inside files | Settings, page "Search": **Turn off and delete** |

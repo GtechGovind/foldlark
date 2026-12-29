@@ -23,6 +23,8 @@ pub struct Head {
     pub agent: String,
     pub range: Option<String>,
     pub length: Option<u64>,
+    /// Our page says with it how much of a file has arrived before.
+    pub offset: u64,
 }
 
 /// A connection whose head was read.
@@ -59,6 +61,11 @@ impl Talk {
         stream.set_write_timeout(Some(SILENCE)).ok()?;
         let _ = stream.set_nodelay(true);
         Some(Self { stream, left: head.length.unwrap_or(0), head, early: bytes.split_off(size + 4) })
+    }
+
+    /// Another handle of the connection, to end it from outside.
+    pub fn line(&self) -> Option<TcpStream> {
+        self.stream.try_clone().ok()
     }
 
     /// Reads a whole small body.
@@ -151,6 +158,7 @@ fn parse(head: &str) -> Option<Head> {
             "host" => head.host = value.into(),
             "user-agent" => head.agent = value.into(),
             "range" => head.range = Some(value.into()),
+            "upload-offset" => head.offset = value.parse().ok()?,
             // Two different lengths are an old trick to hide a second request.
             "content-length" if head.length.is_some() => return None,
             "content-length" if value.bytes().all(|digit| digit.is_ascii_digit()) => {

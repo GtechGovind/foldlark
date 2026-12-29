@@ -57,19 +57,20 @@ impl Drop for Instance {
 
 impl Shown {
     /// `record` and `service` together are the full name, such as `me._http._tcp.local`.
-    pub fn new(record: &str, service: &str, address: SocketAddr, text: (&str, &str)) -> Result<Self, Code> {
+    pub fn new(record: &str, service: &str, address: SocketAddr, texts: &[(&str, &str)]) -> Result<Self, Code> {
         const NO: Code = "not_visible";
         let SocketAddr::V4(address) = address else { return Err(NO) };
         let name = HSTRING::from(format!("{record}.{service}"));
         // A name of its own, because Windows shows the real one with other addresses.
         let host = HSTRING::from(format!("{}.local", record.to_lowercase().replace('_', "-")));
         let ip = number(*address.ip());
-        let (key, value) = (HSTRING::from(text.0), HSTRING::from(text.1));
-        let (keys, values) = ([PCWSTR(key.as_ptr())], [PCWSTR(value.as_ptr())]);
+        let texts: Vec<_> = texts.iter().map(|(key, value)| (HSTRING::from(*key), HSTRING::from(*value))).collect();
+        let (keys, values): (Vec<_>, Vec<_>) =
+            texts.iter().map(|(key, value)| (PCWSTR(key.as_ptr()), PCWSTR(value.as_ptr()))).unzip();
         // SAFETY: all texts and lists live during the call, and Windows copies them.
         let instance = unsafe {
-            let (keys, values) = (keys.as_ptr(), values.as_ptr());
-            DnsServiceConstructInstance(&name, &host, Some(&ip), None, address.port(), 0, 0, 1, keys, values)
+            let (count, keys, values) = (keys.len() as u32, keys.as_ptr(), values.as_ptr());
+            DnsServiceConstructInstance(&name, &host, Some(&ip), None, address.port(), 0, 0, count, keys, values)
         };
         if instance.is_null() {
             return Err(NO);

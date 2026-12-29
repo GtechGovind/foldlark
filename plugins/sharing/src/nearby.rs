@@ -4,20 +4,23 @@ use std::{
     collections::HashMap,
     net::{Ipv4Addr, SocketAddr, UdpSocket},
     path::Path,
-    sync::{Mutex, MutexGuard, PoisonError},
+    sync::{
+        Mutex, MutexGuard, PoisonError,
+        atomic::{AtomicU64, Ordering},
+    },
     thread::{self, Scope},
     time::{Duration, Instant},
 };
 
 use backend_core::logs::ledger::{self, Purpose};
-use plugin_api::sharing::{Device, Kind, Nearby};
+use plugin_api::sharing::{Device, Kind, Known, Nearby};
 
 use crate::{
     crypto::text,
     desk::{Desk, Tell},
     files::Code,
     network::{address, beacon::Beacon, dns, door, is_test, pc_name, presence},
-    quick::{self, Me, SERVICE},
+    quick::{self, Host, Me, Peer, SERVICE, TAGS},
 };
 
 const LOOK: Duration = Duration::from_millis(200);
@@ -26,26 +29,33 @@ const CHECK_ADDRESS: Duration = Duration::from_secs(3);
 /// Windows PCs are asked this often, and are gone when they miss that many questions.
 const ASK_EACH: Duration = Duration::from_secs(4);
 const MISSES: u32 = 3;
+/// "Always receive" may run for weeks.
+const CLEAN_EACH: Duration = Duration::from_secs(24 * 60 * 60);
 /// Where devices ask all others for a service (RFC 6762).
 const DNS: &str = "224.0.0.251";
 
 /// Devices that files can be sent to now, by their number.
 #[derive(Default)]
-pub struct Book(Mutex<HashMap<String, SocketAddr>>);
+pub struct Book {
+    /// With the number of the [`Around`] that found them. An old one may end after a new one has begun.
+    peers: Mutex<HashMap<String, (u64, Peer)>>,
+    next: AtomicU64,
+}
 
 impl Book {
-    pub fn address(&self, device: &str) -> Option<SocketAddr> {
-        self.lock().get(device).copied()
+    pub fn peer(&self, device: &str) -> Option<Peer> {
+        self.lock().get(device).map(|(_, peer)| peer.clone())
     }
 
-    fn lock(&self) -> MutexGuard<'_, HashMap<String, SocketAddr>> {
-        self.0.lock().unwrap_or_else(PoisonError::into_inner)
+    fn lock(&self) -> MutexGuard<'_, HashMap<String, (u64, Peer)>> {
+        self.peers.lock().unwrap_or_else(PoisonError::into_inner)
     }
 }
 
 pub struct Around<'a> {
     pub into: &'a Path,
     pub search: bool,
+    pub known: Option<&'a [Known]>,
     pub desk: &'a Desk,
     pub book: &'a Book,
     pub tell: Tell<'a>,
@@ -55,6 +65,7 @@ pub struct Around<'a> {
 impl Around<'_> {
     /// Until it is stopped. Begins again when the network changes.
     pub fn run(&self) -> Result<(), Code> {
+        self.desk.kept.clean_up();
         let _beacon = if self.search && !is_test() { self.or_say(Beacon::new()) } else { None };
         let mut limited = false;
         while !(self.stopped)() {
@@ -81,43 +92,56 @@ impl Around<'_> {
         // It also takes back that there was no network.
         (self.tell)(Nearby::Devices(Vec::new()));
         let next_check = Mutex::new(Instant::now() + CHECK_ADDRESS);
-        let is_over = || {
+        let next_clean = Mutex::new(Instant::now() + CLEAN_EACH);
+        let why_over = || {
             if (self.stopped)() {
-                return true;
+                return Some("cancelled");
             }
             let mut next = next_check.lock().unwrap_or_else(PoisonError::into_inner);
             if Instant::now() < *next {
-                return false;
+                return None;
             }
             *next = Instant::now() + CHECK_ADDRESS;
+            let mut clean = next_clean.lock().unwrap_or_else(PoisonError::into_inner);
+            if Instant::now() > *clean {
+                *clean = Instant::now() + CLEAN_EACH;
+                self.desk.kept.clean_up();
+            }
             let changed = crate::network::address() != Ok(here);
             if changed {
                 // Everybody who asks gets the same answer.
                 *next = Instant::now();
             }
-            changed
+            changed.then_some("connection_lost")
         };
+        let is_over = || why_over().is_some();
         // Windows itself asks and answers there. Everybody in the network hears it.
         let _asks = (!is_test()).then(|| ledger::connect(DNS, Purpose::Nearby));
-        let seen = Seen { around: self, devices: Mutex::default() };
+        let run = self.book.next.fetch_add(1, Ordering::Relaxed);
+        let seen = Seen { around: self, run, devices: Mutex::default() };
+        let tags = self.known.map(|known| quick::tags(known, &me.description)).transpose()?;
         thread::scope(|threads| {
             let _shown = if is_test() {
                 if self.search {
                     // Tests send to themselves.
-                    seen.put(me.id.clone(), device(&me.id, Some(me.name.clone()), Kind::Computer), Some(address));
+                    seen.found(&me.id, &me.description, tags.as_ref(), address);
                 }
                 None
             } else {
-                let shown = dns::Shown::new(&me.record(), SERVICE, address, ("n", &text(&me.description)));
+                let description = text(&me.description);
+                let texts = [("n", &description)].into_iter().chain(tags.iter().map(|tags| (TAGS, tags)));
+                let texts: Vec<_> = texts.map(|(name, text)| (name, text.as_str())).collect();
+                let shown = dns::Shown::new(&me.record(), SERVICE, address, &texts);
                 if self.search {
                     threads.spawn(|| self.find_phones(&seen, &me, &is_over, threads));
                     threads.spawn(|| self.find_pcs(&seen, here, &is_over));
                 }
                 self.or_say(shown)
             };
-            quick::listen(&listener, self.into, self.desk, self.tell, &is_over)
+            let Self { into, known, desk, tell, .. } = *self;
+            quick::listen(&listener, &Host { into, known, desk, tell, stopped: &why_over })
         })?;
-        self.book.lock().clear();
+        self.book.lock().retain(|_, (by, _)| *by != run);
         Ok(())
     }
 
@@ -150,9 +174,8 @@ impl Around<'_> {
                     // A phone that has just come may need a second question.
                     let found = (0..3).take_while(|_| !is_over()).find_map(|_| dns::resolve(&name, is_over));
                     let Some(found) = found else { return };
-                    let described = found.texts.get("n").and_then(|text| crate::crypto::bytes(text));
-                    if let Some((name, kind)) = described.and_then(|bytes| quick::describe(&bytes)) {
-                        seen.put(id.clone(), device(&id, name, kind), Some(found.address));
+                    if let Some(description) = found.texts.get("n").and_then(|text| crate::crypto::bytes(text)) {
+                        seen.found(&id, &description, found.texts.get(TAGS), found.address);
                     }
                 });
             }
@@ -171,7 +194,7 @@ impl Around<'_> {
             let found = presence::ask(&socket, to, Duration::from_millis(700)).unwrap_or_default();
             for pc in found.into_iter().filter(|pc| !pc.name.eq_ignore_ascii_case(&mine)) {
                 known.insert(pc.id.clone(), 0);
-                seen.put(pc.id.clone(), device(&pc.id, Some(pc.name), Kind::Windows), None);
+                seen.put(Device { id: pc.id, name: pc.name, kind: Kind::Windows, known: None }, None);
             }
             known.retain(|id, missed| {
                 *missed += 1;
@@ -199,29 +222,39 @@ impl Around<'_> {
     }
 }
 
-fn device(id: &str, name: Option<String>, kind: Kind) -> Device {
-    Device { id: id.into(), name: name.unwrap_or_default(), kind }
-}
-
 /// Everybody who is near now. Tells the app about each change.
 struct Seen<'a> {
     around: &'a Around<'a>,
+    run: u64,
     devices: Mutex<HashMap<String, Device>>,
 }
 
 impl Seen<'_> {
-    fn put(&self, id: String, device: Device, address: Option<SocketAddr>) {
-        if let Some(address) = address {
-            self.around.book.lock().insert(id.clone(), address);
+    /// A device that says what it is. Only one with this app has `tags`.
+    fn found(&self, id: &str, description: &[u8], tags: Option<&String>, address: SocketAddr) {
+        let Some((name, kind)) = quick::describe(description) else { return };
+        let known = tags.and_then(|tags| quick::recognise(self.around.known?, tags, description));
+        let name = name.unwrap_or_default();
+        let peer = Peer { name: name.clone(), address, is_ours: tags.is_some(), known: known.clone() };
+        self.put(Device { id: id.into(), name, kind, known }, Some(peer));
+    }
+
+    fn put(&self, device: Device, peer: Option<Peer>) {
+        if let Some(peer) = peer {
+            self.around.book.lock().insert(device.id.clone(), (self.run, peer));
         }
         let mut devices = self.lock();
-        if devices.insert(id, device.clone()) != Some(device) {
+        if devices.insert(device.id.clone(), device.clone()) != Some(device) {
             self.say(&devices);
         }
     }
 
     fn remove(&self, id: &str) {
-        self.around.book.lock().remove(id);
+        let mut peers = self.around.book.lock();
+        if peers.get(id).is_some_and(|(by, _)| *by == self.run) {
+            peers.remove(id);
+        }
+        drop(peers);
         let mut devices = self.lock();
         if devices.remove(id).is_some() {
             self.say(&devices);
@@ -230,7 +263,7 @@ impl Seen<'_> {
 
     fn say(&self, devices: &HashMap<String, Device>) {
         let mut devices: Vec<_> = devices.values().cloned().collect();
-        devices.sort_by_cached_key(|device| (device.name.to_lowercase(), device.id.clone()));
+        devices.sort_by_cached_key(|device| (device.known.is_none(), device.name.to_lowercase(), device.id.clone()));
         (self.around.tell)(Nearby::Devices(devices));
     }
 

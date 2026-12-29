@@ -73,7 +73,7 @@ struct Shop<'a> {
 
 enum Side<'a> {
     Give(Give<'a>),
-    Take(Take<'a>),
+    Take(Box<Take<'a>>),
 }
 
 /// Shows the page until it is no longer needed. `listener` is on the address that the phone reaches.
@@ -81,7 +81,7 @@ pub fn serve(listener: &TcpListener, order: Order) -> Result<(), Code> {
     let Order { items, into, desk, tell, stopped } = order;
     let gate = Gate::new()?;
     let side = if items.is_empty() {
-        Side::Take(Take::new(desk, tell, into, &gate.code))
+        Side::Take(Take::new(desk, tell, into, &gate.code).into())
     } else {
         let files = look(&items, stopped)?;
         let all = if items.len() > 1 { Some(all_in_one(&items, "files.zip", stopped)?) } else { None };
@@ -180,6 +180,7 @@ impl Shop<'_> {
             (Side::Give(_), "GET", "state", _) => talk.json(&json!({ "state": "open" })),
             (Side::Take(take), "GET", "state", _) => take.state(talk),
             (Side::Take(take), "PUT", "file", Some(number)) => take.put(talk, number),
+            (Side::Take(take), "GET", "file", Some(number)) => take.arrived(talk, number),
             (Side::Take(take), "POST", "cancel", _) => take.cancel(talk),
             (Side::Take(take), "POST", "offer", _) => {
                 let agent = talk.head.agent.clone();

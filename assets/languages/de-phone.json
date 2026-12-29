@@ -14,6 +14,7 @@
   "waiting": "Bitte am PC annehmen",
   "waiting.hint": "Der PC muss denselben Code zeigen.",
   "sending": "Sendet {number} von {count}",
+  "broken": "Die Verbindung ist abgebrochen. Neuer Versuch…",
   "keep.open": "Diese Seite bitte offen lassen.",
   "cancel": "Abbrechen",
   "done": "Alles ist angekommen",

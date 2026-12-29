@@ -18,7 +18,7 @@ mod work;
 use std::{path::PathBuf, rc::Rc};
 
 use backend_core::items::ItemPath;
-use backend_engine::sharing::{Device, Nearby, Receiving, Step};
+use backend_engine::sharing::{Device, Met, Nearby, Receiving, Step};
 use gpui::{AnyWindowHandle, App, Context, Entity, FocusHandle, Global, Task, Window, prelude::*};
 
 use crate::app::{self, Backend, Run};
@@ -55,6 +55,8 @@ pub struct Sharing {
 /// While this is there, others can see this PC.
 struct Around {
     search: bool,
+    /// The ids of the devices that are recognised.
+    known: Vec<String>,
     /// It could not go on. The reason is among the limits.
     ended: bool,
     _reader: Task<()>,
@@ -218,7 +220,16 @@ impl Sharing {
                 }
             }
             Nearby::Request(request) => {
+                let (met, code) = (request.met.clone(), request.code.clone());
+                let is_trusted = Backend::engine(cx).settings.read(|settings| {
+                    let is_it = |id: &String| settings.known_devices.iter().any(|one| one.id == *id && one.is_trusted);
+                    matches!(&met, Met::Known(id) if is_it(id))
+                });
                 let id = self.add(What::Receive { request, from_page }, State::Asking, Task::ready(()));
+                self.meet(id, met, code);
+                if is_trusted {
+                    self.accept(id, cx);
+                }
                 self.tell(id, cx);
             }
             Nearby::Receiving { request, step } => {
@@ -233,8 +244,16 @@ impl Sharing {
     fn add(&mut self, what: What, state: State, reader: Task<()>) -> usize {
         let id = self.next_id;
         self.next_id += 1;
-        self.works.push(Work { id, what, state, _reader: reader });
+        let (code, met) = (String::new(), Met::Stranger);
+        self.works.push(Work { id, what, state, code, met, is_remembered: false, _reader: reader });
         id
+    }
+
+    /// Who is on the other side.
+    fn meet(&mut self, id: usize, met: Met, code: String) {
+        if let Some(work) = self.work(id) {
+            (work.met, work.code) = (met, code);
+        }
     }
 
     /// A question needs a window. It never takes the keyboard from what the user is doing.
@@ -257,6 +276,9 @@ impl Sharing {
     }
 
     fn step(&mut self, id: usize, step: Step, cx: &mut Context<Self>) {
+        if let Step::Waiting { code, met } = &step {
+            self.meet(id, met.clone(), code.clone());
+        }
         let Some(work) = self.work(id) else { return };
         work.state = State::Running(step);
         if !work.is_running() {

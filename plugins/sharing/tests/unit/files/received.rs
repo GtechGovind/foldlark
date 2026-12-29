@@ -58,3 +58,33 @@ fn more_than_the_drive_has_is_refused() {
     assert!(Unfinished::begin(&place, "x", 1 << 60).is_err());
     assert!(place.names().is_empty());
 }
+
+#[test]
+fn a_kept_part_goes_on_and_a_changed_one_does_not() {
+    let place = TestPlace::new("go-on");
+    let begin = |bytes: &[u8]| {
+        let mut file = Unfinished::begin(&place, "film.mp4", 6).unwrap();
+        file.write(bytes).unwrap();
+        file.keep()
+    };
+    assert_eq!(begin(b""), None);
+    assert!(place.names().is_empty());
+    let part = begin(b"film").unwrap();
+    assert_eq!(part, Earlier { path: place.join("film.mp4.part"), bytes: 4, is_whole: false });
+    let part = part.path;
+    assert_eq!(fs::read(&part).unwrap(), b"film");
+    for (size, arrived) in [(6, 3), (6, 5), (3, 4)] {
+        assert!(Unfinished::go_on(&part, "film.mp4", size, arrived).is_none());
+    }
+    assert!(Unfinished::go_on(&place.join("gone.part"), "film.mp4", 6, 4).is_none());
+    let mut file = Unfinished::go_on(&part, "film.mp4", 6, 4).unwrap();
+    assert!(Unfinished::go_on(&part, "film.mp4", 6, 6).is_none(), "only one at a time");
+    assert_eq!((file.arrived(), file.left()), (4, 2));
+    file.write(b"!!").unwrap();
+    assert_eq!(file.finish().unwrap(), place.join("film.mp4"));
+    assert_eq!(fs::read(place.join("film.mp4")).unwrap(), b"film!!");
+    // Dropped in the middle it goes away as before.
+    let part = begin(b"film").unwrap();
+    drop(Unfinished::go_on(&part.path, "film.mp4", 6, part.bytes).unwrap());
+    assert_eq!(place.names(), ["film.mp4"]);
+}

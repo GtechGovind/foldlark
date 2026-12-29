@@ -70,7 +70,7 @@ impl<'a> Test<'a> {
     pub fn hear(&mut self, event: Nearby) {
         self.view.update(self.cx, |view, cx| {
             let search = view.shown_in.is_some();
-            view.around = Some(Around { search, ended: false, _reader: Task::ready(()) });
+            view.around = Some(Around { search, known: Vec::new(), ended: false, _reader: Task::ready(()) });
             view.heard(event, false, cx);
         });
         self.draw();

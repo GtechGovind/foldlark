@@ -15,7 +15,7 @@ use std::{
 
 use backend_engine::{
     Engine, Running,
-    sharing::{Kind, Nearby, Request, Step},
+    sharing::{Device, Kind, Met, Nearby, Request, Step},
 };
 
 struct Place {
@@ -108,11 +108,12 @@ fn files_go_from_the_app_to_a_device_and_into_the_app() {
     });
     assert_eq!(device.kind, Kind::Computer);
     let items = vec![place.file("one.txt", b"1"), place.file("two.bin", &[7; 2_000_000])];
-    let sending = place.engine.sharing.send(device.id.clone(), items.clone()).unwrap();
-    let Some(Step::Waiting { code }) = sending.next_blocking() else { panic!() };
+    let sending = place.engine.sharing.send(device.clone(), items.clone()).unwrap();
+    let Some(Step::Waiting { code, met }) = sending.next_blocking() else { panic!() };
     let asked = until(&nearby, request);
     assert_eq!((asked.code.as_str(), asked.count, asked.bytes), (code.as_str(), 2, 2_000_001));
     assert!(place.saved().is_empty());
+    assert!(matches!((&met, &asked.met), (Met::New(one), Met::New(other)) if one != other));
     answer(&place, &asked, true);
     until(&sending, |step| matches!(step, Step::Done { files: 2, .. }).then_some(()));
     assert_eq!(until(&nearby, ending), Step::Done { files: 2, first: Some(place.inbox().join("one.txt")) });
@@ -122,7 +123,7 @@ fn files_go_from_the_app_to_a_device_and_into_the_app() {
     drop(nearby);
     let end = Instant::now() + Duration::from_secs(10);
     loop {
-        let sending = place.engine.sharing.send(device.id.clone(), items.clone()).unwrap();
+        let sending = place.engine.sharing.send(device.clone(), items.clone()).unwrap();
         let step = sending.next_blocking().unwrap();
         if step == Step::Failed("not_reachable".into()) {
             break;
@@ -130,6 +131,53 @@ fn files_go_from_the_app_to_a_device_and_into_the_app() {
         assert!(Instant::now() < end, "{step:?}");
         thread::sleep(Duration::from_millis(100));
     }
+}
+
+/// This PC sends to itself, so it keeps both halves.
+#[test]
+fn a_remembered_device_is_seen_and_proves_who_it_is() {
+    let place = Place::new();
+    let sharing = &place.engine.sharing;
+    let one = |event| match event {
+        Nearby::Devices(mut devices) => devices.pop(),
+        _ => None,
+    };
+    let send = |nearby: &Running<Nearby>| {
+        let device = until(nearby, one);
+        let sending = sharing.send(device.clone(), vec![place.file("a", b"1")]).unwrap();
+        let asked = until(nearby, request);
+        answer(&place, &asked, true);
+        let mut here = None;
+        until(&sending, |step| match step {
+            Step::Waiting { met, .. } => {
+                here = Some(met);
+                None
+            }
+            step => matches!(step, Step::Done { .. }).then_some(()),
+        });
+        (device, here.unwrap(), asked.met)
+    };
+    let nearby = || sharing.nearby(place.inbox(), true).unwrap();
+    let (stranger, Met::New(one_half), Met::New(other_half)) = send(&nearby()) else { panic!() };
+    assert_eq!(stranger.known, None);
+    let ids = [one_half.id.clone(), other_half.id.clone()];
+    assert_eq!(sharing.remember(one_half, "One".into()).unwrap().next_blocking(), None);
+    // With only its own half it does not know itself.
+    let alone = send(&nearby());
+    assert_eq!(sharing.remember(other_half, "Other".into()).unwrap().next_blocking(), None);
+    let both = send(&nearby());
+    // Somebody else took the place of the chosen device.
+    let now = nearby();
+    let wrong = Device { known: Some("somebody".into()), ..until(&now, one) };
+    let refused = sharing.send(wrong, vec![place.file("b", b"1")]).unwrap().next_blocking();
+    for id in &ids {
+        assert_eq!(sharing.forget(id).unwrap().next_blocking(), None);
+    }
+    assert!(matches!(alone, (Device { known: None, .. }, Met::New(_), Met::New(_))), "{alone:?}");
+    let known = Met::Known(ids[0].clone());
+    assert_eq!((both.0.known, both.1, both.2), (Some(ids[0].clone()), known.clone(), known));
+    assert_eq!(refused, Some(Step::Failed("handshake_failed".into())));
+    assert!(matches!(send(&nearby()), (Device { known: None, .. }, Met::New(_), Met::New(_))));
 }
 
 #[test]
@@ -178,7 +226,7 @@ fn a_program_that_ends_loses_no_partial_file_and_comes_back() {
     let device = until(&nearby, first);
     let program = program_of(&place);
     let film = place.file("film.mkv", &vec![1; 500_000_000]);
-    let sending = place.engine.sharing.send(device.id, vec![film]).unwrap();
+    let sending = place.engine.sharing.send(device, vec![film]).unwrap();
     let asked = until(&nearby, request);
     answer(&place, &asked, true);
     until(&nearby, |event| matches!(event, Nearby::Receiving { step: Step::Moving { .. }, .. }).then_some(()));

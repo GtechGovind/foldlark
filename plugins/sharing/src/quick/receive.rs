@@ -3,7 +3,7 @@
 //! Source for the order of the messages: google/nearby (Apache 2.0), sharing/incoming_share_session.cc.
 
 use std::{
-    collections::{HashMap, hash_map::Entry},
+    collections::HashMap,
     net::{IpAddr, TcpListener, TcpStream},
     path::Path,
     sync::{Mutex, PoisonError},
@@ -11,7 +11,7 @@ use std::{
     time::{Duration, Instant},
 };
 
-use plugin_api::sharing::Kind;
+use plugin_api::sharing::{Kind, Known, Met};
 
 use super::{
     channel::{Channel, Event},
@@ -24,7 +24,7 @@ use super::{
     wire::Wire,
 };
 use crate::{
-    desk::{Desk, Incoming, Offered, Tell},
+    desk::{Desk, From, Incoming, Offered, Tell},
     files::{Code, Unfinished},
     network::{door, hang_up},
 };
@@ -41,6 +41,16 @@ const MOST_EACH: usize = 2;
 const MOST: usize = 8;
 const LARGEST_HELLO: usize = 64 * 1024;
 
+/// What this PC does with those who come.
+pub struct Host<'a> {
+    pub into: &'a Path,
+    pub known: Option<&'a [Known]>,
+    pub desk: &'a Desk,
+    pub tell: Tell<'a>,
+    /// Why everything has to end now.
+    pub stopped: &'a (dyn Fn() -> Option<Code> + Sync),
+}
+
 struct Guest {
     from: IpAddr,
     stream: TcpStream,
@@ -49,19 +59,13 @@ struct Guest {
 }
 
 /// Lets others in until `stopped`. Whatever runs then ends too.
-pub fn listen(
-    listener: &TcpListener,
-    into: &Path,
-    desk: &Desk,
-    tell: Tell,
-    stopped: &(dyn Fn() -> bool + Sync),
-) -> Result<(), Code> {
+pub fn listen(listener: &TcpListener, host: &Host) -> Result<(), Code> {
     listener.set_nonblocking(true).map_err(|_| "no_network")?;
     let guests: Mutex<HashMap<u64, Guest>> = Mutex::default();
     let guests = || guests.lock().unwrap_or_else(PoisonError::into_inner);
     thread::scope(|threads| {
         for number in 0.. {
-            if stopped() {
+            if (host.stopped)().is_some() {
                 break;
             }
             for guest in guests().values().filter(|guest| guest.until.is_some_and(|until| Instant::now() > until)) {
@@ -87,7 +91,7 @@ pub fn listen(
                         guest.until = None;
                     }
                 };
-                let _ = welcome(Wire(stream), into, desk, tell, stopped, &shown);
+                let _ = welcome(Wire(stream), host, &shown);
                 guests().remove(&number);
             };
             if thread::Builder::new().name("quick share guest".into()).spawn_scoped(threads, visit).is_err() {
@@ -114,14 +118,8 @@ fn make_room(inside: &mut HashMap<u64, Guest>, from: IpAddr) -> bool {
     inside.len() < MOST
 }
 
-fn welcome(
-    mut wire: Wire,
-    into: &Path,
-    desk: &Desk,
-    tell: Tell,
-    stopped: &(dyn Fn() -> bool + Sync),
-    shown: &dyn Fn(),
-) -> Result<(), Code> {
+fn welcome(mut wire: Wire, host: &Host, shown: &dyn Fn()) -> Result<(), Code> {
+    let stopped = &|| (host.stopped)().is_some();
     let _ = wire.0.set_nodelay(true);
     wire.0.set_read_timeout(Some(HELLO_LIMIT)).map_err(|_| "connection_lost")?;
     let Offline::Request(description) = Offline::read(&wire.read(LARGEST_HELLO)?).ok_or("damaged")? else {
@@ -134,19 +132,22 @@ fn welcome(
         return Err("refused");
     }
     let channel = Channel::new(wire, secrets, Side::Server)?;
-    greet(&channel, stopped)?;
+    let met = greet(&channel, Side::Server, host.known, stopped)?;
     let items = wait(&channel, HELLO_LIMIT, stopped, |message| match message {
         Sharing::Introduction(items) => Some(items),
         _ => None,
     })?;
-    let answer = |answer| channel.say(sharing::response(answer));
+    let answer = |answer| channel.say(sharing::response(answer, &[]));
     if items.is_empty() {
         // Such as the password of a Wi-Fi.
         return answer(Answer::Unsupported).and_then(|()| channel.say_bye());
     }
-    let files = items.iter().map(|item| Offered { name: item.name.clone(), size: item.size }).collect();
-    let from = (name.as_deref().unwrap_or_default(), kind, channel.code.as_str());
-    let mut request = match Incoming::ask(desk, tell, into, from, files) {
+    let is_ours = met != Met::Stranger && items.iter().any(|item| item.token.is_some());
+    let token = |item: &Item| item.token.filter(|_| is_ours);
+    let files =
+        items.iter().map(|item| Offered { name: item.name.clone(), size: item.size, token: token(item) }).collect();
+    let from = From { name: name.as_deref().unwrap_or_default(), kind, code: &channel.secrets.code, met };
+    let mut request = match Incoming::ask(host.desk, host.tell, host.into, from, files) {
         Ok(request) => request,
         Err(code) => {
             let reason = if code == "disk_full" { Answer::NoRoom } else { Answer::Unsupported };
@@ -155,10 +156,22 @@ fn welcome(
     };
     shown();
     let result = ask(&channel, &request, stopped)
-        .and_then(|()| answer(Answer::Accept))
-        .and_then(|()| take(&channel, &items, &mut request, stopped));
+        .and_then(|()| {
+            let here = request.go_on();
+            channel.say(sharing::response(Answer::Accept, if is_ours { &here } else { &[] }))
+        })
+        .and_then(|()| {
+            let mut open = HashMap::new();
+            let taken = take(&channel, &items, &mut request, &mut open, host.stopped);
+            open.into_iter().for_each(|(item, file)| request.rest(item, file));
+            taken
+        });
     if let Err(code) = result {
         request.fail(code);
+        if code == "connection_lost" {
+            // Saying more would sound like a "no", also when only this PC has changed its network.
+            return Err(code);
+        }
         // Best effort: the other side may be gone already.
         let _ = match code {
             "refused" => answer(Answer::Reject),
@@ -177,6 +190,7 @@ fn ask(channel: &Channel, request: &Incoming, stopped: &dyn Fn() -> bool) -> Res
             Some(true) => return Ok(()),
             Some(false) => return Err("refused"),
             None if stopped() => return Err("refused"),
+            None if request.is_replaced() => return Err("connection_lost"),
             None => {}
         }
         match channel.next(LOOK)? {
@@ -196,29 +210,42 @@ fn take(
     channel: &Channel,
     items: &[Item],
     request: &mut Incoming,
-    stopped: &(dyn Fn() -> bool + Sync),
+    open: &mut HashMap<usize, Unfinished>,
+    stopped: &dyn Fn() -> Option<Code>,
 ) -> Result<(), Code> {
     let find = |payload, is_file| items.iter().position(|item| item.payload == payload && item.is_file == is_file);
-    let mut open: HashMap<usize, Unfinished> = HashMap::new();
-    let mut begun = vec![false; items.len()];
-    let mut begin = |request: &Incoming, item: usize| {
-        if std::mem::replace(&mut begun[item], true) { Err("damaged") } else { request.begin(item) }
-    };
     let mut last = Instant::now();
     loop {
-        if stopped() || request.is_stopped() {
+        if request.is_stopped() {
             return Err("cancelled");
+        }
+        if request.is_replaced() {
+            return Err("connection_lost");
+        }
+        if let Some(code) = stopped() {
+            return Err(code);
         }
         let (item, body, is_last) = match channel.next(LOOK)? {
             Some(Event::Chunk(chunk)) => {
                 let item = find(chunk.payload, true).ok_or("damaged")?;
-                let file = match open.entry(item) {
-                    Entry::Occupied(file) => file.into_mut(),
-                    Entry::Vacant(place) => place.insert(begin(request, item)?),
-                };
-                let left = file.left();
-                if chunk.total != items[item].size || chunk.offset != chunk.total - left {
+                let is_whole = request.is_whole(item);
+                if !is_whole && !open.contains_key(&item) {
+                    open.insert(item, request.begin(item)?);
+                }
+                let arrived = open.get(&item).map_or(items[item].size, Unfinished::arrived);
+                if chunk.total != items[item].size || chunk.offset != arrived {
                     return Err("damaged");
+                }
+                if is_whole {
+                    // It came before the last break, so there is only its end to hear.
+                    if !chunk.last || !chunk.body.is_empty() {
+                        return Err("damaged");
+                    }
+                    last = Instant::now();
+                    if request.confirm(item)? {
+                        return Ok(());
+                    }
+                    continue;
                 }
                 (item, chunk.body, chunk.last)
             }
@@ -229,7 +256,7 @@ fn take(
                         _ => continue,
                     }
                 };
-                open.insert(item, begin(request, item)?);
+                open.insert(item, request.begin(item)?);
                 (item, text, true)
             }
             Some(Event::Bye | Event::GivenUp) => return Err("cancelled_there"),
@@ -239,7 +266,7 @@ fn take(
         last = Instant::now();
         open.get_mut(&item).ok_or("damaged")?.write(&body)?;
         request.moved(body.len());
-        if is_last && request.keep(open.remove(&item).ok_or("damaged")?)? {
+        if is_last && request.keep(item, open.remove(&item).ok_or("damaged")?)? {
             return Ok(());
         }
     }

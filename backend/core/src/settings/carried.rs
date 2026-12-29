@@ -8,7 +8,7 @@ use serde_json::{Map, Value};
 use super::{Settings, SettingsError, file::is_usable};
 
 /// What belongs to one PC only: its drives, its windows and what runs there.
-const STAYS: [&str; 17] = [
+const STAYS: [&str; 18] = [
     "window",
     "index",
     "index_skips",
@@ -26,6 +26,7 @@ const STAYS: [&str; 17] = [
     "text_index_folders",
     "welcomed",
     "receive_nearby",
+    "known_devices",
 ];
 
 /// The settings as they are in a shared folder.

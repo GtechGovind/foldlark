@@ -11,7 +11,7 @@ use super::{
 };
 use crate::{
     app::Command,
-    transfers::parts::{bar, row, small_button},
+    transfers::parts::{bar, row, small_button, text},
     ui::{
         controls::{pressable, text_button},
         icons::icon,
@@ -60,6 +60,21 @@ impl Sharing {
             .child(words)
             .children(self.draw_actions(work, cx))
             .children(close)
+            .children(self.draw_remembering(work, cx))
+    }
+
+    /// A line of its own, below the transfer.
+    fn draw_remembering(&self, work: &Work, cx: &Context<Self>) -> Option<impl IntoElement + use<>> {
+        let (id, about) = (work.id, words::remembering(work)?);
+        let button = work.to_remember().map(|_| {
+            text_button(("sharing-remember", id), t("sharing.remember"), false, cx)
+                .debug_selector(|| "sharing-remember".into())
+                .on_click(self.press(cx, move |this, cx| this.remember(id, cx)))
+        });
+        let about = text(("sharing-remember-why", id), about).flex_1().min_w_0();
+        // Below the words, which begin behind the sign.
+        let line = div().w_full().pl(px(35.)).pr(px(4.)).flex().items_center().gap(px(13.));
+        Some(line.text_size(letters(13., cx)).text_color(colors(cx).muted).child(about).children(button))
     }
 
     /// Only what can help now.
@@ -91,7 +106,7 @@ impl Sharing {
                     .on_click(self.press(cx, move |this, cx| {
                         this.items = items.clone();
                         this.close(id, cx);
-                        this.send(device.clone(), cx);
+                        this.send_again(device.clone(), cx);
                     }));
                 vec![again.into_any_element()]
             }
@@ -102,7 +117,11 @@ impl Sharing {
     /// Every place to send to. Without files, pressing one asks for them first.
     pub(super) fn draw_devices(&self, cx: &Context<Self>) -> impl IntoElement + use<> {
         let device = |device: &Device| {
-            let detail = if self.is_sending_to(&device.id) { t("sharing.busy") } else { "" };
+            let detail = match &device.known {
+                _ if self.is_sending_to(&device.id) => t("sharing.busy"),
+                Some(_) => t("sharing.known"),
+                None => "",
+            };
             let (icon, name, to) = (words::device_icon(device.kind), words::device_name(device), device.clone());
             self.place(format!("sharing-device-{}", device.id), icon, name, detail, cx)
                 .debug_selector(|| "sharing-device".into())
@@ -142,7 +161,10 @@ impl Sharing {
         cx: &Context<Self>,
     ) -> gpui::Stateful<gpui::Div> {
         let colors = colors(cx);
-        let says = if sign == "qr" { name.clone() } else { t_with("sharing.send_to", &name) };
+        let mut says = if sign == "qr" { name.clone() } else { t_with("sharing.send_to", &name) };
+        if !detail.is_empty() {
+            says = format!("{says}, {detail}");
+        }
         pressable(SharedString::from(id), says, cx)
             .flex_none()
             .gap(px(13.))

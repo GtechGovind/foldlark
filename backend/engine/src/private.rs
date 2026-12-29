@@ -76,12 +76,15 @@ impl Engine {
         // Copies, so that the look is the same and a change to one stays here.
         copy_files(&data.join("themes"), &folder.path.join("themes"))?;
         let shared = Shared::in_memory(&folder.path, data).map_err(|error| io::Error::other(error.code()))?;
-        let engine = Self { is_private: true, last_session: LastSession::none(&shared), ..Self::with(&shared) };
+        let engine = Self::with(&shared);
+        let sharing = engine.sharing.clone().forgetful();
+        let engine = Self { is_private: true, last_session: LastSession::none(&shared), sharing, ..engine };
         // Its own lists of files and their text would take long to make. Searching reads the folders instead.
         // And other devices see only the usual copy.
         engine.settings.try_out(|settings| {
             (settings.index, settings.text_index, settings.keep_running) = (false, false, false);
             settings.receive_nearby = false;
+            settings.known_devices.clear();
             // What is changed here must not reach the user's other PCs.
             settings.shared_folder.clear();
             // They are in the folder of the usual copy, and could keep something about what is opened here.

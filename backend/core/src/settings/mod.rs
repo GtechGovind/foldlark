@@ -5,6 +5,7 @@ mod columns;
 mod explorer;
 mod extensions;
 mod file;
+mod known_devices;
 mod layout;
 mod menus;
 mod servers;
@@ -23,6 +24,7 @@ pub use extensions::{
     AddedAction, AddedColumn, AddedViewer, Extension, INTERFACE, MANIFEST, MOST_ITEMS, Manifest, Want,
 };
 pub use file::{SettingsError, SettingsFile};
+pub use known_devices::KnownDevice;
 pub use layout::{HomePart, Tool, home_parts, tools};
 pub use menus::{MenuEdit, can_shift};
 pub use servers::{Server, ServerKind};
@@ -254,6 +256,8 @@ pub struct Settings {
     pub welcomed: bool,
     /// Phones and PCs nearby see this PC while a window is open, and can ask to send files.
     pub receive_nearby: bool,
+    /// PCs with this app that the user remembered for sharing. The one that came last is at the end.
+    pub known_devices: Vec<KnownDevice>,
     /// Where the last window was, for the next one.
     pub window: Option<WindowPlace>,
     /// Fields we do not know, such as those of a newer version. Kept as they are.
@@ -380,6 +384,7 @@ impl Default for Settings {
             look_for_updates: false,
             welcomed: false,
             receive_nearby: false,
+            known_devices: Vec::new(),
             window: None,
             other: Map::new(),
         }

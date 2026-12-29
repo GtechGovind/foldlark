@@ -25,7 +25,7 @@ pub use locked::Lock;
 pub use serve::{Reply, serve, serve_as};
 
 /// Changes when an older plugin would not understand the app any more, or the other way round.
-const VERSION: u32 = 2;
+const VERSION: u32 = 3;
 const MAX_MESSAGE: u32 = 16 * 1024 * 1024;
 
 /// What the one who asked wants a running answer to do.

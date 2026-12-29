@@ -2,20 +2,25 @@
 
 use std::fs;
 
-use backend_engine::sharing::{Kind, Page as Open, Request};
+use backend_core::settings::KnownDevice;
+use backend_engine::sharing::{Kind, Known, Page as Open, Request};
 use gpui::TestAppContext;
 
 use super::{test_place::Test, *};
 use crate::app::Command;
 
 fn phone() -> Device {
-    Device { id: "abcd".into(), name: "Pixel".into(), kind: Kind::Phone }
+    Device { id: "abcd".into(), name: "Pixel".into(), kind: Kind::Phone, known: None }
 }
 
 fn request(id: u64) -> Nearby {
+    request_of(id, Met::Stranger)
+}
+
+fn request_of(id: u64, met: Met) -> Nearby {
     let names = vec!["a.jpg".into(), "b.jpg".into()];
     let (from, code) = ("Pixel".into(), "1234".into());
-    Nearby::Request(Request { id, from, kind: Kind::Phone, code, names, count: 3, bytes: 2048 })
+    Nearby::Request(Request { id, from, kind: Kind::Phone, code, met, names, count: 3, bytes: 2048 })
 }
 
 #[gpui::test]
@@ -74,7 +79,7 @@ fn a_device_is_sent_to_and_a_failure_can_be_tried_again(cx: &mut TestAppContext)
         test.view.update(test.cx, |view, cx| view.step(id, step, cx));
         test.heard()
     };
-    let heard = step(&mut test, Step::Waiting { code: "4321".into() });
+    let heard = step(&mut test, Step::Waiting { code: "4321".into(), met: Met::Stranger });
     assert!(heard.contains("Waiting for Pixel") && heard.contains("4321"), "{heard}");
     let heard = step(&mut test, Step::Moving { done: 1024, total: 2048 });
     assert!(heard.contains("Sending to Pixel") && heard.contains("1.0 KB of 2.0 KB"), "{heard}");
@@ -291,4 +296,81 @@ fn every_reason_has_its_own_words() {
         let text = words::problem(code);
         assert!(text != failed && !text.starts_with("sharing."), "{code}: {text}");
     }
+}
+
+fn known(test: &mut Test) -> Vec<KnownDevice> {
+    test.cx.update(|_, cx| Backend::engine(cx).settings.read(|settings| settings.known_devices.clone()))
+}
+
+#[gpui::test]
+fn a_pc_is_remembered_and_only_a_trusted_one_needs_no_yes(cx: &mut TestAppContext) {
+    let mut test = Test::new(cx);
+    let id = format!("panel-{}", std::process::id());
+    let key = serde_json::from_str("\"key\"").unwrap();
+    test.hear(request_of(1, Met::New(Known { id: id.clone(), key })));
+    assert!(test.heard().contains("Code 1234 on both screens") && !test.shows("sharing-remember"));
+    test.click("sharing-accept");
+    test.hear(receiving(1, Step::Done { files: 3, first: None }));
+    let heard = test.heard();
+    assert!(heard.contains("If both PCs showed 1234, press Remember on both"), "{heard}");
+    test.click("sharing-remember");
+    assert!(test.heard().contains("Remembered. ") && !test.shows("sharing-remember"));
+    // The search begins anew, so that both see that they know each other.
+    let of = id.clone();
+    test.until("it is known", move |view| view.around.as_ref().is_some_and(|around| around.known == [of.clone()]));
+    let device = KnownDevice { id: id.clone(), name: "Pixel".into(), is_trusted: false };
+    assert_eq!(known(&mut test), [device]);
+
+    test.hear(Nearby::Devices(vec![Device { known: Some(id.clone()), ..phone() }]));
+    assert!(test.heard().contains("Remembered device"));
+    test.hear(request_of(2, Met::Known(id.clone())));
+    let heard = test.heard();
+    assert!(test.shows("sharing-accept") && !heard.contains("Code 1234"), "{heard}");
+    test.click("sharing-decline");
+    test.cx.update(|_, cx| app::change_settings(|settings| settings.known_devices[0].is_trusted = true, cx));
+    test.hear(request_of(3, Met::Known(id.clone())));
+    assert!(matches!(test.states()[..], [_, State::Running(Step::Moving { done: 0, .. })]));
+    // Nobody else gets in with it.
+    test.hear(request_of(4, Met::Known("other".into())));
+    test.hear(request_of(5, Met::Stranger));
+    assert_eq!(test.states().iter().filter(|state| **state == State::Asking).count(), 2);
+    let forgetting = test.cx.update(|_, cx| Backend::engine(cx).sharing.forget(&id)).unwrap();
+    assert_eq!(forgetting.next_blocking(), None);
+}
+
+#[gpui::test]
+fn after_a_break_it_goes_on_with_the_device_that_came_back(cx: &mut TestAppContext) {
+    let mut test = Test::new(cx);
+    test.share(&["a.txt"]);
+    test.hear(Nearby::Devices(vec![phone()]));
+    test.click("sharing-device");
+    test.until("it fails without the program", |view| !view.is_working() && view.works.len() == 1);
+    let id = test.view.read_with(test.cx, |view, _| view.works[0].id);
+    test.view.update(test.cx, |view, cx| view.step(id, Step::Failed("can_go_on".into()), cx));
+    assert!(test.heard().contains("they go on from there"));
+    let device = |id: &str, name: &str| Device { id: id.into(), name: name.into(), ..phone() };
+    test.hear(Nearby::Devices(vec![device("other", "Tablet"), device("new", "Pixel")]));
+    test.click("sharing-retry");
+    let to = test.view.read_with(test.cx, |view, _| match &view.works[0].what {
+        What::Send { device, .. } => device.id.clone(),
+        What::Receive { .. } => panic!(),
+    });
+    assert_eq!(to, "new");
+    // A number that somebody else has now, and phones without a name, are not taken for the old one.
+    let id = test.view.read_with(test.cx, |view, _| view.works[0].id);
+    test.view.update(test.cx, |view, cx| view.step(id, Step::Failed("can_go_on".into()), cx));
+    let sent_to = |test: &mut Test, old: Device, now: Device| {
+        test.hear(Nearby::Devices(vec![now]));
+        test.view.update(test.cx, |view, cx| {
+            view.works.clear();
+            view.send_again(old, cx);
+            match &view.works[0].what {
+                What::Send { device, .. } => device.clone(),
+                What::Receive { .. } => panic!(),
+            }
+        })
+    };
+    let known = Device { known: Some("k".into()), ..device("same", "Desk") };
+    assert_eq!(sent_to(&mut test, known.clone(), device("same", "Desk")), known);
+    assert_eq!(sent_to(&mut test, device("old", ""), device("new", "")), device("old", ""));
 }

@@ -44,8 +44,7 @@ pub struct Channel {
     out: Arc<Mutex<Sender>>,
     events: Receiver<Result<Event, Code>>,
     reader: JoinHandle<()>,
-    /// Both screens show it.
-    pub code: String,
+    pub secrets: Secrets,
 }
 
 struct Sender {
@@ -85,7 +84,7 @@ impl Channel {
             }
         };
         let reader = thread::Builder::new().name("quick share".into()).spawn(read).map_err(lost)?;
-        Ok(Self { stream, out, events, reader, code: secrets.code })
+        Ok(Self { stream, out, events, reader, secrets })
     }
 
     /// The next thing the other side does, or `None` when it does nothing for `wait`.

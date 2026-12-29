@@ -286,6 +286,7 @@ impl SettingsView {
             Part::Carry => Some(self.carry(label, cx)),
             Part::SharedFolder => Some(self.shared_folder(label, cx)),
             Part::Editor => Some(self.editor(label, cx)),
+            Part::KnownDevices => Some(self.known_devices(cx)),
             Part::Connections => Some(self.connection_list(label, cx)),
             Part::Takeover => Some(self.main_app(label, cx)),
             Part::AutoPlay => Some(self.autoplay(label, cx)),

@@ -23,12 +23,16 @@ const LARGEST: usize = 64 * 1024;
 const BAD: Code = "handshake_failed";
 
 /// What both sides know after the handshake, and nobody else.
-#[derive(Debug, PartialEq, Eq)]
+#[cfg_attr(test, derive(Debug, PartialEq, Eq))]
 pub struct Secrets {
     /// The keys for everything after this are made from it.
     pub next: [u8; 32],
     /// Four digits for the user to compare.
     pub code: String,
+    /// With this the two devices can know each other again.
+    pub pair: [u8; 32],
+    /// Different for every connection, so what is proved with it counts only here.
+    pub here: [u8; 32],
 }
 
 /// The side that sends files.
@@ -102,7 +106,14 @@ fn body(message: &[u8], kind: u64) -> Result<&[u8], Code> {
 
 fn secrets(agreed: &[u8; 32], first: &[u8], second: &[u8]) -> Result<Secrets, Code> {
     let (secret, all) = (sha256(agreed)?, [first, second].concat());
-    Ok(Secrets { next: hkdf(&secret, b"UKEY2 v1 next", &all)?, code: code(&hkdf(&secret, b"UKEY2 v1 auth", &all)?) })
+    let made = |purpose: &[u8]| hkdf(&secret, purpose, &all);
+    Ok(Secrets {
+        next: made(b"UKEY2 v1 next")?,
+        code: code(&made(b"UKEY2 v1 auth")?),
+        // Ours, and not of Quick Share.
+        pair: made(b"Undofold pair")?,
+        here: made(b"Undofold here")?,
+    })
 }
 
 /// The four digits, from the secret that both sides have.

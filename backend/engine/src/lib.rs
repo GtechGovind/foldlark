@@ -176,7 +176,7 @@ impl Engine {
             scripts: scripts::Scripts::new(shared, &archives),
             search,
             security: security::Security,
-            sharing: sharing::Sharing::new(shared),
+            sharing: sharing::Sharing::new(shared, &settings),
             sync: sync::Sync::new(shared),
             shell: shell::Shell,
             themes: themes::Themes::new(shared),

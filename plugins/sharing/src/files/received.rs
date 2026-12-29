@@ -2,7 +2,7 @@
 
 use std::{
     fs::{self, File, OpenOptions},
-    io::{self, Write},
+    io::{self, Seek, SeekFrom, Write},
     os::windows::{ffi::OsStrExt, fs::OpenOptionsExt, io::AsRawHandle},
     path::{Path, PathBuf},
 };
@@ -23,7 +23,7 @@ use windows::{
     core::{HSTRING, PCWSTR},
 };
 
-use super::Code;
+use super::{Code, Earlier};
 
 /// Kept free for everything else on the drive.
 const SPARE: u64 = 64 * 1024 * 1024;
@@ -38,13 +38,14 @@ pub fn has_room(folder: &Path, size: u64) -> bool {
 }
 
 /// A file of which not everything has arrived. Windows removes it when it is dropped, and also when the whole
-/// program is ended.
+/// program is ended. Only [`Self::keep`] leaves it there.
 pub struct Unfinished {
     file: File,
     path: PathBuf,
     /// As the user knows it.
     folder: PathBuf,
     name: String,
+    size: u64,
     left: u64,
 }
 
@@ -71,7 +72,41 @@ impl Unfinished {
         remove_when_closed(&file, true).map_err(code)?;
         // Says now that the drive is full, and not at the end.
         file.set_len(size).map_err(code)?;
-        Ok(Self { file, path, folder: folder.into(), name, left: size })
+        Ok(Self { file, path, folder: folder.into(), name, size, left: size })
+    }
+
+    /// Goes on with a file that was kept with `arrived` bytes. `None` when it is not as it was.
+    pub fn go_on(part: &Path, sent: &str, size: u64, arrived: u64) -> Option<Self> {
+        let folder = part.parent()?;
+        let path = long_path(part).ok()?;
+        // Alone, so that two connections never write into the same file.
+        let mut file = OpenOptions::new().access_mode(GENERIC_WRITE.0 | DELETE.0).share_mode(0).open(&path).ok()?;
+        let about = file.metadata().ok()?;
+        if !about.is_file() || about.len() != arrived || arrived > size {
+            return None;
+        }
+        file.seek(SeekFrom::Start(arrived)).ok()?;
+        file.set_len(size).ok()?;
+        remove_when_closed(&file, true).ok()?;
+        let left = size - arrived;
+        Some(Self { file, path, folder: folder.into(), name: received_name(sent), size, left })
+    }
+
+    /// Leaves what has arrived where it is, for another time. `None` when nothing has.
+    pub fn keep(self) -> Option<Earlier> {
+        let bytes = self.arrived();
+        if bytes == 0 {
+            return None;
+        }
+        self.file.set_len(bytes).ok()?;
+        // What is not on the disk could be missing after a power cut, and nobody would notice.
+        self.file.sync_all().ok()?;
+        remove_when_closed(&self.file, false).ok()?;
+        Some(Earlier { path: self.folder.join(self.path.file_name()?), bytes, is_whole: false })
+    }
+
+    pub fn arrived(&self) -> u64 {
+        self.size - self.left
     }
 
     /// Fails when more comes than was promised.

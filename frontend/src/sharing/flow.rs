@@ -2,12 +2,15 @@
 
 use backend_engine::{
     Running,
-    sharing::{Device, Kind, Nearby, Shareable, Sharing as Engine, Step},
+    sharing::{Device, Kind, Met, Nearby, Shareable, Sharing as Engine, Step},
 };
 use gpui::{App, AsyncApp, Context, PathPromptOptions, Task};
 
 use super::{Around, Page, Sharing, State, What, words};
-use crate::app::{self, Backend, answer, read_each, read_to_end};
+use crate::{
+    app::{self, Backend, answer, read_each, read_to_end},
+    window,
+};
 
 /// Where files go that the user still has to choose.
 #[derive(Clone)]
@@ -31,12 +34,16 @@ fn show_windows(_: &Engine, _: Shareable) -> Result<(), &'static str> {
 impl Sharing {
     /// Starts, changes or stops that others can see this PC.
     pub(super) fn follow(&mut self, cx: &mut Context<Self>) {
-        let receives = Backend::engine(cx).settings.read(|settings| settings.receive_nearby);
+        let (receives, known) = Backend::engine(cx).settings.read(|settings| {
+            let known: Vec<_> = settings.known_devices.iter().map(|device| device.id.clone()).collect();
+            (settings.receive_nearby, known)
+        });
         let search = self.shown_in.is_some();
         let wanted = (search || receives && !self.windows.is_empty()).then_some(search);
         // A new start would cut off what comes in. This is asked again when that has ended.
         let is_busy = self.works.iter().any(|work| work.needs_nearby());
-        if is_busy || wanted == self.around.as_ref().map(|around| around.search) {
+        let now = self.around.as_ref();
+        if is_busy || wanted == now.map(|around| around.search) && now.is_none_or(|around| around.known == known) {
             return;
         }
         // The old one ends first.
@@ -48,13 +55,13 @@ impl Sharing {
         let Some(search) = wanted else { return };
         let Some(into) = self.downloads.clone() else {
             self.limits.push("folder_missing".into());
-            self.around = Some(Around { search, ended: true, _reader: Task::ready(()) });
+            self.around = Some(Around { search, known, ended: true, _reader: Task::ready(()) });
             return;
         };
         let started = Backend::engine(cx).sharing.nearby(into, search);
         let ended = started.is_err();
         let reader = self.listen(started, false, cx);
-        self.around = Some(Around { search, ended, _reader: reader });
+        self.around = Some(Around { search, known, ended, _reader: reader });
     }
 
     fn listen(
@@ -100,20 +107,57 @@ impl Sharing {
             return;
         }
         let items = self.items.clone();
-        let first = Step::Waiting { code: String::new() };
+        let first = Step::Waiting { code: String::new(), met: Met::Stranger };
         let id = self.add(
             What::Send { device: device.clone(), items: items.clone() },
             State::Running(first),
             Task::ready(()),
         );
         cx.notify();
-        let Ok(steps) = Backend::engine(cx).sharing.send(device.id, items.to_vec()) else {
+        let Ok(steps) = Backend::engine(cx).sharing.send(device, items.to_vec()) else {
             return self.step(id, Step::Failed("failed".into()), cx);
         };
         let reader = read_each(steps, cx, move |this, step, cx| this.step(id, step, cx));
         if let Some(work) = self.work(id) {
             work._reader = reader;
         }
+    }
+
+    /// A device that comes back after a break has another number.
+    pub(super) fn send_again(&mut self, device: Device, cx: &mut Context<Self>) {
+        let is_same = |now: &&Device| (&now.name, now.kind, &now.known) == (&device.name, device.kind, &device.known);
+        let is_there = self.devices.iter().any(|now| now.id == device.id && now.known == device.known);
+        // Phones that hide their name are all alike.
+        let again = self.devices.iter().find(is_same).filter(|_| !is_there && !device.name.is_empty()).cloned();
+        self.send(again.unwrap_or(device), cx);
+    }
+
+    /// Knows the device from now on. It has to do the same with this PC.
+    pub(super) fn remember(&mut self, id: usize, cx: &mut Context<Self>) {
+        let Some(work) = self.work(id) else { return };
+        let Some(device) = work.to_remember().cloned() else { return };
+        work.is_remembered = true;
+        let name = words::other_side(work);
+        let saving = Backend::engine(cx).sharing.remember(device, name);
+        cx.notify();
+        cx.spawn(async move |this, cx| {
+            let failed = match saving {
+                Ok(saving) => saving.next().await,
+                Err(_) => Some("not_remembered"),
+            };
+            // The app may be ending.
+            let _ = this.update(cx, |this, cx| {
+                if failed.is_some() {
+                    if let Some(work) = this.work(id) {
+                        work.is_remembered = false;
+                    }
+                    window::tell("sharing.not_remembered", cx);
+                }
+                this.follow(cx);
+                cx.notify();
+            });
+        })
+        .detach();
     }
 
     pub(super) fn is_sending_to(&self, device: &str) -> bool {

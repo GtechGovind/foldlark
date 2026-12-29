@@ -2,14 +2,14 @@
 
 use std::path::PathBuf;
 
-use backend_engine::sharing::{Device, Kind, Request, Step};
+use backend_engine::sharing::{Device, Kind, Met, Request, Step};
 
 use super::work::{State, What, Work};
 use crate::ui::text::{counted, file_name, number, size, t, t_with, t_with_both};
 
 /// The place for Windows' own sharing in the list. It is always there, also when no PC was found.
 pub fn windows_device() -> Device {
-    Device { id: String::new(), name: t("sharing.windows").into(), kind: Kind::Windows }
+    Device { id: String::new(), name: t("sharing.windows").into(), kind: Kind::Windows, known: None }
 }
 
 pub fn device_name(device: &Device) -> String {
@@ -66,27 +66,41 @@ fn asked(request: &Request) -> String {
         names += "…";
     }
     let mut lines = vec![names, size(request.bytes)];
-    if !request.code.is_empty() {
+    if let Met::Known(_) = request.met {
+        lines.push(t("sharing.known").into());
+    } else if !request.code.is_empty() {
         lines.push(t_with("sharing.same_code", &request.code));
     }
     lines.retain(|line| !line.is_empty());
     lines.join(" · ")
 }
 
+/// The device that sends or receives.
+pub fn other_side(work: &Work) -> String {
+    match &work.what {
+        What::Send { device, .. } => device_name(device),
+        What::Receive { request, .. } => name(&request.from, request.kind),
+    }
+}
+
 /// What it does now, and a longer line about it.
 pub fn told(work: &Work) -> (String, String) {
-    let (with, sends) = match &work.what {
-        What::Send { device, .. } => (device_name(device), true),
-        What::Receive { request, .. } => (name(&request.from, request.kind), false),
-    };
+    let (with, sends) = (other_side(work), matches!(work.what, What::Send { .. }));
     let title = |key| t_with(key, &with);
     match (&work.state, &work.what) {
         (State::Asking, What::Receive { request, .. }) => {
             (t_with_both("sharing.asks", &with, files(request.count)), asked(request))
         }
         (State::Asking, What::Send { .. }) => (title("sharing.connecting"), String::new()),
-        (State::Running(Step::Waiting { code }), _) if code.is_empty() => (title("sharing.connecting"), String::new()),
-        (State::Running(Step::Waiting { code }), _) => (title("sharing.waiting"), t_with("sharing.waiting.why", code)),
+        (State::Running(Step::Waiting { code, .. }), _) if code.is_empty() => {
+            (title("sharing.connecting"), String::new())
+        }
+        (State::Running(Step::Waiting { met: Met::Known(_), .. }), _) => {
+            (title("sharing.waiting"), t("sharing.waiting.known").into())
+        }
+        (State::Running(Step::Waiting { code, .. }), _) => {
+            (title("sharing.waiting"), t_with("sharing.waiting.why", code))
+        }
         (State::Running(Step::Moving { done, total }), _) => {
             (title(if sends { "sharing.sending_to" } else { "sharing.receiving" }), moved(*done, *total))
         }
@@ -97,6 +111,14 @@ pub fn told(work: &Work) -> (String, String) {
         (State::Running(Step::Failed(code)), _) => {
             (title(if sends { "sharing.not_sent_to" } else { "sharing.not_received" }), problem(code).into())
         }
+    }
+}
+
+/// About remembering the device, below the line of a transfer.
+pub fn remembering(work: &Work) -> Option<String> {
+    match work.to_remember() {
+        Some(_) => Some(t_with("sharing.remember.why", &work.code)),
+        None => work.is_remembered.then(|| t("sharing.remembered").into()),
     }
 }
 
@@ -112,6 +134,7 @@ pub fn problem(code: &str) -> &'static str {
         "no_answer" => "sharing.problem.no_answer",
         "cancelled" | "stopped" => "sharing.problem.cancelled",
         "cancelled_there" => "sharing.problem.cancelled_there",
+        "can_go_on" => "sharing.problem.can_go_on",
         "connection_lost" => "sharing.problem.connection_lost",
         "damaged" | "crypto_failed" => "sharing.problem.damaged",
         "disk_full" => "sharing.problem.disk_full",

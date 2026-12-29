@@ -54,7 +54,8 @@ const wait = (time) => new Promise((done) => setTimeout(done, time));
 async function watch() {
   for (let missed = 0; !ended; ) {
     await wait(3000);
-    if (document.hidden) continue;
+    // While files are on their way, that is found out and mended there.
+    if (document.hidden || running) { missed = 0; continue; }
     try { await call("GET", "state"); missed = 0; } catch { missed += 1; }
     if (missed === 3 && !ended) closed();
   }
@@ -95,19 +96,36 @@ function failed(state) {
   show(t(known), { hint: texts[known + ".hint"] || "", act: { text: t("again"), run: take } });
 }
 
-// One file. Its promise ends with what the PC says about it.
-function put(file, number, moved) {
+// One file from `start` on. Its promise ends with what the PC says about it.
+function put(file, number, start, moved) {
   return new Promise((done) => {
     const request = new XMLHttpRequest();
     running = request;
+    // Some phones do not notice that the Wi-Fi is gone.
+    let timer = 0;
+    const alive = () => { clearTimeout(timer); timer = setTimeout(() => request.abort(), 20000); };
+    const end = (state) => { clearTimeout(timer); done(state); };
     request.open("PUT", `${base}/file/${number}`);
-    request.upload.onprogress = (event) => moved(event.loaded);
-    request.onload = () => done(request.status === 200 ? JSON.parse(request.responseText).state : "stopped");
-    request.onerror = request.onabort = () => done("connection_lost");
-    request.send(file);
+    request.setRequestHeader("Upload-Offset", start);
+    request.upload.onprogress = (event) => { alive(); moved(start + event.loaded); };
+    request.onload = () => end(request.status === 200 ? JSON.parse(request.responseText).state : "stopped");
+    request.onerror = request.onabort = () => end("connection_lost");
+    alive();
+    request.send(file.slice(start));
   });
 }
 let running = null;
+
+// After a break: how much of the file the PC has. Waits as long as the PC does.
+async function again(number, isStopped) {
+  for (const end = Date.now() + 60000; Date.now() < end && !isStopped();) {
+    await wait(2000);
+    // Some phones never say that a question got lost.
+    const lost = wait(10000).then(() => { throw 0; });
+    try { return await Promise.race([call("GET", "file/" + number), lost]); } catch {}
+  }
+  return { state: "connection_lost" };
+}
 
 async function send() {
   const files = [...at("input").files];
@@ -134,7 +152,14 @@ async function send() {
       const head = t("sending", { number: number + 1, count: files.length });
       const moved = (now) => show(head, { hint: t("keep.open"), bar: total ? (before + now) / total : 1, act });
       moved(0);
-      state = await put(file, number, moved);
+      state = await put(file, number, 0, moved);
+      while (state === "connection_lost" && !stopped) {
+        show(t("broken"), { hint: t("connection_lost.hint"), act });
+        const there = await again(number, () => stopped);
+        state = there.state;
+        if (state !== "yes" || there.whole) break;
+        state = await put(file, number, there.have, moved);
+      }
       before += file.size;
     }
     if (stopped) return failed("cancelled_there");

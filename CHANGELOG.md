@@ -4,6 +4,34 @@ What changed for people who use the app, newest first. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow
 [Semantic Versioning](https://semver.org). Before 1.0.0, a new middle number may change how things work.
 
+## Unreleased
+
+### Added
+
+- **Remembered devices.** After a transfer between two PCs that both have Undofold, press **Remember** on both, if
+  both showed the same code. Next time no code is needed, and the PC is marked "Remembered device". Settings, page
+  "Network", lists them, with the switch "Save its files without asking", which is off at first, and a bin to forget
+  one. Up to 24 PCs are remembered. Phones cannot be, and a private window
+  and a copy that runs from a folder remember nobody.
+- **Sharing goes on after a lost connection.** Between two PCs with Undofold, send the same files again and they go
+  on from there. Files that had arrived whole are not sent twice. A folder starts again. A phone's browser that
+  sends to the PC tries again by itself for about a minute. Quick Share with an Android phone starts again, as
+  before.
+
+### Good to know
+
+- The key of each remembered PC is in the Credential Manager of Windows, under `Undofold:nearby://`. Its name and a
+  number are in `settings.json`, on this PC only.
+- An unfinished file stays in Downloads under a name that ends with `.part`, for 7 days, and `sharing.json` in the
+  app's folder notes where it is.
+- A PC with Undofold adds a short text to what it announces in the local network. Others can see from it that the
+  PC runs Undofold, but not whom it remembered. [docs/privacy.md](docs/privacy.md#sharing-with-devices-nearby) has
+  the details.
+
+### Tried
+
+- Not tried yet on two real PCs: remembering a device, and going on after a lost connection.
+
 ## 0.1.2 (beta, 2026-12-29)
 
 Folders with many small files are copied faster, and a new window shows its folder at once. Still a beta. The

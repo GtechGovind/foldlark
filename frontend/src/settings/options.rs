@@ -92,6 +92,7 @@ pub enum Part {
     SharedFolder,
     FromExplorer,
     Connections,
+    KnownDevices,
     Summon,
     Takeover,
     AutoPlay,

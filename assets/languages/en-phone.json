@@ -14,6 +14,7 @@
   "waiting": "Say yes on the PC",
   "waiting.hint": "Check that the PC shows the same code.",
   "sending": "Sending {number} of {count}",
+  "broken": "The connection was lost. Trying again…",
   "keep.open": "Keep this page open.",
   "cancel": "Cancel",
   "done": "Everything has arrived",

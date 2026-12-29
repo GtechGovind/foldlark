@@ -127,6 +127,7 @@ fn every_control_changes_the_field_it_names_and_no_other() {
         "home_drives",
         "photo_folders",
         "import_folder",
+        "known_devices",
     ];
     fields.extend(others.into_iter().chain(drawn).map(String::from));
     let mut every: Vec<_> = serde_json::to_value(&start).unwrap().as_object().unwrap().keys().cloned().collect();

@@ -37,6 +37,7 @@ fn what_is_no_request_gets_no_answer() {
         b"GET / HTTP/1.1\r\nno colon\r\n\r\n",
         b"GET / HTTP/1.1\r\nHost: \xFF\r\n\r\n",
         b"PUT / HTTP/1.1\r\nTransfer-Encoding: chunked\r\n\r\n",
+        b"PUT / HTTP/1.1\r\nUpload-Offset: -1\r\n\r\n",
         b"PUT / HTTP/1.1\r\nContent-Length: 1\r\nContent-Length: 2\r\n\r\n",
         b"PUT / HTTP/1.1\r\nContent-Length: -1\r\n\r\n",
         b"PUT / HTTP/1.1\r\nContent-Length: 99999999999999999999\r\n\r\n",

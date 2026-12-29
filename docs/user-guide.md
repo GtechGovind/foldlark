@@ -902,9 +902,11 @@ network. The internet is not used.
 |---|---|---|
 | Android phone or tablet | Quick Share. Open Quick Share on the phone and let everyone nearby see it. Click the device in the panel. | Yes |
 | Any phone with a camera and a browser, such as an iPhone | **Use a QR code**. Scan it with the camera, and the files are on a page to save. | No. Use a Wi-Fi that you trust. |
-| Windows PC | Click the PC, and the sharing of Windows opens and does the rest. Nearby sharing must be on at the other PC. | As Windows does it |
+| PC with Undofold | Open the Share panel there, or turn on **Always receive** there. Click the PC in the panel. | Yes |
+| Windows PC without Undofold | Click the PC, and the sharing of Windows opens and does the rest. Nearby sharing must be on at the other PC. | As Windows does it |
 
-- With Quick Share, both screens show the same code. Check it, and accept on the phone.
+- With Quick Share, and between two PCs with Undofold, both screens show the same code. Check it, and accept on
+  the other device.
 - A QR code works once, for one phone, and for ten minutes. The page also has "Save all as one zip file".
 - Up to 1,000 items go at once. A folder goes as one zip file.
 - With Bluetooth on, more phones notice the PC. It works without.
@@ -915,7 +917,39 @@ network. The internet is not used.
 An Android phone can send with Quick Share while the panel is open. With **Always receive** on, nearby devices see
 the PC whenever a window of Undofold is open. It is off at first. Before anything is saved, the panel shows who
 sends, what and how much, with **Accept** and **Decline**. Files are saved in Downloads, never over a file that is
-there, and with the mark of a download. A file from a Windows PC is received by Windows itself.
+there, and with the mark of a download. A file from a Windows PC without Undofold is received by Windows itself.
+
+**Remembered devices.** After a transfer between two PCs that both have Undofold, a line below it says: "If both
+PCs showed 1234, press Remember on both. Then no code is needed next time." Press **Remember** on both PCs, and
+only if both showed the same code.
+
+- From then on the PC is first in the list and marked "Remembered device". It proves who it is with a key, so there
+  is no code to compare. You still accept what it sends.
+- It works only when both PCs pressed Remember.
+- Settings, page "Network", lists them under "Remembered devices". **Save its files without asking** saves what
+  that PC sends in Downloads at once, without **Accept**. It is off at first. Whoever uses that PC can then put
+  files into your Downloads. The bin beside it forgets the PC.
+- Up to 24 PCs are remembered. With one more, the oldest goes. A PC with the same name takes the place of the old
+  one.
+- Phones cannot be remembered, because Quick Share gives no proof of who a phone is. A private window and a copy that
+  runs from a folder remember nobody.
+- The list belongs to this PC. Settings that your PCs share do not carry it.
+
+**After a lost connection.** What happens depends on the other device:
+
+| Between | After the connection is lost |
+|---|---|
+| Two PCs with Undofold | The panel says "The connection was lost. Send the files again, and they go on from there." Files that had arrived whole are not sent again, and the file that was cut off goes on where it stopped. A folder goes as a zip file and starts again. |
+| A phone's browser sending to the PC | The page says "The connection was lost. Trying again…" and tries for about a minute. Keep the page open. The file goes on where it stopped. After that minute the unfinished file is removed. |
+| A phone's browser taking files from the PC | The browser decides whether it goes on with a download. The PC lets it, except for a zip file. |
+| An Android phone and the PC, with Quick Share | The files start again. The unfinished file is removed. |
+
+Between two PCs, the unfinished file waits in Downloads under a name that ends with `.part`. Send the same files
+again, from the same place and unchanged, to go on. A changed file starts again. When nobody goes on within 7 days,
+the `.part` file is removed the next time the Share panel opens or receiving starts. It is also removed when the
+next try is cancelled, or fails for another reason than a lost connection. A `.part` file that was changed in
+between is left alone, and the file starts again. A private window and a copy that
+runs from a folder keep no `.part` file.
 
 ## Home
 
@@ -1307,6 +1341,10 @@ removed, and the original stays.
 
 **Connections** lists every connection that the app or one of its plugins made: with which computer, what for, when,
 and how much was sent and received. The list stays on this PC. **Clear list** removes it.
+
+**Remembered devices** lists the PCs that you remembered for sharing, the newest first. Each has the switch "Save
+its files without asking", which is off at first, and a bin that forgets the PC.
+[Sharing with devices nearby](#sharing-with-devices-nearby) has more.
 
 ### Add-ons
 

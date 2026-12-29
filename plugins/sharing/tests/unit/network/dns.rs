@@ -18,7 +18,7 @@ fn a_service_is_found_until_it_is_gone() {
     let service = format!("_t{}._tcp.local", &name.to_lowercase()[..6]);
     let search = Search::new(&service).unwrap();
     let address: SocketAddr = "127.0.0.1:4711".parse().unwrap();
-    let Ok(shown) = Shown::new("abcdef", &service, address, ("n", "hello-_W")) else {
+    let Ok(shown) = Shown::new("abcdef", &service, address, &[("n", "hello-_W"), ("u", "more")]) else {
         // A PC without any network, such as the one that runs the checks.
         return;
     };

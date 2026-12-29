@@ -2,7 +2,10 @@
 
 use std::time::{Duration, Instant};
 
-use backend_core::logs::ledger::{Ledger, Purpose};
+use backend_core::{
+    logs::ledger::{Ledger, Purpose},
+    settings::KnownDevice,
+};
 use gpui::TestAppContext;
 
 use super::Test;
@@ -48,4 +51,23 @@ fn connections_are_listed_and_can_be_cleared(cx: &mut TestAppContext) {
     until(&mut test, 0);
     drop(open);
     assert!(ledger.read().unwrap().is_empty());
+}
+
+#[gpui::test]
+fn a_remembered_device_can_be_trusted_and_forgotten(cx: &mut TestAppContext) {
+    let mut test = Test::new(cx);
+    test.open("settings.network");
+    assert!(test.sees("forget-device").is_none());
+    let id = format!("settings-{}", std::process::id());
+    let device = KnownDevice { id, name: "Laptop".into(), is_trusted: false };
+    let new = device.clone();
+    test.cx.update(|_, cx| crate::app::change_settings(move |settings| settings.known_devices.push(new), cx));
+    test.open("settings.network");
+    let now = |test: &mut Test| {
+        test.cx.update(|_, cx| crate::app::Backend::engine(cx).settings.read(|settings| settings.known_devices.clone()))
+    };
+    test.click("switch-Save files from Laptop without asking");
+    assert_eq!(now(&mut test), [KnownDevice { is_trusted: true, ..device }]);
+    test.click("forget-device");
+    assert!(now(&mut test).is_empty() && test.sees("forget-device").is_none());
 }

@@ -323,12 +323,6 @@ fn an_upload_that_ends_early_leaves_nothing_and_both_sides_know() {
             }
             (request.id, socket)
         };
-        // The phone goes away.
-        drop(begin(pc));
-        assert_eq!(pc.ending(), Step::Failed("connection_lost".into()));
-        assert_eq!(pc.json("GET", "/state", "")["state"], "connection_lost");
-        assert!(into.names().is_empty());
-
         // The user of the phone stops it.
         let (_, socket) = begin(pc);
         assert_eq!(pc.json("POST", "/cancel", "")["state"], "cancelled_there");
@@ -356,13 +350,61 @@ fn an_upload_that_ends_early_leaves_nothing_and_both_sides_know() {
 }
 
 #[test]
+fn an_upload_goes_on_after_a_break() {
+    let into = TestPlace::new("again");
+    let film = noise(7, 9_000_000);
+    with_page(vec![], &into, |pc| {
+        pc.open();
+        let nothing = pc.json("GET", "/file/0", "");
+        assert_eq!((&nothing["state"], &nothing["have"]), (&"none".into(), &0.into()));
+        let offer = format!(r#"[{{"name":"film","size":{}}},{{"name":"b","size":1}}]"#, film.len());
+        pc.json("POST", "/offer", &offer);
+        pc.desk.answer(pc.request().id, true);
+        let put = |start: usize, count: usize| {
+            let more = format!("Upload-Offset: {start}\r\nContent-Length: {}\r\n", film.len() - start);
+            let mut socket = pc.connect(&pc.head("PUT", "/file/0", &more));
+            socket.write_all(&film[start..start + count]).unwrap();
+            socket
+        };
+        // The PC did not notice yet that this one is gone.
+        let old = put(0, 4_000_000);
+        while into.names().is_empty() {
+            thread::sleep(LOOK);
+        }
+        let have = |pc: &Pc| pc.json("GET", "/file/0", "")["have"].as_u64().unwrap() as usize;
+        let first = have(pc);
+        assert!(first <= 4_000_000);
+        drop(old);
+        drop(put(first, 3_000_000));
+        // The page waits too. Until then the PC may not even have seen that connection.
+        thread::sleep(Duration::from_millis(500));
+        let second = have(pc);
+        assert!(second >= first);
+        // Only from exactly there.
+        for wrong in [0, second + 1] {
+            let more = format!("Upload-Offset: {wrong}\r\n");
+            assert_eq!(
+                pc.call("PUT", "/file/0", &more, &film[wrong..]).status,
+                if wrong == second { 200 } else { 409 }
+            );
+        }
+        let rest = pc.call("PUT", "/file/0", &format!("Upload-Offset: {second}\r\n"), &film[second..]);
+        assert_eq!(rest.body, br#"{"state":"yes"}"#);
+        assert_eq!(pc.json("GET", "/file/0", "")["whole"], true);
+        assert_eq!(pc.json("PUT", "/file/1", "x")["state"], "done");
+        assert_eq!(pc.ending(), Step::Done { files: 2, first: Some(into.join("film")) });
+        assert!(fs::read(into.join("film")).unwrap() == film);
+    });
+}
+
+#[test]
 fn the_page_closes_when_its_time_is_over() {
     let (desk, tell) = (Desk::default(), |_| {});
     let gate = Gate::new().unwrap();
     let listener = door::open(Ipv4Addr::LOCALHOST).unwrap();
     listener.set_nonblocking(true).unwrap();
     let into = TestPlace::new("time");
-    let side = Side::Take(Take::new(&desk, &tell, into.to_path_buf(), &gate.code));
+    let side = Side::Take(Take::new(&desk, &tell, into.to_path_buf(), &gate.code).into());
     let shop = Shop { gate: &gate, host: listener.local_addr().unwrap().to_string(), side, tell: &tell };
     let start = Instant::now();
     welcome(&listener, &shop, &|| false, Duration::from_millis(200));

@@ -1,27 +1,33 @@
 //! Files on their way from the phone to this PC.
 
 use std::{
+    collections::HashMap,
     io::Read,
+    net::TcpStream,
     path::PathBuf,
     sync::{Mutex, MutexGuard, PoisonError},
+    thread,
     time::{Duration, Instant},
 };
 
-use plugin_api::sharing::Kind;
+use plugin_api::sharing::{Kind, Met};
 use serde::Deserialize;
 use serde_json::json;
 
-use super::{give::CHUNK, http::Talk};
+use super::{LOOK, give::CHUNK, http::Talk};
 use crate::{
-    desk::{Desk, Incoming, Offered, Tell},
+    desk::{Desk, From, Incoming, Offered, Tell},
     files::{Code, Unfinished},
+    network::hang_up,
 };
 
 const LARGEST_LIST: u64 = 1024 * 1024;
 /// The user has this long to answer.
 pub const ANSWER_LIMIT: Duration = Duration::from_secs(120);
-/// The phone has this long to start the next file.
-const PAUSE_LIMIT: Duration = Duration::from_secs(30);
+/// The phone has this long to start the next file, or to come back after a break.
+const PAUSE_LIMIT: Duration = Duration::from_secs(60);
+/// How long a broken connection may take to end.
+const END_LIMIT: Duration = Duration::from_secs(5);
 
 pub struct Take<'a> {
     desk: &'a Desk,
@@ -39,9 +45,8 @@ struct Now<'a> {
 
 struct Offer<'a> {
     request: Incoming<'a>,
-    /// Which files have come or are coming.
-    begun: Vec<bool>,
-    running: usize,
+    /// The connections that bring a file now.
+    running: HashMap<usize, Option<TcpStream>>,
     accepted: bool,
     last: Instant,
 }
@@ -57,6 +62,16 @@ impl<'a> Now<'a> {
     fn offer(&mut self, id: u64) -> Result<&mut Offer<'a>, Code> {
         let offer = self.offer.as_mut().filter(|offer| offer.request.id() == id && !offer.request.is_stopped());
         offer.ok_or("cancelled")
+    }
+
+    /// How it stands, for the phone.
+    fn state(&self) -> &'static str {
+        match self.offer.as_ref().map(|offer| offer.request.answer()) {
+            Some(None) => "waiting",
+            Some(Some(true)) => "yes",
+            Some(Some(false)) => "refused",
+            None => self.ended,
+        }
     }
 }
 
@@ -74,11 +89,12 @@ impl<'a> Take<'a> {
             drop(now);
             return talk.answer("409 Conflict", "", b"");
         }
-        let files: Vec<_> = list.into_iter().map(|file| Offered { name: file.name, size: file.size }).collect();
-        let begun = vec![false; files.len()];
-        match Incoming::ask(self.desk, self.tell, &self.into, (from.0, from.1, self.code), files) {
+        let files: Vec<_> =
+            list.into_iter().map(|file| Offered { name: file.name, size: file.size, token: None }).collect();
+        let from = From { name: from.0, kind: from.1, code: self.code, met: Met::Stranger };
+        match Incoming::ask(self.desk, self.tell, &self.into, from, files) {
             Ok(request) => {
-                now.offer = Some(Offer { request, begun, running: 0, accepted: false, last: Instant::now() })
+                now.offer = Some(Offer { request, running: HashMap::new(), accepted: false, last: Instant::now() })
             }
             Err(code) => now.ended = code,
         }
@@ -88,15 +104,28 @@ impl<'a> Take<'a> {
 
     /// The phone asks how it stands.
     pub fn state(&self, talk: Talk) {
-        let now = self.lock();
-        let state = match now.offer.as_ref().map(|offer| offer.request.answer()) {
-            Some(None) => "waiting",
-            Some(Some(true)) => "yes",
-            Some(Some(false)) => "refused",
-            None => now.ended,
-        };
-        drop(now);
+        let state = self.lock().state();
         talk.json(&json!({ "state": state }));
+    }
+
+    /// The phone asks after a break how much of a file has arrived.
+    pub fn arrived(&self, talk: Talk, number: usize) {
+        let end = Instant::now() + END_LIMIT;
+        let answer = loop {
+            let now = self.lock();
+            let offer = now.offer.as_ref();
+            // The old connection may not know yet that it is broken.
+            if let Some(line) = offer.and_then(|offer| offer.running.get(&number)).filter(|_| Instant::now() < end) {
+                line.iter().for_each(hang_up);
+                drop(now);
+                thread::sleep(LOOK);
+                continue;
+            }
+            let (have, whole) =
+                offer.map_or((0, false), |offer| (offer.request.arrived(number), offer.request.is_whole(number)));
+            break json!({ "state": now.state(), "have": have, "whole": whole });
+        };
+        talk.json(&answer);
     }
 
     /// The phone does not want to any more.
@@ -105,22 +134,31 @@ impl<'a> Take<'a> {
         self.state(talk);
     }
 
-    /// The phone sends one file.
+    /// The phone sends one file, or the rest of it.
     pub fn put(&self, mut talk: Talk, number: usize) {
-        let Some((id, file)) = self.begin(number, talk.head.length) else {
+        let Some((id, file)) = self.begin(number, &talk) else {
             return talk.answer("409 Conflict", "", b"");
         };
         let result = file.and_then(|mut file| {
             let mut buffer = vec![0; CHUNK];
             while file.left() > 0 {
-                let got = talk.read(&mut buffer).map_err(|_| "connection_lost")?;
+                let Ok(got) = talk.read(&mut buffer) else {
+                    // The phone may come back and go on from here.
+                    let mut now = self.lock();
+                    let offer = now.offer(id)?;
+                    offer.request.rest(number, file);
+                    offer.running.remove(&number);
+                    offer.last = Instant::now();
+                    return Ok(());
+                };
                 file.write(&buffer[..got])?;
                 self.lock().offer(id)?.request.moved(got);
             }
             let mut now = self.lock();
             let offer = now.offer(id)?;
-            (offer.running, offer.last) = (offer.running - 1, Instant::now());
-            if offer.request.keep(file)? {
+            offer.running.remove(&number);
+            offer.last = Instant::now();
+            if offer.request.keep(number, file)? {
                 (now.offer, now.ended) = (None, "done");
             }
             Ok(())
@@ -132,13 +170,18 @@ impl<'a> Take<'a> {
     }
 
     /// `None` when this file is not expected now.
-    fn begin(&self, number: usize, size: Option<u64>) -> Option<(u64, Result<Unfinished, Code>)> {
+    fn begin(&self, number: usize, talk: &Talk) -> Option<(u64, Result<Unfinished, Code>)> {
         let mut now = self.lock();
         let offer = now.offer.as_mut().filter(|offer| !offer.request.is_stopped())?;
-        if size? != offer.request.files().get(number)?.size || std::mem::replace(&mut offer.begun[number], true) {
+        let start = talk.head.offset;
+        let is_expected = !offer.running.contains_key(&number)
+            && !offer.request.is_whole(number)
+            && start == offer.request.arrived(number)
+            && start.checked_add(talk.head.length?) == Some(offer.request.files().get(number)?.size);
+        if !is_expected {
             return None;
         }
-        offer.running += 1;
+        offer.running.insert(number, talk.line());
         Some((offer.request.id(), offer.request.begin(number)))
     }
 
@@ -162,7 +205,7 @@ impl<'a> Take<'a> {
                 return;
             }
             None if since >= ANSWER_LIMIT => "no_answer",
-            Some(true) if offer.running == 0 && since >= PAUSE_LIMIT => "connection_lost",
+            Some(true) if offer.running.is_empty() && since >= PAUSE_LIMIT => "connection_lost",
             // The one who writes the file sees this too, but may be waiting for the phone.
             Some(false) if offer.accepted => "cancelled",
             Some(false) => "refused",

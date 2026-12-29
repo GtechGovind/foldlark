@@ -5,15 +5,21 @@
 
 use std::{collections::HashMap, io, path::PathBuf, sync::Arc, time::Duration};
 
-use backend_core::logs::{Job, events};
-use backend_system::network;
-use plugin_api::{Plugin, PluginError, sharing::Question};
+use backend_core::{
+    logs::{Job, events},
+    settings::KnownDevice,
+};
+use backend_system::{network, security::secrets, shell::instance::data_folder};
+use plugin_api::{
+    Plugin, PluginError,
+    sharing::{Key, MOST_KNOWN, Question},
+};
 use serde::de::DeserializeOwned;
 
 pub use backend_system::network::{Receiving, Shareable};
-pub use plugin_api::sharing::{Device, Kind, Nearby, Page, Request, Step};
+pub use plugin_api::sharing::{Device, Kind, Known, Met, Nearby, Page, Request, Step};
 
-use crate::{Cancel, Events, Running, Shared};
+use crate::{Cancel, Events, Running, Shared, settings::SettingsStore};
 
 /// These questions stay open as long as the user wants. When the program ends we hear it at once.
 const NO_LIMIT: Duration = Duration::MAX;
@@ -22,27 +28,91 @@ const ANSWER_LIMIT: Duration = Duration::from_secs(10);
 const PAUSE: Duration = Duration::from_secs(1);
 
 #[derive(Clone)]
-pub struct Sharing(Arc<Plugin>);
+pub struct Sharing {
+    plugin: Arc<Plugin>,
+    settings: SettingsStore,
+    /// A private window and a copy that runs from a folder leave nothing on this PC.
+    remembers: bool,
+}
 
 impl Sharing {
-    pub(crate) fn new(shared: &Shared) -> Self {
-        Self(Arc::new(Plugin::new("sharing", &shared.data)))
+    pub(crate) fn new(shared: &Shared, settings: &SettingsStore) -> Self {
+        let remembers = !data_folder().is_portable;
+        Self { remembers, ..Self::with(Plugin::new("sharing", &shared.data), settings) }
     }
 
-    #[cfg(test)]
-    pub(crate) fn with(plugin: Plugin) -> Self {
-        Self(Arc::new(plugin))
+    /// Every device is a stranger from now on.
+    pub(crate) fn forgetful(self) -> Self {
+        Self { remembers: false, ..self }
+    }
+
+    pub(crate) fn with(plugin: Plugin, settings: &SettingsStore) -> Self {
+        Self { plugin: Arc::new(plugin), settings: settings.clone(), remembers: true }
+    }
+
+    /// Those the user remembered, with their keys. Reads Windows' store, so not for the window.
+    fn known(&self) -> Option<Vec<Known>> {
+        if !self.remembers {
+            return None;
+        }
+        let devices = self.settings.read(|settings| settings.known_devices.clone());
+        let key = |device: KnownDevice| {
+            let key = Key(secrets::read(&device.secret()).ok()??);
+            Some(Known { id: device.id, key })
+        };
+        Some(devices.into_iter().filter_map(key).collect())
+    }
+
+    /// Remembers a device from now on, under `name`. It takes the place of an older one with that name, and with too
+    /// many the oldest goes. Sends a short reason when that did not work, and then ends.
+    pub fn remember(&self, device: Known, name: String) -> io::Result<Running<&'static str>> {
+        let store = self.settings.clone();
+        Running::start("remember device", move |events, _| {
+            let new = KnownDevice { id: device.id, name, is_trusted: false };
+            if secrets::save(&new.secret(), &device.key.0, true).is_err() {
+                events.send("not_remembered");
+                return;
+            }
+            let mut gone = Vec::new();
+            let saved = store.change(|settings| {
+                let known = &mut settings.known_devices;
+                gone.extend(known.extract_if(.., |old| old.id == new.id || old.name == new.name));
+                gone.extend(known.drain(..(known.len() + 1).saturating_sub(MOST_KNOWN)));
+                known.push(new.clone());
+            });
+            if saved.is_err() {
+                events.send("not_remembered");
+                return;
+            }
+            for old in gone.iter().filter(|old| old.id != new.id) {
+                // Without its line in the settings nobody uses it.
+                let _ = secrets::forget(&old.secret());
+            }
+        })
+    }
+
+    /// The device is a stranger again. Sends a short reason when that did not work, and then ends.
+    pub fn forget(&self, id: &str) -> io::Result<Running<&'static str>> {
+        let device = KnownDevice { id: id.into(), ..KnownDevice::default() };
+        let saving = self.settings.change_later(|settings| settings.known_devices.retain(|one| one.id != id))?;
+        Running::start("forget device", move |events, _| {
+            let is_gone = secrets::forget(&device.secret()).is_ok();
+            if saving.next_blocking().is_some() || !is_gone {
+                events.send("not_forgotten");
+            }
+        })
     }
 
     /// While this runs, devices nearby see this PC, and what they send is offered as [`Nearby::Request`]. With
     /// `search` it also looks for them. Accepted files are saved in `into`.
     pub fn nearby(&self, into: PathBuf, search: bool) -> io::Result<Running<Nearby>> {
-        let plugin = self.0.clone();
+        let (plugin, sharing) = (self.plugin.clone(), self.clone());
         Running::start("nearby", move |events, cancel| {
             let Ok(stop) = cancel.signal() else { return };
+            let known = sharing.known();
             loop {
                 let mut incoming = Incoming::default();
-                let question = Question::Nearby { into: into.clone(), search };
+                let question = Question::Nearby { into: into.clone(), search, known: known.clone() };
                 let ended = ask(&plugin, &question, cancel, &mut |event| {
                     incoming.log(&event);
                     events.send(event);
@@ -67,14 +137,14 @@ impl Sharing {
         })
     }
 
-    /// Sends files and folders to a device that [`Self::nearby`] found and that is not [`Kind::Windows`]. The last
-    /// event is [`Step::Done`] or [`Step::Failed`].
-    pub fn send(&self, device: String, items: Vec<PathBuf>) -> io::Result<Running<Step>> {
-        let plugin = self.0.clone();
+    /// Sends files and folders to a device that [`Self::nearby`] found and that is not [`Kind::Windows`]. When it was
+    /// shown as a known one, it has to prove that. The last event is [`Step::Done`] or [`Step::Failed`].
+    pub fn send(&self, device: Device, items: Vec<PathBuf>) -> io::Result<Running<Step>> {
+        let (plugin, sharing) = (self.plugin.clone(), self.clone());
         Running::start("send", move |events: &Events<_>, cancel: &Cancel| {
             let job = Job::start(events::SHARE_SEND);
             let files = items.len() as u64;
-            let question = Question::Send { device, items };
+            let question = Question::Send { device: device.id, only: device.known, items, known: sharing.known() };
             let sent = ask(&plugin, &question, cancel, &mut |step| _ = events.send(step));
             match sent {
                 Ok(()) => {
@@ -95,7 +165,7 @@ impl Sharing {
     /// Opens a page for one phone: to take `items`, or without any to give files to this PC. It ends when the page
     /// closes. An error arrives as [`Nearby::Limited`] before that.
     pub fn page(&self, items: Vec<PathBuf>, into: PathBuf) -> io::Result<Running<Nearby>> {
-        let plugin = self.0.clone();
+        let plugin = self.plugin.clone();
         Running::start("share-page", move |events, cancel| {
             let job = Job::start(events::SHARE_PAGE);
             let mut incoming = Incoming::default();
@@ -119,7 +189,7 @@ impl Sharing {
 
     /// The user's answer to a request. A "no" also stops one that runs. Sends an error code when it failed.
     pub fn answer(&self, request: u64, accept: bool) -> io::Result<Running<String>> {
-        let plugin = self.0.clone();
+        let plugin = self.plugin.clone();
         Running::start("share-answer", move |events, _| {
             let question = Question::Answer { request, accept };
             let answered: Result<(), _> = plugin.call(&question, ANSWER_LIMIT, &|| false, &mut |()| {});
@@ -184,8 +254,9 @@ fn reason(error: &PluginError) -> String {
 
 /// The log takes only texts of our own, and never one that came from another program.
 fn fixed(code: &str) -> &'static str {
-    const KNOWN: [&str; 25] = [
+    const KNOWN: [&str; 26] = [
         "access_denied",
+        "can_go_on",
         "cancelled",
         "cancelled_there",
         "cloud_only",

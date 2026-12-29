@@ -1,24 +1,28 @@
-//! The page "Network": every connection the app and its plugins made.
+//! The page "Network": devices that were remembered for sharing, and every connection the app and its plugins made.
 
 use std::{io, time::SystemTime};
 
-use backend_core::logs::ledger::{Entry, Purpose};
+use backend_core::{
+    logs::ledger::{Entry, Purpose},
+    settings::{KnownDevice, Settings},
+};
 use gpui::{
-    AnyElement, App, Context, Div, InteractiveElement, IntoElement, ParentElement, Role, Stateful,
-    StatefulInteractiveElement, Styled, Task, div, px,
+    AnyElement, App, Context, Div, FontWeight, InteractiveElement, IntoElement, ParentElement, Role, SharedString,
+    Stateful, StatefulInteractiveElement, Styled, Task, div, px,
 };
 
 use super::{
     SettingsView,
-    controls::button,
+    controls::{button, switch},
     draw::row,
     options::{Control, Group, Page, Part, Setting},
 };
 use crate::{
-    app::Backend,
+    app::{Backend, change_settings, follow_changes},
     home::words::when,
     tools::message,
     ui::{
+        controls::icon_button,
         text::{number, size, t, t_with},
         theme::{colors, letters},
     },
@@ -32,10 +36,16 @@ pub const PAGE: Page = Page {
     title: "settings.network",
     icon: "network",
     columns: [
-        &[Group {
-            title: "settings.connections",
-            rows: &[Setting { label: "settings.connections", control: Control::Part(Part::Connections) }],
-        }],
+        &[
+            Group {
+                title: "settings.known_devices",
+                rows: &[Setting { label: "settings.known_devices", control: Control::Part(Part::KnownDevices) }],
+            },
+            Group {
+                title: "settings.connections",
+                rows: &[Setting { label: "settings.connections", control: Control::Part(Part::Connections) }],
+            },
+        ],
         &[],
     ],
 };
@@ -81,6 +91,60 @@ impl SettingsView {
                 view.read_connections(cx);
             });
         }));
+    }
+
+    pub(super) fn known_devices(&self, cx: &mut Context<Self>) -> AnyElement {
+        let devices = Backend::engine(cx).settings.read(|settings| settings.known_devices.clone());
+        let muted = colors(cx).muted;
+        if devices.is_empty() {
+            return div().py(px(10.)).text_color(muted).child(t("settings.known_devices.none")).into_any_element();
+        }
+        let lines = devices.into_iter().rev().map(|KnownDevice { id, name, is_trusted }| {
+            let about = div()
+                .text_size(letters(12.5, cx))
+                .text_color(muted)
+                .font_weight(FontWeight::NORMAL)
+                .child(t("settings.known_devices.trust"));
+            let of = id.clone();
+            let trust = switch(
+                t_with("settings.known_devices.trust_name", &name),
+                is_trusted,
+                move |is_on, _, cx| {
+                    let of = of.clone();
+                    let trust = move |settings: &mut Settings| {
+                        settings
+                            .known_devices
+                            .iter_mut()
+                            .filter(|one| one.id == of)
+                            .for_each(|one| one.is_trusted = is_on);
+                    };
+                    change_settings(trust, cx);
+                },
+                cx,
+            );
+            let forget = t_with("settings.known_devices.forget", &name);
+            let forget = icon_button(SharedString::from(format!("forget-{id}")), "trash", forget)
+                .debug_selector(|| "forget-device".into())
+                .on_click(cx.listener(move |view, _, _, cx| view.forget_device(&id, cx)));
+            let name = div().min_w_0().child(div().truncate().child(name)).child(about);
+            row(name, div().flex().flex_none().items_center().gap(px(8.)).child(trust).child(forget))
+        });
+        div().children(lines).into_any_element()
+    }
+
+    fn forget_device(&mut self, id: &str, cx: &mut Context<Self>) {
+        let Ok(forgetting) = Backend::engine(cx).sharing.forget(id) else {
+            return window::tell("settings.known_devices.not_forgotten", cx);
+        };
+        // This PC no longer shows itself to that device.
+        cx.defer(follow_changes);
+        cx.spawn(async move |_, cx| {
+            if forgetting.next().await.is_some() {
+                cx.update(|cx| window::tell("settings.known_devices.not_forgotten", cx));
+            }
+        })
+        .detach();
+        cx.notify();
     }
 
     pub(super) fn connection_list(&self, label: &'static str, cx: &mut Context<Self>) -> AnyElement {

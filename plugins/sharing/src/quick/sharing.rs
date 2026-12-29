@@ -5,7 +5,7 @@
 use std::path::Path;
 
 use super::proto::{Message, Out};
-use crate::files::Code;
+use crate::files::{Code, Token};
 
 const INTRODUCTION: u64 = 1;
 const RESPONSE: u64 = 2;
@@ -13,13 +13,20 @@ const KEY_ENCRYPTION: u64 = 3;
 const KEY_RESULT: u64 = 4;
 const CANCEL: u64 = 6;
 
+/// Fields that only this app knows. Everybody else skips what they do not know.
+const PROOFS: u64 = 5001;
+const TOKENS: u64 = 5002;
+const HAVE: u64 = 5003;
+
 #[derive(Debug, PartialEq, Eq)]
 pub enum Sharing {
     Introduction(Vec<Item>),
-    Response(Answer),
+    /// With how much of each file is there already, from an app like this one.
+    Response(Answer, Vec<u64>),
     /// Devices of one account know each other by this. We have no account, and answer that we do not know.
-    KeyEncryption,
-    KeyResult,
+    /// An app like this one adds what [`super::known`] says.
+    KeyEncryption(Option<Vec<u8>>),
+    KeyResult(Option<Vec<u8>>),
     Cancel,
     Other,
 }
@@ -31,6 +38,8 @@ pub struct Item {
     pub name: String,
     pub size: u64,
     pub is_file: bool,
+    /// Names this very file, so that it can go on after a break.
+    pub token: Option<Token>,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -60,15 +69,23 @@ impl Sharing {
         let frame = Message::read(bytes)?.message(2)?;
         Some(match frame.number(1)? {
             INTRODUCTION => Self::Introduction(introduced(&frame.message(2)?)?),
-            RESPONSE => Self::Response(match frame.message(3)?.number(1)? {
-                1 => Answer::Accept,
-                3 => Answer::NoRoom,
-                4 => Answer::Unsupported,
-                5 => Answer::TooLate,
-                _ => Answer::Reject,
-            }),
-            KEY_ENCRYPTION => Self::KeyEncryption,
-            KEY_RESULT => Self::KeyResult,
+            RESPONSE => {
+                let response = frame.message(3)?;
+                let have = response.bytes(HAVE).unwrap_or_default().as_chunks().0;
+                let have = have.iter().map(|bytes| u64::from_be_bytes(*bytes)).collect();
+                Self::Response(
+                    match response.number(1)? {
+                        1 => Answer::Accept,
+                        3 => Answer::NoRoom,
+                        4 => Answer::Unsupported,
+                        5 => Answer::TooLate,
+                        _ => Answer::Reject,
+                    },
+                    have,
+                )
+            }
+            KEY_ENCRYPTION => Self::KeyEncryption(frame.message(4)?.bytes(PROOFS).map(<[u8]>::to_vec)),
+            KEY_RESULT => Self::KeyResult(frame.message(5)?.bytes(PROOFS).map(<[u8]>::to_vec)),
             CANCEL => Self::Cancel,
             _ => Self::Other,
         })
@@ -77,10 +94,12 @@ impl Sharing {
 
 fn introduced(all: &Message) -> Option<Vec<Item>> {
     let mut items = Vec::new();
+    let mut tokens = all.bytes(TOKENS).unwrap_or_default().as_chunks().0.iter();
     for file in all.every(1) {
         let file = Message::read(file)?;
         let name = file.text(1).unwrap_or_default().into();
-        items.push(Item { payload: file.number(3)?, name, size: size(file.number(4))?, is_file: true });
+        let token = tokens.next().copied().filter(|token| *token != Token::default());
+        items.push(Item { payload: file.number(3)?, name, size: size(file.number(4))?, is_file: true, token });
     }
     for text in all.every(2) {
         let text = Message::read(text)?;
@@ -90,6 +109,7 @@ fn introduced(all: &Message) -> Option<Vec<Item>> {
             name: format!("{title}.txt"),
             size: size(text.number(5))?,
             is_file: false,
+            token: None,
         });
     }
     Some(items)
@@ -110,21 +130,34 @@ pub fn introduction(items: &[Item]) -> Vec<u8> {
         let file = Out::new().bytes(1, &item.name).number(2, kind).number(3, item.payload).number(4, item.size);
         body.bytes(1, file.bytes(5, mime).number(6, item.payload))
     });
-    frame(INTRODUCTION, 2, body.number(6, 1).number(8, 1))
+    let body = body.number(6, 1).number(8, 1);
+    let tokens: Vec<_> = items.iter().map(|item| item.token.unwrap_or_default()).collect();
+    let is_ours = items.iter().any(|item| item.token.is_some());
+    frame(INTRODUCTION, 2, if is_ours { body.bytes(TOKENS, tokens.concat()) } else { body })
 }
 
-pub fn response(answer: Answer) -> Vec<u8> {
-    frame(RESPONSE, 3, Out::new().number(1, answer as u64))
+/// `have` is empty for everybody who did not send tokens.
+pub fn response(answer: Answer, have: &[u64]) -> Vec<u8> {
+    let body = Out::new().number(1, answer as u64);
+    let sizes: Vec<_> = have.iter().map(|have| have.to_be_bytes()).collect();
+    frame(RESPONSE, 3, if have.is_empty() { body } else { body.bytes(HAVE, sizes.concat()) })
 }
 
 /// `noise` stands where devices of one account would prove who they are.
-pub fn key_encryption(noise: &[u8; 78]) -> Vec<u8> {
-    frame(KEY_ENCRYPTION, 4, Out::new().bytes(1, &noise[..72]).bytes(2, &noise[72..]))
+pub fn key_encryption(noise: &[u8; 78], proofs: Option<&[u8]>) -> Vec<u8> {
+    frame(KEY_ENCRYPTION, 4, with_proofs(Out::new().bytes(1, &noise[..72]).bytes(2, &noise[72..]), proofs))
 }
 
-pub fn key_result() -> Vec<u8> {
+pub fn key_result(proofs: Option<&[u8]>) -> Vec<u8> {
     const UNABLE: u64 = 3;
-    frame(KEY_RESULT, 5, Out::new().number(1, UNABLE))
+    frame(KEY_RESULT, 5, with_proofs(Out::new().number(1, UNABLE), proofs))
+}
+
+fn with_proofs(body: Out, proofs: Option<&[u8]>) -> Out {
+    match proofs {
+        Some(proofs) => body.bytes(PROOFS, proofs),
+        None => body,
+    }
 }
 
 pub fn cancel() -> Vec<u8> {

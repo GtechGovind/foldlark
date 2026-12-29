@@ -3,13 +3,18 @@
 use std::rc::Rc;
 
 use backend_core::items::ItemPath;
-use backend_engine::sharing::{Device, Request, Step};
+use backend_engine::sharing::{Device, Known, Met, Request, Step};
 use gpui::Task;
 
 pub struct Work {
     pub id: usize,
     pub what: What,
     pub state: State,
+    /// Both screens show it.
+    pub code: String,
+    pub met: Met,
+    /// The user has just remembered the device.
+    pub is_remembered: bool,
     /// Dropping it stops what we send.
     pub _reader: Task<()>,
 }
@@ -29,6 +34,14 @@ pub enum State {
 impl Work {
     pub fn is_running(&self) -> bool {
         matches!(self.state, State::Running(Step::Waiting { .. } | Step::Moving { .. }))
+    }
+
+    /// The device, when the user can remember it now. Before the end nobody knows that it went well.
+    pub fn to_remember(&self) -> Option<&Known> {
+        match (&self.met, &self.state) {
+            (Met::New(device), State::Running(Step::Done { .. })) if !self.is_remembered => Some(device),
+            _ => None,
+        }
     }
 
     pub fn request(&self) -> Option<u64> {

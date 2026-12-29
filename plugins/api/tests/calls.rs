@@ -19,7 +19,7 @@ fn main() {
         Some("good") => return serve("test", answer).unwrap(),
         Some("rubbish") => return std::io::stdout().write_all(b"Hello, I am no plugin").unwrap(),
         Some("other version") => return hello(999),
-        Some("ends at once") => return hello(2),
+        Some("ends at once") => return hello(3),
         _ => {}
     }
     let checks: [(&str, fn()); 7] = [
