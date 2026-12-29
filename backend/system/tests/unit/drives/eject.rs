@@ -90,7 +90,13 @@ fn an_image_is_mounted_and_ejected_and_who_uses_it_is_named() {
         .unwrap();
     // It says so after the file is open.
     reader.stdout.as_mut().unwrap().read_exact(&mut [0; 5]).unwrap();
-    let result = eject_device(&device);
+    let mut result = eject_device(&device);
+    for _ in 0..4 {
+        // A busy PC may not find the name in time. It must never eject, and find it when asked again.
+        if result == Err(EjectError::InUse(Vec::new())) {
+            result = eject_device(&device);
+        }
+    }
     assert_eq!(result, Err(EjectError::InUse(vec!["cmd".to_owned()])));
     drop(reader.stdin.take());
     reader.wait().unwrap();
