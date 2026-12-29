@@ -6,6 +6,11 @@ What changed for people who use the app, newest first. The format follows
 
 ## Not released yet
 
+### Changed
+
+- Copying folders with many small files is faster: the files are taken from many folders at once.
+- A new window or tab shows its folder at once, without fading in.
+
 ### Fixed
 
 - A file without an ending, such as `LICENSE` or `.gitignore`, has the plain file icon. It could have a wrong one.

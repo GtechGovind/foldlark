@@ -61,6 +61,16 @@ impl MainWindow {
         let activate = cx.listener(move |this, _: &gpui::MouseDownEvent, window, cx| {
             this.activate_side(side, window, cx);
         });
+        let content = div().flex_1().min_h_0().overflow_hidden().map(|content| match pane.shown_folder() {
+            Some(folder) => content.child(folder.clone()),
+            None if pane.shown_tool().is_some() => {
+                content.children(pane.shown_tool().map(|tool| tool.draw(!split, cx)))
+            }
+            None if pane.place == Place::Settings => content.children(pane.settings.clone().inspect(|settings| {
+                settings.update(cx, |settings, _| settings.is_alone = !split);
+            })),
+            None => content.children(pane.home.clone()),
+        });
         let element = div()
             .id(("pane", side as usize))
             .debug_selector(move || format!("pane-{side:?}"))
@@ -74,23 +84,12 @@ impl MainWindow {
             .flex()
             .flex_col()
             .when(split, |element| element.child(self.pane_title(side, is_active, cx)))
-            .child(motion::replace(
-                div().flex_1().min_h_0().overflow_hidden().map(|content| match pane.shown_folder() {
-                    Some(folder) => content.child(folder.clone()),
-                    None if pane.shown_tool().is_some() => {
-                        content.children(pane.shown_tool().map(|tool| tool.draw(!split, cx)))
-                    }
-                    None if pane.place == Place::Settings => {
-                        content.children(pane.settings.clone().inspect(|settings| {
-                            settings.update(cx, |settings, _| settings.is_alone = !split);
-                        }))
-                    }
-                    None => content.children(pane.home.clone()),
-                }),
-                ("shown", pane.shown),
-                pane.is_deeper,
-                cx,
-            ));
+            .child(if pane.shown > 1 {
+                motion::replace(content, ("shown", pane.shown), pane.is_deeper, cx).into_any_element()
+            } else {
+                // A new window or tab shows its folder at once. There is nothing it could replace.
+                content.into_any_element()
+            });
         Some(element.into_any_element())
     }
 

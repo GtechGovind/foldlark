@@ -299,6 +299,35 @@ fn deep_paths_and_an_empty_list_are_no_problem() {
     assert!(copy(&[], Signals::NONE, &mut |_| {}).unwrap().outcomes.is_empty());
 }
 
+#[test]
+fn files_side_by_side_are_in_different_folders() {
+    let temp = Temp::new();
+    for name in ["tree/a/1", "tree/a/2", "tree/a/3", "tree/b/1", "tree/b/2", "tree/c/1", "x", "y"] {
+        temp.file(name, name);
+    }
+    let list = ["tree", "x", "y"].map(|name| to(&temp.path(name), &temp.path(&format!("new {name}")), false));
+    let mut found = Found {
+        list: &list,
+        care: Care::default(),
+        moving: false,
+        paths: Vec::new(),
+        folders: Vec::new(),
+        files: Vec::new(),
+        for_windows: Vec::new(),
+        copied: Copied { outcomes: vec![Outcome { now_at: None, failed: None }; list.len()], inside: Vec::new() },
+    };
+    found.look(&Gate::default(), Signals::NONE, &mut Progress::default(), &mut |_| {});
+    // Whatever the drive of the test is, `spread` may leave the order only to one thread.
+    let is_spread = found.threads() > 1;
+    found.spread();
+    let order: Vec<_> = found.files.iter().map(|file| (file.index, file.inside.to_str().unwrap())).collect();
+    if is_spread {
+        let first = [(1, ""), (0, r"a\1"), (0, r"b\1"), (0, r"c\1")];
+        assert_eq!(order, [&first[..], &[(2, ""), (0, r"a\2"), (0, r"b\2"), (0, r"a\3")]].concat());
+    }
+    assert_eq!(order.len(), 8, "none is lost");
+}
+
 /// How `tools/bench/README.md` measures the copy of many small files.
 #[test]
 #[ignore = "takes minutes, and only a release build on a quiet PC says something"]

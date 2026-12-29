@@ -114,6 +114,7 @@ pub fn copy(
         let job = Job::start(events::OPERATION_FAST_COPY);
         found.make_folders(&gate, signals, &mut last);
         folders = found.folder_dates();
+        found.spread();
         found.copy_files(&gate, signals, &mut last, report);
         let failed = found.copied.outcomes.iter().find_map(|outcome| outcome.failed);
         match failed {
@@ -128,6 +129,29 @@ pub fn copy(
 }
 
 impl Found<'_> {
+    /// Orders the files so that those side by side are in different folders: the first of each folder, then the second
+    /// of each. Threads that make files in the same folder wait for each other, which took more than twice as long.
+    fn spread(&mut self) {
+        if self.threads() == 1 {
+            // Such a drive is faster with one folder after the other.
+            return;
+        }
+        let files = std::mem::take(&mut self.files);
+        let mut before = 0;
+        let mut ranked: Vec<(usize, Entry)> = Vec::with_capacity(files.len());
+        for file in files {
+            // The walk found the files of a folder one after the other. The given ones have no folder here.
+            let is_beside = |last: &Entry| match (last.inside.parent(), file.inside.parent()) {
+                (Some(last_in), Some(is_in)) => last.index == file.index && last_in == is_in,
+                (last_in, is_in) => last_in == is_in,
+            };
+            before = if ranked.last().is_some_and(|(_, last)| is_beside(last)) { before + 1 } else { 0 };
+            ranked.push((before, file));
+        }
+        ranked.sort_by_key(|(before, _)| *before);
+        self.files = ranked.into_iter().map(|(_, file)| file).collect();
+    }
+
     fn copy_files(
         &mut self,
         gate: &Gate,
