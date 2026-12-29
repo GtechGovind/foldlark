@@ -4,17 +4,52 @@ What changed for people who use the app, newest first. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow
 [Semantic Versioning](https://semver.org). Before 1.0.0, a new middle number may change how things work.
 
-## Not released yet
+## 0.1.2 (beta, 2026-12-29)
+
+Folders with many small files are copied faster, and a new window shows its folder at once. Still a beta. The
+[release page](https://github.com/GtechGovind/undofold/releases/tag/v0.1.2) has `Undofold-0.1.2-x64-setup.exe`,
+`Undofold-0.1.2-x64.zip` and `SHA256SUMS.txt`.
+
+The app does not find this beta by itself. Download it and install it over 0.1.1 by hand. With the zip, close the
+app and replace the old files with the new ones. Your settings stay.
 
 ### Changed
 
-- Copying folders with many small files is faster: the files are taken from many folders at once.
+- Copying folders with many small files is faster: the files are taken from many folders at once. Files that all
+  lie in one folder are not faster yet.
 - A new window or tab shows its folder at once, without fading in.
 
 ### Fixed
 
 - A file without an ending, such as `LICENSE` or `.gitignore`, has the plain file icon. It could have a wrong one.
 - "Recent folders" in Open and Save windows tries again when the window misses the first click.
+
+### Measured
+
+On one PC (Intel Core Ultra 9 285H, 31 GB of memory, NVMe drive, Windows 11 26H2), on battery at least for a part of it.
+[tools/bench](tools/bench/README.md#what-we-measured) says how.
+
+| Copy 10,000 files of 0 to 10 KB in 100 folders | |
+|---|---|
+| Undofold 0.1.1 | 5.7 s |
+| Undofold 0.1.2 | 2.5 s |
+| The copy engine of Windows | 31 s |
+
+Medians of 3 runs, inside the program, without a window. That is about 12 times as fast as the copy engine of
+Windows. It was about 5 times before.
+
+| Open a new window, the app already running | 0.1.1 | 0.1.2 |
+|---|---|---|
+| Folder with 20 files | 198 ms | 90 ms |
+| Folder with 10,000 files | 215 ms | 87 ms |
+| Folder with 100,000 files | 205 ms | 135 ms |
+
+Medians of 7 runs, until the content of the new window stands still, with the list of all names off.
+
+- The window is asked for its picture about every 50 ms. So the time does not count the opening animation of
+  Windows itself.
+- This is another test than the one beside File Explorer in the notes of 0.1.1, which looks at the screen. That one
+  was not repeated, and its numbers are still of version 0.1.0. Do not compare the two.
 
 ## 0.1.1 (beta, 2026-12-29)
 

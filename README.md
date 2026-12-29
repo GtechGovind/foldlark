@@ -34,8 +34,18 @@ Written in Rust and drawn with [GPUI](https://www.gpui.rs).
 | Open a folder with 100,000 files | **0.39 s** | 0.95 s |
 | Find one name among 10,000 files | **0.14 s** | 1.42 s |
 
-Medians of 11 runs on one PC, ours, with both programs already running. The search is not the same work: Undofold
-looks in its own list of names, which it made before, and File Explorer looks in the folder.
+Medians of 11 runs on one PC, ours, with version 0.1.0 and both programs already running. The search is not the same
+work: Undofold looks in its own list of names, which it made before, and File Explorer looks in the folder.
+
+New in 0.1.2, on the same PC:
+
+- **Many small files are copied in 2.5 s.** 10,000 files of 0 to 10 KB in 100 folders took 5.7 s before. The copy
+  engine of Windows needs 31 s for them, about 12 times as long. Medians of 3 runs, inside the program, without a
+  window. Files that all lie in one folder are not faster yet.
+- **A new window shows its folder in about half the time.** With the app already running, the content of a new
+  window with 10,000 files stands still after 87 ms. It was 215 ms. This is another test than the table above, so
+  do not compare the two.
+
 [tools/bench](tools/bench/README.md#what-we-measured) has all numbers and measures your PC.
 
 <sub>Memory: with one window Undofold reserves 340 MB in all and File Explorer 125 MB, because the list of all file
@@ -45,13 +55,13 @@ names stays in memory.</sub>
 
 | | |
 |---|---|
-| **Download** | From the [release page of version 0.1.1](https://github.com/GtechGovind/undofold/releases/tag/v0.1.1), one of the two files below |
-| **Installer** | `Undofold-0.1.1-x64-setup.exe` installs the app for the signed-in user. It needs no administrator rights. |
-| **Zip** | `Undofold-0.1.1-x64.zip` needs no installation. Unpack the whole folder to any place, also a USB stick, and start `Undofold.exe`. |
+| **Download** | From the [release page of version 0.1.2](https://github.com/GtechGovind/undofold/releases/tag/v0.1.2), one of the two files below |
+| **Installer** | `Undofold-0.1.2-x64-setup.exe` installs the app for the signed-in user. It needs no administrator rights. |
+| **Zip** | `Undofold-0.1.2-x64.zip` needs no installation. Unpack the whole folder to any place, also a USB stick, and start `Undofold.exe`. |
 | **Needs** | Windows 10 (version 1809 or newer) or Windows 11, on a PC with an Intel or AMD processor |
 
 > [!WARNING]
-> Version 0.1.1 is a beta. Expect mistakes, and keep a backup of important files. The files are not signed with a
+> Version 0.1.2 is a beta. Expect mistakes, and keep a backup of important files. The files are not signed with a
 > Windows certificate yet, so Windows may warn before the first start:
 > [check the download](SECURITY.md#check-what-you-downloaded) first. Download only from the releases page of this
 > repository.
@@ -60,7 +70,8 @@ names stays in memory.</sub>
 [changelog](CHANGELOG.md#011-beta-2026-12-29) says how to move over.
 
 The app can look for a newer version, when you press the button or once a day if you turn that on. It does not find
-this beta or offer it. The zip version does not replace itself: it shows where to download the new one.
+this beta or offer it: download 0.1.2 and install it over 0.1.1, and your settings stay. The zip version does not
+replace itself: it shows where to download the new one.
 
 ## A short tour
 
@@ -100,12 +111,13 @@ everything that is in this version.
 
 ## Honest about this beta
 
-Version 0.1.1 is the same program as 0.1.0, with the new name. Sharing, touch screens, work as administrator, and
-drives and discs are new. They were tried on few devices so far.
+Version 0.1.2 can do the same as 0.1.0 and 0.1.1. It copies many small files faster and has two fixes. Sharing,
+touch screens, work as administrator, and drives and discs are new. They were tried on few devices so far.
 
 - **Tried since 0.1.0:** sending files to one Android phone with Quick Share. It works.
 - **Not tried yet:** receiving from a phone, sharing with many phones, and work as administrator on many PCs.
-- **The speed** was measured on one PC only. Yours may give other numbers.
+- **The speed** was measured on one PC only. Yours may give other numbers. The table beside File Explorer is of
+  version 0.1.0 and was not measured again.
 
 The issues with the label ["needs testing"](https://github.com/GtechGovind/undofold/labels/needs%20testing) say
 what is still open, and the user guide lists the [known limits](docs/user-guide.md#known-limits).

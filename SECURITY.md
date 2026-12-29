@@ -95,7 +95,7 @@ There is no other official place.
 Each release has the file `SHA256SUMS.txt`. In PowerShell:
 
 ```text
-Get-FileHash Undofold-0.1.1-x64.zip -Algorithm SHA256
+Get-FileHash Undofold-0.1.2-x64.zip -Algorithm SHA256
 ```
 
 The result must be the same as the line for that file in `SHA256SUMS.txt`.
@@ -104,11 +104,11 @@ GitHub builds the release files from the tag of the version. The [GitHub command
 prove that GitHub built a file from this code, for the setup and for the zip:
 
 ```text
-gh attestation verify Undofold-0.1.1-x64-setup.exe --repo GtechGovind/undofold
+gh attestation verify Undofold-0.1.2-x64-setup.exe --repo GtechGovind/undofold
 ```
 
 > [!WARNING]
-> Version 0.1.1 is a beta. Its files are not signed with a Windows certificate yet, so Windows may warn before the
+> Version 0.1.2 is a beta. Its files are not signed with a Windows certificate yet, so Windows may warn before the
 > first start. Do one of the two checks above before you run a file.
 
 Version 0.1.0 was published under the old name of the app. Its files are `Foldlark-0.1.0-x64-setup.exe` and

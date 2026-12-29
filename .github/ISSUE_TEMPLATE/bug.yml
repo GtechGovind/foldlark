@@ -27,7 +27,7 @@ body:
     attributes:
       label: Version of the app
       description: Right-click Undofold.exe, then Properties, then Details.
-      placeholder: 0.1.1
+      placeholder: 0.1.2
     validations:
       required: true
   - type: input

@@ -16,7 +16,7 @@ On this page: [Updates and their key](#updates-and-their-key) ·
 | `test.ps1` | Installs, replaces and removes the app. Only on GitHub, because it changes the registry |
 | `give-back.cmd` | Gives folders back to File Explorer without the app |
 
-A tag such as `v0.1.1` starts `.github/workflows/release.yml`, which does all of this and makes a draft release. Its
+A tag such as `v0.1.2` starts `.github/workflows/release.yml`, which does all of this and makes a draft release. Its
 "Run workflow" button makes and tries the same files without a release.
 
 ```mermaid

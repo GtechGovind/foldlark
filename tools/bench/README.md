@@ -23,8 +23,10 @@ On this page: [What we measured](#what-we-measured) · [What it touches](#what-i
 
 ## What we measured
 
-One PC, ours: Intel Core Ultra 9 285H, 31 GB of memory, NVMe drive, Windows 11 26H2. Version 0.1.0, which is the same
-program as 0.1.1 under its old name. Medians of 11 runs, both programs already running, until the picture stands still.
+One PC, ours: Intel Core Ultra 9 285H, 31 GB of memory, NVMe drive, Windows 11 26H2.
+
+**Beside File Explorer, with version 0.1.0.** Medians of 11 runs, both programs already running, until the picture on
+the screen stands still. This test was not repeated for 0.1.1 or 0.1.2.
 
 | | Undofold | File Explorer |
 |---|---|---|
@@ -40,6 +42,36 @@ program as 0.1.1 under its old name. Medians of 11 runs, both programs already r
 - An open window at rest uses 0.1 % of one processor core.
 - Inside the program, without a window: "report" is found among 5,000,000 made-up names in 8 ms, and 100,000 files
   are sorted by name in 24 ms.
+
+**Copy of many small files, with version 0.1.2.** 10,000 files of 0 to 10 KB in 100 folders, medians of 3 runs, the
+PC on battery at least for a part of it:
+
+| | Time |
+|---|---|
+| Undofold 0.1.1 | 5.7 s |
+| Undofold 0.1.2 | 2.5 s |
+| The copy engine of Windows | 31 s |
+
+- `FILES=10000 cargo test --release -p backend-system --lib -- many_small --ignored --nocapture` measures it, inside
+  the program and without a window. In PowerShell, set `$env:FILES = 10000` first.
+- Our copy is about 12 times as fast as the one of Windows here (12.4 to 13.4 in the three runs). It was about 5
+  times before.
+- The new version takes files from many folders at once. Files that all lie in one folder are not faster yet.
+
+**A new window, with version 0.1.2.** The app already runs, and a new window opens with a folder. The time until the
+content of the new window stands still, medians of 7 runs, the PC on battery at least for a
+part of it:
+
+| | 0.1.1 | 0.1.2 |
+|---|---|---|
+| Folder with 20 files | 198 ms | 90 ms |
+| Folder with 10,000 files | 215 ms | 87 ms |
+| Folder with 100,000 files | 205 ms | 135 ms |
+
+- The list of all names was off. The old and the new version ran one after the other.
+- The window was asked for its picture about every 50 ms, so a difference smaller than that means nothing.
+- This does not look at the screen, so it does not count the opening animation of Windows itself. Do not compare
+  these times with the table beside File Explorer above, which is another test.
 
 These numbers are about this PC. [What it cannot compare fairly](#what-it-cannot-compare-fairly) says what to keep in
 mind.
