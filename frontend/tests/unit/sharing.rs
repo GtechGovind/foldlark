@@ -329,13 +329,32 @@ fn a_pc_is_remembered_and_only_a_trusted_one_needs_no_yes(cx: &mut TestAppContex
     test.click("sharing-decline");
     test.cx.update(|_, cx| app::change_settings(|settings| settings.known_devices[0].is_trusted = true, cx));
     test.hear(request_of(3, Met::Known(id.clone())));
-    assert!(matches!(test.states()[..], [_, State::Running(Step::Moving { done: 0, .. })]));
+    // Without the program the answer fails, sooner or later.
+    assert!(matches!(test.states()[..], [_, State::Running(Step::Moving { done: 0, .. } | Step::Failed(_))]));
     // Nobody else gets in with it.
     test.hear(request_of(4, Met::Known("other".into())));
     test.hear(request_of(5, Met::Stranger));
     assert_eq!(test.states().iter().filter(|state| **state == State::Asking).count(), 2);
     let forgetting = test.cx.update(|_, cx| Backend::engine(cx).sharing.forget(&id)).unwrap();
     assert_eq!(forgetting.next_blocking(), None);
+}
+
+#[gpui::test]
+fn an_answer_that_fails_late_does_not_hide_what_has_arrived(cx: &mut TestAppContext) {
+    let mut test = Test::new(cx);
+    test.hear(request(1));
+    let done = Step::Done { files: 3, first: None };
+    // Both at once, so that the answer can only fail after the end. It does, because there is no program.
+    test.view.update(test.cx, |view, cx| {
+        let id = view.works[0].id;
+        view.accept(id, cx);
+        view.step(id, done.clone(), cx);
+    });
+    for _ in 0..10 {
+        std::thread::sleep(std::time::Duration::from_millis(50));
+        test.cx.run_until_parked();
+    }
+    assert_eq!(test.states(), [State::Running(done)]);
 }
 
 #[gpui::test]

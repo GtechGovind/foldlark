@@ -261,8 +261,12 @@ impl Sharing {
                 Err(_) => Some("failed".into()),
             };
             if let Some(code) = failed {
-                // A "no" that nobody hears has ended anyway.
-                let _ = this.update(cx, |this, cx| this.step(id, Step::Failed(code), cx));
+                // A "no" that nobody hears has ended anyway, and what has arrived stays so.
+                let _ = this.update(cx, |this, cx| {
+                    if this.work(id).is_some_and(|work| work.is_running()) {
+                        this.step(id, Step::Failed(code), cx);
+                    }
+                });
             }
         })
         .detach();
