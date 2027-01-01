@@ -34,7 +34,7 @@ windows = { workspace = true, features = [
 
 [dev-dependencies]
 # Only so that tests can pretend to be an add-on. The `windows` library brings it anyway.
-windows-core = "0.62"
+windows-core = "0.101"
 
 [lints]
 workspace = true

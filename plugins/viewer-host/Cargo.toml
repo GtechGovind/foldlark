@@ -39,8 +39,8 @@ windows = { workspace = true, features = [
     "Win32_System_WinRT_Pdf",
     "Win32_UI_WindowsAndMessaging",
 ] }
-windows-core = "0.62"
-windows-numerics = "0.3"
+windows-core = "0.101"
+windows-numerics = "0.101"
 
 [dev-dependencies]
 backend-engine = { path = "../../backend/engine" }

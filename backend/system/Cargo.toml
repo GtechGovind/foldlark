@@ -79,7 +79,7 @@ windows = { workspace = true, features = [
     "Win32_UI_WindowsAndMessaging",
 ] }
 # `implement` of the library above names it. It is a part of it and brings nothing new.
-windows-core = "0.62"
+windows-core = "0.101"
 windows-collections.workspace = true
 
 [lints]
