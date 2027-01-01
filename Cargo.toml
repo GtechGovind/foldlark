@@ -53,9 +53,9 @@ rayon = "1"
 regex = { version = "1", default-features = false, features = ["std", "perf", "unicode-case", "unicode-perl"] }
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
-windows = "0.62"
+windows = "0.101"
 # Lists for `windows`. It is a part of it, and always the same version that `windows` uses.
-windows-collections = "0.3"
+windows-collections = "0.101"
 
 # Undoes the compression of Git's objects. GPUI brings it already.
 miniz_oxide = { version = "0.9", default-features = false, features = ["with-alloc"] }
